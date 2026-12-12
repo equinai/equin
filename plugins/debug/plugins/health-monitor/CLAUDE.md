@@ -34,11 +34,15 @@ the Health pane's "Monitoring self-cost" chart. The fields are optional in
 
 Both samplers detect a wall-clock jump at the source (`wall-jump.ts`): a tick
 firing more than `SLEEP_JUMP_FACTOR` (5×) its cadence after the previous one
-spanned a suspend. The process sampler **resets the loop-lag histogram before
-reading it** on such a tick — the histogram accumulated the sleep itself
-(huge `eventLoopMaxMs`, calm p50: a fake incident on every consumer, and a
-fake `stall` trace) — and stamps the sample with the gap as optional
-`wallJumpMs`. The host sampler stamps too, and always divides its vm_stat
+spanned a suspend. The process sampler **restarts the loop-lag monitor before
+reading it** on such a tick (also on any sleep the OS clocks measured, `sleptMs`).
+The histogram accumulated the sleep itself (huge `eventLoopMaxMs` with a calm
+p50: a fake incident on every consumer, and a fake `stall` trace). It stamps the
+sample with the gap as optional `wallJumpMs`. Restart (`restartLoopDelayWindow`),
+never bare `reset()`: Bun times each interval from its previous 10 ms tick on
+CLOCK_MONOTONIC (counts sleep; on darwin wall − kern.boottime), and `reset()`
+keeps that tick, so the interval in flight across the wake lands whole in the
+next window. The host sampler stamps too, and always divides its vm_stat
 counter deltas by the **true elapsed window** rather than the nominal cadence,
 so a late tick can never fabricate a rate spike. Consumers treat a stamped
 sample as "no measurement this window"; the timeline renders the preceding

@@ -26,6 +26,10 @@ import {
 } from "./stall-profiler";
 import { detectWallJumpMs } from "./wall-jump";
 import {
+  restartLoopDelayWindow,
+  type LoopDelayHistogram,
+} from "./loop-delay-window";
+import {
   createSleepMeter,
   type SleepMeter,
 } from "@plugins/packages/plugins/sleep-clock/core";
@@ -75,8 +79,7 @@ export function onHealthSample(cb: HealthSampleObserver): () => void {
   return () => sampleObservers.delete(cb);
 }
 
-// Named by what returns it: @types/node renamed the type (IntervalHistogram → ELDHistogram).
-let histogram: ReturnType<typeof monitorEventLoopDelay> | null = null;
+let histogram: LoopDelayHistogram | null = null;
 // Profiler-invisible: the tick drains the JSC stall profiler and reads the
 // profiler's own self-meter, so spanning it would re-feed what it measures.
 export const processSamplerTimer = defineTimer({
@@ -160,7 +163,11 @@ async function tick(): Promise<void> {
     slept?.supported === true && slept.sleptMs >= SLEPT_MIN_MS
       ? slept.sleptMs
       : undefined;
-  if (wallJumpMs !== undefined || sleptMs !== undefined) histogram.reset();
+  // A restart, not a reset: the monitor's interval in flight spans the sleep too,
+  // and a reset alone would record it into the next window (6,775 ms after the
+  // 2026-12-12 hibernate wake, for a window that held no block).
+  if (wallJumpMs !== undefined || sleptMs !== undefined)
+    restartLoopDelayWindow(histogram);
   // The machine.sleep live value rides this tick: the sampler is already the
   // periodic observer of this process, so a wake reaches the browser within one
   // SAMPLE_INTERVAL_MS (≤10 s) without a poller of its own (no-polling rule).
