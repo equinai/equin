@@ -128,7 +128,7 @@ export async function readBackendP99Rollup(): Promise<Record<string, number>> {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
       continue;
     }
-    const entries = await readChannelEntries(name, "health", 1);
+    const entries = await readChannelEntries(name, "health", { last: 1 });
     const line = entries?.at(-1)?.line;
     if (!line) continue;
     let parsed: unknown;
@@ -168,7 +168,9 @@ const NULL_HOST_READING: HostCompressorReading = {
 export async function readHostCompressor(
   worktree: string,
 ): Promise<HostCompressorReading> {
-  const entries = await readChannelEntries(worktree, "health-host", 1);
+  const entries = await readChannelEntries(worktree, "health-host", {
+    last: 1,
+  });
   const line = entries?.at(-1)?.line;
   if (!line) return NULL_HOST_READING;
   let parsed: unknown;

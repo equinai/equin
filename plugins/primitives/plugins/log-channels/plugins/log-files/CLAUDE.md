@@ -18,7 +18,9 @@ another worktree's logs. See `plugins/primitives/plugins/log-channels/CLAUDE.md`
 - Description: The desktop's log-channel files: where each worktree's <channel>.jsonl lives (logsDir / logsDirFor), the bounded read path (readChannelEntries / readChannelJson), and the client-log family bound. Desktop-only: it reads the filesystem.
 - Server:
   - Uses: `infra/paths.worktreeDataDir`
-  - Exports (types): `LogStream`
+  - Exports (types):
+    - `LogStream`
+    - `TailBound`
   - Exports (values):
     - `channelFileSink`
     - `clientLogFamily`

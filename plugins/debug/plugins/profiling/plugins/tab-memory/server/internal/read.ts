@@ -33,7 +33,12 @@ async function readSince<T>(
   cutoff: number,
   at: (v: T) => number,
 ): Promise<T[]> {
-  const values = await readChannelJson(worktree, channel, tail, schema);
+  const values = await readChannelJson(
+    worktree,
+    channel,
+    { last: tail, since: cutoff },
+    schema,
+  );
   return values.filter((v) => at(v) >= cutoff);
 }
 

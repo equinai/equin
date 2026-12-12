@@ -29,7 +29,7 @@ async function parseSamples<T>(
   const values = await readChannelJson(
     worktree,
     channel,
-    MAX_HEALTH_SAMPLES,
+    { last: MAX_HEALTH_SAMPLES, since: cutoff },
     schema,
   );
   return values.filter((v) => sampledAt(v) >= cutoff);

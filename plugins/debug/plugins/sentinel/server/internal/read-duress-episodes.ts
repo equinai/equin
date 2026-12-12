@@ -34,7 +34,7 @@ export async function readDuressEpisodes(
   const events = await readChannelJson(
     MAIN_WORKTREE_NAME,
     DURESS_EPISODES_CHANNEL,
-    MAX_LINES,
+    { last: MAX_LINES, since: cutoff },
     DuressEpisodeEventSchema,
   );
   return events.filter((e) => e.atMs >= cutoff);

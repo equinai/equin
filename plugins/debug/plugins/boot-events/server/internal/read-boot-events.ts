@@ -20,7 +20,7 @@ export async function readBootEvents(
   const lines = await readChannelJson(
     worktree,
     "boot",
-    MAX_LINES,
+    { last: MAX_LINES },
     BootLineSchema,
   );
   // A boot's interval starts at processStartedAt and ends at readyAt, at its
@@ -59,7 +59,7 @@ export async function readBootStartsSince(
   const lines = await readChannelJson(
     worktree,
     "boot",
-    COUNT_MAX_LINES,
+    { last: COUNT_MAX_LINES },
     BootLineSchema,
   );
   const starts = pairBootLines(lines)

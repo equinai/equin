@@ -18,7 +18,7 @@ export async function readSlowOpMarkers(
   const markers = await readChannelJson(
     worktree,
     "slow-op-markers",
-    MAX_SLOW_OP_MARKERS,
+    { last: MAX_SLOW_OP_MARKERS, since: cutoff },
     SlowOpMarkerSchema,
   );
   return markers.filter((m) => m.atTime.getTime() >= cutoff);

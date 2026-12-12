@@ -28,7 +28,7 @@ export async function readHealthLane(
   const samples = await readChannelJson<HealthSample>(
     worktree,
     "health",
-    MAX_LINES,
+    { last: MAX_LINES, since: fromMs },
     HealthSampleSchema,
   );
   return backendHealthPoints(samples, fromMs, toMs);
@@ -45,7 +45,7 @@ export async function readHostLane(
   const samples = await readChannelJson<HostSample>(
     MAIN_WORKTREE_NAME,
     "health-host",
-    MAX_LINES,
+    { last: MAX_LINES, since: fromMs },
     HostSampleSchema,
   );
   return hostHealthPoints(samples, fromMs, toMs, undefined, cpus().length || 8);

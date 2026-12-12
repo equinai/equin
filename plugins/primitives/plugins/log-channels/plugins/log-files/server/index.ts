@@ -9,7 +9,7 @@ export {
 } from "./internal/persist";
 export { clientLogFamily } from "./internal/client-log-family";
 export { channelFileSink, logEnvelope } from "./internal/channel-file";
-export type { LogStream } from "./internal/persist";
+export type { LogStream, TailBound } from "./internal/persist";
 
 export default {
   description:

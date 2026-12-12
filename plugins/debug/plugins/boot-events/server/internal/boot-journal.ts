@@ -90,7 +90,7 @@ export async function readBootJournals(
   const lines = await readChannelJson(
     worktree,
     BOOT_JOURNAL_CHANNEL,
-    MAX_LINES,
+    { last: MAX_LINES },
     JournalLineSchema,
   );
   return summariseBootJournals(lines);
