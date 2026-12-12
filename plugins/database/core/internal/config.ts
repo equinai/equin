@@ -22,7 +22,8 @@ export interface ClusterEndpoints {
 export interface DatabaseService {
   name: string;
   start: string[];
-  ready: { unix: string } | { tcp: string };
+  /** The service's Unix socket: a probe that cannot wait on the service, so it takes no timeout (the gateway's ReadyProbe). */
+  ready: { unix: string };
   watchdog?: { intervalSec?: number };
   /** The gateway serves without it: a failed start is reported, not fatal (the scratch cluster's services). */
   optional?: boolean;

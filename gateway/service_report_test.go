@@ -18,7 +18,7 @@ import (
 // scriptedProbe fails while down is set, and answers otherwise.
 type scriptedProbe struct{ down atomic.Bool }
 
-func (p *scriptedProbe) Check(time.Duration) error {
+func (p *scriptedProbe) Check() error {
 	if p.down.Load() {
 		return errors.New("dial unix /x/.s.PGSQL.5433: connect: connection refused")
 	}

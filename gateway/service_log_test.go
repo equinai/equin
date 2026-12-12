@@ -6,13 +6,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 type answeringProbe struct{}
 
-func (answeringProbe) Check(_ time.Duration) error { return nil }
-func (answeringProbe) String() string              { return "answering" }
+func (answeringProbe) Check() error   { return nil }
+func (answeringProbe) String() string { return "answering" }
 
 // ownLogService is a running service whose start command records its argv
 // (one line per run) and, asked to reopen its log, opens a fresh one — as

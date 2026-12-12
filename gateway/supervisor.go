@@ -88,10 +88,21 @@ type databaseConfigFile struct {
 }
 
 // ReadyProbe checks whether a service is reachable: nil when it answered, else
-// why not (the dial's own error — refused, no such socket, timed out), which a
+// why not (the kernel's own answer — refused, no such socket), which a
 // service-down report carries as what the watchdog saw.
+//
+// A probe takes no timeout, so a failure is always the service's own answer
+// and never the prober's. A connect to a Unix socket never waits on the
+// process behind it: the kernel completes it on the listener's backlog without
+// an accept (a listener that stopped accepting answers "connection refused"
+// once its backlog is full, at once), and fails at once with no listener. A
+// deadline around it measured only whether the gateway itself got scheduled:
+// on 2026-12-12, in the first seconds after a wake from hibernation, all four
+// database probes "timed out" at once (the gateway, too, crawled while memory
+// paged back in) and the watchdog filed four outages of daemons that were
+// running all along (its start commands reattached to each one).
 type ReadyProbe interface {
-	Check(timeout time.Duration) error
+	Check() error
 	// String names what is probed, e.g. "unix /path/.s.PGSQL.5433".
 	String() string
 }
@@ -99,29 +110,19 @@ type ReadyProbe interface {
 // UnixProbe dials a Unix domain socket.
 type UnixProbe struct{ Path string }
 
-func (p UnixProbe) Check(timeout time.Duration) error {
-	return dialProbe("unix", p.Path, timeout)
-}
-
-func (p UnixProbe) String() string { return "unix " + p.Path }
-
-// TCPProbe dials a TCP host:port.
-type TCPProbe struct{ Addr string }
-
-func (p TCPProbe) Check(timeout time.Duration) error {
-	return dialProbe("tcp", p.Addr, timeout)
-}
-
-func (p TCPProbe) String() string { return "tcp " + p.Addr }
-
-func dialProbe(network, addr string, timeout time.Duration) error {
-	c, err := net.DialTimeout(network, addr, timeout)
+// Check dials with no deadline: the dial cannot block on the service (see
+// ReadyProbe). Go's socket is non-blocking, so even Linux's full-backlog case
+// fails with EAGAIN rather than waiting.
+func (p UnixProbe) Check() error {
+	c, err := net.Dial("unix", p.Path)
 	if err != nil {
 		return err
 	}
 	_ = c.Close()
 	return nil
 }
+
+func (p UnixProbe) String() string { return "unix " + p.Path }
 
 // Service is one supervised process.
 type Service struct {
@@ -262,7 +263,6 @@ type Supervisor struct {
 const (
 	defaultWatchdogInterval = 2 * time.Second
 	startReadyTimeout       = 30 * time.Second
-	probeTimeout            = 1500 * time.Millisecond
 	probeInterval           = 500 * time.Millisecond
 
 	// defaultStartCommandTimeout bounds a start command we do not control
@@ -328,13 +328,12 @@ func parseReadyProbe(raw json.RawMessage) (ReadyProbe, error) {
 	if err := json.Unmarshal(raw, &shape); err != nil {
 		return nil, fmt.Errorf("parse ready probe: %w", err)
 	}
+	// Unix sockets only: a TCP connect can wait on its peer, so a TCP probe
+	// would need a deadline, and a deadline judges the prober (ReadyProbe).
 	if p, ok := shape["unix"]; ok {
 		return UnixProbe{Path: p}, nil
 	}
-	if p, ok := shape["tcp"]; ok {
-		return TCPProbe{Addr: p}, nil
-	}
-	return nil, fmt.Errorf("ready probe must have \"unix\" or \"tcp\" key")
+	return nil, fmt.Errorf("ready probe must have a \"unix\" key")
 }
 
 // StartAll starts every service sequentially: exec start command, wait for
@@ -423,7 +422,7 @@ func (sup *Supervisor) AdoptAll(ctx context.Context, heldByName map[string]Servi
 			sup.startWatchdog(ctx, svc)
 			continue
 		}
-		if err := svc.probe.Check(probeTimeout); err == nil {
+		if err := svc.probe.Check(); err == nil {
 			svc.setState(ServiceRunning)
 			slog.Info("supervisor: service adopted", "name", svc.config.Name)
 			sup.startWatchdog(ctx, svc)
@@ -565,7 +564,7 @@ func waitForReady(ctx context.Context, probe ReadyProbe, deadline time.Duration)
 	defer ticker.Stop()
 
 	// Check immediately before first tick.
-	if probe.Check(probeTimeout) == nil {
+	if probe.Check() == nil {
 		return true
 	}
 	for {
@@ -575,7 +574,7 @@ func waitForReady(ctx context.Context, probe ReadyProbe, deadline time.Duration)
 		case <-timer.C:
 			return false
 		case <-ticker.C:
-			if probe.Check(probeTimeout) == nil {
+			if probe.Check() == nil {
 				return true
 			}
 		}
@@ -669,7 +668,7 @@ func (sup *Supervisor) watchOnce(ctx context.Context, svc *Service, stop <-chan 
 	if svc.getState() != ServiceRunning {
 		return true
 	}
-	probeErr := svc.probe.Check(probeTimeout)
+	probeErr := svc.probe.Check()
 	if probeErr == nil {
 		if svc.config.Log == serviceLogPipe {
 			sup.checkLogSink(svc)

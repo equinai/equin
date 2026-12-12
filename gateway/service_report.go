@@ -62,8 +62,8 @@ type serviceDown struct {
 	Service string `json:"service"`
 	// Probe names what the watchdog dials, e.g. "unix /…/.s.PGSQL.5433".
 	Probe string `json:"probe"`
-	// ProbeError is why the probe failed: the dial's own error (refused, no
-	// such file, i/o timeout).
+	// ProbeError is why the probe failed: the kernel's answer to the dial
+	// (refused, no such file — never a timeout, ReadyProbe).
 	ProbeError string `json:"probeError"`
 	// UpSince is epoch ms the service last became running (null when the
 	// watchdog never saw it running — not reachable today, a watchdog is only

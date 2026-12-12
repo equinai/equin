@@ -637,7 +637,7 @@ Auto-generated on first `./equin start`. Contains two sections:
 - `connection` — database host/port/user, read by the server and CLI (not by the gateway)
 - `services` — array of processes the gateway should supervise
 
-Each service has a `start` command (executed synchronously), a `ready` probe (`{"unix": "<path>"}` or `{"tcp": "<host:port>"}`), and an optional `watchdog` interval.
+Each service has a `start` command (executed synchronously), a `ready` probe (`{"unix": "<path>"}` — a dial with no timeout: a Unix-socket connect is the kernel's answer at once and never waits on the daemon, so a deadline around it would judge only whether the gateway itself was scheduled, as it did for all four database services in the thaw after a wake from hibernation on 2026-12-12), and an optional `watchdog` interval.
 
 ### A service that writes its own log (the default)
 

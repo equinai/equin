@@ -173,7 +173,7 @@ func (sup *Supervisor) followRelay(service string, relay *relayStart, start uint
 		// Meaningful only while the service answers: then a daemon runs
 		// whose output does not reach the sink. (Right after a start, before
 		// its daemon is ready, the watchdog's next relay will find out.)
-		if svc == nil || svc.getState() != ServiceRunning || svc.probe.Check(probeTimeout) != nil {
+		if svc == nil || svc.getState() != ServiceRunning || svc.probe.Check() != nil {
 			slog.Info("supervisor: log relay found no writer", "name", service)
 			return
 		}
