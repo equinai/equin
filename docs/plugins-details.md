@@ -64793,15 +64793,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 484 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses tokens: 490 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `ui/tokens/data-view` ×123
               - `ui/tokens/density` ×108
               - `ui/tokens/color-palette` ×78
               - `ui/tokens/type-scale` ×56
               - `ui/tokens/sidebar-metrics` ×25
+              - `ui/tokens/overlay` ×23
               - `ui/tokens/shape` ×18
               - `ui/tokens/sidebar-palette` ×18
-              - `ui/tokens/overlay` ×17
               - `ui/tokens/shadow` ×13
               - `ui/tokens/categorical` ×11
               - `ui/tokens/material` ×7
@@ -70285,6 +70285,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `primitives/css/inline.Inline`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/text.rolePickClass`
+              - `primitives/css/text.rolePickScope`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.cn`
             - Exports (types):
@@ -70301,12 +70303,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --space-2xs`
               - `ui/tokens/density --space-xs`
               - `ui/tokens/font-family --font-mono`
+              - `ui/tokens/overlay --kbd-border`
+              - `ui/tokens/overlay --kbd-fill`
+              - `ui/tokens/overlay --kbd-foreground`
+              - `ui/tokens/overlay --kbd-height`
+              - `ui/tokens/overlay --kbd-pad-x`
+              - `ui/tokens/overlay --kbd-radius`
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
-              - `ui/tokens/type-scale --font-scale`
-              - `ui/tokens/type-scale --font-size-2xs`
               - `ui/tokens/type-scale --font-weight-medium`
-              - `ui/tokens/type-scale --line-height-2xs`
             - Imported by: 28 plugins — full list in [`plugins/primitives/plugins/overlay/plugins/tooltip/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/tooltip/REFERENCE.md)
               - `primitives` ×11
               - `page` ×6
@@ -83309,6 +83314,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/surface`
               - `primitives/css/ui-kit`
               - `primitives/multi-select`
+              - `primitives/overlay/tooltip`
             - Imported by:
               - `apps/mail/shell`
               - `apps/prototypes/shell`

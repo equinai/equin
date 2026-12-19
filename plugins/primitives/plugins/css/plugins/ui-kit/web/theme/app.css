@@ -277,6 +277,13 @@
     --color-tooltip: var(--tooltip-fill);
     --color-tooltip-foreground: var(--tooltip-foreground);
     --color-tooltip-border: var(--tooltip-border);
+    /* The keyboard-key badge's fill, ink and border (overlay group, `Kbd`) —
+       `bg-kbd`, `text-kbd-foreground`, `border-kbd-border`. Unset (`initial`,
+       the default): the muted fill and ink and the border colour, read at the
+       key (inline), so a sub-theme's palette reaches it. */
+    --color-kbd: var(--kbd-fill, var(--muted));
+    --color-kbd-foreground: var(--kbd-foreground, var(--muted-foreground));
+    --color-kbd-border: var(--kbd-border, var(--border));
     /* The DataView token group's inks (`text-card-subtitle-ink`,
        `bg-view-chip-active-fill`, `ring-cover-ring`, …) — each the token of
        the same name, default today's colour (see tokens/data-view). */
@@ -1092,6 +1099,13 @@
 @utility rounded-selection-bar { border-radius: var(--selection-bar-radius); } /* twmerge: extend rounded */
 @utility py-selection-bar { padding-block: var(--selection-bar-pad-y); } /* twmerge: extend py */
 @utility mb-selection-bar-lift { margin-bottom: var(--selection-bar-lift); } /* twmerge: standalone -- the pill's own lift over its pin; no margin class sits beside it. */
+/* The keyboard-key badge (`Kbd`), the overlay group's: its corners
+ * (`--kbd-radius`), height (`--kbd-height`) and inline padding
+ * (`--kbd-pad-x`). Unset (`initial`, the default): the `rounded-md` step,
+ * 5 spacing units (`h-5`) and the `xs` step, read at the key. */
+@utility rounded-kbd { border-radius: var(--kbd-radius, calc(var(--radius) * 0.8)); } /* twmerge: extend rounded */
+@utility h-kbd { height: var(--kbd-height, calc(var(--spacing) * 5)); } /* twmerge: extend h */
+@utility px-kbd { padding-inline: var(--kbd-pad-x, var(--space-xs)); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */
 @utility p-tooltip { padding: var(--tooltip-pad-y) var(--tooltip-pad-x); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend p */
 @utility shadow-tooltip { --tw-shadow: var(--tooltip-shadow); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); } /* twmerge: extend shadow */
 /* @twmerge group sg-tooltip-arrow excludes: size h w */

@@ -45,6 +45,26 @@ control's `tooltip` prop draws; not the hover card, which is an `OverlayPanel`):
   stay the type-scale group's. Without style-query support a browser draws
   `caption`.
 
+**Keyboard-key badge** — read by tooltip's `Kbd` (`primitives/overlay/tooltip`),
+so every shortcut hint: tooltips, menu rows, a search field's `/`, the top
+search's `↵`. Defaults = the classes it hard-coded before, so a theme that
+leaves them out changes no key.
+
+- `kbdFill` / `kbdBorder` / `kbdForeground` (`bg-kbd` / `border-kbd-border` /
+  `text-kbd-foreground`), `kbdRadius` (`rounded-kbd`), `kbdHeight` (`h-kbd`),
+  `kbdPadX` (`px-kbd`). Unset (`initial`, the default): `--muted` / `--border`
+  / `--muted-foreground`, the `rounded-md` step, `h-5`, the `xs` step — read by
+  the utility at the key, so a sub-theme's palette or a theme's `spacing` /
+  `radius` still reaches it (a default naming another group's token would
+  resolve where the overlay group is painted, not inside a sub-theme).
+- `kbdRole` / `kbdEmphasis` / `kbdFamily` — its words, read through
+  `<Text pick>` (default the `2xs` sub-scale, `medium`, `mono`). A mono face
+  other than the app's other mono text is not here: it is font-family's
+  `fontMono`.
+
+A tooltip still rounds the keys inside it to `rounded-sm` (ui-kit's
+`TooltipContent`), as before.
+
 **Settings card type** — read by control-panel's `ControlPanelCard` through
 `<Text pick>` (by CSS var, control-panel's `settings-picks.ts`): the card's title
 (`settingsTitle*`, default `subheading`), a section's heading
@@ -87,6 +107,7 @@ popover width roles (the `panel` padding role).
     - `primitives/css/surface`
     - `primitives/css/ui-kit`
     - `primitives/multi-select`
+    - `primitives/overlay/tooltip`
   - Imported by:
     - `apps/mail/shell`
     - `apps/prototypes/shell`

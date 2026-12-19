@@ -9,6 +9,8 @@
   - Uses:
     - `primitives/css/inline.Inline`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/text.rolePickClass`
+    - `primitives/css/text.rolePickScope`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
   - Exports (types):
@@ -25,12 +27,15 @@
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/font-family --font-mono`
+    - `ui/tokens/overlay --kbd-border`
+    - `ui/tokens/overlay --kbd-fill`
+    - `ui/tokens/overlay --kbd-foreground`
+    - `ui/tokens/overlay --kbd-height`
+    - `ui/tokens/overlay --kbd-pad-x`
+    - `ui/tokens/overlay --kbd-radius`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
-    - `ui/tokens/type-scale --font-scale`
-    - `ui/tokens/type-scale --font-size-2xs`
     - `ui/tokens/type-scale --font-weight-medium`
-    - `ui/tokens/type-scale --line-height-2xs`
   - Imported by: 28 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×11
     - `page` ×6

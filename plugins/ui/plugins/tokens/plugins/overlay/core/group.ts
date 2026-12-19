@@ -90,6 +90,32 @@ export const overlayGroup = defineTokenGroup("overlay", {
     default: "var(--space-md)",
     label: "Selection bar distance from the bottom",
   },
+  // The keyboard-key badge (`Kbd`, primitives/overlay/tooltip): every
+  // shortcut hint — in a tooltip, a menu row, a search field (`/`), the top
+  // search's active row (↵). Its fill, border and ink (`bg-kbd`,
+  // `border-kbd-border`, `text-kbd-foreground`), corners (`rounded-kbd`),
+  // height (`h-kbd`) and inline padding (`px-kbd`). Unset (`initial`, the
+  // default), each is the base token it hard-coded before — `--muted`,
+  // `--border`, `--muted-foreground`, the `rounded-md` step, 5 spacing units,
+  // the `xs` step — read by the utility at the key itself, so a sub-theme or
+  // a theme's own `spacing` / `radius` / palette reaches the key as before.
+  kbdFill: { default: "initial", label: "Key fill" },
+  kbdBorder: { default: "initial", label: "Key border" },
+  kbdForeground: { default: "initial", label: "Key text" },
+  kbdRadius: { default: "initial", label: "Key radius" },
+  kbdHeight: { default: "initial", label: "Key height" },
+  kbdPadX: { default: "initial", label: "Key inline padding" },
+  // Its words, read through the role picker (`rolePickScope`, text): a rung,
+  // a weight and a family of the closed `PICK_*` vocabulary, never a size.
+  // Defaults = the `2xs` sub-scale, medium, mono it drew before. A mono face
+  // other than the app's is the font-family group's `fontMono`.
+  kbdRole: { default: "2xs", label: "Key type role", values: PICK_RUNGS },
+  kbdEmphasis: {
+    default: "medium",
+    label: "Key emphasis",
+    values: PICK_EMPHASES,
+  },
+  kbdFamily: { default: "mono", label: "Key family", values: PICK_FAMILIES },
   // The settings card's words (`ControlPanelCard`): the type each part picks
   // — a rung of the closed ladder, a shared weight, a family — read through
   // `<Text pick>` by var name (control-panel's `settings-picks.ts`, which
