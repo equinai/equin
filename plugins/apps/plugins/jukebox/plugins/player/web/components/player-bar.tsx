@@ -10,7 +10,6 @@ import { matchResource } from "@plugins/network/plugins/live/plugins/live-state/
 import { Bar } from "@plugins/primitives/plugins/bar/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -33,6 +32,7 @@ import {
 import { QueuePanel } from "./queue-panel";
 import { SeekLine, SongClock, SongPositionOf } from "./seek-line";
 import { VideoSlot } from "./video-slot";
+import { LiveSong, SongLink } from "./song-link";
 
 const previousIcon = symbol("skip-previous");
 const nextIcon = symbol("skip-next");
@@ -48,6 +48,8 @@ interface NowShown {
   readonly title: string;
   readonly artist: string | null;
   readonly youtubeId: string | null;
+  /** The library song (null for a Mix pick): its folder and artist links. */
+  readonly songId: string | null;
   /** A Mix pick: its id, for ＋ Save (null for a queue song). */
   readonly pickId: string | null;
 }
@@ -90,18 +92,21 @@ export function PlayerBar(): ReactNode {
                     : "Finding what YouTube plays next…",
                 artist: pick.kind === "ready" ? pick.channel : null,
                 youtubeId: pick.kind === "loading" ? null : pick.videoId,
+                songId: null,
                 pickId: pick.kind === "loading" ? null : pick.videoId,
               }
             : {
                 title: "YouTube autoplay",
                 artist: null,
                 youtubeId: mix.seed.youtubeId,
+                songId: null,
                 pickId: null,
               }
           : {
               title: entry.song.title,
               artist: entry.song.artist,
               youtubeId: entry.song.youtubeId,
+              songId: entry.song.id,
               pickId: null,
             };
       const elsewhere = transport.elsewhere;
@@ -124,26 +129,25 @@ export function PlayerBar(): ReactNode {
               />
               <Fill>
                 <Stack gap="none">
-                  <Line>
-                    {sourceHref !== null ? (
-                      // The title opens the view the queue was started from.
-                      <button
-                        type="button"
-                        className={`${yieldClass("x")} text-left hover:underline`}
-                        title={`Open ${queue.source?.name ?? "it"}`}
-                        {...appLinkProps(sourceHref)}
-                      >
-                        <Text variant="label">{now.title}</Text>
-                      </button>
-                    ) : (
-                      <Text variant="label">{now.title}</Text>
+                  <LiveSong songId={now.songId}>
+                    {(song) => (
+                      <>
+                        <Line>
+                          {/* The title opens the song's folder: its tag, or the inbox. */}
+                          <SongLink song={song} slot="place">
+                            <Text variant="label">{now.title}</Text>
+                          </SongLink>
+                        </Line>
+                        <Line>
+                          <SongLink song={song} slot="artist">
+                            <Text variant="caption" tone="muted">
+                              {now.artist ?? "Unknown artist"}
+                            </Text>
+                          </SongLink>
+                        </Line>
+                      </>
                     )}
-                  </Line>
-                  <Line>
-                    <Text variant="caption" tone="muted">
-                      {now.artist ?? "Unknown artist"}
-                    </Text>
-                  </Line>
+                  </LiveSong>
                 </Stack>
               </Fill>
               <IconButton
@@ -165,9 +169,27 @@ export function PlayerBar(): ReactNode {
                 <Stack gap="none">
                   <Line>
                     <Text variant="caption" tone="muted">
-                      {queue.mix !== null
-                        ? `∞ YouTube autoplay · after ${queue.mix.seed.title}`
-                        : `Playing from ${queue.source?.name ?? "Queue"} · ${queue.index + 1} / ${queue.total}`}
+                      {queue.mix !== null ? (
+                        `∞ YouTube autoplay · after ${queue.mix.seed.title}`
+                      ) : (
+                        <>
+                          Playing from{" "}
+                          {sourceHref !== null ? (
+                            // Back to the view the queue was started from.
+                            <button
+                              type="button"
+                              className="hover:underline"
+                              title={`Open ${queue.source?.name ?? "it"}`}
+                              {...appLinkProps(sourceHref)}
+                            >
+                              {queue.source?.name ?? "Queue"}
+                            </button>
+                          ) : (
+                            (queue.source?.name ?? "Queue")
+                          )}
+                          {` · ${queue.index + 1} / ${queue.total}`}
+                        </>
+                      )}
                       <SongPositionOf
                         controller={controller}
                         elsewhere={elsewhere}

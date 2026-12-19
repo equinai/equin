@@ -125,6 +125,8 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"apps.jukebox.library.song-actions","plugin":"apps.jukebox.library","key":"song-actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.jukebox.library.song-info-dead-actions","plugin":"apps.jukebox.library","key":"song-info-dead-actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.jukebox.listen.jukebox-home.actions","plugin":"apps.jukebox.listen","key":"jukebox-home.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
+  {"id":"apps.jukebox.player.song-artist","plugin":"apps.jukebox.player","key":"song-artist","meta":{"kind":"dispatch","reorderable":false,"layoutNodes":false},"inMain":true},
+  {"id":"apps.jukebox.player.song-place","plugin":"apps.jukebox.player","key":"song-place","meta":{"kind":"dispatch","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"apps.jukebox.shell.bottom-bar","plugin":"apps.jukebox.shell","key":"bottom-bar","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.jukebox.shell.search","plugin":"apps.jukebox.shell","key":"search","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.jukebox.shell.sidebar","plugin":"apps.jukebox.shell","key":"sidebar","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},

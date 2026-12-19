@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: The Jukebox's Inbox — the sidebar's Inbox entry (its count) and its pane: the songs not filed yet, newest first, as a DataView (sorted; searched from the app's top search), each row filed in one press under its suggested known artist (the artist it was saved with, or one whose name is in its title) or under a tag picked from the tag tree (it then leads the song's tags); File all N known artists files every suggested song at once (server side, the whole inbox); Listen through plays the inbox; a box on top adds a song by pasting its link (titled from the link — a YouTube video's own title —, into the inbox; a link already saved says so).
+- Description: The Jukebox's Inbox — the sidebar's Inbox entry (its count) and its pane: the songs not filed yet, newest first, as a DataView (sorted; searched from the app's top search), each row filed in one press under its suggested known artist (the artist it was saved with, or one whose name is in its title) or under a tag picked from the tag tree (it then leads the song's tags); File all N known artists files every suggested song at once (server side, the whole inbox); Listen through plays the inbox; a box on top adds a song by pasting its link (titled from the link — a YouTube video's own title —, into the inbox; a link already saved says so). The player bar's title opens the Inbox for a song not filed yet (JukeboxPlayerSlots.SongPlace).
 - Web:
   - Slots:
     - `jukebox-inbox.actions`
@@ -14,18 +14,19 @@
     - `inbox-actions` ← `apps.jukebox.inbox`
   - Contributes:
     - `Pane.Register` "jukebox-inbox"
+    - `JukeboxPlayerSlots.SongPlace` → `SongInboxLink`
     - `JukeboxShell.Sidebar` "Inbox"
     - `inbox-actions` "play" → `PlayInboxAction`
     - `inbox-actions` "file-artist" → `FileUnderArtistAction`
     - `inbox-actions` "file-tag" → `FileUnderTagAction`
-  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×5
     - `apps/jukebox/library-core` ×4
+    - `apps/jukebox/player` ×4
     - `network/live/live-state` ×4
     - `primitives/pane` ×4
     - `primitives/css/ui-kit` ×3
     - `apps/jukebox/library.usePlayScope`
-    - `apps/jukebox/player.useJukeboxPlayer`
     - `apps/jukebox/shell.JukeboxShell`
     - `network/live.useLive`
     - `primitives/app-shell.opensPane`

@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: The Jukebox library: the sidebar's All songs entry and Tags region — the one nested tag tree (a neutral mark, no colours, a song count and a hover Shuffle per tag) with the artists of each tag nested under it (those with more than one song, at most six, then "N more artists" / "Show fewer"; the open artist always listed) — and the song view each opens: a DataView over the songs scoped to all songs, a tag (its sub-tags' songs too) or an artist, as a list or a gallery of YouTube stills (a dead video dimmed), grouped by artist (an avatar per group, one-song unknown artists folded into Other artists), genre, year saved or source. The saved views — This month, years ago (saved in this month of an earlier year), Forgotten gems (saved before 2016), Recently saved (the last 150 saves), Not on YouTube, Broken links (every song whose video is dead) — each a sidebar entry (and a housekeeping view opened from Explore: Saved twice) with its count and a whole song view of its own (its own grouping and order), whose Play / Shuffle play what it shows, and what the SavedViewActions slot adds to its header (find-video's Find new videos on Broken links). A tag's header shows its cover mosaic, counts and Shuffle; an artist's its avatar, counts, Play / Shuffle and its tags. Row actions: Play (the scope from the row, in the view's order), Play next, Add to queue, Go to artist, Open on YouTube, Info (a card of what is known about the song: its bookmark title, link with Copy, when it was saved, its tags, its listens, and whether its YouTube video plays — the player's and oEmbed's dated evidence, a removed video said so, with what the SongInfo.DeadActions slot offers — find-video's Find a new video —; a replaced video says when, its old link kept as "Was …"); a group header's Play plays the whole group read from the server. The app's search (JukeboxShell.Search, the top strip): songs (ranked: title start, a title word's start, in the title, the artist, a tag), artists and tags as you type, each word matched in a song's title, artist or tags; recent searches before typing; Everywhere / In <the open tag, artist or saved view>; a song plays from the search's songs, an artist or a tag opens (Shuffle beside), Show all N songs opens the search pane — every song of the search as a song view, its header the query, its count, the artists and tags it names, Play all / Shuffle. The songs lists themselves no longer carry a search box.
+- Description: The Jukebox library: the sidebar's All songs entry and Tags region — the one nested tag tree (a neutral mark, no colours, a song count and a hover Shuffle per tag) with the artists of each tag nested under it (those with more than one song, at most six, then "N more artists" / "Show fewer"; the open artist always listed) — and the song view each opens: a DataView over the songs scoped to all songs, a tag (its sub-tags' songs too) or an artist, as a list or a gallery of YouTube stills (a dead video dimmed), grouped by artist (an avatar per group, one-song unknown artists folded into Other artists), genre, year saved or source. The saved views — This month, years ago (saved in this month of an earlier year), Forgotten gems (saved before 2016), Recently saved (the last 150 saves), Not on YouTube, Broken links (every song whose video is dead) — each a sidebar entry (and a housekeeping view opened from Explore: Saved twice) with its count and a whole song view of its own (its own grouping and order), whose Play / Shuffle play what it shows, and what the SavedViewActions slot adds to its header (find-video's Find new videos on Broken links). A tag's header shows its cover mosaic, counts and Shuffle; an artist's its avatar, counts, Play / Shuffle and its tags. Row actions: Play (the scope from the row, in the view's order), Play next, Add to queue, Go to artist, Open on YouTube, Info (a card of what is known about the song: its bookmark title, link with Copy, when it was saved, its tags, its listens, and whether its YouTube video plays — the player's and oEmbed's dated evidence, a removed video said so, with what the SongInfo.DeadActions slot offers — find-video's Find a new video —; a replaced video says when, its old link kept as "Was …"); a group header's Play plays the whole group read from the server. The player bar's title opens the playing song's first tag and its artist line the song's artist (JukeboxPlayerSlots.SongPlace / SongArtist). The app's search (JukeboxShell.Search, the top strip): songs (ranked: title start, a title word's start, in the title, the artist, a tag), artists and tags as you type, each word matched in a song's title, artist or tags; recent searches before typing; Everywhere / In <the open tag, artist or saved view>; a song plays from the search's songs, an artist or a tag opens (Shuffle beside), Show all N songs opens the search pane — every song of the search as a song view, its header the query, its count, the artists and tags it names, Play all / Shuffle. The songs lists themselves no longer carry a search box.
 - Web:
   - Slots:
     - `jukebox-songs.actions`
@@ -25,24 +25,26 @@
     - `SongActions` ← `apps.jukebox.library`
     - `SongInfo.DeadActions` ← `apps.jukebox.find-video`
     - `SavedViewActions` ← `apps.jukebox.find-video`
-  - Contributes: 23 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes: 25 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `JukeboxShell.Sidebar` ×10
     - `SongActions` ×6
     - `Pane.Register` ×5
     - `FieldPresentation.Register` "entity:jukebox_songs"
+    - `JukeboxPlayerSlots.SongArtist` → `SongArtistLink`
+    - `JukeboxPlayerSlots.SongPlace` → `SongTagLink`
     - `JukeboxShell.Search` → `LibrarySearch`
-  - Uses: 75 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 78 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×12
     - `network/live/live-state` ×7
     - `primitives/app-shell/top-search` ×7
     - `primitives/pane` ×5
     - `apps/jukebox/library-core` ×4
+    - `apps/jukebox/player` ×4
     - `network/live` ×4
     - `primitives/tree` ×4
     - `primitives/css/ui-kit` ×3
     - `primitives/app-shell` ×2
     - `primitives/link-gesture/new-tab` ×2
-    - `apps/jukebox/player.useJukeboxPlayer`
     - `apps/jukebox/shell.JukeboxShell`
     - `fields/date/format.useDateFormatter`
     - `primitives/copy-to-clipboard.CopyButton`
