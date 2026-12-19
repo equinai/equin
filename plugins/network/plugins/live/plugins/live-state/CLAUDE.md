@@ -834,9 +834,18 @@ CLAUDE.md, *Data arriving*, for what that costs. Pinned by
   or silent question and an in-browser server are reported as before
   (equin.ai, report-1794962221-4ztwpq: a tab's socket read "open" 38 s after
   its frames stopped arriving; the fresh one was answered in 100 ms).
-  Hidden time is not taken out of this wait: a deadline that fires on time
-  shows the page ran, so the wait is the link's or the server's, whichever
-  the trail names.
+- **The deadline's clock is the reader's: visible time only.** A sub's wait
+  counts only while the page is shown (page-pauses' `pausesDuring` takes the
+  hidden and frozen time out), the timer is not armed while the page is
+  hidden, and showing it arms it again; `UnansweredSubReport.oldestVisibleMs`
+  is the part that counted. A hidden tab's browser throttles its socket and
+  fetches, not only its timers: tabs never shown had a sub the box read 8.1 s
+  after send, an answer the box sent not delivered 7 s later, an answer-trail
+  fetch unanswered 11 s — with every timer on time (report-1794962221-4ztwpq,
+  "0s visible", 5 sightings). That wait measures the browser, and no reader
+  waited, so it is never judged; a real hang is still there once the page is
+  shown and outlasts a window of visible time. A late fire (a frozen page)
+  restarts the window as before.
 - **A sub the server is still loading is the load's, not the socket's**
   (`unansweredVerdict` → `loading`). When the trail says `received`, a load of
   the tuple running and no read of it queued for a slot, and the server
@@ -963,7 +972,7 @@ answers (as a keep-alive one does). Placed by `network/live`'s
 - Description: Server live-state primitive: useResource hook + NotificationsProvider + NotificationsClient. Thin TanStack Query wrapper over the app's tab-shared /ws/notifications channel. useQueryResource reads a local async load (not a server read — those are live) as a ResourceResult.
 - Load-bearing: yes
 - Web:
-  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/networking` ×12
     - `primitives/css/placeholder` ×3
     - `primitives/css/center.Center`
@@ -976,6 +985,7 @@ answers (as a keep-alive one does). Placed by `network/live`'s
     - `primitives/latest-ref.useEventCallback`
     - `primitives/loading.Loading`
     - `primitives/log-channels.clientLog`
+    - `primitives/perfs/page-pauses.pausesDuring`
     - `primitives/scope/automation.AUTOMATED_BROWSER`
     - `primitives/scope/tab-id.getTabId`
   - Exports (types):

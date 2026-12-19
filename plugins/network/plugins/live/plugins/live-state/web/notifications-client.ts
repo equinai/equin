@@ -22,6 +22,7 @@ import {
   type TaskMarkText,
 } from "@plugins/primitives/plugins/perfs/plugins/task-marks/core";
 import { getTabId } from "@plugins/primitives/plugins/scope/plugins/tab-id/web";
+import { pausesDuring } from "@plugins/primitives/plugins/perfs/plugins/page-pauses/web";
 import type { LoadWait, ResourceDescriptor, ResourceOrigin } from "../core";
 import { mergeKeyedDelta } from "./keyed-delta-merge";
 import { markDataArrived } from "@plugins/reports/plugins/render-loop/plugins/activity/core";
@@ -1183,8 +1184,11 @@ export class NotificationsClient {
       // and the user coming back to the tab. Only tuples in error are refetched
       // (a healthy read is already live over the socket).
       const visibility = () => {
-        if (document.visibilityState === "visible")
-          this.retryFailing("visible");
+        if (document.visibilityState !== "visible") return;
+        this.retryFailing("visible");
+        // The unanswered-sub clock runs again (`armUnansweredCheck`).
+        for (const channel of Object.values(this.channels) as SocketChannel[])
+          this.armUnansweredCheck(channel);
       };
       const online = () => this.retryFailing("online");
       this.retryListeners = { online, visibility };
@@ -3264,41 +3268,75 @@ export class NotificationsClient {
 
   /**
    * One armed timeout per channel, due when its oldest awaiting sub crosses
-   * `UNANSWERED_SUB_MS` — armed only while some sub awaits, so an idle channel
-   * holds no timer (no polling). On firing, every sub past the deadline is
-   * reported ONCE, as one batch, and stops awaiting; the timer re-arms for the
-   * rest. A wait counts only from when this page could run: a deadline that
-   * fires late (the page frozen — a hidden phone tab, a sleeping laptop — or
-   * its thread stalled) judges nothing, since the answer may be queued behind
-   * it, and restarts every window from then (`unansweredRanSince`). A wait
-   * across a suspension is thus never reported, rather than reported and
-   * muted; a real hang outlasts a fresh window and is.
+   * `UNANSWERED_SUB_MS` of VISIBLE wait — armed only while some sub awaits and
+   * the page is shown, so an idle or hidden channel holds no timer (no
+   * polling); showing the page arms it again. On firing, every sub past the
+   * deadline is reported ONCE, as one batch, and stops awaiting; the timer
+   * re-arms for the rest.
+   *
+   * The clock is the reader's: a wait counts only while the page is visible
+   * (`visibleWaitMs`). A hidden tab is throttled by its browser — its
+   * timers, and its socket and fetches too: on equin.ai, tabs never shown
+   * ("0s visible") had their sub read by the box 8.1 s after send, their
+   * answer not delivered 7 s after the box sent it, and an answer-trail fetch
+   * the box answers in ms unanswered for 11 s, while every timer fired on
+   * time (report-1794962221-4ztwpq, 5 sightings 11-23 → 12-19). That wait
+   * measures the browser, not the link or the server, and a reader who
+   * cannot see the page waited for nothing — so it is never judged. A real
+   * hang is still there once the page is shown and outlasts a window of
+   * visible time. Besides, a deadline that fires late (the page frozen — a
+   * sleeping laptop — or its thread stalled) judges nothing, since the
+   * answer may be queued behind it, and restarts every window from then
+   * (`unansweredRanSince`).
    */
   private armUnansweredCheck(channel: SocketChannel): void {
     if (channel.unansweredTimer !== undefined) return;
-    let oldest: number | undefined;
+    if (
+      typeof document !== "undefined" &&
+      document.visibilityState === "hidden"
+    )
+      return;
+    const now = Date.now();
+    let dueIn: number | undefined;
     for (const sub of channel.subs.values()) {
       if (sub.awaiting === undefined || sub.waiting !== undefined) continue;
-      const from = this.judgedFrom(channel, sub.awaiting.since);
-      if (oldest === undefined || from < oldest) oldest = from;
+      const left =
+        UNANSWERED_SUB_MS -
+        this.visibleWaitMs(channel, sub.awaiting.since, now);
+      if (dueIn === undefined || left < dueIn) dueIn = left;
     }
-    if (oldest === undefined) return;
-    const dueAt = oldest + UNANSWERED_SUB_MS;
+    if (dueIn === undefined) return;
+    const dueAt = now + Math.max(0, dueIn);
     channel.unansweredTimer = setTimeout(
       () => {
         channel.unansweredTimer = undefined;
-        const now = Date.now();
-        if (firedLate(dueAt, now)) channel.unansweredRanSince = now;
-        else this.reportUnanswered(channel, now);
+        const firedAt = Date.now();
+        if (firedLate(dueAt, firedAt)) channel.unansweredRanSince = firedAt;
+        else this.reportUnanswered(channel, firedAt);
         this.armUnansweredCheck(channel);
       },
-      Math.max(0, dueAt - Date.now()),
+      Math.max(0, dueAt - now),
     );
   }
 
   /** When a wait that began at `since` starts counting (`unansweredRanSince`). */
   private judgedFrom(channel: SocketChannel, since: number): number {
     return Math.max(since, channel.unansweredRanSince ?? 0);
+  }
+
+  /**
+   * How much of a wait that began at `since` counts at `now`: from
+   * `judgedFrom`, minus the time the page was hidden or frozen meanwhile
+   * (page-pauses, the one owner of that record).
+   */
+  private visibleWaitMs(
+    channel: SocketChannel,
+    since: number,
+    now: number,
+  ): number {
+    const from = this.judgedFrom(channel, since);
+    if (now <= from) return 0;
+    return now - from - pausesDuring(from, now).hiddenMs;
   }
 
   private reportUnanswered(channel: SocketChannel, now: number): void {
@@ -3312,7 +3350,7 @@ export class NotificationsClient {
       // restarts the clock, so these are not unanswered on this connection.
       if (!open) sub.awaiting = undefined;
       else if (
-        now - this.judgedFrom(channel, sub.awaiting.since) >=
+        this.visibleWaitMs(channel, sub.awaiting.since, now) >=
         UNANSWERED_SUB_MS
       )
         late.push(sub);
@@ -3324,6 +3362,7 @@ export class NotificationsClient {
     const server = unansweredServer(socket, this.server);
     const asked = oldest.awaiting!;
     const oldestWaitMs = now - asked.since;
+    const oldestVisibleMs = this.visibleWaitMs(channel, asked.since, now);
     for (const sub of late) {
       sub.judging = sub.awaiting;
       sub.awaiting = undefined;
@@ -3338,6 +3377,7 @@ export class NotificationsClient {
       oldestKey: oldest.key,
       oldestParams: paramsKey(oldest.params),
       oldestWaitMs,
+      oldestVisibleMs,
       attachedTabs: channel.ws.attachedTabs,
       connection,
     };

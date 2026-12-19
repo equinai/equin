@@ -54933,7 +54933,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `liveStringArray` — A jsonb string array (tags, label ids).
         - **`live-state`** — Server live-state primitive: useResource hook + NotificationsProvider + NotificationsClient. Thin TanStack Query wrapper over the app's tab-shared /ws/notifications channel. useQueryResource reads a local async load (not a server read — those are live) as a ResourceResult.
           - Web:
-            - Uses: 27 symbols — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Uses: 28 symbols — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `primitives/networking` ×12
               - `primitives/css/placeholder` ×3
               - `primitives/css/center.Center`
@@ -54946,6 +54946,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/latest-ref.useEventCallback`
               - `primitives/loading.Loading`
               - `primitives/log-channels.clientLog`
+              - `primitives/perfs/page-pauses.pausesDuring`
               - `primitives/scope/automation.AUTOMATED_BROWSER`
               - `primitives/scope/tab-id.getTabId`
             - Exports (types):
@@ -71063,6 +71064,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `debug/latency-ledger`
               - `debug/slow-ops`
+              - `network/live/live-state`
           - Web:
             - Exports (types): `PagePauses`
             - Exports (values):

@@ -56,6 +56,11 @@ export interface UnansweredSubReport {
   oldestKey: string;
   oldestParams: string;
   oldestWaitMs: number;
+  /**
+   * How much of that wait counted: visible, awake time since it began (or
+   * since the deadline last fired late) — always at least `UNANSWERED_SUB_MS`.
+   */
+  oldestVisibleMs: number;
   /** The transport's view: tabs on the shared socket and this tab's connection id. */
   attachedTabs: number | null;
   connection: string | null;

@@ -309,23 +309,21 @@ export function WedgeWatchdog() {
 
     // --- Signal 4: subs the server never answered on an open socket ---
     unansweredSubReportSink.register((r) => {
-      // A wait across a suspension never gets here: live-state judges a wait
-      // only from when the page could run (its deadline restarts on a late
-      // fire). Hidden is not frozen: a hidden tab that runs measures the
-      // server's silence as well as a visible one (2026-11-12: hidden tabs
-      // measured reports.list:rows unanswered 18–111 s, muted as suspended).
+      // A wait the reader could not see never gets here: live-state counts a
+      // sub's wait only while the page is visible and running (a hidden tab's
+      // browser throttles its socket and fetches, not only its timers — so
+      // that wait measures the browser), and restarts it after a late fire.
       // A frame the server never read while it answered the trail at once
       // never gets here either: live-state replaced that dead connection
       // (`unansweredVerdict`), the visitor's link, not the server's fault.
       // Nor does a sub the server read and is still loading (`loading`): a
       // slow load, which the server files under the load's own name.
-      const visibleMs = deadlines.visibleMsSince(Date.now() - r.oldestWaitMs);
       const file = () =>
         wedge(
           toast,
           "unanswered-sub",
           `unanswered-sub:${r.server}:${r.oldestKey}`,
-          `${r.count} sub(s) unanswered on an open ${UNANSWERED_SERVER_LABEL[r.server]} socket, oldest ${r.oldestKey} ${r.oldestParams} for ${Math.round(r.oldestWaitMs / 1000)}s (${Math.round(visibleMs / 1000)}s visible; tabs on socket: ${r.attachedTabs ?? "?"}, connection ${r.connection ?? "-"}). Where the server stands on it: ${describeUnansweredTrail(r.trail)}`,
+          `${r.count} sub(s) unanswered on an open ${UNANSWERED_SERVER_LABEL[r.server]} socket, oldest ${r.oldestKey} ${r.oldestParams} for ${Math.round(r.oldestWaitMs / 1000)}s (${Math.round(r.oldestVisibleMs / 1000)}s visible; tabs on socket: ${r.attachedTabs ?? "?"}, connection ${r.connection ?? "-"}). Where the server stands on it: ${describeUnansweredTrail(r.trail)}`,
         );
       // A server in this browser is reached without the network.
       if (r.server === "in-browser") {

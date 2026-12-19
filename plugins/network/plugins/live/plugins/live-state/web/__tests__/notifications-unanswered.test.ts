@@ -664,6 +664,99 @@ describe("NotificationsClient — unanswered subs", () => {
     expect(reports[0]!.oldestWaitMs).toBeGreaterThan(60_000);
   });
 
+  describe("the clock is the reader's: hidden time is not judged", () => {
+    const setVisibility = (state: "visible" | "hidden") => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => state,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    // page-pauses keeps the page's hidden stretches on the wall clock for the
+    // whole file: each test here runs on a day of its own, far past every
+    // other test's clock, so no stretch reaches another test's window.
+    let day = 0;
+    beforeEach(() => {
+      day++;
+      vi.setSystemTime(Date.now() + 10 * 365 * 86_400_000 + day * 86_400_000);
+    });
+    afterEach(() => setVisibility("visible"));
+    /** Let `ms` pass with the server pinging every 5 s, as a live one does. */
+    const passLive = async (socket: FakeWebSocket, ms: number) => {
+      for (let left = ms; left > 0; left -= 5_000) {
+        await vi.advanceTimersByTimeAsync(Math.min(5_000, left));
+        socket.serverSend({ kind: "ping" });
+      }
+    };
+
+    test("a sub left unanswered in a tab never shown is not reported (report-1794962221-4ztwpq: '0s visible')", async () => {
+      setVisibility("hidden");
+      const { client, socket } = await setup({ open: true });
+      client.observe("k", {}, undefined, { schema: pushSchema });
+      await flush();
+
+      // Its timers run on time all along — no late fire — yet nothing counts.
+      await passLive(socket, UNANSWERED_SUB_MS * 10);
+      expect(reports).toHaveLength(0);
+    });
+
+    test("once shown, a sub still unanswered after a full window of visible time is reported, its visible part named", async () => {
+      setVisibility("hidden");
+      const { client, socket } = await setup({ open: true });
+      client.observe("k", {}, undefined, { schema: pushSchema });
+      await flush();
+      await passLive(socket, 60_000);
+
+      setVisibility("visible");
+      await vi.advanceTimersByTimeAsync(UNANSWERED_SUB_MS - 1);
+      expect(reports).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(reports).toEqual([
+        expect.objectContaining({
+          oldestKey: "k",
+          oldestWaitMs: 60_000 + UNANSWERED_SUB_MS,
+          oldestVisibleMs: UNANSWERED_SUB_MS,
+        }),
+      ]);
+    });
+
+    test("hiding the page mid-window takes the hidden part out: the visible parts add up to the deadline", async () => {
+      const { client, socket } = await setup({ open: true });
+      client.observe("k", {}, undefined, { schema: pushSchema });
+      await flush();
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      setVisibility("hidden");
+      await passLive(socket, 30_000); // the armed timer fires hidden
+      expect(reports).toHaveLength(0);
+      setVisibility("visible");
+      await vi.advanceTimersByTimeAsync(UNANSWERED_SUB_MS - 10_000 - 1);
+      expect(reports).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(reports).toHaveLength(1);
+      expect(reports[0]!.oldestVisibleMs).toBe(UNANSWERED_SUB_MS);
+    });
+
+    test("an answer landing while hidden is never reported", async () => {
+      setVisibility("hidden");
+      const { client, socket } = await setup({ open: true });
+      client.observe("k", {}, undefined, { schema: pushSchema });
+      await flush();
+      await passLive(socket, 20_000);
+      socket.serverSend({
+        kind: "sub-ack",
+        ...requestOf(socket, "k", "tab-a"),
+        key: "k",
+        params: {},
+        value: { status: "ok" },
+        version: 1,
+      });
+      setVisibility("visible");
+      await vi.advanceTimersByTimeAsync(UNANSWERED_SUB_MS * 2);
+      expect(reports).toHaveLength(0);
+    });
+  });
+
   test("an answered sub is never reported", async () => {
     const { client, socket } = await setup({ open: true });
     client.observe("k", {}, undefined, { schema: pushSchema });

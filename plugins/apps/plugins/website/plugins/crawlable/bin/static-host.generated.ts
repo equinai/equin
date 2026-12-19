@@ -303,6 +303,7 @@ export const staticHosts: Record<string, StaticHost> = {
       "primitives/plugins/pane/plugins/back-claim",
       "primitives/plugins/pane/plugins/route-prefix",
       "primitives/plugins/perfs/plugins/boot-trace",
+      "primitives/plugins/perfs/plugins/page-pauses",
       "primitives/plugins/rank",
       "primitives/plugins/rank-reorder",
       "primitives/plugins/relative-time",
