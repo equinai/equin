@@ -7578,7 +7578,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `presets`
           - Exemptions:
             - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `web/components/ask.css` (local-part)
-        - **`decks`** — Flashcards decks, web half: registers the fcdeck / fcnode / fccard id kinds and owns Flashcards.FieldType — every field type's renderer, dispatched on the type id (with its picker sample, section example and ask rows beside it) — and the one card composition every view draws a card with: CardFace (a face, its attachments above it, at answer size its extras folded under it, one fold open at a time), FieldView and CardChip. useDeckModel compiles a deck's fields against the field types here. Flashcards decks, the record: the flashcards_decks / flashcards_nodes / flashcards_cards / flashcards_placements tables (a card belongs to its deck and sits in one or more of its sections — one card, one memory, however many sections hold it), served live (flashcards.decks, .nodes and .placements per deck, .cards as a window and by id); the field-type registries — FlashcardsServer.FieldType (portable: a deck's cards and faces are checked on every host), FieldDerive (a write-computed field's maker, partial), Generator (“10 more”, partial), Template (a ready-made deck's fields) and SourceFormat; the flashcards_read_deck and flashcards_write_deck MCP tools (ops in order, one transaction, every payload checked and derived before any row is written); the deck history source (every tool write a version, restorable); and the deck settings endpoint (picked sections, shown / recalled faces — the deck's direction — round size); and the Flashcards task category, the one a new deck asked of an agent is filed under.
+        - **`decks`** — Flashcards decks, web half: registers the fcdeck / fcnode / fccard id kinds and owns Flashcards.FieldType — every field type's renderer, dispatched on the type id (with its picker sample, section example and ask rows beside it) — and the one card composition every view draws a card with: CardFace (a face, its attachments above it), CardExtras (the card's extras folded, one fold open at a time, drawn after every face the answer shows), FieldView and CardChip. useDeckModel compiles a deck's fields against the field types here. Flashcards decks, the record: the flashcards_decks / flashcards_nodes / flashcards_cards / flashcards_placements tables (a card belongs to its deck and sits in one or more of its sections — one card, one memory, however many sections hold it), served live (flashcards.decks, .nodes and .placements per deck, .cards as a window and by id); the field-type registries — FlashcardsServer.FieldType (portable: a deck's cards and faces are checked on every host), FieldDerive (a write-computed field's maker, partial), Generator (“10 more”, partial), Template (a ready-made deck's fields) and SourceFormat; the flashcards_read_deck and flashcards_write_deck MCP tools (ops in order, one transaction, every payload checked and derived before any row is written); the deck history source (every tool write a version, restorable); and the deck settings endpoint (picked sections, shown / recalled faces — the deck's direction — round size); and the Flashcards task category, the one a new deck asked of an agent is filed under.
           - Web:
             - Slots: `Flashcards.FieldType`
             - Slot contributors:
@@ -7600,6 +7600,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FieldTypeParts`
             - Exports (values):
               - `CardChip`
+              - `CardExtras`
               - `CardFace`
               - `FieldView`
               - `Flashcards`
@@ -8206,11 +8207,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots: `roundPane.Actions`
             - Slot contributors: `roundPane.Actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "flashcards-round"
-            - Uses: 33 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md)
+            - Uses: 34 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md)
               - `primitives/pane` ×6
               - `apps/flashcards/ask` ×4
+              - `apps/flashcards/decks` ×4
               - `apps/flashcards/selector` ×4
-              - `apps/flashcards/decks` ×3
               - `primitives/css/ui-kit` ×3
               - `network/live/live-state` ×2
               - `infra/endpoints.useEndpointMutation`

@@ -15,6 +15,7 @@ import {
   type DeckModel,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
 import {
+  CardExtras,
   CardFace,
   useDeckModel,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/web";
@@ -577,7 +578,8 @@ function LookBack({
 
 /**
  * The card (the prototype's `.card`): its shown face alone; revealed, the
- * recalled face under a dashed rule, then the card's other faces small, and
+ * recalled face under a dashed rule, then the card's other faces small, then
+ * its extras folded (Explain, Details), and
  * along its top where it comes from (`.meta`): deck, sections, direction.
  * A click on a hidden card reveals it.
  */
@@ -673,6 +675,7 @@ function CardView({
           {others.length > 0 ? (
             <div className="fc-also">{others.map((f) => face(f, "chip"))}</div>
           ) : null}
+          <CardExtras model={model} card={card} />
         </div>
       ) : null}
       {shown && onAsk !== null ? (

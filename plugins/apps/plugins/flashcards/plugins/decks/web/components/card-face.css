@@ -1,14 +1,14 @@
 /* A card's face with what goes with it (decks/web CardFace): its attachments
-   above it, and — revealed, at answer size — its extras folded under it, as
-   the prototype draws its interview cards (proto-1796941087-qzib19: .ans,
-   the figure above the question, the folds). A face with neither is drawn
-   bare, so its own box is the card's. */
+   above it, as the prototype draws its interview cards
+   (proto-1796941087-qzib19: .ans, the figure above the question). A face
+   with none is drawn bare, so its own box is the card's. Revealed, the
+   card's extras fold after every face the answer shows (CardExtras). */
 
 .fc-face[data-size="answer"] { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 /* An attachment that is the question (a flag): above the face, close to it. */
 .fc-face[data-size="card"] { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 
-/* The folded extras: quiet words under the answer, opened one at a time.
+/* The folded extras (CardExtras): quiet words under the answer, opened one at a time.
    Each fold is its word then its body; the bodies take a line of their own
    after every word (`order`), so the words stay on one line above them. */
 .fc-more { align-self: stretch; margin-top: 8px; text-align: left; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 18px; }

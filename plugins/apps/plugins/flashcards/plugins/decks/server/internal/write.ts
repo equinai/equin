@@ -24,7 +24,7 @@ import {
   templates,
 } from "./registries";
 import { flattenDocument, payloadsToDerive, syncToDocument } from "./sync";
-import { applyOps, type DeckOp } from "./ops";
+import { applyOps, modelsAlong, type CompileFields, type DeckOp } from "./ops";
 import {
   emptyDiff,
   loadDeckState,
@@ -98,6 +98,7 @@ export function deckChanges(diff: DeckDiff, created: boolean): DeckChanges {
   return {
     created,
     renamed: diff.renamed,
+    fields: diff.fields,
     sections: diff.nodes,
     cards: diff.cards,
     placements: diff.placements,
@@ -115,14 +116,20 @@ export async function writeDeck(
 ): Promise<WriteDeckOutcome> {
   const target = await resolveTarget(input.deck, input.create, null);
   if (target.kind === "refused") return target;
-  const model = target.model;
+  // The fields each op sees: a field op changes them for the ops after it.
+  const along = modelsAlong(target.model, input.ops, compileFields);
+  if (!along.ok) return refused(...along.problems);
+  const models = along.models;
+  // Field ops never add or retype a field computed on write, so the final
+  // model derives what every model of the call would.
+  const model = models.after.at(-1) ?? models.before;
 
   // Check, then derive, every payload the ops write — before any row is touched.
   const problems: string[] = [];
   const payloads = new Map<number, CardJson>();
   for (const [i, op] of input.ops.entries()) {
     if (op.op !== "add_card" && op.op !== "edit_card") continue;
-    const checked = model.checkCard(op.payload);
+    const checked = models.after[i]!.checkCard(op.payload);
     if (checked.ok) payloads.set(i, checked.payload);
     else
       for (const p of checked.problems)
@@ -156,7 +163,7 @@ export async function writeDeck(
     input.deck,
     input.by ?? "flashcards_write_deck",
     (before) => {
-      const applied = applyOps(before, model, input.ops, payloads, derived);
+      const applied = applyOps(before, models, input.ops, payloads, derived);
       return applied.ok
         ? { ok: true, state: applied.state, refs: applied.refs }
         : applied;
@@ -179,6 +186,26 @@ const templateList = () =>
     .map((t) => `\`${t.id}\``)
     .join(", ") || "none";
 
+/**
+ * A deck's fields as this host checks them — the schema, then
+ * `checkDeckFields` against the field types here — compiled. What a new
+ * deck's written-out fields and every field op of a write are checked by.
+ */
+const compileFields: CompileFields = (fields) => {
+  const parsed = DeckFieldsSchema.safeParse(fields);
+  if (!parsed.success)
+    return {
+      ok: false,
+      problems: parsed.error.issues.map(
+        (i) => `${i.path.join(".")}: ${i.message}`,
+      ),
+    };
+  const problems = checkDeckFields(parsed.data, fieldTypeOf);
+  return problems.length > 0
+    ? { ok: false, problems }
+    : { ok: true, model: deckModelOf(parsed.data) };
+};
+
 /** The fields a `create` gives a new deck, or why it gives none. */
 function fieldsOfCreate(
   create: DeckCreate,
@@ -195,17 +222,10 @@ function fieldsOfCreate(
       : { ok: true, fields: t.fields };
   }
   if (create.fields !== undefined) {
-    const parsed = DeckFieldsSchema.safeParse(create.fields);
-    if (!parsed.success)
-      return refused(
-        ...parsed.error.issues.map(
-          (i) => `create.fields.${i.path.join(".")}: ${i.message}`,
-        ),
-      );
-    const problems = checkDeckFields(parsed.data, fieldTypeOf);
-    return problems.length > 0
-      ? refused(...problems.map((p) => `create.fields: ${p}`))
-      : { ok: true, fields: parsed.data };
+    const compiled = compileFields(create.fields);
+    return compiled.ok
+      ? { ok: true, fields: compiled.model.fields }
+      : refused(...compiled.problems.map((p) => `create.fields: ${p}`));
   }
   if (formatFields !== null) return { ok: true, fields: formatFields };
   return refused(

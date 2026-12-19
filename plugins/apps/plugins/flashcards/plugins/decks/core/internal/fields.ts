@@ -8,8 +8,9 @@ import { CardJsonSchema, FACES_MAX, type CardJson } from "./card-json";
  * - `face` — a side the card shows or asks for (the Show / Recall choices);
  * - `attachment` — drawn above the face it is attached to (`attachTo`): a
  *   figure explaining the answer, a picture that is the question;
- * - `extra` — under the recalled face, folded behind its `fold` word
- *   ("Explain", "Details"); fields sharing a word share a fold;
+ * - `extra` — under the revealed answer (after every face it shows),
+ *   folded behind its `fold` word ("Explain", "Details"); fields sharing a
+ *   word share a fold;
  * - `meta` — kept with the card, never drawn (a source key, tags).
  */
 export const FIELD_ROLES = ["face", "attachment", "extra", "meta"] as const;

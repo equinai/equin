@@ -12,6 +12,7 @@ export {
 } from "./slots";
 export {
   CardChip,
+  CardExtras,
   CardFace,
   FieldView,
   type CardOf,
@@ -19,7 +20,7 @@ export {
 
 export default {
   description:
-    "Flashcards decks, web half: registers the fcdeck / fcnode / fccard id kinds and owns Flashcards.FieldType — every field type's renderer, dispatched on the type id (with its picker sample, section example and ask rows beside it) — and the one card composition every view draws a card with: CardFace (a face, its attachments above it, at answer size its extras folded under it, one fold open at a time), FieldView and CardChip. useDeckModel compiles a deck's fields against the field types here.",
+    "Flashcards decks, web half: registers the fcdeck / fcnode / fccard id kinds and owns Flashcards.FieldType — every field type's renderer, dispatched on the type id (with its picker sample, section example and ask rows beside it) — and the one card composition every view draws a card with: CardFace (a face, its attachments above it), CardExtras (the card's extras folded, one fold open at a time, drawn after every face the answer shows), FieldView and CardChip. useDeckModel compiles a deck's fields against the field types here.",
   contributions: [
     IdKinds.Kind({ kind: deckIdKind }),
     IdKinds.Kind({ kind: nodeIdKind }),

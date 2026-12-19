@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import {
+  checkDeckFields,
   compileDeck,
   defineFieldType,
   deckIdKind,
   type CardJson,
   type DeckFields,
 } from "../../core";
-import { applyOps, type DeckOp } from "./ops";
+import { applyOps, modelsAlong, type CompileFields, type DeckOp } from "./ops";
 import { pickAfterWrite, type DeckState } from "./state";
 
 const textType = defineFieldType<string>({
@@ -17,6 +18,23 @@ const textType = defineFieldType<string>({
   help: "a string",
   text: (v) => v,
 });
+/** A type computed on write (Toki Pona's sitelen sitelen, here a stand-in). */
+const madeType = defineFieldType<string>({
+  id: "made",
+  label: "Made",
+  value: z.string(),
+  help: "made on write",
+  text: (v) => v,
+  computed: { when: "write" },
+});
+const typeOf = (id: string) =>
+  id === "text" ? textType : id === "made" ? madeType : undefined;
+const compile: CompileFields = (fields) => {
+  const problems = checkDeckFields(fields, typeOf);
+  return problems.length > 0
+    ? { ok: false, problems }
+    : { ok: true, model: compileDeck(fields, typeOf) };
+};
 const FIELDS: DeckFields = {
   fields: [
     { id: "front", label: "Front", type: "text", role: "face", required: true },
@@ -27,9 +45,6 @@ const FIELDS: DeckFields = {
   chip: ["front"],
   defaultDirection: { show: ["front"], recall: ["back"] },
 };
-const kind = compileDeck(FIELDS, (id) =>
-  id === "text" ? textType : undefined,
-);
 
 const empty = (): DeckState => ({
   id: deckIdKind.mint(),
@@ -40,18 +55,25 @@ const empty = (): DeckState => ({
   placements: new Map(),
 });
 
-/** Apply with every add/edit payload checked and derived as the tool does. */
-function run(state: DeckState, ops: DeckOp[]) {
+/**
+ * Apply as the tool does: the fields walked through the ops, every add/edit
+ * payload checked by the fields its op sees, and derived. A refused payload
+ * answers like a refused op.
+ */
+function run(state: DeckState, ops: DeckOp[]): ReturnType<typeof applyOps> {
+  const along = modelsAlong(compileDeck(state.fields, typeOf), ops, compile);
+  if (!along.ok) return { ok: false, problem: along.problems.join("; ") };
   const payloads = new Map<number, CardJson>();
   const derived = new Map<number, CardJson | null>();
-  ops.forEach((op, i) => {
-    if (op.op !== "add_card" && op.op !== "edit_card") return;
-    const c = kind.checkCard(op.payload);
-    if (!c.ok) throw new Error(c.problems.join());
+  for (const [i, op] of ops.entries()) {
+    if (op.op !== "add_card" && op.op !== "edit_card") continue;
+    const c = along.models.after[i]!.checkCard(op.payload);
+    if (!c.ok)
+      return { ok: false, problem: `op ${i} payload ${c.problems.join()}` };
     payloads.set(i, c.payload);
     derived.set(i, null);
-  });
-  return applyOps(state, kind, ops, payloads, derived);
+  }
+  return applyOps(state, along.models, ops, payloads, derived);
 }
 
 function ok(r: ReturnType<typeof run>) {
@@ -188,6 +210,152 @@ describe("applyOps", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.problem).toStartWith("op 1 (move_node)");
     expect(s.nodes.size).toBe(2);
+  });
+});
+
+describe("field ops", () => {
+  const NOTE = {
+    id: "note",
+    label: "Note",
+    type: "text",
+    role: "extra",
+    fold: "Explain",
+  } as const;
+  const withNote = () =>
+    ok(
+      run(empty(), [
+        { op: "add_node", title: "N" },
+        { op: "add_field", field: NOTE },
+        {
+          op: "add_card",
+          payload: { front: "a", back: "x", note: "n" },
+          nodes: ["N"],
+        },
+        { op: "add_card", payload: { front: "b", back: "y" }, nodes: ["N"] },
+      ]),
+    ).state;
+
+  test("a field added before a card is seen by its payload; one placed goes where asked", () => {
+    const s = withNote();
+    const meaning = {
+      id: "meaning",
+      label: "Meaning",
+      type: "text",
+      role: "extra",
+      fold: "Explain",
+    } as const;
+    const r = ok(
+      run(s, [
+        { op: "add_field", field: meaning, before: "note" },
+        {
+          op: "edit_card",
+          card: "a",
+          payload: { front: "a", back: "x", meaning: "m", note: "n" },
+        },
+      ]),
+    ).state;
+    expect(r.fields.fields.map((f) => f.id)).toEqual([
+      "front",
+      "back",
+      "meaning",
+      "note",
+    ]);
+    const a = [...r.cards.values()].find((c) => c.payload.front === "a")!;
+    expect(a.payload.meaning).toBe("m");
+    // The input keeps its fields: the ops apply to a copy.
+    expect(s.fields.fields.map((f) => f.id)).toEqual(["front", "back", "note"]);
+  });
+
+  test("a payload filling a field before the op adding it is refused", () => {
+    const r = run(withNote(), [
+      {
+        op: "edit_card",
+        card: "a",
+        payload: { front: "a", back: "x", meaning: "m" },
+      },
+      {
+        op: "add_field",
+        field: { id: "meaning", label: "M", type: "text", role: "meta" },
+      },
+    ]);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.problem).toContain("no field `meaning`");
+  });
+
+  test("refused: a field the deck has, a required one, one computed on write, one the fields check refuses", () => {
+    const problemOf = (op: DeckOp) => {
+      const r = run(withNote(), [op]);
+      if (r.ok) throw new Error("expected a refusal");
+      return r.problem;
+    };
+    expect(problemOf({ op: "add_field", field: NOTE })).toContain(
+      "has a field `note` already",
+    );
+    expect(
+      problemOf({
+        op: "add_field",
+        field: { ...NOTE, id: "must", required: true },
+      }),
+    ).toContain("cannot be `required`");
+    expect(
+      problemOf({
+        op: "add_field",
+        field: {
+          id: "pic",
+          label: "Pic",
+          type: "made",
+          role: "meta",
+          source: "front",
+        },
+      }),
+    ).toContain("made on write");
+    expect(
+      problemOf({
+        op: "add_field",
+        field: { id: "x", label: "X", type: "nope", role: "meta" },
+      }),
+    ).toContain("no field type `nope`");
+    expect(
+      problemOf({
+        op: "add_field",
+        field: { id: "y", label: "Y", type: "text", role: "extra" },
+      }),
+    ).toContain("needs `fold`");
+    expect(
+      problemOf({
+        op: "add_field",
+        field: { id: "z", label: "Z", type: "text", role: "meta" },
+        after: "nowhere",
+      }),
+    ).toStartWith("op 0 (add_field): no field `nowhere`");
+  });
+
+  test("edit_field renames, refolds and clears options; a fold on a face is refused", () => {
+    const r = ok(
+      run(withNote(), [
+        { op: "edit_field", field: "note", label: "Notes", fold: "Details" },
+      ]),
+    ).state;
+    expect(r.fields.fields.find((f) => f.id === "note")).toEqual({
+      ...NOTE,
+      label: "Notes",
+      fold: "Details",
+    });
+    const withOptions = ok(
+      run(r, [{ op: "edit_field", field: "note", options: { look: "x" } }]),
+    ).state;
+    expect(
+      withOptions.fields.fields.find((f) => f.id === "note")?.options,
+    ).toEqual({ look: "x" });
+    const cleared = ok(
+      run(withOptions, [{ op: "edit_field", field: "note", options: null }]),
+    ).state;
+    expect(
+      "options" in cleared.fields.fields.find((f) => f.id === "note")!,
+    ).toBe(false);
+    const bad = run(r, [{ op: "edit_field", field: "front", fold: "X" }]);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.problem).toContain("only an extra takes `fold`");
   });
 });
 

@@ -15,6 +15,7 @@ import {
 const changes: DeckChanges = {
   created: true,
   renamed: false,
+  fields: { added: 1, changed: 1, removed: 0 },
   sections: { added: 2, changed: 0, removed: 1 },
   cards: { added: 12, changed: 3, removed: 0 },
   placements: { added: 12, changed: 0, removed: 0 },
@@ -22,6 +23,7 @@ const changes: DeckChanges = {
 const none: DeckChanges = {
   created: false,
   renamed: false,
+  fields: { added: 0, changed: 0, removed: 0 },
   sections: { added: 0, changed: 0, removed: 0 },
   cards: { added: 0, changed: 0, removed: 0 },
   placements: { added: 0, changed: 0, removed: 0 },
@@ -149,6 +151,15 @@ describe("flashcards_write_deck answer", () => {
     test(c.kind, () => {
       expect(readWriteDeckAnswer(formatWriteDeckAnswer(c))).toEqual(c);
     });
+});
+
+test("a write answer from before fields could change reads with no field changed", () => {
+  const read = readWriteDeckAnswer('Deck "Toki Pona" fcdeck-1: 2 cards added.');
+  expect(read.kind === "written" && read.changes.fields).toEqual({
+    added: 0,
+    changed: 0,
+    removed: 0,
+  });
 });
 
 describe("flashcards_import_deck answer", () => {

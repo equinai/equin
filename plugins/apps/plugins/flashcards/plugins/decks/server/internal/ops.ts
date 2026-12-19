@@ -1,13 +1,17 @@
 import { z } from "zod";
 import { Rank } from "@plugins/primitives/plugins/rank/core";
 import {
+  CardJsonSchema,
   CARDS_PER_DECK_MAX,
   cardIdKind,
+  DeckFieldSchema,
   NODES_PER_DECK_MAX,
   nodeIdKind,
   PLACEMENTS_PER_DECK_MAX,
   type CardId,
   type CardJson,
+  type DeckField,
+  type DeckFields,
   type DeckModel,
   type NodeId,
 } from "../../core";
@@ -46,6 +50,10 @@ const CardRefSchema = z
   .describe(
     "A card: its `fccard-…` id, a `$ref` an earlier `add_card` of this call named, or its identity in the deck (Toki Pona: its text, `loje`).",
   );
+const FieldRefSchema = z
+  .string()
+  .min(1)
+  .describe("A field of the deck, by its id (`note`).");
 const PositionSchema = {
   after: z
     .string()
@@ -67,6 +75,29 @@ export const DeckOpSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("rename_deck"),
     name: z.string().trim().min(1).max(TITLE_MAX),
+  }),
+  z.object({
+    op: z.literal("add_field"),
+    field: DeckFieldSchema.describe(
+      "The new field, as in `create: { fields }` — never `required` (the deck's cards do not fill it yet); a type computed on write is refused (the deck's cards were written without it).",
+    ),
+    after: FieldRefSchema.optional().describe(
+      "Put it right after this field in the deck's field order (the order extras and the payload are drawn in).",
+    ),
+    before: FieldRefSchema.optional().describe(
+      "Put it right before this field. Neither: last.",
+    ),
+  }),
+  z.object({
+    op: z.literal("edit_field"),
+    field: FieldRefSchema,
+    label: DeckFieldSchema.shape.label.optional(),
+    fold: DeckFieldSchema.shape.fold.describe(
+      "An extra's fold word (fields sharing a word share a fold).",
+    ),
+    options: CardJsonSchema.nullable()
+      .optional()
+      .describe("What its type reads besides the value; null clears them."),
   }),
   z.object({
     op: z.literal("add_node"),
@@ -170,6 +201,110 @@ export type DerivedByOp = ReadonlyMap<number, CardJson | null>;
 /** The checked payload of each `add_card` / `edit_card` op, by op index. */
 export type PayloadByOp = ReadonlyMap<number, CardJson>;
 
+/**
+ * A deck's fields checked as `create: { fields }` checks them (the schema,
+ * then `checkDeckFields` against the field types here) and compiled, or why
+ * they are not a deck's fields. The caller's: ops stay pure.
+ */
+export type CompileFields = (
+  fields: DeckFields,
+) =>
+  { ok: true; model: DeckModel } | { ok: false; problems: readonly string[] };
+
+/**
+ * The deck's model through a call: field ops change it for every op after
+ * them, so one call can add a field and fill its cards.
+ */
+export interface OpModels {
+  /** The model the call starts from (the deck's fields as stored). */
+  readonly before: DeckModel;
+  /** The model once op `i` is applied, by op index: what its payload is checked by. */
+  readonly after: readonly DeckModel[];
+}
+
+/** The fields once a field op is applied, or why it is refused (before the fields are checked as a whole). */
+function fieldsAfterOp(
+  fields: DeckFields,
+  op: Extract<DeckOp, { op: "add_field" | "edit_field" }>,
+): { ok: true; fields: DeckFields } | { ok: false; problem: string } {
+  const list = fields.fields;
+  const indexOf = (id: string) => list.findIndex((f) => f.id === id);
+  if (op.op === "edit_field") {
+    const at = indexOf(op.field);
+    if (at < 0) return { ok: false, problem: `no field \`${op.field}\`` };
+    const edited: DeckField = { ...list[at]! };
+    if (op.label !== undefined) edited.label = op.label;
+    if (op.fold !== undefined) edited.fold = op.fold;
+    if (op.options === null) delete edited.options;
+    else if (op.options !== undefined) edited.options = op.options;
+    return {
+      ok: true,
+      fields: {
+        ...fields,
+        fields: list.map((f, i) => (i === at ? edited : f)),
+      },
+    };
+  }
+  const f = op.field;
+  if (indexOf(f.id) >= 0)
+    return { ok: false, problem: `the deck has a field \`${f.id}\` already` };
+  if (f.required === true)
+    return {
+      ok: false,
+      problem: `a field added to a deck cannot be \`required\`: the cards it holds do not fill \`${f.id}\` — add it optional`,
+    };
+  if (op.after !== undefined && op.before !== undefined)
+    return { ok: false, problem: "give `after` or `before`, not both" };
+  let at = list.length;
+  const anchor = op.after ?? op.before;
+  if (anchor !== undefined) {
+    const i = indexOf(anchor);
+    if (i < 0) return { ok: false, problem: `no field \`${anchor}\`` };
+    at = op.after !== undefined ? i + 1 : i;
+  }
+  return {
+    ok: true,
+    fields: { ...fields, fields: [...list.slice(0, at), f, ...list.slice(at)] },
+  };
+}
+
+/**
+ * Walk a call's ops through the deck's fields: each field op applied and
+ * the result checked whole (`compile`, the same check a new deck's fields
+ * get), so the ops after it are checked by the fields it made. Pure but for
+ * `compile`. The first field op refused refuses the call.
+ */
+export function modelsAlong(
+  before: DeckModel,
+  ops: readonly DeckOp[],
+  compile: CompileFields,
+): { ok: true; models: OpModels } | { ok: false; problems: string[] } {
+  const after: DeckModel[] = [];
+  let current = before;
+  for (const [i, op] of ops.entries()) {
+    if (op.op === "add_field" || op.op === "edit_field") {
+      const refuse = (problems: readonly string[]) => ({
+        ok: false as const,
+        problems: problems.map((p) => `op ${i} (${op.op}): ${p}`),
+      });
+      const next = fieldsAfterOp(current.fields, op);
+      if (!next.ok) return refuse([next.problem]);
+      const compiled = compile(next.fields);
+      if (!compiled.ok) return refuse(compiled.problems);
+      if (op.op === "add_field") {
+        const added = compiled.model.field(op.field.id);
+        if (compiled.model.typeOf(added).computed === "write")
+          return refuse([
+            `\`${added.id}\` is made on write (${added.type}): the deck's cards were written without it, so it cannot be added to them`,
+          ]);
+      }
+      current = compiled.model;
+    }
+    after.push(current);
+  }
+  return { ok: true, models: { before, after } };
+}
+
 export type ApplyResult =
   | {
       ok: true;
@@ -211,18 +346,27 @@ function rankAmong<T extends { rank: string }>(
 }
 
 /**
- * Apply `ops` to a copy of `before`, in order. Pure: the payloads were
- * checked and derived by the caller (`payloads` / `derived`, by op index),
- * and the result is written as one diff. The first refused op refuses all,
+ * Apply `ops` to a copy of `before`, in order. Pure: the fields each op
+ * sees were walked by the caller (`models`, `modelsAlong`), the payloads
+ * checked and derived by them (`payloads` / `derived`, by op index), and
+ * the result is written as one diff. The first refused op refuses all,
  * naming its index.
  */
 export function applyOps(
   before: DeckState,
-  model: DeckModel,
+  models: OpModels,
   ops: readonly DeckOp[],
   payloads: PayloadByOp,
   derived: DerivedByOp,
 ): ApplyResult {
+  if (models.after.length !== ops.length)
+    throw new Error(
+      `flashcards: ${models.after.length} models for ${ops.length} ops`,
+    );
+  // A field op never changes what a card's identity reads (`identity` is
+  // not an op's to edit, and a field's type is not either), so one model
+  // names every card of the call.
+  const model = models.before;
   const s = cloneState(before);
   const nodeRefs = new Map<string, NodeId>();
   const cardRefs = new Map<string, CardId>();
@@ -357,6 +501,10 @@ export function applyOps(
       switch (op.op) {
         case "rename_deck":
           s.name = op.name;
+          break;
+        case "add_field":
+        case "edit_field":
+          s.fields = models.after[i]!.fields;
           break;
         case "add_node": {
           const parent = op.parent == null ? null : node(op.parent).id;

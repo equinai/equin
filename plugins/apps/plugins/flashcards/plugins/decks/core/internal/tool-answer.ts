@@ -16,12 +16,14 @@ export interface DeckChangeCount {
 export interface DeckChanges {
   created: boolean;
   renamed: boolean;
+  /** The deck's fields (an answer from before fields could change: none). */
+  fields: DeckChangeCount;
   sections: DeckChangeCount;
   cards: DeckChangeCount;
   placements: DeckChangeCount;
 }
 
-const COUNTED = ["sections", "cards", "placements"] as const;
+const COUNTED = ["fields", "sections", "cards", "placements"] as const;
 const VERBS = ["added", "changed", "removed"] as const;
 
 /** One line saying what a write changed (also the history version's label). */
@@ -41,6 +43,7 @@ export function readDeckChanges(text: string): DeckChanges | null {
   const c: DeckChanges = {
     created: false,
     renamed: false,
+    fields: zero(),
     sections: zero(),
     cards: zero(),
     placements: zero(),
@@ -51,7 +54,7 @@ export function readDeckChanges(text: string): DeckChanges | null {
     else if (part === "renamed") c.renamed = true;
     else {
       const m =
-        /^(\d+) (sections|cards|placements) (added|changed|removed)$/.exec(
+        /^(\d+) (fields|sections|cards|placements) (added|changed|removed)$/.exec(
           part,
         );
       if (!m) return null;

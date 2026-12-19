@@ -90,6 +90,8 @@ Ops (\`op\` field):
 - \`place_card\` { card, node, after?|before? } — put an existing card in another section too (or move it within one). \`unplace_card\` { card, node } — take it out of one section (refused if it would be in none).
 - \`edit_card\` { card, payload } — its whole new payload; the card keeps its id and the user's memory of it. \`delete_card\` { card } — gone, with its memory.
 - \`rename_deck\` { name }.
+- \`add_field\` { field: { id, label, type, role, source?, attachTo?, fold?, options? }, after?|before? (a field id) } — a new field for the deck's cards, last in its field order unless placed (extras are drawn in that order). Checked as \`create: { fields }\` is; never \`required\` (the cards the deck holds do not fill it), never a type computed on write. Later ops of the call see it: add the field, then \`edit_card\` each card to fill it, in one call.
+- \`edit_field\` { field (its id), label?, fold?, options? (null clears) } — how a field is named and drawn; its id, type and role stay.
 
 A section is named by its \`fcnode-…\` id, a \`$ref\` of this call, or its title when unique; a card by its \`fccard-…\` id, a \`$ref\`, or its identity (Toki Pona: its text, e.g. "loje"). Read the deck first (\`flashcards_read_deck\`) to see ids. The answer gives each \`$ref\`'s id.`,
   liveDescription: async () => decksHelp(),

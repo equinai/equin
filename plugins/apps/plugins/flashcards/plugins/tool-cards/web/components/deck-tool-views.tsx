@@ -66,6 +66,7 @@ function cardChanges(c: DeckChanges): string {
   if (cards.length > 0) parts.push(`cards ${cards.join(", ")}`);
   else if (touched(c.placements)) parts.push("cards placed");
   else if (touched(c.sections)) parts.push("sections changed");
+  if (touched(c.fields) && !c.created) parts.push("fields changed");
   if (c.renamed && !c.created) parts.push("renamed");
   return parts.length === 0 ? "nothing changed" : parts.join(", ");
 }
@@ -83,6 +84,7 @@ function ChangeLines({ changes }: { changes: DeckChanges }) {
     ].filter((p): p is string => p !== false);
     if (parts.length > 0) lines.push(`${what}: ${parts.join(", ")}`);
   };
+  say("Fields", changes.fields);
   say("Cards", changes.cards, "edited");
   say("Sections", changes.sections);
   say("Placements", changes.placements);
@@ -299,9 +301,15 @@ export type WriteDeckInput = z.infer<typeof WriteDeckInputSchema>;
 
 /** The op's target in a few words: what it names first. */
 function opTarget(op: OpInput): string {
-  for (const key of ["title", "name", "card", "node"] as const) {
+  for (const key of ["title", "name", "card", "node", "field"] as const) {
     const v = op[key];
     if (typeof v === "string") return v;
+  }
+  // `add_field` names its field as a whole (`{ id, label, … }`).
+  const field = op["field"];
+  if (typeof field === "object" && field !== null && "id" in field) {
+    const id = field.id;
+    if (typeof id === "string") return id;
   }
   const payload = op["payload"];
   if (typeof payload === "object" && payload !== null) {

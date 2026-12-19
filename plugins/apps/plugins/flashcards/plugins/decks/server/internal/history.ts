@@ -77,15 +77,30 @@ export const deckHistorySource = defineHistorySource({
       throw new Error(
         `flashcards: cannot restore ${entityId}, the deck no longer exists`,
       );
-    if (!sameJson(snap.fields, current.fields))
+    // The version's fields come back with it. A face added since is never
+    // taken away: the user's memory and study settings are kept per face.
+    const facesOf = (fields: DeckSnapshot["fields"]) =>
+      new Set(fields.fields.filter((f) => f.role === "face").map((f) => f.id));
+    const versionFaces = facesOf(snap.fields);
+    const lost = [...facesOf(current.fields)].filter(
+      (f) => !versionFaces.has(f),
+    );
+    if (lost.length > 0)
       throw new Error(
-        "flashcards: the version's deck had other fields than the deck has now",
+        `flashcards: the version has no face ${lost.join(", ")}, which the deck has now: restoring it would drop the memory kept for that face`,
       );
-    const model = deckModelOf(current.fields);
-    // Derive, before the transaction, every card whose payload the restore changes.
+    const model = deckModelOf(snap.fields);
+    // Derive, before the transaction, every card whose payload the restore
+    // changes — every card when what is derived changed with the fields.
+    const sameDerive = sameJson(
+      model.derivedFields,
+      deckModelOf(current.fields).derivedFields,
+    );
     const changed = snap.cards.filter((c) => {
       const now = current.cards.get(c.id);
-      return now === undefined || !sameJson(now.payload, c.payload);
+      return (
+        !sameDerive || now === undefined || !sameJson(now.payload, c.payload)
+      );
     });
     const results = await deriveCards(
       model,
@@ -114,9 +129,9 @@ export const deckHistorySource = defineHistorySource({
           snap.cards.map((c) => {
             const now = before.cards.get(c.id);
             let d: CardJson | null;
-            if (now !== undefined && sameJson(now.payload, c.payload))
+            if (derived.has(c.id)) d = derived.get(c.id) ?? null;
+            else if (now !== undefined && sameJson(now.payload, c.payload))
               d = now.derived;
-            else if (derived.has(c.id)) d = derived.get(c.id) ?? null;
             else
               throw new Error(
                 `flashcards: card ${c.id} changed during the restore; restore again`,

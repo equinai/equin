@@ -39,8 +39,9 @@ export function FieldView({
 /**
  * One face of a card (the round's card, its answer, a small "also" face):
  * the face's field, with the attachments the card fills for it drawn above
- * it and — at answer size — the deck's extras folded under it, one fold open
- * at a time. A face with neither is the field alone, no box of its own.
+ * it. A face with none is the field alone, no box of its own. The deck's
+ * extras are the whole card's, not a face's: `CardExtras` draws them, after
+ * every face the answer shows.
  */
 export function CardFace({
   model,
@@ -62,19 +63,38 @@ export function CardFace({
   const attachments = model.fields.fields.filter(
     (f) => f.role === "attachment" && f.attachTo === face && filled.has(f.id),
   );
-  const extras =
-    size === "answer"
-      ? model.fields.fields.filter((f) => f.role === "extra")
-      : [];
-  if (attachments.length === 0 && extras.length === 0) return view(field, size);
+  if (attachments.length === 0) return view(field, size);
   return (
     <div className="fc-face" data-size={size}>
       {attachments.map((a) => view(a, size))}
       {view(field, size)}
-      {extras.length > 0 ? (
-        <Folds extras={extras} filled={filled} view={view} />
-      ) : null}
     </div>
+  );
+}
+
+/**
+ * The deck's extras a revealed card fills, folded one fold open at a time —
+ * drawn last, under the recalled face and the other faces the answer shows,
+ * since they explain the whole card. Nothing when the card fills none.
+ */
+export function CardExtras({
+  model,
+  card,
+}: {
+  model: DeckModel;
+  card: CardOf;
+}): ReactNode {
+  const extras = model.fields.fields.filter((f) => f.role === "extra");
+  if (extras.length === 0) return null;
+  const view = (f: DeckField, s: FieldSize) => (
+    <FieldView key={f.id} model={model} field={f} card={card} size={s} />
+  );
+  return (
+    <Folds
+      extras={extras}
+      filled={model.fills(card.payload, card.derived)}
+      view={view}
+    />
   );
 }
 

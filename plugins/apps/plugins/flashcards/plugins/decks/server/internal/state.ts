@@ -53,7 +53,11 @@ export interface PlacementState {
 export interface DeckState {
   id: DeckId;
   name: string;
-  /** What the deck's cards are (`DeckFieldsSchema`); a write never changes them. */
+  /**
+   * What the deck's cards are (`DeckFieldsSchema`). A write's field ops only
+   * add fields no card fills yet and edit how a field is drawn, so every
+   * card stays valid; a history restore brings a version's fields back.
+   */
   fields: DeckFields;
   nodes: Map<NodeId, NodeState>;
   cards: Map<CardId, CardState>;
@@ -145,6 +149,8 @@ export const sameJson = (a: unknown, b: unknown) =>
 /** How many rows of each table a write touched. */
 export interface DeckDiff {
   renamed: boolean;
+  /** The deck's fields, by field id (a field changed: any of its keys). */
+  fields: { added: number; changed: number; removed: number };
   nodes: { added: number; changed: number; removed: number };
   cards: { added: number; changed: number; removed: number };
   placements: { added: number; changed: number; removed: number };
@@ -155,6 +161,7 @@ export function emptyDiff(diff: DeckDiff): boolean {
     c.added + c.changed + c.removed === 0;
   return (
     !diff.renamed &&
+    zero(diff.fields) &&
     zero(diff.nodes) &&
     zero(diff.cards) &&
     zero(diff.placements)
@@ -176,14 +183,19 @@ export async function writeDeckState(
   const deckId = before.id;
   const diff: DeckDiff = {
     renamed: before.name !== after.name,
+    fields: fieldsDiff(before.fields, after.fields),
     nodes: { added: 0, changed: 0, removed: 0 },
     cards: { added: 0, changed: 0, removed: 0 },
     placements: { added: 0, changed: 0, removed: 0 },
   };
-  if (diff.renamed)
+  const refielded = !sameJson(before.fields, after.fields);
+  if (diff.renamed || refielded)
     await tx
       .update(_flashcardsDecks)
-      .set({ name: after.name })
+      .set({
+        ...(diff.renamed && { name: after.name }),
+        ...(refielded && { fields: after.fields }),
+      })
       .where(eq(_flashcardsDecks.id, deckId));
 
   // Removals.
@@ -328,6 +340,21 @@ export async function writeDeckState(
       .set({ pickedNodeIds: picked, filledFields: filled })
       .where(eq(_flashcardsDecks.id, deckId));
   return diff;
+}
+
+/** How many of a deck's fields `after` adds, changes and removes, by field id. */
+function fieldsDiff(before: DeckFields, after: DeckFields): DeckDiff["fields"] {
+  const was = new Map(before.fields.map((f) => [f.id, f]));
+  const now = new Map(after.fields.map((f) => [f.id, f]));
+  let added = 0;
+  let changed = 0;
+  for (const [id, f] of now) {
+    const old = was.get(id);
+    if (old === undefined) added++;
+    else if (!sameJson(old, f)) changed++;
+  }
+  const removed = [...was.keys()].filter((id) => !now.has(id)).length;
+  return { added, changed, removed };
 }
 
 /**

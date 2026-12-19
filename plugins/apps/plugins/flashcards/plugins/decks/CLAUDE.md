@@ -78,10 +78,12 @@ plugin contributes:
   size), with optional `Sample` (the face picker's chip), `Example` (a
   section's example in the picker) and `AskLine` (the ask thread's rows).
 
-**One card composition.** `CardFace` (web) draws a face of a card: the face,
-the filled attachments above it, and at answer size the extras under it, one
-fold per `fold` word (in deck order, one open at a time). `CardChip` draws a
-card in a list (its `chip` fields, inline); `FieldView` one field.
+**One card composition.** `CardFace` (web) draws a face of a card: the face
+and the filled attachments above it. `CardExtras` draws the card's extras,
+one fold per `fold` word (in deck order, one open at a time) — the whole
+card's, so a view draws them last, after every face its answer shows.
+`CardChip` draws a card in a list (its `chip` fields, inline); `FieldView`
+one field.
 
 **Faces a card fills.** A card need not fill every face: a round asks one
 of its direction's (shown × recalled) pairs the card fills both of
@@ -98,12 +100,29 @@ more than two face fields, and lists those in `filled_fields`.
 - `flashcards_write_deck({ deck, create?: { template } | { fields }, ops })` — ops in order
   (`add_node`, `edit_node`, `move_node`, `delete_node`, `add_card { payload,
   nodes[] }`, `edit_card`, `place_card`, `unplace_card`, `delete_card`,
-  `rename_deck`). Sections are named by id, `$ref` (set by an earlier op of
+  `rename_deck`, `add_field { field, after?|before? }`, `edit_field { field,
+  label?, fold?, options? }`). Sections are named by id, `$ref` (set by an earlier op of
   the call) or unique title; cards by id, `$ref` or identity. Every payload is
   checked and derived BEFORE the transaction; the ops then apply to an
   in-memory copy (`applyOps`, pure, tested) and the difference is written in
   one transaction holding the deck's row (`writeDeckState`). Any refusal
   writes nothing.
+
+  **A deck's fields grow, they never shrink.** `add_field` adds a field the
+  deck's cards do not fill yet, `edit_field` changes how one is named and
+  drawn (label, fold, options) — so every card the deck holds stays valid,
+  and no op removes a field, retypes one or touches `identity`. Before any
+  payload is checked, `modelsAlong` walks the call's ops through the fields:
+  each field op applied and the result checked whole by the same check a new
+  deck's `create: { fields }` gets (the schema, then `checkDeckFields`), so
+  the ops after it — an `edit_card` filling the new field — are checked by
+  the fields it made, and one call adds a field and fills the cards. Refused:
+  an id the deck has, a `required` field (the cards it holds do not fill it),
+  a type computed on write (they were written without it). The write stores
+  the new fields (`DeckDiff.fields`, said as `N fields added` in the answer
+  and the version's label); `filled_fields` follows the cards as on any
+  write. Removing or retyping a field is no op: memory and study settings
+  are kept per face, and a card's value is checked by its field's type.
 
 - `flashcards_import_deck({ deck, create?, file, removeCards? })` (the
   `machine/` half: it reads a file on this computer) — a whole deck from a
@@ -146,7 +165,10 @@ label) and `readDeckState` are exported for the generate plugin.
 (labelled with what changed). A version holds the content without derived
 data or study settings, so it stays the size of the text; a restore keeps a
 card's derived data when its payload is unchanged and derives it again
-otherwise. Ids are kept, so restored cards keep their memory. Restore through
+otherwise. Ids are kept, so restored cards keep their memory. A version holds the deck's fields too, and a restore brings them back (a
+field added since goes, its cards' values with the version's payloads) —
+except a face added since: the memory and study settings are kept per
+face, so that restore is refused. Restore through
 `POST /api/history/flashcards-deck/:deckId/versions/:versionId/restore`
 (home's open deck card: its history button opens the dialog, each version
 shown as its sections and card counts against the deck now).
@@ -155,7 +177,7 @@ shown as its sections and card counts against the deck now).
 
 ## Plugin reference
 
-- Description: Flashcards decks, web half: registers the fcdeck / fcnode / fccard id kinds and owns Flashcards.FieldType — every field type's renderer, dispatched on the type id (with its picker sample, section example and ask rows beside it) — and the one card composition every view draws a card with: CardFace (a face, its attachments above it, at answer size its extras folded under it, one fold open at a time), FieldView and CardChip. useDeckModel compiles a deck's fields against the field types here. Flashcards decks, the record: the flashcards_decks / flashcards_nodes / flashcards_cards / flashcards_placements tables (a card belongs to its deck and sits in one or more of its sections — one card, one memory, however many sections hold it), served live (flashcards.decks, .nodes and .placements per deck, .cards as a window and by id); the field-type registries — FlashcardsServer.FieldType (portable: a deck's cards and faces are checked on every host), FieldDerive (a write-computed field's maker, partial), Generator (“10 more”, partial), Template (a ready-made deck's fields) and SourceFormat; the flashcards_read_deck and flashcards_write_deck MCP tools (ops in order, one transaction, every payload checked and derived before any row is written); the deck history source (every tool write a version, restorable); and the deck settings endpoint (picked sections, shown / recalled faces — the deck's direction — round size); and the Flashcards task category, the one a new deck asked of an agent is filed under.
+- Description: Flashcards decks, web half: registers the fcdeck / fcnode / fccard id kinds and owns Flashcards.FieldType — every field type's renderer, dispatched on the type id (with its picker sample, section example and ask rows beside it) — and the one card composition every view draws a card with: CardFace (a face, its attachments above it), CardExtras (the card's extras folded, one fold open at a time, drawn after every face the answer shows), FieldView and CardChip. useDeckModel compiles a deck's fields against the field types here. Flashcards decks, the record: the flashcards_decks / flashcards_nodes / flashcards_cards / flashcards_placements tables (a card belongs to its deck and sits in one or more of its sections — one card, one memory, however many sections hold it), served live (flashcards.decks, .nodes and .placements per deck, .cards as a window and by id); the field-type registries — FlashcardsServer.FieldType (portable: a deck's cards and faces are checked on every host), FieldDerive (a write-computed field's maker, partial), Generator (“10 more”, partial), Template (a ready-made deck's fields) and SourceFormat; the flashcards_read_deck and flashcards_write_deck MCP tools (ops in order, one transaction, every payload checked and derived before any row is written); the deck history source (every tool write a version, restorable); and the deck settings endpoint (picked sections, shown / recalled faces — the deck's direction — round size); and the Flashcards task category, the one a new deck asked of an agent is filed under.
 - Web:
   - Slots: `Flashcards.FieldType`
   - Slot contributors:
@@ -177,6 +199,7 @@ shown as its sections and card counts against the deck now).
     - `FieldTypeParts`
   - Exports (values):
     - `CardChip`
+    - `CardExtras`
     - `CardFace`
     - `FieldView`
     - `Flashcards`
