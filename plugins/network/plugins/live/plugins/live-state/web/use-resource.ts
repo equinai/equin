@@ -617,7 +617,9 @@ function tupleQueryOptions<T, P extends ResourceParams>(
 
 /**
  * Report ONE tuple's mount→settle duration (`slowResourceReportSink`), the
- * first time it holds a value — shared by `useResource` and `useResources`, so
+ * first time it is answered — a value, or a refusal (`answeredWithoutValue`:
+ * the refusal IS the answer, so a value landing later — a missing path
+ * created 91 s on — is no settle, report-1797699264-kfafbm) — shared by `useResource` and `useResources`, so
  * a tuple read either way is measured alike. live-state stays
  * threshold-agnostic: the registered reporter (a domain plugin) decides what
  * counts as slow. `startedAt` is when the tuple was observed (null: unknown).
@@ -895,20 +897,20 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
     return notePendingMount(key);
   }, [hasValue, refused, skipped, held, onScreen, key, keyStr]);
 
-  // Report the mount→settle duration once, the first time this resource leaves
-  // `pending` — if this read was ever drawn without a value
-  // (`reportTupleSettled`): a read holding its value from its first render
-  // settled at no time and reports nothing.
+  // Report the mount→settle duration once, the first time this resource is
+  // ANSWERED — a value, or a refusal (`answeredWithoutValue`) — if this read
+  // was ever drawn without an answer (`reportTupleSettled`): a read holding
+  // its answer from its first render settled at no time and reports nothing.
   useEffect(() => {
     if (reportedRef.current) return;
-    if (!hasValue) {
+    if (!hasValue && !refused) {
       waitedRef.current = true;
       return;
     }
     reportedRef.current = true;
     if (waitedRef.current)
       reportTupleSettled(notifications, key, p, startRef.current, origin);
-  }, [hasValue, notifications, key, p, origin]);
+  }, [hasValue, refused, notifications, key, p, origin]);
 
   // The query applies the selector itself (above), so `q.data` is already the
   // slice when one is passed.
@@ -1220,16 +1222,20 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
     },
     [key],
   );
-  // Each tuple's first value: its mount→settle report, once per tuple — for
-  // a tuple that waited (drawn without a value at least once); one holding
-  // its value from its first render reports nothing (`reportTupleSettled`).
+  // Each tuple's first answer (a value, or a refusal): its mount→settle
+  // report, once per tuple — for a tuple that waited (drawn without an
+  // answer at least once); one holding its answer from its first render
+  // reports nothing (`reportTupleSettled`).
   const reportedRef = useRef<Set<string>>(new Set());
   const waitedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     list.forEach((p, i) => {
       const k = tupleKeys[i]!;
       if (reportedRef.current.has(k)) return;
-      if (states[i]?.hasValue !== true) {
+      if (
+        states[i]?.hasValue !== true &&
+        !answeredWithoutValue(states[i]?.error ?? null, false)
+      ) {
         waitedRef.current.add(k);
         return;
       }

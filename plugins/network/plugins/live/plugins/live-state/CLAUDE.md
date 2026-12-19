@@ -77,8 +77,11 @@ Each tuple is read exactly as `useResource` reads it (shared
 `tupleQueryOptions`, refcount, the sub's cold-start prime, pending count, `reportTupleSettled` → Slow
 Ops) and yields `ResourceResult`s in list order. No `select`, no `gate`.
 
-A settle is reported only for a read that WAITED (drawn without a value at
-least once), by both hooks: a tuple holding its value from its first render
+A settle is the tuple's first ANSWER — a value, or a refusal (a declared
+`refused` code: `missing` for a path that is gone); a value landing after a
+refusal is not a settle (a refused stat of a folder created 91 s later was
+filed as a 91 s read, report-1797699264-kfafbm). It is reported only for a
+read that WAITED (drawn without an answer at least once), by both hooks: a tuple holding its value from its first render
 (boot-hydrated, another observer's) has no mount→settle, and a boot's few
 hundred of them, emitted from the first commit before slow-ops' collector
 registers, overflowed `slowResourceReportSink`'s hold of 100.

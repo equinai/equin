@@ -59,7 +59,8 @@ export interface SlowResourceInfo {
 }
 
 /**
- * One resource tuple's mount→first-data settle duration, emitted by
+ * One resource tuple's mount→first-answer settle duration (a value, or a
+ * declared refusal), emitted by
  * `useResource` / `useResources` once per tuple that WAITED — drawn without a
  * value at least once. A tuple holding its value from its first render
  * (boot-hydrated, another observer's) emits nothing: it has no settle to

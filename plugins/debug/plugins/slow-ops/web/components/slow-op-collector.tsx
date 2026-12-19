@@ -41,7 +41,8 @@ export function SlowOpCollector() {
   // Element signal: live-state resources hand us their mount → settle duration.
   useEffect(() => {
     slowResourceReportSink.register((info) => {
-      // Mount→first-data settle is the user-perceived time-to-content, judged
+      // Mount→first-answer settle (a value, or a refusal) is the user-perceived
+      // time-to-content, judged
       // on the resource's OWN part of it: the transport bring-up it waited out
       // is the transport's, filed once against it below (a slow boot stays
       // loud — on the op that owns it). See "Own time" in ../../CLAUDE.md.

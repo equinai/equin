@@ -36,6 +36,7 @@ import {
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import type { SlowResourceInfo } from "../slow-resource-reporter";
 import type { NotificationsClient } from "../notifications-client";
+import { ResourceHttpError } from "../resource-http-errors";
 import { createLiveStateHarness } from "../testing";
 import {
   registerResourceDescriptor,
@@ -368,6 +369,64 @@ describe("useResources", () => {
       });
       await waitFor(() => expect(reports).toHaveLength(1));
       expect(reports[0]!.params).toEqual(tuple("a"));
+    } finally {
+      slowResourceReportSink.register(null);
+    }
+  });
+
+  // report-1797699264-kfafbm: a stat of a folder not there yet was refused
+  // `missing` in 4 ms; the folder was created 91 s later and its first VALUE
+  // was filed as a 91 s read with a person waiting. The refusal is the answer.
+  it("settles a read at its refusal, and files nothing when a value lands later", async () => {
+    const d = descriptor();
+    const reports: SlowResourceInfo[] = [];
+    slowResourceReportSink.register((r) => {
+      if (r.key === d.key) reports.push(r);
+    });
+    const refuse = (
+      live: ReturnType<typeof createLiveStateHarness>,
+      n: string,
+    ) =>
+      act(() => {
+        live.queryClient
+          .getQueryCache()
+          .find({ queryKey: queryKeyFor(d.key, tuple(n)) })!
+          .setState({
+            status: "error",
+            error: new ResourceHttpError(
+              d.key,
+              422,
+              "refused",
+              undefined,
+              "No such file or folder",
+              "missing",
+            ),
+          });
+      });
+    try {
+      const live = createLiveStateHarness();
+      const one = renderHook(() => useResource(d, tuple("a")), {
+        wrapper: live.Wrapper,
+      });
+      const many = renderHook(() => useResources(d, [tuple("b")]), {
+        wrapper: live.Wrapper,
+      });
+      expect(one.result.current.status).toBe("loading");
+      expect(reports).toEqual([]);
+      refuse(live, "a");
+      refuse(live, "b");
+      await waitFor(() => expect(reports).toHaveLength(2));
+      expect(reports.map((r) => r.params)).toEqual([tuple("a"), tuple("b")]);
+      // The path appears: its value is no second settle.
+      act(() => {
+        live.queryClient.setQueryData(queryKeyFor(d.key, tuple("a")), [1]);
+        live.queryClient.setQueryData(queryKeyFor(d.key, tuple("b")), [2]);
+      });
+      await waitFor(() => expect(one.result.current.status).toBe("ready"));
+      await waitFor(() => expect(many.result.current[0]!.status).toBe("ready"));
+      one.rerender();
+      many.rerender();
+      expect(reports).toHaveLength(2);
     } finally {
       slowResourceReportSink.register(null);
     }
