@@ -303,9 +303,12 @@ opacity — resting entries in one evaluate, then each hover entry alone.
 
 **Type and ink are the words'.** Font size, weight, line height, family,
 tracking, case and `color` are read off the element that draws the entry's
-words — the parent of its first drawn text node, a ligature icon (one 4+
-character token drawn within 1.5em, the mock's Material Symbols) skipped —
-not off the entry's box: a chip's label span, whatever the badge box says.
+words — the parent of its first drawn text node holding a letter or digit
+(a symbol run before it, the mock's `♪` logo or `⌂` nav glyph, is drawn in
+whatever fallback font has that glyph, so it is passed over; a part drawing
+only symbols reads its first symbol run), a ligature icon (one 4+ character
+token drawn within 1.5em, the mock's Material Symbols) skipped — not off the
+entry's box: a chip's label span, whatever the badge box says.
 An element drawing no words (an icon button) is read off itself and its
 family reads `(no words)`. A `line-height: normal` is resolved to the px it
 lays out (one line of the same words in the same font, a hidden probe: the

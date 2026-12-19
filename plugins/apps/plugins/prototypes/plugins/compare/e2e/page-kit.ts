@@ -204,8 +204,15 @@ export function installPageKit(maxChildren: number): void {
     return ascentCanvas.measureText("0").fontBoundingBoxAscent;
   };
 
+  // The first run holding a letter or digit: a symbol run before it (the
+  // mock's "♪" logo, a "⌂" nav glyph) is drawn in whatever fallback font has
+  // that one glyph (Helvetica, Menlo, Hiragino), so reading type off it
+  // measured the symbol, not the words. A part drawing only symbols reads its
+  // first symbol run.
+  const WORDY = /[\p{L}\p{N}]/u;
   const wordsOf = (el: Element): Element | null => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let firstSymbols: Element | null = null;
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const text = (n.textContent ?? "").trim();
       const parent = n.parentElement;
@@ -213,9 +220,10 @@ export function installPageKit(maxChildren: number): void {
       const box = textBox(n as Text);
       if (box.width === 0 || box.height === 0) continue;
       if (isGlyph(text, parent, box)) continue;
-      return parent;
+      if (WORDY.test(text)) return parent;
+      firstSymbols ??= parent;
     }
-    return null;
+    return firstSymbols;
   };
 
   const describe = (el: Element): string =>

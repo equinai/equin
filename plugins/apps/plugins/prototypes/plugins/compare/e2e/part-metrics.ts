@@ -1084,6 +1084,7 @@ const PAINTER_ATTR = "data-part-metrics-painter";
 
 type CdpNode = {
   nodeId: number;
+  nodeType: number;
   attributes?: string[];
   children?: CdpNode[];
   contentDocument?: CdpNode;
@@ -1221,19 +1222,19 @@ export function tokenOwners(): Promise<Map<string, TokenOwner>> {
 async function markedNodes(
   cdp: CDPSession,
   attrs: readonly string[],
-): Promise<Map<string, Map<string, number>>> {
+): Promise<Map<string, Map<string, CdpNode>>> {
   const { root } = await cdp.send("DOM.getDocument", {
     depth: -1,
     pierce: true,
   });
-  const found = new Map(attrs.map((a) => [a, new Map<string, number>()]));
+  const found = new Map(attrs.map((a) => [a, new Map<string, CdpNode>()]));
   const walk = (node: CdpNode): void => {
     const a = node.attributes ?? [];
     for (let i = 0; i < a.length; i += 2) {
       const byMark = found.get(a[i] ?? "");
       if (!byMark) continue;
       for (const mark of (a[i + 1] ?? "").split(" ")) {
-        byMark.set(mark, node.nodeId);
+        byMark.set(mark, node);
       }
     }
     for (const c of node.children ?? []) walk(c);
@@ -1281,14 +1282,16 @@ async function valueSources(
     return m;
   };
   for (const item of items) {
-    const el = nodes.get(ELEMENT_ATTR)?.get(item.mark);
+    const el = nodes.get(ELEMENT_ATTR)?.get(item.mark)?.nodeId;
     if (el === undefined) {
       throw new Error(
         `value source: the element marked ${item.mark} is not in the page's pierced DOM, though the frame is paused since it was marked`,
       );
     }
     // No words: type and ink were read off the element itself.
-    const words = item.hasWords ? nodes.get(WORDS_ATTR)?.get(item.mark) : el;
+    const words = item.hasWords
+      ? nodes.get(WORDS_ATTR)?.get(item.mark)?.nodeId
+      : el;
     if (words === undefined) {
       throw new Error(
         `value source: the words marked ${item.mark} are not in the page's pierced DOM, though the frame is paused since they were marked`,
@@ -1320,7 +1323,9 @@ async function valueSources(
           prop === "border-style" || prop === "border-color"
             ? `border-${painter.side}-width`
             : prop;
-        const node = nodes.get(PAINTER_ATTR)?.get(`${item.mark}:${stamped}`);
+        const node = nodes
+          .get(PAINTER_ATTR)
+          ?.get(`${item.mark}:${stamped}`)?.nodeId;
         if (node === undefined) {
           throw new Error(
             `value source: the ancestor painting ${prop} for ${item.mark} is not in the page's pierced DOM, though the frame is paused since it was marked`,
@@ -1354,17 +1359,27 @@ async function renderedFamilies(
   const found = (await markedNodes(cdp, [WORDS_ATTR])).get(WORDS_ATTR);
   if (!found) throw new Error("markedNodes returned no map for the words mark");
   for (const mark of marks) {
-    const nodeId = found.get(mark);
-    if (nodeId === undefined) {
+    const node = found.get(mark);
+    if (node === undefined) {
       throw new Error(
         `rendered family: the words marked ${mark} are not in the page's pierced DOM, though the frame is paused since they were marked`,
       );
     }
-    const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", {
-      nodeId,
-    });
-    const top = [...fonts].sort((a, b) => b.glyphCount - a.glyphCount)[0];
-    out.set(mark, top ? top.familyName : "(no glyphs)");
+    // An element with no box of its own (`display: contents`) answers no
+    // fonts: its words are laid out in its text nodes, so read those.
+    const fontsOf = async (nodeId: number) =>
+      (await cdp.send("CSS.getPlatformFontsForNode", { nodeId })).fonts;
+    let fonts = await fontsOf(node.nodeId);
+    if (fonts.length === 0) {
+      const texts = (node.children ?? []).filter((c) => c.nodeType === 3);
+      fonts = (await Promise.all(texts.map((t) => fontsOf(t.nodeId)))).flat();
+    }
+    const glyphs = new Map<string, number>();
+    for (const f of fonts) {
+      glyphs.set(f.familyName, (glyphs.get(f.familyName) ?? 0) + f.glyphCount);
+    }
+    const top = [...glyphs].sort((a, b) => b[1] - a[1])[0]?.[0];
+    out.set(mark, top ?? "(no glyphs)");
   }
   return out;
 }
