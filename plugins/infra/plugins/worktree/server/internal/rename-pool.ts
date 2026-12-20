@@ -213,16 +213,41 @@ export interface TakenEntry {
 }
 
 /**
- * Take the newest published entry within the age bound for this process
+ * Take the OLDEST published entry within the age bound for this process
  * (claimed by rename); null when nothing waits, or every one was taken first.
  * Never the seed: it is not a published entry. The caller moves the payload
  * out of `claimed` — or calls `putBack` when it could not use it.
+ *
+ * WHY THE OLDEST: an entry is lost only by ageing past the bound, so taking
+ * the one nearest its bound is the order that loses none while demand keeps
+ * up — earliest deadline first. The pool used to take the newest: under a
+ * steady stream the oldest entries sank, unreached, and the sweep deleted
+ * them, then a busy stretch found the pool empty. Replayed over main's logs
+ * 11-05..12-20 (every harvest and every take): the dependency-store pool
+ * deleted 335 stores at 7 days while 167 checkouts found none (every one a
+ * 30–390 s seed copy), and with this order deletes 0 and finds it empty 79
+ * times, all on its first two days; the tree pool, 724 deleted and 699 trees
+ * written from empty against 327 and 302 (task-1797772817-koa2j1). What an
+ * older entry costs is measured flat inside the bounds: an adopted store's
+ * install took a median 6–9 s at every age from 0 to 6 days, and a recycled
+ * tree's write 3–5 s from 0 to 72 h (against a full write's 4–10 s and a
+ * seed copy's 30–390 s).
  */
-export async function takeNewest(
+export function takeOldest(
   pool: RenamePool,
   now: number,
 ): Promise<TakenEntry | null> {
-  for (const entry of await listPublished(pool.dir)) {
+  return takeFirst(pool, now, "oldest");
+}
+
+async function takeFirst(
+  pool: RenamePool,
+  now: number,
+  order: "oldest" | "newest",
+): Promise<TakenEntry | null> {
+  const entries = await listPublished(pool.dir);
+  if (order === "oldest") entries.reverse();
+  for (const entry of entries) {
     const ageMs = now - madeAtMs(entry)!;
     if (ageMs > pool.maxAgeMs) continue; // sweep deletes it
     const claimed = await claim(pool.dir, entry, now);
@@ -407,7 +432,8 @@ async function retireSeedIfExpired(
  */
 async function promoteSeed(pool: RenamePool, now: number): Promise<void> {
   if ((await listNames(pool.dir)).includes(SEED_NAME)) return;
-  const taken = await takeNewest(pool, now);
+  // The newest: the seed is read for as long as it lives, so the longest-lived.
+  const taken = await takeFirst(pool, now, "newest");
   if (taken === null) return;
   const entryFile = join(taken.claimed, SEED_ENTRY_FILE);
   await writeFile(entryFile, taken.entry);

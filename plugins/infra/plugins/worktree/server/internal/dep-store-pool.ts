@@ -16,7 +16,7 @@ import {
   type RenamePool,
   sweep,
   type TakenEntry,
-  takeNewest,
+  takeOldest,
 } from "./rename-pool";
 
 // A removed checkout's installed dependency store, handed to the next checkout
@@ -104,6 +104,15 @@ const STAMP_REL = join("node_modules", ".equin-deps");
 // days' events, 2 deleted 231 of 260 stores while 164 of 193 installs ran cold
 // (the real counts: 63, 73, 0, 26 cold a day); keeping each store until it ages
 // out gives 0 cold installs once the pool has stock (11-08: 26 → 0).
+//
+// That holds only if the stock is spent before it ages out. Taking the newest
+// entry first, it was not: the oldest sank and expired unreached while the
+// newest went, so a busy week found the pool empty though six weeks of reaps
+// had outnumbered checkouts (11-05..12-20: 335 stores expired, 167 seed copies
+// in the replay; on 12-20 every checkout copied the seed for 30–390 s). Takers
+// take the oldest within the bound (`takeOldest`, rename-pool.ts), which
+// expires none while demand keeps up: the same replay, 0 expired, 0 seed
+// copies after the pool's first two days.
 //
 // What that holds is bounded by the age bound below: at most the reaps of
 // POOL_MAX_AGE_MS, and in practice the swing of ~3 days of launches (at most
@@ -259,7 +268,8 @@ export type AdoptResult =
   | { kind: "none" };
 
 /**
- * Give `checkout` the newest waiting store as its `node_modules/.bun`, before
+ * Give `checkout` the oldest waiting store within the age bound as its
+ * `node_modules/.bun` (`takeOldest`: the order that lets none expire), before
  * its install runs: the install then re-links it and clones only what the lock
  * changed. A no-op for a checkout that already has a `node_modules` (a claimed
  * spare, a resumed checkout). With no published entry left, the checkout gets
@@ -280,7 +290,7 @@ export async function adoptDepStore(
 ): Promise<AdoptResult> {
   if (await exists(join(checkout, NODE_MODULES))) return { kind: "present" };
   const pool = depStorePool(repoRoot);
-  const taken = await takeNewest(pool, now);
+  const taken = await takeOldest(pool, now);
   if (taken !== null) return moveIn(pool, taken, checkout);
   // No lock-free copy (off macOS): the pool keeps no seed, and the last
   // store is handed away like any other.

@@ -185,25 +185,68 @@ describe("harvestDepStore", () => {
 });
 
 describe("adoptDepStore", () => {
-  test("hands the newest entry to a checkout with no node_modules", async () => {
+  test("hands the oldest entry within the bound to a checkout with no node_modules", async () => {
     await harvestAt(installedCheckout("att-1", "a@1.0.0"), 1000); // the seed
     await harvestAt(installedCheckout("att-2", "b@1.0.0"), 2000);
     await harvestAt(installedCheckout("att-3", "c@1.0.0"), 3000);
     const fresh = emptyCheckout("fresh");
     expect(await adoptDepStore(repo, fresh, 3500, "background")).toEqual({
       kind: "adopted",
-      entry: "3000-att-3",
-      ageMs: 500,
+      entry: "2000-att-2",
+      ageMs: 1500,
     });
     expect(
       readFileSync(
-        join(fresh, "node_modules", ".bun", "c@1.0.0", "index.js"),
+        join(fresh, "node_modules", ".bun", "b@1.0.0", "index.js"),
         "utf8",
       ),
-    ).toBe("// c@1.0.0\n");
+    ).toBe("// b@1.0.0\n");
     // No stamp comes with it: the install still runs and re-links the store.
     expect(existsSync(join(fresh, "node_modules", ".equin-deps"))).toBe(false);
-    expect(poolNames()).toEqual(["2000-att-2", "seed"]);
+    expect(poolNames()).toEqual(["3000-att-3", "seed"]);
+  });
+
+  test("spends the stock oldest first, so none ages out while takers keep up", async () => {
+    await harvestAt(installedCheckout("att-0"), 0); // the seed
+    const day = 24 * 60 * 60_000;
+    // A store a day for five days, then a taker a day: each takes the store
+    // nearest the 7-day bound, and the sweep finds nothing to delete.
+    for (let d = 1; d <= 5; d++) {
+      await harvestAt(installedCheckout(`att-${d}`), d * day);
+    }
+    const taken: string[] = [];
+    for (let d = 6; d <= 10; d++) {
+      const r = await adoptDepStore(
+        repo,
+        emptyCheckout(`fresh-${d}`),
+        d * day,
+        "background",
+      );
+      if (r.kind !== "adopted") throw new Error(`day ${d}: ${r.kind}`);
+      taken.push(r.entry);
+    }
+    expect(taken).toEqual([1, 2, 3, 4, 5].map((d) => `${d * day}-att-${d}`));
+  });
+
+  test("passes over an entry past the bound for the oldest one within it", async () => {
+    const day = 24 * 60 * 60_000;
+    await harvestAt(installedCheckout("att-0"), 0); // the seed
+    await harvestAt(installedCheckout("att-1"), day);
+    await harvestAt(installedCheckout("att-2"), 3 * day);
+    await harvestAt(installedCheckout("att-3"), 5 * day);
+    const r = await adoptDepStore(
+      repo,
+      emptyCheckout("fresh"),
+      9 * day,
+      "background",
+    );
+    expect(r).toEqual({
+      kind: "adopted",
+      entry: `${3 * day}-att-2`,
+      ageMs: 6 * day,
+    });
+    // The expired one is the sweep's to delete, never handed on.
+    expect(poolNames()).toContain(`${day}-att-1`);
   });
 
   test("leaves a checkout that already has node_modules alone", async () => {

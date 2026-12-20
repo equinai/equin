@@ -11,7 +11,7 @@ import {
   putBack,
   type RenamePool,
   sweep,
-  takeNewest,
+  takeOldest,
 } from "./rename-pool";
 
 // A removed checkout's working tree — its tracked files and its git index —
@@ -160,7 +160,8 @@ export interface TakenTree {
 }
 
 /**
- * Take the newest waiting tree (claimed by rename, so two takers never get the
+ * Take the oldest waiting tree within the bound (`takeOldest`: the order
+ * that lets none expire; claimed by rename, so two takers never get the
  * same one); null when none waits. The caller moves `tree` and `index` out,
  * then calls `release`.
  */
@@ -169,7 +170,7 @@ export async function takeTree(
   now: number,
 ): Promise<TakenTree | null> {
   const pool = treePool(repoRoot);
-  const taken = await takeNewest(pool, now);
+  const taken = await takeOldest(pool, now);
   if (taken === null) return null;
   return {
     entry: taken.entry,

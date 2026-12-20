@@ -223,8 +223,8 @@ install, at any tier. It ran per launch, and the reap then deleted the same
   stamp exists (the install finished) and no store entry is newer than it — a
   file edited in place is the one change bun's re-link would not undo.
 - **Adopt** — `installCheckout`, before the install: a checkout with no
-  `node_modules` takes the newest entry under 7 days old as its
-  `node_modules/.bun`; the install (no stamp came with it) re-links it, cloning
+  `node_modules` takes the OLDEST entry under 7 days old as its
+  `node_modules/.bun` (`takeOldest`, below); the install (no stamp came with it) re-links it, cloning
   only what the lock changed.
 - **The seed: one store is never handed away, only copied** — `.claude/worktree-dep-stores/seed/`
   (its `entry` file names the entry it was). A harvest publishes its store as
@@ -298,8 +298,8 @@ Spares do not change the count — each is one launch's checkout, written early
   No index → skipped, deleted as before. A store its own harvest refused is
   deleted here, not on a launch's path.
 - **Recycle** — `addCheckout(…, { recycle: true })` (the cold add and the
-  spare refill; the release checkout passes `false`): the newest tree under
-  3 days in the pool moves into place, its index into the new admin entry,
+  spare refill; the release checkout passes `false`): the oldest tree under
+  3 days in the pool (`takeOldest`) moves into place, its index into the new admin entry,
   then the same `git reset --hard` an empty start runs — git trusts the stat
   data of every file it did not change, so it writes only the diff (measured:
   a 76 h-old tree, 2,771 files written in 1.1 s against 23,165 in 5.1 s) — and
@@ -317,6 +317,22 @@ Spares do not change the count — each is one launch's checkout, written early
 - **The pool mechanics** (publish by one rename, take by renaming to a claimed
   name, sweep of expired and dead transient names) are `rename-pool.ts`,
   shared with the dependency-store pool.
+
+## Both pools hand out the oldest entry first (`takeOldest`)
+
+An entry is lost only by ageing past its pool's bound, so taking the one
+nearest its bound loses none while demand keeps up (earliest deadline first).
+Both pools used to take the newest: the oldest sank unreached and expired,
+and a busy stretch then found the pool empty although reaps had outnumbered
+checkouts. Replayed over main's logs 11-05..12-20 (every harvest and take):
+the dependency-store pool expired 335 stores while 167 checkouts copied the
+seed (30–390 s each; 12-20: every checkout after 11:41), against 0 and 79 (all
+on the pool's first two days) oldest-first; the tree pool expired 724 trees
+while 699 checkouts were written from empty, against 327 and 302. An older
+entry costs about the same inside the bounds: an adopted store's install took
+a median 6–9 s at every age from 0 to 6 days, a recycled tree's write 3–5 s
+from 0 to 72 h. Only the seed's promotion takes the newest (it is read for as
+long as it lives). task-1797772817-koa2j1.
 
 ## Removal is a rename (`removeWorktree`)
 
