@@ -102,6 +102,7 @@ icon+count button it stands in for — carries a per-site
     - `primitives/css/ui-kit.DropdownMenuItem`
     - `primitives/css/ui-kit.isPressableVariant`
     - `primitives/css/ui-kit.PressableVariant`
+    - `primitives/css/ui-kit.PressedLook`
     - `primitives/overlay/tooltip.Kbd`
     - `primitives/shortcuts.formatShortcutLabel`
   - Exports (types):

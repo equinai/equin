@@ -353,6 +353,9 @@
     --color-pressed: var(--pressed);
     --color-pressed-foreground: var(--pressed-foreground);
     --color-pressed-border: var(--pressed-border);
+    --color-pressed-marked: var(--pressed-marked);
+    --color-pressed-marked-foreground: var(--pressed-marked-foreground);
+    --color-pressed-marked-border: var(--pressed-marked-border);
     --color-outline-border: var(--outline-border);
     --color-outline-fill: var(--outline-fill);
     --color-outline-hover: var(--outline-hover);

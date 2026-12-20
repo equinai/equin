@@ -79,6 +79,7 @@ export function SortRuleRow<TRow>(props: {
             <IconButton
               icon={keepIcon}
               pressed={pinned}
+              pressedLook="marked"
               label={
                 pinned ? "Unpin sort" : "Pin sort — always sort by this first"
               }

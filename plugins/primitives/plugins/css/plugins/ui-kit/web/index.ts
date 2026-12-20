@@ -67,6 +67,7 @@ export type {
   ButtonPropsWithout,
   ButtonVariant,
   PressableVariant,
+  PressedLook,
 } from "./components/ui/button";
 export { ButtonGroup } from "./components/ui/button-group";
 export {

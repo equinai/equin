@@ -240,7 +240,8 @@ function AutoplaySwitch(): ReactNode {
   return (
     <IconButton
       icon={autoplayIcon}
-      active={autoplay}
+      pressed={autoplay}
+      pressedLook="marked"
       label={
         autoplay
           ? "Autoplay on: when the queue ends, YouTube's Mix keeps playing"

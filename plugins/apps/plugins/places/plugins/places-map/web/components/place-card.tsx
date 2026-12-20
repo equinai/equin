@@ -433,6 +433,7 @@ function RoleToggle({
     <Button
       variant="outline"
       pressed={on}
+      pressedLook="marked"
       className="w-full"
       style={
         on && color !== null

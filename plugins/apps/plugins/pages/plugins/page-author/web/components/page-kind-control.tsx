@@ -164,6 +164,7 @@ export function PageKindControl() {
           variant="frame"
           aria-label={`Page kind: ${look.label}`}
           pressed={kind.kind !== "page"}
+          pressedLook="marked"
           // `px-sm`: the pill's own inset, tighter than a frame button's;
           // the margin sets it 4px further off the icon actions after it.
           className={cn(

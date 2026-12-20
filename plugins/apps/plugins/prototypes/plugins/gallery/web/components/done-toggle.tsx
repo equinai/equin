@@ -38,6 +38,7 @@ export function DoneCardAction({ row }: ItemActionProps<PrototypeGalleryRow>) {
         icon={row.done ? checkCircleIcon : radioButtonUncheckedIcon}
         label={row.done ? "Done — mark as not done" : "Mark as done"}
         pressed={row.done}
+        pressedLook="marked"
         variant="ghost"
         loading={pending}
         onClick={(e) => {
@@ -80,6 +81,7 @@ export function DoneHeaderAction() {
       icon={checkCircleIcon}
       label={done ? "Done — click to reopen" : "Mark as done"}
       pressed={done}
+      pressedLook="marked"
       loading={pending}
       onClick={() => setState(name, { done: !done })}
     />

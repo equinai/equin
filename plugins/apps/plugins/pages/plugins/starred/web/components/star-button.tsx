@@ -35,6 +35,7 @@ export function StarButton({ pageId }: { pageId: string }) {
       icon={starIcon}
       label={isStarred ? "Remove from favorites" : "Add to favorites"}
       pressed={isStarred}
+      pressedLook="marked"
       onClick={toggle}
     />
   );

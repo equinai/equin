@@ -444,6 +444,7 @@ function Answer({
           <Button
             variant="ghost"
             pressed={d.close}
+            pressedLook="marked"
             className={selfClass("start")}
             onClick={() => {
               const closing = !d.close;

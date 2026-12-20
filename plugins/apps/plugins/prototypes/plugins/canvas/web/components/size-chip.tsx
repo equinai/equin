@@ -310,6 +310,7 @@ function SizePopoverBody({ layout, noWholePage }: SizeChipProps): ReactElement {
                 aria-label="Actual size"
                 tooltip="Actual size"
                 pressed={zoom === 1}
+                pressedLook="marked"
                 // Pressed at 100%, it reads in the accent (the pressed look).
                 className={cn(
                   "font-mono font-medium",
@@ -333,6 +334,7 @@ function SizePopoverBody({ layout, noWholePage }: SizeChipProps): ReactElement {
               <Button
                 variant="outline"
                 pressed={zoom === "fit"}
+                pressedLook="marked"
                 tooltip="The whole frame visible at once"
                 // The mockup's `.zrow .fit`: 24px, radius 7, 12px muted; on, the
                 // accent-soft fill (the pressed look's tint) in an accent-line

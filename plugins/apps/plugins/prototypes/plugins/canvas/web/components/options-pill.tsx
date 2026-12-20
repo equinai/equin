@@ -486,6 +486,7 @@ function OptionRow({
                   : "Keep the same in every frame"
               }
               pressed={linked}
+              pressedLook="marked"
               onClick={() =>
                 dispatch({ type: "toggleLink", id: frame.id, option })
               }
@@ -504,6 +505,7 @@ function OptionRow({
                     : `One frame per ${label.toLowerCase()}`
               }
               pressed={spread}
+              pressedLook="marked"
               onClick={() => {
                 onClose();
                 dispatch({ type: "toggleSpread", id: frame.id, option });

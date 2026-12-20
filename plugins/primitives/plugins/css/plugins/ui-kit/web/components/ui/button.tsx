@@ -133,29 +133,53 @@ const buttonVariants = cva(
         true: "",
         false: "",
       },
+      // Which pressed look (`pressedLook`): drawn only with `pressed`, in
+      // `compoundVariants`.
+      pressedLook: {
+        shown: "",
+        marked: "",
+      },
     },
     compoundVariants: [
-      // A pressed quiet button wears the palette's pressed trio
-      // (`pressed` / `pressedForeground` / `pressedBorder`), its hover and an
-      // open popover's state included, so on never reads as off. Defaults =
-      // the accent: accent text over a faint accent tint (color-palette).
-      // The fill replaces the variant's own, so a caller's `bg-*` (or
+      // A pressed quiet button wears one of the palette's two pressed trios,
+      // its hover and an open popover's state included, so on never reads as
+      // off: `shown` (a panel or mode is open) `pressed` / `pressedForeground`
+      // / `pressedBorder`, defaults the neutral `secondary` look; `marked` (a
+      // state set on a thing: starred, done) `pressedMarked*`, defaults the
+      // accent text over a faint accent tint (color-palette). The fill
+      // replaces the variant's own, so a caller's `bg-*` (or
       // `aria-pressed:bg-*`) still states its own on look.
       {
         variant: ["ghost", "outline", "frame", "dashed"],
         pressed: true,
+        pressedLook: "shown",
         class:
           "border-pressed-border bg-pressed text-pressed-foreground hover:bg-pressed/80 hover:text-pressed-foreground aria-expanded:bg-pressed aria-expanded:text-pressed-foreground",
       },
+      {
+        variant: ["ghost", "outline", "frame", "dashed"],
+        pressed: true,
+        pressedLook: "marked",
+        class:
+          "border-pressed-marked-border bg-pressed-marked text-pressed-marked-foreground hover:bg-pressed-marked/80 hover:text-pressed-marked-foreground aria-expanded:bg-pressed-marked aria-expanded:text-pressed-marked-foreground",
+      },
       // A pressed `floating` button lays the fill OVER its own solid fill,
-      // never in its place: the default tint is translucent, and a floating
-      // button must stay opaque over the content it floats on. Its hover is
-      // its own fill's, under the layer.
+      // never in its place: a fill may be translucent (the marked tint), and
+      // a floating button must stay opaque over the content it floats on.
+      // Its hover is its own fill's, under the layer.
       {
         variant: "floating",
         pressed: true,
+        pressedLook: "shown",
         class:
           "border-pressed-border bg-[image:linear-gradient(var(--pressed),var(--pressed))] text-pressed-foreground hover:text-pressed-foreground aria-expanded:text-pressed-foreground",
+      },
+      {
+        variant: "floating",
+        pressed: true,
+        pressedLook: "marked",
+        class:
+          "border-pressed-marked-border bg-[image:linear-gradient(var(--pressed-marked),var(--pressed-marked))] text-pressed-marked-foreground hover:text-pressed-marked-foreground aria-expanded:text-pressed-marked-foreground",
       },
       // A pressed `secondary` (a filled chip among filled chips: the playing
       // chord) takes the primary fill, the look it flipped to by hand.
@@ -171,6 +195,7 @@ const buttonVariants = cva(
       size: "default",
       shape: "default",
       pressed: false,
+      pressedLook: "shown",
     },
   },
 );
@@ -228,16 +253,29 @@ type ButtonPressable =
   | {
       variant?: Exclude<ButtonVariant, PressableVariant>;
       pressed?: never;
+      pressedLook?: never;
     }
   | {
       variant: PressableVariant;
-      /** On / open: sets `aria-pressed` and draws the pressed look
-       *  (color-palette `pressed`, `pressedForeground`, `pressedBorder`).
+      /** On / open: sets `aria-pressed` and draws the pressed look.
        *  One toggle only: a pick-one choice among buttons is
        *  `SegmentedControl variant="group"` (toggle-chip), never a row of
        *  Buttons each `pressed={o === value}`. */
       pressed?: boolean;
+      pressedLook?: PressedLook;
     };
+
+/**
+ * What a pressed toggle says, which picks its look:
+ * - `shown` (default) — a panel, a view or a mode is open (Pages, Files,
+ *   Wrap lines, Match case): neutral, color-palette `pressed` /
+ *   `pressedForeground` / `pressedBorder`.
+ * - `marked` — a state set on a thing (bookmarked, starred, done, Autoplay
+ *   on): the accent, `pressedMarked` / `pressedMarkedForeground` /
+ *   `pressedMarkedBorder`.
+ * A pressed `secondary` takes the primary fill either way.
+ */
+type PressedLook = "shown" | "marked";
 
 /** Button's props without `K`, each pressable arm kept apart (a plain `Omit`
  *  over the union would merge them and lose which variants take `pressed`). */
@@ -248,7 +286,10 @@ type ButtonPropsWithout<K extends PropertyKey> = ButtonOwnProps extends infer P
   : never;
 
 type ButtonOwnProps = Omit<ButtonPrimitive.Props, "title" | "aria-pressed"> &
-  Omit<VariantProps<typeof buttonVariants>, "size" | "variant" | "pressed"> &
+  Omit<
+    VariantProps<typeof buttonVariants>,
+    "size" | "variant" | "pressed" | "pressedLook"
+  > &
   ButtonPressable &
   DensityControlled &
   Tooltipped & {
@@ -262,6 +303,7 @@ function Button({
   aspect = "text",
   shape = "default",
   pressed,
+  pressedLook = "shown",
   loading = false,
   disabled = false,
   onClick,
@@ -328,6 +370,7 @@ function Button({
             size: resolvedSize,
             shape,
             pressed: pressed === true,
+            pressedLook,
           }),
           textClass,
           className,
@@ -369,4 +412,5 @@ export type {
   ButtonVariant,
   ControlSize,
   PressableVariant,
+  PressedLook,
 };

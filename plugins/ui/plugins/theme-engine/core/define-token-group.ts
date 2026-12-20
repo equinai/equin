@@ -71,7 +71,7 @@ export interface ContrastFloor {
   against: readonly `--${string}`[];
   /**
    * A translucent layer between the colour and every surface (a pressed
-   * button's accent tint, `--pressed`): each surface is read with this layer
+   * button's accent tint, `--pressed-marked`): each surface is read with this layer
    * composited on it, so a tint that darkens or lightens the ground counts.
    * Never floored itself (asserted, like a surface).
    */

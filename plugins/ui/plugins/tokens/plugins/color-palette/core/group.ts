@@ -421,25 +421,26 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
     default: "transparent",
     label: "App bottom bar fill",
   },
-  // A pressed toggle Button (`<Button pressed>` / `<IconButton pressed>`: on,
-  // open, picked): its fill, its text and its hairline. Every quiet variant
-  // (ghost, outline, frame, dashed, floating) wears them while pressed, so a
-  // toggle always reads on vs off. Defaults = the app's accent: accent text
-  // and glyph over a faint accent tint, so "on" reads in the accent
-  // everywhere (a picked answer, a starred bookmark) — the accent-tinted "on"
-  // of the Jukebox mock's chips (decision dec-1797619150-dikygf). On a
-  // floating button the fill is a layer over its solid fill. The
-  // text is floored on the tint laid over each surface (`over`), not on the
-  // bare surface: the tint moves the ground, and an accent text tuned to
-  // 4.5:1 on the surface misses on it. A theme matching a mock's other "on"
-  // look sets them (an outlined pill: `pressed: transparent`,
-  // `pressedBorder: var(--primary)`).
+  // A pressed toggle Button (`<Button pressed>` / `<IconButton pressed>`),
+  // in its two looks (`pressedLook`, ui-kit Button), each a fill, a text and
+  // a hairline that every quiet variant (ghost, outline, frame, dashed,
+  // floating) wears while pressed, so a toggle always reads on vs off. On a
+  // floating button the fill is a layer over its solid fill. Each text is
+  // floored on its fill laid over each surface (`over`), not on the bare
+  // surface: a translucent fill moves the ground.
+  //
+  // `shown` (the default): a panel, a view or a mode is open — the Pages
+  // panel, Wrap lines, Match case. Neutral: the `secondary` fill and text, so
+  // a toolbar of open panels does not read as "something is on" (decision
+  // dec-1797698194-e8gwzx). A theme matching a mock's "on" pill sets them
+  // (an outlined pill: `pressed: transparent`, `pressedBorder:
+  // var(--primary)`).
   pressed: {
-    default: "color-mix(in oklab, var(--primary) 14%, transparent)",
+    default: "var(--secondary)",
     label: "Pressed button fill",
   },
   pressedForeground: {
-    default: "var(--primary-text)",
+    default: "var(--secondary-foreground)",
     contrastFloor: {
       role: "text",
       against: ["--background", "--card", "--popover"],
@@ -450,6 +451,27 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
   pressedBorder: {
     default: "transparent",
     label: "Pressed button border",
+  },
+  // `marked`: a state set ON a thing — bookmarked, starred, done, Autoplay
+  // on. The app's accent: accent text and glyph over a faint accent tint, the
+  // accent-tinted "on" of the Jukebox mock's chips (decision
+  // dec-1797619150-dikygf).
+  pressedMarked: {
+    default: "color-mix(in oklab, var(--primary) 14%, transparent)",
+    label: "Marked button fill",
+  },
+  pressedMarkedForeground: {
+    default: "var(--primary-text)",
+    contrastFloor: {
+      role: "text",
+      against: ["--background", "--card", "--popover"],
+      over: "--pressed-marked",
+    },
+    label: "Marked button text",
+  },
+  pressedMarkedBorder: {
+    default: "transparent",
+    label: "Marked button border",
   },
   // A prompt box's fill (the text editor): transparent in light mode, a faint
   // wash of the input colour in dark mode.

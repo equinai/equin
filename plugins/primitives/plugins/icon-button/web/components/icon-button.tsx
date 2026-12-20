@@ -10,6 +10,7 @@ import {
   type DensityControlled,
   isPressableVariant,
   type PressableVariant,
+  type PressedLook,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { ComponentProps, ReactNode } from "react";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
@@ -33,10 +34,15 @@ type IconButtonPressable =
       variant?: PressableVariant;
       /** On / open / picked: `aria-pressed`, the pressed look and the active glyph. */
       pressed?: boolean;
+      /** Which pressed look: `shown` (default, neutral — a panel or mode is
+       *  open) or `marked` (the accent — a state set on a thing). See ui-kit
+       *  `PressedLook`. */
+      pressedLook?: PressedLook;
     }
   | {
       variant: Exclude<ButtonVariant, PressableVariant>;
       pressed?: never;
+      pressedLook?: never;
     };
 
 export type IconButtonProps = IconButtonOwnProps & IconButtonPressable;
@@ -54,7 +60,7 @@ export interface IconButtonOwnProps
   extends
     Omit<
       ComponentProps<typeof Button>,
-      "children" | "size" | "variant" | "pressed"
+      "children" | "size" | "variant" | "pressed" | "pressedLook"
     >,
     DensityControlled {
   /**
@@ -133,6 +139,7 @@ export function IconButton({
   icon,
   active: activeProp,
   pressed,
+  pressedLook,
   motion,
   glyph = "control",
   label,
@@ -235,7 +242,7 @@ export function IconButton({
       {...(primaryLook
         ? { variant: "default" as const }
         : isPressableVariant(variant)
-          ? { variant, pressed }
+          ? { variant, pressed, pressedLook }
           : { variant })}
       aspect="icon"
       aria-label={label}

@@ -5,17 +5,17 @@ import { defineScriptVar } from "@plugins/primitives/plugins/css/plugins/script-
 import { Button, ControlSizeProvider, type PressableVariant } from "../../web";
 
 const pressedFill = defineScriptVar({
-  name: "--pressed",
+  name: "--pressed-marked",
   reach: "subtree",
   why: "the exhibit box stands in for a theme scope; the pressed buttons below read it",
 });
 const pressedText = defineScriptVar({
-  name: "--pressed-foreground",
+  name: "--pressed-marked-foreground",
   reach: "subtree",
   why: "the exhibit box stands in for a theme scope; the pressed buttons below read it",
 });
 const pressedEdge = defineScriptVar({
-  name: "--pressed-border",
+  name: "--pressed-marked-border",
   reach: "subtree",
   why: "the exhibit box stands in for a theme scope; the pressed buttons below read it",
 });
@@ -23,7 +23,7 @@ const pressedEdge = defineScriptVar({
 /**
  * The values a theme writes to draw Jukebox's mock Autoplay pill
  * (proto-1792801597-cohp0r: `.right button.on` — the accent label and
- * outline on the button's own fill). Written on the exhibit's box, as a
+ * outline on the button's own fill), a marked toggle. Written on the exhibit's box, as a
  * theme's fragments write them on its scope.
  */
 const MOCK_ON_PILL = {
@@ -41,7 +41,7 @@ const VARIANTS: readonly PressableVariant[] = [
   "secondary",
 ];
 
-/** Each pressable variant off, then on. */
+/** Each pressable variant off, then on in each pressed look. */
 function Pairs() {
   return (
     <Stack gap="xs">
@@ -51,7 +51,15 @@ function Pairs() {
             {variant} off
           </Button>
           <Button variant={variant} pressed data-geo={`${variant}-on`}>
-            {variant} on
+            {variant} shown
+          </Button>
+          <Button
+            variant={variant}
+            pressed
+            pressedLook="marked"
+            data-geo={`${variant}-marked`}
+          >
+            {variant} marked
           </Button>
         </Stack>
       ))}
@@ -90,6 +98,7 @@ export const buttonPressedExhibits = [
               variant="outline"
               shape="pill"
               pressed
+              pressedLook="marked"
               data-geo="autoplay-on"
             >
               ∞ Autoplay

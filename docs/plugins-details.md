@@ -64661,6 +64661,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PortalForwardedAttrs`
               - `PortalForwardScopeValue`
               - `PressableVariant`
+              - `PressedLook`
               - `RailCellFault`
               - `ScrollFade`
               - `SheetDetent`
@@ -64817,10 +64818,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 490 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses tokens: 493 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `ui/tokens/data-view` ×123
               - `ui/tokens/density` ×108
-              - `ui/tokens/color-palette` ×78
+              - `ui/tokens/color-palette` ×81
               - `ui/tokens/type-scale` ×56
               - `ui/tokens/sidebar-metrics` ×25
               - `ui/tokens/overlay` ×23
@@ -68495,6 +68496,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/ui-kit.DropdownMenuItem`
           - `primitives/css/ui-kit.isPressableVariant`
           - `primitives/css/ui-kit.PressableVariant`
+          - `primitives/css/ui-kit.PressedLook`
           - `primitives/overlay/tooltip.Kbd`
           - `primitives/shortcuts.formatShortcutLabel`
         - Exports (types):

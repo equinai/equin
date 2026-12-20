@@ -125,17 +125,26 @@ The global UI kit — one cohesive design-system unit. It owns:
 ## A toggle Button is `pressed`, never `aria-pressed`
 
 An on/off Button (a panel's open state, Autoplay, Bold) says `pressed={on}`.
-It sets `aria-pressed` AND draws the pressed look, so on cannot read as off:
-the quiet variants (`ghost`, `outline`, `frame`, `dashed`, `floating`) wear
-color-palette `pressed` / `pressedForeground` / `pressedBorder` (defaults: the
-app's accent — `primaryText` label and glyph over a faint `primary` tint, no
-hairline — so every toggle reads "on" in the accent; on a `floating` one
-the fill is a layer over its own solid fill, so it stays opaque), and a pressed
-`secondary` takes the primary fill. `aria-pressed` is not a Button prop, and
-`pressed` on `default`, `destructive` or `link` is a type error: those are
-already their loudest look. `IconButton pressed` is the same, plus the glyph's
-active form. A theme matching a mock's `.on` pill sets the three tokens; never
-flip `variant` by hand.
+It sets `aria-pressed` AND draws the pressed look, so on cannot read as off.
+`pressed` on `default`, `destructive` or `link` is a type error (those are
+already their loudest look), `aria-pressed` is not a Button prop, and a
+pressed `secondary` takes the primary fill. The quiet variants (`ghost`,
+`outline`, `frame`, `dashed`, `floating`) wear one of two looks, picked by
+what the toggle SAYS (`pressedLook`, a closed choice):
+
+- **`shown`** (default) — a panel, a view or a mode is open: the Pages or
+  Files panel, Wrap lines, Match case, Bold. Neutral: color-palette
+  `pressed` / `pressedForeground` / `pressedBorder`, defaults the `secondary`
+  fill and text, so a toolbar of open panels does not read as "something is
+  on".
+- **`marked`** — a state set ON a thing: bookmarked, starred, done, pinned,
+  Autoplay on. The accent: `pressedMarked` / `pressedMarkedForeground` /
+  `pressedMarkedBorder`, defaults `primaryText` over a faint `primary` tint.
+
+On a `floating` button either fill is a layer over its own solid fill, so it
+stays opaque. `IconButton pressed` / `pressedLook` are the same, plus the
+glyph's active form. A theme matching a mock's `.on` pill sets the trio of
+the look it matches; never flip `variant` by hand, never a colour class.
 
 `pressed` is for ONE on/off toggle. A pick-one choice (Yes / No, one of a
 few options) is not a set of toggles: it is `SegmentedControl` (toggle-chip),
@@ -812,6 +821,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `PortalForwardedAttrs`
     - `PortalForwardScopeValue`
     - `PressableVariant`
+    - `PressedLook`
     - `RailCellFault`
     - `ScrollFade`
     - `SheetDetent`
@@ -968,10 +978,10 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `useSingleLine`
     - `WithTooltip`
 - Cross-plugin:
-  - Uses tokens: 490 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 493 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×123
     - `ui/tokens/density` ×108
-    - `ui/tokens/color-palette` ×78
+    - `ui/tokens/color-palette` ×81
     - `ui/tokens/type-scale` ×56
     - `ui/tokens/sidebar-metrics` ×25
     - `ui/tokens/overlay` ×23
