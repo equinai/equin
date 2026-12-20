@@ -1,3 +1,5 @@
+import { contentEndSlide } from "../../core";
+
 /**
  * One frame of a watched press: where the pressed element is in its
  * scroller, and the scroller's own state that explains it.
@@ -94,6 +96,47 @@ export function scrollerMoved(frames: readonly PressFrame[]): boolean {
   return frames.some(
     (f) => Math.abs(f.scrollTop - first.scrollTop) > PRESS_MOVE_THRESHOLD_PX,
   );
+}
+
+/**
+ * Whether any frame moved the element in a way the scroller could have
+ * prevented: past {@link PRESS_MOVE_THRESHOLD_PX} from `first`, and not the
+ * content's end ({@link contentEndSlide}: at its end, the element slides
+ * down with the content, never back up — keeping it would take an offset
+ * past the end). A tool card collapsed 62 px from the transcript's end
+ * (report-1797678793-b5q5ul: its header came down 298 px as 436 px left
+ * below it) and a popover growing to show the row its Follow-up button
+ * appended above it (report-1797766187-cgvpe3: 78 px as the panel grew from
+ * 262 to 340 px) were filed as moves while the owner kept each one until
+ * the end stopped it.
+ */
+export function movedPastContentEnd(
+  first: PressFrame,
+  frames: readonly PressFrame[],
+): boolean {
+  const judge = contentEndJudge(first);
+  for (const f of frames) judge.see(f);
+  return judge.moved();
+}
+
+/** {@link movedPastContentEnd}, frame by frame: every frame painted is
+ *  seen, recorded in the trace or not (past its cap). */
+export function contentEndJudge(first: PressFrame): {
+  see(frame: PressFrame): void;
+  moved(): boolean;
+} {
+  const end = contentEndSlide(PRESS_MOVE_THRESHOLD_PX);
+  let moved = false;
+  return {
+    see(f) {
+      if (moved) return;
+      const by = agreedMove(first, f);
+      if (Math.abs(by) <= PRESS_MOVE_THRESHOLD_PX) return;
+      if (!end.explains(by, f.scrollHeight - f.scrollTop - f.clientHeight))
+        moved = true;
+    },
+    moved: () => moved,
+  };
 }
 
 /** Two frames that say the same thing: a quiet frame is not recorded. */

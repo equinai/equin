@@ -17,14 +17,14 @@ function fakeLayout() {
   content.append(row);
   scroller.append(content);
   document.body.append(scroller);
-  const layout = { scrollTop: 300, rowAt: 500, width: 600 };
+  const layout = { scrollTop: 300, rowAt: 500, width: 600, scrollHeight: 2000 };
   const def = (el: HTMLElement, props: Record<string, () => unknown>) => {
     for (const [k, get] of Object.entries(props))
       Object.defineProperty(el, k, { configurable: true, get });
   };
   def(scroller, {
     scrollTop: () => layout.scrollTop,
-    scrollHeight: () => 2000,
+    scrollHeight: () => layout.scrollHeight,
     clientHeight: () => 400,
     offsetTop: () => 0,
     offsetParent: () => null,
@@ -103,6 +103,60 @@ describe("installPressedWatch", () => {
     expect(f.peak.by).toBeCloseTo(20);
     expect(f.ended).toBe("settled");
     expect(f.frames.at(-1)!.scrollTop).toBeCloseTo(280);
+  });
+
+  it("files nothing for a row sliding down with the content's end", () => {
+    // A tool card collapsed near the transcript's end
+    // (report-1797678793-b5q5ul): what left below the pressed header took
+    // the end up past it, and the offset clamps — keeping the header would
+    // take room past the end.
+    const { row, layout } = fakeLayout();
+    layout.scrollTop = 1550; // 50 px from the end
+    press(row);
+    release();
+    let n = 0;
+    frames(1500, () => {
+      if (n++ >= 20) return;
+      layout.scrollHeight -= 20;
+      layout.scrollTop = Math.min(layout.scrollTop, layout.scrollHeight - 400);
+    });
+    expect(layout.scrollTop).toBe(1200);
+    expect(faults).toHaveLength(0);
+  });
+
+  it("files a row that moved while room was left before the end", () => {
+    const { row, layout } = fakeLayout();
+    layout.scrollTop = 1500; // 100 px from the end
+    press(row);
+    release();
+    // The offset drops 60 px with the content unchanged (room left), then
+    // the content shrinks to the end: the first move is no end's.
+    frames(100, () => (layout.scrollTop = 1440));
+    frames(100, () => {
+      layout.scrollHeight = 1700;
+      layout.scrollTop = 1300;
+    });
+    frames(1000);
+    expect(faults).toHaveLength(1);
+  });
+
+  it("files a row going back up at the end after it slid", () => {
+    const { row, layout } = fakeLayout();
+    layout.scrollTop = 1600; // at the end
+    press(row);
+    release();
+    // Slid down 200 px with the end, then the content grows back below and
+    // the offset follows it to the end: the row goes back up 50 px.
+    frames(100, () => {
+      layout.scrollHeight = 1800;
+      layout.scrollTop = 1400;
+    });
+    frames(100, () => {
+      layout.scrollHeight = 1850;
+      layout.scrollTop = 1450;
+    });
+    frames(1000);
+    expect(faults).toHaveLength(1);
   });
 
   /** The row inside a pin head (`PinnedFold`'s), its top inset 12 px above it. */

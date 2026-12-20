@@ -35,7 +35,8 @@ export function collectScrollAnchorMoved(f: PressedMovedFault): void {
   const key = scrollAnchorMovedPlace(scroller);
   if (filed.has(key)) return;
   filed.add(key);
-  const room = f.frames.some((fr) => fr.room);
+  // The scroll owner's marker (its name is from when it held an end room).
+  const owned = f.frames.some((fr) => fr.room);
   const data = {
     scroller,
     pressed,
@@ -48,7 +49,7 @@ export function collectScrollAnchorMoved(f: PressedMovedFault): void {
     framesWatched: f.framesWatched,
     truncated: f.truncated,
     frames: f.frames,
-    message: `${pressed.element} moved ${f.peak.by} px in ${scroller.element} ${f.peak.at} ms after it was pressed (${f.finalBy} px where it ended${room ? "; a scroll-room hold was in place" : ""}).`,
+    message: `${pressed.element} moved ${f.peak.by} px in ${scroller.element} ${f.peak.at} ms after it was pressed (${f.finalBy} px where it ended${owned ? "; the scroller is owned" : "; the scroller is not owned"}).`,
   } satisfies ScrollAnchorMovedPayload;
   void report({
     kind: "scroll-anchor-moved",

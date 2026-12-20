@@ -57,7 +57,8 @@ write it cannot see (a clone, the horizontal axis). The roles:
 script scrolls a pane with the wheel, presses a fold trigger with the real
 mouse, and samples the pressed element's on-screen top every frame for 500 ms:
 it must stay within one device pixel — but at the scroller's end, where the
-content no longer reaches, it slides down with the content, never back up —
+content no longer reaches, it slides down with the content, never back up
+(`core`'s `contentEndSlide`, the rule `PressedWatch` judges by too) —
 and the scroller is never scrolled past its content's end (no room under it). A Done row leaving is replaced by the row before it; a header pressed
 while partly above the pane may come down once to its pinned place. Opening a
 message must leave the start of its body under its header. It runs at
@@ -953,6 +954,24 @@ agent drives (plan: `research/2026-12-15-global-single-scroll-owner.md`).
   at `scrollTop` 0 — is not filed: no scroll owner holds it today, and it
   would file every such disclosure. The single owner (plan task 4) is what
   would hold it.
+- **The content's end wins** (`movedPastContentEnd`, over `core`'s
+  `contentEndSlide`, the one statement of the rule that `e2e/anchor-invariant.ts`
+  judges by too): at the scroller's end, what the reader pressed slides DOWN
+  with the content, never back up, and that slide is not filed — keeping it
+  would take an offset past the end, room the owner never makes. Every frame
+  must be explained: a move while room was left below, or back up after a
+  slide, still files. **The rule for a control its own press re-places**:
+  the owner keeps it until the end stops it, and that is the design, not an
+  exception to declare per control. A tool card's header collapsing its body
+  62 px from the transcript's end came down 298 px with the end
+  (report-1797678793-b5q5ul); the Wish popover's Follow-up task button,
+  appending a row above itself, was kept for a frame, then slid 78 px as the
+  panel grew to its 340 px of content (report-1797766187-cgvpe3). The
+  alternative — the control kept under the pointer — needs room under the
+  content, which the owner dropped on 2026-12-18 (task-1797588478-d196ox).
+  An UP move at offset 0 is no edge's: nothing above what was pressed may
+  shrink first (Mail's Hide quoted text, report-1797546289-kp5nv1, a thread
+  layout bug).
 - **Not judged**: reader input (`reader-input`: gesture, key, find — a new
   press starts the next watch), a drag (> `DRAG_PX` while down, `dragstart`), the
   element leaving (disconnected, no box, `inert` under a modal), a navigation
@@ -1105,6 +1124,10 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
     - `scroll-safety/no-adhoc-scroll-write` — `web/scroll-owner.tsx`, `web/scroll-to-bottom.ts`, `web/scroll-child-into-view.ts`, `web/scroll-chain-by.ts`, `web/glide-scroll.ts`, `web/use-edge-auto-scroll.ts`, `web/restore-scroll-left.ts`, `web/clone-with-scroll.ts`, `web/browser-hold-release.tsx` (sanctioned)
     - `scroll-safety/no-adhoc-overflow-anchor` — `web/scroll-owner.tsx`, `web/owner-anchored.tsx` (sanctioned)
     - `react-compiler:no-silent-skips` — `web/use-edge-auto-scroll.ts`, `web/use-sticky-scroll.ts` (debt)
+- Core:
+  - Exports (values):
+    - `AT_END_SLACK_PX`
+    - `contentEndSlide`
 - Sub-plugins:
   - **`jump-button`** — JumpToBottomButton: the floating 'Jump to bottom' button a stick-to-bottom follower (auto-scroll's useStickyScroll) shows while its reader is parked above the end. A child of auto-scroll because it…
   - **`owned-mark`** — SCROLL_OWNED_ATTR / isScrollOwned(el): the mark the scroll owner (auto-scroll's useScrollOwner, every owned <Scroll>) puts on the scroller it owns, read from the DOM where the owner's registry is…

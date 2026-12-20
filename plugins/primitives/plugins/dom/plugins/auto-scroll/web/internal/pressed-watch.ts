@@ -11,6 +11,7 @@ import {
 } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/plugins/reader-input/web";
 import {
   agreedMove,
+  contentEndJudge,
   movedPastThreshold,
   peakMove,
   scrollerMoved,
@@ -213,6 +214,8 @@ function startWatch(
   let watched = 0;
   let truncated = false;
   let elementHeight = 0;
+  /** The content's-end rule, fed every frame (`movedPastContentEnd`). */
+  let endJudge: ReturnType<typeof contentEndJudge> | null = null;
 
   const measure = (): Seen => {
     // The pressed element left (a Done row, a closed popover's item), or
@@ -305,6 +308,7 @@ function startWatch(
   ): void {
     stop();
     if (!movedPastThreshold(peak) || !scrollerMoved(frames)) return;
+    if (endJudge === null || !endJudge.moved()) return;
     const withinPinStep =
       s.selfClipped ||
       (Math.abs(peak.by) <= s.headAbove + 1 &&
@@ -357,9 +361,11 @@ function startWatch(
       first = now;
       last = now;
       frames.push(now);
+      endJudge = contentEndJudge(now);
     } else if (!sameFrame(now, last)) {
       lastChange = now.t;
       peak = peakMove(first, peak, now);
+      endJudge?.see(now);
       if (frames.length < MAX_FRAMES) frames.push(now);
       else truncated = true;
       last = now;
@@ -390,7 +396,10 @@ function startWatch(
  *
  * Judged only when the scroller's offset changed while watched
  * (`scrollerMoved`): content reflowing above the element with the offset
- * still is a disclosure's own layout, not a scroller's move.
+ * still is a disclosure's own layout, not a scroller's move. And only for a
+ * move the content's end does not explain (`movedPastContentEnd`, the scroll
+ * owner's rule the e2e invariant judges by too): at the end, what the
+ * reader pressed slides down with the content, never back up.
  *
  * Not a fault, so never judged: the reader scrolling (wheel, touch, a scroll
  * key, find), a drag, the element leaving or going inert, a navigation (a

@@ -66771,6 +66771,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `scroll-safety/no-adhoc-scroll-write` — `web/scroll-owner.tsx`, `web/scroll-to-bottom.ts`, `web/scroll-child-into-view.ts`, `web/scroll-chain-by.ts`, `web/glide-scroll.ts`, `web/use-edge-auto-scroll.ts`, `web/restore-scroll-left.ts`, `web/clone-with-scroll.ts`, `web/browser-hold-release.tsx` (sanctioned)
               - `scroll-safety/no-adhoc-overflow-anchor` — `web/scroll-owner.tsx`, `web/owner-anchored.tsx` (sanctioned)
               - `react-compiler:no-silent-skips` — `web/use-edge-auto-scroll.ts`, `web/use-sticky-scroll.ts` (debt)
+          - Core:
+            - Exports (values):
+              - `AT_END_SLACK_PX`
+              - `contentEndSlide`
           - Plugins:
             - **`jump-button`** — JumpToBottomButton: the floating 'Jump to bottom' button a stick-to-bottom follower (auto-scroll's useStickyScroll) shows while its reader is parked above the end. A child of auto-scroll because it is drawn with ui-kit's Button: auto-scroll itself imports nothing of ui-kit, so ui-kit's own scrollers can be owned by the scroll owner without an import cycle.
               - Web:

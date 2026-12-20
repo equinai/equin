@@ -73,6 +73,7 @@ import {
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
+import { contentEndSlide } from "../core";
 import {
   installPaintedFramesOnPage,
   type PaintedFramesWindow,
@@ -1417,21 +1418,18 @@ await withBrowser(async (h) => {
         clipped &&
         settled > 0 &&
         base + settled <= samples[0]!.viewTop + PIN_SLACK;
-      // The content's edges win: at the scroller's end, the pressed element
-      // may come DOWN by what the content no longer covers (a fold at the
-      // end shrinking below it, a thread too short to scroll unfolding above
-      // it) — sliding with the content, never back up.
-      let slid = 0;
+      // The content's edges win (auto-scroll/core's contentEndSlide, the
+      // rule PressedWatch judges by too): at the scroller's end, the pressed
+      // element may come DOWN by what the content no longer covers (a fold
+      // at the end shrinking below it, a thread too short to scroll
+      // unfolding above it) — sliding with the content, never back up.
+      const end = contentEndSlide(tolerance);
       const moved = deltas.filter((d, i) => {
         if (Math.abs(d) <= tolerance) return false;
         if (pinStep && Math.abs(d - settled) <= tolerance) return false;
-        const atEnd = samples[i]!.toEnd <= 1;
-        if (atEnd && d > 0 && d >= slid - tolerance) {
-          slid = d;
-          return false;
-        }
-        return true;
+        return !end.explains(d, samples[i]!.toEnd);
       }).length;
+      const slid = end.slid();
       const detail = `moved in ${moved}/${samples.length} frames, worst ${fmt(worst)} px${slid > 0 ? `, slid ${fmt(slid)} px with the content's end` : ""}`;
       r.ok(
         `${label}: the pressed element stays within ${fmt(tolerance)} px for ${WATCH_MS} ms, but for what the content's end moves`,
