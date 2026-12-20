@@ -82,7 +82,7 @@ export default {
     // The spend's budget is config: a change recomputes every month read.
     // Watched for the process's life.
     watchConfig(imageGenConfig, () => {
-      imageGenSpendServed.notify();
+      imageGenSpendServed.notifyEverySubscribed();
     });
   },
 } satisfies ServerPluginDefinition;

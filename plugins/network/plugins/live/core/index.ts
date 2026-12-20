@@ -174,6 +174,7 @@ export type {
   ExternalNotifiedPagedValue,
   ExternalNotifiedQueryValue,
   ExternalNotifiedValue,
+  NotifyByParams,
   ExternalSilentPagedValue,
   ExternalSilentValue,
   LiveCollectionChange,

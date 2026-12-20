@@ -155,7 +155,7 @@ export const mailThreadSortServed = serveValue(mailThreadSort, {
 });
 
 onMailThreadsChanged((ids) => {
-  if (ids === undefined) mailThreadSortServed.notify();
+  if (ids === undefined) mailThreadSortServed.notifyEverySubscribed();
   else for (const id of ids) mailThreadSortServed.notify({ id });
 });
 

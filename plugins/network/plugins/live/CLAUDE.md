@@ -1363,7 +1363,7 @@ export const unreadServed = serveValue(notificationsUnread, {
 });
 export const configValuesServed = serveValue(configValues, {
   source: "external",
-  changes: "notified", // → .notify(params)
+  changes: "notified", // → .notify(params), .notifyEverySubscribed()
   loader: ({ path, scopeId }) => resolve(path, scopeId),
   // each boot tuple with the web plugin whose page reads it: a composition
   // whose browser does not load that plugin does not carry the tuple
@@ -1444,7 +1444,7 @@ useLive(folderListing, expanded.map((dir) => ({ dir })));
   - **Drift guard** (resource-runtime A8): an undeclared read fails under a
     test runner; in production it's reported once and routed FULL.
 - **`"external"`** — must declare **`changes`**:
-  - `"notified"` — `served.notify(params?)`, `whileSubscribed` or
+  - `"notified"` — `served.notify(…)`, `whileSubscribed` or
     `recomputeOn` drive it. The only arm with `notify`, `whileSubscribed`,
     `recomputeOn`, `throttleMs`, and `reads` (a loader that also reads
     Postgres declares them like the db arm; a paged value takes a static list;
@@ -1576,6 +1576,18 @@ useLive(folderListing, expanded.map((dir) => ({ dir })));
 - **The bound is the declaration's**: `serveValue` takes no `unbounded`.
 - Returns `ServedValue` (`keys`, `declare` — spread it); `"notified"` adds
   `notify`. `compileValue` derives without registering.
+- **`notify` names its tuple** (`NotifyByParams`, core): a param-less value
+  has `notify()`; a value declared with params has `notify(params)` —
+  required, tsc — and `notifyEverySubscribed()` for a change that names no
+  tuple (a sweep, a config every tuple reads): it recomputes every tuple
+  subscribed now (resource-runtime's `ExternalResource.notifyEverySubscribed`).
+  An all-optional value names its empty tuple: `notify({})`. Never `notify()`
+  on a param'd value: it recomputed `{}`, which none of its readers holds, so
+  nothing failed and nothing was pushed (the Slides pane stayed on "Checking
+  LibreOffice…", task-1797766094-afcd23; Mail's "every thread changed" and
+  image-gen's budget change reached no open tuple the same way). A
+  typed-query or paged value's `notify(query)` takes its question. A
+  collection's `notify()` is not this: it re-reads every subscribed tuple.
 - **`throttleMs`** — leading-edge throttle: an isolated change flushes at
   once; only the throttle releases a held one.
 - **`recomputeOn: [served, { value: served, params: (up) => P }]`** — a bare
@@ -2170,6 +2182,7 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `LiveWindowParams`
     - `NoFollows`
     - `NotCollectionRow`
+    - `NotifyByParams`
     - `NotifyPagedValue`
     - `NotifyValue`
     - `PagedChange`

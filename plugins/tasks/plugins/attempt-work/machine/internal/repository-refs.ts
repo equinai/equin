@@ -26,7 +26,7 @@ export const repositoryRefsServed = serveValue(repositoryRefs, {
 
 function moved(): void {
   heard += 1;
-  repositoryRefsServed.notify({});
+  repositoryRefsServed.notify();
 }
 
 /**

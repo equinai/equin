@@ -226,6 +226,11 @@ export function serveValueOn<T, P extends Record<string, string>>(
             }
           }
         : (params?: unknown) => resource.notify(params as P | undefined),
+      // On every non-query value (a param-less one's type hides it: its one
+      // tuple is `notify()`'s).
+      ...(queried
+        ? {}
+        : { notifyEverySubscribed: () => resource.notifyEverySubscribed() }),
     };
   }
   // A fresh object rather than the runtime's own: that one carries a working
@@ -1707,13 +1712,38 @@ export type ExternalSilentValue<
   changes: LiveValueChanges;
 };
 
-/** A `changes: "notified"` external value: `notify(params)` recomputes (and pushes) that tuple — `{}` when omitted. */
+/**
+ * The `notify` of a `"notified"` value with params `P`: `notify()` on a
+ * param-less value (its one tuple, `{}`), `notify(params)` — required — on a
+ * value declared with params. A param'd value has no no-argument spelling:
+ * it would recompute the `{}` tuple, which no reader of a param'd value
+ * subscribes, so the push reached nobody and nothing failed (the Slides pane
+ * stayed on "Checking LibreOffice…", task-1797766094-afcd23). A value whose
+ * params are all optional names its empty tuple explicitly: `notify({})`.
+ * A param-less value's `P` is `Record<string, never>` (an index signature,
+ * `string extends keyof P`); a declared one's keys are literal.
+ */
+export type NotifyByParams<P extends Record<string, string>> =
+  string extends keyof P
+    ? {
+        /** The truth changed: recompute (and push) the value's one tuple. */
+        notify(): void;
+      }
+    : {
+        /** The truth changed: recompute (and push) this tuple. */
+        notify(params: P): void;
+        /**
+         * The truth changed for tuples this change cannot name (a sweep, a
+         * reconnect): recompute (and push) every tuple subscribed now.
+         */
+        notifyEverySubscribed(): void;
+      };
+
+/** A `changes: "notified"` external value: `notify(params)` recomputes (and pushes) that tuple — see {@link NotifyByParams}. */
 export type ExternalNotifiedValue<
   T,
   P extends Record<string, string>,
-> = ExternalSilentValue<T, P> & {
-  notify(params?: P): void;
-};
+> = ExternalSilentValue<T, P> & NotifyByParams<P>;
 
 /** A `"notified"` external typed-query value: `notify(query)` reaches its question's tuple. */
 export type ExternalNotifiedQueryValue<

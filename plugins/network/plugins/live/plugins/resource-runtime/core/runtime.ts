@@ -184,8 +184,10 @@ export type ResourceParams = Record<string, string>;
 // no `notify`, so it is not an `ExternalResource` (type); `createResource`
 // still refuses one an erased cast let through.
 export interface DependsOnEntry<P extends ResourceParams = ResourceParams> {
+  // An upstream is read by its key and told apart by its `notify`; a served
+  // value's handle may not carry `notifyEverySubscribed` (a param-less one).
   // biome-ignore lint/suspicious/noExplicitAny: upstream type is erased — the map callback owns the shape.
-  resource: ExternalResource<any, any>;
+  resource: Omit<ExternalResource<any, any>, "notifyEverySubscribed">;
   map?: (
     // biome-ignore lint/suspicious/noExplicitAny: see above.
     upstreamParams: any,
@@ -214,14 +216,14 @@ export interface DependsOnEntry<P extends ResourceParams = ResourceParams> {
 export type RoutedRecomputeOn<P extends ResourceParams = ResourceParams> =
   | {
       // biome-ignore lint/suspicious/noExplicitAny: upstream payload type is erased — only its key is read.
-      resource: ExternalResource<any, P>;
+      resource: Omit<ExternalResource<any, P>, "notifyEverySubscribed">;
       /** The one upstream tuple: its change recomputes EVERY subscribed tuple of the entry. */
       params: NoInfer<P>;
       paramsOf?: never;
     }
   | {
       // biome-ignore lint/suspicious/noExplicitAny: upstream payload type is erased — only its key is read.
-      resource: ExternalResource<any, P>;
+      resource: Omit<ExternalResource<any, P>, "notifyEverySubscribed">;
       /**
        * Per tuple: the upstream tuple THIS tuple compiles from (a scoped
        * column set's members, for the scope the tuple names), or `null` for
@@ -1241,6 +1243,17 @@ export interface ExternalResource<
    * `PendingNotify.heardAt`) — rides beside `changedAt`, never alone.
    */
   notify(params?: P, change?: { changedAt?: number; heardAt?: number }): void;
+  /**
+   * Signal that the state of EVERY tuple may have changed: a FULL recompute
+   * of each tuple subscribed now (a lingering socket's included —
+   * `subscribedParamsFor`). For a param'd resource whose change names no
+   * tuple: its `notify()` with no params would reach only `{}`, which no
+   * reader of a param'd resource holds.
+   */
+  notifyEverySubscribed(change?: {
+    changedAt?: number;
+    heardAt?: number;
+  }): void;
 }
 
 /**
@@ -6620,17 +6633,32 @@ export function createResourceRuntime(
           entry,
           (params ?? {}) as ResourceParams,
           null,
-          change?.changedAt === undefined
-            ? undefined
-            : {
-                changedAt: change.changedAt,
-                ...(change.heardAt !== undefined
-                  ? { heardAt: change.heardAt }
-                  : {}),
-              },
+          notifyChangeOf(change),
         );
       },
+      notifyEverySubscribed(change?: {
+        changedAt?: number;
+        heardAt?: number;
+      }): void {
+        if (deferred.has(entry.key)) return;
+        const timing = notifyChangeOf(change);
+        for (const params of subscribedParamsFor(entry.key)) {
+          scheduleNotify(entry, params, null, timing);
+        }
+      },
     };
+  }
+
+  /** A notifier's change stamp, as `scheduleNotify` takes it. */
+  function notifyChangeOf(
+    change: { changedAt?: number; heardAt?: number } | undefined,
+  ): { changedAt: number; heardAt?: number } | undefined {
+    return change?.changedAt === undefined
+      ? undefined
+      : {
+          changedAt: change.changedAt,
+          ...(change.heardAt !== undefined ? { heardAt: change.heardAt } : {}),
+        };
   }
 
   /** D32's refusal: `downstream` cascades from `upstream`, a membership entry. */

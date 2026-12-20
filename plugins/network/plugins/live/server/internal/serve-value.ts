@@ -40,6 +40,7 @@ import type {
   ExternalServed,
   LiveRuntime,
   LiveValueChanges,
+  NotifyByParams,
   PagedSnapshotOf,
   ServedFor,
   ServedValueBase,
@@ -72,7 +73,8 @@ import {
 // - `source: "external"` — the truth lives outside Postgres (git, files, an
 //   in-memory registry), which no change feed can see. It must declare how its
 //   answer changes (`changes`, `LiveValueChanges`): `"notified"` — the served
-//   value has `notify(params?)`, and nothing else does — or an immutable,
+//   value has `notify` (`notify(params)`, required, when it declares params —
+//   `NotifyByParams`), and nothing else does — or an immutable,
 //   fixed or snapshot answer, with its reason and no `notify`. A `"notified"`
 //   value whose loader ALSO reads Postgres (a lookup beside its files, a
 //   config-gated query) declares those reads (`reads`, as the db arm does): a
@@ -109,10 +111,7 @@ export type ServedValue<T, P extends Record<string, string>> = ServedValueBase<
 export type ServedExternalValue<
   T,
   P extends Record<string, string>,
-> = ServedValue<T, P> & {
-  /** The truth changed: recompute (and push) this tuple — `{}` when omitted. */
-  notify(params?: P): void;
-};
+> = ServedValue<T, P> & NotifyByParams<P>;
 
 /**
  * A served typed-query value from an external source: `notify(query)`

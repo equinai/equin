@@ -100,6 +100,39 @@ describe("changes — types", () => {
     expect(typeof typeOnly).toBe("function");
   });
 
+  test("a param'd value's notify names its tuple; a param-less one's takes none", () => {
+    const keyed = serveValue(
+      liveValue(key("keyed"), { schema: Count, params: ["id"] }),
+      { source: "external", changes: "notified", loader: () => ({ n: 1 }) },
+    );
+    const optional = serveValue(
+      liveValue(key("optional"), { schema: Count, params: ["scope?"] }),
+      { source: "external", changes: "notified", loader: () => ({ n: 1 }) },
+    );
+    const plain = serveValue(liveValue(key("plain"), { schema: Count }), {
+      source: "external",
+      changes: "notified",
+      loader: () => ({ n: 1 }),
+    });
+    expect(typeof keyed.notifyEverySubscribed).toBe("function");
+    const typeOnly = () => {
+      keyed.notify({ id: "a" });
+      keyed.notifyEverySubscribed();
+      // @ts-expect-error — `{}`, a tuple no reader of a param'd value holds
+      keyed.notify();
+      // An all-optional value names its empty tuple explicitly.
+      optional.notify({});
+      // @ts-expect-error — …never by leaving the params out
+      optional.notify();
+      plain.notify();
+      // @ts-expect-error — a param-less value has one tuple: `notify()`
+      plain.notify({ id: "a" });
+      // @ts-expect-error — …and no "every tuple" spelling beside it
+      plain.notifyEverySubscribed();
+    };
+    expect(typeof typeOnly).toBe("function");
+  });
+
   test('change hooks only beside "notified"', () => {
     const v = liveValue(key("hooks"), { schema: Count });
     const up = serveValue(liveValue(key("up"), { schema: Count }), {

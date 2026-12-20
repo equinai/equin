@@ -250,10 +250,10 @@ export const mailInlineImagesServed = serveValue(mailInlineImages, {
 });
 
 onMailThreadsChanged((ids) => {
-  if (ids === undefined) mailThreadServed.notify();
+  if (ids === undefined) mailThreadServed.notifyEverySubscribed();
   else for (const id of ids) mailThreadServed.notify({ id });
   // The attachment panes open: a handful, re-read whole.
-  mailMessageServed.notify();
+  mailMessageServed.notifyEverySubscribed();
   // Only the open messages' images are subscribed: a handful, re-read whole.
-  mailInlineImagesServed.notify();
+  mailInlineImagesServed.notifyEverySubscribed();
 });
