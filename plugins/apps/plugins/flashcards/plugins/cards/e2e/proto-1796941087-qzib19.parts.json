@@ -1,0 +1,1110 @@
+{
+  "proto": "proto-1796941087-qzib19",
+  "appSetup": [
+    {
+      "scene": "cards",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=rows",
+      "note": "the Toki Pona deck's All cards, as rows (the view named in the path, whatever this device picked last)"
+    },
+    {
+      "scene": "cards-sections",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=rows",
+      "note": "the Toki Pona deck's All cards, as rows (the view named in the path, whatever this device picked last)"
+    },
+    {
+      "scene": "cards-fields",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=rows",
+      "note": "the Toki Pona deck's All cards, as rows (the view named in the path, whatever this device picked last)"
+    },
+    {
+      "scene": "cards-open",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=rows",
+      "note": "the Toki Pona deck's All cards, as rows (the view named in the path, whatever this device picked last)"
+    },
+    {
+      "scene": "cards-gallery",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=gallery",
+      "note": "the Toki Pona deck's All cards, as a gallery"
+    },
+    {
+      "scene": "cards-gallery-open",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=gallery",
+      "note": "the Toki Pona deck's All cards, as a gallery"
+    },
+    {
+      "scene": "cards-sections",
+      "click": "[data-part=\"fc.cards-sections\"]",
+      "note": "the section chip opens its menu"
+    },
+    {
+      "scene": "cards-fields",
+      "click": "[data-part=\"dv.control\"][aria-label=\"View settings\"]",
+      "note": "the mock's Fields menu is the DataView's Properties (View settings)"
+    },
+    {
+      "scene": "cards-open",
+      "click": "button[data-row-key^=\"fccard-1796956422-2z2tyt@\"]",
+      "note": "opens telo in the rows, as the mock does"
+    },
+    {
+      "scene": "cards-gallery-open",
+      "click": "[data-part=\"dv.card\"][data-row-key^=\"fccard-1796956422-hu55fr@\"]",
+      "note": "opens mi: the mock opens telo, which the windowed gallery has not drawn at the frame's height (it sits below the first screen), so the run opens a card on the first screen"
+    },
+    {
+      "scene": "cards-ml",
+      "goto": "/flashcards",
+      "note": "the decks"
+    },
+    {
+      "scene": "cards-ml",
+      "click": ".fc-deck[data-name='ML interview'] .fc-deck-info",
+      "note": "opens the ML interview deck — on the build, the mock's sample seeded by qa/e2e/ml-sample.ts (as the home mapping's home-ml)"
+    },
+    {
+      "scene": "cards-ml",
+      "click": ".fc-deck[data-open] [data-part=\"fc.deck-acts\"] > button:last-child",
+      "note": "All cards, beside History"
+    },
+    {
+      "scene": "cards-ml-gallery",
+      "goto": "/flashcards",
+      "note": "the decks"
+    },
+    {
+      "scene": "cards-ml-gallery",
+      "click": ".fc-deck[data-name='ML interview'] .fc-deck-info",
+      "note": "opens the ML interview deck — on the build, the mock's sample seeded by qa/e2e/ml-sample.ts (as the home mapping's home-ml)"
+    },
+    {
+      "scene": "cards-ml-gallery",
+      "click": ".fc-deck[data-open] [data-part=\"fc.deck-acts\"] > button:last-child",
+      "note": "All cards, beside History"
+    },
+    {
+      "scene": "cards-ml-gallery",
+      "click": "[data-part=\"dv.views-pill\"] [data-part=\"dv.view-chip\"]",
+      "note": "the view switcher's other chip, Gallery (it opens on Rows, the first view): the seeded deck's id is the build's own, so the view is picked by hand, not by the path"
+    }
+  ],
+  "decisions": [
+    {
+      "on": "view",
+      "scenes": [
+        "cards-all",
+        "cards-section",
+        "cards-fields-all",
+        "cards-gallery-glyphs",
+        "cards-search",
+        "cards-ready",
+        "cards-none",
+        "cards-ml-open"
+      ],
+      "kind": "deferred-app-work",
+      "task": "task-1797781773-3uyl26",
+      "reason": "All cards states this mapping does not reach yet (every section, one section, every field, the glyph gallery, search, the Ready filter, no card, an ML card open): the pane's look is brought to the mock by that task, which adds them"
+    }
+  ],
+  "measuredElsewhere": [
+    {
+      "scenes": [
+        "start",
+        "home",
+        "home-toki",
+        "home-ml",
+        "home-preset-save"
+      ],
+      "mapping": "plugins/apps/plugins/flashcards/plugins/home/e2e/proto-1796941087-qzib19.parts.json"
+    },
+    {
+      "scenes": [
+        "card",
+        "card-revealed",
+        "card-recall-two",
+        "card-recall-two-en",
+        "card-all-fields",
+        "card-ml",
+        "card-ml-curve",
+        "card-ml-plain",
+        "card-settings",
+        "card-review",
+        "done",
+        "ask-open",
+        "ask-toki",
+        "ask-ml",
+        "ask-past",
+        "ask-dot"
+      ],
+      "mapping": "plugins/apps/plugins/flashcards/plugins/round/e2e/proto-1796941087-qzib19.parts.json"
+    }
+  ],
+  "parts": [
+    {
+      "mock": "body",
+      "app": "div.bleed-stop.bg-background > div.bg-background",
+      "label": "pane content surface",
+      "props": [
+        "background-color"
+      ]
+    },
+    {
+      "mock": ".cards-head",
+      "part": "dv.toolbar",
+      "label": "toolbar band",
+      "props": [
+        "height",
+        "padding",
+        "gap",
+        "background-color"
+      ]
+    },
+    {
+      "mock": ".cards-title",
+      "part": "pane.header",
+      "label": "title row",
+      "props": [
+        "height",
+        "border"
+      ]
+    },
+    {
+      "mock": ".cards-title h1",
+      "part": "pane.title",
+      "label": "title",
+      "props": [
+        "type",
+        "color",
+        "x"
+      ]
+    },
+    {
+      "mock": ".cards-title .icon-btn",
+      "app": "[data-part~=\"pane.header\"] [aria-label=\"Back\"]",
+      "label": "back button",
+      "props": [
+        "box",
+        "border-radius",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".cards-title .n",
+      "app": "[data-part=\"fc.cards-count\"]",
+      "label": "card count",
+      "props": [
+        "type",
+        "color",
+        "x",
+        "y"
+      ]
+    },
+    {
+      "mock": ".find",
+      "part": "dv.search",
+      "label": "search field",
+      "props": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "border",
+        "background-color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".find input",
+      "part": "dv.search",
+      "label": "search text",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".tools .pick > .chip",
+      "part": "dv.control",
+      "app": "[data-part=\"dv.control\"][aria-label=\"View settings\"]",
+      "label": "Fields (Properties) trigger",
+      "props": [
+        "box",
+        "padding",
+        "border",
+        "background-color",
+        "color",
+        "type",
+        "children"
+      ]
+    },
+    {
+      "mock": ".tools .seg",
+      "part": "dv.views-pill",
+      "label": "view switcher",
+      "props": [
+        "box",
+        "border",
+        "background-color"
+      ]
+    },
+    {
+      "mock": ".tools .seg button.on",
+      "app": "[data-part=\"dv.views-pill\"] [data-part=\"dv.view-chip-active\"]",
+      "label": "view switcher active",
+      "props": [
+        "box",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children"
+      ]
+    },
+    {
+      "mock": ".filters .pick > .chip",
+      "app": "[data-part=\"fc.cards-sections\"]",
+      "label": "section chip",
+      "props": [
+        "box",
+        "padding",
+        "border",
+        "background-color",
+        "color",
+        "type",
+        "children"
+      ]
+    },
+    {
+      "mock": ".filters > .chip.on",
+      "slot": "segmented-control-item",
+      "app": "[data-part=\"dv.quick-filters\"] [data-slot=\"segmented-control-item\"][aria-checked=\"true\"]",
+      "label": "memory chip on",
+      "props": [
+        "x",
+        "y",
+        "height",
+        "padding",
+        "border",
+        "background-color",
+        "color",
+        "type"
+      ]
+    },
+    {
+      "mock": ".filters > .chip:not(.on)",
+      "slot": "segmented-control-item",
+      "app": "[data-part=\"dv.quick-filters\"] [data-slot=\"segmented-control-item\"][aria-checked=\"false\"]",
+      "label": "memory chip off",
+      "props": [
+        "height",
+        "padding",
+        "border",
+        "background-color",
+        "color",
+        "type"
+      ]
+    },
+    {
+      "mock": ".filters",
+      "slot": "segmented-control",
+      "app": "[data-part=\"dv.quick-filters\"] [data-slot=\"segmented-control\"]",
+      "label": "memory chips row",
+      "props": [
+        "gap"
+      ]
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-header",
+      "label": "part heading",
+      "props": [
+        "x",
+        "height",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ]
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".rows",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "label": "rows surface (cards)",
+      "scene": "cards",
+      "props": [
+        "x",
+        "width",
+        "border-radius",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".rows",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "label": "rows surface (cards-sections)",
+      "scene": "cards-sections",
+      "props": [
+        "x",
+        "width",
+        "border-radius",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".rows",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "label": "rows surface (cards-fields)",
+      "scene": "cards-fields",
+      "props": [
+        "x",
+        "width",
+        "border-radius",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".rows",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "label": "rows surface (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "x",
+        "width",
+        "border-radius",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".rows",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "label": "rows surface (cards-ml)",
+      "scene": "cards-ml",
+      "props": [
+        "x",
+        "width",
+        "border-radius",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on)",
+      "app": "button[data-row-key][aria-expanded=\"false\"]",
+      "label": "row (cards)",
+      "scene": "cards",
+      "props": [
+        "width",
+        "height",
+        "padding",
+        "gap",
+        "border",
+        "background-color",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on)",
+      "app": "button[data-row-key][aria-expanded=\"false\"]",
+      "label": "row (cards-sections)",
+      "scene": "cards-sections",
+      "props": [
+        "width",
+        "height",
+        "padding",
+        "gap",
+        "border",
+        "background-color",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on)",
+      "app": "button[data-row-key][aria-expanded=\"false\"]",
+      "label": "row (cards-fields)",
+      "scene": "cards-fields",
+      "props": [
+        "width",
+        "height",
+        "padding",
+        "gap",
+        "border",
+        "background-color",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on)",
+      "app": "button[data-row-key][aria-expanded=\"false\"]",
+      "label": "row (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "width",
+        "height",
+        "padding",
+        "gap",
+        "border",
+        "background-color",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on)",
+      "app": "button[data-row-key][aria-expanded=\"false\"]",
+      "label": "row (cards-ml)",
+      "scene": "cards-ml",
+      "props": [
+        "width",
+        "height",
+        "padding",
+        "gap",
+        "border",
+        "background-color",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w .sp",
+      "app": "button[data-row-key] .fc-tp-glyph",
+      "label": "row glyph (cards)",
+      "scene": "cards",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w .sp",
+      "app": "button[data-row-key] .fc-tp-glyph",
+      "label": "row glyph (cards-sections)",
+      "scene": "cards-sections",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w .sp",
+      "app": "button[data-row-key] .fc-tp-glyph",
+      "label": "row glyph (cards-fields)",
+      "scene": "cards-fields",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w .sp",
+      "app": "button[data-row-key] .fc-tp-glyph",
+      "label": "row glyph (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w i",
+      "app": "button[data-row-key] [data-list-body]",
+      "label": "row word (cards)",
+      "scene": "cards",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w i",
+      "app": "button[data-row-key] [data-list-body]",
+      "label": "row word (cards-sections)",
+      "scene": "cards-sections",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w i",
+      "app": "button[data-row-key] [data-list-body]",
+      "label": "row word (cards-fields)",
+      "scene": "cards-fields",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w i",
+      "app": "button[data-row-key] [data-list-body]",
+      "label": "row word (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on) .st",
+      "app": "button[data-row-key][aria-expanded=\"false\"] > [class*=\"gap-list-slot\"]",
+      "label": "row memory (cards)",
+      "scene": "cards",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on) .st",
+      "app": "button[data-row-key][aria-expanded=\"false\"] > [class*=\"gap-list-slot\"]",
+      "label": "row memory (cards-sections)",
+      "scene": "cards-sections",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on) .st",
+      "app": "button[data-row-key][aria-expanded=\"false\"] > [class*=\"gap-list-slot\"]",
+      "label": "row memory (cards-fields)",
+      "scene": "cards-fields",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on) .st",
+      "app": "button[data-row-key][aria-expanded=\"false\"] > [class*=\"gap-list-slot\"]",
+      "label": "row memory (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".cr:not(.on) .st",
+      "app": "button[data-row-key][aria-expanded=\"false\"] > [class*=\"gap-list-slot\"]",
+      "label": "row memory (cards-ml)",
+      "scene": "cards-ml",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".cr.q .qq",
+      "app": "button[data-row-key] [data-list-body]",
+      "label": "row question",
+      "scene": "cards-ml",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".gt",
+      "part": "dv.card",
+      "label": "gallery card (cards-gallery)",
+      "scene": "cards-gallery",
+      "props": [
+        "width",
+        "height",
+        "padding",
+        "border",
+        "border-radius",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".gt",
+      "part": "dv.card",
+      "label": "gallery card (cards-gallery-open)",
+      "scene": "cards-gallery-open",
+      "props": [
+        "width",
+        "height",
+        "padding",
+        "border",
+        "border-radius",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".gt",
+      "part": "dv.card",
+      "label": "gallery card (cards-ml-gallery)",
+      "scene": "cards-ml-gallery",
+      "props": [
+        "width",
+        "height",
+        "padding",
+        "border",
+        "border-radius",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".gt .sp",
+      "app": "[data-part=\"dv.card\"] [data-part=\"dv.cover\"] .fc-tp-glyph",
+      "label": "gallery card glyph (cards-gallery)",
+      "scene": "cards-gallery",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".gt .sp",
+      "app": "[data-part=\"dv.card\"] [data-part=\"dv.cover\"] .fc-tp-glyph",
+      "label": "gallery card glyph (cards-gallery-open)",
+      "scene": "cards-gallery-open",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".gt i",
+      "part": "dv.card-title",
+      "label": "gallery card word (cards-gallery)",
+      "scene": "cards-gallery",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".gt i",
+      "part": "dv.card-title",
+      "label": "gallery card word (cards-gallery-open)",
+      "scene": "cards-gallery-open",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".gt .en",
+      "part": "dv.card-token",
+      "label": "gallery card English (cards-gallery)",
+      "scene": "cards-gallery",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".gt .en",
+      "part": "dv.card-token",
+      "label": "gallery card English (cards-gallery-open)",
+      "scene": "cards-gallery-open",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".gt .st",
+      "part": "dv.card-edge",
+      "label": "gallery card memory (cards-gallery)",
+      "scene": "cards-gallery",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".gt .st",
+      "part": "dv.card-edge",
+      "label": "gallery card memory (cards-gallery-open)",
+      "scene": "cards-gallery-open",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".gt .st",
+      "part": "dv.card-edge",
+      "label": "gallery card memory (cards-ml-gallery)",
+      "scene": "cards-ml-gallery",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".gt.q .qq",
+      "part": "dv.card-title",
+      "label": "gallery card question",
+      "scene": "cards-ml-gallery",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.on",
+      "app": "button[data-row-key][aria-expanded=\"true\"]",
+      "label": "open row",
+      "scene": "cards-open",
+      "props": [
+        "height",
+        "padding",
+        "background-color",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.on + .cd",
+      "app": "div:has(> [data-part=\"fc.card-detail\"])",
+      "label": "open card",
+      "scene": "cards-open",
+      "props": [
+        "padding",
+        "gap",
+        "background-color"
+      ]
+    },
+    {
+      "mock": ".gx",
+      "part": "dv.card-open",
+      "label": "open card tile",
+      "scene": "cards-gallery-open",
+      "props": [
+        "x",
+        "width",
+        "border-radius",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".gx .cr",
+      "part": "dv.card-open-summary",
+      "label": "open card summary",
+      "scene": "cards-gallery-open",
+      "props": [
+        "height",
+        "padding",
+        "gap",
+        "background-color",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".gx .cd",
+      "part": "dv.card-open-detail",
+      "label": "open card detail",
+      "scene": "cards-gallery-open",
+      "props": [
+        "padding",
+        "gap",
+        "background-color"
+      ]
+    },
+    {
+      "mock": ".cd-faces",
+      "app": "[data-part=\"fc.card-detail\"] > :first-child",
+      "label": "open card faces (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "gap",
+        "width"
+      ]
+    },
+    {
+      "mock": ".cd-faces",
+      "app": "[data-part=\"fc.card-detail\"] > :first-child",
+      "label": "open card faces (cards-gallery-open)",
+      "scene": "cards-gallery-open",
+      "props": [
+        "gap",
+        "width"
+      ]
+    },
+    {
+      "mock": ".cd .f-sp",
+      "app": "[data-part=\"fc.card-detail\"] .fc-tp-sitelen-pona",
+      "label": "open card sitelen pona (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cd .f-sp",
+      "app": "[data-part=\"fc.card-detail\"] .fc-tp-sitelen-pona",
+      "label": "open card sitelen pona (cards-gallery-open)",
+      "scene": "cards-gallery-open",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cd .f-ss svg",
+      "app": "[data-part=\"fc.card-detail\"] .fc-tp-sitelen-sitelen > svg",
+      "label": "open card sitelen sitelen (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cd .f-ss svg",
+      "app": "[data-part=\"fc.card-detail\"] .fc-tp-sitelen-sitelen > svg",
+      "label": "open card sitelen sitelen (cards-gallery-open)",
+      "scene": "cards-gallery-open",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cd-mem",
+      "app": "[data-part=\"fc.card-memory\"]",
+      "label": "open card memory (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "type",
+        "color",
+        "gap",
+        "children"
+      ]
+    },
+    {
+      "mock": ".cd-mem",
+      "app": "[data-part=\"fc.card-memory\"]",
+      "label": "open card memory (cards-gallery-open)",
+      "scene": "cards-gallery-open",
+      "props": [
+        "type",
+        "color",
+        "gap",
+        "children"
+      ]
+    },
+    {
+      "mock": ".menu",
+      "slot": "popover-content",
+      "label": "sections menu",
+      "scene": "cards-sections",
+      "props": [
+        "box",
+        "padding",
+        "border",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".menu .mi.radio.on",
+      "slot": "segmented-control-item",
+      "app": "[data-slot=\"popover-content\"] [data-slot=\"segmented-control-item\"][aria-checked=\"true\"]",
+      "label": "rounds radio on",
+      "scene": "cards-sections",
+      "props": [
+        "height",
+        "padding",
+        "border",
+        "background-color",
+        "color",
+        "type"
+      ]
+    },
+    {
+      "mock": ".menu .mi.radio:not(.on)",
+      "slot": "segmented-control-item",
+      "app": "[data-slot=\"popover-content\"] [data-slot=\"segmented-control-item\"][aria-checked=\"false\"]",
+      "label": "all sections radio off",
+      "scene": "cards-sections",
+      "props": [
+        "height",
+        "padding",
+        "border",
+        "background-color",
+        "color",
+        "type"
+      ]
+    },
+    {
+      "mock": ".menu .mi.par",
+      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> button)",
+      "label": "menu part row",
+      "scene": "cards-sections",
+      "props": [
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".menu .mi.kid",
+      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron)",
+      "label": "menu section row",
+      "scene": "cards-sections",
+      "props": [
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".menu .mi.kid.on .cb",
+      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron) [data-mark=\"picked\"]",
+      "label": "menu box ticked",
+      "scene": "cards-sections",
+      "props": [
+        "box",
+        "border",
+        "background-color",
+        "color"
+      ]
+    },
+    {
+      "mock": ".menu .mi.kid:not(.on) .cb",
+      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron) [data-mark=\"off\"]",
+      "label": "menu box off",
+      "scene": "cards-sections",
+      "props": [
+        "box",
+        "border",
+        "background-color"
+      ]
+    },
+    {
+      "mock": ".menu .mi.kid small",
+      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron) .tabular-nums",
+      "label": "menu count",
+      "scene": "cards-sections",
+      "props": [
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".menu.r",
+      "slot": "popover-content",
+      "label": "fields menu",
+      "scene": "cards-fields",
+      "props": [
+        "box",
+        "padding",
+        "border",
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "mock": ".menu.r .mi",
+      "app": "[data-slot=\"popover-content\"] .cp-row",
+      "label": "fields menu row",
+      "scene": "cards-fields",
+      "props": [
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ]
+    }
+  ]
+}

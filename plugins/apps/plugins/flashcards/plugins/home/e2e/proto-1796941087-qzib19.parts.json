@@ -30,13 +30,6 @@
       "reason": "nothing of it is on screen, yet coverage counts it: the surface's pane frame, painted in the shell's background and covered whole by the pane body (mapped as pane content surface, the mock's page background): none of it shows"
     },
     {
-      "on": "app",
-      "app": ".fc-deck-top [aria-label='Deck history'], .fc-deck-top [aria-label='Deck history'] svg",
-      "kind": "open",
-      "reason": "not decided (asked by a task, no user decision on the difference): the open deck's history (every agent write a version, restorable): asked by the close-out task, not drawn by the mock; it takes Play's place in the open card's head",
-      "scene": "home-toki"
-    },
-    {
       "on": "mock",
       "mock": ".decks > button.add",
       "kind": "user-decided",
@@ -61,6 +54,27 @@
         "ask-dot"
       ],
       "mapping": "plugins/apps/plugins/flashcards/plugins/round/e2e/proto-1796941087-qzib19.parts.json"
+    },
+    {
+      "scenes": [
+        "cards",
+        "cards-gallery",
+        "cards-sections",
+        "cards-fields",
+        "cards-open",
+        "cards-gallery-open",
+        "cards-ml",
+        "cards-ml-gallery",
+        "cards-all",
+        "cards-section",
+        "cards-fields-all",
+        "cards-gallery-glyphs",
+        "cards-search",
+        "cards-ready",
+        "cards-none",
+        "cards-ml-open"
+      ],
+      "mapping": "plugins/apps/plugins/flashcards/plugins/cards/e2e/proto-1796941087-qzib19.parts.json"
     }
   ],
   "parts": [
@@ -1316,6 +1330,51 @@
         "x",
         "type",
         "color"
+      ]
+    },
+    {
+      "mock": ".deck-acts",
+      "app": "[data-part=\"fc.deck-acts\"]",
+      "scene": "home-toki",
+      "label": "open deck actions",
+      "props": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "gap"
+      ]
+    },
+    {
+      "mock": ".deck-acts .btn:first-child",
+      "app": "[data-part=\"fc.deck-acts\"] > button:first-child",
+      "scene": "home-toki",
+      "label": "deck History button",
+      "props": [
+        "box",
+        "padding",
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children"
+      ]
+    },
+    {
+      "mock": ".deck-acts .btn:last-child",
+      "app": "[data-part=\"fc.deck-acts\"] > button:last-child",
+      "scene": "home-toki",
+      "label": "deck All cards button",
+      "props": [
+        "box",
+        "padding",
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children"
       ]
     }
   ],

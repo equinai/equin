@@ -24,6 +24,14 @@ import { roundIdKind, type RoundId } from "./id-kinds";
 export const ANSWERS = ["wrong", "shaky", "right", "far"] as const;
 export type Answer = (typeof ANSWERS)[number];
 
+/** Each answer as the user reads it, on the buttons and wherever an answer is named. */
+export const ANSWER_NAMES: Record<Answer, string> = {
+  wrong: "Again",
+  shaky: "Shaky",
+  right: "Good",
+  far: "Not soon",
+};
+
 /** The answers the round screen offers, in button order. */
 export const OFFERED_ANSWERS = ["wrong", "shaky", "right"] as const;
 

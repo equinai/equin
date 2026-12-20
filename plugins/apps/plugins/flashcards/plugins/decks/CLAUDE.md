@@ -211,6 +211,7 @@ shown as its sections and card counts against the deck now).
     - `ids.kind` "fccard"
     - `ids.kind` "fcdeck"
     - `ids.kind` "fcnode"
+    - `resource.declare` "flashcards.card-summaries"
     - `resource.declare` "flashcards.cards"
     - `resource.declare` "flashcards.cards:groups"
     - `resource.declare` "flashcards.cards:rows"
@@ -231,6 +232,7 @@ shown as its sections and card counts against the deck now).
     - `infra/entities.defineEntity`
     - `infra/mcp.Mcp`
     - `network/live.serveCollection`
+    - `network/live.serveValue`
     - `tasks/task-category.TaskCategory`
   - DB schema: `plugins/apps/plugins/flashcards/plugins/decks/server/internal/tables.ts`
   - Exports (types):
@@ -275,6 +277,7 @@ shown as its sections and card counts against the deck now).
     - `mcpTool('flashcards_read_deck')`
     - `mcpTool('flashcards_write_deck')`
   - Resources:
+    - `flashcards.card-summaries` (push, capped: CARDS_PER_DECK_MAX)
     - `flashcards.cards` (keyed, window)
     - `flashcards.cards:groups` (push)
     - `flashcards.cards:rows` (keyed, point)
@@ -301,6 +304,7 @@ shown as its sections and card counts against the deck now).
     - `infra/endpoints.defineEndpoint`
     - `infra/entities.entityRef`
     - `network/live.liveCollection`
+    - `network/live.liveValue`
     - `network/live/query-resource.compositeKey`
     - `packages/list-bound.cappedList`
     - `packages/list-bound.cappedRecord`
@@ -309,6 +313,7 @@ shown as its sections and card counts against the deck now).
     - `CardId`
     - `CardJson`
     - `CardOrigin`
+    - `CardSummary`
     - `DeckChangeCount`
     - `DeckChanges`
     - `DeckDocument`
@@ -349,6 +354,7 @@ shown as its sections and card counts against the deck now).
     - `CardJsonSchema`
     - `CARDS_PER_DECK_MAX`
     - `cardsEntityRef`
+    - `CardSummariesSchema`
     - `checkDeckFields`
     - `compileDeck`
     - `DECK_DOCUMENT_BOUNDS`
@@ -373,6 +379,7 @@ shown as its sections and card counts against the deck now).
     - `FIELDS_MAX`
     - `FLASHCARDS_CATEGORY_ID`
     - `flashcardsCards`
+    - `flashcardsCardSummaries`
     - `flashcardsDecks`
     - `flashcardsNodes`
     - `flashcardsPlacements`
@@ -399,6 +406,7 @@ shown as its sections and card counts against the deck now).
     - `ui/tokens/color-palette --muted-foreground`
   - Imported by:
     - `apps/flashcards/ask`
+    - `apps/flashcards/cards`
     - `apps/flashcards/field-types`
     - `apps/flashcards/fixtures`
     - `apps/flashcards/generate`

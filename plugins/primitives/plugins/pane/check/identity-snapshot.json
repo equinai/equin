@@ -523,6 +523,12 @@
       "parent": null
     },
     {
+      "paneId": "flashcards-cards",
+      "segment": "cards/:deckId",
+      "appIndex": false,
+      "parent": "flashcards-home"
+    },
+    {
       "paneId": "flashcards-home",
       "segment": "",
       "appIndex": true,

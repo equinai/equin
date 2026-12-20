@@ -68,6 +68,7 @@
     - `ui/tokens/type-scale --font-weight-semibold`
   - Imported by:
     - `apps-core/app-category`
+    - `apps/flashcards/cards`
     - `apps/jukebox/inbox`
     - `apps/mail/threads`
     - `apps/places/places-map`

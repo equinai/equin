@@ -22,6 +22,7 @@ import {
 import {
   OFFERED_ANSWERS,
   restAfter,
+  ANSWER_NAMES,
   restLabel,
   type ClearedCard,
   type Memory,
@@ -77,13 +78,6 @@ export interface RoundData {
   readonly answers: readonly LoggedAnswer[];
   readonly state: RoundState;
 }
-
-const ANSWER_NAME: Record<Answer, string> = {
-  wrong: "Again",
-  shaky: "Shaky",
-  right: "Good",
-  far: "Not soon",
-};
 
 /** The card's memory in the round's direction as the live read holds it now (null: never answered in it). */
 function memoryNow(data: RoundData, cardId: CardId): Memory | null {
@@ -387,7 +381,7 @@ export function StudyScreen({
                   <span
                     key={c.cardId}
                     className="fc-seg"
-                    title={`Card ${i + 1} · ${ANSWER_NAME[c.answer]} — answered before answers could be changed`}
+                    title={`Card ${i + 1} · ${ANSWER_NAMES[c.answer]} — answered before answers could be changed`}
                   >
                     {bar}
                   </span>
@@ -396,8 +390,8 @@ export function StudyScreen({
                     key={c.cardId}
                     type="button"
                     className="fc-seg"
-                    aria-label={`Card ${i + 1}: ${ANSWER_NAME[c.answer]}`}
-                    title={`Card ${i + 1} · ${ANSWER_NAME[c.answer]} — look back, change the answer`}
+                    aria-label={`Card ${i + 1}: ${ANSWER_NAMES[c.answer]}`}
+                    title={`Card ${i + 1} · ${ANSWER_NAMES[c.answer]} — look back, change the answer`}
                     aria-pressed={looked?.cardId === c.cardId}
                     onClick={() => lookAt(c.cardId)}
                   >
@@ -450,7 +444,7 @@ export function StudyScreen({
                         title={ANSWER_TITLE[a]}
                         onClick={() => answer(a)}
                       >
-                        {ANSWER_NAME[a]}
+                        {ANSWER_NAMES[a]}
                         <small>{rest(a)}</small>
                       </button>
                     ))}
@@ -527,7 +521,7 @@ function LookBack({
     <>
       <div className="fc-lookback">
         <span>
-          <b>Card {index + 1}</b> · you answered {ANSWER_NAME[looked.answer]}
+          <b>Card {index + 1}</b> · you answered {ANSWER_NAMES[looked.answer]}
         </span>
         <button type="button" title="Back to the round" onClick={onBack}>
           Back to card {data.state.cleared.length + 1}
@@ -558,7 +552,7 @@ function LookBack({
               title={given ? "Your answer: keep it" : title[a]}
               onClick={() => onChange(a)}
             >
-              {ANSWER_NAME[a]}
+              {ANSWER_NAMES[a]}
               <small>
                 {given ? (
                   <>

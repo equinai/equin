@@ -30,6 +30,9 @@ export {
   type RoundMode,
 } from "./internal/entity";
 export {
+  CardSummariesSchema,
+  flashcardsCardSummaries,
+  type CardSummary,
   flashcardsCards,
   flashcardsDecks,
   flashcardsNodes,

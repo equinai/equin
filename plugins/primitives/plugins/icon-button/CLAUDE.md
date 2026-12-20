@@ -119,8 +119,8 @@ icon+count button it stands in for — carries a per-site
     - `ui/tokens/density --primary-action-size`
     - `ui/tokens/shadow --shadow-primary-action`
     - `ui/tokens/shape --spacing`
-  - Imported by: 172 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×62
+  - Imported by: 171 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×61
     - `primitives` ×27
     - `conversations` ×22
     - `tasks` ×12

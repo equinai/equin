@@ -45,6 +45,7 @@
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`
   - Imported by:
+    - `apps/flashcards/cards`
     - `apps/flashcards/home`
     - `apps/flashcards/round`
 - Exemptions:

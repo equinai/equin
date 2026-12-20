@@ -109,8 +109,8 @@ same paint through `statusDotPaintClass(paint)`.
     - `ui/tokens/density --status-dot-sm`
     - `ui/tokens/density --status-dot-xs`
     - `ui/tokens/shape --spacing`
-  - Imported by: 60 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×14
+  - Imported by: 61 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×15
     - `conversations` ×12
     - `debug` ×10
     - `primitives` ×5

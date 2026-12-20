@@ -1,0 +1,32 @@
+// @hash 6ec84829688d
+// A deck's All cards: the same cards two ways — Rows (a line each) and
+// Gallery (a card each) — both grouped by part ▸ section (the `section`
+// field as a tree), in deck order (no sort: the list's own order). No
+// Properties are listed: each field's own default shows (the deck's chip and
+// summary fields, and Memory), since one view serves every deck and a deck's
+// field ids are its own.
+{
+  "views": [
+    {
+      "id": "rows",
+      "name": "Rows",
+      "icon": "view-list",
+      "view": {
+        "type": "list",
+        "groupBy": { "fieldId": "section", "groupingId": "tree" }
+      }
+    },
+    {
+      "id": "gallery",
+      "name": "Gallery",
+      "icon": "grid-view",
+      "view": {
+        "type": "gallery",
+        "groupBy": { "fieldId": "section", "groupingId": "tree" }
+      }
+    }
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": []
+}

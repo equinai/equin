@@ -100,6 +100,7 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"apps.file-explorer.shell.places","plugin":"apps.file-explorer.shell","key":"places","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"apps.file-explorer.shell.sidebar","plugin":"apps.file-explorer.shell","key":"sidebar","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.file-explorer.shell.toolbar","plugin":"apps.file-explorer.shell","key":"toolbar","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
+  {"id":"apps.flashcards.cards.flashcards-cards.actions","plugin":"apps.flashcards.cards","key":"flashcards-cards.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.flashcards.decks.field-type","plugin":"apps.flashcards.decks","key":"field-type","meta":{"kind":"dispatch","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"apps.flashcards.home.flashcards-home.actions","plugin":"apps.flashcards.home","key":"flashcards-home.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.flashcards.round.flashcards-round.actions","plugin":"apps.flashcards.round","key":"flashcards-round.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},

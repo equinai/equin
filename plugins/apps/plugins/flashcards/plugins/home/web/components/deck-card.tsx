@@ -33,11 +33,16 @@ import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { closeChecked } from "@plugins/primitives/plugins/tree/core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import { cardsPane } from "@plugins/apps/plugins/flashcards/plugins/cards/web";
+import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { DeckHistoryButton } from "./deck-history";
 import "./deck-card.css";
 
 const chevronIcon = symbol("chevron-right");
 const playIcon = symbol("play-arrow");
+const cardsIcon = symbol("view-list");
 
 /**
  * One deck (the prototype's `.deck`): its name, what is picked, how much of
@@ -150,14 +155,18 @@ export function DeckCard({
           preset={presetOf(nodes, presets, picked)?.name ?? null}
           summary={pickedSummary(nodes, picked)}
         />
-        {/* The card's corner action, not the folded content: History while
-            open, Play while closed (open, Play is in the foot). */}
+        {/* The card's corner actions, not the folded content: History and
+            All cards while open, Play while closed (open, Play is in the
+            foot). */}
         {open ? (
-          <DeckHistoryButton
-            deckId={deck.id}
-            nodes={nodes}
-            placements={placements}
-          />
+          <Stack direction="row" gap="xs" data-part="fc.deck-acts">
+            <DeckHistoryButton
+              deckId={deck.id}
+              nodes={nodes}
+              placements={placements}
+            />
+            <AllCardsButton deckId={deck.id} />
+          </Stack>
         ) : (
           play
         )}
@@ -196,6 +205,20 @@ export function DeckCard({
         </div>
       </FoldSwap>
     </div>
+  );
+}
+
+/** All cards: the deck's every card, as rows or a gallery (the cards pane). */
+function AllCardsButton({ deckId }: { deckId: DeckId }): ReactElement {
+  const openPane = useOpenPane();
+  return (
+    <Button
+      variant="ghost"
+      {...activationProps(openPane.to(cardsPane, { deckId }, { mode: "push" }))}
+    >
+      <Icon icon={cardsIcon} />
+      All cards
+    </Button>
   );
 }
 

@@ -97,13 +97,14 @@ the direction is a deck setting.
 
 ## Plugin reference
 
-- Description: Flashcards memory, web half: registers the fcround id kind. The screens read the rounds and progress live (flashcards.round, flashcards.progress) and derive a round's queue with roundState, all from core. Flashcards memory, the record: flashcards_memory (what is known of each card per direction: its FSRS state — stability, difficulty, when it is ready again — its last answer and the round it was last missed in), flashcards_rounds (a round's cards, direction and seed; several may run on a deck at once) and flashcards_answers (append-only); the start / answer / finish endpoints, each one transaction checked against the round's queue replayed from its answers; and the live reads flashcards.round (a round with its answers) and flashcards.progress (a deck's section bars in its current direction, and its running round).
+- Description: Flashcards memory, web half: registers the fcround id kind. The screens read the rounds and progress live (flashcards.round, flashcards.progress) and derive a round's queue with roundState, all from core. Flashcards memory, the record: flashcards_memory (what is known of each card per direction: its FSRS state — stability, difficulty, when it is ready again — its last answer and the round it was last missed in), flashcards_rounds (a round's cards, direction and seed; several may run on a deck at once) and flashcards_answers (append-only); the start / answer / finish endpoints, each one transaction checked against the round's queue replayed from its answers; and the live reads flashcards.round (a round with its answers), flashcards.progress (a deck's section bars in its current direction, and its running round) and flashcards.deck-memory (each card's memory and times asked in the deck's direction — the All cards list's).
 - Web:
   - Contributes: `IdKinds.Kind` "fcround"
   - Uses: `ids.IdKinds`
 - Server:
   - Contributes:
     - `ids.kind` "fcround"
+    - `resource.declare` "flashcards.deck-memory"
     - `resource.declare` "flashcards.progress"
     - `resource.declare` "flashcards.round"
   - Uses:
@@ -129,6 +130,7 @@ the direction is a deck setting.
     - `_flashcardsRounds`
     - `loadRoundView`
   - Resources:
+    - `flashcards.deck-memory` (push, capped: CARDS_PER_DECK_MAX)
     - `flashcards.progress` (push, capped: NODES_PER_DECK_MAX)
     - `flashcards.round` (push, capped: ANSWERS_PER_ROUND_MAX, capped: ROUND_SIZE_MAX, capped: FACES_MAX)
   - Routes:
@@ -138,6 +140,7 @@ the direction is a deck setting.
 - Core:
   - Uses:
     - `apps/flashcards/decks.cardIdKind`
+    - `apps/flashcards/decks.CARDS_PER_DECK_MAX`
     - `apps/flashcards/decks.deckIdKind`
     - `apps/flashcards/decks.FACES_MAX`
     - `apps/flashcards/decks.nodeIdKind`
@@ -155,7 +158,10 @@ the direction is a deck setting.
     - `AnswerBefore`
     - `BuildRoundInput`
     - `CardOutcome`
+    - `CardRecord`
+    - `CardState`
     - `ClearedCard`
+    - `DeckMemory`
     - `DeckProgress`
     - `FsrsState`
     - `LoggedAnswer`
@@ -167,14 +173,20 @@ the direction is a deck setting.
     - `RoundView`
     - `Tally`
   - Exports (values):
+    - `ANSWER_NAMES`
     - `AnswerBeforeSchema`
     - `answerCardEndpoint`
     - `ANSWERS`
     - `ANSWERS_PER_ROUND_MAX`
     - `buildRound`
+    - `CARD_STATES`
+    - `CardRecordSchema`
+    - `cardState`
+    - `DeckMemorySchema`
     - `deckOrder`
     - `DeckProgressSchema`
     - `finishRoundEndpoint`
+    - `flashcardsDeckMemory`
     - `flashcardsProgress`
     - `flashcardsRound`
     - `FsrsStateSchema`
@@ -200,6 +212,7 @@ the direction is a deck setting.
 - Cross-plugin:
   - Imported by:
     - `apps/flashcards/ask`
+    - `apps/flashcards/cards`
     - `apps/flashcards/fixtures`
     - `apps/flashcards/generate`
     - `apps/flashcards/home`

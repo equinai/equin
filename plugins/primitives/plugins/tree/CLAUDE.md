@@ -481,6 +481,7 @@ the row as drawn, a search's forced-open rows included.
     - `ui/tokens/type-scale` ×4
     - `ui/tokens/shape` ×3
   - Imported by:
+    - `apps/flashcards/cards`
     - `apps/flashcards/home`
     - `apps/flashcards/round`
     - `apps/flashcards/selector`

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@plugins/database/server";
 import { serveValue } from "@plugins/network/plugins/live/server";
 import {
@@ -14,11 +14,13 @@ import {
 } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
 import {
   deckOrder,
+  flashcardsDeckMemory,
   flashcardsProgress,
   flashcardsRound,
   isKnown,
   roundIdKind,
   sectionProgress,
+  type DeckMemory,
   type DeckProgress,
   type RoundView,
 } from "../../core";
@@ -173,6 +175,69 @@ export async function loadDeckProgress(rawId: string): Promise<DeckProgress> {
   };
 }
 
+/** Each card's memory and times asked in the deck's current direction (`flashcards.deck-memory`). */
+export async function loadDeckMemory(rawId: string): Promise<DeckMemory> {
+  const deckId = deckIdKind.parse(rawId);
+  const [deck] = await db
+    .select({
+      showFaces: _flashcardsDecks.showFaces,
+      recallFaces: _flashcardsDecks.recallFaces,
+    })
+    .from(_flashcardsDecks)
+    .where(eq(_flashcardsDecks.id, deckId));
+  if (deck === undefined)
+    throw new Error(`flashcards.deck-memory: no deck ${deckId}`);
+  const direction = directionKey({
+    show: deck.showFaces,
+    recall: deck.recallFaces,
+  });
+  const [memory, asked] = await Promise.all([
+    db
+      .select({
+        cardId: _flashcardsMemory.cardId,
+        fsrs: _flashcardsMemory.fsrs,
+        lastAnswer: _flashcardsMemory.lastAnswer,
+        lastAnsweredAt: _flashcardsMemory.lastAnsweredAt,
+      })
+      .from(_flashcardsMemory)
+      .where(
+        and(
+          eq(_flashcardsMemory.deckId, deckId),
+          eq(_flashcardsMemory.direction, direction),
+        ),
+      )
+      .orderBy(asc(_flashcardsMemory.cardId)),
+    // Every time a round asked the card: its answers, a change of an
+    // answer (`amends`) aside — it asks nothing.
+    db
+      .select({ cardId: _flashcardsAnswers.cardId, n: count() })
+      .from(_flashcardsAnswers)
+      .innerJoin(
+        _flashcardsRounds,
+        eq(_flashcardsRounds.id, _flashcardsAnswers.roundId),
+      )
+      .where(
+        and(
+          eq(_flashcardsRounds.deckId, deckId),
+          eq(_flashcardsAnswers.direction, direction),
+          isNull(_flashcardsAnswers.amends),
+        ),
+      )
+      .groupBy(_flashcardsAnswers.cardId),
+  ]);
+  const askedOf = new Map(asked.map((a) => [a.cardId, a.n] as const));
+  return {
+    direction,
+    cards: memory.map((m) => ({
+      cardId: m.cardId,
+      dueAt: m.fsrs.dueAt,
+      lastAnswer: m.lastAnswer,
+      lastAnsweredAt: m.lastAnsweredAt.getTime(),
+      asked: askedOf.get(m.cardId) ?? 0,
+    })),
+  };
+}
+
 export const roundServed = serveValue(flashcardsRound, {
   source: "db",
   reads: {
@@ -202,4 +267,19 @@ export const progressServed = serveValue(flashcardsProgress, {
       "a deck's direction and picked sections, its tree and where its cards sit, what is known in that direction, and its running round",
   },
   loader: ({ deckId }) => loadDeckProgress(deckId),
+});
+
+export const deckMemoryServed = serveValue(flashcardsDeckMemory, {
+  source: "db",
+  reads: {
+    tables: [
+      _flashcardsDecks,
+      _flashcardsMemory,
+      _flashcardsAnswers,
+      _flashcardsRounds,
+    ],
+    reason:
+      "a deck's direction, its cards' memory in it, and the answers its rounds logged in it",
+  },
+  loader: ({ deckId }) => loadDeckMemory(deckId),
 });

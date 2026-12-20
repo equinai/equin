@@ -34,6 +34,7 @@
     - `ui/tokens/shadow --shadow`
     - `ui/tokens/shadow --shadow-lg`
   - Imported by:
+    - `apps/flashcards/cards`
     - `apps/flashcards/home`
     - `apps/flashcards/isle-building`
     - `apps/flashcards/round`

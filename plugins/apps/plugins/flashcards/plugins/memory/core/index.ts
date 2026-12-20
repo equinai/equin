@@ -1,5 +1,6 @@
 export { roundIdKind, type RoundId } from "./internal/id-kinds";
 export {
+  ANSWER_NAMES,
   ANSWERS,
   FsrsStateSchema,
   isKnown,
@@ -34,13 +35,18 @@ export { sectionProgress, type Tally } from "./internal/progress";
 export {
   ANSWERS_PER_ROUND_MAX,
   AnswerBeforeSchema,
+  CardRecordSchema,
+  DeckMemorySchema,
   DeckProgressSchema,
+  flashcardsDeckMemory,
   flashcardsProgress,
   flashcardsRound,
   RoundAnswerSchema,
   RoundSchema,
   RoundViewSchema,
   type AnswerBefore,
+  type CardRecord,
+  type DeckMemory,
   type DeckProgress,
   type Round,
   type RoundAnswer,
@@ -51,3 +57,4 @@ export {
   finishRoundEndpoint,
   startRoundEndpoint,
 } from "./internal/endpoints";
+export { CARD_STATES, cardState, type CardState } from "./internal/card-state";

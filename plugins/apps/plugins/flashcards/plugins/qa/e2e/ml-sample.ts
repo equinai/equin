@@ -50,7 +50,7 @@ interface MockCard {
 
 /**
  * The mock's figures and interview cards: its script from the figures'
- * helpers (`const axes`) to the end of the card pool (`const POOL`), run on
+ * helpers (`const axes`) to the end of the card pool (`const POOL = {…};`), run on
  * its own — plain data and template strings, nothing of the page.
  */
 function mockCards(): {
@@ -62,11 +62,15 @@ function mockCards(): {
     join(prototypesDir.path, PROTO, "index.html"),
     "utf8",
   );
+  // From the figures' helpers to the pool's closing `};` at the start of a
+  // line — never further: what follows the pool reads the page's state.
   const from = html.indexOf("const axes =");
-  const to = html.indexOf("\nconst FACES");
-  if (from < 0 || to < from)
+  const pool = html.indexOf("const POOL = {", from);
+  const close = pool < 0 ? -1 : html.indexOf("\n};", pool);
+  const to = close < 0 ? -1 : close + "\n};".length;
+  if (from < 0 || pool < 0 || to < 0)
     throw new Error(
-      "the prototype's script moved: no `const axes` … `const FACES` span to read the cards from",
+      "the prototype's script moved: no `const axes` … `const POOL = { … };` span to read the cards from",
     );
   const read = new Function(
     `${html.slice(from, to)}\nreturn { figures: FIG, cards: POOL.ml };`,

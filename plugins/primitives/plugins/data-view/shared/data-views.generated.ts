@@ -83,6 +83,7 @@ export const dataViews: DataViewEntry[] = [
   { id: "events.sources", pluginId: "apps.events.sources" },
   { id: "file-explorer.places", pluginId: "apps.file-explorer.places" },
   { id: "file-explorer.tree", pluginId: "apps.file-explorer.browser" },
+  { id: "flashcards.cards", pluginId: "apps.flashcards.cards" },
   { id: "flashcards.decks", pluginId: "apps.flashcards.home" },
   { id: "google-maps.usage", pluginId: "integrations.google-maps.usage" },
   { id: "history.versions", pluginId: "history.dialog" },

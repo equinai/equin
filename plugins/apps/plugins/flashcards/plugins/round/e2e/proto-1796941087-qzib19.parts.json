@@ -335,6 +335,27 @@
         "home-ml"
       ],
       "mapping": "plugins/apps/plugins/flashcards/plugins/home/e2e/proto-1796941087-qzib19.parts.json"
+    },
+    {
+      "scenes": [
+        "cards",
+        "cards-gallery",
+        "cards-sections",
+        "cards-fields",
+        "cards-open",
+        "cards-gallery-open",
+        "cards-ml",
+        "cards-ml-gallery",
+        "cards-all",
+        "cards-section",
+        "cards-fields-all",
+        "cards-gallery-glyphs",
+        "cards-search",
+        "cards-ready",
+        "cards-none",
+        "cards-ml-open"
+      ],
+      "mapping": "plugins/apps/plugins/flashcards/plugins/cards/e2e/proto-1796941087-qzib19.parts.json"
     }
   ],
   "parts": [

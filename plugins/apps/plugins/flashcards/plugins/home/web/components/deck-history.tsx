@@ -14,15 +14,16 @@ import { useLive } from "@plugins/network/plugins/live/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
+import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
+import { Icon } from "@plugins/ui/plugins/icons/web";
 
 const historyIcon = symbol("history");
 
 /**
  * The deck's history (the plan's "an agent's edit can be seen and restored"):
- * a button on the open deck card opening the shared version-history dialog
+ * a labelled button on the open deck card opening the shared version-history dialog
  * over the deck's versions — one per write of an agent or of "10 more" —
  * each previewed as its sections and card counts beside the deck's now.
  * Restore writes that version back (the decks plugin's history source):
@@ -40,11 +41,14 @@ export function DeckHistoryButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <IconButton
-        icon={historyIcon}
-        label="Deck history"
+      <Button
+        variant="ghost"
+        tooltip="Every change made to this deck, each one restorable"
         onClick={() => setOpen(true)}
-      />
+      >
+        <Icon icon={historyIcon} />
+        History
+      </Button>
       {open ? (
         <VersionHistoryDialog
           open={open}

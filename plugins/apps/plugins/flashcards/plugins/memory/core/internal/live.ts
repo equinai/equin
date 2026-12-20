@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  CARDS_PER_DECK_MAX,
   cardIdKind,
   deckIdKind,
   FACES_MAX,
@@ -123,5 +124,37 @@ export type DeckProgress = z.infer<typeof DeckProgressSchema>;
  */
 export const flashcardsProgress = liveValue("flashcards.progress", {
   schema: DeckProgressSchema,
+  params: ["deckId"],
+});
+
+export const CardRecordSchema = z.object({
+  cardId: cardIdKind.schema,
+  /** When its rest is over (epoch ms): ready from then (`isReady`). */
+  dueAt: z.number(),
+  lastAnswer: z.enum(ANSWERS),
+  /** Epoch ms. */
+  lastAnsweredAt: z.number(),
+  /** How many times a round asked it in this direction (a miss asked again counts again). */
+  asked: z.number().int().min(0),
+});
+export type CardRecord = z.infer<typeof CardRecordSchema>;
+
+export const DeckMemorySchema = z.object({
+  /** The deck's current direction (`directionKey`), which the records are for. */
+  direction: z.string(),
+  /** Every card ever answered in it; a card absent was never asked (New). */
+  cards: cappedList(CardRecordSchema, { max: CARDS_PER_DECK_MAX }),
+});
+export type DeckMemory = z.infer<typeof DeckMemorySchema>;
+
+/**
+ * What is remembered of each card of a deck, in its current direction, read
+ * live: `useLive(flashcardsDeckMemory, { deckId })` — when its rest ends, its
+ * last answer and how many times it was asked. The whole deck (a few numbers
+ * a card), so a list of its cards filters on it in full. Pushed again on every
+ * answer and direction change.
+ */
+export const flashcardsDeckMemory = liveValue("flashcards.deck-memory", {
+  schema: DeckMemorySchema,
   params: ["deckId"],
 });

@@ -7578,6 +7578,32 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `presets`
           - Exemptions:
             - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `web/components/ask.css` (local-part)
+        - **`cards`** — All cards (/flashcards/cards/<deckId>): every card of one deck as a DataView — Rows or a Gallery of cards, grouped by part ▸ section, each section saying how much of it is known. Opens on the sections picked for rounds; the section chip shows others (Selected for rounds / All sections / a tree of tick boxes) without changing what a round asks. Fields: the deck's own (word, glyphs, English, question, answer, figure…, drawn for the cards on screen) plus Memory (New / Ready / resting for how long), Times asked and Last answer, chosen per view in its Properties; a memory filter (All / New / Ready / Resting) and search over every card. A card opens in place onto the whole card and what is remembered of it. Read from flashcards.card-summaries and flashcards.deck-memory (the whole deck) and flashcards.cards (the cards on screen).
+          - Web:
+            - Slots: `cardsPane.Actions`
+            - Slot contributors: `cardsPane.Actions` ← `primitives.pane`
+            - Contributes: `Pane.Register` "flashcards-cards"
+            - Uses: 31 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/cards/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/cards/REFERENCE.md)
+              - `apps/flashcards/decks` ×5
+              - `primitives/pane` ×5
+              - `apps/flashcards/selector` ×3
+              - `network/live/live-state` ×3
+              - `primitives/data-view` ×2
+              - `tag-tree/picker` ×2
+              - `network/live.useLive`
+              - `primitives/css/center.Center`
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/status-dot.StatusDot`
+              - `primitives/css/text.Text`
+              - `primitives/css/toggle-chip.SegmentedControl`
+              - `primitives/css/ui-kit.Button`
+              - `primitives/loading.Loading`
+              - `primitives/overlay/popover.InlinePopover`
+              - `primitives/relative-time.useNow`
+              - `ui/icons.Icon`
+            - Exports (values): `cardsPane`
+          - Cross-plugin:
+            - Imported by: `apps/flashcards/home`
         - **`decks`** — Flashcards decks, web half: registers the fcdeck / fcnode / fccard id kinds and owns Flashcards.FieldType — every field type's renderer, dispatched on the type id (with its picker sample, section example and ask rows beside it) — and the one card composition every view draws a card with: CardFace (a face, its attachments above it), CardExtras (the card's extras folded, one fold open at a time, drawn after every face the answer shows), FieldView and CardChip. useDeckModel compiles a deck's fields against the field types here. Flashcards decks, the record: the flashcards_decks / flashcards_nodes / flashcards_cards / flashcards_placements tables (a card belongs to its deck and sits in one or more of its sections — one card, one memory, however many sections hold it), served live (flashcards.decks, .nodes and .placements per deck, .cards as a window and by id); the field-type registries — FlashcardsServer.FieldType (portable: a deck's cards and faces are checked on every host), FieldDerive (a write-computed field's maker, partial), Generator (“10 more”, partial), Template (a ready-made deck's fields) and SourceFormat; the flashcards_read_deck and flashcards_write_deck MCP tools (ops in order, one transaction, every payload checked and derived before any row is written); the deck history source (every tool write a version, restorable); and the deck settings endpoint (picked sections, shown / recalled faces — the deck's direction — round size); and the Flashcards task category, the one a new deck asked of an agent is filed under.
           - Web:
             - Slots: `Flashcards.FieldType`
@@ -7612,6 +7638,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ids.kind` "fccard"
               - `ids.kind` "fcdeck"
               - `ids.kind` "fcnode"
+              - `resource.declare` "flashcards.card-summaries"
               - `resource.declare` "flashcards.cards"
               - `resource.declare` "flashcards.cards:groups"
               - `resource.declare` "flashcards.cards:rows"
@@ -7632,6 +7659,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/entities.defineEntity`
               - `infra/mcp.Mcp`
               - `network/live.serveCollection`
+              - `network/live.serveValue`
               - `tasks/task-category.TaskCategory`
             - DB schema: `plugins/apps/plugins/flashcards/plugins/decks/server/internal/tables.ts`
             - Exports (types):
@@ -7676,6 +7704,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mcpTool('flashcards_read_deck')`
               - `mcpTool('flashcards_write_deck')`
             - Resources:
+              - `flashcards.card-summaries` (push, capped: CARDS_PER_DECK_MAX)
               - `flashcards.cards` (keyed, window)
               - `flashcards.cards:groups` (push)
               - `flashcards.cards:rows` (keyed, point)
@@ -7702,6 +7731,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/endpoints.defineEndpoint`
               - `infra/entities.entityRef`
               - `network/live.liveCollection`
+              - `network/live.liveValue`
               - `network/live/query-resource.compositeKey`
               - `packages/list-bound.cappedList`
               - `packages/list-bound.cappedRecord`
@@ -7710,6 +7740,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CardId`
               - `CardJson`
               - `CardOrigin`
+              - `CardSummary`
               - `DeckChangeCount`
               - `DeckChanges`
               - `DeckDocument`
@@ -7750,6 +7781,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CardJsonSchema`
               - `CARDS_PER_DECK_MAX`
               - `cardsEntityRef`
+              - `CardSummariesSchema`
               - `checkDeckFields`
               - `compileDeck`
               - `DECK_DOCUMENT_BOUNDS`
@@ -7774,6 +7806,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FIELDS_MAX`
               - `FLASHCARDS_CATEGORY_ID`
               - `flashcardsCards`
+              - `flashcardsCardSummaries`
               - `flashcardsDecks`
               - `flashcardsNodes`
               - `flashcardsPlacements`
@@ -7800,6 +7833,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted-foreground`
             - Imported by:
               - `apps/flashcards/ask`
+              - `apps/flashcards/cards`
               - `apps/flashcards/field-types`
               - `apps/flashcards/fixtures`
               - `apps/flashcards/generate`
@@ -7966,17 +8000,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted-foreground`
               - `ui/tokens/color-palette --primary`
             - Imported by: `apps/flashcards/selector`
-        - **`home`** — The Flashcards home pane, the app's index (/flashcards): every deck as a card (a DataView list) — its name, the sections picked, how much of it is known and Play, which starts a round of Mix at once; open, a card shows what to study: the section tree as tri-state boxes with each section's known bar (any sections, any order, several at once), the kind's Show / Recall faces, the number of cards, Play, and New cards / Rehearse for one round. Every choice is saved on the deck.
+        - **`home`** — The Flashcards home pane, the app's index (/flashcards): every deck as a card (a DataView list) — its name, the sections picked, how much of it is known and Play, which starts a round of Mix at once; open, a card shows what to study: the section tree as tri-state boxes with each section's known bar (any sections, any order, several at once), the kind's Show / Recall faces, the number of cards, Play, and New cards / Rehearse for one round; its corner carries History (the deck's versions, each restorable) and All cards (the cards pane). Every choice is saved on the deck.
           - Web:
             - Slots: `flashcards-home.actions`
             - Slot contributors: `flashcards-home.actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "flashcards-home"
-            - Uses: 28 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md)
+            - Uses: 30 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md)
               - `apps/flashcards/selector` ×7
               - `network/live/live-state` ×3
               - `primitives/collapsible` ×3
+              - `primitives/pane` ×3
               - `primitives/data-view` ×2
-              - `primitives/pane` ×2
+              - `apps/flashcards/cards.cardsPane`
               - `apps/flashcards/round.useStartRound`
               - `history/dialog.VersionHistoryDialog`
               - `network/live.useLive`
@@ -7984,8 +8019,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.Button`
-              - `primitives/icon-button.IconButton`
               - `primitives/launch.LaunchAgentPopover`
+              - `primitives/link-gesture.activationProps`
               - `primitives/loading.Loading`
               - `ui/icons.Icon`
           - Cross-plugin:
@@ -8016,13 +8051,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: 25 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/isle-building/REFERENCE.md)
               - `apps/isle/buildings` ×25
             - Exports (values): `cardBox`
-        - **`memory`** — Flashcards memory, web half: registers the fcround id kind. The screens read the rounds and progress live (flashcards.round, flashcards.progress) and derive a round's queue with roundState, all from core. Flashcards memory, the record: flashcards_memory (what is known of each card per direction: its FSRS state — stability, difficulty, when it is ready again — its last answer and the round it was last missed in), flashcards_rounds (a round's cards, direction and seed; several may run on a deck at once) and flashcards_answers (append-only); the start / answer / finish endpoints, each one transaction checked against the round's queue replayed from its answers; and the live reads flashcards.round (a round with its answers) and flashcards.progress (a deck's section bars in its current direction, and its running round).
+        - **`memory`** — Flashcards memory, web half: registers the fcround id kind. The screens read the rounds and progress live (flashcards.round, flashcards.progress) and derive a round's queue with roundState, all from core. Flashcards memory, the record: flashcards_memory (what is known of each card per direction: its FSRS state — stability, difficulty, when it is ready again — its last answer and the round it was last missed in), flashcards_rounds (a round's cards, direction and seed; several may run on a deck at once) and flashcards_answers (append-only); the start / answer / finish endpoints, each one transaction checked against the round's queue replayed from its answers; and the live reads flashcards.round (a round with its answers), flashcards.progress (a deck's section bars in its current direction, and its running round) and flashcards.deck-memory (each card's memory and times asked in the deck's direction — the All cards list's).
           - Web:
             - Contributes: `IdKinds.Kind` "fcround"
             - Uses: `ids.IdKinds`
           - Server:
             - Contributes:
               - `ids.kind` "fcround"
+              - `resource.declare` "flashcards.deck-memory"
               - `resource.declare` "flashcards.progress"
               - `resource.declare` "flashcards.round"
             - Uses:
@@ -8048,6 +8084,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `_flashcardsRounds`
               - `loadRoundView`
             - Resources:
+              - `flashcards.deck-memory` (push, capped: CARDS_PER_DECK_MAX)
               - `flashcards.progress` (push, capped: NODES_PER_DECK_MAX)
               - `flashcards.round` (push, capped: ANSWERS_PER_ROUND_MAX, capped: ROUND_SIZE_MAX, capped: FACES_MAX)
             - Routes:
@@ -8057,6 +8094,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Core:
             - Uses:
               - `apps/flashcards/decks.cardIdKind`
+              - `apps/flashcards/decks.CARDS_PER_DECK_MAX`
               - `apps/flashcards/decks.deckIdKind`
               - `apps/flashcards/decks.FACES_MAX`
               - `apps/flashcards/decks.nodeIdKind`
@@ -8074,7 +8112,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `AnswerBefore`
               - `BuildRoundInput`
               - `CardOutcome`
+              - `CardRecord`
+              - `CardState`
               - `ClearedCard`
+              - `DeckMemory`
               - `DeckProgress`
               - `FsrsState`
               - `LoggedAnswer`
@@ -8086,14 +8127,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RoundView`
               - `Tally`
             - Exports (values):
+              - `ANSWER_NAMES`
               - `AnswerBeforeSchema`
               - `answerCardEndpoint`
               - `ANSWERS`
               - `ANSWERS_PER_ROUND_MAX`
               - `buildRound`
+              - `CARD_STATES`
+              - `CardRecordSchema`
+              - `cardState`
+              - `DeckMemorySchema`
               - `deckOrder`
               - `DeckProgressSchema`
               - `finishRoundEndpoint`
+              - `flashcardsDeckMemory`
               - `flashcardsProgress`
               - `flashcardsRound`
               - `FsrsStateSchema`
@@ -8119,6 +8166,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `apps/flashcards/ask`
+              - `apps/flashcards/cards`
               - `apps/flashcards/fixtures`
               - `apps/flashcards/generate`
               - `apps/flashcards/home`
@@ -8289,6 +8337,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --muted-foreground`
             - Imported by:
+              - `apps/flashcards/cards`
               - `apps/flashcards/home`
               - `apps/flashcards/round`
           - Exemptions:
@@ -8326,6 +8375,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shadow --shadow`
               - `ui/tokens/shadow --shadow-lg`
             - Imported by:
+              - `apps/flashcards/cards`
               - `apps/flashcards/home`
               - `apps/flashcards/isle-building`
               - `apps/flashcards/round`
@@ -54898,8 +54948,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 439 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `apps` ×134
+        - Imported by: 440 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `apps` ×135
           - `conversations` ×78
           - `tasks` ×39
           - `debug` ×37
@@ -55356,8 +55406,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 386 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
-              - `apps` ×117
+            - Imported by: 387 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+              - `apps` ×118
               - `conversations` ×51
               - `debug` ×32
               - `tasks` ×31
@@ -63204,8 +63254,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 169 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
-              - `apps` ×60
+            - Imported by: 170 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+              - `apps` ×61
               - `primitives` ×34
               - `page` ×18
               - `conversations` ×13
@@ -64382,8 +64432,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 535 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×144
+            - Imported by: 536 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×145
               - `conversations` ×85
               - `primitives` ×63
               - `debug` ×39
@@ -64469,8 +64519,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
               - `ui/tokens/shape --spacing`
-            - Imported by: 60 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
-              - `apps` ×14
+            - Imported by: 61 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
+              - `apps` ×15
               - `conversations` ×12
               - `debug` ×10
               - `primitives` ×5
@@ -64751,8 +64801,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×52
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 515 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
-              - `apps` ×149
+            - Imported by: 516 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+              - `apps` ×150
               - `conversations` ×91
               - `primitives` ×55
               - `debug` ×40
@@ -64893,8 +64943,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×15
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/shape` ×5
-            - Imported by: 63 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
-              - `apps` ×26
+            - Imported by: 64 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
+              - `apps` ×27
               - `primitives` ×8
               - `debug` ×5
               - `stats` ×5
@@ -65126,8 +65176,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 547 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×150
+            - Imported by: 548 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×151
               - `primitives` ×124
               - `conversations` ×55
               - `page` ×27
@@ -65460,8 +65510,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 163 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×152
+        - Contributes: 164 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×153
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -65812,8 +65862,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wearsTimeInk`
           - `withRowReadCells`
       - Server:
-        - Contributes: 154 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×152
+        - Contributes: 155 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×153
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -66059,8 +66109,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×6
           - `ui/tokens/shadow` ×5
           - `ui/tokens/shape` ×3
-        - Imported by: 152 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `apps` ×45
+        - Imported by: 153 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `apps` ×46
           - `fields` ×40
           - `debug` ×18
           - `primitives` ×11
@@ -68903,8 +68953,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --primary-action-size`
           - `ui/tokens/shadow --shadow-primary-action`
           - `ui/tokens/shape --spacing`
-        - Imported by: 172 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
-          - `apps` ×62
+        - Imported by: 171 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
+          - `apps` ×61
           - `primitives` ×27
           - `conversations` ×22
           - `tasks` ×12
@@ -69297,8 +69347,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `onLinkFollowed`
           - `openInBrowserTab`
       - Cross-plugin:
-        - Imported by: 101 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
-          - `apps` ×28
+        - Imported by: 102 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
+          - `apps` ×29
           - `conversations` ×21
           - `primitives` ×19
           - `tasks` ×9
@@ -69386,8 +69436,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 276 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
-          - `apps` ×93
+        - Imported by: 277 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+          - `apps` ×94
           - `ui` ×28
           - `conversations` ×26
           - `primitives` ×24
@@ -70645,8 +70695,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `InlinePopoverProps`
             - Exports (values): `InlinePopover`
           - Cross-plugin:
-            - Imported by: 38 plugins — full list in [`plugins/primitives/plugins/overlay/plugins/popover/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/popover/REFERENCE.md)
-              - `apps` ×8
+            - Imported by: 39 plugins — full list in [`plugins/primitives/plugins/overlay/plugins/popover/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/popover/REFERENCE.md)
+              - `apps` ×9
               - `page` ×7
               - `conversations` ×6
               - `primitives` ×6
@@ -70760,9 +70810,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`pane`** — Unified pane primitive: Pane.define and chrome components.
       - Web:
         - Slots: `Pane.Register`
-        - Slot contributors: 119 contributors — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
-          - `Pane.Register` ×119
-        - Contributes: 161 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Slot contributors: 120 contributors — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+          - `Pane.Register` ×120
+        - Contributes: 162 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `FileBrowserHeader` "title" → `PaneTitleItem`
           - `FilePreviewHeader` "title" → `PaneTitleItem`
           - `SlotRender.ListMiddleware`
@@ -70790,6 +70840,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `buildPane.Actions` "title" → `PaneTitleItem`
           - `buildProfileDetailPane.Actions` "title" → `PaneTitleItem`
           - `canvasPane.Actions` "title" → `PaneTitleItem`
+          - `cardsPane.Actions` "title" → `PaneTitleItem`
           - `chord-trainer.actions` "title" → `PaneTitleItem`
           - `claudeCliCallDetailPane.Actions` "title" → `PaneTitleItem`
           - `claudeCliCallsPane.Actions` "title" → `PaneTitleItem`
@@ -71106,8 +71157,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 246 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
-          - `apps` ×97
+        - Imported by: 247 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+          - `apps` ×98
           - `conversations` ×33
           - `debug` ×31
           - `active-data` ×14
@@ -71681,8 +71732,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from: `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
     - **`relative-time`** — Formats a Date as a human-readable relative string (just now, Nm ago, Nh ago, Nd ago — or the short now / Nm / Nh / Nd), and a running duration as a clock (m:ss). Exposes formatRelativeTime(), <RelativeTime date={…} />, formatElapsed(), useNow() and <ElapsedTime since={…} />.
       - Cross-plugin:
-        - Imported by: 94 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
-          - `apps` ×39
+        - Imported by: 95 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
+          - `apps` ×40
           - `debug` ×16
           - `conversations` ×11
           - `tasks` ×6
@@ -73257,6 +73308,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×4
           - `ui/tokens/shape` ×3
         - Imported by:
+          - `apps/flashcards/cards`
           - `apps/flashcards/home`
           - `apps/flashcards/round`
           - `apps/flashcards/selector`
@@ -73886,8 +73938,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 364 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×364
+    - Contributes: 365 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×365
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -73913,8 +73965,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useReorderedEntries`
       - `useReorderMove`
   - Server:
-    - Contributes: 363 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×363
+    - Contributes: 364 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×364
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:
@@ -77382,6 +77434,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-weight-semibold`
         - Imported by:
           - `apps-core/app-category`
+          - `apps/flashcards/cards`
           - `apps/jukebox/inbox`
           - `apps/mail/threads`
           - `apps/places/places-map`
@@ -81916,8 +81969,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 687 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
-          - `apps` ×200
+        - Imported by: 688 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+          - `apps` ×201
           - `conversations` ×131
           - `primitives` ×62
           - `page` ×51

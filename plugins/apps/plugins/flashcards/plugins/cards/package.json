@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-flashcards-cards",
+  "description": "The Flashcards All cards pane: every card of a deck as rows or a gallery, by section, with what is remembered of each.",
+  "private": true,
+  "version": "0.0.1"
+}

@@ -1,6 +1,10 @@
-import { liveCollection } from "@plugins/network/plugins/live/core";
+import { z } from "zod";
+import { liveCollection, liveValue } from "@plugins/network/plugins/live/core";
+import { cappedList } from "@plugins/packages/plugins/list-bound/core";
+import { cardIdKind } from "./id-kinds";
 import { compositeKey } from "@plugins/network/plugins/live/plugins/query-resource/core";
 import {
+  CARDS_PER_DECK_MAX,
   cardsEntityRef,
   DECKS_MAX,
   decksEntityRef,
@@ -73,4 +77,27 @@ export const flashcardsCards = liveCollection("flashcards.cards", {
   sortable: ["createdAt"],
   default: { orderBy: [["createdAt", "asc"]], limit: 200 },
   maxLimit: 1000,
+});
+
+export const CardSummariesSchema = cappedList(
+  z.object({
+    cardId: cardIdKind.schema,
+    /** The card in words (the deck's `summary` fields' text, joined): what a search of the deck's cards reads. */
+    summary: z.string(),
+  }),
+  { max: CARDS_PER_DECK_MAX },
+);
+export type CardSummary = z.infer<typeof CardSummariesSchema>[number];
+
+/**
+ * Every card of a deck, each as one line of text (its `summary`), oldest
+ * first: `useLive(flashcardsCardSummaries, { deckId })` — the whole deck,
+ * small enough to search in full where `flashcards.cards` is a window of
+ * payloads (a deck's payloads run to megabytes: figures, images, the derived
+ * sitelen sitelen). A list draws a card's fields from `flashcards.cards` by
+ * id, only for the cards on screen.
+ */
+export const flashcardsCardSummaries = liveValue("flashcards.card-summaries", {
+  schema: CardSummariesSchema,
+  params: ["deckId"],
 });
