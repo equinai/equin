@@ -94,7 +94,10 @@ keeps the P-cores free for the interactive backends. Details + experiment data:
 `research/2026-07-07-global-background-work-priority-isolation.md`.
 
 Escape hatch / A-B harness: `EQUIN_NO_SPAWN_PRIORITY=1` disables all
-demotion. On macOS `/usr/sbin/taskpolicy` is taken as present (it ships with
+demotion. A sandboxed agent's commands run with it set
+(`conversations/runtime-sdk` `bin/agent.ts`): Claude Code's Bash sandbox
+refuses the `setpriority` call `taskpolicy -b` makes, so a demoted spawn
+there fails ("taskpolicy: setpriority(): Operation not permitted"). On macOS `/usr/sbin/taskpolicy` is taken as present (it ships with
 every release since 10.9) — not probed, since a probe is a stat on the
 spawning thread for every demoted spawn (`blocking-fs/sync-named`). Non-darwin
 falls back to `nice -n 10` (Linux) or no-op.

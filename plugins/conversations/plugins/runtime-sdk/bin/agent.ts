@@ -34,7 +34,11 @@ import { spawn, spawnSync, type ChildProcessByStdio } from "node:child_process";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { readFileSync } from "@plugins/packages/plugins/timed-fs/core";
 import { armAwakeDeadline } from "@plugins/packages/plugins/deadline/core";
-import { clockStampNow } from "@plugins/packages/plugins/sleep-clock/core";
+import {
+  clockStampNow,
+  readSleepClock,
+} from "@plugins/packages/plugins/sleep-clock/core";
+import { envEntries } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { createServer, type Socket } from "node:net";
 import type { Readable, Writable } from "node:stream";
 import { defineFileSink } from "@plugins/infra/plugins/file-sink/core";
@@ -143,6 +147,22 @@ const sandboxed =
 // runs from: the CLI runs it for every command, long after this process is
 // up, and a main slot that checkout is in may be checked out again by then.
 const shellPrefix = sandboxed ? null : options.backgroundShell;
+// What a sandboxed session's commands cannot do for themselves, delivered in
+// their environment instead (the CLI's, which every command inherits):
+// - no demotion of the processes repo code spawns (`infra/spawn`'s
+//   `taskpolicy -b`): the same setpriority the shell prefix makes, refused
+//   the same way, so `./equin build` died at its first background spawn;
+// - this boot's id, which packages/sleep-clock reads from a sysctl the
+//   sandbox denies (`kern.bootsessionuuid`) — read here, unsandboxed.
+// Measured 2026-12-20 (CLI 2.1.345, task-1797771379-mliv6b).
+function sandboxedCommandEnv(): Record<string, string> {
+  const clock = readSleepClock();
+  return envEntries({
+    NO_SPAWN_PRIORITY: "1",
+    ...(clock.supported ? { BOOT_SESSION: clock.boot } : {}),
+  });
+}
+const commandEnv = sandboxed ? sandboxedCommandEnv() : {};
 // The account's environment: this process's own (the agent session's closed
 // list) plus the account's token, fetched by the agent itself from the secrets
 // store, so it never sits in an argv, the options file or the login shell's
@@ -607,7 +627,7 @@ const session = claudeQuery({
         cwd,
         env:
           shellPrefix === null
-            ? env
+            ? { ...env, ...commandEnv }
             : { ...env, CLAUDE_CODE_SHELL_PREFIX: shellPrefix },
         signal,
         stdio: ["pipe", "pipe", "inherit"],

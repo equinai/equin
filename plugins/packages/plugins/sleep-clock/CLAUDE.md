@@ -34,6 +34,12 @@ const r = readSleepClock();
   same value for every process on the box. Two readings with the same `boot` differ
   by exactly the sleep between them; across a reboot they are not comparable.
 - `boot` — `kern.bootsessionuuid`, read once per process.
+  Inside Claude Code's Bash sandbox the sysctl is denied (the Seatbelt
+  profile has a fixed sysctl read list, with no setting to extend it), so a
+  sandboxed agent's process delivers the id it read as `EQUIN_BOOT_SESSION`
+  and `readSleepClock` takes it from there; with neither, it throws.
+  `kern.waketime` / `kern.sleeptime` are denied too: `wakeAtMs` / `sleepAtMs`
+  are `null` there (unreadable, as the type says), `asleepMs` stays exact.
 - `wakeAtMs` — `kern.waketime` (epoch ms) of the most recent wake, `null` if 0 or
   unreadable. It places only the LAST sleep on the wall clock.
 - `darkWake` — whether the machine is in a DARK wake right now (IOKit's
@@ -101,6 +107,8 @@ can always be told from a forgotten one.
 - Description: How long the machine slept between two reads: the difference between the OS clock that keeps running through sleep and the one that pauses. Exact, read through bun:ffi on macOS; says so where it cannot tell.
 - Core:
   - Uses:
+    - `infra/launcher/env-names.envName`
+    - `infra/launcher/env-names.readEnv`
     - `packages/proc-rusage.ProcRusage`
     - `packages/proc-rusage.readProcRusage`
     - `packages/sleep-clock/stamp.clockStamp`

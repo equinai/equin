@@ -119,6 +119,8 @@ export const RUNTIME_WITHHELD_ENV = {
     "the checkout one agent's policy hooks run their guards from (guards/agent-policy); delivered into that agent's own process environment by the agent launcher",
   WORKSPACE_ROOT:
     "the workspace one agent runs in, its write guards' boundary (guards/agent-policy); delivered into that agent's own process environment by the agent launcher",
+  BOOT_SESSION:
+    "this boot's id (kern.bootsessionuuid), for a process that cannot read it: Claude Code's Bash sandbox denies that sysctl, so a sandboxed agent's process, unsandboxed itself, delivers the id to its CLI and so to every command it runs (conversations/runtime-sdk bin/agent.ts → packages/sleep-clock). Withheld: a gateway started from such a shell would write it into its launchd plist and hand a past boot's id to every backend. The sealed test environment passes it on by name (framework/cli/test sealed-env.ts), its suites reading the sleep clock",
   SCRATCH:
     "one agent session's private scratch directory (/tmp/equin-scratch/<conversation id>, launcher/agent-scratch), so a fixed scratch name is that session's alone; delivered into that agent's own process environment by the agent launcher, and read by its guard hook",
   PARENT_LIFELINE:

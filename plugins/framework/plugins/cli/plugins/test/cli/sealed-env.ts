@@ -1,11 +1,21 @@
 import { pickRuntimeEnv } from "@plugins/infra/plugins/launcher/plugins/runtime-env/core";
 import { toolchainPin } from "@plugins/infra/plugins/paths/core";
+import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 
 /**
  * How a test run's output is drawn — the caller's choice, which changes no
  * test outcome, so it passes through.
  */
 const OUTPUT_ENV = ["TERM", "NO_COLOR", "FORCE_COLOR", "CI"] as const;
+
+/**
+ * A fact about the HOST the run cannot read for itself where it is sandboxed
+ * (Claude Code's Bash sandbox denies `kern.bootsessionuuid`): this boot's id,
+ * delivered by a sandboxed agent's launch. It changes no test outcome — it is
+ * the value the suites' own sysctl read returns everywhere else — and without
+ * it every suite that reads the sleep clock throws inside the sandbox.
+ */
+const SANDBOX_HOST_FACTS = [envName("BOOT_SESSION")] as const;
 
 /**
  * The environment every test process starts from: the runtime tree's declared
@@ -33,10 +43,10 @@ const OUTPUT_ENV = ["TERM", "NO_COLOR", "FORCE_COLOR", "CI"] as const;
 export function sealedTestEnv(
   source: Record<string, string | undefined>,
 ): Record<string, string> {
-  const output: Record<string, string> = {};
-  for (const name of OUTPUT_ENV) {
+  const passed: Record<string, string> = {};
+  for (const name of [...OUTPUT_ENV, ...SANDBOX_HOST_FACTS]) {
     const value = source[name];
-    if (value !== undefined) output[name] = value;
+    if (value !== undefined) passed[name] = value;
   }
-  return { ...pickRuntimeEnv(source), ...toolchainPin(), ...output };
+  return { ...pickRuntimeEnv(source), ...toolchainPin(), ...passed };
 }

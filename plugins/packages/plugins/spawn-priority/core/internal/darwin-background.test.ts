@@ -6,6 +6,7 @@ import {
   spawnInForeground,
   withForegroundPriority,
 } from "./darwin-background";
+import { canWriteOwnDarwinTier } from "./darwin-background";
 
 // Real kernel state, not a mock: the whole point of this module is that the
 // obvious calls LIE (`setpriority(…, 1)` and `taskpolicy -B -p` both report
@@ -13,7 +14,9 @@ import {
 // The test puts ITSELF into darwinbg first, so it asserts the same transition
 // whether the runner started in the foreground or inside an agent session.
 
-const isDarwin = process.platform === "darwin";
+// Darwin, and a process the kernel lets change its own tier (not one inside
+// Claude Code's Bash sandbox — `canWriteOwnDarwinTier`).
+const isDarwin = canWriteOwnDarwinTier();
 const PRIO_DARWIN_PROCESS = 4;
 const PRIO_DARWIN_BG = 0x1000;
 

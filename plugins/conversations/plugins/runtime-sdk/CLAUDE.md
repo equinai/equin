@@ -510,6 +510,15 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   launch.json names it, and the per-conversation bun clones older starts left
   in `bin/`.
 
+- **A sandboxed session's commands** (launch settings with `sandbox.enabled`)
+  get no shell prefix (`taskpolicy -b` is a `setpriority`, which Claude
+  Code's sandbox refuses), and two variables in their place, set on the CLI:
+  `EQUIN_NO_SPAWN_PRIORITY=1`, so repo code they run (`infra/spawn`) does not
+  demote its own children either, and `EQUIN_BOOT_SESSION`, the boot id the
+  agent read unsandboxed (packages/sleep-clock cannot read it inside).
+  Measured 2026-12-20 with `./equin build` and `./equin test` run inside the
+  sandbox (task-1797771379-mliv6b).
+
 Gotchas the spike hit:
 
 - The socket cannot sit next to `events.jsonl`: a kqueue watch of that

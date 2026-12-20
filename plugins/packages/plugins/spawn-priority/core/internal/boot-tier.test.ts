@@ -5,6 +5,7 @@ import {
   BOOT_TIERS,
   followGatewayBootTier,
 } from "./boot-tier";
+import { canWriteOwnDarwinTier } from "./darwin-background";
 
 // Put THIS process into darwinbg first, so the move is the same transition
 // whether the runner started in the foreground or inside an agent session.
@@ -26,10 +27,15 @@ const probe = (tier?: string): Request =>
   });
 
 // One test, in order: the module remembers that it moved (one way only).
-test("followGatewayBootTier leaves darwinbg on the first foreground probe, once", () => {
-  enterDarwinBg();
-  expect(followGatewayBootTier(probe())).toBeNull();
-  expect(followGatewayBootTier(probe(BOOT_TIERS.background))).toBeNull();
+// Skipped on a darwin process the kernel will not let change its tier (inside
+// Claude Code's Bash sandbox): it can neither enter darwinbg nor leave it.
+const tierPinned = process.platform === "darwin" && !canWriteOwnDarwinTier();
+test.skipIf(tierPinned)(
+  "followGatewayBootTier leaves darwinbg on the first foreground probe, once",
+  () => {
+    enterDarwinBg();
+    expect(followGatewayBootTier(probe())).toBeNull();
+    expect(followGatewayBootTier(probe(BOOT_TIERS.background))).toBeNull();
 
   const moved = followGatewayBootTier(probe(BOOT_TIERS.foreground));
   // Read back, never trusted from the write: out of darwinbg where the host

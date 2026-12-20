@@ -1,6 +1,10 @@
 import type { SleepClockReading } from "@plugins/packages/plugins/sleep-clock/plugins/history/core";
 import { dlopen, ptr } from "bun:ffi";
 import {
+  envName,
+  readEnv,
+} from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import {
   clockStamp,
   stampBefore,
   type ClockStamp,
@@ -172,12 +176,36 @@ function asleepNs(): bigint {
 // The boot session never changes within a process's life — read it once.
 let bootSession: string | null = null;
 
+/**
+ * This boot's id, `kern.bootsessionuuid`. Under Claude Code's Bash sandbox
+ * (Seatbelt) that sysctl is not on the profile's fixed read list and no
+ * setting adds to it (measured 2026-12-20, CLI 2.1.345: EPERM, like
+ * `kern.waketime` and `kern.sleeptime`), so a sandboxed agent's launch
+ * delivers the id it read itself, unsandboxed, as `BOOT_SESSION`
+ * (runtime-sdk `bin/agent.ts`): its commands are its descendants, so they
+ * run in the same boot. The id must be the kernel's own, never one derived
+ * another way — stamps are compared across processes, and two spellings of
+ * one boot would read as two boots.
+ */
 function readBootSession(): string {
   if (bootSession === null) {
     const buf = new Uint8Array(64);
     const len = libSystem().sysctl("kern.bootsessionuuid", buf);
     if (len === null || len === 0) {
-      throw new Error("sleep-clock: sysctl kern.bootsessionuuid failed");
+      const delivered = readEnv("BOOT_SESSION");
+      if (delivered === undefined || delivered === "") {
+        throw new Error(
+          `sleep-clock: sysctl kern.bootsessionuuid failed, and no ${envName("BOOT_SESSION")} was delivered (a sandboxed agent's launch sets it)`,
+        );
+      }
+      // The kernel's spelling (an upper-case UUID), or it is not this boot's id.
+      if (!/^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/.test(delivered)) {
+        throw new Error(
+          `sleep-clock: ${envName("BOOT_SESSION")} is not a boot session id: ${JSON.stringify(delivered)}`,
+        );
+      }
+      bootSession = delivered;
+      return bootSession;
     }
     // The value is NUL-terminated; the reported length includes the NUL.
     const end = buf.indexOf(0);

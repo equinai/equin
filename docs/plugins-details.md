@@ -49551,10 +49551,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `setEnvDefault`
               - `unsetEnv`
           - Cross-plugin:
-            - Imported by: 62 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
+            - Imported by: 63 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
               - `framework` ×21
               - `infra` ×16
-              - `packages` ×6
+              - `packages` ×7
               - `debug` ×5
               - `database` ×4
               - `conversations` ×2
@@ -56597,6 +56597,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`sleep-clock`** — How long the machine slept between two reads: the difference between the OS clock that keeps running through sleep and the one that pauses. Exact, read through bun:ffi on macOS; says so where it cannot tell.
       - Core:
         - Uses:
+          - `infra/launcher/env-names.envName`
+          - `infra/launcher/env-names.readEnv`
           - `packages/proc-rusage.ProcRusage`
           - `packages/proc-rusage.readProcRusage`
           - `packages/sleep-clock/stamp.clockStamp`

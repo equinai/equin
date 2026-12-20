@@ -198,3 +198,31 @@ function synchronous<T>(value: T): T {
   }
   return value;
 }
+
+/**
+ * Whether THIS process may change its own darwinbg state — for this plugin's
+ * suites, which assert real kernel transitions and have nothing to assert
+ * where the kernel refuses the write. It may on every macOS process except
+ * one inside Claude Code's Bash sandbox, whose Seatbelt profile denies
+ * `setpriority` (an agent's `./equin test` run there: measured 2026-12-20,
+ * every transition test failed with the state unmoved). Probed by flipping
+ * the state and reading it back, then restoring it — verified by a read, as
+ * every write here is.
+ */
+export function canWriteOwnDarwinTier(): boolean {
+  if (process.platform !== "darwin") return false;
+  const { symbols, close } = libSystem();
+  try {
+    const wasBackground = isDarwinBg(symbols);
+    symbols.setpriority(
+      PRIO_DARWIN_PROCESS,
+      0,
+      wasBackground ? 0 : PRIO_DARWIN_BG,
+    );
+    if (isDarwinBg(symbols) === wasBackground) return false;
+    setDarwinBg(symbols, wasBackground);
+    return true;
+  } finally {
+    close();
+  }
+}
