@@ -194,7 +194,9 @@ export async function listForwarderHooks(
 
 /** A ping asked of `repo`'s forwarder hook: its id, or there is no hook. */
 export type ForwarderPing =
-  { kind: "pinged"; hookId: string } | { kind: "no-hook" };
+  | { kind: "pinged"; hookId: string }
+  | { kind: "inactive"; hookId: string }
+  | { kind: "no-hook" };
 
 /**
  * Ask GitHub to ping `repo`'s forwarder hook. The ping GitHub sends when the
@@ -203,8 +205,10 @@ export type ForwarderPing =
  * sends it again, so the forwarder would stay `connecting` and owe its
  * catch-up until the next restart (2026-12-01, equinai/equin). Asked once the
  * extension says its socket is open, the ping has a listener. Answers the
- * pinged hook's id (the forwarder's current hook), or `no-hook` when GitHub
- * holds none: the forwarder lost it, and only a new start makes another.
+ * pinged hook's id (the forwarder's current hook), `inactive` when GitHub
+ * deactivated it (not pinged: a ping says nothing of a hook that delivers
+ * nothing), or `no-hook` when GitHub holds none. Either way the forwarder
+ * lost it, and only a new start makes another.
  */
 export async function pingForwarderHook(
   gh: string,
@@ -217,6 +221,7 @@ export async function pingForwarderHook(
     throw new Error(
       `[github-events] expected at most one forwarder hook on ${repo}, found ${hooks.length} (${hooks.map((h) => h.id).join(", ")})`,
     );
+  if (!hook.active) return { kind: "inactive", hookId: hook.id };
   await ghApiCall(gh, ["-X", "POST", `repos/${repo}/hooks/${hook.id}/pings`]);
   return { kind: "pinged", hookId: hook.id };
 }

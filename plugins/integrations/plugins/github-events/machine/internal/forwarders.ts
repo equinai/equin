@@ -27,7 +27,9 @@ import {
 } from "./gh";
 import { githubEventsLog } from "./log";
 import { createOwedWork } from "./owed-work";
+import { sleptEnoughToLoseHook } from "./hook-loss";
 import { hookIdOf, type ForwarderHook } from "./refusal";
+import type { SleepStamp } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
 import { signatureMatches } from "./signature";
 import {
   UnreachableError,
@@ -81,6 +83,13 @@ interface Forwarder {
    * (`./refusal`).
    */
   hookId: string | null;
+  /**
+   * The sleep clock when this start's hook was last known held: its start
+   * (the hook is created then), an accepted ping, a check that found it
+   * active, a delivery it signed. A wake owes a hook check only once the
+   * machine has slept long enough since to have cost it (`./hook-loss`).
+   */
+  heldAt: SleepStamp | null;
   /**
    * Why this start is being replaced (its hook is gone from GitHub), for the
    * `reconnecting` detail; `null` otherwise. Cleared by the next spawn.
@@ -208,17 +217,22 @@ async function pingCurrentStart(repo: string): Promise<void> {
   const f = forwarders.get(repo);
   if (f === undefined || pingGh === null) return;
   const secret = f.secret;
+  // Stamped before asking: an answer read after a sleep proves nothing of it.
+  const asked = clockStampNow().sleep;
   const ping = await pingForwarderHook(pingGh, repo);
   // Still this start's: a respawn mints a new secret first.
   if (f.secret !== secret) return;
   if (ping.kind === "pinged") {
     f.hookId = ping.hookId;
+    f.heldAt = asked;
     return;
   }
   await replaceLostHook(
     repo,
     f,
-    "its hook is gone from GitHub (GitHub drops it once the relay socket closes, e.g. while the machine slept)",
+    ping.kind === "inactive"
+      ? `GitHub deactivated its hook ${ping.hookId} (its relay socket closed, e.g. while the machine slept)`
+      : "its hook is gone from GitHub (GitHub drops it once the relay socket closes, e.g. while the machine slept)",
   );
 }
 
@@ -244,11 +258,27 @@ export const forwarderHookChecks = createOwedWork({
   log: (line) => githubEventsLog.publish(line),
 });
 
-/** The machine woke: check every forwarder whose hook is known still holds it. */
+/**
+ * This start's hook is known to be held now: it started, or a delivery it
+ * signed has just arrived. A GitHub answer stamps the instant it was asked.
+ */
+function markHeld(f: Forwarder): void {
+  f.heldAt = clockStampNow().sleep;
+}
+
+/**
+ * The machine woke: check every forwarder whose hook is known still holds it
+ * — once it slept long enough since the hook was last known held to have cost
+ * it. A nap does not: a Mac in a 2 s sleep / 5 s dark-wake loop otherwise
+ * listed every repo's hooks every ~10 s (report-1797731100-ddiyia).
+ */
 export function checkHooksAfterWake(): void {
   forwarderHookChecks.retryOwed();
+  const now = clockStampNow().sleep;
   for (const [repo, f] of forwarders) {
-    // A new sleep explains a new loss: the no-loop rule holds per awake stretch.
+    if (!sleptEnoughToLoseHook(f.heldAt, now)) continue;
+    // A sleep long enough to explain a new loss: the no-loop rule holds per
+    // awake stretch.
     f.replacedSinceConnect = 0;
     // Any start whose hook is known — `connecting` too: its ping was accepted
     // but GitHub's ping delivery may never have reached it.
@@ -263,11 +293,16 @@ async function checkHookHeld(repo: string): Promise<void> {
   const { secret, hookId } = f;
   // Not learnt yet: its start still owes a ping, which looks for itself.
   if (hookId === null) return;
+  // Stamped before asking: an answer read after a sleep proves nothing of it.
+  const asked = clockStampNow().sleep;
   const hook = (await listForwarderHooks(pingGh, repo)).find(
     (h) => h.id === hookId,
   );
   if (f.secret !== secret) return; // a new start since: its own hook
-  if (hook?.active === true) return;
+  if (hook?.active === true) {
+    f.heldAt = asked;
+    return;
+  }
   await replaceLostHook(
     repo,
     f,
@@ -306,7 +341,10 @@ async function replaceLostHook(
 export function markConnected(repo: string): void {
   forwarderPings.settle(repo);
   const f = forwarders.get(repo);
-  if (f !== undefined) f.replacedSinceConnect = 0;
+  if (f !== undefined) {
+    f.replacedSinceConnect = 0;
+    markHeld(f);
+  }
   setState(repo, "connected", null);
 }
 
@@ -390,6 +428,7 @@ export function startForwarders(
       lastLine: null,
       lastGitHubLine: null,
       hookId: null,
+      heldAt: null,
       lostHook: null,
       replacedSinceConnect: 0,
       replacement: null,
@@ -404,6 +443,8 @@ export function startForwarders(
         forwarder.lastLine = null;
         forwarder.lastGitHubLine = null;
         forwarder.hookId = null;
+        // Its hook is created at this start.
+        markHeld(forwarder);
         forwarder.lostHook = null;
         forwarder.replacement = null;
         return forwardArgv({
@@ -450,7 +491,10 @@ export async function stopForwarders(): Promise<void> {
 export function markHook(repo: string, header: string | null): void {
   const f = forwarders.get(repo);
   const hookId = hookIdOf(header);
-  if (f !== undefined && hookId !== null) f.hookId = hookId;
+  if (f !== undefined && hookId !== null) {
+    f.hookId = hookId;
+    markHeld(f);
+  }
 }
 
 /** Every running forwarder's repo and current hook, for a refusal to name. */

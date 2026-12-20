@@ -51,9 +51,14 @@ through `githubWatches()` / `watchedRepos()` / `watchFor()` /
   only much later. Meanwhile GitHub's relay closed its side and dropped the
   hook: the extension runs on and forwards nothing (2026-12-13: "expected one
   forwarder hook, found 0" at every dark wake for hours,
-  report-1797186709-gvd1ak). So **each wake checks every forwarder's
-  hook it knows the id of** (`forwarderHookChecks`, the owed-work ledger again, one
-  `gh api …/hooks` per repo), and a ping that finds no hook answers
+  report-1797186709-gvd1ak). So **a wake checks every forwarder's hook it
+  knows the id of** (`forwarderHookChecks`, the owed-work ledger again, one
+  `gh api …/hooks` per repo) — **once the machine has slept ≥ 60 s in total
+  since that hook was last known held** (its start, an accepted ping, an
+  active check, a delivery: `machine/internal/hook-loss.ts`). A nap never
+  costs the hook (every loss seen came after ≥ 336 s asleep), and a Mac in a
+  2 s sleep / 5 s dark-wake loop otherwise listed every repo's hooks every
+  ~10 s (report-1797731100-ddiyia). And a ping that finds no hook answers
   `no-hook` instead of throwing. Either way a start with no hook, or with
   its hook deactivated, is ended and started again at once
   (`replaceNow`, `infra/spawn/daemon`): logged, and on the health row as
