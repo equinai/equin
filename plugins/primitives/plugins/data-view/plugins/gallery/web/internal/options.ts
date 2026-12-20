@@ -25,8 +25,14 @@ export interface GalleryViewOptions<
    *   `excerpt` (a note, a description — only when the row has one, so cards
    *   differ in height) and the tokens line. For records a person tells apart
    *   by their picture and annotates (places, trips).
+   * - `"tile"` — a card with no picture whose mark IS its face: a raised
+   *   tile, the leading field (a glyph, a symbol, a word in another script)
+   *   drawn large and centred on top, the title and subtitle centred under
+   *   it, the tokens line centred at its foot. For records a person knows by
+   *   a short mark (a flashcard's glyph, an emoji, a ticker). The schema's
+   *   cover is not drawn; the mark's type is the theme's `cardMark` pick.
    */
-  card?: "cover" | "panel" | "poster";
+  card?: "cover" | "panel" | "poster" | "tile";
   /**
    * How the cards are laid out — a closed set, like `card`:
    *

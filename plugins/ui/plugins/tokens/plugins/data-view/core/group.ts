@@ -24,6 +24,7 @@ const PICKED_PARTS = {
   cardSubtitle: "caption",
   cardToken: "caption",
   cardTokenNumeric: "code",
+  cardMark: "display",
   groupLabel: "group",
   groupCount: "group",
   columnHeader: "caption",
@@ -154,6 +155,23 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   cardTitleFamily: {
     default: "role",
     label: "Card title family",
+    values: PICK_FAMILIES,
+  },
+  // A tile card's mark (`card: "tile"`): the leading field drawn large on
+  // top of the tile.
+  cardMarkRole: {
+    default: "display",
+    label: "Card mark type role",
+    values: PICK_RUNGS,
+  },
+  cardMarkEmphasis: {
+    default: "role",
+    label: "Card mark emphasis",
+    values: PICK_EMPHASES,
+  },
+  cardMarkFamily: {
+    default: "role",
+    label: "Card mark family",
     values: PICK_FAMILIES,
   },
   cardSubtitleRole: {

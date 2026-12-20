@@ -203,14 +203,6 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     GALLERY_SLOTS,
   );
   const drawn = useMemo(() => drawnFields(placement), [placement]);
-  // The card has both slots: an at-rest chip on the cover (the resting
-  // actions) and the cover's primary button. Resolved unconditionally (hooks
-  // rules) BEFORE the early empty-state return.
-  const zones = useItemActionZones(itemActions, {
-    hasPersistentSlot: true,
-    hasPrimarySlot: true,
-    editFields: drawn,
-  });
 
   // Documented cast boundary: creators arrives type-erased via render props.
   const creators = props.creators as CreateOption[] | undefined;
@@ -218,6 +210,18 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
   // Documented cast boundary: `options` is `viewOptions.gallery`, opaque to
   // the host.
   const options = props.options as GalleryViewOptions | undefined;
+  // A card with no picture (`panel`, `tile`) draws its actions in one cluster.
+  const pictureless = options?.card === "panel" || options?.card === "tile";
+  // Every card has an at-rest chip (the resting actions); a cover card also
+  // has the cover's primary button — a picture-less card has no cover to hold
+  // it, so its primary joins the cluster and rests (`useItemActionZones`),
+  // never dropped. Resolved unconditionally (hooks rules) BEFORE the early
+  // empty-state return.
+  const zones = useItemActionZones(itemActions, {
+    hasPersistentSlot: true,
+    hasPrimarySlot: !pictureless,
+    editFields: drawn,
+  });
 
   // Opening a card in place (`detail`, the list's shared `RowDetailOptions`).
   const detail = options?.detail;
@@ -316,6 +320,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     placement.kinds.get(cardFields.lead.id) === "visual";
   const cardMin = CARD_MIN[props.density ?? "comfortable"];
   const panel = options?.card === "panel";
+  const tile = options?.card === "tile";
   const poster = options?.card === "poster";
   const strip = options?.layout === "strip";
   const gridMin = panel ? PANEL_MIN : cardMin;
@@ -376,7 +381,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
                 form: "cell",
                 own: undefined,
               })
-            ) : thumb !== null && !panel ? (
+            ) : thumb !== null && !pictureless ? (
               <CoverFrame size="thumb" content={thumb} />
             ) : undefined
           }
@@ -411,11 +416,13 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
         />
       );
     }
-    if (panel) {
-      // The panel's head mark is the lead slot drawn as its cell (a visual
-      // or a state's own cell), beside the title — never a cover.
+    if (pictureless) {
+      // The mark is the lead slot drawn as its cell (a visual or a state's
+      // own cell) — beside the title on a panel, large above it on a tile —
+      // never a cover.
       return (
         <PanelCard
+          form={tile ? "tile" : "panel"}
           rowKey={key}
           selected={rowKey === props.selectedRowId}
           dimmed={tone === "muted"}
@@ -439,6 +446,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
               resolveEditor={resolveEditor}
               titleClassName={cn(rowToneClass(tone))}
               omitTokens
+              align={tile ? "center" : "start"}
             />
           }
           footer={
@@ -449,6 +457,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
                 resolveCell={resolveCell}
                 resolveEditor={resolveEditor}
                 spaced={false}
+                align={tile ? "center" : "start"}
               />
             ) : undefined
           }

@@ -30,6 +30,7 @@ export const DATA_VIEW_PARTS = [
   "dv.cover-primary",
   "dv.cover-actions",
   "dv.card-meta",
+  "dv.card-mark",
   "dv.card-caption",
   "dv.card-excerpt",
   "dv.cover-scrim",

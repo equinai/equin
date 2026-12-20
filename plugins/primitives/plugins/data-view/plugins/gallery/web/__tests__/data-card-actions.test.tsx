@@ -17,6 +17,7 @@ type ItemActionContribution<T> = Parameters<
   ReturnType<typeof defineItemActions<T>>
 >[0];
 import { GalleryView } from "../components/gallery-view";
+import type { GalleryViewOptions } from "../internal/options";
 
 // The first cases assert COMPOSITION only — that `DataCard` routes each action
 // arm through the shared `RowActions` primitive (its reveal, its float chip)
@@ -159,6 +160,7 @@ const useOn = (row: Row): boolean => row.on;
 function renderGallery(
   contributions: Omit<ItemActionContribution<Row>, "component">[],
   row: Row,
+  options?: GalleryViewOptions,
 ) {
   const Actions = defineItemActions<Row>();
   const plugin = {
@@ -197,7 +199,7 @@ function renderGallery(
     rowsComplete: true,
     sectioning: { kind: "bucket" },
     itemActions: Actions,
-    options: undefined,
+    options,
   };
   return render(
     <PluginProvider plugins={[plugin]}>
@@ -247,4 +249,19 @@ describe("gallery view item-action zones", () => {
     );
     expect(on.getByTestId("play").closest(REVEALED)).toBeNull();
   });
+
+  it.each(["panel", "tile"] as const)(
+    "a %s card has no cover to hold the primary: it rests in the cluster, never dropped",
+    (card) => {
+      const u = renderGallery(
+        [{ id: "play", zone: "primary", useActive: useOn }],
+        OFF,
+        { card },
+      );
+      const play = u.getByTestId("play");
+      expect(play.getAttribute("data-placement")).toBe("cluster");
+      expect(play.closest(REVEALED)).toBeNull();
+      expect(play.closest(CHIP)).not.toBeNull();
+    },
+  );
 });

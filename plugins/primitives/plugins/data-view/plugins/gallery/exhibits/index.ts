@@ -16,4 +16,10 @@ export default [
     widths: [1280],
     load: () => import("./internal/open-in-place"),
   }),
+  appExhibit({
+    id: "gallery/tile",
+    label: "Gallery: tile cards — a centred mark over its words, no picture",
+    widths: [1280],
+    load: () => import("./internal/tile"),
+  }),
 ];

@@ -2,8 +2,12 @@ import { Fragment, type ReactNode } from "react";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { ClassName } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import {
+  Fill,
+  fillClasses,
+} from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
+import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import {
   Text,
   rolePickClass,
@@ -50,6 +54,14 @@ export interface CardMetaProps {
    *   when this row has one) and the tokens.
    */
   part?: "all" | "caption" | "body";
+  /**
+   * Where each line's words sit: `"start"` (default) — at the card's start
+   * edge; `"center"` — centred on the card (the gallery's `tile` card, its
+   * mark centred above them), as text is centred: a line too long for the
+   * card still starts at its start edge, so it truncates or fades at its end
+   * as before.
+   */
+  align?: "start" | "center";
 }
 
 /**
@@ -113,7 +125,9 @@ export function CardMeta({
   titleClassName,
   omitTokens,
   part = "all",
+  align = "start",
 }: CardMetaProps): ReactNode {
+  const centred = align === "center";
   const cell = (field: FieldDef<unknown>, context?: "token") => (
     <FieldCell
       field={field}
@@ -136,6 +150,7 @@ export function CardMeta({
       row={row}
       resolveCell={resolveCell}
       resolveEditor={resolveEditor}
+      align={align}
     />
   );
 
@@ -175,6 +190,9 @@ export function CardMeta({
               pick={P.cardTitle}
               className={cn(
                 onCover && "text-card-on-cover-ink",
+                // Centred: the title is a fit-width block (it truncates at
+                // the line's width), centred in the line by its margins.
+                centred && "mx-auto",
                 titleClassName,
               )}
               {...dataPart("dv.card-title")}
@@ -207,6 +225,9 @@ export function CardMeta({
                   ? "text-card-on-cover-subtle-ink"
                   : "text-card-subtitle-ink",
                 SUBTITLE_CLAMP,
+                // Centred: the words take the line's width and centre in it,
+                // so a long subtitle still truncates at its end.
+                centred && [fillClasses("x"), "text-center"],
               )}
               {...dataPart("dv.card-subtitle")}
             >
@@ -293,6 +314,25 @@ function CardExcerpt({
   );
 }
 
+/** A centred token run: an inline row, so the clip around it centres it as
+ *  text (`CardTokens`, `align="center"`). The gap is the theme's
+ *  (`gap-card-token`, over the ramp step). */
+function CentredRun({
+  className,
+  children,
+}: {
+  className: string;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    // Top of the line box, not its baseline: on the baseline the run stood
+    // above the tokens line's box (by its descent) instead of filling it.
+    <Inline gap="md" className={cn("align-top", className)}>
+      {children}
+    </Inline>
+  );
+}
+
 /**
  * A card's tokens line alone: the `trail` slot as icon + value on ONE line
  * that never wraps and fades out at its end only when it overflows, then the
@@ -306,7 +346,11 @@ export function CardTokens({
   resolveCell,
   resolveEditor,
   spaced = true,
-}: Pick<CardMetaProps, "fields" | "row" | "resolveCell" | "resolveEditor"> & {
+  align = "start",
+}: Pick<
+  CardMetaProps,
+  "fields" | "row" | "resolveCell" | "resolveEditor" | "align"
+> & {
   /** The room above the line (`cardTokensPadTop`) — on under the card's other
    *  lines, off where the line stands alone (a card's footer). */
   spaced?: boolean;
@@ -318,6 +362,8 @@ export function CardTokens({
   const edge =
     fields.edge && !isFieldValueEmpty(fields.edge, row) ? fields.edge : null;
   const P = DATA_VIEW_PICKS;
+  const centred = align === "center";
+  const Run = centred ? CentredRun : Line;
   const cell = (field: FieldDef<unknown>) => (
     <FieldCell
       field={field}
@@ -344,8 +390,15 @@ export function CardTokens({
         {/* The tokens run takes the room the edge leaves, and fades out at its
             end only when it overflows (`clip-fade-end`); the edge sits after
             it, rigid — never under the fade, never cut. */}
-        <Clip axis="x" fill className="clip-fade-end">
-          <Line className="gap-card-token">
+        <Clip
+          axis="x"
+          fill
+          className={cn("clip-fade-end", centred && "text-center")}
+        >
+          {/* Centred, the run is inline content of the clip, centred as text
+              is: a run too wide for the line starts at its start edge and
+              fades at its end, as a start-aligned one does. */}
+          <Run className="gap-card-token">
             {tokens.map((f) => {
               // A chip says what it is itself (its colour, its label): the
               // type's icon before it would only repeat that.
@@ -375,7 +428,7 @@ export function CardTokens({
                 </Line>
               );
             })}
-          </Line>
+          </Run>
         </Clip>
         {edge ? (
           <Text

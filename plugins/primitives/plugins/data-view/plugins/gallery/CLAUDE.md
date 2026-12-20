@@ -101,6 +101,32 @@ card's SHAPE from a closed set, not its body:
   drawn. Its grid minimum is the theme's card minimum but at least 20rem
   (`PANEL_MIN`), so the head's one line fits.
 
+- `card: "tile"` — for records a person knows by a short mark (a
+  flashcard's glyph, an emoji, a ticker): the same raised `PanelCard`, drawn
+  `form="tile"` — the `lead` slot's cell large and centred on top
+  (`dv.card-mark`, its type the theme's `cardMark` pick, default `display`,
+  so a text mark inherits it; one line, a mark too wide cut at its end),
+  then `<CardMeta omitTokens align="center">` (the title centred, its
+  `afterTitle` marks after it; the subtitle centred; an excerpt keeps its
+  start-edge rule and alignment), then the tokens line
+  (`<CardTokens align="center">`) at the tile's foot — the text takes the
+  tile's slack, so every tile's tokens sit on its bottom edge. Lines are centred
+  as text is (the token run as inline content of its clip), so an
+  overflowing one still starts at its start edge and truncates or fades at
+  its end. The tile lifts on hover (`coverLift`, motion-safe — the grid
+  band reserves that room) instead of tinting its border: the hover group,
+  the focus stop and `data-row-key` sit on a box that never moves and the
+  panel lifts inside it, as a cover lifts inside its card, so a pointer at
+  the tile's foot never flickers it. Activation,
+  selection, hover, tone and the item-action cluster are the panel's; the
+  grid minimum is the theme's card minimum. Exhibit: `gallery/tile`; pinned
+  by `web/__tests__/tile-card.test.tsx`.
+
+A picture-less card (`panel`, `tile`) has no cover to hold the **primary**
+action: the view tells `useItemActionZones` it has no primary slot, so the
+primary joins the cluster and rests there — never dropped (pinned in
+`data-card-actions.test.tsx`).
+
 - `card: "poster"` — the picture first, its words on it (Places' side panel):
   the same `DataCard` and cover, with `<CardMeta part="caption">` (title +
   `afterTitle` marks + `line2` subtitle, in the on-cover inks
@@ -281,8 +307,9 @@ taking `{song, onOpen}` never trips it.
 - Description: Gallery view child for the data-view primitive: a responsive grid of cover cards — the cover is the card, its fields three fixed lines under it, its actions on the cover.
 - Web:
   - Contributes: `DataViewSlots.View` "Gallery" → `GalleryView`
-  - Uses: 61 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 64 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×32
+    - `primitives/css/text` ×3
     - `primitives/css/grid` ×2
     - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2
@@ -293,6 +320,7 @@ taking `{song, onOpen}` never trips it.
     - `primitives/avatar.Avatar`
     - `primitives/css/badge.Badge`
     - `primitives/css/center.Center`
+    - `primitives/css/clip.Clip`
     - `primitives/css/fill.Fill`
     - `primitives/css/inline.Inline`
     - `primitives/css/layer.Layer`
@@ -300,7 +328,6 @@ taking `{song, onOpen}` never trips it.
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/surface.Surface`
-    - `primitives/css/text.Text`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/scroll-reveal.revealElement`
     - `primitives/icon-button.PrimaryActionLook`
