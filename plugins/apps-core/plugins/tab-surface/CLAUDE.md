@@ -11,9 +11,10 @@ hand it.
 `useResidentTabs`) renders only the tab's `PaneSurfaceProvider` and its title
 reporter: the app, its sync-status and undo providers and its `mod+z` keys
 unmount. The title reporter sits right inside the pane provider, not inside the
-app, so an unloaded tab is still named in the tab bar. Mounted again, the app is
-wrapped in `ScrollRevival` (auto-scroll), so its kept scrollers restore the
-offsets they saved when it unloaded.
+app, so an unloaded tab is still named in the tab bar. Mounted again, the app's
+kept scrollers restore the offsets they saved when it unloaded, with nothing
+written here: a kept scroller restores whenever it mounts with a saved entry
+(auto-scroll's `useScrollAcrossReload`).
 
 ## The surface box is the overlay host
 
@@ -39,9 +40,9 @@ stays empty and which app fills the surface is never known (`apps-core/theme-sco
 
 ## Plugin reference
 
-- Description: Per-tab surface render core: TabSurface mounts a tab's PaneSurfaceProvider and reports its leaf title; AppTabsBody is the keep-alive fallback body that stacks every open tab. resident={false} unloads a tab: only its pane provider and title reporter stay mounted, and the app mounts again under ScrollRevival.
+- Description: Per-tab surface render core: TabSurface mounts a tab's PaneSurfaceProvider and reports its leaf title; AppTabsBody is the keep-alive fallback body that stacks every open tab. resident={false} unloads a tab: only its pane provider and title reporter stay mounted, and the app mounts again from its pane store, its kept state and scroll offsets restored by their own keeps.
 - Web:
-  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/tabs` ×8
     - `primitives/pane` ×7
     - `apps-core` ×3
@@ -49,7 +50,6 @@ stays empty and which app fills the surface is never known (`apps-core/theme-sco
     - `primitives/undo-redo` ×2
     - `network/live/live-state.OnScreenScope`
     - `primitives/css/theme-boundary.Theme`
-    - `primitives/dom/auto-scroll.ScrollRevival`
     - `primitives/kept-state.KeepScope`
     - `primitives/overlay/surface-overlay.SurfaceOverlayHost`
     - `primitives/slot-render.renderIsolated`

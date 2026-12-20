@@ -1,5 +1,4 @@
-import { useContext, useEffect, useState, type ReactNode } from "react";
-import { ScrollRevival } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { useContext, useEffect, type ReactNode } from "react";
 import { KeepScope } from "@plugins/primitives/plugins/kept-state/web";
 import type { Contribution } from "@plugins/framework/plugins/web-sdk/core";
 import { renderIsolated } from "@plugins/primitives/plugins/slot-render/web";
@@ -49,8 +48,9 @@ import {
  * `useResidentTabs`): the app subtree and its per-tab primitives unmount — its
  * DOM, React state and live subscriptions go — while the tab's pane store (its
  * route) and its title reporter stay, so the tab bar keeps naming it. Resident
- * again, the app mounts from that store like after a reload, and its kept
- * scrollers come back to where they were (`ScrollRevival`).
+ * again, the app mounts from that store like after a reload: its kept state
+ * and its kept scrollers come back by themselves (a mount with a saved entry
+ * restores it).
  */
 export function TabSurface({
   tab,
@@ -61,7 +61,6 @@ export function TabSurface({
   resident?: boolean;
 }) {
   const apps = useApps();
-  const residency = useResidency(resident);
   const app = apps.find((a) => a.id === tab.appId);
   if (!app) return null;
   return (
@@ -69,34 +68,11 @@ export function TabSurface({
       appId={tab.appId}
       store={tab.store}
       surfaceId={tab.tabId}
-      residency={residency}
+      resident={resident}
       reporters={<TabTitleReporter tabId={tab.tabId} />}
       beside={<UndoRedoKeys />}
     />
   );
-}
-
-/**
- * Where a surface's app stands: mounted for the first time (`loaded`), mounted
- * again after it was unloaded (`revived` — a restoration, not a navigation), or
- * not mounted (`unloaded`).
- */
-export type SurfaceResidency = "loaded" | "revived" | "unloaded";
-
-/**
- * Tracks a tab's `resident` flag into a {@link SurfaceResidency}: counts the
- * times it became resident (adjusted during render, so the commit that mounts
- * the app already knows it is a revival).
- */
-function useResidency(resident: boolean): SurfaceResidency {
-  const [seen, setSeen] = useState({ resident, loads: resident ? 1 : 0 });
-  let { loads } = seen;
-  if (seen.resident !== resident) {
-    if (resident) loads++;
-    setSeen({ resident, loads });
-  }
-  if (!resident) return "unloaded";
-  return loads > 1 ? "revived" : "loaded";
 }
 
 /**
@@ -109,22 +85,22 @@ function useResidency(resident: boolean): SurfaceResidency {
  * provider). A static render (`primitives/dom/static-render`) mounts it too —
  * so a page renders inside the same layout as in a tab — with its pane check
  * as `reporters` and no `beside`: it is not a tab, and has no keyboard.
- * `residency="unloaded"` renders only the pane provider and
- * `reporters`. Throws for an app id no `Apps.App` registers (a tab filters
+ * `resident={false}` renders only the pane provider and `reporters`. Throws for an app id no `Apps.App` registers (a tab filters
  * those first).
  */
 export function SurfaceCore({
   appId,
   store,
   surfaceId,
-  residency = "loaded",
+  resident = true,
   reporters,
   beside,
 }: {
   appId: string;
   store: PaneStore;
   surfaceId: string;
-  residency?: SurfaceResidency;
+  /** Whether the app is mounted (default) or unloaded. */
+  resident?: boolean;
   reporters?: ReactNode;
   beside?: ReactNode;
 }) {
@@ -144,11 +120,10 @@ export function SurfaceCore({
       appId={appId}
       surfaceId={surfaceId}
       loadScopePrefix={loadScopePrefixFor(app._pluginId)}
-      drawsPanes={residency !== "unloaded"}
+      drawsPanes={resident}
     >
       {reporters}
-      {residency !== "unloaded" && (
-        <RouteScrollRevival revived={residency === "revived"}>
+      {resident && (
           <KeepScope segment={tabKeepSegment(surfaceId)}>
           <SyncStatusProvider>
             <UndoRedoProvider>
@@ -167,37 +142,9 @@ export function SurfaceCore({
               </SurfaceOverlayHost>
             </UndoRedoProvider>
           </SyncStatusProvider>
-          </KeepScope>
-        </RouteScrollRevival>
+        </KeepScope>
       )}
     </PaneSurfaceProvider>
-  );
-}
-
-/**
- * {@link ScrollRevival} over what the surface shows: its route's pane instances
- * (each slot's uuid, pane and params, or the pending path). A revived tab's
- * scrollers restore their offsets for the route it came back on; the first
- * navigation after that is navigation again.
- */
-function RouteScrollRevival({
-  revived,
-  children,
-}: {
-  revived: boolean;
-  children: ReactNode;
-}) {
-  const state = useRouteState();
-  const showing =
-    state.kind === "unresolved"
-      ? `pending:${state.rawPath}`
-      : state.slots
-          .map((s) => `${s.uuid}:${s.paneId}:${JSON.stringify(s.params)}`)
-          .join("|");
-  return (
-    <ScrollRevival revived={revived} showing={showing}>
-      {children}
-    </ScrollRevival>
   );
 }
 

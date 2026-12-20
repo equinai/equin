@@ -62,6 +62,12 @@ className="max-h-96">` and a full-height one is `<Scroll className="h-full">`.
 
 ## Kept across a reload by default
 
+"Across a reload" here means across every unmount of the scroller: a reload, an
+unloaded tab shown again, and a pane left then returned to in the same
+document. A kept scroller restores whenever it mounts with a saved entry
+(auto-scroll's CLAUDE.md, "Restored whenever there is an entry"); a newly
+opened pane is a new instance, so it has none and opens at its top.
+
 A scroller's name in its keep scope is where it is written, and the build knows
 that: `vite/index.ts` writes `keep={{ kind: "site", site:
 "<repo file>#<Component>#<n>" }}` on every `<Scroll>` and `<Column>` imported
@@ -79,7 +85,10 @@ name). So forgetting to keep a scroller cannot be written; opting out is
   auto-scroll's `claimSharedKey`) — so a surface swapped for another of its
   call site with a cross-fade (a Places card) keeps after the fade. Such a
   scroller that needs keeping while several are live is given a name of its
-  own per row.
+  own per row. The same holds one after the other: a scroller mounting under
+  a call site another element carried while the pane stayed mounted (a card
+  closed, the next one opened) opens at its top (auto-scroll's
+  `KeptSuccession`); the pane unmounting and coming back restores.
 - **Inside a popup** (ui-kit's `OverlayPanel` and sheet provide
   `PopupSurface`) a call site keeps nothing: a reload never reopens a popup,
   and a picker's list restored to an old offset fought its search box. A
@@ -178,7 +187,8 @@ whether Chrome moves the focus then.
 - **`fill`** — emit the flex-child fill pair. Default false.
 - **`hideScrollbar`** — `hide-scrollbar` (scrollable, no chrome). Default false.
 - **`isolate`** — new stacking context (`isolate`). Default false.
-- **`keep`** — how the offset fares across a page reload, within the
+- **`keep`** — how the offset fares across a page reload (and any other
+  unmount: a return to its pane), within the
   enclosing keep scope (auto-scroll's `KeepScrollScope`; every pane opens
   one). **Leave it unset**: a vertical scroller is kept by default (above).
   A name (`keep="pane"`) keeps it under that name — unique in its scope, two

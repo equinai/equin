@@ -51,6 +51,88 @@ describe("Scroll's default keep", () => {
     expect(keptKeys(view.container)).toEqual(["pane-1#a.tsx#A#0"]);
   });
 
+  it("a scroller mounted again in the same document opens where it was left (a pane returned to)", async () => {
+    // jsdom lays nothing out: give the scroller room to scroll.
+    const sized = (el: HTMLElement | null) => {
+      if (!el) return;
+      Object.defineProperty(el, "scrollHeight", {
+        configurable: true,
+        value: 2000,
+      });
+      Object.defineProperty(el, "clientHeight", {
+        configurable: true,
+        value: 400,
+      });
+    };
+    const mount = (scope: string) =>
+      render(
+        <KeepScrollScope scope={scope}>
+          <Scroll keep={site("a.tsx#Back#0")} ref={sized} />
+        </KeepScrollScope>,
+      );
+    const scroller = (view: ReturnType<typeof render>) =>
+      view.container.querySelector<HTMLElement>("[data-scroller]")!;
+    const first = mount("pane-back");
+    scroller(first).scrollTop = 600;
+    // Leaving the pane unmounts its scroller, which saves where it was.
+    first.unmount();
+    // Coming back (Back, a parent's back button): the same place, so the
+    // same key — restored with no reload in between.
+    const again = scroller(mount("pane-back"));
+    await Promise.resolve();
+    expect(again.scrollTop).toBe(600);
+    // Another place (a newly opened pane instance) has no entry: its top.
+    const fresh = scroller(mount("pane-fresh"));
+    await Promise.resolve();
+    expect(fresh.scrollTop).toBe(0);
+  });
+
+  it("a scroller taking over its call site in a place that stayed mounted opens at its top (a card closed, the next opened)", async () => {
+    const sized = (el: HTMLElement | null) => {
+      if (!el) return;
+      Object.defineProperty(el, "scrollHeight", {
+        configurable: true,
+        value: 2000,
+      });
+      Object.defineProperty(el, "clientHeight", {
+        configurable: true,
+        value: 400,
+      });
+    };
+    // The card on show is component state: not in the place's key.
+    function Cards({ show }: { show: string | null }) {
+      return (
+        <KeepScrollScope scope="pane-cards">
+          {show !== null && (
+            <Scroll key={show} keep={site("a.tsx#Card#1")} ref={sized} />
+          )}
+        </KeepScrollScope>
+      );
+    }
+    const view = render(<Cards show="a" />);
+    const scroller = () =>
+      view.container.querySelector<HTMLElement>("[data-scroller]")!;
+    scroller().scrollTop = 600;
+    // Closed, then another opened — and swapped in one commit.
+    view.rerender(<Cards show={null} />);
+    view.rerender(<Cards show="b" />);
+    await Promise.resolve();
+    expect(scroller().scrollTop).toBe(0);
+    scroller().scrollTop = 300;
+    view.rerender(<Cards show="c" />);
+    await Promise.resolve();
+    expect(scroller().scrollTop).toBe(0);
+    // The place unmounted and came back (its pane returned to): what the
+    // card on show last saved is restored.
+    scroller().scrollTop = 450;
+    view.unmount();
+    const back = render(<Cards show="c" />);
+    await Promise.resolve();
+    expect(
+      back.container.querySelector<HTMLElement>("[data-scroller]")!.scrollTop,
+    ).toBe(450);
+  });
+
   it("one call site rendered more than once in a scope keeps nothing, and throws nothing", () => {
     function Rows({ n }: { n: number }) {
       return (
@@ -279,10 +361,9 @@ describe("Scroll's default keep", () => {
     });
 
     it("after a reload starts parked where the reader left it", async () => {
-      // Saved by the page before the reload (another document).
+      // Saved before the scroller last unmounted (a reload, a pane left).
       writeEntryUnchecked("auto-scroll.reload-offsets", "pane-9#a.tsx#F#0", {
         top: 700,
-        doc: "the page before the reload",
       });
       const el = scroller(mount());
       expect(handle?.isFollowing).toBe(false);
@@ -299,7 +380,6 @@ describe("Scroll's default keep", () => {
     it("following again ends the restore: arriving content no longer puts the old offset back", async () => {
       writeEntryUnchecked("auto-scroll.reload-offsets", "pane-9#a.tsx#F#0", {
         top: 700,
-        doc: "the page before the reload",
       });
       const el = scroller(mount());
       await Promise.resolve();

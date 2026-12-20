@@ -5,7 +5,6 @@ import {
   defineStore,
   useStore,
 } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
-import { useScrollRevival } from "./scroll-revival";
 import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
 import {
   claimKeptKey,
@@ -25,39 +24,52 @@ import {
 export type KeptInstances = "one" | "many";
 
 /**
- * This document. An offset saved under another one was saved before a reload
- * (or before the tab was restored); one saved under this one is an in-app
- * revisit, which opens at the top the way following a link does — unless the
- * scroller mounts in a revived subtree (`ScrollRevival`: an unloaded in-app tab
- * mounted again), which is a restoration like a reload.
+ * Per shared key (`many`), the scroller that last carried it while its place
+ * (the keep scope: a pane instance) stayed mounted. A call site's instances
+ * have nothing that tells them apart, at once or one after the other: a
+ * scroller that mounts under a key another element carried in this same
+ * mounted place is another instance (a card closed, the next one opened),
+ * so it opens at its top and the old entry goes. The record is the place's
+ * (`KeepScrollScope` holds it), so a place that unmounted and came back — a
+ * pane returned to, a reload — has none, and its scroller restores (one
+ * that leaves while its restore is still held is not recorded: the place is
+ * still loading, and the scroller mounted next carries the restore on). A weak
+ * reference: the record must not hold a removed scroller's DOM.
  */
-const DOCUMENT_ID = crypto.randomUUID();
+export type KeptSuccession = Map<string, WeakRef<HTMLElement>>;
 
 /**
  * Every kept scroller's last offset, one entry per key. Session storage: the
  * browser keeps it across a reload of the tab and drops it with the tab.
+ *
+ * An entry says nothing of who wrote it or when: a scroller restores whenever
+ * its key has one. What tells a return from a fresh visit is the key alone —
+ * a pane's carries its instance uuid, so a newly opened pane has no entry.
  */
-const offsetStore = defineStore<{ top: number; doc: string }>({
+const offsetStore = defineStore<{ top: number }>({
   owner: "auto-scroll.reload-offsets",
   label: "Scroll positions across reload",
   area: "session",
   cap: "64 KB",
   ttl: 7 * 24 * 60 * 60 * 1000,
   whenFull: "evict-oldest",
-  schema: z.object({ top: z.number(), doc: z.string() }),
+  schema: z.object({ top: z.number() }),
 });
 
 const SAVE_DEBOUNCE_MS = 150;
 
 /**
- * Keep a scroller's offset across a reload of the page: the browser's own
- * scroll restoration only knows the document's scroller, never an inner one,
- * and it gives up before async content has arrived anyway.
+ * Keep a scroller's offset across every unmount of it — a reload of the page,
+ * an unloaded tab shown again, a pane left and returned to (Back, a parent's
+ * back button): the browser's own scroll restoration only knows the
+ * document's scroller, never an inner one, and it gives up before async
+ * content has arrived anyway.
  *
  * Returns a callback ref for the scroller. `key` names what it shows, stable
  * across a reload (`undefined` keeps nothing). The offset is saved as the
- * reader scrolls (trailing debounce) and when the page hides. The scroller
- * is owned (the scroll owner is its one writer): after a reload this keep
+ * reader scrolls (trailing debounce), when the scroller unmounts and when the
+ * page hides. The scroller is owned (the scroll owner is its one writer):
+ * whenever it mounts with an entry under its key, this keep
  * hands the saved offset to the owner (`restore`, its offset mode — held as
  * content arrives, the browser's anchoring off, until the reader takes over)
  * and only saves. The owner attaches first (`OwnedScrollRoom` is rendered
@@ -80,9 +92,9 @@ const SAVE_DEBOUNCE_MS = 150;
 export function useScrollAcrossReload(
   key: string | undefined,
   instances: KeptInstances = "one",
+  succession?: KeptSuccession,
 ): (el: HTMLElement | null) => void {
   const store = useStore(offsetStore);
-  const revival = useScrollRevival();
   const [el, setEl] = useState<HTMLElement | null>(null);
   const ref = useCallback((node: HTMLElement | null) => setEl(node), []);
   // A shared key (`many`): whether this scroller is its only live carrier,
@@ -132,16 +144,17 @@ export function useScrollAcrossReload(
     // it (the effect above).
     const release = instances === "one" ? claimKeptKey(el, key) : () => {};
     const unmark = markKept(el, key);
+    // A shared key another element carried in this mounted place: this
+    // scroller is another instance of the call site (see `KeptSuccession`),
+    // and what was saved is not its own. The same element attaching again
+    // (StrictMode, a `turn`) is still itself.
+    const before = instances === "many" ? succession?.get(key) : undefined;
+    if (before !== undefined && before.deref() !== el) store.remove(key);
     const saved = store.read(key);
     // The follower on this scroller, once it marked it (see watchFollower).
     let follower: FollowerMark | null = null;
     let target =
-      saved.kind === "value" &&
-      (saved.value.doc !== DOCUMENT_ID ||
-        (revival !== null && revival.claim(key, el))) &&
-      saved.value.top > 0
-        ? saved.value.top
-        : null;
+      saved.kind === "value" && saved.value.top > 0 ? saved.value.top : null;
 
     const save = () => {
       // Mid-restore the saved target stands as written: a remount while the
@@ -159,7 +172,7 @@ export function useScrollAcrossReload(
         return;
       }
       const top = el.scrollTop;
-      if (top > 0) store.write(key, { top, doc: DOCUMENT_ID });
+      if (top > 0) store.write(key, { top });
       else store.remove(key);
     };
     let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -241,10 +254,16 @@ export function useScrollAcrossReload(
     return () => {
       stopWatchingFollows();
       if (yieldKeyRef.current === standDown) yieldKeyRef.current = null;
+      // Leaving mid-restore, the place is still loading (a guard or a lazy
+      // body mounting its scroller again): whoever mounts next under the key
+      // carries the same restore on, so this one is no predecessor.
+      const restoring = target !== null;
       if (!detached) flush();
       detach();
+      if (instances === "many" && !restoring)
+        succession?.set(key, new WeakRef(el));
     };
-  }, [el, key, instances, store, revival, turn]);
+  }, [el, key, instances, store, succession, turn]);
 
   return ref;
 }

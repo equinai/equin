@@ -165,8 +165,7 @@ pane store (route, pane instance uuids), its container and its title reporter
 Focusing it mounts the app again from its store, as a reload would: drafts come
 back through `kept-state`, a conversation's reading position through its
 sticky-scroll `persist`, and every `PaneScroll` through `useScrollAcrossReload`
-— which `tab-surface` wraps in `ScrollRevival`, so an offset saved in this same
-document counts as a restoration there instead of an in-app revisit. Whatever an
+(a kept scroller restores whenever it mounts with a saved entry). Whatever an
 app holds only in memory (undo history, a playing sound) does not survive.
 
 Recency is what the surface has seen focused. A reload mounts only the focused
@@ -180,9 +179,10 @@ yet apply on the desktop: minimised windows and other virtual desktops' windows
 stay mounted (their hiding is the placement's, `setContainerHidden`, which the
 surface does not count as off screen).
 
-`ScrollRevival` covers only the route the tab came back on: the first
-navigation after that closes it, so a pane opened later opens at the top, as in
-a tab that was never unloaded. And a scroller with no layout box (a tab hidden
+A pane opened later in the tab is a new pane instance (a fresh uuid, so no
+saved entry): it opens at the top, as in a tab that was never unloaded (the
+app's index pane is one permanent instance, and opens where it was left). A
+scroller with no layout box (a tab hidden
 with `display: none`, as `AppTabsBody` does) saves nothing on unmount — it would
 read 0 — so the offset it had while shown is the one restored.
 

@@ -1,14 +1,23 @@
-import { createContext, useContext, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   useScrollAcrossReload,
   type KeptInstances,
+  type KeptSuccession,
 } from "./use-scroll-across-reload";
 
 /**
  * The place the scrollers under it belong to, stable across a reload — a pane
  * instance (its tab, the instance uuid, pane, address and views). `undefined` keeps nothing.
  */
-const KeepScrollScopeContext = createContext<string | undefined>(undefined);
+const KeepScrollScopeContext = createContext<
+  { scope: string | undefined; succession: KeptSuccession } | undefined
+>(undefined);
 
 /**
  * Opens a keep scope: every scroller under it that names itself
@@ -24,8 +33,17 @@ export function KeepScrollScope({
   scope: string | undefined;
   children: ReactNode;
 }) {
+  // Which scroller last carried each call-site key while this place was
+  // mounted (`KeptSuccession`): it lives and dies with the place, so a place
+  // returned to starts with none. A scope opened again inside itself (the
+  // pane box, then its `PaneScroll`) is the same place: one record.
+  const parent = useContext(KeepScrollScopeContext);
+  const [own] = useState<KeptSuccession>(() => new Map());
+  const succession =
+    parent !== undefined && parent.scope === scope ? parent.succession : own;
+  const value = useMemo(() => ({ scope, succession }), [scope, succession]);
   return (
-    <KeepScrollScopeContext.Provider value={scope}>
+    <KeepScrollScopeContext.Provider value={value}>
       {children}
     </KeepScrollScopeContext.Provider>
   );
@@ -45,9 +63,11 @@ export function useKeptScroll(
   name: string | undefined,
   instances: KeptInstances = "one",
 ): (el: HTMLElement | null) => void {
-  const scope = useContext(KeepScrollScopeContext);
+  const place = useContext(KeepScrollScopeContext);
+  const scope = place?.scope;
   return useScrollAcrossReload(
     scope === undefined || name === undefined ? undefined : `${scope}#${name}`,
     instances,
+    place?.succession,
   );
 }

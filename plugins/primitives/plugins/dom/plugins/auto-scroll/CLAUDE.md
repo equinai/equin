@@ -37,7 +37,7 @@ write it cannot see (a clone, the horizontal axis). The roles:
 - **the horizontal offset put back across a swap** — `restoreScrollLeft`
   (miller's row after a column change, the story figure's tabs). There is no
   vertical twin: a vertical offset is the owner's
-- **an inner scroller's offset kept across a page reload** — `useScrollAcrossReload`,
+- **an inner scroller's offset kept across a page reload and a return to its pane** — `useScrollAcrossReload`,
   or by name in a keep scope: `useKeptScroll(name)` / `<Scroll keep="name">`
   under `KeepScrollScope` (every `PaneScroll` opens one per pane instance)
 - **scroll carried to a clone** — `cloneWithScroll` (a stand-in drawn while
@@ -750,14 +750,16 @@ A reloaded prototype frame keeping its reader's place is not here: the
 document is on another origin (the content host), so the frame primitive's
 agent carries the offsets inside it (`primitives/embed/frame`).
 
-## `useScrollAcrossReload` — a reload opens where the reader left
+## `useScrollAcrossReload` — a scroller opens where the reader left it
 
 The browser restores only the document's own scroll, and gives up before async
-content arrives; every pane body is an inner scroller, so a reload opened every
-pane at its top. The hook saves the offset (session storage, trailing debounce,
-flushed on `pagehide` since a reload unmounts nothing) under a caller key that
-survives a reload (`PaneScroll` keys by tab, pane instance — its uuid, so one pane opened twice in a chain gets two keys — address and views). After a
-reload it hands the offset to the scroller's owner, which holds it as content
+content arrives; every pane body is an inner scroller, so a reload — and a
+return to a pane that unmounted — opened every pane at its top. The hook saves
+the offset (session storage, trailing debounce, flushed on unmount and on
+`pagehide` since a reload unmounts nothing) under a caller key that
+survives a reload (`PaneScroll` keys by tab, pane instance — its uuid, so one pane opened twice in a chain gets two keys — address and views). Whenever
+the scroller mounts with an entry (a reload, a return: "Restored whenever
+there is an entry", below) it hands the offset to the scroller's owner, which holds it as content
 arrives until the reader takes over (below). Only an owned scroller keeps its
 offset: the hook throws on one with no owner, and a `<Scroll>` declared
 `unowned` keeps nothing (a written `keep` beside `unowned` throws).
@@ -830,9 +832,47 @@ kept nothing across a reload from e146f4b832 until this
 moves nothing does not end the hold: only what changes the owner's position
 does.
 
-**Only across documents.** Each entry is stamped with the document that wrote
-it: an entry from THIS document is an in-app revisit, which opens at the top the
-way following a link does. A restore is a compensation: it announces nothing.
+**Restored whenever there is an entry.** A scroller that mounts with an entry
+under its key restores it, whoever wrote the entry and when: after a reload,
+when an unloaded tab is shown again, and when a pane that unmounted is
+returned to in the same document (a full-pane app's back button, the browser's
+Back, a Miller column replaced then returned to). No back button declares
+itself, and there is no "which document wrote it": scroll follows kept-state's
+invariant (remount ≡ reload ≡ upgrade), as `useKept` view state does. What
+tells a return from a fresh visit is the key alone:
+
+- a newly opened pane is a new instance (a fresh uuid): no entry, so the top;
+- Back / Forward restore the slot's uuid from `history.state`: the entry;
+- an app's index pane has a permanent uuid (`index:<paneId>`, plus the member
+  key in an app family), so it opens
+  where it was left in that tab however it is reached (a link, the launcher);
+- a rewrite in place (`useSetParams`, an `inPlace` open) keeps the uuid and
+  changes the address, which is in the key: each address has its own entry,
+  and going back to one in the same instance restores it;
+- a "back" that opens its parent as a NEW instance has a fresh uuid, so the
+  top: the fix is in how it navigates (go back to the instance), never here.
+
+**One call site, one scroller after another, in a place that stays mounted.**
+The key says the place and the call site, not the content: a card closed and
+the next one opened (Places: the selected place is component state, not the
+address) are two scrollers of one call site under one key. Like instances
+live at once, they have nothing that tells them apart, so the second opens at
+its top and the first one's entry goes: the keep scope (`KeepScrollScope`)
+records, per call-site key, which element last carried it while the scope was
+mounted (`KeptSuccession`), and a different element mounting under it is
+another instance. The record dies with the scope, so a pane that unmounted
+and came back — or a reload — has none and restores; a scroller that leaves
+while its restore is still held (the place is still loading: a guard, a lazy
+body) is not recorded, so the one mounted next carries the restore on. A
+written name (`keep="…"`) is one scroller's identity and always restores. A
+call-site scroller that must come back to its offset inside a living place
+is given a name that says its content.
+
+(Until 2026-12-20 each entry carried the id of the document that wrote it and
+was restored only in another one, with a `ScrollRevival` exception for an
+unloaded tab; the rule predated the uuid in the key.) A restore is a
+compensation: it announces nothing. Repro of a return:
+`apps/sonata/library`'s `e2e/library-scroll-return.ts`.
 
 ## `BrowserHoldRelease` — a fragment link must not hold the reader
 
@@ -947,7 +987,7 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
 
 ## Plugin reference
 
-- Description: The scroll-owning primitive: the one sanctioned home for driving a scroll container. The scroll owner (every vertical <Scroll> renders OwnedScrollRoom unless declared unowned (its unowned prop, a reason from a closed set); a scroller not drawn by <Scroll> calls useScrollOwner or is declared with unownedScroller): one writer per scroller — its position is state (start / end / anchor / offset) that only reader input and declared navigations change, reconciled once per frame after layout against the anchor's wanted top (what the reader pressed does not move), never written past the content's edges (an anchor the content cannot keep moves by what is missing, as the browser's clamp moves it), the browser's scroll anchoring off only while it holds a claim; scrollOwnerOf(el) → reveal / actOn / locate / follow / restore, actOn(el) to hand an element to its scroll parent's owner to keep where it is, declareLayoutMotion(box) for a tween no event announces, and OwnerAnchored for a region whose rows the owner keeps (out of the browser's anchoring). No function takes a delta, a snapshot or an anchor to keep, so a second vertical writer has no spelling. Stick-to-bottom streaming (useStickyScroll: the scroll owner's end mode on an owned <Scroll>; its JumpToBottomButton is the jump-button child, drawn with ui-kit, which this plugin never imports so ui-kit's own scrollers can be owned), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), the horizontal offset put back across a swap (restoreScrollLeft), a deep copy that keeps its scroll offsets (cloneWithScroll), an owned scroller's offset kept across a page reload (useKeptScroll(name) — keyed by the enclosing KeepScrollScope, the pane instance — handed to the owner's offset mode) and across an unloaded subtree's revival (ScrollRevival), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep), the shared findScrollParent discovery (throwing while the page's stylesheet has not applied), and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (BrowserHoldRelease), the pressed-element watch (PressedWatch: a pressed element moving in its scroller with no reader scroll input emitted into pressedMovedSink) and the unowned-scroller watch (UnownedScrollWatch: a vertical scroller that moves while neither owned nor declared is reported once). The checks auto-scroll:unowned-listed and auto-scroll:vertical-scrollers hold every vertical scroller to the owner or a listed declaration.
+- Description: The scroll-owning primitive: the one sanctioned home for driving a scroll container. The scroll owner (every vertical <Scroll> renders OwnedScrollRoom unless declared unowned (its unowned prop, a reason from a closed set); a scroller not drawn by <Scroll> calls useScrollOwner or is declared with unownedScroller): one writer per scroller — its position is state (start / end / anchor / offset) that only reader input and declared navigations change, reconciled once per frame after layout against the anchor's wanted top (what the reader pressed does not move), never written past the content's edges (an anchor the content cannot keep moves by what is missing, as the browser's clamp moves it), the browser's scroll anchoring off only while it holds a claim; scrollOwnerOf(el) → reveal / actOn / locate / follow / restore, actOn(el) to hand an element to its scroll parent's owner to keep where it is, declareLayoutMotion(box) for a tween no event announces, and OwnerAnchored for a region whose rows the owner keeps (out of the browser's anchoring). No function takes a delta, a snapshot or an anchor to keep, so a second vertical writer has no spelling. Stick-to-bottom streaming (useStickyScroll: the scroll owner's end mode on an owned <Scroll>; its JumpToBottomButton is the jump-button child, drawn with ui-kit, which this plugin never imports so ui-kit's own scrollers can be owned), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), the horizontal offset put back across a swap (restoreScrollLeft), a deep copy that keeps its scroll offsets (cloneWithScroll), an owned scroller's offset kept across a page reload (useKeptScroll(name) — keyed by the enclosing KeepScrollScope, the pane instance — handed to the owner's offset mode — whenever it mounts again: a reload, an unloaded tab shown again, a pane returned to), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep), the shared findScrollParent discovery (throwing while the page's stylesheet has not applied), and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (BrowserHoldRelease), the pressed-element watch (PressedWatch: a pressed element moving in its scroller with no reader scroll input emitted into pressedMovedSink) and the unowned-scroller watch (UnownedScrollWatch: a vertical scroller that moves while neither owned nor declared is reported once). The checks auto-scroll:unowned-listed and auto-scroll:vertical-scrollers hold every vertical scroller to the owner or a listed declaration.
 - Web:
   - Contributes:
     - `Core.Root` → `BrowserHoldRelease`
@@ -1018,7 +1058,6 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
     - `scrollerKeep`
     - `scrollOwnerOf`
     - `ScrollParentUnknownError`
-    - `ScrollRevival`
     - `scrollToBottom`
     - `scrollToTop`
     - `unownedScroller`
@@ -1029,11 +1068,10 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
     - `useUnownedScroller`
     - `watchScrollOwner`
 - Cross-plugin:
-  - Imported by: 40 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 39 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×17
     - `apps` ×9
     - `conversations` ×6
-    - `apps-core/tab-surface`
     - `layouts/miller`
     - `media/player`
     - `page/editor`
