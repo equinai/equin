@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import {
-  EstimateSet,
   estimateSetOf,
   estimatesFrom,
   INSTALL_ESTIMATES,
@@ -9,6 +8,7 @@ import {
 } from "./estimates";
 import { findEstimatesBlock, renderEstimatesBlock } from "./estimates-block";
 import {
+  EstimateSet,
   InstallStepId,
   parseInstallEventLine,
   type InstallEvent,
@@ -18,12 +18,14 @@ const timing = (
   steps: InstallTiming["steps"],
   platform = "darwin-arm64",
   mode: InstallTiming["mode"] = "window",
+  estimates?: EstimateSet,
 ): InstallTiming => ({
   v: 1,
   dryRun: false,
   release: null,
   platform,
   mode,
+  ...(estimates === undefined ? {} : { estimates }),
   at: "2026-11-17T12:00:00Z",
   steps,
 });
@@ -59,6 +61,19 @@ test("each run counts only in its own set: macOS per view, Linux in one", () => 
   expect(e.sets.linux.steps.tools).toBe(19);
   expect(e.sets.linux.installs).toBe(2);
   expect(() => estimateSetOf("freebsd-amd64", "window")).toThrow();
+});
+
+test("a run that names its set counts there; one from before (no set named) by its platform and view", () => {
+  const e = estimatesFrom([
+    timing({ start: 37_000 }, "linux-aarch64", "plain", "linux"),
+    timing({ start: 183_000 }, "linux-aarch64", "plain", "linux-desktop"),
+    timing({ start: 225_000 }, "linux-x86_64", "interactive", "linux-desktop"),
+    timing({ start: 109_000 }, "linux-aarch64", "interactive"),
+  ]);
+  expect(e.sets.linux.steps.start).toBe(73);
+  expect(e.sets.linux.installs).toBe(2);
+  expect(e.sets["linux-desktop"].steps.start).toBe(204);
+  expect(e.sets["linux-desktop"].installs).toBe(2);
 });
 
 test("the committed table names every set and every step", () => {
@@ -121,6 +136,20 @@ test("a finished stream's timing is each step's last done time", () => {
       steps: { tools: 211_000, clone: 16_000 },
     },
   });
+});
+
+test("a stream's plan names the set its times are measured into", () => {
+  const r = timingFromEvents(
+    events(
+      PLAN.replace(
+        '"platform":"darwin-arm64","mode":"window"',
+        '"platform":"linux-x86_64","mode":"interactive","estimates":"linux-desktop"',
+      ),
+      step("start", 225_000),
+      DONE,
+    ),
+  );
+  expect(r.ok && r.timing.estimates).toBe("linux-desktop");
 });
 
 test("an unfinished stream measures nothing; a dry run's stream says so", () => {

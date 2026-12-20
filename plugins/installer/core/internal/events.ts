@@ -93,6 +93,25 @@ export type InstallGroupId = z.infer<typeof InstallGroupId>;
 export const InstallMode = z.enum(["window", "interactive", "plain"]);
 export type InstallMode = z.infer<typeof InstallMode>;
 
+/**
+ * Which measured times an install shows (`core/estimates.json`, one table per
+ * set): the machines and views whose steps do different work. On macOS the
+ * view decides how Apple's developer tools come in — the window opens Apple's
+ * own dialog (minutes of clicking and waiting), the terminal runs
+ * softwareupdate headless — so each view is measured on its own. On Linux the
+ * desktop session decides: with one `./equin start` installs the GTK and
+ * WebKitGTK libraries and builds the menu-bar icon's helper (minutes); on a
+ * headless machine (WSL too: WSLg's display is no session) it does neither.
+ * install.sh chooses (`EST_SET`) and names its choice in the plan.
+ */
+export const EstimateSet = z.enum([
+  "macos-window",
+  "macos-terminal",
+  "linux",
+  "linux-desktop",
+]);
+export type EstimateSet = z.infer<typeof EstimateSet>;
+
 /** What a progress count counts. `%` is a percentage (total 100). */
 export const ProgressUnit = z.enum(["crates", "plugins", "packages", "%"]);
 export type ProgressUnit = z.infer<typeof ProgressUnit>;
@@ -236,6 +255,12 @@ export const InstallEvent = z.discriminatedUnion("type", [
     /** `<os>-<arch>`, lower case (`darwin-arm64`, `linux-x86_64`). */
     platform: z.string().min(1),
     mode: InstallMode,
+    /**
+     * The estimate set the plan's `est_s` come from — the one this run's
+     * times are measured into. Absent in a stream from before 2026-12-20:
+     * its set is then the one its platform and view gave (`estimateSetOf`).
+     */
+    estimates: EstimateSet.optional(),
     /**
      * A `--dry-run`'s stream (scripted steps, nothing changed): its timings
      * are never a median's input. Absent on a real install.

@@ -33,19 +33,35 @@
       }
     },
     "linux": {
-      "installs": 3,
+      "installs": 1,
       "steps": {
-        "tools": 18,
+        "tools": 22,
         "mise": 1,
-        "clone": 14,
+        "clone": 21,
         "toolchain": 9,
-        "start": 109,
-        "build": 114,
+        "start": 37,
+        "build": 186,
         "build.database": 1,
         "build.deps": 1,
-        "build.codegen": 23,
-        "build.interface": 69,
-        "build.deploy": 11
+        "build.codegen": 28,
+        "build.interface": 92,
+        "build.deploy": 58
+      }
+    },
+    "linux-desktop": {
+      "installs": 1,
+      "steps": {
+        "tools": 25,
+        "mise": 1,
+        "clone": 22,
+        "toolchain": 9,
+        "start": 183,
+        "build": 170,
+        "build.database": 1,
+        "build.deps": 1,
+        "build.codegen": 27,
+        "build.interface": 77,
+        "build.deploy": 61
       }
     }
   }

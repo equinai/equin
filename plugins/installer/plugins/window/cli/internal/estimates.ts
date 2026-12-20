@@ -28,7 +28,8 @@ const ESTIMATES_JSON = "plugins/installer/core/estimates.json";
 /**
  * `./equin installer estimates` — the per-step medians every install shows
  * its time left from, one table per estimate set (`EstimateSet`: macOS in
- * the window, macOS in the terminal, Linux): read each real install's run
+ * the window, macOS in the terminal, headless Linux, Linux with a desktop —
+ * each run counted in the set its plan named): read each real install's run
  * dir (this machine's install runs, plus `--from <dir>` for run dirs
  * collected elsewhere) — its `timing.json`, else the `events.jsonl` it was
  * read from — take each step's median over the runs of its set, and write

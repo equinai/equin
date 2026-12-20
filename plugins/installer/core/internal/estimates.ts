@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   BuildSubStepId,
+  EstimateSet,
   InstallMode,
   InstallStepId,
   type InstallEvent,
@@ -8,20 +9,10 @@ import {
 import estimatesJson from "../estimates.json";
 
 /**
- * Which estimates an install shows: the machines and views whose steps do
- * different work. On macOS the view decides how Apple's developer tools come
- * in — the window opens Apple's own dialog (minutes of clicking and waiting),
- * the terminal runs softwareupdate headless — so each view is measured on its
- * own. On Linux every view runs the same commands (apt, with sudo or sudo -A),
- * so they share one set.
- */
-export const EstimateSet = z.enum(["macos-window", "macos-terminal", "linux"]);
-export type EstimateSet = z.infer<typeof EstimateSet>;
-
-/**
- * The set an install of `platform` (`<os>-<arch>`, as the plan names it)
- * drawn in `mode` is estimated with — install.sh's `EST_SET` is the same
- * choice. An OS equin does not install on is an error, never a fallback.
+ * The set a run recorded before runs named their set (2026-12-20) was
+ * estimated with, from its platform (`<os>-<arch>`) and view: install.sh's
+ * choice then, which had no desktop set — every Linux run was `linux`. An OS
+ * equin does not install on is an error, never a fallback.
  */
 export function estimateSetOf(
   platform: string,
@@ -80,8 +71,13 @@ export const InstallTiming = z.strictObject({
   /** The release installed (the plan's), or null for a checkout / main's tip. */
   release: z.string().nullable(),
   platform: z.string().min(1),
-  /** How the install was drawn (the plan's): with the platform, its estimate set. */
+  /** How the install was drawn (the plan's). */
   mode: InstallMode,
+  /**
+   * The estimate set the install showed (the plan's), which its times are
+   * measured into. Absent in a file from before 2026-12-20 (`setOfTiming`).
+   */
+  estimates: EstimateSet.optional(),
   /** When the install finished: an ISO-8601 instant. */
   at: z.iso.datetime(),
   steps: z.partialRecord(InstallStepId, z.number().int().nonnegative()),
@@ -110,9 +106,14 @@ function stepEstimatesFrom(timings: readonly InstallTiming[]): StepEstimates {
   return { installs: timings.length, steps };
 }
 
+/** The set a timing is measured into: the one it names, else its platform and view's. */
+export function setOfTiming(t: InstallTiming): EstimateSet {
+  return t.estimates ?? estimateSetOf(t.platform, t.mode);
+}
+
 /**
  * The estimate table medians over `timings`, each run counted in its own set
- * only (`estimateSetOf`): a set no run measured has every step null.
+ * only (`setOfTiming`): a set no run measured has every step null.
  */
 export function estimatesFrom(
   timings: readonly InstallTiming[],
@@ -120,9 +121,7 @@ export function estimatesFrom(
   const sets = Object.fromEntries(
     EstimateSet.options.map((set) => [
       set,
-      stepEstimatesFrom(
-        timings.filter((t) => estimateSetOf(t.platform, t.mode) === set),
-      ),
+      stepEstimatesFrom(timings.filter((t) => setOfTiming(t) === set)),
     ]),
   ) as InstallEstimates["sets"];
   return { sets };
@@ -169,6 +168,7 @@ export function timingFromEvents(
       release: plan.release,
       platform: plan.platform,
       mode: plan.mode,
+      ...(plan.estimates === undefined ? {} : { estimates: plan.estimates }),
       at: done.t,
       steps,
     },

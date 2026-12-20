@@ -1050,17 +1050,28 @@ est_s() {
     macos-terminal:build.codegen) echo 23 ;;
     macos-terminal:build.interface) echo 69 ;;
     macos-terminal:build.deploy) echo 11 ;;
-    linux:tools) echo 18 ;;
+    linux:tools) echo 22 ;;
     linux:mise) echo 1 ;;
-    linux:clone) echo 14 ;;
+    linux:clone) echo 21 ;;
     linux:toolchain) echo 9 ;;
-    linux:start) echo 109 ;;
-    linux:build) echo 114 ;;
+    linux:start) echo 37 ;;
+    linux:build) echo 186 ;;
     linux:build.database) echo 1 ;;
     linux:build.deps) echo 1 ;;
-    linux:build.codegen) echo 23 ;;
-    linux:build.interface) echo 69 ;;
-    linux:build.deploy) echo 11 ;;
+    linux:build.codegen) echo 28 ;;
+    linux:build.interface) echo 92 ;;
+    linux:build.deploy) echo 58 ;;
+    linux-desktop:tools) echo 25 ;;
+    linux-desktop:mise) echo 1 ;;
+    linux-desktop:clone) echo 22 ;;
+    linux-desktop:toolchain) echo 9 ;;
+    linux-desktop:start) echo 183 ;;
+    linux-desktop:build) echo 170 ;;
+    linux-desktop:build.database) echo 1 ;;
+    linux-desktop:build.deps) echo 1 ;;
+    linux-desktop:build.codegen) echo 27 ;;
+    linux-desktop:build.interface) echo 77 ;;
+    linux-desktop:build.deploy) echo 61 ;;
     *) echo "install.sh: no estimate entry for step '$2' in set '$1'" >&2; exit 2 ;;
   esac
 }
@@ -1608,11 +1619,15 @@ plan_data() {
   else
     SYS_DESC="$(uname -s) $(uname -m)"
   fi
-  # Which measured times this install shows (installer/core/internal/estimates.ts estimateSetOf):
-  # on macOS the view decides how Apple's tools come in (the window: Apple's
-  # dialog; the terminal: softwareupdate), on Linux every view runs apt.
+  # Which measured times this install shows (installer/core EstimateSet),
+  # named in the plan: on macOS the view decides how Apple's tools come in
+  # (the window: Apple's dialog; the terminal: softwareupdate); on Linux the
+  # desktop session does — with one `start` installs GTK and builds the
+  # menu-bar icon's helper, minutes a headless machine (WSL too) never spends.
   if [ "$OS" = "Darwin" ]; then
     if [ "$MODE" = "window" ]; then EST_SET=macos-window; else EST_SET=macos-terminal; fi
+  elif host_desktop; then
+    EST_SET=linux-desktop
   else
     EST_SET=linux
   fi
@@ -1681,7 +1696,7 @@ ev_plan() {
   [ -z "$RELEASE" ] || release="\"$RELEASE\""
   local dry=""
   [ "$DRY_RUN" != "1" ] || dry=',"dryRun":true'
-  ev plan "\"release\":$release,\"platform\":\"$PLATFORM\",\"mode\":\"$MODE\"$dry,\"groups\":[$groups],\"steps\":[$steps]"
+  ev plan "\"release\":$release,\"platform\":\"$PLATFORM\",\"mode\":\"$MODE\",\"estimates\":\"$EST_SET\"$dry,\"groups\":[$groups],\"steps\":[$steps]"
 }
 
 # plan_json <index>: one step of the plan, as JSON (a sub-step has no group).
@@ -1716,12 +1731,12 @@ write_timing() {
           printf "%s\"%s\":%s", (out++ ? "," : ""), id, v
         }
       }')"
-  # The release and view the plan named: they tie the times to what ran
-  # (`./equin installer estimates` keeps each view's apart).
+  # The release, view and estimate set the plan named: they tie the times to
+  # what ran (`./equin installer estimates` keeps each set's apart).
   local release=null
   [ -z "$RELEASE" ] || release="\"$RELEASE\""
-  printf '{"v":1,"dryRun":%s,"release":%s,"platform":"%s","mode":"%s","at":"%s","steps":{%s}}\n' \
-    "$dry" "$release" "$PLATFORM" "$MODE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$steps" >"$RUN_DIR/timing.json"
+  printf '{"v":1,"dryRun":%s,"release":%s,"platform":"%s","mode":"%s","estimates":"%s","at":"%s","steps":{%s}}\n' \
+    "$dry" "$release" "$PLATFORM" "$MODE" "$EST_SET" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$steps" >"$RUN_DIR/timing.json"
 }
 
 # run_step <id> <command…>: one top-level step. Emits its start, its output as
@@ -1959,6 +1974,21 @@ wsl_version() {
       *) echo 2 ;;
     esac
   fi
+}
+
+# host_desktop: whether this Linux has a desktop the menu-bar icon can show
+# on — the same facts as login-services' hostDesktop (infra/launcher/
+# login-services machine/internal/desktop.ts), which decides whether
+# `./equin start` builds the icon's helper: an enabled display manager, or a
+# desktop session to log into. A display alone (WSLg's DISPLAY) is none. Only
+# picks the estimate set; `start` decides for itself.
+host_desktop() {
+  local f
+  [ ! -e "$SYS_ROOT/etc/systemd/system/display-manager.service" ] || return 0
+  for f in "$SYS_ROOT"/usr/share/xsessions/*.desktop "$SYS_ROOT"/usr/share/wayland-sessions/*.desktop; do
+    [ ! -e "$f" ] || return 0
+  done
+  return 1
 }
 
 # wsl_conf_step <section> <key=value> <sudo prefix>: the command that puts the

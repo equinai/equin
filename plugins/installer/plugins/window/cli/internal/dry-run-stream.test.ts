@@ -590,6 +590,10 @@ describe.each(BASHES)("install.sh under %s", (_label, BASH) => {
       expect(timing.dryRun).toBe(true);
       // The view it was drawn in: what keeps each view's estimates apart.
       expect(timing.mode).toBe("window");
+      // The estimate set the plan showed, which its times are measured into.
+      if (process.platform === "darwin")
+        expect(timing.estimates).toBe("macos-window");
+      else expect(timing.estimates).toMatch(/^linux(-desktop)?$/);
       // In the order they finished: the build after its sub-steps.
       const ran: string[] = InstallStepId.options.filter(
         (id) => id !== "tools" && id !== "build",
@@ -879,6 +883,28 @@ describe.each(BASHES)("install.sh under %s", (_label, BASH) => {
       expect(err).toContain("it is on a Windows drive");
       expect(err).toContain("run the installer again without --dir");
     });
+
+    // Linux only: on macOS the view, not the desktop, picks the set.
+    test.if(process.platform === "linux")(
+      "the plan shows linux estimates under WSL, linux-desktop with a desktop session to log into",
+      async () => {
+        const root = wslRoot({ wsl: 2, systemd: true });
+        const planSet = async (): Promise<string | undefined> => {
+          const { code, home } = await plainDryRun({ INSTALL_SYS_ROOT: root });
+          expect(code).toBe(0);
+          const plan = JSON.parse(
+            readFileSync(join(runDir(home), "events.jsonl"), "utf8").split(
+              "\n",
+            )[0]!,
+          ) as { estimates?: string };
+          return plan.estimates;
+        };
+        expect(await planSet()).toBe("linux");
+        mkdirSync(join(root, "usr/share/xsessions"), { recursive: true });
+        writeFileSync(join(root, "usr/share/xsessions/x.desktop"), "");
+        expect(await planSet()).toBe("linux-desktop");
+      },
+    );
 
     test("WSL 2 with its service manager on: installs, naming the system Windows (WSL2)", async () => {
       const { out, code } = await plainDryRun({

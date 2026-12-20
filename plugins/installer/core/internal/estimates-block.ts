@@ -1,5 +1,5 @@
-import { InstallStepId } from "./events";
-import { EstimateSet, type InstallEstimates } from "./estimates";
+import { EstimateSet, InstallStepId } from "./events";
+import type { InstallEstimates } from "./estimates";
 
 /**
  * install.sh's copy of the estimate table (`core/estimates.json`): a bash

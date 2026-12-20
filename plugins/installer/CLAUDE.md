@@ -105,8 +105,9 @@ own (next section): fix wording in the step engine, and every view changes.
   `build.deps`, `build.codegen`, `build.interface`, `build.deploy`).
 - **Estimates are measured, never guessed**: `est_s` comes from install.sh's
   generated `estimates` block (`./equin installer estimates`, from
-  `core/estimates.json`), the set of the platform and view the install runs
-  in (§ Estimates); null means no number is shown for that step.
+  `core/estimates.json`), the set the install runs in — macOS by view, Linux
+  by desktop, named in the plan's `estimates` (§ Estimates); null means no
+  number is shown for that step.
 - **Messages live in the events**: labels and text come from the step engine,
   never from a renderer — the installer message rules
   (`infra/launcher/installer-notice`) are applied in one place.
@@ -146,8 +147,9 @@ own (next section): fix wording in the step engine, and every view changes.
   to the newest): `events.fifo` while it runs, `events.jsonl` (every event, the
   install's record) and, after a success, `timing.json` (`InstallTiming`: each
   step that ran to done, with its `ms` — a build sub-step skipped inside a
-  finished build as 0; the plan's `release` and `mode`, which tie the times to
-  what ran and to their estimate set; `dryRun: true` from `--dry-run`).
+  finished build as 0; the plan's `release`, `mode` and `estimates` (the set
+  it showed), which tie the times to what ran and to their estimate set;
+  `dryRun: true` from `--dry-run`).
 - **Run dirs stay finite**: each run, once its own dir exists, removes the
   run dirs of its kind older than the newest 10 (`prune_runs`; one whose `pid`
   is still alive stays). A dry run marks its dir (`dry-run`) and prunes only
@@ -486,7 +488,8 @@ translation layer).
   `[boot]` section — then `wsl --shutdown`). Root (before stage 0) says how to
   make an account and open the distribution as it (`[user]` `default=`).
 - **The system** reads `Windows (WSL2) <arch>` (`SYS_DESC`: the views'
-  header, the report, the Fix prompt); estimates are `linux`'s.
+  header, the report, the Fix prompt); estimates are `linux`'s (no desktop
+  session, § Estimates).
 - **No menu-bar icon**: WSLg sets `DISPLAY` / `WAYLAND_DISPLAY` but WSL has no
   desktop session (no display manager, no session file), so `hostDesktop` says
   no desktop and `start` leaves the icon out, its GTK / WebKitGTK libraries
@@ -597,14 +600,27 @@ commit once), so that failure is the step's own output. Done = main's receipt
 
 ## Estimates (`core/estimates.json`)
 
-**One table per estimate set** (`EstimateSet`, `estimateSetOf(platform,
-mode)`; install.sh's `EST_SET`): `macos-window`, `macos-terminal`, `linux`.
-On macOS the view decides how Apple's developer tools come in — Apple's own
-dialog in the window (166–211 s measured), softwareupdate headless in the
-terminal (~80 s) — so each view is measured apart; on Linux every view runs
-apt, so they share one. A run counts only in its own set; a set no run
+**One table per estimate set** (`EstimateSet`; install.sh's `EST_SET`,
+named in the plan as `estimates` and in `timing.json`): `macos-window`,
+`macos-terminal`, `linux`, `linux-desktop`. On macOS the view decides how
+Apple's developer tools come in — Apple's own dialog in the window (166–211 s
+measured), softwareupdate headless in the terminal (~80 s) — so each view is
+measured apart. On Linux every view runs apt, but the desktop session decides
+`start`: with one it installs GTK / WebKitGTK and builds the menu-bar icon's
+helper (183 s measured, against 37 s headless). install.sh's `host_desktop`
+reads the same facts as login-services' `hostDesktop` (a display manager, a
+desktop session to log into; a display alone — WSLg's — is none). A run
+counts only in the set its plan named (`setOfTiming`; a run from before 2026-12-20 names
+none: `estimateSetOf(platform, mode)`, every Linux one `linux`); a set no run
 measured keeps its committed table. install.sh's block is `est_s <set>
 <step>`.
+
+There is no WSL set: WSL is headless Linux (`linux`). The one WSL run measured
+(v2026.12.15, 2026-12-19: Windows 11 in a KVM container on ms-a2, WSL2 8 CPU /
+7 GB — nested virtualization) took 13m 45s: its start (224 s) still built the
+menu-bar icon, which WSL no longer gets (823abf6378), and every build sub-step
+took ~3× the Linux VMs' (codegen 81 s, interface 345 s, deploy 75 s) — the
+rig, not WSL, until a WSL run on bare Windows says otherwise.
 
 `./equin installer estimates [--from <dir…>] [--only <step…>]` takes each
 step's median over every finished real install run (this machine's run dirs,
@@ -619,15 +635,21 @@ install.sh's generated `estimates` block (`--from-json` rewrites only the
 block). `installer:estimates-in-sync` holds the two equal. A null step shows
 no time, and no total is shown while any remaining step has none.
 
-Current values (2026-11-18), all from clean installs in fresh VMs (Tart, 4
-CPU / 8 GB). `tools`, `mise`, `clone`, `toolchain`: `macos-window` from three
-window installs (v2026.11.17.2 ×2, v2026.11.18.3), `macos-terminal` from two
-terminal ones (v2026.11.17.2, v2026.11.18.3), `linux` from one Ubuntu arm64
-terminal install of v2026.11.18.3 (with `start` too: 109 s) — `--only` those
-steps. Every set's build sub-steps are macOS's (below): the one Linux run
-predates c4d3c03003's faster first build, and its database sub-step was the
-followed build's whole time (fixed since: a followed build reports only the
-part after the install's step began). macOS `start`, `build` and its sub-steps come
+Current values, all from clean installs in fresh VMs (Tart, 4 CPU / 8 GB).
+Linux (2026-12-20): `linux` and `linux-desktop` each from one Ubuntu 24.04
+arm64 install of v2026.12.15 (README curl command, `--terminal`, run through
+`tart exec` so the plain view), every step: headless 4m 36s (start 37 s, build
+186 s: codegen 28, interface 92, deploy 58); desktop — a session file in
+`/usr/share/xsessions`, which is what `start` reads — 6m 50s (start 183 s,
+build 170 s: codegen 27, interface 77, deploy 61). v2026.12.15 names no set,
+so both runs' `timing.json` were given theirs by hand (`"estimates"`: the
+desktop run's events show the desktop-icon libraries being installed, the
+headless run's do not) before `--from`. Until a release carries this change,
+a Linux install's plan (the release script's) names no set and counts as
+`linux` — name a desktop run's set by hand the same way. macOS (2026-11-18):
+`tools`, `mise`, `clone`, `toolchain`: `macos-window` from three window
+installs (v2026.11.17.2 ×2, v2026.11.18.3), `macos-terminal` from two terminal
+ones (v2026.11.17.2, v2026.11.18.3) — `--only` those steps. macOS `start`, `build` and its sub-steps come
 from two `--ref main` installs at c15ff3541d / 5a990409f1 (`--only` those),
 once `start` built the services' programs before the gateway: start 122 s
 both, build 564 s and 579 s (database 1, deps 1, codegen 23, interface ~523,

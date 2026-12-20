@@ -1,6 +1,7 @@
 export {
   BUILD_SUB_STEP_IDS,
   BuildSubStepId,
+  EstimateSet,
   FixTarget,
   INSTALL_PROTOCOL_VERSION,
   INSTALL_STEP_IDS,
@@ -23,7 +24,6 @@ export {
 } from "./internal/events";
 export type { InstallEventBody } from "./internal/events";
 export {
-  EstimateSet,
   INSTALL_ESTIMATES,
   InstallEstimates,
   InstallTiming,
