@@ -35,7 +35,12 @@ import {
 } from "./reconcile";
 
 const dir = asAppPath(mkdtempSync(join(tmpdir(), "login-service-reconcile-")));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+// Every process a fake load started, killed at the end whatever happened.
+const children: { kill(): void }[] = [];
+afterAll(() => {
+  for (const c of children) c.kill();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 const helper = defineDep({
   id: "example-helper",
@@ -92,6 +97,10 @@ const newBuild = readyForTests(
 
 // Far beyond any pid a kernel hands out: "gone" the moment it is asked.
 const DEAD_PID = 99_999_999;
+// This test process: a pid alive through every settle window.
+const LIVE_PID = process.pid;
+// A fake needs no 5 s settle window.
+const SETTLE_MS = 20;
 
 type Registration = "unregistered" | "registered-unloaded" | "loaded";
 
@@ -104,8 +113,11 @@ function fakeService(
   writtenFrom: typeof oldBuild,
   d: typeof decl = decl,
   loadedPid: number | null = DEAD_PID,
+  /** What a load starts: a process that stays up, or one that dies at once. */
+  started: "stays" | "exits" = "stays",
 ) {
   const calls: string[] = [];
+  let running: ReturnType<typeof Bun.spawn> | null = null;
   const render = (job: LoginServiceJob) => JSON.stringify(job);
   let definition: string | null =
     registration === "unregistered"
@@ -157,15 +169,32 @@ function fakeService(
       throw new Error("not under test");
     },
     remove: async () => {
-      throw new Error("not under test");
+      calls.push("remove");
+      const had = definition !== null;
+      definition = null;
+      return had;
     },
     load: async () => {
       calls.push("load");
-      state = { kind: "loaded", pid: 4242, lastExit: null };
-      return 4242;
+      if (started === "exits") {
+        // Seen running as DEAD_PID, then gone: the manager waits to relaunch.
+        state = { kind: "loaded", pid: null, lastExit: "6" };
+        return DEAD_PID;
+      }
+      // A real process, so the settle sees it alive and a reload sees it go.
+      const child = Bun.spawn(["sleep", "60"], {
+        stdio: ["ignore", "ignore", "ignore"],
+      });
+      children.push(child);
+      running = child;
+      state = { kind: "loaded", pid: child.pid, lastExit: null };
+      return child.pid;
     },
     unload: async () => {
       calls.push("unload");
+      running?.kill();
+      if (running !== null) await running.exited;
+      running = null;
       state = { kind: "not-loaded" };
     },
   };
@@ -215,6 +244,7 @@ const run = (
     outcome: reconcileLoginService(fake.manager, decl, ready, policy, {
       host: unbundled,
       log: () => {},
+      settleMs: SETTLE_MS,
     }).then((r) => r.outcome),
   };
 };
@@ -252,7 +282,7 @@ describe("reconcileLoginService — follow (main's boot)", () => {
     const { fake, outcome } = run("loaded", "changed", "follow");
     expect(await outcome).toMatchObject({
       kind: "started",
-      pid: 4242,
+      pid: expect.any(Number),
       reloaded: true,
     });
     expect(fake.calls).toEqual(["write", "unload", "load"]);
@@ -277,9 +307,23 @@ describe("reconcileLoginService — start", () => {
   });
 
   test("leaves a running, unchanged service alone", async () => {
-    const { fake, outcome } = run("loaded", "same", "start");
-    expect(await outcome).toEqual({ kind: "unchanged", pid: DEAD_PID });
+    const fake = fakeService("loaded", oldBuild, decl, LIVE_PID);
+    const { outcome } = await reconcileLoginService(
+      fake.manager,
+      decl,
+      oldBuild,
+      "start",
+      { host: unbundled, log: () => {}, settleMs: SETTLE_MS },
+    );
+    expect(outcome).toEqual({ kind: "unchanged", pid: LIVE_PID });
     expect(fake.calls).toEqual(["write"]);
+  });
+
+  test("a running, unchanged service that is not up after all is turned off", async () => {
+    // The manager names a pid that is gone: it is crash-looping.
+    const { fake, outcome } = run("loaded", "same", "start");
+    expect(await outcome).toMatchObject({ kind: "stopped", reloaded: null });
+    expect(fake.calls).toEqual(["write", "unload", "remove"]);
   });
 
   test("reloads a running service whose job changed", async () => {
@@ -303,7 +347,7 @@ describe("reconcileLoginService — a periodic service", () => {
       periodic,
       oldBuild,
       "start",
-      { host: unbundled, log: () => {} },
+      { host: unbundled, log: () => {}, settleMs: SETTLE_MS },
     );
     expect(outcome).toEqual({ kind: "unchanged", pid: null });
     expect(fake.calls).toEqual(["write"]);
@@ -366,6 +410,7 @@ describe("reconcileLoginService — macOS (the equin app bundle)", () => {
     reconcileLoginService(manager, decl, ready, "follow", {
       host,
       log: () => {},
+      settleMs: SETTLE_MS,
     }).then((r) => r.outcome);
 
   test("the job runs the executable from the bundle and names its build in the environment", async () => {
@@ -414,9 +459,8 @@ describe("reconcileLoginService — macOS (the equin app bundle)", () => {
 });
 
 describe("reloadService — once unloaded, always loaded", () => {
-  // This test process: alive for the whole test, like an old generation that
-  // will not die.
-  const LIVE_PID = process.pid;
+  // LIVE_PID: this test process, alive for the whole test, like an old
+  // generation that will not die.
 
   test("a wait that gives up still loads, and a load that goes through is the proof the old one is gone", async () => {
     const fake = fakeService("loaded", oldBuild, decl, LIVE_PID);
@@ -428,7 +472,7 @@ describe("reloadService — once unloaded, always loaded", () => {
       },
       200,
     );
-    expect(pid).toBe(4242);
+    expect(pid).toEqual(expect.any(Number));
     // beforeLoad (the log truncation) is skipped: the old process's output is
     // the record of what it was stuck in.
     expect(fake.calls).toEqual(["unload", "load"]);
@@ -460,5 +504,79 @@ describe("reloadService — once unloaded, always loaded", () => {
       fake.calls.push("before-load");
     });
     expect(fake.calls).toEqual(["unload", "before-load", "load"]);
+  });
+});
+
+describe("reconcileLoginService — started is not up", () => {
+  const exits = (registration: Registration, policy: ReconcilePolicy) => {
+    const fake = fakeService(registration, oldBuild, decl, DEAD_PID, "exits");
+    writeFileSync(join(dir, "logs", "example.log"), "");
+    return {
+      fake,
+      outcome: reconcileLoginService(fake.manager, decl, newBuild, policy, {
+        host: unbundled,
+        log: () => {},
+        settleMs: SETTLE_MS,
+      }).then((r) => r.outcome),
+    };
+  };
+
+  test("main's reload onto a build that exits at once turns it off and removes it", async () => {
+    const { fake, outcome } = exits("loaded", "follow");
+    const out = await outcome;
+    expect(out).toMatchObject({
+      kind: "stopped",
+      reloaded: true,
+      stays: { kind: "stopped", pid: DEAD_PID },
+    });
+    if (out.kind !== "stopped") throw new Error("unreachable");
+    expect(out.facts.join("\n")).toContain("last exit 6");
+    expect(fake.calls).toEqual(["write", "unload", "load", "unload", "remove"]);
+    expect(fake.definition()).toBeNull();
+  });
+
+  test("a start that exits at once is turned off too", async () => {
+    const { fake, outcome } = exits("unregistered", "start");
+    expect(await outcome).toMatchObject({ kind: "stopped", reloaded: false });
+    expect(fake.calls).toEqual(["write", "load", "unload", "remove"]);
+  });
+
+  test("main's reload onto a build that stays up is left running", async () => {
+    const fake = fakeService("loaded", oldBuild);
+    const { outcome } = await reconcileLoginService(
+      fake.manager,
+      decl,
+      newBuild,
+      "follow",
+      { host: unbundled, log: () => {}, settleMs: SETTLE_MS },
+    );
+    expect(outcome).toMatchObject({ kind: "started", pid: expect.any(Number) });
+    expect(fake.calls).toEqual(["write", "unload", "load"]);
+    expect(fake.definition()).not.toBeNull();
+  });
+
+  test("what it printed is the stopped outcome's output", async () => {
+    const fake = fakeService("loaded", oldBuild, decl, DEAD_PID, "exits");
+    // The load truncates the log; the program writes after it.
+    const load = fake.service.load;
+    fake.service.load = async () => {
+      const pid = await load();
+      writeFileSync(
+        join(dir, "logs", "example.log"),
+        "\nGtk-ERROR: cannot open display\n",
+      );
+      return pid;
+    };
+    const { outcome } = await reconcileLoginService(
+      fake.manager,
+      decl,
+      newBuild,
+      "follow",
+      { host: unbundled, log: () => {}, settleMs: SETTLE_MS },
+    );
+    expect(outcome).toMatchObject({
+      kind: "stopped",
+      output: ["Gtk-ERROR: cannot open display"],
+    });
   });
 });

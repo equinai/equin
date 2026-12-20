@@ -41,9 +41,10 @@ export async function staysUp(
   service: LoginService,
   pid: number | null,
   sinceMs: number,
+  windowMs: number = SERVICE_SETTLE_MS,
 ): Promise<StaysUp> {
   if (pid === null) return { kind: "stopped", pid, now: await service.state() };
-  const left = sinceMs + SERVICE_SETTLE_MS - performance.now();
+  const left = sinceMs + windowMs - performance.now();
   if (left > 0) await Bun.sleep(left);
   const now = await service.state();
   return judgeStaysUp(pid, now, isProcessAlive(pid));

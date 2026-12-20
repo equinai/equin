@@ -141,11 +141,24 @@ exit has no event a non-parent can wait on. So `staysUp(service, pid, since)`
 (`machine/internal/stays-up.ts`) is ONE read after a fixed window,
 `SERVICE_SETTLE_MS` (5 s, under the 10 s relaunch interval): still that pid →
 `up`; gone, between relaunches, relaunched as another pid, or given up on →
-`stopped`, with the manager's state now (`stoppedFacts`). `./equin start` asks
-it of every kept-alive service it reconciled, together, before saying any is
-on, and turns off one that stopped (2026-12-15: the menu-bar icon aborted at
-every launch under WSLg; launchd would relaunch it for ever, and every install
-said it was added).
+`stopped`, with the manager's state now (`stoppedFacts`).
+
+**The reconcile asks it itself**, under every policy, so no caller can
+(re)start a service without it: every outcome that says a service runs — a
+load, a reload, and under `start` one found already running — was the same
+process a settle window later. One that was not is turned off there (unloaded,
+its definition removed — left loaded, launchd would relaunch it for ever,
+systemd five times) and answered `stopped`, with the manager's facts and the
+last lines of its stdio log. Each caller says it its way: `./equin start` as an
+installer notice and exit 1 (its reconciles run together, so the window is
+waited once); main's follow-main as a `login-service-stopped` report naming the
+service and the build (`machine/internal/stopped-report.ts`) — nobody is at a
+terminal there. Removed, it no longer follows main until a `start` adds it
+again. Skipped: a periodic service (each run exits by itself; held is on) and a
+`graphical` one loaded with no process (it starts at the next login, below).
+2026-12-15: the menu-bar icon aborted at every launch under WSLg, and every
+install said it was added; a build of it that crashes on start would have
+crash-looped after main's automatic reload with nobody told.
 
 `hostDesktop` (`machine/internal/desktop.ts`) decides from a desktop SESSION
 (a display manager, or an X / Wayland session file) — what reaches
@@ -280,6 +293,8 @@ folder needs only its boundary row, not a barrel's doc and shipping policy.
 ## Plugin reference
 
 - Description: Per-user login services, generalized from the gateway's: a LoginService over a LoginServiceSpec (label, argv, cwd, env, stdio log, session background | graphical), rendered as a launchd LaunchAgent on macOS (graphical → LimitLoadToSessionType=Aqua) or a systemd user unit on Linux (graphical → graphical-session.target, no lingering); defineLoginService and the collected login-services/ registry, so ./equin start / stop bring every declared service up and down without naming one. On main's boot and on every advance of main (a git-watcher ref reaction — main's build may keep its backend), every declared service a start registered follows main: reloaded when main's build of its dependency changed its job (rewritten only, when stopped), the dependency requested through deps first when it is not built yet. On macOS every service (the gateway too) runs from ONE app bundle, equin.app (bundle id dev.equin, signed with the machine's identity, at a stable path under state/macos-app): installServiceExecutable copies a component's build in and swaps the re-signed bundle in whole, so every permission prompt, System Settings row and tccutil reset names one app, equin.
+- Server:
+  - Contributes: `report-kind` "login-service-stopped"
 - Core:
   - Uses:
     - `framework/tooling/collected-dir.defineCollectedDir`
@@ -324,10 +339,10 @@ folder needs only its boundary row, not a barrel's doc and shipping policy.
     - `LoginServiceRun`
     - `LoginServiceState`
     - `MacosAppHost`
+    - `ReconcileHost`
     - `ReconcileOutcome`
     - `ReconcilePolicy`
     - `ServiceForUser`
-    - `StaysUp`
   - Exports (values):
     - `APP_BUNDLE_ID`
     - `appExecutablePath`
@@ -350,8 +365,6 @@ folder needs only its boundary row, not a barrel's doc and shipping policy.
     - `reconcileLoginService`
     - `reloadService`
     - `SERVICE_SETTLE_MS`
-    - `staysUp`
-    - `stoppedFacts`
     - `terminateProcess`
   - Register: `defineRefReaction('login-services.follow-main (refs/heads/main)')`
 - Cli:

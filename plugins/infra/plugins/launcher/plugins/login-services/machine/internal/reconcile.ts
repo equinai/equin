@@ -3,7 +3,7 @@ import {
   type AppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { mkdir, writeFile } from "node:fs/promises";
-import { exists } from "@plugins/packages/plugins/timed-fs/core";
+import { exists, readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { dirname } from "node:path";
 import {
   holdDep,
@@ -21,6 +21,12 @@ import type { LoginService, LoginServiceManager } from "./login-service";
 import { installServiceExecutable, type MacosAppHost } from "./macos-app";
 import { SERVICE_STOP_WAIT_MS } from "../../core";
 import { awaitProcessGone } from "./process";
+import {
+  SERVICE_SETTLE_MS,
+  staysUp,
+  stoppedFacts,
+  type StaysUp,
+} from "./stays-up";
 
 /**
  * How far a reconcile may go with a declared service:
@@ -44,10 +50,41 @@ export type ReconcileOutcome =
   /** The definition was updated but not loaded (`follow`, service stopped). */
   | { kind: "rewritten"; path: string }
   /**
-   * Loaded — `reloaded` when a running generation was unloaded first. `pid`
-   * is null for a periodic service between its runs.
+   * Loaded, and still the same process a settle window later
+   * (`SERVICE_SETTLE_MS`) — `reloaded` when a running generation was unloaded
+   * first. `pid` is null for a periodic service between its runs, and for a
+   * `graphical` one loaded outside a desktop session (it starts at the next
+   * login: `LoginService.load`).
    */
-  | { kind: "started"; pid: number | null; path: string; reloaded: boolean };
+  | { kind: "started"; pid: number | null; path: string; reloaded: boolean }
+  /**
+   * It stopped by itself within the settle window of being (re)started — or,
+   * under `start`, of being found running — so it was turned off and its
+   * definition removed: left loaded, its manager would relaunch it every 10 s
+   * (launchd for ever, systemd five times) with nobody told. Off, it no
+   * longer follows main either, until a `start` adds it again.
+   */
+  | {
+      kind: "stopped";
+      stays: Extract<StaysUp, { kind: "stopped" }>;
+      /** `reloaded`: a running generation was swapped for the one that died; null: nothing was (re)loaded (`start` found it running). */
+      reloaded: boolean | null;
+      /** The manager's facts (`stoppedFacts`): pid, state now, last exit. */
+      facts: string[];
+      /** The last lines it printed (its stdio log), raw. */
+      output: string[];
+    };
+
+/** What a reconcile works with besides the manager: the macOS app and its log. */
+export interface ReconcileHost {
+  host: MacosAppHost;
+  log: (line: string) => void;
+  /**
+   * The settle window, in ms. Tests only (a fake service needs no 5 s); every
+   * real caller leaves it at `SERVICE_SETTLE_MS`.
+   */
+  settleMs?: number;
+}
 
 /** What a reconcile did, and the service it did it to (as bound by the manager). */
 export interface Reconciled {
@@ -66,13 +103,19 @@ export interface Reconciled {
  * and main's boot (`follow-main.ts`), so the two cannot disagree on what
  * "changed" means, on the unload → gone → load order, or on which labels the
  * job names.
+ *
+ * **Started is not up**: every outcome that says the service runs was checked
+ * to still be the same process a settle window after it was seen running
+ * (`staysUp`) — under every policy, so main's automatic reload after a build
+ * cannot skip it. One that stopped is turned off here (`stopped`); the caller
+ * says so (`start`: an installer notice; main: a report).
  */
 export async function reconcileLoginService<S extends DepSource>(
   manager: LoginServiceManager,
   decl: LoginServiceDeclaration<S>,
   ready: Ready<S>,
   policy: ReconcilePolicy,
-  app: { host: MacosAppHost; log: (line: string) => void },
+  app: ReconcileHost,
 ): Promise<Reconciled> {
   const service = await manager.service(loginServiceId(decl));
   return {
@@ -87,7 +130,7 @@ async function reconcileBound<S extends DepSource>(
   decl: LoginServiceDeclaration<S>,
   ready: Ready<S>,
   policy: ReconcilePolicy,
-  app: { host: MacosAppHost; log: (line: string) => void },
+  app: ReconcileHost,
 ): Promise<Omit<Reconciled, "service">> {
   // Decided before holding or writing anything: following main must never
   // register a service the user did not `start`.
@@ -133,7 +176,18 @@ async function reconcileBound<S extends DepSource>(
       );
     if (!written.changed) return done({ kind: "unchanged", pid: runningPid });
   } else if (policy === "start" && running && !written.changed) {
-    return done({ kind: "unchanged", pid: runningPid });
+    // `start` says it is on: it must be, not merely loaded and relaunching.
+    return done(
+      await settle(
+        service,
+        runningPid,
+        performance.now(),
+        { kind: "unchanged", pid: runningPid },
+        null,
+        job.stdioLog,
+        app,
+      ),
+    );
   }
 
   // The manager appends; truncate so the log holds this start's output. Its
@@ -152,12 +206,71 @@ async function reconcileBound<S extends DepSource>(
     await truncateLog();
     pid = await service.load();
   }
-  return done({
-    kind: "started",
-    pid,
-    path: written.path,
-    reloaded: before.kind === "loaded",
+  const reloaded = before.kind === "loaded";
+  return done(
+    await settle(
+      service,
+      pid,
+      performance.now(),
+      { kind: "started", pid, path: written.path, reloaded },
+      reloaded,
+      job.stdioLog,
+      app,
+    ),
+  );
+}
+
+/**
+ * `up` when `service`, seen running as `pid` at `sinceMs`, is still that
+ * process a settle window later; otherwise it is turned off — unloaded (one
+ * systemd gave up on is no longer loaded, and launchd's bootout of a job it
+ * does not hold fails) and its definition removed — and answered `stopped`.
+ * A periodic service has no process to watch (each run exits by itself): held
+ * is on. A `graphical` one loaded with no process waits for the next desktop
+ * session (`LoginService.load`).
+ */
+async function settle(
+  service: LoginService,
+  pid: number | null,
+  sinceMs: number,
+  up: ReconcileOutcome,
+  reloaded: boolean | null,
+  stdioLog: AppPath,
+  app: ReconcileHost,
+): Promise<ReconcileOutcome> {
+  if (service.id.schedule !== undefined) return up;
+  if (pid === null && service.id.session === "graphical" && reloaded !== null)
+    return up;
+  app.log(
+    `checking it is still PID ${pid ?? "none"} in ${(app.settleMs ?? SERVICE_SETTLE_MS) / 1000} s`,
+  );
+  const stays = await staysUp(service, pid, sinceMs, app.settleMs);
+  if (stays.kind === "up") return up;
+  if ((await service.state()).kind === "loaded") await service.unload();
+  await service.remove();
+  const facts = stoppedFacts(service, stays);
+  app.log(
+    `stopped right after starting; turned off and removed: ${facts.join("; ")}`,
+  );
+  return {
+    kind: "stopped",
+    stays,
+    reloaded,
+    facts,
+    output: await outputTail(stdioLog),
+  };
+}
+
+/** The last non-empty lines a service printed — empty when it printed nothing. */
+async function outputTail(stdioLog: AppPath): Promise<string[]> {
+  const text = await readFile(stdioLog, "utf8").catch((err: unknown) => {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw err;
   });
+  return text
+    .split("\n")
+    .filter((l) => l.trim() !== "")
+    .slice(-20);
 }
 
 /**

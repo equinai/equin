@@ -21,6 +21,7 @@ import type { LoginServiceManager } from "./login-service";
 import { machineMacosAppHost, macosAppToolDeps } from "./macos-app";
 import { reconcileLoginService, type ReconcileOutcome } from "./reconcile";
 import { declaredLoginServices } from "./registry";
+import { reportLoginServiceStopped } from "./stopped-report";
 
 // One reconcile per service at a time: a build settling while the boot
 // reconcile of the same service runs must not reload it twice.
@@ -114,7 +115,7 @@ async function reconcileIfBuilt<S extends DepSource>(
     }
     const log = (line: string) =>
       followLog.publish(`${decl.id} (${decl.owner}): ${line}`);
-    const { outcome } = await reconcileLoginService(
+    const { service, outcome } = await reconcileLoginService(
       manager,
       decl,
       now,
@@ -127,6 +128,18 @@ async function reconcileIfBuilt<S extends DepSource>(
     );
     const line = describeFollow(outcome);
     if (line !== null) log(line);
+    // Nobody is at a terminal here: a build that stops right after its
+    // reload (already turned off by the reconcile) is a report.
+    if (outcome.kind === "stopped")
+      await reportLoginServiceStopped({
+        serviceId: decl.id,
+        owner: decl.owner,
+        depId: decl.dep.id,
+        identity: now.identity,
+        manager: service.manager,
+        facts: outcome.facts,
+        output: outcome.output,
+      });
     return true;
   });
 }
@@ -155,5 +168,7 @@ function describeFollow(outcome: ReconcileOutcome): string | null {
       return `stopped; its definition now names main's build (${outcome.path})`;
     case "started":
       return `reloaded onto main's build (PID ${outcome.pid ?? "none between runs"})`;
+    case "stopped":
+      return `stopped right after its reload onto main's build; turned off and its definition removed (${outcome.facts.join("; ")})`;
   }
 }

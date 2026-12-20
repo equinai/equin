@@ -49636,6 +49636,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/build`
               - `framework/cli/start`
         - **`login-services`** — Per-user login services, generalized from the gateway's: a LoginService over a LoginServiceSpec (label, argv, cwd, env, stdio log, session background | graphical), rendered as a launchd LaunchAgent on macOS (graphical → LimitLoadToSessionType=Aqua) or a systemd user unit on Linux (graphical → graphical-session.target, no lingering); defineLoginService and the collected login-services/ registry, so ./equin start / stop bring every declared service up and down without naming one. On main's boot and on every advance of main (a git-watcher ref reaction — main's build may keep its backend), every declared service a start registered follows main: reloaded when main's build of its dependency changed its job (rewritten only, when stopped), the dependency requested through deps first when it is not built yet. On macOS every service (the gateway too) runs from ONE app bundle, equin.app (bundle id dev.equin, signed with the machine's identity, at a stable path under state/macos-app): installServiceExecutable copies a component's build in and swaps the re-signed bundle in whole, so every permission prompt, System Settings row and tccutil reset names one app, equin.
+          - Server:
+            - Contributes: `report-kind` "login-service-stopped"
           - Core:
             - Uses:
               - `framework/tooling/collected-dir.defineCollectedDir`
@@ -49680,10 +49682,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `LoginServiceRun`
               - `LoginServiceState`
               - `MacosAppHost`
+              - `ReconcileHost`
               - `ReconcileOutcome`
               - `ReconcilePolicy`
               - `ServiceForUser`
-              - `StaysUp`
             - Exports (values):
               - `APP_BUNDLE_ID`
               - `appExecutablePath`
@@ -49706,8 +49708,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `reconcileLoginService`
               - `reloadService`
               - `SERVICE_SETTLE_MS`
-              - `staysUp`
-              - `stoppedFacts`
               - `terminateProcess`
             - Register: `defineRefReaction('login-services.follow-main (refs/heads/main)')`
           - Cli:
@@ -73895,12 +73895,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `versionSkewExplains`
       - `withoutFitNote`
   - Cross-plugin:
-    - Imported by: 115 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+    - Imported by: 116 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
       - `reports` ×41
       - `debug` ×25
       - `conversations` ×9
       - `apps` ×8
-      - `infra` ×7
+      - `infra` ×8
       - `database` ×5
       - `build` ×4
       - `framework` ×3
@@ -74177,11 +74177,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Machine:
         - Uses: `infra/endpoints.implementMachine`
       - Cross-plugin:
-        - Imported by: 44 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
+        - Imported by: 45 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
           - `debug` ×16
           - `conversations` ×6
           - `apps` ×5
-          - `infra` ×4
+          - `infra` ×5
           - `reports` ×4
           - `database` ×3
           - `backup`

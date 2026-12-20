@@ -7,7 +7,7 @@ import {
 } from "@plugins/installer/cli";
 import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import { writeFileSync } from "node:fs";
-import { existsSync, readFile } from "@plugins/packages/plugins/timed-fs/core";
+import { existsSync } from "@plugins/packages/plugins/timed-fs/core";
 import { defineFileSink } from "@plugins/infra/plugins/file-sink/core";
 import type { CliAction } from "@plugins/framework/plugins/cli/core";
 import { assertPrerequisites } from "@plugins/framework/plugins/cli/plugins/doctor/cli";
@@ -76,11 +76,9 @@ import {
   hostDesktop,
   loginServiceManager,
   machineMacosAppHost,
+  loginServiceId,
   reconcileLoginService,
   reloadService,
-  staysUp,
-  stoppedFacts,
-  type StaysUp,
   terminateProcess,
   type LoginService,
   type LoginServiceDeclaration,
@@ -763,73 +761,61 @@ async function startDeclaredLoginServices(
     decl: LoginServiceDeclaration;
     service: LoginService;
     outcome: ReconcileOutcome;
-    stdioLog: string | null;
-    /** When it was seen running (`performance.now()`), the settle window's start. */
-    at: number;
   }[] = [];
-  for (const decl of declared) {
-    const ready = ensuredDeps?.get(decl);
-    if (ready === undefined)
-      throw new Error(
-        `${decl.id}: its dependency was not ensured before the gateway started`,
-      );
-    try {
-      const { service, outcome, stdioLog } = await reconcileLoginService(
-        manager,
-        decl,
-        ready,
-        opts.force ? "force" : "start",
-        { host: steps.app, log: steps.log },
-      );
-      reconciled.push({
-        decl,
-        service,
-        outcome,
-        stdioLog,
-        at: performance.now(),
-      });
-    } catch (err) {
-      // A declared service is optional: equin runs without it (the gateway,
-      // and so the app, is already up). A machine policy refusing the bundle
-      // write is a state to report, never the end of the install.
-      if (!(err instanceof BundleWriteRefusedError)) throw err;
-      skipped.push({ decl, err });
-    }
-  }
   // A service is on once it STAYED up, not once its manager launched it: a
   // program that dies at start-up (the menu-bar icon under WSLg, 2026-12-15)
   // is relaunched by its manager every 10 s and looked "added" to every
-  // install. One settle window for them all (`staysUp`), then each is said.
-  // Said, since nothing else prints for those seconds: the ones running now.
-  const watched = reconciled.filter(
-    (r) =>
-      r.service.id.schedule === undefined &&
-      (r.outcome.kind === "unchanged" ||
-        (r.outcome.kind === "started" && r.outcome.pid !== null)),
+  // install. The reconcile checks it (`stopped` when it did not, already
+  // turned off); run together, so its settle window is waited once. Said,
+  // since nothing else prints for those seconds.
+  const keptAlive = declared.filter(
+    (d) => loginServiceId(d).schedule === undefined,
   );
-  if (watched.length > 0)
+  if (keptAlive.length > 0)
     console.log(
-      `Checking that ${listNames(watched.map((r) => r.decl))} ${watched.length > 1 ? "stay" : "stays"} on...`,
+      `Starting ${listNames(keptAlive)} and checking that ${keptAlive.length > 1 ? "they stay" : "it stays"} on...`,
     );
-  const settled = await Promise.all(
-    reconciled.map(async (r) => ({
-      ...r,
-      stays: await settledOf(r.service, r.outcome, r.at),
-    })),
+  // Settled, not all: one service failing must not end `start` while another
+  // is still settling — that one could be turned off with nobody told.
+  const settled = await Promise.allSettled(
+    declared.map(async (decl) => {
+      const ready = ensuredDeps?.get(decl);
+      if (ready === undefined)
+        throw new Error(
+          `${decl.id}: its dependency was not ensured before the gateway started`,
+        );
+      try {
+        const { service, outcome } = await reconcileLoginService(
+          manager,
+          decl,
+          ready,
+          opts.force ? "force" : "start",
+          { host: steps.app, log: steps.log },
+        );
+        reconciled.push({ decl, service, outcome });
+      } catch (err) {
+        // A declared service is optional: equin runs without it (the gateway,
+        // and so the app, is already up). A machine policy refusing the bundle
+        // write is a state to report, never the end of the install.
+        if (!(err instanceof BundleWriteRefusedError)) throw err;
+        skipped.push({ decl, err });
+      }
+    }),
+  );
+  const failed = settled.find((r) => r.status === "rejected");
+
+  // Said in declaration order, whichever finished first.
+  reconciled.sort(
+    (x, y) => declared.indexOf(x.decl) - declared.indexOf(y.decl),
   );
   const stopped: StoppedPart[] = [];
-  for (const r of settled) {
-    if (r.stays.kind === "stopped") {
-      stopped.push({
-        decl: r.decl,
-        service: r.service,
-        facts: stoppedFacts(r.service, r.stays),
-        stdioLog: r.stdioLog,
-      });
+  for (const r of reconciled) {
+    if (r.outcome.kind === "stopped") {
+      stopped.push({ decl: r.decl, outcome: r.outcome });
       continue;
     }
     console.log(
-      r.stays.kind === "at-login"
+      atLogin(r.service, r.outcome)
         ? `Added ${r.decl.forUser.name}; it starts with your next desktop session on this computer. ${r.decl.forUser.gives}`
         : describeStart(r.decl.forUser, r.outcome, r.service),
     );
@@ -865,77 +851,55 @@ async function startDeclaredLoginServices(
   }
   // Last: the caller then exits 1 — in an install, a pause with Try again
   // and Skip.
-  if (stopped.length > 0) await reportStopped(stopped);
+  if (stopped.length > 0) reportStopped(stopped);
+  // Thrown last, once every other service is said.
+  if (failed !== undefined) throw failed.reason;
   return stopped.length > 0;
 }
 
 /**
- * Whether a reconciled service stayed up. A periodic one has no process to
- * watch (each run exits by itself): held is on. A `graphical` one loaded with
- * no process starts with the desktop session (`LoginService.load`: none is up
- * now — an install over SSH). A kept-alive one must still be the process it
- * was seen as, a settle window later.
+ * A `graphical` service loaded with no process: none is up until the desktop
+ * session starts it (`LoginService.load`: an install over SSH).
  */
-async function settledOf(
-  service: LoginService,
-  outcome: ReconcileOutcome,
-  at: number,
-): Promise<StaysUp | { kind: "at-login" }> {
-  if (service.id.schedule !== undefined) return { kind: "up", pid: null };
-  switch (outcome.kind) {
-    case "started":
-      if (outcome.pid === null && service.id.session === "graphical")
-        return { kind: "at-login" };
-      return staysUp(service, outcome.pid, at);
-    case "unchanged":
-      return staysUp(service, outcome.pid, at);
-    case "unregistered":
-    case "rewritten":
-      throw new Error(
-        `reconcileLoginService answered ${outcome.kind} to ./equin start`,
-      );
-  }
+function atLogin(service: LoginService, outcome: ReconcileOutcome): boolean {
+  return (
+    outcome.kind === "started" &&
+    outcome.pid === null &&
+    service.id.schedule === undefined &&
+    service.id.session === "graphical"
+  );
 }
 
 type StoppedPart = {
   decl: LoginServiceDeclaration;
-  service: LoginService;
-  facts: string[];
-  stdioLog: string | null;
+  outcome: Extract<ReconcileOutcome, { kind: "stopped" }>;
 };
 
 /**
- * Services that stopped by themselves right after starting: each is turned
- * off and its definition removed — left running, launchd would relaunch it
- * every 10 s for ever (systemd five times), and it would start, and die, at
- * every login with nobody told — then said as an installer notice with what
+ * Services that stopped by themselves right after starting, already turned
+ * off and their definitions removed by the reconcile — left running, launchd
+ * would relaunch one every 10 s for ever (systemd five times), and it would
+ * start, and die, at every login with nobody told — said as an installer notice with what
  * it printed as evidence (`start` then exits 1). In an install the same words are the start
  * step's own diagnosis: its pause offers Try again (`start` adds it again)
  * and Skip (`start` again without it — the install's own `skipped` notice
  * then names it on the done screen). The gateway is already up: equin runs.
  */
-async function reportStopped(stopped: readonly StoppedPart[]): Promise<void> {
-  for (const s of stopped) {
-    // One systemd gave up on is no longer loaded (launchd's bootout of a job
-    // it does not hold fails).
-    if ((await s.service.state()).kind === "loaded") await s.service.unload();
-    await s.service.remove();
-  }
+function reportStopped(stopped: readonly StoppedPart[]): void {
   const decls = stopped.map((s) => s.decl);
   const names = listNames(decls);
   const many = decls.length > 1;
   const them = many ? "them" : "it";
   const evidence: string[] = [];
   for (const s of stopped) {
-    evidence.push(`${s.decl.id} (${s.decl.dep.id}):`, ...s.facts);
-    if (s.stdioLog === null) continue;
-    evidence.push(`${s.stdioLog.split(HOME_DIR).join("~")}, last lines:`);
-    const log = await readFile(s.stdioLog, "utf8").catch((err: unknown) => {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT")
-        return "(no output)";
-      throw err;
-    });
-    evidence.push(...errorTail(log));
+    evidence.push(
+      `${s.decl.id} (${s.decl.dep.id}):`,
+      ...s.outcome.facts,
+      "last lines it printed:",
+      ...(s.outcome.output.length > 0
+        ? s.outcome.output.map((l) => l.split(HOME_DIR).join("~"))
+        : ["(no output)"]),
+    );
   }
   const notice = defineNotice({
     title: `${names.charAt(0).toUpperCase()}${names.slice(1)} stopped right after ${many ? "they" : "it"} started`,
@@ -982,9 +946,11 @@ function startFacts(outcome: ReconcileOutcome): string[] {
         `${outcome.reloaded ? "reloaded" : "loaded"}, PID ${outcome.pid ?? "none"}`,
         outcome.path,
       ];
-    // Only `follow` stops short of loading (describeStart throws on these).
+    // Only `follow` stops short of loading (describeStart throws on these);
+    // a stopped one is said by reportStopped.
     case "unregistered":
     case "rewritten":
+    case "stopped":
       return [];
   }
 }
@@ -1002,9 +968,11 @@ function describeStart(
       return service.id.schedule === undefined
         ? `${outcome.reloaded ? "Updated" : "Added"} ${forUser.name}; it comes back by itself at every ${service.startsAt}. ${forUser.gives}`
         : `${outcome.reloaded ? "Updated" : "Turned on"} ${forUser.name}; it runs every ${service.id.schedule.everySeconds} seconds. ${forUser.gives}`;
-    // Only `follow` stops short of loading.
+    // Only `follow` stops short of loading; a stopped one is said by
+    // reportStopped.
     case "unregistered":
     case "rewritten":
+    case "stopped":
       throw new Error(
         `reconcileLoginService answered ${outcome.kind} to ./equin start`,
       );
