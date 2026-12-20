@@ -30,7 +30,11 @@ import {
 import { listHostDir } from "../../server/internal/list";
 import { dirPeek, holdListingOver, listingMeta, listingPage } from "./listing";
 import { computerVolumeServed } from "./reads";
-import { computerFileStatServed, computerFileTextServed } from "./file-system";
+import {
+  computerFileStatServed,
+  computerFileTextServed,
+  computerPathKindServed,
+} from "./file-system";
 import { completions } from "./complete";
 import { armBehind, watchHostPathOver } from "./version";
 import {
@@ -123,6 +127,18 @@ describe("files.computer.peek / stat / text / volume", () => {
     expect(stat.entry.kind).toBe("file");
     expect(
       computerFileStatServed.load({ path: join(root, "nope") }),
+    ).rejects.toMatchObject({ code: "missing" });
+  });
+
+  test("kind says what a path is, and refuses a missing one", async () => {
+    expect(
+      await computerPathKindServed.load({ path: join(root, "sub") }),
+    ).toEqual({ path: join(root, "sub"), kind: "dir" });
+    expect(
+      (await computerPathKindServed.load({ path: join(root, "b.txt") })).kind,
+    ).toBe("file");
+    expect(
+      computerPathKindServed.load({ path: join(root, "nope") }),
     ).rejects.toMatchObject({ code: "missing" });
   });
 
@@ -451,6 +467,7 @@ describe("watchHostPath", () => {
     const release = await watchHostPathOver(
       dirs.acquire,
       asUserPath(link),
+      "stat",
       () => heard++,
     );
     expect(dirs.watched()).toEqual([root, target].sort());
@@ -465,6 +482,7 @@ describe("watchHostPath", () => {
     const stop = await watchHostPathOver(
       dirs.acquire,
       asUserPath(folder),
+      "stat",
       () => folderHeard++,
     );
     writeFileSync(join(folder, "child.txt"), "c");
@@ -485,6 +503,32 @@ describe("watchHostPath", () => {
     stop();
   });
 
+  test("a folder read for its entry never watches its entries", async () => {
+    const folder = join(root, "entry-folder");
+    mkdirSync(folder);
+    const dirs = fakeDirs();
+    let heard = 0;
+    const release = await watchHostPathOver(
+      dirs.acquire,
+      asUserPath(folder),
+      "entry",
+      () => heard++,
+    );
+    // Only the folder holding it: a busy folder's churn reaches no watch.
+    expect(dirs.watched()).toEqual([root]);
+    writeFileSync(join(folder, "child.txt"), "c");
+    dirs.emit(join(folder, "child.txt"));
+    await settle();
+    expect(heard).toBe(0);
+    // The folder itself going is heard.
+    rmSync(folder, { recursive: true });
+    dirs.emit(folder);
+    await settle();
+    expect(heard).toBeGreaterThanOrEqual(1);
+    release();
+    expect(dirs.live.size).toBe(0);
+  });
+
   test("a path below a file (a linked worktree's .git) waits beside that file, and moves in once a folder replaces it", async () => {
     const checkout = join(root, "linked");
     mkdirSync(checkout);
@@ -495,6 +539,7 @@ describe("watchHostPath", () => {
     const release = await watchHostPathOver(
       dirs.acquire,
       asUserPath(head),
+      "stat",
       () => heard++,
     );
     // Never a children watch of the `.git` file: the checkout, which holds it.
@@ -519,6 +564,7 @@ describe("watchHostPath", () => {
     const release = await watchHostPathOver(
       dirs.acquire,
       asUserPath(file),
+      "stat",
       () => heard++,
     );
     expect(dirs.watched()).toEqual([root]);
@@ -560,7 +606,12 @@ describe("armBehind", () => {
     writeFileSync(file, "a");
     const held = heldArm();
     let heard = 0;
-    const release = await armBehind(held.arm, asUserPath(file), () => heard++);
+    const release = await armBehind(
+      held.arm,
+      asUserPath(file),
+      "stat",
+      () => heard++,
+    );
     held.open();
     await settle();
     expect(heard).toBe(0);
@@ -573,7 +624,12 @@ describe("armBehind", () => {
     writeFileSync(file, "a");
     const held = heldArm();
     let heard = 0;
-    const release = await armBehind(held.arm, asUserPath(file), () => heard++);
+    const release = await armBehind(
+      held.arm,
+      asUserPath(file),
+      "stat",
+      () => heard++,
+    );
     writeFileSync(file, "a longer body");
     await settle();
     expect(heard).toBe(0);
@@ -587,7 +643,12 @@ describe("armBehind", () => {
     const file = join(root, "arm-created.txt");
     const held = heldArm();
     let heard = 0;
-    const release = await armBehind(held.arm, asUserPath(file), () => heard++);
+    const release = await armBehind(
+      held.arm,
+      asUserPath(file),
+      "stat",
+      () => heard++,
+    );
     writeFileSync(file, "new");
     held.open();
     await settle();
@@ -600,7 +661,12 @@ describe("armBehind", () => {
     writeFileSync(file, "a");
     const held = heldArm();
     let heard = 0;
-    const release = await armBehind(held.arm, asUserPath(file), () => heard++);
+    const release = await armBehind(
+      held.arm,
+      asUserPath(file),
+      "stat",
+      () => heard++,
+    );
     release();
     writeFileSync(file, "changed after release");
     held.open();

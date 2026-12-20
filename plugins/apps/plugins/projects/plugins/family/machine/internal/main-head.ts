@@ -83,7 +83,7 @@ export async function watchMainHead(
     [
       join(commonDir, "refs", "heads", MAIN),
       join(commonDir, "packed-refs"),
-    ].map((path) => watchHostPath(asUserPath(path), onChange)),
+    ].map((path) => watchHostPath(asUserPath(path), "entry", onChange)),
   );
   return () => {
     for (const release of releases) release();

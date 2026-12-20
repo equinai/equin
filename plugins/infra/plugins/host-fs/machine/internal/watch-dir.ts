@@ -143,7 +143,9 @@ export async function watchHostDirOver(
 ): Promise<DirWatchRelease> {
   const located = await locateHostDir(path);
   if (located.kind === "archive") {
-    return watchHostPathOver(acquire, located.file, () => onChange(ALL));
+    return watchHostPathOver(acquire, located.file, "entry", () =>
+      onChange(ALL),
+    );
   }
   return rearmable(async (rearm) => {
     // The hub takes the folder as the filesystem reports it (no symlinked

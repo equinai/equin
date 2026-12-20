@@ -112,6 +112,17 @@ export const FileStatSchema = z.object({
 });
 export type FileStat = z.infer<typeof FileStatSchema>;
 
+/**
+ * What is at a path, and nothing that moves while it stays so: no size, no
+ * modified time (a folder's follows its entries).
+ */
+export const PathKindSchema = z.object({
+  /** The path as the system resolves it (as {@link FileStatSchema}'s). */
+  path: z.string(),
+  kind: FileEntrySchema.shape.kind,
+});
+export type PathKind = z.infer<typeof PathKindSchema>;
+
 /** The largest file `text` decodes (2 MiB). */
 export const FILE_TEXT_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -160,6 +171,20 @@ const BYTES_REFUSALS = [
 /** A path on the computer's disk described, pushed while read from a watch of it. */
 export const computerFileStat = liveValue("files.computer.stat", {
   schema: FileStatSchema,
+  params: ["path"],
+  refusals: STAT_REFUSALS,
+  needsMachine: COMPUTER,
+});
+
+/**
+ * What is at a path on the computer's disk — whether it is there and its
+ * kind — pushed only when that changes: a busy folder's entries are not
+ * watched (`files.computer.stat` watches them, its modified time moving with
+ * every one). For a reader that branches on what a path is, never on its size
+ * or age (a folder chip).
+ */
+export const computerPathKind = liveValue("files.computer.kind", {
+  schema: PathKindSchema,
   params: ["path"],
   refusals: STAT_REFUSALS,
   needsMachine: COMPUTER,

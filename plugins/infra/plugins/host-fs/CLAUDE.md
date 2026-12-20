@@ -64,15 +64,19 @@ does (a `/private/tmp` entry rides FSEvents, the folder past kqueue's budget:
 |---|---|---|
 | file-systems' `computerFileListing` (`files.computer.list`) | `{ path }` → pages of `FileEntry`, by name in CODE-POINT order; meta `.meta` → `{ path, parent, total, within? }` | key-range-paged (`limit` 500, `maxLimit` 10 000 without a viewport); `watchHostDir`, throttle 1 s; every page cut from one held listing per folder, which a change patches (one `readdir`, then a `lstat` of only the entries the watch named — O(changed), not O(folder)); entries described ≤ 16 at once process-wide |
 | file-systems' `computerDirPeek` (`files.computer.peek`) | `{ path }` → `ok {children}` · `too-many {total}` · `archive` | ≤ `FILE_PEEK_MAX_NAMES` names; `watchHostDir`, throttle 1 s; many folders: `useLive(v, [...])` |
-| file-systems' `computerFileStat` (`files.computer.stat`) | `{ path }` → `{ path, parent, entry, within?, read? }` | one entry; `watchHostPath` |
+| file-systems' `computerFileStat` (`files.computer.stat`) | `{ path }` → `{ path, parent, entry, within?, read? }` | one entry; `watchHostPath(…, "stat")` — a folder's entries too (its modified time moves with them) |
+| file-systems' `computerPathKind` (`files.computer.kind`) | `{ path }` → `{ path, kind }` — what is there, no size or time | one entry; `watchHostPath(…, "entry")` — never a folder's entries, so a busy folder (`/tmp`) pushes nothing while it stays a folder (a folder chip's read) |
 | file-systems' `computerFileCompletions` (`files.computer.complete`) | `{ prefix }` → `{ dir, matches: {name, path}[], truncated }` — folder-only children of `dirname(prefix)` matching `basename(prefix)`, case-insensitive, natural order; dotfolders only for a `.` fragment; on disk only. Refuses `invalid-path` (empty / relative), `missing`, `denied`, `not-a-dir` | ≤ `FILE_COMPLETE_LIMIT` (50) matches; `watchHostDir` of the folder searched, throttle 1 s; one tuple per text typed (the path bar) |
 | file-systems' `computerVolume` (`files.computer.volume`) | `{ path? }` → `{ path, name, total, free }` | snapshot (`refresh()`): free space has no change signal |
 
-`watchHostPath(path, onChange)` (machine barrel) watches one path: its entry
+`watchHostPath(path, reads, onChange)` (machine barrel) watches one path: its entry
 in its folder (while the folder is not there, the nearest ancestor that is a
 folder — an ancestor that is a file, like a linked worktree's `.git`, holds
-nothing and is climbed past — moving down as the path is created), a symlink's target too, and a folder's
-own entries (a folder's stat follows them). `watchHostDir(path, onChange)` is
+nothing and is climbed past — moving down as the path is created), a symlink's target too, and — only when
+`reads` is `stat` — a folder's own entries (a folder's stat follows them).
+A reader that answers what is there, a file's bytes or a resolution says
+`entry`: a watch of a busy folder's entries is a notify per change of it
+(~1,000–1,350 an hour for one `/tmp` chip, report-1797256800-uj52eb). `watchHostDir(path, onChange)` is
 the folder twin: a children-scope watch of the folder, or — while it is not
 there — of its entry, re-armed when it appears or goes; a folder inside an
 archive watches the archive file. Its `onChange` is told which entries
@@ -227,6 +231,7 @@ this plugin implements: [`research/2026-10-02-apps-file-explorer-from-prototype.
   - Contributes:
     - `resource.declare` "files.computer.bytes"
     - `resource.declare` "files.computer.complete"
+    - `resource.declare` "files.computer.kind"
     - `resource.declare` "files.computer.list"
     - `resource.declare` "files.computer.list:meta"
     - `resource.declare` "files.computer.peek"
@@ -257,6 +262,7 @@ this plugin implements: [`research/2026-10-02-apps-file-explorer-from-prototype.
   - Resources:
     - `files.computer.bytes` (invalidate, notified)
     - `files.computer.complete` (push, notified, capped: FILE_COMPLETE_LIMIT)
+    - `files.computer.kind` (push, notified)
     - `files.computer.list` (keyed, window, notified)
     - `files.computer.list:meta` (push, notified)
     - `files.computer.peek` (push, notified)

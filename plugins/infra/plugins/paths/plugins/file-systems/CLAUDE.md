@@ -230,6 +230,7 @@ file viewer all name a file system and read through here.
     - `FolderImageSize`
     - `ImageSize`
     - `MountedVolumes`
+    - `PathKind`
     - `ReadFileLocationsResult`
     - `ResizedEdge`
   - Exports (values):
@@ -271,6 +272,7 @@ file viewer all name a file system and read through here.
     - `computerFileWrite`
     - `computerImageResized`
     - `computerImageSizes`
+    - `computerPathKind`
     - `computerResizedAsset`
     - `computerVolume`
     - `computerVolumes`
@@ -331,6 +333,7 @@ file viewer all name a file system and read through here.
     - `MountedVolumesSchema`
     - `opensNatively`
     - `parseEdge`
+    - `PathKindSchema`
     - `readFileLocations`
     - `RESIZABLE_EXTENSIONS`
     - `RESIZED_EDGES`

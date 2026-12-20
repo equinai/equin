@@ -76,7 +76,11 @@ async function watchResolution(
     const cleaned = cleanQuery(path);
     if (cleaned) {
       stops.push(
-        await watchHostPath(asUserPath(targetOf(root.path, cleaned)), onChange),
+        await watchHostPath(
+          asUserPath(targetOf(root.path, cleaned)),
+          "entry",
+          onChange,
+        ),
       );
     }
   } catch (err) {

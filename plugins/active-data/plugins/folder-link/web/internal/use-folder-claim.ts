@@ -6,7 +6,7 @@ import {
 } from "@plugins/active-data/web";
 import {
   computerDirPeek,
-  computerFileStat,
+  computerPathKind,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { useFileLinksWorkspace } from "@plugins/primitives/plugins/file-links/web";
@@ -28,7 +28,10 @@ import { folderCandidate, holdsName } from "./candidate";
  *    slash command), `origin/main` (a git ref), `@equin/pg-client` (a package)
  *    are not on this disk, and asking a stat of each answered a `missing`
  *    refusal per chip per mount (~150 a day, task-1796593519-e7mn6c).
- * 2. Only a path whose first segment is there is stat'ed.
+ * 2. Only a path whose first segment is there is asked what it is
+ *    (`files.computer.kind`) — never its stat, whose modified time a busy
+ *    folder's entries move: a `/tmp` chip pushed ~1,000–1,350 stats an hour
+ *    (report-1797256800-uj52eb).
  *
  * Every refusal and an unavailable machine are SETTLED declines, never
  * pending: pending stops the chain (see `CodeClaim`).
@@ -48,8 +51,8 @@ export function useFolderClaim(text: string): CodeClaim<string> {
         : peek.status === "ready" &&
           (peek.data.kind !== "ok" ||
             holdsName(peek.data.children, candidate.head));
-  const stat = useLive(
-    computerFileStat,
+  const what = useLive(
+    computerPathKind,
     firstStepThere && candidate !== null ? { path: candidate.path } : null,
   );
   if (candidate === null) return declined("a relative path with no checkout");
@@ -67,16 +70,16 @@ export function useFolderClaim(text: string): CodeClaim<string> {
         }
     }
   }
-  switch (stat.status) {
+  switch (what.status) {
     case "loading":
       return claimPending();
     case "unavailable":
-      return declined(stat.message);
+      return declined(what.message);
     case "error":
-      return declined(`path lookup unavailable: ${stat.error.message}`);
+      return declined(`path lookup unavailable: ${what.error.message}`);
     case "ready":
-      return stat.data.entry.kind === "dir"
-        ? claimed(stat.data.path)
-        : declined(`not a folder: ${stat.data.entry.kind}`);
+      return what.data.kind === "dir"
+        ? claimed(what.data.path)
+        : declined(`not a folder: ${what.data.kind}`);
   }
 }

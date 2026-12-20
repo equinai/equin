@@ -64,7 +64,7 @@ export async function watchWorkspaceFile(
   } else {
     const abs = resolveInsideRoot(root.path, file.path);
     if (abs === null) return noWatch;
-    stop = await watchHostPath(asUserPath(abs), onChange);
+    stop = await watchHostPath(asUserPath(abs), "entry", onChange);
   }
   onChange();
   return stop;

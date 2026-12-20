@@ -26,9 +26,10 @@ steps. First it peeks the folder the path starts from (`/`, `~`, or the host's
 — one shared read of its child names (file-systems' `files.computer.peek`) —
 and declines a path whose first segment that folder does not hold: a website
 route (`/about/tips`), a slash command (`/compact`), a git ref (`origin/main`)
-or a package (`@equin/pg-client`) is never stat'ed. Only then does it stat the
-path (`files.computer.stat`) and claim an entry of kind `dir`, its value the
-resolved absolute path. Before the peek, those lookalikes were ~97% of the
+or a package (`@equin/pg-client`) is never stat'ed. Only then does it ask what the
+path is (`files.computer.kind`) and claim a `dir`, its value the resolved
+absolute path — never its stat, whose modified time a busy folder's entries
+move (a `/tmp` chip pushed ~1,000–1,350 stats an hour, report-1797256800-uj52eb). Before the peek, those lookalikes were ~97% of the
 stat's `missing` refusals (~150 a day, task-1796593519-e7mn6c). Every refusal is a
 settled decline, never pending (a pending claim stops the chain).
 

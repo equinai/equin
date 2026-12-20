@@ -1220,6 +1220,7 @@ export const hostReads: readonly {
   { key: "files.computer.bytes", needsMachine: true },
   { key: "files.computer.complete", needsMachine: true },
   { key: "files.computer.image-sizes", needsMachine: true },
+  { key: "files.computer.kind", needsMachine: true },
   { key: "files.computer.list", needsMachine: true },
   { key: "files.computer.peek", needsMachine: true },
   { key: "files.computer.stat", needsMachine: true },

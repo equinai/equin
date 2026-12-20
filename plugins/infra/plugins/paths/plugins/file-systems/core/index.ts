@@ -35,7 +35,9 @@ export {
   computerFileRaw,
   computerFileStat,
   computerFileText,
+  computerPathKind,
   fileUrl,
+  PathKindSchema,
 } from "./internal/reads";
 export type {
   FileEntry,
@@ -43,6 +45,7 @@ export type {
   FileStat,
   FileText,
   FileWithin,
+  PathKind,
 } from "./internal/reads";
 export {
   BROWSABLE_FILE_SYSTEMS,

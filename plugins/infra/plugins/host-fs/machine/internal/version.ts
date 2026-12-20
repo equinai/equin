@@ -45,6 +45,21 @@ export async function hostPathVersion(path: UserPath): Promise<FileVersion> {
 }
 
 /**
+ * What a watch of a path hears, named by what its reader reads — so a reader
+ * that answers only what is there (a folder chip, a file's bytes) never holds
+ * a watch of a folder's entries, which a busy folder moves many times a
+ * second (report-1797256800-uj52eb: ~1,000–1,350 pushes an hour for
+ * one `/tmp` folder chip):
+ *
+ * - `entry` — what is at the path and what it points to: created, replaced,
+ *   removed, a symlink re-pointed, a file's own bytes written. A folder's
+ *   entries are not heard: its modified time and size are not read.
+ * - `stat` — the path's whole stat, a folder's modified time included: the
+ *   entry, plus a folder's own entries created, removed or renamed over.
+ */
+export type HostPathReads = "entry" | "stat";
+
+/**
  * Call `onChange` whenever what the absolute host path `path` reads as may
  * have changed, until the returned release runs:
  *
@@ -56,9 +71,10 @@ export async function hostPathVersion(path: UserPath): Promise<FileVersion> {
  * - **where it points**, for a symlink: its target's entry too, since what it
  *   reads (bytes, size, modified time) is the target's. A change to the link
  *   itself re-resolves it;
- * - **its entries**, for a folder: what a folder's own stat reports (its
- *   modified time) moves when an entry is created, removed or renamed over
- *   in it — and only then: a write inside an entry is not heard.
+ * - **its entries**, for a folder read as a `stat` only ({@link HostPathReads}):
+ *   what a folder's own stat reports (its modified time) moves when an entry
+ *   is created, removed or renamed over in it — and only then: a write inside
+ *   an entry is not heard.
  *
  * It resolves once the path is stamped (one `stat`), never waiting for the
  * native watch: that arms behind it ({@link armBehind}), so a read serving
@@ -70,11 +86,13 @@ export async function hostPathVersion(path: UserPath): Promise<FileVersion> {
  */
 export function watchHostPath(
   path: UserPath,
+  reads: HostPathReads,
   onChange: () => void,
 ): Promise<DirWatchRelease> {
   return armBehind(
-    () => watchHostPathOver(acquireDirWatch, path, onChange),
+    () => watchHostPathOver(acquireDirWatch, path, reads, onChange),
     path,
+    reads,
     onChange,
   );
 }
@@ -83,11 +101,16 @@ export function watchHostPath(
  * What a read of `path` answers can have moved since another stamp when this
  * one differs: the entry (or its archive) — through a symlink, its target —
  * by inode, size, modified and changed time, or its absence. A folder's
- * modified time follows its entries.
+ * modified time follows its entries, so a folder read for its `entry` only is
+ * stamped by what it is, not by them.
  */
-async function pathStamp(path: UserPath): Promise<string> {
+async function pathStamp(
+  path: UserPath,
+  reads: HostPathReads,
+): Promise<string> {
   try {
     const st = await stat(await anchorOf(path));
+    if (reads === "entry" && st.isDirectory()) return `${st.ino}:${st.mode}`;
     return `${st.ino}:${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.mode}`;
   } catch (err) {
     return classifyFsError(err);
@@ -106,9 +129,10 @@ async function pathStamp(path: UserPath): Promise<string> {
 export async function armBehind(
   arm: () => Promise<DirWatchRelease>,
   path: UserPath,
+  reads: HostPathReads,
   onChange: () => void,
 ): Promise<DirWatchRelease> {
-  const before = await pathStamp(path);
+  const before = await pathStamp(path, reads);
   let released = false;
   let release: DirWatchRelease | null = null;
   const armed = async (watch: DirWatchRelease): Promise<void> => {
@@ -117,7 +141,7 @@ export async function armBehind(
       return;
     }
     release = watch;
-    if ((await pathStamp(path)) !== before && !released) onChange();
+    if ((await pathStamp(path, reads)) !== before && !released) onChange();
   };
   void arm()
     .then(armed)
@@ -138,6 +162,7 @@ export async function armBehind(
 export function watchHostPathOver(
   acquire: AcquireDirWatch,
   path: UserPath,
+  reads: HostPathReads,
   onChange: () => void,
 ): Promise<DirWatchRelease> {
   return rearmable(async (rearm) => {
@@ -162,7 +187,7 @@ export function watchHostPathOver(
         if (real !== entry) {
           releases.push(await watchEntryOver(acquire, real, () => onChange()));
         }
-        if (target.kind === "folder") {
+        if (target.kind === "folder" && reads === "stat") {
           releases.push(
             await watchEntriesOf(acquire, target.real, onChange, rearm),
           );

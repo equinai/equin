@@ -10,13 +10,16 @@ import {
   computerFileRaw,
   computerFileStat,
   computerFileText,
+  computerPathKind,
+  type PathKind,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
+import type { HostFsStatResult } from "../../shared/results";
 import { openHostFile } from "../../server/internal/open-file";
 import { handleRaw as rawBytes } from "../../server/internal/raw";
 import { statHostOrArchivePath } from "../../server/internal/stat";
 import { readHostPathText } from "../../server/internal/text";
 import { resolveOrRefuse, resolvedOrNull } from "./refuse";
-import { watchHostPath } from "./version";
+import { type HostPathReads, watchHostPath } from "./version";
 
 // The computer's disk as a file system (`{ fs: "computer" }`): file-systems'
 // `computer` reads, answered by host-fs's own readers — a disk file or a
@@ -24,51 +27,70 @@ import { watchHostPath } from "./version";
 // path. The path spellings and refusals are host-fs's: absolute or `~`-rooted,
 // `.`/`..` collapsed; an unreadable archive member is `unsupported`.
 
-/** Watch one host path while a tuple of it is read — its entry, or its archive's. */
+/**
+ * Watch one host path while a tuple of it is read — its entry, or its
+ * archive's; a folder's own entries only for a read of its `stat`.
+ */
 async function watchPath(
   path: string,
+  reads: HostPathReads,
   notify: () => void,
 ): Promise<() => void> {
   const abs = resolvedOrNull(path);
   // The loader refuses the spelling; there is nothing to watch.
   if (abs === null) return () => {};
-  return watchHostPath(abs, notify);
+  return watchHostPath(abs, reads, notify);
+}
+
+/** `stat` of the host path `path`, its refusals in `value`'s words. */
+async function statOrRefuse(
+  value: typeof computerFileStat | typeof computerPathKind,
+  path: string,
+): Promise<Extract<HostFsStatResult, { kind: "ok" }>> {
+  const stat = await statHostOrArchivePath(resolveOrRefuse(value.refuse, path));
+  switch (stat.kind) {
+    case "ok":
+      return stat;
+    case "missing":
+      throw value.refuse("missing", `No such file or folder: ${stat.path}`);
+    case "denied":
+      throw value.refuse("denied", `Permission denied: ${stat.path}`);
+    case "unreadable-archive":
+      throw value.refuse(
+        "unsupported",
+        `${archiveReasonMessage(stat.reason)}: ${stat.archive}`,
+      );
+  }
 }
 
 export const computerFileStatServed = serveValue(computerFileStat, {
   source: "external",
   changes: "notified",
   loader: async ({ path }): Promise<FileStat> => {
-    const stat = await statHostOrArchivePath(
-      resolveOrRefuse(computerFileStat.refuse, path),
-    );
-    switch (stat.kind) {
-      case "ok":
-        return {
-          path: stat.path,
-          parent: stat.parent,
-          entry: stat.entry,
-          ...(stat.within !== undefined ? { within: stat.within } : {}),
-          ...(stat.read !== undefined ? { read: stat.read } : {}),
-        };
-      case "missing":
-        throw computerFileStat.refuse(
-          "missing",
-          `No such file or folder: ${stat.path}`,
-        );
-      case "denied":
-        throw computerFileStat.refuse(
-          "denied",
-          `Permission denied: ${stat.path}`,
-        );
-      case "unreadable-archive":
-        throw computerFileStat.refuse(
-          "unsupported",
-          `${archiveReasonMessage(stat.reason)}: ${stat.archive}`,
-        );
-    }
+    const stat = await statOrRefuse(computerFileStat, path);
+    return {
+      path: stat.path,
+      parent: stat.parent,
+      entry: stat.entry,
+      ...(stat.within !== undefined ? { within: stat.within } : {}),
+      ...(stat.read !== undefined ? { read: stat.read } : {}),
+    };
   },
-  whileSubscribed: ({ path }, notify) => watchPath(path, () => notify()),
+  // A folder's stat is its modified time too, which its entries move.
+  whileSubscribed: ({ path }, notify) =>
+    watchPath(path, "stat", () => notify()),
+});
+
+export const computerPathKindServed = serveValue(computerPathKind, {
+  source: "external",
+  changes: "notified",
+  loader: async ({ path }): Promise<PathKind> => {
+    const stat = await statOrRefuse(computerPathKind, path);
+    return { path: stat.path, kind: stat.entry.kind };
+  },
+  // What is there, never a folder's entries: a busy folder costs nothing.
+  whileSubscribed: ({ path }, notify) =>
+    watchPath(path, "entry", () => notify()),
 });
 
 export const computerFileTextServed = serveValue(computerFileText, {
@@ -107,7 +129,8 @@ export const computerFileTextServed = serveValue(computerFileText, {
         );
     }
   },
-  whileSubscribed: ({ path }, notify) => watchPath(path, () => notify()),
+  whileSubscribed: ({ path }, notify) =>
+    watchPath(path, "entry", () => notify()),
 });
 
 /** The bytes in an `ArrayBuffer` of their own (a read may hand back a pooled view). */
@@ -153,7 +176,8 @@ export const computerFileBytesServed = serveValue(computerFileBytes, {
         );
     }
   },
-  whileSubscribed: ({ path }, notify) => watchPath(path, () => notify()),
+  whileSubscribed: ({ path }, notify) =>
+    watchPath(path, "entry", () => notify()),
 });
 
 /** `GET /api/files/computer/raw?path=` — host-fs's one byte server (inert headers, `Range`). */

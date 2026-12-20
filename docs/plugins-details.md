@@ -48749,6 +48749,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `resource.declare` "files.computer.bytes"
           - `resource.declare` "files.computer.complete"
+          - `resource.declare` "files.computer.kind"
           - `resource.declare` "files.computer.list"
           - `resource.declare` "files.computer.list:meta"
           - `resource.declare` "files.computer.peek"
@@ -48779,6 +48780,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Resources:
           - `files.computer.bytes` (invalidate, notified)
           - `files.computer.complete` (push, notified, capped: FILE_COMPLETE_LIMIT)
+          - `files.computer.kind` (push, notified)
           - `files.computer.list` (keyed, window, notified)
           - `files.computer.list:meta` (push, notified)
           - `files.computer.peek` (push, notified)
@@ -50754,6 +50756,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FolderImageSize`
               - `ImageSize`
               - `MountedVolumes`
+              - `PathKind`
               - `ReadFileLocationsResult`
               - `ResizedEdge`
             - Exports (values):
@@ -50795,6 +50798,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `computerFileWrite`
               - `computerImageResized`
               - `computerImageSizes`
+              - `computerPathKind`
               - `computerResizedAsset`
               - `computerVolume`
               - `computerVolumes`
@@ -50855,6 +50859,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MountedVolumesSchema`
               - `opensNatively`
               - `parseEdge`
+              - `PathKindSchema`
               - `readFileLocations`
               - `RESIZABLE_EXTENSIONS`
               - `RESIZED_EDGES`
