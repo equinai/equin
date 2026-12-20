@@ -721,6 +721,13 @@ describe.each(BASHES)("install.sh under %s", (_label, BASH) => {
           /^\d\d:\d\d:\d\d \[1\/5\] prepare your mac: already installed$/,
         ),
       );
+      // The number is the GROUP's ("Step 1 of 5" in the window), so the
+      // group's second step is named under it: two steps never read alike.
+      expect(stamped).toContainEqual(
+        expect.stringMatching(
+          /\[1\/5\] prepare your mac › install the tool manager: (started|done)/,
+        ),
+      );
       expect(stamped).toContainEqual(
         expect.stringMatching(
           /\[5\/5\] build › build the interface: 25% \(296 of 1184 plugins built\)( · .+ left)?$/,

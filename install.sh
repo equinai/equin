@@ -3047,7 +3047,27 @@ r_on_notice() {
 
 r_is_leaf() { [ -n "${P_PARENT[$1]}" ] || [ "${P_ID[$1]}" != "build" ]; }
 r_group_n() { local j; GN=0; for ((j = 0; j < G_N; j++)); do if [ "${G_ID[j]}" = "$1" ]; then GN=$((j + 1)); return 0; fi; done; }
-r_name() { if [ -n "${P_PARENT[$1]}" ]; then NM="build › ${P_LC[$1]}"; else NM=${P_LC[$1]}; fi; r_group_n "${P_GROUP[$1]}"; NM="[$GN/$G_N] $NM"; }
+# r_name <step index>: "[group n/of] name". The number is the GROUP's (the
+# window's "Step n of N"), so a group's second step would repeat its first's
+# number: it is named under its group ("prepare your system › install the tool
+# manager") to tell the two apart.
+r_name() {
+  local j first=""
+  r_group_n "${P_GROUP[$1]}"
+  if [ -n "${P_PARENT[$1]}" ]; then
+    NM="build › ${P_LC[$1]}"
+  else
+    for ((j = 0; j < P_N; j++)); do
+      if [ -z "${P_PARENT[j]}" ] && [ "${P_GROUP[j]}" = "${P_GROUP[$1]}" ]; then first=$j; break; fi
+    done
+    if [ "$first" != "$1" ]; then
+      NM="$(printf '%s' "${G_LABEL[GN - 1]}" | tr '[:upper:]' '[:lower:]') › ${P_LC[$1]}"
+    else
+      NM=${P_LC[$1]}
+    fi
+  fi
+  NM="[$GN/$G_N] $NM"
+}
 
 r_on_step() {
   local i j

@@ -267,7 +267,9 @@ and the plan's arrays (`plan_data`):
   after Fix with Claude, Report, the log or the manual action
   (`pause-printed` in the run dir) the box and what was printed stay above
   the new block.
-- **plain** (CI, a pipe): append-only `HH:MM:SS [n/N] <step>: …` lines —
+- **plain** (CI, a pipe): append-only `HH:MM:SS [n/N] <step>: …` lines (n/N
+  is the GROUP's, as the window's "Step n of N": a group's later steps are
+  named under it, `[1/5] prepare your system › install the tool manager`) —
   started (usually …), every 25 %, waits, each `doing` the step names,
   done in …, `equin is ready · …`.
   A failed step prints its last lines (`  > `).
