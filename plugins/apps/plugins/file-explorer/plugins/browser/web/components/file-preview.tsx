@@ -269,20 +269,23 @@ export function FilePreviewTitle(): ReactNode {
 
 /**
  * The active renderer's own Expand (the MIDI preview's Open in Sonata) —
- * unless the host draws it as its pane's Expand —, then the renderer tabs —
- * shown only when there is a choice (a changed file in a git checkout also
- * offers its diff).
+ * unless the host draws it as its pane's Expand — as a header item of its
+ * own: a header bar item is one control.
+ */
+export function FilePreviewExpand(): ReactNode {
+  const { ready } = useFilePreviewHeader();
+  if (ready === null || ready.rendererExpand !== "items") return null;
+  return <FileExpandButton renderers={ready.renderers} />;
+}
+
+/**
+ * The renderer tabs — drawn only when there is a choice (a changed file in a
+ * git checkout also offers its diff).
  */
 export function FilePreviewTabs(): ReactNode {
   const { ready } = useFilePreviewHeader();
   if (ready === null) return null;
-  const { renderers, rendererExpand } = ready;
-  return (
-    <>
-      {rendererExpand === "items" && <FileExpandButton renderers={renderers} />}
-      {renderers.resolved.length > 1 && <FileTabs {...renderers} />}
-    </>
-  );
+  return <FileTabs {...ready.renderers} />;
 }
 
 /**
@@ -718,6 +721,7 @@ function SplitPreviewReady({
                 <FilePreviewTitle />
               </Text>
             </Fill>
+            <FilePreviewExpand />
             <FilePreviewTabs />
             <FilePreviewEdit />
             <OpenWithDefaultApp />

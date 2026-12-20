@@ -1,4 +1,4 @@
-// @hash d87395b33264
+// @hash 2b44af27db0b
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -7,6 +7,7 @@
   // Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
+    "apps.file-explorer.browser:expand",
     "apps.file-explorer.browser:tabs",
     "apps.file-explorer.browser:edit",
     "apps.file-explorer.browser:open-with",

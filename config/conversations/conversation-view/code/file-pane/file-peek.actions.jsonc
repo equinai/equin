@@ -1,4 +1,4 @@
-// @hash 8e560ae60239
+// @hash 1101162349ff
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -7,11 +7,13 @@
 //   Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
 //   Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
 {
-  // The file's path bar and its copy button, then the renderer tabs
-  // (Markdown / Diff / Code …) at the row's far end: the title's cell takes
+  // The file's path bar and its copy button, then the active renderer's own
+  // Expand (Open in Sonata for a MIDI file) and the renderer tabs (Markdown /
+  // Diff / Code …, only when there is a choice) at the row's far end: the title's cell takes
   // the slack between them.
   "items": [
     "primitives.pane:title",
+    "conversations.conversation-view.code.file-pane:renderer-expand",
     "conversations.conversation-view.code.file-pane:renderer-tabs"
   ]
 }

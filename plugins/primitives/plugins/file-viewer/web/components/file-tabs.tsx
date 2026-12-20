@@ -2,12 +2,16 @@ import { ToggleChip } from "@plugins/primitives/plugins/css/plugins/toggle-chip/
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import type { FileRenderersHandle } from "./use-file-renderers";
 
+/**
+ * The renderer tabs (Diff / Raw / Preview …) — only when there is a choice:
+ * one renderer is a lone tab that switches nothing, so it draws nothing.
+ */
 export function FileTabs({
   resolved,
   active,
   setActiveId,
 }: FileRenderersHandle) {
-  if (resolved.length === 0) return null;
+  if (resolved.length < 2) return null;
   return (
     <Stack direction="row" gap="xs" align="center" role="tablist">
       {resolved.map(({ contribution: c }) => {

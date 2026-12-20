@@ -18,6 +18,7 @@ import {
 } from "./components/file-browser-header";
 import {
   FilePreviewEdit,
+  FilePreviewExpand,
   FilePreviewTabs,
   OpenWithDefaultApp,
 } from "./components/file-preview";
@@ -112,6 +113,7 @@ export default {
     FileBrowserHeader({ id: "nav", component: FileBrowserNav }),
     FileBrowserHeader({ id: "filter", component: FileBrowserFilter }),
     FileBrowserHeader({ id: "toggles", component: FileBrowserToggles }),
+    FilePreviewHeader({ id: "expand", component: FilePreviewExpand }),
     FilePreviewHeader({ id: "tabs", component: FilePreviewTabs }),
     FilePreviewHeader({ id: "edit", component: FilePreviewEdit }),
     FilePreviewHeader({ id: "open-with", component: OpenWithDefaultApp }),

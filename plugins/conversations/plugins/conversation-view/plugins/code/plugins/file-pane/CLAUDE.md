@@ -12,6 +12,7 @@
     - `filePeekPane.Actions` ← `primitives.pane`
   - Contributes:
     - `Pane.Register` "file-peek"
+    - `filePeekPane.Actions` "renderer-expand" → `FilePeekExpand`
     - `filePeekPane.Actions` "renderer-tabs" → `FilePeekTabs`
   - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/file-viewer` ×6

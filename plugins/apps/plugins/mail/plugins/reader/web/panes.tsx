@@ -92,16 +92,21 @@ function useAttachmentTitle(params: AttachmentParams): string | undefined {
 /** The body's renderer tabs, handed to the header item (`null`: no file yet). */
 const RenderersContext = createContext<FileRenderersHandle | null>(null);
 
-/** The active renderer's Expand, then the renderer tabs — a header item. */
+/**
+ * The active renderer's Expand — a header item of its own: a header bar item
+ * is one control.
+ */
+export function MailAttachmentExpand(): ReactNode {
+  const renderers = useContext(RenderersContext);
+  if (renderers === null) return null;
+  return <FileExpandButton renderers={renderers} />;
+}
+
+/** The renderer tabs — a header item. */
 export function MailAttachmentTabs(): ReactNode {
   const renderers = useContext(RenderersContext);
   if (renderers === null) return null;
-  return (
-    <>
-      <FileExpandButton renderers={renderers} />
-      <FileTabs {...renderers} />
-    </>
-  );
+  return <FileTabs {...renderers} />;
 }
 
 function MailAttachmentPaneView() {

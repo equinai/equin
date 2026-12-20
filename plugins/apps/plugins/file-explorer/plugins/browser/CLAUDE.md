@@ -21,11 +21,11 @@
     - `FileBrowserSlots.Lens` ← `apps.file-explorer.git`
     - `FileBrowserSlots.RowActions` ← `apps.file-explorer.browser`
     - `FileBrowserSlots.RowActions` ← `apps.file-explorer.places`
-  - Contributes: 24 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes: 25 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `FileBrowserSlots.RowActions` ×11
+    - `FilePreviewHeader` ×4
     - `Pane.Register` ×4
     - `FileBrowserHeader` ×3
-    - `FilePreviewHeader` ×3
     - `ConfigV2.WebRegister` "files"
     - `FieldPresentation.Register` "collection:file-explorer.entry"
     - `ThemeEngine.SubTheme` "Files document"

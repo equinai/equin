@@ -1,4 +1,4 @@
-// @hash caa2edf81cf5
+// @hash 1c245adbee83
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -15,6 +15,7 @@
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
     "primitives.pane:title",
+    "apps.mail.reader:renderer-expand",
     "apps.mail.reader:renderer-tabs"
   ]
 }

@@ -7096,11 +7096,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FileBrowserSlots.Lens` ← `apps.file-explorer.git`
               - `FileBrowserSlots.RowActions` ← `apps.file-explorer.browser`
               - `FileBrowserSlots.RowActions` ← `apps.file-explorer.places`
-            - Contributes: 24 contributions — full list in [`plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md)
+            - Contributes: 25 contributions — full list in [`plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md)
               - `FileBrowserSlots.RowActions` ×11
+              - `FilePreviewHeader` ×4
               - `Pane.Register` ×4
               - `FileBrowserHeader` ×3
-              - `FilePreviewHeader` ×3
               - `ConfigV2.WebRegister` "files"
               - `FieldPresentation.Register` "collection:file-explorer.entry"
               - `ThemeEngine.SubTheme` "Files document"
@@ -11160,6 +11160,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mail-attachment.actions` ← `primitives.pane`
             - Contributes:
               - `Pane.Register` "mail-attachment"
+              - `mail-attachment.actions` "renderer-expand" → `MailAttachmentExpand`
               - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
             - Uses: 60 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
               - `primitives/pane` ×7
@@ -26166,6 +26167,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `filePeekPane.Actions` ← `primitives.pane`
                 - Contributes:
                   - `Pane.Register` "file-peek"
+                  - `filePeekPane.Actions` "renderer-expand" → `FilePeekExpand`
                   - `filePeekPane.Actions` "renderer-tabs" → `FilePeekTabs`
                 - Uses: 29 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/code/plugins/file-pane/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/code/plugins/file-pane/REFERENCE.md)
                   - `primitives/file-viewer` ×6

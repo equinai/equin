@@ -134,17 +134,18 @@ function HostPathBar({
 }
 
 /**
- * The active renderer's own Expand (the MIDI preview's Open in Sonata), then
- * the renderer tabs (Diff / Raw / Preview …), as a file-peek
- * header item.
+ * The active renderer's own Expand (the MIDI preview's Open in Sonata), as a
+ * file-peek header item of its own: a header bar item is one control.
  */
+export function FilePeekExpand() {
+  const { renderers } = useFilePeekHeader();
+  if (renderers === null) return null;
+  return <FileExpandButton renderers={renderers} />;
+}
+
+/** The renderer tabs (Diff / Raw / Preview …), as a file-peek header item. */
 export function FilePeekTabs() {
   const { renderers } = useFilePeekHeader();
   if (renderers === null) return null;
-  return (
-    <>
-      <FileExpandButton renderers={renderers} />
-      <FileTabs {...renderers} />
-    </>
-  );
+  return <FileTabs {...renderers} />;
 }
