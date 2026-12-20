@@ -398,8 +398,9 @@ serves them.
     `conversationAttemptJoin`, the first of `conversationOwnerJoins`) —
     `{ ids: [id] }`. Owned here: conversations/workspace cannot import
     tasks-core (a cycle). An attempt's `worktree_path` / `workspace` write
-    reaches that attempt's conversations through the join's reverse route
-    (no tuple match on the far side). Its followers read the followed rows
+    reaches only the follower tuples of that attempt's conversations: the
+    join's reverse route is resolved once per write and checked against
+    each tuple's ids (query-resource *Follows*). Its followers read the followed rows
     through `conversationWorkspaceOf(rows)` (core): the one row, or `null`
     for no row or no checkout path yet — one reading of "no worktree" for
     edited-files, allow-files and plugin-changes.

@@ -173,7 +173,7 @@ function pointOver(
 }
 
 describe("{ ids } — a `:rows` point set's plan, copied", () => {
-  test("every route is the collection's own: gate kept, mapped full, tagged via; the base matched on the identity, the far side gated with no match", () => {
+  test("every route is the collection's own: gate kept, tagged via; the base mapped full and matched on the identity, the far side gated with no match, keeping its reverse map", () => {
     const followable = workspaces();
     const read = followRead<{ conv: string }>(followable, "ws", {
       loaded: false,
@@ -190,7 +190,13 @@ describe("{ ids } — a `:rows` point set's plan, copied", () => {
       const source = own.get(route.id.slice("ws:".length))!;
       expect(route.table).toBe(source.table);
       expect(route.columns).toEqual(source.columns);
-      expect(route.map.kind).toBe("full");
+      // A lookup join's reverse map is the collection's own, kept (its
+      // answer bounded per tuple by `hosts`); every other route maps full.
+      if (source.map.kind === "reverse") {
+        expect(route.map).toBe(source.map);
+      } else {
+        expect(route.map.kind).toBe("full");
+      }
       expect(route.via).toEqual({ name: "ws", collection: "fo-ws:rows" });
     }
     const base = read.routes.find((r) => r.table === "fo_conversations")!;
@@ -200,6 +206,8 @@ describe("{ ids } — a `:rows` point set's plan, copied", () => {
     expect(base.columns).toContain("attempt_id");
     const far = read.routes.find((r) => r.table === "fo_attempts")!;
     expect(far.match).toBeUndefined();
+    expect(far.map.kind).toBe("reverse");
+    expect(base.map.kind).toBe("full");
     expect(far.columns).not.toContain("task_id");
   });
 
@@ -213,6 +221,9 @@ describe("{ ids } — a `:rows` point set's plan, copied", () => {
     expect([...uses.get(base.id)!.match!.id!]).toEqual(["c1"]);
     const far = read.routes.find((r) => r.table === "fo_attempts")!;
     expect(uses.get(far.id)?.match).toBeUndefined();
+    // The far side's reverse answer is bounded by the tuple's own hosts.
+    expect([...uses.get(far.id)!.hosts!]).toEqual(["c1"]);
+    expect(uses.get(base.id)!.hosts).toBeUndefined();
     expect(read.usesOf({ conv: "" }, undefined).size).toBe(0);
   });
 

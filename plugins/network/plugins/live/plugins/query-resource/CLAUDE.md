@@ -197,8 +197,15 @@ carry `via.loaded`); `null` is no uses:
   the identity column (`{ ids }`) or the scope columns (`{ where }` — the
   `all` compile's own `scopeOf` match); the feed carries a match column
   old ∪ new, so a re-pointed row reaches the tuple it left and the one it
-  joined. A join's far side keeps its gate and has no match (every write
-  to its gated columns reaches every follower).
+  joined. A join's far side keeps its gate and has no match — except a
+  lookup join's `reverse` route under an `{ ids }` follow, which keeps the
+  collection's own reverse map (`FollowReverseRoute`): the runtime resolves
+  a write to the looked-up row to the hosts it serves, and only a follower
+  tuple reading one of them (`TupleUse.hosts`, the tuple's ids) is reached
+  (resource-runtime, *Follow reverse routes*). Every other far side (a
+  `{ where }` follow's, an alias / full map) reaches every follower on a
+  write to its gated columns. Before, an attempt's checkout-path write
+  reached every follower of every conversation (report-1797601200-yc63gx).
 - **`usesOf(p)`** — the collection tuple's own uses (`plan.usesOf` of the
   params the tuple names: the point codec's `encode(ids)`, or the scope,
   checked by the set's own server gate — a value the column's text cannot

@@ -1,5 +1,6 @@
 import type { ResourceParams } from "@plugins/network/plugins/live/plugins/resource-runtime/core";
 import type {
+  FollowReverseRoute,
   FullRoute,
   RoutePlan,
   TupleUse,
@@ -21,7 +22,13 @@ import { BASE_ROUTE_ID } from "./routes";
 // - every route maps `full` (the follower is a value: no host ids to refill),
 //   tagged `via` the follow (resource-runtime's `RouteVia`), so the drift
 //   guard never covers the table by the follower's own capture — the
-//   collection's read runs in the collection's own loader span;
+//   collection's read runs in the collection's own loader span — except a
+//   lookup join's `reverse` route under an `{ ids }` follow, which keeps the
+//   collection's own reverse map (`FollowReverseRoute`) with the tuple's ids
+//   as its host bound (`TupleUse.hosts`): a write to the looked-up row (an
+//   attempt's checkout path) reaches the followers of the hosts it serves
+//   (that attempt's conversations), resolved by the runtime before they
+//   recompute — never every follower of every host;
 // - each follower tuple's uses are the collection tuple's own
 //   (`plan.usesOf` of the tuple it follows), with the base route's `match`
 //   narrowing it to that tuple's rows: the identity column for `{ ids }` (each
@@ -30,7 +37,10 @@ import { BASE_ROUTE_ID } from "./routes";
 //   `scopeOf` match) for `{ where }`. The
 //   change feed carries a match column old ∪ new, so a re-pointed row reaches
 //   both the tuple it left and the one it joined;
-// - a join's far side has no tuple column: it stays gated, with no match.
+// - a join's far side has no tuple column: it stays gated, with no match —
+//   bounded per tuple only through a kept reverse map (above); a `{ where }`
+//   follow's (a scope is no host set) and any other map's reach every
+//   follower.
 //
 // A follow's tuple is `null` for a follower tuple that reads nothing of it
 // (a registry value following the one collection its params name): no uses.
@@ -158,7 +168,7 @@ export interface FollowRead<P extends ResourceParams = ResourceParams> {
   readonly name: string;
   /** The followed collection resource's key. */
   readonly collection: string;
-  readonly routes: readonly FullRoute[];
+  readonly routes: readonly (FullRoute | FollowReverseRoute)[];
   /**
    * The routes `params` reads — none for a `null` tuple or an empty
    * `{ ids }` one; a loaded follow's tuple from `loaded`, the follower
@@ -232,23 +242,37 @@ export function followRead<P extends ResourceParams>(
       ? [followable.identity]
       : followable.scope.map((s) => s.column);
   const idOf = (routeId: string) => `${name}:${routeId}`;
-  const routes: FullRoute[] = plan.routes.map((route) => {
-    const match =
-      route.id === BASE_ROUTE_ID
-        ? [...new Set([...(route.match ?? []), ...baseMatch])]
-        : route.match;
-    return {
-      id: idOf(route.id),
-      table: route.table,
-      map: { kind: "full", reason },
-      columns: route.columns,
-      ...(route.rows !== undefined ? { rows: route.rows } : {}),
-      ...(match !== undefined && match.length > 0 ? { match } : {}),
-      via: tuple.loaded
-        ? { name, collection, loaded: true }
-        : { name, collection },
-    };
-  });
+  const via = tuple.loaded
+    ? { name, collection, loaded: true as const }
+    : { name, collection };
+  // The routes whose reverse map is kept, bounded by an `{ ids }` tuple's
+  // ids (see the header): their answers are the collection's host ids.
+  const bounded = new Set<string>();
+  const routes: (FullRoute | FollowReverseRoute)[] = plan.routes.map(
+    (route) => {
+      const match =
+        route.id === BASE_ROUTE_ID
+          ? [...new Set([...(route.match ?? []), ...baseMatch])]
+          : route.match;
+      const shared = {
+        id: idOf(route.id),
+        table: route.table,
+        columns: route.columns,
+        ...(route.rows !== undefined ? { rows: route.rows } : {}),
+        ...(match !== undefined && match.length > 0 ? { match } : {}),
+        via,
+      };
+      if (
+        followable.form === "ids" &&
+        route.id !== BASE_ROUTE_ID &&
+        route.map.kind === "reverse"
+      ) {
+        bounded.add(idOf(route.id));
+        return { ...shared, map: route.map };
+      }
+      return { ...shared, map: { kind: "full" as const, reason } };
+    },
+  );
   const none: ReadonlyMap<string, TupleUse> = new Map();
   // The collection tuple's own uses, re-keyed: the base narrowed to the
   // tuple's rows — its ids on the identity, or its scope (already the base
@@ -285,9 +309,17 @@ export function followRead<P extends ResourceParams>(
         );
       }
       if (tuple.ids.length === 0) return none;
-      return copied(followable.paramsOf(tuple), {
-        [followable.identity]: new Set(tuple.ids),
+      const ids = new Set(tuple.ids);
+      const uses = copied(followable.paramsOf(tuple), {
+        [followable.identity]: ids,
       });
+      if (bounded.size === 0) return uses;
+      return new Map(
+        [...uses].map(([id, use]) => [
+          id,
+          bounded.has(id) ? { ...use, hosts: ids } : use,
+        ]),
+      );
     }
     if (!("where" in tuple)) {
       throw new Error(

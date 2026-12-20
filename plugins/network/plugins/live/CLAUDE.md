@@ -1519,7 +1519,10 @@ useLive(folderListing, expanded.map((dir) => ({ dir })));
   - **The reach** (`server/internal/serve-value.ts`): query-resource's
     `followRead` copies the collection's plan (gates kept, `full`, tagged `via`
     the follow, matched on the tuple's ids / scope — a re-pointed row reaches
-    its old and new tuple), folded with `reads` by `compiledValueReach`.
+    its old and new tuple; a lookup join's far side under an `{ ids }` follow
+    keeps its reverse map, so a looked-up row's write reaches only the
+    tuples whose ids it serves), folded with `reads` by `compiledValueReach`.
+    Oracle: `server/internal/serve-value-follows-join-oracle.test.ts`.
     - Refused: a table read through a follow AND whole / through a lookup (a
       view read whole over a followed table too, once bases are known).
     - A follow of a deferred collection defers the value to

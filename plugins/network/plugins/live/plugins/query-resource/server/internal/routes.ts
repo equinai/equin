@@ -12,6 +12,7 @@ import {
   mintReachPlan,
   mintRoutePlan,
   type DerivedRead,
+  type FollowReverseRoute,
   type FullRoute,
   type MemberRoute,
   type HostMap,
@@ -469,7 +470,7 @@ export function compiledValueReach<P extends ResourceParams>(
       `${where}.reason is empty — say why a write to any row may change any tuple.`,
     );
   }
-  const routes: FullRoute[] = [];
+  const routes: (FullRoute | FollowReverseRoute)[] = [];
   const relations: RelationRead[] = [];
   const listed = new Set<string>();
   const once = (name: string) => {

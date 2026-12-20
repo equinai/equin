@@ -8,6 +8,7 @@ export {
 export type {
   ChangeSource,
   DerivedRead,
+  FollowReverseRoute,
   FullRoute,
   HandoffDefinitionAnswer,
   HostMap,

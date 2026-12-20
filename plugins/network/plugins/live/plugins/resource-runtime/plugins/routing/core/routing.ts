@@ -284,6 +284,14 @@ export interface TupleUse {
    * every column (an identity `I` / `D` is always membership).
    */
   moves?: readonly string[];
+  /**
+   * A FOLLOW use of a `reverse` route only (`FollowReverseRoute`): the host
+   * ids of the followed collection this tuple reads (its `{ ids }`). The
+   * route's answer reaches the tuple only through one of them — a write to a
+   * looked-up row (an attempt) reaches the followers of the hosts that row
+   * serves (its conversations), never every follower. Absent: any host.
+   */
+  hosts?: ReadonlySet<string>;
 }
 
 // The mark `mintRoutePlan` / `mintReachPlan` put on a plan. Module-private, so a
@@ -371,6 +379,20 @@ export interface RoutePlan<
 /** A route whose changed rows map to no host id: every tuple reading it recomputes FULL. */
 export type FullRoute = Route & {
   map: Extract<HostMap, { kind: "full" }>;
+};
+
+/**
+ * A FOLLOW route (`Route.via`) over a followed collection's lookup join: the
+ * collection's own `reverse` map, kept so a write to the looked-up row is
+ * resolved to the hosts it serves, and reaches a follower tuple only when one
+ * of them is a host that tuple reads (`TupleUse.hosts`). The runtime resolves
+ * it before the follower recomputes — never as host ids to refill (a follower
+ * is a value): a hit drops the follow's held rows and recomputes the tuple
+ * FULL, a miss reaches nothing.
+ */
+export type FollowReverseRoute = Route & {
+  map: Extract<HostMap, { kind: "reverse" }>;
+  via: RouteVia;
 };
 
 /**
@@ -474,7 +496,10 @@ export type ReachPlanInput<
   P extends Record<string, string> = Record<string, string>,
 > = ReachPlanFields<P> &
   (
-    | { routes: readonly FullRoute[]; members?: never }
+    | {
+        routes: readonly (FullRoute | FollowReverseRoute)[];
+        members?: never;
+      }
     | {
         routes: readonly MemberRoute[];
         /**
@@ -537,8 +562,11 @@ interface ReachPlanFields<
 export interface ReachPlan<
   P extends Record<string, string> = Record<string, string>,
 > extends RoutePlan<P> {
-  /** `full` routes — or, with `members`, identity / alias ones too (`MemberRoute`). */
-  routes: readonly MemberRoute[];
+  /**
+   * `full` routes and a follow's kept `reverse` ones (`FollowReverseRoute`) —
+   * or, with `members`, identity / alias ones too (`MemberRoute`).
+   */
+  routes: readonly (MemberRoute | FollowReverseRoute)[];
   /** See `ReachPlanInput`'s `members`. */
   members?: true;
   definition?: never;
@@ -641,14 +669,23 @@ export function mintReachPlan<P extends Record<string, string>>(
   const routes: readonly Route[] = plan.routes;
   for (const route of routes) {
     if (route.map.kind === "full") continue;
+    // A follow's lookup-join route keeps its collection's reverse map
+    // (`FollowReverseRoute`), resolved per change before its followers.
+    if (
+      route.map.kind === "reverse" &&
+      route.via !== undefined &&
+      plan.members !== true
+    ) {
+      continue;
+    }
     if (plan.members !== true || route.map.kind === "reverse") {
       throw new Error(
-        `mintReachPlan: route "${route.id}" maps "${route.map.kind}" — a reach plan's routes are "full", or identity / alias in a plan whose loader notes its members (\`members: true\`).`,
+        `mintReachPlan: route "${route.id}" maps "${route.map.kind}" — a reach plan's routes are "full", a follow's "reverse", or identity / alias in a plan whose loader notes its members (\`members: true\`).`,
       );
     }
     if (route.via !== undefined) {
       throw new Error(
-        `mintReachPlan: follow route "${route.id}" maps "${route.map.kind}" — a follow route is "full".`,
+        `mintReachPlan: follow route "${route.id}" maps "${route.map.kind}" — a follow route is "full" or "reverse".`,
       );
     }
   }
@@ -841,6 +878,8 @@ export interface UnresolvedReverse {
   route: ReverseRoute;
   changed: readonly string[];
   role: TupleUse["role"];
+  /** A follow use's host bound (`TupleUse.hosts`); absent: any host. */
+  hosts?: ReadonlySet<string>;
 }
 
 /**
@@ -1036,6 +1075,7 @@ export function routeTuple(
           route: route as ReverseRoute,
           changed: values,
           role,
+          ...(use.hosts !== undefined ? { hosts: use.hosts } : {}),
         });
         break;
     }

@@ -55579,6 +55579,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (types):
                   - `ChangeSource`
                   - `DerivedRead`
+                  - `FollowReverseRoute`
                   - `FullRoute`
                   - `HandoffDefinitionAnswer`
                   - `HostMap`

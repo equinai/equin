@@ -15,6 +15,7 @@
   - Exports (types):
     - `ChangeSource`
     - `DerivedRead`
+    - `FollowReverseRoute`
     - `FullRoute`
     - `HandoffDefinitionAnswer`
     - `HostMap`

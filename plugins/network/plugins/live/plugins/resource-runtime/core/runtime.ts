@@ -3446,6 +3446,11 @@ function normalizeEtag(raw: string): string {
 // Handed to the route's own `resolve`, which answers "over-cap" past it.
 const REVERSE_RESOLVE_CAP = 500;
 
+/** A follow route keeping its collection's reverse map (`FollowReverseRoute`). */
+function isFollowReverse(route: Route): boolean {
+  return route.via !== undefined && route.map.kind === "reverse";
+}
+
 // `paramsKey({})` — the one tuple of a param-less resource.
 const EMPTY_PK = "{}";
 
@@ -3623,6 +3628,10 @@ export function createResourceRuntime(
   // (`reachFollows`). Monotonic; surfaced in the `_debug` payload.
   const followHeldHits = new Map<string, number>();
   const followHeldDrops = new Map<string, number>();
+  // Per key: changes that reached a follower tuple only through a follow's
+  // kept reverse route and resolved to no host it reads
+  // (`resolveFollowReach`) — recomputes skipped. Monotonic; `_debug`.
+  const followReverseSkips = new Map<string, number>();
   function recordAckOverflow(key: string): void {
     ackOverflows.set(key, (ackOverflows.get(key) ?? 0) + 1);
   }
@@ -6352,10 +6361,14 @@ export function createResourceRuntime(
           `defineResource: the reach plan of key "${key}" notes members, but the entry is ${def.mode === "keyed" ? "keyed" : "external"} — only a DB-backed non-keyed value (a \`:groups\` tuple) notes the host ids it counted`,
         );
       }
-      const mapped = plan.routes.find((r) => r.map.kind !== "full");
+      // A follow's kept reverse route (`FollowReverseRoute`) is resolved
+      // before its follower recomputes, never refilled (`resolveFollowReach`).
+      const mapped = plan.routes.find(
+        (r) => r.map.kind !== "full" && !isFollowReverse(r),
+      );
       if (mapped && !members) {
         throw new Error(
-          `defineResource: "reach" route "${mapped.id}" on key "${key}" maps "${mapped.map.kind}" — a non-keyed value has no host ids to refill, so every reach route is "full" (or the plan notes its members)`,
+          `defineResource: "reach" route "${mapped.id}" on key "${key}" maps "${mapped.map.kind}" — a non-keyed value has no host ids to refill, so every reach route is "full", or a follow's "reverse" (or the plan notes its members)`,
         );
       }
     }
@@ -12101,6 +12114,7 @@ export function createResourceRuntime(
       memberSkips: number;
       followHeldHits: number;
       followHeldDrops: number;
+      followReverseSkips: number;
       routeDrifted: string[];
       routeDriftSeeded: string[];
       tuples: number;
@@ -12225,6 +12239,9 @@ export function createResourceRuntime(
         // change through the follow dropped (`HeldFollows`).
         followHeldHits: followHeldHits.get(entry.key) ?? 0,
         followHeldDrops: followHeldDrops.get(entry.key) ?? 0,
+        // Changes a follow's reverse route resolved to no host the tuple
+        // reads: no recompute (`resolveFollowReach`).
+        followReverseSkips: followReverseSkips.get(entry.key) ?? 0,
         routeDrifted: entry.routing ? [...entry.routing.drifted].sort() : [],
         // D7: persisted reads seeded as drift at boot that no load has
         // confirmed yet (`seedRouteDrift`) — routed FULL, not reported.
@@ -12564,10 +12581,36 @@ export function createResourceRuntime(
       }
       return;
     }
+    // A follow's kept reverse routes (`FollowReverseRoute`) are decided apart
+    // from the rest: resolved after the change, before the follower recomputes
+    // (`resolveFollowReach`) — never as host ids for the follower's own drain.
+    const ownRoutes = routes.filter((r) => !isFollowReverse(r));
+    const reverseRoutes =
+      ownRoutes.length === routes.length
+        ? []
+        : routes.filter((r) => isFollowReverse(r));
     for (const [pk, params] of routedTargets(entry, replay)) {
       let outcome: ShapedRouting;
+      // The follow reverses this change awaits for the tuple, resolved later.
+      let deferred: readonly UnresolvedReverse[] = [];
       try {
         const uses = usesFor(entry, routing, pk, params);
+        if (uses !== null && reverseRoutes.length > 0) {
+          const reach = routeTuple(change, reverseRoutes, uses);
+          if (reach.kind === "full") {
+            // Values unknown (an `ids: null` statement): reached now, like a
+            // full follow route (`reachFollows`).
+            followsReached(
+              entry,
+              routing,
+              pk,
+              params,
+              followNamesOf(reverseRoutes),
+            );
+          } else if (reach.kind === "scoped") {
+            deferred = reach.unresolved;
+          }
+        }
         outcome =
           uses === null
             ? { kind: "full" }
@@ -12575,9 +12618,29 @@ export function createResourceRuntime(
                 entry,
                 pk,
                 params,
-                routeTuple(change, routes, uses),
+                ownRoutes.length === 0
+                  ? { kind: "untouched" }
+                  : routeTuple(change, ownRoutes, uses),
                 change,
               );
+        if (
+          uses !== null &&
+          reverseRoutes.length > 0 &&
+          outcome.kind === "full"
+        ) {
+          // A FULL the follower runs anyway must not read the held rows of a
+          // follow this change may have moved: reached now, nothing deferred.
+          if (deferred.length > 0) {
+            followsReached(
+              entry,
+              routing,
+              pk,
+              params,
+              followNamesOf(deferred.map((u) => u.route)),
+            );
+          }
+          deferred = [];
+        }
       } catch (err) {
         // A throwing `encode` / `idsOf`: fail open — this tuple recomputes FULL.
         reportLoaderError(
@@ -12585,6 +12648,36 @@ export function createResourceRuntime(
           err,
         );
         outcome = { kind: "full" };
+        // The FULL re-reads every follow: nothing is left to resolve.
+        if (deferred.length > 0) {
+          try {
+            followsReached(
+              entry,
+              routing,
+              pk,
+              params,
+              followNamesOf(deferred.map((u) => u.route)),
+            );
+          } catch (reachErr) {
+            reportLoaderError(
+              `reaching follows failed for ${entry.key} ${pk} (table "${change.table}")`,
+              reachErr,
+            );
+          }
+        }
+        deferred = [];
+      }
+      if (deferred.length > 0) {
+        // The rest reached nothing (a FULL took the deferred ones above): the
+        // writer's ack waits for the resolution, which recomputes or acks.
+        if (outcome.kind !== "untouched") {
+          throw new Error(
+            `${entry.key}: a change to "${change.table}" reached ${pk} through a follow's reverse route and its own routes at once — the follow owns its tables`,
+          );
+        }
+        holdFollowAck(entry, pk, change.xid);
+        resolveFollowReach(entry, routing, pk, params, deferred, change);
+        continue;
       }
       try {
         deliverRouted(entry, pk, params, outcome, change);
@@ -12597,6 +12690,187 @@ export function createResourceRuntime(
         );
         deliverRouted(entry, pk, params, { kind: "full" }, change);
       }
+    }
+  }
+
+  // The names of the follows `routes` belong to (`Route.via`), once each.
+  function followNamesOf(routes: readonly Route[]): string[] {
+    return [
+      ...new Set(
+        routes.flatMap((r) => (r.via === undefined ? [] : [r.via.name])),
+      ),
+    ];
+  }
+
+  // One reverse resolution per (change, collection route, changed values),
+  // shared by every follower tuple the change reached through it — the
+  // follows of one collection route copy its `resolve`, so ten followers of
+  // one conversation's workspace row cost one query, not ten. Unbounded
+  // (`within` null): each tuple cuts the answer to its own hosts.
+  const followReverseAnswers = new WeakMap<
+    TableChange,
+    Map<
+      unknown,
+      Map<string, Promise<readonly string[] | "over-cap" | "failed">>
+    >
+  >();
+  function followReverseAnswer(
+    entry: RegistryEntry,
+    change: TableChange,
+    u: UnresolvedReverse,
+  ): Promise<readonly string[] | "over-cap" | "failed"> {
+    const resolve = u.route.map.resolve;
+    let byRoute = followReverseAnswers.get(change);
+    if (byRoute === undefined) {
+      byRoute = new Map();
+      followReverseAnswers.set(change, byRoute);
+    }
+    let byChanged = byRoute.get(resolve);
+    if (byChanged === undefined) {
+      byChanged = new Map();
+      byRoute.set(resolve, byChanged);
+    }
+    const key = [...u.changed].sort().join("\0");
+    let answer = byChanged.get(key);
+    if (answer === undefined) {
+      const run = () => resolve([...u.changed], null, REVERSE_RESOLVE_CAP);
+      answer = (
+        opts.wrapOrigin ? opts.wrapOrigin("cascade", entry.key, run) : run()
+      ).catch((err: unknown) => {
+        reportLoaderError(
+          `follow reverse route "${u.route.id}" failed for ${entry.key} (table "${change.table}")`,
+          err,
+        );
+        return "failed" as const;
+      });
+      byChanged.set(key, answer);
+    }
+    return answer;
+  }
+
+  // A change reached a follower tuple only through follows' kept reverse
+  // routes (`FollowReverseRoute`): resolve each to the hosts it serves, and
+  // the follows whose answer names a host the tuple reads (`hosts`, or any
+  // host for a use with no bound — a loaded route opened past its match) are
+  // reached — their held rows dropped, the follow hook run, the tuple
+  // recomputed FULL with the change's attribution. A miss reaches nothing:
+  // only the ack the writer is owed. An over-cap or failed answer reaches.
+  // Meanwhile another change may recompute the tuple on its held rows; this
+  // one's recompute follows it, on fresh ones (a value built on held rows
+  // ships no watermark — `HeldFollows`).
+  function resolveFollowReach(
+    entry: RegistryEntry,
+    routing: RoutingRecord,
+    pk: string,
+    params: ResourceParams,
+    unresolved: readonly UnresolvedReverse[],
+    change: TableChange,
+  ): void {
+    let held = true;
+    const release = () => {
+      if (!held) return;
+      held = false;
+      releaseFollowAck(entry, pk, change.xid);
+    };
+    const run = async (): Promise<void> => {
+      const reached = new Set<string>();
+      for (const u of unresolved) {
+        const answer = await followReverseAnswer(entry, change, u);
+        const hosts = u.hosts;
+        const hit =
+          answer === "over-cap" ||
+          answer === "failed" ||
+          (hosts === undefined
+            ? answer.length > 0
+            : answer.some((id) => hosts.has(id)));
+        if (hit) reached.add(u.route.via!.name);
+      }
+      // Settled: the change's xid may now ride this tuple's frames again —
+      // the recompute or the ack below is what carries it.
+      release();
+      // The tuple left while the answer was read: nothing to recompute.
+      if (!routedTargets(entry).some(([k]) => k === pk)) return;
+      if (reached.size === 0) {
+        followReverseSkips.set(
+          entry.key,
+          (followReverseSkips.get(entry.key) ?? 0) + 1,
+        );
+        if (change.xid !== undefined && tupleWantsAcks(entry.key, params)) {
+          scheduleAck(entry, pk, params, change.xid);
+        }
+        return;
+      }
+      followsReached(entry, routing, pk, params, [...reached]);
+      deliverRouted(entry, pk, params, { kind: "full" }, change);
+    };
+    void run().catch((err: unknown) => {
+      release();
+      reportLoaderError(
+        `follow reach failed for ${entry.key} ${pk} (table "${change.table}")`,
+        err,
+      );
+    });
+  }
+
+  // A transaction's ack on a follower tuple waits for every follow reverse
+  // resolve of that transaction reaching the tuple: an ack says every row
+  // the transaction wrote that the tuple reads is in its value, and until
+  // the resolve settles nothing knows whether the looked-up row's write is
+  // one. So while one is in flight the xid is taken out of the tuple's
+  // pending work (already queued: `holdFollowAck`; routed later:
+  // `deliverRouted`) and comes back with the resolve's recompute or ack.
+  // Counted per (entry, tuple, xid): one transaction may write several
+  // looked-up rows.
+  const followAckHolds = new Map<string, Map<string, Map<string, number>>>();
+  function followAckHeld(
+    entry: RegistryEntry,
+    pk: string,
+    xid: string | undefined,
+  ): boolean {
+    return (
+      xid !== undefined &&
+      (followAckHolds.get(entry.key)?.get(pk)?.get(xid) ?? 0) > 0
+    );
+  }
+  function holdFollowAck(
+    entry: RegistryEntry,
+    pk: string,
+    xid: string | undefined,
+  ): void {
+    if (xid === undefined) return;
+    let byPk = followAckHolds.get(entry.key);
+    if (byPk === undefined) {
+      byPk = new Map();
+      followAckHolds.set(entry.key, byPk);
+    }
+    let byXid = byPk.get(pk);
+    if (byXid === undefined) {
+      byXid = new Map();
+      byPk.set(pk, byXid);
+    }
+    byXid.set(xid, (byXid.get(xid) ?? 0) + 1);
+    entry.pendingNotifies.get(pk)?.sourceTx?.delete(xid);
+    entry.pendingAcks.get(pk)?.xids.delete(xid);
+  }
+  function releaseFollowAck(
+    entry: RegistryEntry,
+    pk: string,
+    xid: string | undefined,
+  ): void {
+    if (xid === undefined) return;
+    const byPk = followAckHolds.get(entry.key);
+    const byXid = byPk?.get(pk);
+    const n = byXid?.get(xid);
+    if (byPk === undefined || byXid === undefined || n === undefined) {
+      throw new Error(
+        `${entry.key}: released a follow ack hold never taken (${pk}, xid ${xid})`,
+      );
+    }
+    if (n > 1) byXid.set(xid, n - 1);
+    else {
+      byXid.delete(xid);
+      if (byXid.size === 0) byPk.delete(pk);
+      if (byPk.size === 0) followAckHolds.delete(entry.key);
     }
   }
 
@@ -12620,20 +12894,24 @@ export function createResourceRuntime(
     if (vias === undefined) return;
     const hook = entry.onFollowReached;
     if (hook === undefined && routing.followHeld.size === 0) return;
+    // A follow's kept reverse routes are decided after the change
+    // (`resolveFollowReach`); a drifted table, an unusable read-set or a
+    // throw reaches every follow of the table now, those included.
     const viaRoutes = (routing.byTable.get(change.table) ?? []).filter(
-      (r) => r.via !== undefined,
+      (r) => r.via !== undefined && !isFollowReverse(r),
     );
     const drifted = routing.driftBases.has(change.table);
-    const every = vias.map((v) => v.name);
+    const all = vias.map((v) => v.name);
+    const direct = followNamesOf(viaRoutes);
     for (const [pk, params] of entry.tracked) {
       const held = routing.followHeld.get(pk);
       if (hook === undefined && held === undefined) continue;
-      let reached: readonly string[] = every;
+      let reached: readonly string[] = all;
       if (!drifted) {
         try {
           const uses = usesFor(entry, routing, pk, params);
           if (uses !== null) {
-            reached = every.filter(
+            reached = direct.filter(
               (name) =>
                 routeTuple(
                   change,
@@ -12650,8 +12928,27 @@ export function createResourceRuntime(
         }
       }
       if (reached.length === 0) continue;
+      followsReached(entry, routing, pk, params, reached);
+    }
+  }
+
+  // The follows `names` of a TRACKED tuple were reached by a change: their
+  // held reads dropped (`HeldFollows`), and the entry's follow hook
+  // (`onFollowReached`) handed the tuple, outside any flight — its own work
+  // in a `bg` origin, a rejection reported. An untracked tuple holds nothing.
+  function followsReached(
+    entry: RegistryEntry,
+    routing: RoutingRecord,
+    pk: string,
+    params: ResourceParams,
+    names: readonly string[],
+  ): void {
+    if (names.length === 0 || !entry.tracked.has(pk)) return;
+    const hook = entry.onFollowReached;
+    {
+      const held = routing.followHeld.get(pk);
       if (held !== undefined) {
-        for (const name of reached) {
+        for (const name of names) {
           if (held.reads.delete(name)) {
             followHeldDrops.set(
               entry.key,
@@ -12660,7 +12957,7 @@ export function createResourceRuntime(
           }
         }
       }
-      if (hook === undefined) continue;
+      if (hook === undefined) return;
       const run = () => hook(params, heldFollowsFor(entry, pk));
       void (opts.wrapOrigin ? opts.wrapOrigin("bg", entry.key, run) : run())
         .then((outcome) => {
@@ -12900,9 +13197,12 @@ export function createResourceRuntime(
     outcome: ShapedRouting,
     change: TableChange,
   ): void {
+    // A follow reverse resolve of this transaction is still in flight for
+    // the tuple: its xid rides the resolve's outcome, never this one.
+    const xid = followAckHeld(entry, pk, change.xid) ? undefined : change.xid;
     const attribution = {
       source: change.source,
-      ...(change.xid !== undefined ? { sourceTx: change.xid } : {}),
+      ...(xid !== undefined ? { sourceTx: xid } : {}),
       ...(change.changedAt !== undefined
         ? { changedAt: change.changedAt }
         : {}),
@@ -12924,8 +13224,8 @@ export function createResourceRuntime(
       });
       return;
     }
-    if (change.xid !== undefined && tupleWantsAcks(entry.key, params)) {
-      scheduleAck(entry, pk, params, change.xid);
+    if (xid !== undefined && tupleWantsAcks(entry.key, params)) {
+      scheduleAck(entry, pk, params, xid);
     }
   }
 

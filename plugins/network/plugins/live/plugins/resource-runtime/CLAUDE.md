@@ -537,9 +537,38 @@ like any reach route (gate, `rows` ∧ `use.match`, then FULL): no new edge kind
     `ackTx` is kept: an ack names transactions whose changes were all routed
     before the drain.
   - Pinned by `core/runtime-held-follows.test.ts`.
+- **Follow reverse routes — `FollowReverseRoute`** (routing's type: a
+  `via` route keeping a lookup join's `reverse` map; `mintReachPlan` allows
+  it in a non-member reach plan, never elsewhere). Under an `{ ids }` follow,
+  each tuple's use carries `hosts` (`TupleUse.hosts`, the tuple's ids):
+  - `routeEntryChange` routes the entry's own routes and its follow reverse
+    routes apart. A reverse use left unresolved defers the tuple to
+    `resolveFollowReach`: the changed keys are resolved ONCE per change and
+    resolve function, shared by every follower (`followReverseAnswer`,
+    unbounded, capped at 500, in the `cascade` origin), and the tuple is
+    reached only when the answer meets its `hosts` (over-cap, a failed
+    resolve or no `hosts` reach it). Reached: its held reads of those
+    follows drop, `onFollowReached` runs, and the tuple drains FULL. Not
+    reached: counted in `_debug.followReverseSkips`, owed only an ack.
+  - **The transaction's ack waits for the resolve** (`holdFollowAck`): while
+    one is in flight its xid is taken out of the tuple's queued pending and
+    owed acks, and stripped from every other change of it routed to the
+    tuple meanwhile (`deliverRouted`); the resolve's recompute or ack carries
+    it. Otherwise an untouched sibling change of the same transaction acked
+    it before the looked-up row's write was in the value.
+  - A tuple an own route already FULLs takes the deferred follows as reached
+    without resolving. A follow reverse beside an own-route outcome other
+    than untouched / full throws (a follow owns its tables).
+  - Before: the far side mapped `full`, so every attempt write to a
+    conversation's checkout columns FULLed every follower tuple of every
+    open conversation (report-1797601200-yc63gx: `conversation-workspaces:rows`
+    reloaded ~120× per window per unchanged conversation). Pinned by
+    network/live's `serve-value-follows-join-oracle.test.ts` and
+    `core/runtime-follow-reverse.test.ts`.
 - **`_debug`**: `follows: [{ name, collection }]` per key (from the plan's `via`
   routes), `followRepoints`, `followHeldHits` (follow reads answered from held
-  rows) and `followHeldDrops` (held reads a change dropped).
+  rows), `followHeldDrops` (held reads a change dropped) and
+  `followReverseSkips` (follow reverse writes that met none of a tuple's ids).
 - **Messages.** D32 / T15 and the routed `recomputeOn` refusals point to
   `follows`.
 

@@ -262,10 +262,10 @@ describe("member-noting reach plans", () => {
     expect(() =>
       mintReachPlan<ResourceParams>({
         routes: [
+          // @ts-expect-error — a reverse map is no member route (nor, with no `via`, a follow's)
           {
             id: "r",
             table: "ext",
-            // @ts-expect-error — a reverse map is no member route
             map: { kind: "reverse", resolve: async () => [] },
             columns: ["id"],
           },
