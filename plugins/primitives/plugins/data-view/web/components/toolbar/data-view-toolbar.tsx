@@ -193,6 +193,9 @@ export interface DataViewToolbarProps {
   searchable: boolean;
   /** The search field's placeholder; default `"Search…"`. */
   searchPlaceholder?: string;
+  /** `ToolbarParts.tally`: the active view's tally, drawn — `null` when the
+   *  surface asks for none or the view has not reported it. */
+  tally?: ReactNode;
   /** The panel under the search field (`DataViewSearch.suggestions`). */
   searchSuggestions?: DataViewSearchSuggestions;
   /** Beside the search field (`DataViewSearch.trailing`). */
@@ -254,6 +257,7 @@ export function DataViewToolbar({
   density,
   arrangement = barArrangement,
   searchPlaceholder = "Search…",
+  tally = null,
   searchable,
   searchSuggestions,
   searchTrailing,
@@ -583,6 +587,7 @@ export function DataViewToolbar({
         search={searchInput}
         query={query}
         searchScope={searchScope}
+        tally={tally}
         controls={
           controls.kind === "known"
             ? controls.items.controls.map((c) => (

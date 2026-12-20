@@ -28,6 +28,7 @@ describe("floatingToolbar", () => {
         search={<span data-testid="search" />}
         query=""
         searchScope={null}
+        tally={null}
         controls={<span data-testid="controls" />}
         foldedControls={<span data-testid="folded" />}
         actions={<span data-testid="actions" />}

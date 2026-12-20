@@ -1493,7 +1493,7 @@ new plugin (`capsule-toolbar`, `floating-toolbar`).
 ### The default: a flat strip (`PillsToolbar`)
 
 ```text
-[title] [views: switcher strip, "+" on hover] ··· [tools: search [/] · controls · actions | create]
+[title] [views: switcher strip, "+" on hover] ··· [tools: search [/] · controls · tally · actions | create]
 ```
 
 `PillsToolbar` (`web/components/toolbar/pills-toolbar.tsx`, web barrel);
@@ -1532,7 +1532,35 @@ new plugin (`capsule-toolbar`, `floating-toolbar`).
 - **Parts** (`dataPart`, core `DATA_VIEW_PARTS`): `dv.toolbar`, `dv.views-pill`,
   `dv.view-chip` / `dv.view-chip-active`, `dv.view-add`, `dv.quick-filters`,
   `dv.tools-pill`,
-  `dv.search`, `dv.control`, `dv.pill-divider`, `dv.create` — compare-tool selectors.
+  `dv.search`, `dv.control`, `dv.tally`, `dv.pill-divider`, `dv.create` — compare-tool selectors.
+- **Control triggers have one form, the theme's** (`toolbarControlForm`):
+  `icon` (default — the glyph, its name and summary in the tooltip) or
+  `labelled` — every panel trigger (Filter, Sort, a promoted setting such
+  as `data-view.group-by`) drawn as a picker: its name in a label cell, then
+  what it is set to and a chevron ("Group by │ Genre ▾"; at rest the name
+  alone, "Filter ▾"), one outlined box (`toolbarPicker*` tokens). ONE button
+  either way — the style query swaps the glyph for the cells
+  (`control-trigger.tsx`), so the popover keeps its one trigger. An action
+  control and an inline promoted setting keep their own form; the compact
+  fold draws its rows either way.
+- **The tally** (`tally={{ one: "song", other: "songs" }}`, base props):
+  "3,515 songs · 17 groups" — the active view's rows and, while grouped, its
+  top-level groups, "N+" while rows remain unread. Counted by the view's own
+  sections: `useDataViewSections` reports into a context the host mounts
+  around the active view only while a tally is asked for
+  (`web/internal/section-tally.tsx`), filed under the reporting instance like
+  the expand-all. A view that partitions otherwise (the nested table) reports
+  none; nothing is drawn until a report lands (never a zero). Placed by the
+  arrangement (`ToolbarParts.tally`; the bar: before the actions); the
+  compact fold, hosted and sections toolbars draw none. `tally` pick,
+  `tallyInk`.
+- **A layout toggle** (`DataViewTypeToggle options={[{ type: "list" },
+  { type: "gallery" }]}`, web barrel): the active view's type as one
+  segmented icon control, merge-written (Image Studio's Grid / Feed). Put it
+  in `actions` (they render inside the controls context), with
+  `switcherForm="none"` when the views are listed elsewhere. Each option is
+  named and drawn by its view type's contribution unless it says otherwise
+  (`label`, `icon`).
 
 ```ts
 interface ToolbarArrangement {
@@ -2548,7 +2576,9 @@ A row view (list; nested table under `outline`) mounts
 provider: chip presentation, nothing elided.
 
 - **Quiet**: cells get `TableCellProps.presentation: "quiet"` — enum/tags draw
-  `● label` (`QuietOption`).
+  `● label` (`QuietOption`). A theme may draw that term as an outlined chip
+  instead (`rowTermForm: chip`, its `rowTermChip*` tokens; `rowTermChipDot:
+  hide` drops the dot) — read by style query, never the table's filled chip.
 - **Common-value elision**: a value held by **≥ 60%** of rows is left out.
   - A scalar draws nothing — a list slot keeps its width, a subtitle term is
     dropped with its separator (`isElidedRead`); a multi-value draws its other
@@ -3434,6 +3464,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSources`
     - `DataViewSwitcherProps`
     - `DataViewTail`
+    - `DataViewTypeOption`
     - `DataViewViewEdits`
     - `DataViewViewportSink`
     - `DropTargetProps`
@@ -3546,6 +3577,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSwitcher`
     - `DataViewTailLine`
     - `DataViewTailResumesIn`
+    - `DataViewTypeToggle`
     - `DataViewViewChip`
     - `DataViewViewList`
     - `DataViewViews`
@@ -3723,6 +3755,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSectionPaging`
     - `DataViewSurfaceChrome`
     - `DataViewTail`
+    - `DataViewTally`
+    - `DataViewTallyNoun`
     - `DataViewToolbarSpec`
     - `DataViewViewEdits`
     - `DataViewViewportSink`
@@ -3887,9 +3921,9 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `visibleSections`
     - `windowsSurface`
 - Cross-plugin:
-  - Uses tokens: 115 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×64
-    - `ui/tokens/density` ×16
+  - Uses tokens: 128 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×76
+    - `ui/tokens/density` ×17
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/categorical` ×10
     - `ui/tokens/type-scale` ×6

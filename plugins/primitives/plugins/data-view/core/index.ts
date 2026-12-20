@@ -219,6 +219,8 @@ export type {
   DataViewSurfaceChrome,
   DataViewActiveChrome,
   SectionCount,
+  DataViewTally,
+  DataViewTallyNoun,
   DataViewDensity,
   TableCellProps,
   CellEditorProps,

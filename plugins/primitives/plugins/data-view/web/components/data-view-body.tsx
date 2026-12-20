@@ -53,6 +53,7 @@ import {
   type DataViewViewportSink,
   type SortRule,
   type ViewExpandAll,
+  type DataViewTally,
   type DataViewFoldedRows,
   type ViewRowDropConfig,
   type ViewState,
@@ -71,6 +72,10 @@ import { partitionKnownRows } from "../internal/field-read";
 import { NotKnownRowsTail } from "./not-known-rows-tail";
 import { BodyFallback } from "./body-fallback";
 import { useHeldHeight } from "../internal/use-held-height";
+import {
+  DataViewTallyText,
+  SectionTallyProvider,
+} from "../internal/section-tally";
 import {
   useFilterController,
   type FilterController,
@@ -1854,6 +1859,32 @@ function DataViewBodyInner<TRow>(
     [activeExpandAll, viewModel, activeViewId],
   );
 
+  // The active view's tally, as its sections last reported it — filed under
+  // the instance that reported it, like the expand-all, so a report from a
+  // view switched away from never stands for the next one. Asked for only
+  // when the surface declares `tally`: otherwise no reporter is mounted and
+  // the pipeline counts nothing.
+  const tallyNoun = props.tally;
+  const [reportedTally, setReportedTally] = useState<{
+    viewId: string;
+    tally: DataViewTally;
+  } | null>(null);
+  const reportTally = useCallback(
+    (tally: DataViewTally | null) => {
+      setReportedTally((prev) => {
+        if (tally === null) return prev?.viewId === activeViewId ? null : prev;
+        return { viewId: activeViewId, tally };
+      });
+    },
+    [activeViewId],
+  );
+  const activeTally =
+    reportedTally?.viewId === activeViewId ? reportedTally.tally : null;
+  const tallyNode =
+    tallyNoun !== undefined && activeTally !== null ? (
+      <DataViewTallyText tally={activeTally} noun={tallyNoun} />
+    ) : null;
+
   // The row-order fold reports from beside the surface (below) — and from a
   // hidden section too: a section hidden while the order is pending would
   // otherwise never mount the fold that ends the wait. First in both
@@ -2259,11 +2290,17 @@ function DataViewBodyInner<TRow>(
                         >
                           {({ config: manualOrder, heldReseats }) => (
                             <FieldExtentsContext.Provider value={fieldExtents}>
-                              {renderIsolated(
-                                DataViewSlots.View,
-                                activeInstance.viewType as unknown as Contribution,
-                                { ...renderProps, manualOrder, heldReseats },
-                              )}
+                              <SectionTallyProvider
+                                value={
+                                  tallyNoun === undefined ? null : reportTally
+                                }
+                              >
+                                {renderIsolated(
+                                  DataViewSlots.View,
+                                  activeInstance.viewType as unknown as Contribution,
+                                  { ...renderProps, manualOrder, heldReseats },
+                                )}
+                              </SectionTallyProvider>
                             </FieldExtentsContext.Provider>
                           )}
                         </PendingMoveOverlay>
@@ -2480,6 +2517,7 @@ function DataViewBodyInner<TRow>(
                 density={chrome.density}
                 arrangement={arrangement}
                 searchPlaceholder={chrome.searchPlaceholder}
+                tally={tallyNode}
                 searchable={searchable}
                 {...(search?.suggestions === undefined
                   ? {}

@@ -19,6 +19,7 @@ export const DATA_VIEW_PARTS = [
   "dv.quick-filters",
   "dv.tools-pill",
   "dv.search",
+  "dv.tally",
   "dv.search-scope",
   "dv.control",
   "dv.pill-divider",

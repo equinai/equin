@@ -60,6 +60,19 @@ consumer must account for that.
   `searchBorder` (`border-search-border`; transparent), `searchInk`
   (`text-search-ink`; unset = inherited) and `searchPlaceholderInk`
   (`placeholder:text-search-placeholder-ink`; faint).
+- **Toolbar controls and tally**: `toolbarControlForm` icon|labelled (icon)
+  — the labelled picker's box `toolbarPickerBorder` (`border-toolbar-picker-border`),
+  `toolbarPickerRadius` (`rounded-toolbar-picker`), its label cell
+  `toolbarPickerLabelFill` / `Ink` (muted / muted-foreground), its value
+  cell `toolbarPickerValueFill` / `Ink` (transparent / currentColor) and its
+  widest before it ellipsizes `toolbarPickerValueMax` (12rem, read as a var), its
+  words the `toolbarPicker` pick (caption); the tally's `tallyInk` (faint)
+  and `tally` pick (caption).
+- **Row terms** (`QuietOption`, a row view's tags and statuses):
+  `rowTermForm` dot|chip (dot), the chip's `rowTermChipBorder`,
+  `rowTermChipRadius` (`rounded-row-term-chip`; `--radius-control-xs`),
+  `rowTermChipPadX` (`px-row-term-chip`; xsm), `rowTermChipInk`
+  (currentColor), `rowTermChipDot` show|hide (show).
 - **View chip policy** (enumerated, read by style queries): `viewChipIcon`
   always|never, `viewChipLabel` always|active, `viewAddSeparator` show|hide
   (hide), `narrowCreateLabel` show|hide (show).
@@ -126,10 +139,10 @@ The pane's shared content inset is not here: it is density's `contentInset`
     - `DATA_VIEW_PICKS`
     - `dataViewGroup`
 - Cross-plugin:
-  - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/density` ×13
+  - Uses tokens: 24 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/density` ×14
     - `ui/tokens/color-palette` ×6
-    - `ui/tokens/shape` ×2
+    - `ui/tokens/shape` ×3
     - `ui/tokens/shadow --shadow`
   - Tokens used by:
     - `conversations/before-after`

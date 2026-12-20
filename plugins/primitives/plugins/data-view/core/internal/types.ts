@@ -1380,6 +1380,23 @@ export type SectionCount =
   { kind: "exact"; n: number } | { kind: "atLeast"; n: number };
 
 /**
+ * What the active view draws, counted: the rows its sections hold and — while
+ * grouped — how many groups (`null` ungrouped). Each a lower bound while rows
+ * remain unread. Reported by the view's section pipeline; drawn by the
+ * toolbar as {@link DataViewBaseProps.tally} asks.
+ */
+export interface DataViewTally {
+  rows: SectionCount;
+  groups: SectionCount | null;
+}
+
+/** What one row is called, singular and plural ("song" / "songs"). */
+export interface DataViewTallyNoun {
+  one: string;
+  other: string;
+}
+
+/**
  * One row entry within a `DataViewSection`: a 1:1 wrapper around a row, or —
  * aggregating (`aggregate`) — one entry standing for a collapsed group of rows
  * sharing a key (`aggregateCount` / `members`). Attaching (`attach`), it also
@@ -3265,6 +3282,21 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    * ("Search apps"). Default `"Search…"`.
    */
   searchPlaceholder?: string;
+  /**
+   * Draw a tally of what the active view shows in the toolbar — "3,515 songs ·
+   * 17 groups": its top-level entries as the sections count them (after
+   * search and filter; an aggregate and a `fold.by` fold row count once, an
+   * attached row not at all, a `fold.limit` fold hides none) and, while
+   * grouped, its top-level groups (an `alwaysGroup` section with no row
+   * included), each "N+" while rows remain unread. The value names a row (`{ one: "song", other: "songs" }`). Counted
+   * by the view's own sections (every view drawn through
+   * `useDataViewSections`), so it says what is drawn; a view that partitions
+   * otherwise (the nested table) reports none and no tally is drawn — nor
+   * while the view has not reported yet. Absent: no tally. The wide band
+   * places it (`ToolbarParts.tally`); the compact fold and a hosted or
+   * sections toolbar draw none.
+   */
+  tally?: DataViewTallyNoun;
   /**
    * A panel the surface places beside its view — a facet sidebar, a tag
    * tree. It renders INSIDE the DataView's controls context, so code in it

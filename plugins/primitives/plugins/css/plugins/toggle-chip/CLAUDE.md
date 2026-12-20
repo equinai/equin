@@ -95,8 +95,8 @@ filter rule reads as "custom").
     - `ui/tokens/density` ×15
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/shape` ×5
-  - Imported by: 63 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×27
+  - Imported by: 62 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×26
     - `primitives` ×8
     - `debug` ×5
     - `stats` ×5

@@ -98,6 +98,10 @@ export type {
 } from "./slots";
 export { getDataViewDescriptor } from "./internal/descriptors";
 export { useDataViewControls } from "./components/controls/controls-context";
+export {
+  DataViewTypeToggle,
+  type DataViewTypeOption,
+} from "./components/view-type-toggle";
 export { useDataViewActiveState } from "./internal/active-state";
 export { useDataViewLiveRead } from "./internal/live-read";
 export {

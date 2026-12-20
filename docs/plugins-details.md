@@ -8718,7 +8718,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: 106 symbols — full list in [`plugins/apps/plugins/image-studio/plugins/gallery/REFERENCE.md`](../plugins/apps/plugins/image-studio/plugins/gallery/REFERENCE.md)
               - `apps/image-studio/canvas` ×29
               - `primitives/css/ui-kit` ×21
-              - `primitives/data-view` ×19
+              - `primitives/data-view` ×20
               - `infra/endpoints` ×4
               - `primitives/kept-state` ×4
               - `primitives/pane` ×4
@@ -8736,7 +8736,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/css/theme-boundary.Theme`
-              - `primitives/css/toggle-chip.SegmentedControl`
               - `primitives/dom/scroll-reveal.focusElement`
               - `primitives/dom/web-storage.defineStore`
               - `primitives/icon-button.IconButton`
@@ -64608,8 +64607,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×15
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/shape` ×5
-            - Imported by: 63 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
-              - `apps` ×27
+            - Imported by: 62 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
+              - `apps` ×26
               - `primitives` ×8
               - `debug` ×5
               - `stats` ×5
@@ -64825,8 +64824,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 493 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `ui/tokens/data-view` ×123
+            - Uses tokens: 504 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `ui/tokens/data-view` ×134
               - `ui/tokens/density` ×108
               - `ui/tokens/color-palette` ×81
               - `ui/tokens/type-scale` ×56
@@ -65305,6 +65304,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSources`
           - `DataViewSwitcherProps`
           - `DataViewTail`
+          - `DataViewTypeOption`
           - `DataViewViewEdits`
           - `DataViewViewportSink`
           - `DropTargetProps`
@@ -65417,6 +65417,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSwitcher`
           - `DataViewTailLine`
           - `DataViewTailResumesIn`
+          - `DataViewTypeToggle`
           - `DataViewViewChip`
           - `DataViewViewList`
           - `DataViewViews`
@@ -65594,6 +65595,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSectionPaging`
           - `DataViewSurfaceChrome`
           - `DataViewTail`
+          - `DataViewTally`
+          - `DataViewTallyNoun`
           - `DataViewToolbarSpec`
           - `DataViewViewEdits`
           - `DataViewViewportSink`
@@ -65758,9 +65761,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `visibleSections`
           - `windowsSurface`
       - Cross-plugin:
-        - Uses tokens: 115 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ui/tokens/data-view` ×64
-          - `ui/tokens/density` ×16
+        - Uses tokens: 128 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ui/tokens/data-view` ×76
+          - `ui/tokens/density` ×17
           - `ui/tokens/color-palette` ×11
           - `ui/tokens/categorical` ×10
           - `ui/tokens/type-scale` ×6
@@ -82965,10 +82968,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DATA_VIEW_PICKS`
               - `dataViewGroup`
           - Cross-plugin:
-            - Uses tokens: 22 vars — full list in [`plugins/ui/plugins/tokens/plugins/data-view/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/data-view/REFERENCE.md)
-              - `ui/tokens/density` ×13
+            - Uses tokens: 24 vars — full list in [`plugins/ui/plugins/tokens/plugins/data-view/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/data-view/REFERENCE.md)
+              - `ui/tokens/density` ×14
               - `ui/tokens/color-palette` ×6
-              - `ui/tokens/shape` ×2
+              - `ui/tokens/shape` ×3
               - `ui/tokens/shadow --shadow`
             - Tokens used by:
               - `conversations/before-after`

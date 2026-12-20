@@ -323,6 +323,14 @@
     --color-search-ink: var(--search-ink);
     --color-search-placeholder-ink: var(--search-placeholder-ink);
     --color-toolbar-rule-ink: var(--toolbar-rule-ink);
+    --color-toolbar-picker-border: var(--toolbar-picker-border);
+    --color-toolbar-picker-label-fill: var(--toolbar-picker-label-fill);
+    --color-toolbar-picker-label-ink: var(--toolbar-picker-label-ink);
+    --color-toolbar-picker-value-fill: var(--toolbar-picker-value-fill);
+    --color-toolbar-picker-value-ink: var(--toolbar-picker-value-ink);
+    --color-tally-ink: var(--tally-ink);
+    --color-row-term-chip-border: var(--row-term-chip-border);
+    --color-row-term-chip-ink: var(--row-term-chip-ink);
     --color-group-chip-fill: var(--group-chip-fill);
     --color-group-pill-fill: var(--group-pill-fill);
     --color-list-time-ink: var(--list-time-ink);
@@ -909,6 +917,11 @@
 @utility rounded-view-chip { border-radius: var(--view-chip-radius); } /* twmerge: extend rounded */
 @utility rounded-view-add { border-radius: var(--view-add-radius); } /* twmerge: extend rounded */
 @utility rounded-create { border-radius: var(--create-radius); } /* twmerge: extend rounded */
+/* A labelled toolbar picker's corners (`toolbarPickerRadius`), and a row
+ * view's outlined term chip's corners and inline padding (`rowTermChip*`). */
+@utility rounded-toolbar-picker { border-radius: var(--toolbar-picker-radius); } /* twmerge: extend rounded */
+@utility rounded-row-term-chip { border-radius: var(--row-term-chip-radius); } /* twmerge: extend rounded */
+@utility px-row-term-chip { padding-inline: var(--row-term-chip-pad-x); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */
 /* A labelled create button's inline padding: `createPadStart/End`, unset =
  * the `sm` button's own `px-control-sm` sides; on a narrow band without its
  * words, `createPadNarrow` both sides (unset = the start's). */

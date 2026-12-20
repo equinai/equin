@@ -38,6 +38,12 @@ const VARIANT_DOT: Record<BadgeVariant, string> = {
  * presentation of a chip-typed cell (`TableCellProps.presentation`), and the
  * read of a tinted option with no `variant`. The `hint` is the label's
  * tooltip, as it is the chip's.
+ *
+ * A theme may draw the term as an OUTLINED chip instead (`rowTermForm:
+ * chip`): the same dot and label inside a hairline box
+ * (`rowTermChipBorder` / `Radius` / `PadX` / `Ink`), the dot dropped under
+ * `rowTermChipDot: hide` — never the table's filled chip. Read by style
+ * query, so the default (`dot`) draws exactly the run above.
  */
 export function QuietOption({
   option,
@@ -55,7 +61,7 @@ export function QuietOption({
         ? { backgroundColor: option.swatch }
         : undefined;
   return (
-    <Line as="span" className="gap-xs">
+    <Line as="span" className={cn("gap-xs", TERM_CHIP)}>
       <span
         aria-hidden
         data-enum-dot=""
@@ -63,6 +69,7 @@ export function QuietOption({
           "inline-block size-[7px] rounded-full",
           rigidClass(),
           style === undefined && VARIANT_DOT[option?.variant ?? "muted"],
+          TERM_CHIP_DOT,
         )}
         style={style}
       />
@@ -70,6 +77,20 @@ export function QuietOption({
     </Line>
   );
 }
+
+/** The term as an outlined chip (`rowTermForm: chip`); nothing by default.
+ *  Spelled out whole: Tailwind generates only the classes it reads. */
+const TERM_CHIP = cn(
+  "[@container_style(--row-term-form:chip)]:border",
+  "[@container_style(--row-term-form:chip)]:border-row-term-chip-border",
+  "[@container_style(--row-term-form:chip)]:rounded-row-term-chip",
+  "[@container_style(--row-term-form:chip)]:px-row-term-chip",
+  "[@container_style(--row-term-form:chip)]:text-row-term-chip-ink",
+);
+
+/** The chip's dot, dropped under `rowTermChipDot: hide`. */
+const TERM_CHIP_DOT =
+  "[@container_style(--row-term-form:chip)]:[@container_style(--row-term-chip-dot:hide)]:hidden";
 
 /** A variant's ink as a glyph colour, beside {@link VARIANT_DOT}. */
 const VARIANT_INK: Record<BadgeVariant, string> = {

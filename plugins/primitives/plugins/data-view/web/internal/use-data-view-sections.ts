@@ -28,6 +28,7 @@ import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/
 import { IDENTITY_GROUPING } from "./identity-grouping";
 import { bucketIdentity } from "./bucket-identity";
 import { useFlatRows } from "./use-flat-rows";
+import { useReportSectionTally } from "./section-tally";
 import { makeSortComparator } from "./sort-rows";
 import { foldSections, makeFoldKeep } from "./fold-sections";
 import {
@@ -875,7 +876,7 @@ export function useDataViewSections<TRow>(
     matchesKeep,
     opts.releasedAbove ?? 0,
   );
-  return useMemo(() => {
+  const result = useMemo(() => {
     const keyOf = rowKey ?? ((_row: TRow, i: number) => String(i));
     // Attached rows leave the partition; each keeps its index in the flat
     // rows, so an index-based key names the same row either way.
@@ -983,6 +984,10 @@ export function useDataViewSections<TRow>(
     above,
     headSummary,
   ]);
+  // The toolbar's tally, when the surface asked for one: what these sections
+  // hold, reported up to the host (a no-op otherwise).
+  useReportSectionTally(result, groupBy != null);
+  return result;
 }
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set();

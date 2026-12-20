@@ -32,6 +32,8 @@ const PICKED_PARTS = {
   cell: "caption",
   cellNumeric: "caption",
   listTitle: "label",
+  toolbarPicker: "caption",
+  tally: "caption",
 } as const satisfies Record<string, PickRung>;
 
 export type DataViewPickedPart = keyof typeof PICKED_PARTS;
@@ -328,6 +330,38 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     label: "List title family",
     values: PICK_FAMILIES,
   },
+  // A labelled toolbar picker's words (`toolbarControlForm: labelled`): caption.
+  toolbarPickerRole: {
+    default: "caption",
+    label: "Toolbar picker type role",
+    values: PICK_RUNGS,
+  },
+  toolbarPickerEmphasis: {
+    default: "role",
+    label: "Toolbar picker emphasis",
+    values: PICK_EMPHASES,
+  },
+  toolbarPickerFamily: {
+    default: "role",
+    label: "Toolbar picker family",
+    values: PICK_FAMILIES,
+  },
+  // The toolbar's tally (`DataViewProps.tally`): caption.
+  tallyRole: {
+    default: "caption",
+    label: "Tally type role",
+    values: PICK_RUNGS,
+  },
+  tallyEmphasis: {
+    default: "role",
+    label: "Tally emphasis",
+    values: PICK_EMPHASES,
+  },
+  tallyFamily: {
+    default: "role",
+    label: "Tally family",
+    values: PICK_FAMILIES,
+  },
 
   // ── Inks ───────────────────────────────────────────────────────────────
   cardSubtitleInk: {
@@ -473,6 +507,53 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     label: "Toolbar control icon size",
   },
   toolbarControlInk: { default: "currentColor", label: "Toolbar control ink" },
+  // How a toolbar control's trigger draws (Filter, Sort, a promoted setting:
+  // "Group by"): its glyph alone, the name in its tooltip (`icon`), or a
+  // labelled picker — the control's name in a label cell, then what it is set
+  // to ("Group by │ Genre"), in one outlined box (`labelled`). One form at
+  // every width: the compact fold draws its own rows either way. An action
+  // control (Expand all) and an inline promoted setting keep their own form.
+  toolbarControlForm: {
+    default: "icon",
+    label: "Toolbar control form",
+    values: ["icon", "labelled"] as const,
+  },
+  // The labelled picker's box: its outline and corners, the label cell's fill
+  // and ink, the value cell's fill and ink.
+  toolbarPickerBorder: {
+    default: "var(--border)",
+    label: "Toolbar picker border",
+  },
+  toolbarPickerRadius: {
+    default: "var(--radius)",
+    label: "Toolbar picker radius",
+  },
+  toolbarPickerLabelFill: {
+    default: "var(--muted)",
+    label: "Toolbar picker label fill",
+  },
+  toolbarPickerLabelInk: {
+    default: "var(--muted-foreground)",
+    label: "Toolbar picker label ink",
+  },
+  toolbarPickerValueFill: {
+    default: "transparent",
+    label: "Toolbar picker value fill",
+  },
+  toolbarPickerValueInk: {
+    default: "currentColor",
+    label: "Toolbar picker value ink",
+  },
+  // The widest the value cell grows ("Status is Done, Priority is High +2")
+  // before it ellipsizes, so a long summary never widens the bar. Read as a
+  // var.
+  toolbarPickerValueMax: {
+    default: "12rem",
+    label: "Toolbar picker value max width",
+  },
+  // The tally a surface asks for (`DataViewProps.tally`: "3,515 songs · 17
+  // groups"): its ink.
+  tallyInk: { default: "var(--faint-foreground)", label: "Tally ink" },
   // A pill's padding (`p-2xs`) and the gap between its items (`gap-2xs`).
   pillPadX: { default: "var(--space-2xs)", label: "Pill inline padding" },
   pillPadY: { default: "var(--space-2xs)", label: "Pill block padding" },
@@ -820,6 +901,35 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   // The gap between a list row's aligned trailing slots, and the ink of a
   // row's times — its `edge` and every instant (data-view's `wearsTimeInk`),
   // in a list row and a table column alike.
+  // How an option value drawn as a TERM — a dot and its label: a row view's
+  // tags and statuses (a list, the nested table's outline), and a tinted
+  // option with no variant anywhere — presents: as that run (`dot`), or as
+  // an outlined chip (`chip`) — its outline, corners, inline padding and ink
+  // below, and whether it keeps the option's dot inside (`rowTermChipDot`).
+  // A table's filled chip (an option with a variant) is not a term.
+  rowTermForm: {
+    default: "dot",
+    label: "Row term form",
+    values: ["dot", "chip"] as const,
+  },
+  rowTermChipBorder: {
+    default: "var(--border)",
+    label: "Row term chip border",
+  },
+  rowTermChipRadius: {
+    default: "var(--radius-control-xs)",
+    label: "Row term chip radius",
+  },
+  rowTermChipPadX: {
+    default: "var(--space-xsm)",
+    label: "Row term chip padding",
+  },
+  rowTermChipInk: { default: "currentColor", label: "Row term chip ink" },
+  rowTermChipDot: {
+    default: "show",
+    label: "Row term chip dot",
+    values: ["show", "hide"] as const,
+  },
   listSlotGap: { default: "var(--space-md)", label: "List slot gap" },
   listTimeInk: {
     default: "var(--faint-foreground)",

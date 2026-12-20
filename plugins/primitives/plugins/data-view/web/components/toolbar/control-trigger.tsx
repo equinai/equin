@@ -2,6 +2,16 @@ import { useState, type ReactNode } from "react";
 import { ControlPanelPopover } from "@plugins/primitives/plugins/css/plugins/control-panel/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
+import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
+import {
+  Text,
+  rolePickClass,
+  rolePickScope,
+} from "@plugins/primitives/plugins/css/plugins/text/web";
+import { Icon } from "@plugins/ui/plugins/icons/web";
+import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
+import { DATA_VIEW_PICKS } from "@plugins/ui/plugins/tokens/plugins/data-view/core";
 import { dataPart, type ToolbarPartForms } from "../../../core";
 import { ROUND_AT_REST } from "./round-form";
 import type { DataViewControlAction } from "../../slots";
@@ -12,14 +22,91 @@ import type { ToolbarControl, ToolbarPanel } from "./use-toolbar-controls";
 const TOOLBAR_CONTROL_INK = "text-toolbar-control";
 
 /**
+ * A panel trigger's button in the labelled form: as wide as its picker, on
+ * the picker's corners (its hover and `secondary` fill follow the box). The
+ * icon form (the default) is untouched: none of these apply.
+ */
+const LABELLED_TRIGGER = cn(
+  "[@container_style(--toolbar-control-form:labelled)]:w-auto",
+  "[@container_style(--toolbar-control-form:labelled)]:rounded-toolbar-picker",
+);
+
+/**
+ * What a panel trigger draws inside its button: the control's glyph (the
+ * icon form) and the labelled picker — the name in a label cell, then what it
+ * is set to and a chevron, in one outlined box (`toolbarControlForm:
+ * labelled`). ONE button either way: the theme's style query shows one form
+ * and hides the other, so the popover keeps its one trigger. At rest (no
+ * summary) the picker draws the name alone, in the value cell — "Filter ▾";
+ * once set, the name moves to the label cell — "Group by │ Genre ▾".
+ */
+function TriggerGlyph({
+  icon,
+  label,
+  value,
+}: {
+  icon: IconRef;
+  label: string;
+  value: string | null;
+}): ReactNode {
+  const pick = DATA_VIEW_PICKS.toolbarPicker;
+  const words = rolePickClass(pick.fallback);
+  return (
+    <span className="contents">
+      <span className="contents [@container_style(--toolbar-control-form:labelled)]:hidden">
+        <Icon icon={icon} />
+      </span>
+      <span
+        className="hidden [@container_style(--toolbar-control-form:labelled)]:contents"
+        aria-hidden
+      >
+        <Clip
+          as="span"
+          className="block h-full border border-toolbar-picker-border rounded-toolbar-picker"
+          style={rolePickScope(pick)}
+        >
+          <Line as="span" className="h-full">
+            {value === null ? null : (
+              <Line
+                as="span"
+                className={cn(
+                  "h-full px-sm bg-toolbar-picker-label-fill text-toolbar-picker-label-ink",
+                  words,
+                )}
+              >
+                {label}
+              </Line>
+            )}
+            <Line
+              as="span"
+              className={cn(
+                "h-full max-w-(--toolbar-picker-value-max) gap-2xs pl-sm pr-xs bg-toolbar-picker-value-fill text-toolbar-picker-value-ink",
+                words,
+              )}
+            >
+              {/* The button's tooltip already says it in full: no second native one. */}
+              <Text title="">{value ?? label}</Text>
+              <Icon icon={symbol("expand-more")} className="size-3.5" />
+            </Line>
+          </Line>
+        </Clip>
+      </span>
+    </span>
+  );
+}
+
+/**
  * ONE trigger for every toolbar control — there is no branch on which control it
  * is drawing. The toolbar used to hand-roll a `*BuilderTrigger` per control, each
  * with its own popover width and its own idea of what "active" looks like; the
  * only thing they actually differed in was an icon and a word.
  *
- * **It is icon-only, in every surface and at every width** — but for a
- * promoted setting the surface asked to draw inline (`promote.inline`, a
- * slider), which is its own control rather than a trigger. A ghost `IconButton`
+ * **It draws one form in every surface and at every width** — icon-only by
+ * default; a theme may draw every panel trigger as a labelled picker
+ * (`toolbarControlForm: labelled` — the name, then what it is set to), still
+ * one form at every width — but for a promoted setting the surface asked to
+ * draw inline (`promote.inline`, a slider), which is its own control rather
+ * than a trigger, and an action control, which keeps its glyph. A ghost `IconButton`
  * at rest; `secondary` once the control is narrowing what you see. Nothing else
  * changes — no summary text on the button, no `+N` badge, and above all no
  * width-dependent form. A control that reads one way in a wide pane and another
@@ -118,13 +205,22 @@ function PanelTrigger({
       label={panel.label}
       trigger={
         <IconButton
-          icon={panel.icon}
+          icon={
+            <TriggerGlyph
+              icon={panel.icon}
+              label={panel.label}
+              value={
+                summary ? summary.label + (suffix ? ` +${suffix}` : "") : null
+              }
+            />
+          }
           label={label}
           tooltip={tooltip}
           variant={active ? "secondary" : "ghost"}
           shape={form === "round" ? "pill" : "default"}
           className={cn(
             !active && (form === "round" ? ROUND_AT_REST : TOOLBAR_CONTROL_INK),
+            LABELLED_TRIGGER,
           )}
           {...dataPart("dv.control")}
         />

@@ -67,6 +67,13 @@ export interface ToolbarParts {
    * to the search: it is the only way to narrow a search to the view.
    */
   searchScope: ReactNode;
+  /**
+   * What the active view shows, counted — "3,515 songs · 17 groups" — while
+   * the surface asks for it (`DataViewProps.tally`) and the view has
+   * reported it; `null` otherwise. Render it when present, among the tools
+   * (the default arrangement places it before the surface's actions).
+   */
+  tally: ReactNode;
   /** One trigger per applicable `DataViewSlots.Control`, in order, in
    *  `forms.controls`. */
   controls: ReactNode;

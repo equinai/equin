@@ -36,7 +36,7 @@ The gallery pane (`/images`, the app's index).
   - Uses: 106 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/image-studio/canvas` ×29
     - `primitives/css/ui-kit` ×21
-    - `primitives/data-view` ×19
+    - `primitives/data-view` ×20
     - `infra/endpoints` ×4
     - `primitives/kept-state` ×4
     - `primitives/pane` ×4
@@ -54,7 +54,6 @@ The gallery pane (`/images`, the app's index).
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/theme-boundary.Theme`
-    - `primitives/css/toggle-chip.SegmentedControl`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/icon-button.IconButton`

@@ -24,7 +24,7 @@ const WIDE = "@min-[560px]/capsule:hidden";
 
 /**
  * One centred pill: [view chip | quick filters | search (the grow cell) | divider | control
- * circles | actions | round create]. The surface title is not drawn — a page
+ * circles | tally | actions | round create]. The surface title is not drawn — a page
  * using the capsule states its own heading above it.
  */
 function CapsuleToolbar({
@@ -33,6 +33,7 @@ function CapsuleToolbar({
   search,
   controls,
   foldedControls,
+  tally,
   actions,
   creators,
 }: ToolbarParts): ReactNode {
@@ -61,6 +62,7 @@ function CapsuleToolbar({
             </Center>
             <Line className={cn("gap-2xs", NARROW)}>{controls}</Line>
             <Line className={WIDE}>{foldedControls}</Line>
+            {tally}
             {/* eslint-disable-next-line row-actions/no-raw-actions-slot -- surface-level toolbar actions, one per DataView, not a per-row cluster */}
             {actions}
             {creators}
