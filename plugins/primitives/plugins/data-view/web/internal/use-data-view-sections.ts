@@ -20,6 +20,8 @@ import {
   type GroupingRow,
   type SectionCount,
   sumSectionCounts,
+  entryRowKey,
+  placementKey,
   type ViewState,
 } from "../../core";
 import { useGroupingRegistry } from "../grouping-slot";
@@ -96,8 +98,26 @@ export function isGroupableField<TRow>(
   field: FieldDef<TRow>,
   hasGrouping: (typeId: string) => boolean,
 ): boolean {
+  // A multi-valued field groups only when it asks to: a row under each of
+  // its values is a new shape of section, never a default.
+  if (isMultiValuedGroup(field)) return true;
   if (!field.value) return false;
   return field.groupable ?? hasGrouping(field.type ?? "text");
+}
+
+/**
+ * Whether grouping by `field` puts a row in one section per value it holds:
+ * a multi-valued field (`values`, no `value`) that asked to group
+ * (`groupable: true`). One that did not ask groups nothing — a view state
+ * naming it reads as ungrouped, as it always did. See
+ * `DataViewRowEntry.placement`.
+ */
+export function isMultiValuedGroup<TRow>(field: FieldDef<TRow>): boolean {
+  return (
+    field.value === undefined &&
+    field.values !== undefined &&
+    field.groupable === true
+  );
 }
 
 /** What `partitionIntoSections` needs beyond the rows: the injected grouping
@@ -171,8 +191,9 @@ export function partitionIntoSections<TRow>(
     : undefined;
 
   const completeness = opts.rowsComplete ?? true;
+  const multi = field !== undefined && isMultiValuedGroup(field);
   // Ungrouped (or an unresolvable/value-less group field): one implicit section.
-  if (!groupBy || !field?.value) {
+  if (!groupBy || !field || (!field.value && !multi)) {
     return [
       {
         key: null,
@@ -185,6 +206,18 @@ export function partitionIntoSections<TRow>(
   // Declared by the server: every section it listed, in its order, with the
   // rows of its own read — an empty one too (its header, count and footer are
   // what start its read). The count is the server's, so it is exact.
+  if (
+    multi &&
+    opts.sectioning !== undefined &&
+    opts.sectioning.kind !== "bucket"
+  ) {
+    // No live source offers it (`liveGroupLowering`): a server's sections are
+    // one per row, and a row in several would need a partition it does not run.
+    throw new Error(
+      `[data-view] field "${field.id}" is multi-valued (\`values\`): it groups in memory only, ` +
+        `never in ${opts.sectioning.kind} sections.`,
+    );
+  }
   if (opts.sectioning?.kind === "declared") {
     let index = 0;
     return opts.sectioning.sections.map((declared) => ({
@@ -205,8 +238,12 @@ export function partitionIntoSections<TRow>(
   // Project once: the plan phase needs the whole value set before it can order
   // its sections, and re-projecting per row afterwards would run the consumer's
   // accessor twice.
-  const project = field.value;
-  const values = rows.map((row) => project(row));
+  // A multi-valued field: every value of a row is bucketed, the row placed
+  // in each of their buckets.
+  const valuesOf: (row: TRow) => readonly FieldValue[] = multi
+    ? field.values!
+    : (row) => [field.value!(row)];
+  const values = rows.map((row) => valuesOf(row));
   const grouping = opts.resolveGrouping(
     field.type ?? "text",
     groupBy.groupingId,
@@ -223,7 +260,7 @@ export function partitionIntoSections<TRow>(
   const bucketOf = grouping.plan({
     now: opts.now,
     format: opts.format,
-    values: [...values.filter((v) => v != null), ...alwaysValues],
+    values: [...values.flat().filter((v) => v != null), ...alwaysValues],
     field: field as FieldDef<unknown>,
   });
 
@@ -357,14 +394,7 @@ export function partitionIntoSections<TRow>(
       ? completeness.order.direction
       : null;
   let tailOrder: number | null = null;
-  rows.forEach((row, i) => {
-    const value = values[i] as FieldValue;
-    const bucketed = value == null ? null : bucketOf(value, rowReader(row));
-    if (!bucketed) {
-      nullBucket.rows.push(row);
-      return;
-    }
-    place(bucketed).rows.push(row);
+  const noteTail = (row: TRow, bucketed: GroupBucket): void => {
     if (
       readOrder !== null &&
       typeof completeness === "object" &&
@@ -376,6 +406,22 @@ export function partitionIntoSections<TRow>(
     ) {
       tailOrder = bucketed.order;
     }
+  };
+  rows.forEach((row, i) => {
+    // One placement per distinct bucket of the row's values (two values in
+    // one bucket — a date grouping's same day — place it once); none
+    // bucketable ⇒ "None".
+    const placed = new Set<Bucket>();
+    for (const value of values[i]!) {
+      const bucketed = value == null ? null : bucketOf(value, rowReader(row));
+      if (!bucketed) continue;
+      const bucket = place(bucketed);
+      if (placed.has(bucket)) continue;
+      placed.add(bucket);
+      bucket.rows.push(row);
+      noteTail(row, bucketed);
+    }
+    if (placed.size === 0) nullBucket.rows.push(row);
   });
   // Before the tail's bucket in read order: nothing unloaded can land there.
   const settledBeforeTail = (bucket: Bucket): boolean =>
@@ -399,9 +445,23 @@ export function partitionIntoSections<TRow>(
 
   // Index counter is global across sections so `rowKey(row, index)` stays
   // stable and unique even when the consumer's key depends on the index.
+  // Multi-valued: a row is keyed once (by its index in `rows`), and each of
+  // its placements by that key and its section's.
   let globalIndex = 0;
-  const entriesOf = (bucket: Bucket) =>
-    bucket.rows.map((row) => ({ row, key: rowKey(row, globalIndex++) }));
+  const indexOf = multi ? new Map(rows.map((row, i) => [row, i])) : null;
+  const entriesOf = (
+    bucket: Bucket,
+    sectionKey: string,
+  ): DataViewRowEntry<TRow>[] =>
+    bucket.rows.map((row) => {
+      if (indexOf === null) return { row, key: rowKey(row, globalIndex++) };
+      const own = rowKey(row, indexOf.get(row)!);
+      return {
+        row,
+        key: placementKey(own, sectionKey),
+        placement: { rowKey: own, sectionKey },
+      };
+    });
   const ownCount = (bucket: Bucket) =>
     sectionCount(bucket.rows, rows, completeness, { fieldId: field.id });
   const withIdentity = (bucket: Bucket) => ({
@@ -428,7 +488,7 @@ export function partitionIntoSections<TRow>(
           key,
           label: bucket.label,
           count: ownCount(bucket),
-          entries: entriesOf(bucket),
+          entries: entriesOf(bucket, key),
           nesting: { depth, parentKey },
           ...withIdentity(bucket),
         });
@@ -453,7 +513,7 @@ export function partitionIntoSections<TRow>(
           settledBeforeTail(bucket)
             ? exactCount(bucket.rows.length)
             : ownCount(bucket),
-        entries: entriesOf(bucket),
+        entries: entriesOf(bucket, key),
         ...withIdentity(bucket),
       });
     });
@@ -465,7 +525,7 @@ export function partitionIntoSections<TRow>(
       key: NULL_GROUP_KEY,
       label: nullBucket.label,
       count: ownCount(nullBucket),
-      entries: entriesOf(nullBucket),
+      entries: entriesOf(nullBucket, NULL_GROUP_KEY),
     });
   }
   return sections;
@@ -481,6 +541,10 @@ export function partitionIntoSections<TRow>(
  */
 export function rollUpNestedCounts<TRow>(
   sections: DataViewSection<TRow>[],
+  /** Placed rows (a multi-valued group-by): how many distinct rows each
+   *  section's subtree holds (`countPlacedRows`) — a row placed in two
+   *  sections of one subtree counts once, where a sum would count it twice. */
+  placed?: PlacedRowCounts,
 ): DataViewSection<TRow>[] {
   if (!sections.some((s) => s.nesting)) return sections;
   // Children before parents: walk tree order backwards, folding each nested
@@ -490,10 +554,13 @@ export function rollUpNestedCounts<TRow>(
   for (let i = sections.length - 1; i >= 0; i--) {
     const section = sections[i]!;
     if (!section.nesting || section.key === null) continue;
-    const total = sumSectionCounts([
+    const summed = sumSectionCounts([
       section.count,
       ...(parts.get(section.key) ?? []),
     ]);
+    const distinct = placed?.subtree.get(section.key);
+    const total =
+      distinct === undefined ? summed : { kind: summed.kind, n: distinct };
     totals.set(section.key, total);
     const parentKey = section.nesting.parentKey;
     if (parentKey !== null) {
@@ -507,6 +574,50 @@ export function rollUpNestedCounts<TRow>(
       ? { ...section, count: totals.get(section.key)! }
       : section,
   );
+}
+
+/** Distinct rows of a partition whose rows may sit in several sections. */
+export interface PlacedRowCounts {
+  /** Each section's subtree (itself and every descendant section). */
+  subtree: ReadonlyMap<string, number>;
+  /** Every section together — what the toolbar's tally counts. */
+  all: number;
+}
+
+/**
+ * Pure step (testable without React): the distinct rows `sections` hold, by
+ * each entry's record (`entryRowKey`) — `null` when no entry is a placement
+ * (a single-valued partition, where sums already count each row once). Read
+ * before a fold, which takes entries out of `entries` while it holds them.
+ */
+export function countPlacedRows<TRow>(
+  sections: readonly DataViewSection<TRow>[],
+): PlacedRowCounts | null {
+  if (!sections.some((s) => s.entries.some((e) => e.placement))) return null;
+  const own = sections.map(
+    (s) => new Set(s.entries.map((e) => entryRowKey(e))),
+  );
+  const all = new Set(own.flatMap((set) => [...set]));
+  const subtree = new Map<string, Set<string>>();
+  // Children before parents (tree order backwards), each folding its set
+  // into its parent's.
+  for (let i = sections.length - 1; i >= 0; i--) {
+    const section = sections[i]!;
+    if (section.key === null) continue;
+    const set = subtree.get(section.key) ?? new Set<string>();
+    for (const key of own[i]!) set.add(key);
+    subtree.set(section.key, set);
+    const parentKey = section.nesting?.parentKey ?? null;
+    if (parentKey !== null) {
+      const parent = subtree.get(parentKey) ?? new Set<string>();
+      for (const key of set) parent.add(key);
+      subtree.set(parentKey, parent);
+    }
+  }
+  return {
+    subtree: new Map([...subtree].map(([key, set]) => [key, set.size])),
+    all: all.size,
+  };
 }
 
 /**
@@ -580,7 +691,11 @@ export function aggregateSections<TRow>(
     for (const entry of section.entries) {
       const key = aggregate.getKey(entry.row);
       if (key == null) {
-        out.push({ row: entry.row, key: entry.key });
+        out.push({
+          row: entry.row,
+          key: entry.key,
+          ...(entry.placement ? { placement: entry.placement } : {}),
+        });
         continue;
       }
       const bucket = buckets.get(key);
@@ -594,9 +709,12 @@ export function aggregateSections<TRow>(
     }
     for (const { entries, slot } of buckets.values()) {
       const members = entries.map((e) => e.row);
+      const placement = entries[0]!.placement;
       out[slot] = {
         row: pick(members),
         key: entries[0]!.key,
+        // The group stands on its first member's key, here as in its placement.
+        ...(placement ? { placement } : {}),
         aggregateCount: members.length,
         members,
         memberKeys: entries.map((e) => e.key),
@@ -636,7 +754,13 @@ export function hangAttached<TRow>(
   },
 ): DataViewSection<TRow>[] {
   if (resolved.childrenOf.size === 0) return sections;
-  const claimed = new Set<string>();
+  // A key's children hang under the first entry claiming it — per section
+  // when its rows are placed (a multi-valued group-by): a row placed in two
+  // sections carries its attached rows into both.
+  let claimed = new Set<string>();
+  // The section being hung, while its entries are placements: each child is
+  // placed in it too, so its key is unique across the surface.
+  let placedIn: string | null = null;
   const childEntries = (
     entry: DataViewRowEntry<TRow>,
   ): DataViewRowEntry<TRow>[] | null => {
@@ -656,7 +780,16 @@ export function hangAttached<TRow>(
       {
         key: null,
         count: { kind: "exact", n: rows.length },
-        entries: rows.map((row) => ({ row, key: opts.rowKey(row) })),
+        entries: rows.map((row) => {
+          const own = opts.rowKey(row);
+          return placedIn === null
+            ? { row, key: own }
+            : {
+                row,
+                key: placementKey(own, placedIn),
+                placement: { rowKey: own, sectionKey: placedIn },
+              };
+        }),
       },
     ];
     if (opts.manualRank) list = orderSectionsByRank(list, opts.manualRank);
@@ -667,10 +800,12 @@ export function hangAttached<TRow>(
     const children = childEntries(entry);
     return children ? { ...entry, children } : entry;
   };
-  return sections.map((section) => ({
-    ...section,
-    entries: section.entries.map(hang),
-  }));
+  return sections.map((section) => {
+    const placement = section.entries.find((e) => e.placement)?.placement;
+    if (placement) claimed = new Set();
+    placedIn = placement?.sectionKey ?? null;
+    return { ...section, entries: section.entries.map(hang) };
+  });
 }
 
 /**
@@ -916,6 +1051,9 @@ export function useDataViewSections<TRow>(
     if (aggregate) sections = aggregateSections(sections, aggregate);
     // Hang the attached rows under their parent's (ordered, aggregated) entry,
     // before the fold, so a fold keeps a parent whose child is selected.
+    // A row placed in several sections counts once (the tally, a parent's
+    // roll-up): counted here, before a fold takes entries out.
+    const placedRows = countPlacedRows(sections);
     if (attach && resolved) {
       sections = hangAttached(sections, resolved, {
         attach,
@@ -959,7 +1097,10 @@ export function useDataViewSections<TRow>(
     }
     // Roll nested counts up LAST: every step above writes a section's OWN
     // count, and a parent's header counts what its children's headers say.
-    return rollUpNestedCounts(sections);
+    return {
+      sections: rollUpNestedCounts(sections, placedRows ?? undefined),
+      placedRows: placedRows?.all ?? null,
+    };
   }, [
     placed,
     fields,
@@ -986,8 +1127,8 @@ export function useDataViewSections<TRow>(
   ]);
   // The toolbar's tally, when the surface asked for one: what these sections
   // hold, reported up to the host (a no-op otherwise).
-  useReportSectionTally(result, groupBy != null);
-  return result;
+  useReportSectionTally(result.sections, groupBy != null, result.placedRows);
+  return result.sections;
 }
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set();

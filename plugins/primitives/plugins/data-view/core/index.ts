@@ -96,6 +96,12 @@ export { membersRead } from "./internal/members-read";
 export type { DataViewMembersRead } from "./internal/members-read";
 export { applySectionMove, applySectionMoves } from "./internal/section-move";
 export { listedEntries } from "./internal/listed-entries";
+export {
+  entryRowKey,
+  placedEntryKey,
+  placementKey,
+} from "./internal/entry-placement";
+export type { DataViewEntryPlacement } from "./internal/entry-placement";
 export type { ListedEntries } from "./internal/listed-entries";
 
 export type {

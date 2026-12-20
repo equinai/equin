@@ -20,6 +20,8 @@ export default {
       loadingCount: 8,
       component: GalleryView,
       slots: GALLERY_SLOTS,
+      // Keys each card by its place and its record apart (`entryRowKey`).
+      placesRows: true,
     }),
   ],
 } satisfies PluginDefinition;

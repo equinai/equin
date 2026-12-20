@@ -35,6 +35,8 @@ export default {
       // Draws the rows a source attaches beneath others (`attach`) under them.
       nestsAttach: true,
       foldsBy: true,
+      // Keys each entry by its place and its record apart (`entryRowKey`).
+      placesRows: true,
       // Per view instance, from its settings: a caption row over the list —
       // the title field's label, and each trailing field's over its slot.
       configSchema: {

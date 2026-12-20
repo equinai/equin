@@ -15,6 +15,8 @@ export default {
       loadingVariant: "cards",
       component: IconsView,
       slots: ICONS_SLOTS,
+      // Keys each tile by its place and its record apart (`entryRowKey`).
+      placesRows: true,
       // Opts into flat manual-order: a grid renders one linear rank, so a tile's
       // left half drops before it and its right half after it.
       supportsManualOrder: true,

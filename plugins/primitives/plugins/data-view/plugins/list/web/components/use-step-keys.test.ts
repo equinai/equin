@@ -147,3 +147,28 @@ describe("stepPlan", () => {
     expect(stepPlan([entry("1", null)], "1", 1)).toBeNull();
   });
 });
+
+describe("stepOrder — rows placed in several sections (a multi-valued group-by)", () => {
+  const placed = (key: string, rows: string[]): DataViewSection<unknown> =>
+    ({
+      key,
+      entries: rows.map((r) => ({
+        key: `${r}\u0000${key}`,
+        row: { id: r },
+        placement: { rowKey: r, sectionKey: key },
+      })),
+    }) as unknown as DataViewSection<unknown>;
+  const order = stepOrder(
+    [placed("nouns", ["a", "b"]), placed("verbs", ["a", "c"])],
+    undefined,
+    () => false,
+  );
+  test("a placed row is stepped to once, at its first placement", () => {
+    expect(order.map((r) => r.record)).toEqual(["a", "b", "c"]);
+  });
+  test("a step reads the selection by its record, so it never loops back", () => {
+    expect(stepTarget(order, "a", 1)?.record).toBe("b");
+    expect(stepTarget(order, "b", 1)?.record).toBe("c");
+    expect(stepTarget(order, "c", 1)).toBeNull();
+  });
+});

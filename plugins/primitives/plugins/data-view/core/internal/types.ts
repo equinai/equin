@@ -36,6 +36,7 @@ import type { FieldOptionsWindow } from "./options-window";
 import type { FilterScope } from "./filter-scope";
 import type { Nesting } from "./nesting";
 import type { PlacementSpec, Slot } from "./placement";
+import type { DataViewEntryPlacement } from "./entry-placement";
 import type {
   HostedToolbar,
   SectionsToolbar,
@@ -874,6 +875,7 @@ interface FieldDefBase<TRow> {
   /**
    * Multi-value projection for tags-style fields. Folded into search and read by
    * the filter as a `stringArray` row value. Mutually exclusive with `value`.
+   * Grouped (opt-in, `groupable: true`), a row sits under each of its values.
    */
   values?: (row: TRow) => string[];
   /**
@@ -979,9 +981,17 @@ interface FieldDefBase<TRow> {
   sortable?: boolean;
   /**
    * Whether rows may be partitioned into sections by this field (the group-by
-   * picker lists groupable fields only). Default: **true for `enum`/`bool`**,
-   * false otherwise — mirroring how `sortable` defaults off `value`. A field
-   * with no `value` projection is never groupable regardless of this flag.
+   * picker lists groupable fields only). Default: true when the field's type
+   * declares a grouping (`DataViewSlots.Grouping`), false otherwise —
+   * mirroring how `sortable` defaults off `value`.
+   *
+   * A multi-valued field (`values`) is groupable only with `groupable: true`:
+   * grouped, a row sits in EVERY section of its values (none: the "None"
+   * section), one entry per placement (`DataViewRowEntry.placement`). In
+   * memory only — a live source does not offer it (no server partition of a
+   * multi-valued column yet) — and its rows take no drag: one rank and
+   * several sections give a drop no single meaning. A field with neither
+   * `value` nor `values` is never groupable.
    */
   groupable?: boolean;
   /** Include in default search accessor; default true for text/enum. */
@@ -1405,8 +1415,23 @@ export interface DataViewTallyNoun {
 export interface DataViewRowEntry<TRow> {
   /** Representative row (== the row when not aggregated). */
   row: TRow;
-  /** `rowKey(row)` — the React key + selection/hasChildren identity. */
+  /**
+   * The entry's identity in the drawing — React key, focus stop, window item.
+   * `rowKey(row)` (also the record's identity: selection, `hasChildren`) —
+   * except on an entry with a {@link placement}, whose row may sit in several
+   * sections: there it is the placement's own key, and the record's is
+   * `placement.rowKey`. Read a row's identity with `entryRowKey(entry)`.
+   */
   key: string;
+  /**
+   * Present on every entry of a MULTI-VALUED group-by (a `values` field
+   * grouped — `FieldDef.groupable`): the row sits in one section per value it
+   * holds, each placement its own entry, keyed by `placementKey(rowKey,
+   * sectionKey)`. One record, several entries: selection, `hasChildren` and
+   * every action name `placement.rowKey` (`entryRowKey`), and the toolbar's
+   * tally counts the row once.
+   */
+  placement?: DataViewEntryPlacement;
   /** >1 when this entry stands for a collapsed group (aggregating only). */
   aggregateCount?: number;
   /** Collapsed members (aggregating only). */

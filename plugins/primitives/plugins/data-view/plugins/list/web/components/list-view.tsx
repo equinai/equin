@@ -138,6 +138,7 @@ import {
   applySectionMoves,
   listedEntries,
   dataPart,
+  entryRowKey,
   foldGroupExpandKey,
   type DataViewFoldedRows,
   type LinkedHover,
@@ -395,7 +396,11 @@ interface ListRowConfig {
 interface ListEntryProps {
   config: ListRowConfig;
   row: unknown;
+  /** The entry's own key: its focus stop, its `data-row-key`, its drag id —
+   *  a placement's under a multi-valued group-by. */
   rowKey: string;
+  /** The record's key (`entryRowKey`): its hover, its reads, its tick. */
+  recordKey: string;
   aggregateCount: number | undefined;
   selected: boolean;
   hasChildren: boolean;
@@ -430,7 +435,7 @@ const ListEntry = memo(function ListEntry(props: ListEntryProps): ReactNode {
   // The row is the surface's hovered row — under the pointer here, or on
   // another surface showing the same rows. Read here, per row: a hover
   // re-renders the row it enters and the one it leaves, never the list.
-  const hovered = useIsHovered(props.config.hover, props.rowKey);
+  const hovered = useIsHovered(props.config.hover, props.recordKey);
   // The row's one activation, and the stop and click it makes the row (a
   // stop of the DataView's focus group: the arrows reach it). A row that
   // does not activate is neither.
@@ -883,10 +888,13 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
   );
   // The rows drawn as entries of their own, and each open fold row's
   // members: whether the open row and the selection's owner are on screen.
+  // A placed entry (a multi-valued group-by) is listed by its record's key
+  // too: `openRowId` and a members owner name records.
   const listedRows = new Set(
     sections.flatMap((section) =>
       section.entries.flatMap((e) => [
         e.key,
+        ...(e.placement ? [e.placement.rowKey] : []),
         ...(e.foldGroup && foldOpen(e)
           ? (e.children ?? []).map((m) => m.key)
           : []),
@@ -1033,7 +1041,13 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
   }
   const openRowShown = useRef<string | undefined>(undefined);
   const openRowDrawn = openRowId !== undefined && listedRows.has(openRowId);
-  const showOpenRow = useEventCallback((key: string) => {
+  const showOpenRow = useEventCallback((asked: string) => {
+    // A record asked for (`openRowId`, a members owner) opens at its first
+    // placement when its rows are placed (a multi-valued group-by).
+    const key =
+      sections
+        .flatMap((section) => section.entries)
+        .find((e) => e.placement?.rowKey === asked)?.key ?? asked;
     if (detailExclusive) setOpenDetail(key);
     else setExpanded([{ id: key, expanded: true }]);
     setDetailRevealKey(key);
@@ -1508,9 +1522,10 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
         config={config}
         row={entry.row}
         rowKey={entry.key}
+        recordKey={entryRowKey(entry)}
         aggregateCount={entry.aggregateCount}
-        selected={entry.key === props.selectedRowId}
-        hasChildren={props.hasChildren?.(entry.key) ?? false}
+        selected={entryRowKey(entry) === props.selectedRowId}
+        hasChildren={props.hasChildren?.(entryRowKey(entry)) ?? false}
         open={detail ? detailOpen(entry.key) : false}
         childCount={entry.children?.length ?? 0}
         childrenOpen={open}
@@ -1569,9 +1584,10 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
               config={config}
               row={entry.row}
               rowKey={entry.key}
+              recordKey={entryRowKey(entry)}
               aggregateCount={entry.aggregateCount}
-              selected={entry.key === props.selectedRowId}
-              hasChildren={props.hasChildren?.(entry.key) ?? false}
+              selected={entryRowKey(entry) === props.selectedRowId}
+              hasChildren={props.hasChildren?.(entryRowKey(entry)) ?? false}
               open={open}
               childCount={0}
               childrenOpen={false}
@@ -1603,6 +1619,7 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
                   config={memberRow}
                   row={member.row}
                   rowKey={member.key}
+                  recordKey={member.key}
                   aggregateCount={undefined}
                   selected={member.key === props.selectedRowId}
                   hasChildren={false}
@@ -2484,7 +2501,7 @@ function TreeChromeRow({
       <div className="contents rail:block rail:sr-only">
         {/* eslint-disable-next-line layout/no-adhoc-layout -- flexible truncating label, a row-level flex child of TreeRowChrome's flex row (it owns the row layout), as in the tree view */}
         <span className={cn("min-w-0 flex-1 truncate", labelClass)}>
-          {config.titleField ? titleRead(config, row) : key}
+          {config.titleField ? titleRead(config, row) : props.recordKey}
         </span>
         {hasCells ? (
           // eslint-disable-next-line layout/no-adhoc-layout -- shrink-0 rigid trailing cluster beside the flexible label, the tree row owns its flex row
@@ -2560,7 +2577,7 @@ function listRowNode(
   presentation: FieldPresentation,
   rowStop: DataViewRowStop | null,
 ): ReactNode {
-  const { config, row, rowKey: key, aggregateCount, open } = props;
+  const { config, row, rowKey: key, recordKey, aggregateCount, open } = props;
   const { titleField, detail, thumbnail } = config;
   const { childCount, childrenOpen } = props;
   const trailing = hasTrailing(config, aggregateCount);
@@ -2581,7 +2598,7 @@ function listRowNode(
   );
   if (config.rowChrome === "tree") {
     return (
-      <LiveRowScope rowKey={key}>
+      <LiveRowScope rowKey={recordKey}>
         <TreeChromeRow
           props={props}
           rowStop={rowStop}
@@ -2596,7 +2613,7 @@ function listRowNode(
     // chrome would have drawn around it.
     const body = config.renderRow!;
     return (
-      <LiveRowScope rowKey={key}>
+      <LiveRowScope rowKey={recordKey}>
         <div data-row-key={key}>
           {body(row, { open, cell: rowCellOf(config, row) })}
         </div>
@@ -2674,10 +2691,10 @@ function listRowNode(
       disclosureNode
     )
   ) : overGlyph ? (
-    <SelectLead rowKey={key} glyph={glyph} />
+    <SelectLead rowKey={recordKey} glyph={glyph} />
   ) : (
     <>
-      <SelectLead rowKey={key} glyph={null} />
+      <SelectLead rowKey={recordKey} glyph={null} />
       {disclosureNode}
       {glyphInLead ? glyph : null}
     </>
@@ -2696,7 +2713,7 @@ function listRowNode(
         props.hovered && !props.selected ? ROW_HOVERED_CLASS : undefined,
         disclosure && TREE_ROW_GROUP,
       )}
-      {...hoverProps(config.hover, key)}
+      {...hoverProps(config.hover, recordKey)}
       size={config.rowSize}
       // The row's stop and click (`useDataViewRowStop`), `null` for a row
       // that does not activate — NEVER a closure standing for one: `Row`
@@ -2874,7 +2891,7 @@ function listRowNode(
   // A checked row wears the checked tint behind it — its own subscriber, so
   // checking a box re-renders the tint, never the row it holds.
   const rowNode = config.selectable ? (
-    <CheckedTint rowKey={key}>{plainRow}</CheckedTint>
+    <CheckedTint rowKey={recordKey}>{plainRow}</CheckedTint>
   ) : (
     plainRow
   );
@@ -2883,7 +2900,7 @@ function listRowNode(
   // in the list's one read per collection (`LiveRowScope`). Its open detail
   // is not the row's: it is drawn below it, on screen while the row may not be.
   const withPrimary = (
-    <LiveRowScope rowKey={key}>
+    <LiveRowScope rowKey={recordKey}>
       {thumbnail && config.primary ? (
         <PrimaryOverThumbnail
           primary={config.primary}

@@ -58,6 +58,8 @@ import {
   windowsSurface,
   type DataViewPagePlaceholders,
   type ViewSlots,
+  entryRowKey,
+  placedEntryKey,
 } from "@plugins/primitives/plugins/data-view/core";
 import type { IconsViewOptions } from "../../core";
 import { useIconColumns } from "./use-icon-columns";
@@ -340,10 +342,11 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
   const drawTile = (
     row: unknown,
     key: string,
+    recordKey: string,
     tileProps: TileProps,
   ): ReactNode => {
     const activate = tileProps.role !== undefined;
-    const selected = key === props.selectedRowId;
+    const selected = recordKey === props.selectedRowId;
     return (
       <Stack
         // The tile's stop of the view's focus group (one Tab stop, the
@@ -390,8 +393,8 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
             }) ?? (
               <Avatar
                 shape="squircle"
-                fallbackKey={key}
-                fallbackGlyph={initialOf(titleField, row, key)}
+                fallbackKey={recordKey}
+                fallbackGlyph={initialOf(titleField, row, recordKey)}
               />
             )}
           </AvatarPresentationProvider>
@@ -472,9 +475,12 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
   // A tile's element props come from `TileStop` (its focus stop and click);
   // a host's `useTileRef` runs per tile, so a tile that has one is drawn
   // through `TileRef` (a component) to call it.
+  // `key` is the tile's own (a placement's, under a multi-valued group-by),
+  // `recordKey` its record's (`entryRowKey`).
   const stopped = (
     row: unknown,
     key: string,
+    recordKey: string,
     tileRef: Ref<HTMLElement> | undefined,
   ): ReactNode => (
     <TileStop
@@ -482,16 +488,20 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
       activation={props.rowActivation?.(row)}
       tileRef={tileRef}
     >
-      {(tileProps) => drawTile(row, key, tileProps)}
+      {(tileProps) => drawTile(row, key, recordKey, tileProps)}
     </TileStop>
   );
-  const renderTile = (row: unknown, key: string): ReactNode =>
+  const renderTile = (
+    row: unknown,
+    key: string,
+    recordKey: string,
+  ): ReactNode =>
     useTileRef ? (
       <TileRef row={row} useTileRef={useTileRef}>
-        {(ref) => stopped(row, key, ref)}
+        {(ref) => stopped(row, key, recordKey, ref)}
       </TileRef>
     ) : (
-      stopped(row, key, undefined)
+      stopped(row, key, recordKey, undefined)
     );
 
   // One entry's node: in manual-order mode wrapped in its drag affordances,
@@ -502,8 +512,8 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
   ): ReactNode => {
     // The tile's reads follow it onto and off the screen (`LiveRowScope`).
     const tile = (
-      <LiveRowScope rowKey={entry.key}>
-        {renderTile(entry.row, entry.key)}
+      <LiveRowScope rowKey={entryRowKey(entry)}>
+        {renderTile(entry.row, entry.key, entryRowKey(entry))}
       </LiveRowScope>
     );
     const rank = manualOrder?.getRank(entry.row);
@@ -579,7 +589,14 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
   // tile, else the one focused last), the arrows by the grid's geometry,
   // Home / End to the ends — tiles a window has not mounted too.
   const root = (activeId: string | null): ReactNode => (
-    <FocusGroup movement={GRID_MOVEMENT} preferred={props.selectedRowId}>
+    <FocusGroup
+      movement={GRID_MOVEMENT}
+      preferred={
+        props.selectedRowId === undefined
+          ? undefined
+          : placedEntryKey(sections, props.selectedRowId)
+      }
+    >
       <div className="@container/icons">{renderBody(activeId)}</div>
     </FocusGroup>
   );

@@ -24,7 +24,10 @@ import { useGroupingRegistry } from "../../grouping-slot";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { bodyRowMatcher, useRowFilter } from "../use-row-filter";
 import { makeSortComparator } from "../sort-rows";
-import { partitionIntoSections } from "../use-data-view-sections";
+import {
+  isMultiValuedGroup,
+  partitionIntoSections,
+} from "../use-data-view-sections";
 import {
   isAliasNodeId,
   projectRows,
@@ -167,6 +170,13 @@ export function useHierarchyTree(args: {
       ? fields.find((f) => f.id === groupBy.fieldId)
       : undefined;
     // Unset / unresolvable / value-less group field → ungrouped.
+    if (field !== undefined && groupBy && isMultiValuedGroup(field)) {
+      // A root in two sections would draw its whole subtree twice.
+      throw new Error(
+        `[data-view] the nested table cannot group by "${field.id}": it is multi-valued (\`values\`), ` +
+          `and a root placed in one section per value would draw its subtree in each.`,
+      );
+    }
     if (!groupBy || !field?.value) return null;
     // The read's sections over the projection: a live tree's root window
     // lowered onto server sections declares them (each section's rows are

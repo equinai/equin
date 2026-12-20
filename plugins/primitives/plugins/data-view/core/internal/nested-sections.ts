@@ -1,4 +1,5 @@
 import type { DataViewRowEntry, DataViewSection } from "./types";
+import { entryRowKey } from "./entry-placement";
 
 /**
  * The sections a grouped view draws, given which ones are collapsed: every
@@ -30,22 +31,26 @@ export function visibleSections<
 }
 
 /** Whether `entries` draw the row `rowKey` — at their own place, or inside
- *  one (an attached row, an aggregate's or a fold row's member entries). */
+ *  one (an attached row, an aggregate's or a fold row's member entries). A
+ *  placed entry draws its record (`entryRowKey`). */
 function entriesHold(
-  entries: readonly Pick<DataViewRowEntry<unknown>, "key" | "children">[],
+  entries: readonly Pick<
+    DataViewRowEntry<unknown>,
+    "key" | "children" | "placement"
+  >[],
   rowKey: string,
 ): boolean {
   for (const entry of entries) {
-    if (entry.key === rowKey) return true;
+    if (entryRowKey(entry as DataViewRowEntry<unknown>) === rowKey) return true;
     if (entry.children && entriesHold(entry.children, rowKey)) return true;
   }
   return false;
 }
 
 /**
- * The keys of the sections holding the row `rowKey`: the section whose
- * entries hold it, and every ancestor of that section (via
- * `nesting.parentKey`). A view marks a COLLAPSED header among them, so a
+ * The keys of the sections holding the row `rowKey`: every section whose
+ * entries hold it (several, when its rows are placed by a multi-valued
+ * group-by), and every ancestor of each (via `nesting.parentKey`). A view marks a COLLAPSED header among them, so a
  * selected row folded out of sight can still be found — its group says it
  * holds the selection. Empty when `rowKey` is `undefined` or no section
  * holds it.
@@ -59,19 +64,21 @@ export function sectionsHoldingRow(
 ): ReadonlySet<string> {
   const holding = new Set<string>();
   if (rowKey === undefined) return holding;
-  const holder = sections.find(
+  const holders = sections.filter(
     (section) => section.key !== null && entriesHold(section.entries, rowKey),
   );
-  if (!holder) return holding;
+  if (holders.length === 0) return holding;
   const parentOf = new Map<string, string | null>();
   for (const section of sections) {
     if (section.key !== null)
       parentOf.set(section.key, section.nesting?.parentKey ?? null);
   }
-  let key: string | null = holder.key;
-  while (key !== null && !holding.has(key)) {
-    holding.add(key);
-    key = parentOf.get(key) ?? null;
+  for (const holder of holders) {
+    let key: string | null = holder.key;
+    while (key !== null && !holding.has(key)) {
+      holding.add(key);
+      key = parentOf.get(key) ?? null;
+    }
   }
   return holding;
 }

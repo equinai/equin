@@ -65896,6 +65896,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewDataOrigin`
           - `DataViewDeclaredSection`
           - `DataViewDensity`
+          - `DataViewEntryPlacement`
           - `DataViewFoldByConfig`
           - `DataViewFoldedRows`
           - `DataViewFoldGroup`
@@ -66062,6 +66063,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `dataPart`
           - `defineDataView`
           - `deriveLinkedHover`
+          - `entryRowKey`
           - `exactCount`
           - `fieldOverrides`
           - `FilterGroupSchema`
@@ -66085,6 +66087,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `optionsWindow`
           - `orderFieldsBySection`
           - `PARENT_FIELD_ID`
+          - `placedEntryKey`
+          - `placementKey`
           - `presetIdKind`
           - `RECIPES`
           - `rowsQueryOf`

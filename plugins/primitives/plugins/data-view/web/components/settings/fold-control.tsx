@@ -13,7 +13,10 @@ import {
 import { FilterEditorPanel } from "../filter/filter-control-panel";
 import { FilterScopeProvider } from "../filter/filter-scope";
 import { useGroupingRegistry } from "../../grouping-slot";
-import { isGroupableField } from "../../internal/use-data-view-sections";
+import {
+  isGroupableField,
+  isMultiValuedGroup,
+} from "../../internal/use-data-view-sections";
 import { FieldSections } from "../../internal/field-sections";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -52,10 +55,13 @@ export function FoldControl(): ReactNode {
     ? summarizeFilter(fold.keep ?? null, fields, filter.resolveOperatorSet)
     : null;
   // The fields a fold can gather rows by: each value one row — the ones a
-  // group-by could bucket (a value, and a type that says how it buckets).
+  // group-by could bucket (a value, and a type that says how it buckets). A
+  // multi-valued field is none: a fold row stands for ONE value of its rows.
   const hasGrouping = useGroupingRegistry().has;
   const byFields = activeFoldsBy
-    ? fields.filter((f) => isGroupableField(f, hasGrouping))
+    ? fields.filter(
+        (f) => isGroupableField(f, hasGrouping) && !isMultiValuedGroup(f),
+      )
     : [];
   const byField =
     fold?.by === undefined ? undefined : fields.find((f) => f.id === fold.by);

@@ -168,12 +168,22 @@ export function foldByValue<TRow>(
     );
   }
   const groups = new Map<string, Group>();
+  // A row placed in several sections (a multi-valued group-by) joins its
+  // value's fold row once: by its record, at its first placement.
+  const joined = new Set<string>();
+  const joinsOnce = (entry: DataViewRowEntry<TRow>): boolean => {
+    if (entry.placement === undefined) return true;
+    if (joined.has(entry.placement.rowKey)) return false;
+    joined.add(entry.placement.rowKey);
+    return true;
+  };
   let dropped = false;
   const outs = sections.map((section, s) => {
     const flags = opts.keep(section.entries);
     const out: DataViewRowEntry<TRow>[] = [];
     section.entries.forEach((entry, i) => {
       if (anchor !== undefined && entry.row === anchor) {
+        if (!joinsOnce(entry)) return;
         const group = groups.get(anchorKey!);
         const at = { section: s, slot: out.length };
         if (group) Object.assign(group, at);
@@ -198,6 +208,7 @@ export function foldByValue<TRow>(
         dropped = true;
         return;
       }
+      if (!joinsOnce(entry)) return;
       const group = groups.get(bucket.key);
       if (group) {
         group.entries.push(entry);

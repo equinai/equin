@@ -28,6 +28,8 @@ export default {
       loadingCount: 12,
       component: MasonryView,
       slots: MASONRY_SLOTS,
+      // Keys each tile by its place and its record apart (`entryRowKey`).
+      placesRows: true,
     }),
     // The zoom, in the view's settings — promotable to a toolbar control of
     // its own (`promotedSettings={["data-view.masonry-zoom"]}`).

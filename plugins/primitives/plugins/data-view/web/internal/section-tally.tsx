@@ -44,11 +44,16 @@ export const SectionTallyProvider = SectionTallyContext.Provider;
 export function tallyOfSections<TRow>(
   sections: readonly DataViewSection<TRow>[],
   grouped: boolean,
+  /** The distinct rows, when a row may sit in several sections (a
+   *  multi-valued group-by, `countPlacedRows`): the row counts once. */
+  placedRows: number | null = null,
 ): DataViewTally {
   const roots = sections.filter(
     (s) => s.nesting === undefined || s.nesting.depth === 0,
   );
-  const rows = sumSectionCounts(roots.map((s) => s.count));
+  const summed = sumSectionCounts(roots.map((s) => s.count));
+  const rows: SectionCount =
+    placedRows === null ? summed : { kind: summed.kind, n: placedRows };
   return {
     rows,
     groups: grouped ? { kind: rows.kind, n: roots.length } : null,
@@ -65,11 +70,13 @@ export function tallyOfSections<TRow>(
 export function useReportSectionTally<TRow>(
   sections: readonly DataViewSection<TRow>[],
   grouped: boolean,
+  placedRows: number | null = null,
 ): void {
   const report = useContext(SectionTallyContext);
   const tally = useMemo(
-    () => (report === null ? null : tallyOfSections(sections, grouped)),
-    [report, sections, grouped],
+    () =>
+      report === null ? null : tallyOfSections(sections, grouped, placedRows),
+    [report, sections, grouped, placedRows],
   );
   const spelled = tally === null ? null : JSON.stringify(tally);
   useEffect(() => {

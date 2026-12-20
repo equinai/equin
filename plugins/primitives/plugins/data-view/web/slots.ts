@@ -60,6 +60,15 @@ export interface DataViewContribution extends ViewTypeMeta {
    *  with no meaningful group axis sets false and the host hides the group-by
    *  control for it. Mirrors `supportsSort`. */
   supportsGroupBy?: boolean;
+  /**
+   * Whether this view draws a row PLACED in several sections — a multi-valued
+   * group-by (`FieldDef.values` grouped): each entry's `key` is its place (React
+   * key, focus stop, `data-row-key`) and `entryRowKey(entry)` its record
+   * (selection, `hasChildren`, hover, row reads, a multi-select tick). Only
+   * such a view is offered grouping by a multi-valued field. Default false: a
+   * view keying its rows by `rowKey(row)` would draw one key twice.
+   */
+  placesRows?: boolean;
   /** Whether this view draws fold lines (`ViewState.fold`). Default true — the
    *  flat views render against `useDataViewSections`, which folds; a view with
    *  no flat section of rows to fold sets false, so the host neither applies a

@@ -807,6 +807,39 @@ or a ready `optionsResult` — labelled by it with its icon / tint / swatch, or 
 face) — also what a legacy `groupBy: "<fieldId>"`
 reads as (`readGroupBy`).
 
+### A multi-valued field groups a row under each of its values
+
+A `values` field (tags, a card's sections) is groupable only with
+`groupable: true` (`isMultiValuedGroup`; without it a view state naming the
+field reads as ungrouped): a row sits in EVERY section of its
+values — two values in one bucket place it once, none puts it in "None".
+
+- **One record, several entries.** Each placement is its own entry, keyed
+  `placementKey(rowKey, sectionKey)` and carrying `placement: { rowKey,
+  sectionKey }` (core). The entry's `key` is its place (React key, focus stop,
+  `data-row-key`, window item); `entryRowKey(entry)` is its record — selection,
+  `hasChildren`, hover, row reads, a multi-select tick. Attached rows ride with
+  each placement of their parent, keyed apart; an aggregate keeps its first
+  member's placement.
+- **Counts**: a section counts its own placements; the tally and a nested
+  parent's roll-up count a row once (`countPlacedRows`, before the fold).
+- **The selection** marks every section holding it (`sectionsHoldingRow`);
+  j / k step to a placed row once, at its first placement; `openRowId` (list,
+  gallery) and a grid's Tab stop (`placedEntryKey`) go to its first
+  placement. A fold by another field gathers it once. Gap: the list's Tab
+  stop does not find a placed selected row (its focus group is above its
+  sections).
+- **Only views declaring `placesRows`** (list, gallery, masonry, icons) offer
+  it. The tables key rows by `rowKey(row)` (`DataTable`) and do not; a view
+  state naming it there throws. Never a fold-by field (a fold row is one value).
+- **In memory only**: `liveGroupLowering` answers `none` (no server partition
+  of a multi-valued column yet); `appearance` / `declared` sectioning throws.
+- **No drag**: the host withholds manual order and `rowDrop` while grouped by
+  it — one rank and several sections give a drop no single meaning.
+
+Pinned by `web/internal/multi-valued-grouping.test.ts` and the list's
+`use-step-keys.test.ts`.
+
 ### A declared value order is read everywhere
 
 An ordinal field (`FieldDef.valueOrder`, from `enumTextField(values, { ordered:
@@ -3730,6 +3763,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewDataOrigin`
     - `DataViewDeclaredSection`
     - `DataViewDensity`
+    - `DataViewEntryPlacement`
     - `DataViewFoldByConfig`
     - `DataViewFoldedRows`
     - `DataViewFoldGroup`
@@ -3896,6 +3930,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `dataPart`
     - `defineDataView`
     - `deriveLinkedHover`
+    - `entryRowKey`
     - `exactCount`
     - `fieldOverrides`
     - `FilterGroupSchema`
@@ -3919,6 +3954,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `optionsWindow`
     - `orderFieldsBySection`
     - `PARENT_FIELD_ID`
+    - `placedEntryKey`
+    - `placementKey`
     - `presetIdKind`
     - `RECIPES`
     - `rowsQueryOf`

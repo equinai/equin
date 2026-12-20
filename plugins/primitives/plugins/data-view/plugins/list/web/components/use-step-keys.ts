@@ -34,6 +34,10 @@ import { usePublishListStep } from "./list-stepper";
  * With `membersOf` (the list's `members`) a row is no row to step to either:
  * its members — what `membersOf` gives, the open row's — are stepped
  * through in its place, as an open fold row's.
+ *
+ * A row placed in several sections (a multi-valued group-by) is stepped to
+ * once, at its first placement: the selection names the record, so a second
+ * stop of it would step back onto the first.
  */
 export function stepOrder(
   sections: readonly DataViewSection<unknown>[],
@@ -48,12 +52,20 @@ export function stepOrder(
     entry: DataViewRowEntry<unknown>,
   ) => readonly DataViewRowEntry<unknown>[] | null,
 ): StepEntry[] {
+  const steppedTo = new Set<string>();
+  const firstPlacement = (e: DataViewRowEntry<unknown>): boolean => {
+    if (e.placement === undefined) return true;
+    if (steppedTo.has(e.placement.rowKey)) return false;
+    steppedTo.add(e.placement.rowKey);
+    return true;
+  };
   return visibleSections(sections, collapsed).flatMap((s) => {
     if (s.key !== null && collapsed?.has(s.key) === true) return [];
     const at =
       (fold?: string, member?: true) =>
       (e: DataViewRowEntry<unknown>): StepEntry => ({
         key: e.key,
+        ...(e.placement === undefined ? {} : { record: e.placement.rowKey }),
         row: e.row,
         section: s.key,
         ...(s.paging === undefined ? {} : { paging: s.paging }),
@@ -67,16 +79,21 @@ export function stepOrder(
               .filter((m) => !m.foldGroup)
               .map(at(e.key))
           : []
-        : membersOf !== undefined
-          ? membersOf(e).map(at(e.key, true))
-          : [at()(e)],
+        : !firstPlacement(e)
+          ? []
+          : membersOf !== undefined
+            ? membersOf(e).map(at(e.key, true))
+            : [at()(e)],
     );
   });
 }
 
 /** One row a reader steps to, with the section it is drawn in. */
 export interface StepEntry {
+  /** The entry's key — a placement's under a multi-valued group-by. */
   key: string;
+  /** A placed entry's record key (what the selection names). */
+  record?: string;
   row: unknown;
   section: string | null;
   /** The section's own read, when it pages one (a declared section). */
@@ -106,7 +123,7 @@ export function stepPlan(
   delta: 1 | -1,
 ): StepPlan {
   const at =
-    selected === undefined ? -1 : order.findIndex((r) => r.key === selected);
+    selected === undefined ? -1 : order.findIndex((r) => isAt(r, selected));
   const here = order[at];
   if (delta === 1 && here?.paging?.canGrow === true) {
     const next = order[at + 1];
@@ -126,25 +143,25 @@ export function stepOffPlan(
   order: readonly StepEntry[],
   selected: string | undefined,
 ): StepPlan {
-  const here = order.find((r) => r.key === selected);
+  const here = order.find((r) => isAt(r, selected));
   if (here === undefined) return null;
   if (here.fold !== undefined) {
     const members = order.filter((r) => r.fold === here.fold);
     const target =
-      stepTarget(members, here.key, 1) ?? stepTarget(members, here.key, -1);
+      stepTarget(members, selected, 1) ?? stepTarget(members, selected, -1);
     if (target !== null) return { kind: "row", target };
   }
   return stepPlan(order, selected, 1) ?? stepPlan(order, selected, -1);
 }
 
 /** The row `delta` steps from `selected` lands on; `null` at either end (no wrap). */
-export function stepTarget<T extends { key: string }>(
+export function stepTarget<T extends { key: string; record?: string }>(
   order: readonly T[],
   selected: string | undefined,
   delta: 1 | -1,
 ): T | null {
   const at =
-    selected === undefined ? -1 : order.findIndex((r) => r.key === selected);
+    selected === undefined ? -1 : order.findIndex((r) => isAt(r, selected));
   // Nothing selected (or the selection is not drawn): j takes the first row, k nothing.
   if (at === -1) return delta === 1 ? (order[0] ?? null) : null;
   return order[at + delta] ?? null;
@@ -249,7 +266,7 @@ export function useStepKeys({
   // The published step: one identity for the list's life, calling the step
   // of the latest render (its rows, its selection).
   const drawn = () =>
-    selectedRowId !== undefined && order().some((r) => r.key === selectedRowId);
+    selectedRowId !== undefined && order().some((r) => isAt(r, selectedRowId));
   const publishedStep = useEventCallback((delta: 1 | -1): ListStepResult =>
     drawn() ? step(delta) : "end",
   );
@@ -284,4 +301,13 @@ export function useStepKeys({
       : [],
   );
   return enabled ? revealKey : null;
+}
+
+/** Whether a step entry draws the selected row — a placed entry by its
+ *  record's key. */
+function isAt(
+  entry: { key: string; record?: string },
+  selected: string | undefined,
+): boolean {
+  return (entry.record ?? entry.key) === selected;
 }

@@ -32,7 +32,9 @@ import {
   isSectionsToolbar,
   scopeFilterRows,
   visibleSections,
+  entryRowKey,
   type DataViewRenderProps,
+  type DataViewSection,
   type FieldDef,
   type FieldGrouping,
   type FilterGroup,
@@ -111,6 +113,7 @@ import { searchesSomething, useRowMatcher } from "../internal/use-flat-rows";
 import { useFieldIdentities } from "../internal/use-field-identities";
 import {
   isGroupableField,
+  isMultiValuedGroup,
   partitionIntoSections,
 } from "../internal/use-data-view-sections";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
@@ -1184,13 +1187,31 @@ function DataViewBodyInner<TRow>(
   // live source only a pair that lowers (`liveGroupLowering`) — the picker
   // can then never write a grouping whose sections would only say what
   // happens to be loaded.
+  // A multi-valued field only where the active view draws a row in several
+  // sections (`placesRows`).
+  const activePlacesRows = activeInstance.viewType.placesRows === true;
   const offersGrouping = useCallback(
     (field: FieldDef<unknown>, grouping: FieldGrouping): boolean =>
-      livePlan === null ||
-      liveGroupLowering(livePlan as LiveFieldPlan<unknown>, field, grouping)
-        .kind !== "none",
-    [livePlan],
+      ((activePlacesRows && !activeNests) || !isMultiValuedGroup(field)) &&
+      (livePlan === null ||
+        liveGroupLowering(livePlan as LiveFieldPlan<unknown>, field, grouping)
+          .kind !== "none"),
+    [livePlan, activePlacesRows, activeNests],
   );
+  const groupedField = fields.find(
+    (f) => f.id === activeState.groupBy?.fieldId,
+  );
+  if (
+    groupedField !== undefined &&
+    isMultiValuedGroup(groupedField) &&
+    (!activePlacesRows || activeNests)
+  ) {
+    // Never offered there (above): a view state naming it was written by hand.
+    throw new Error(
+      `data-view: view "${activeInstance.viewType.type}" is grouped by "${groupedField.id}", a multi-valued field, ` +
+        `but it does not draw a row in several sections (\`placesRows\`${activeNests ? ", and it nests its rows" : ""}).`,
+    );
+  }
   const groupableField = useCallback(
     (field: FieldDef<unknown>): boolean =>
       isGroupableField(field, groupingRegistry.has) &&
@@ -1984,10 +2005,21 @@ function DataViewBodyInner<TRow>(
         // live subscription, and `useDataViewSections`'s `manualRank ⇒ sort: []`
         // rule stays untouched — the host simply withholds the config while a sort
         // is set.
+        // Grouped by a multi-valued field, a row sits in several sections:
+        // its one rank cannot be dropped in one of them without moving it in
+        // the others, nor carried to another (which value would it trade?).
+        // The order is withheld there, like under a sort.
+        const multiGrouped =
+          activeState.groupBy != null &&
+          fields.some(
+            (f) =>
+              f.id === activeState.groupBy!.fieldId && isMultiValuedGroup(f),
+          );
         const manualOrderActive =
           cfg != null &&
           activeSupportsManualOrder &&
-          activeState.sort.length === 0;
+          activeState.sort.length === 0 &&
+          !multiGrouped;
         // The mirror image: an order EXISTS for this view but a sort is
         // shadowing it. After grouping stopped suspending drag, this is the last
         // silent cause of "dragging stopped working", so the sort popover says so.
@@ -2092,7 +2124,10 @@ function DataViewBodyInner<TRow>(
           selection: viewSelection,
           rowSelection,
           rowDrag: rowDrag as DataViewRenderProps<unknown>["rowDrag"],
-          rowDrop: viewRowDrop as DataViewRenderProps<unknown>["rowDrop"],
+          // A row drawn in several sections is no drop target either.
+          rowDrop: (multiGrouped
+            ? undefined
+            : viewRowDrop) as DataViewRenderProps<unknown>["rowDrop"],
           // A live tree's hits are drawn open (`useLiveTree`'s `expanded`,
           // and `holdOpen` under a search).
           expanded: treeView?.expanded ?? activeState.expanded,
@@ -2596,20 +2631,22 @@ const NO_VIEW_OPTIONS = {};
 
 /** Whether the section holding the entry keyed `key` is collapsed — itself,
  *  or under a collapsed ancestor (nested sections hide with their parent). */
-function isSectionCollapsed(
-  sections: readonly {
-    key: string | null;
-    entries: readonly { key: string }[];
-    nesting?: { depth: number; parentKey: string | null };
-  }[],
+function isSectionCollapsed<TRow>(
+  sections: readonly DataViewSection<TRow>[],
   key: string,
   collapsed: ReadonlySet<string>,
 ): boolean {
-  const section = sections.find((s) => s.entries.some((e) => e.key === key));
-  if (section?.key == null) return false;
-  return (
-    collapsed.has(section.key) ||
-    !visibleSections(sections, collapsed).includes(section)
+  // Every section drawing the row (several when a multi-valued group-by
+  // places it in each of its values'): collapsed only when all of them are.
+  const holders = sections.filter((s) =>
+    s.entries.some((e) => entryRowKey(e) === key),
+  );
+  if (holders.length === 0) return false;
+  const visible = visibleSections(sections, collapsed);
+  return holders.every(
+    (section) =>
+      section.key !== null &&
+      (collapsed.has(section.key) || !visible.includes(section)),
   );
 }
 const NO_QUERY = { query: "", filter: null };

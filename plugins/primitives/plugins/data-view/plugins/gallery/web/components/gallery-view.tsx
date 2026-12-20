@@ -29,7 +29,11 @@ import {
 } from "@plugins/primitives/plugins/data-view/web";
 import { FocusGroup } from "@plugins/primitives/plugins/dom/plugins/focus-group/web";
 import type { Movement } from "@plugins/primitives/plugins/dom/plugins/focus-group/core";
-import type { LinkedHover } from "@plugins/primitives/plugins/data-view/core";
+import {
+  entryRowKey,
+  placedEntryKey,
+  type LinkedHover,
+} from "@plugins/primitives/plugins/data-view/core";
 import {
   CardMeta,
   CardTokens,
@@ -124,7 +128,10 @@ const lineFocusKeys = (line: GridLine<GalleryCell>): readonly string[] =>
 /** One grid cell: a data row, carrying its precomputed key. */
 interface GalleryCell {
   row: unknown;
+  /** The card's own key (a placement's, under a multi-valued group-by). */
   key: string;
+  /** The record's key (`entryRowKey`): selection, `hasChildren`, its reads. */
+  rowKey: string;
   aggregateCount?: number;
   /** The card is opened in place (`GalleryViewOptions.detail`): drawn as
    *  one tile across the grid's full width. */
@@ -273,7 +280,10 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
   const openRowId = options?.openRowId;
   const openRowDrawn =
     openRowId !== undefined &&
-    sections.some((s) => s.entries.some((e) => e.key === openRowId));
+    sections.some((s) => s.entries.some((e) => entryRowKey(e) === openRowId));
+  // A placed record opens at its first placement.
+  const openRowAt =
+    openRowId === undefined ? undefined : placedEntryKey(sections, openRowId);
   const openRowShown = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (openRowId === undefined) {
@@ -282,8 +292,8 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     }
     if (!openRowDrawn || openRowShown.current === openRowId) return;
     openRowShown.current = openRowId;
-    showCard(openRowId);
-  }, [openRowId, openRowDrawn, showCard]);
+    if (openRowAt !== undefined) showCard(openRowAt);
+  }, [openRowId, openRowAt, openRowDrawn, showCard]);
 
   const totalCount = sections.reduce((sum, s) => sum + s.count.n, 0);
   if (totalCount === 0) {
@@ -314,26 +324,26 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
   // Each card reads whether IT is hovered (`HoveredCell`): a hover re-renders
   // the card it enters and the one it leaves, never the grid.
   const renderCell = (cell: GalleryCell): ReactNode => (
-    <HoveredCell hover={hover} id={cell.key}>
+    <HoveredCell hover={hover} id={cell.rowKey}>
       {(hovered) => (
         // The card's reads follow it onto and off the screen (`LiveRowScope`).
-        <LiveRowScope rowKey={cell.key}>
+        <LiveRowScope rowKey={cell.rowKey}>
           {renderCard(cell, hovered)}
         </LiveRowScope>
       )}
     </HoveredCell>
   );
   const renderCard = (
-    { row, key, aggregateCount, open }: GalleryCell,
+    { row, key, rowKey, aggregateCount, open }: GalleryCell,
     hovered: boolean,
   ): ReactNode => {
-    const target = { row, hasChildren: props.hasChildren?.(key) ?? false };
+    const target = { row, hasChildren: props.hasChildren?.(rowKey) ?? false };
     const tone = props.rowTone?.(row);
     const hoverChange =
       hover === undefined
         ? {}
         : {
-            onHoverChange: (inside: boolean) => hover.report(key, inside),
+            onHoverChange: (inside: boolean) => hover.report(rowKey, inside),
           };
     const activation = cardActivation(
       detail !== undefined,
@@ -352,7 +362,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
         <OpenCard
           rowKey={key}
           onClose={() => toggleDetail(key, true)}
-          selected={key === props.selectedRowId}
+          selected={rowKey === props.selectedRowId}
           dimmed={tone === "muted"}
           hovered={hovered}
           {...hoverChange}
@@ -407,7 +417,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
       return (
         <PanelCard
           rowKey={key}
-          selected={key === props.selectedRowId}
+          selected={rowKey === props.selectedRowId}
           dimmed={tone === "muted"}
           hovered={hovered}
           {...hoverChange}
@@ -452,7 +462,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     return (
       <DataCard
         rowKey={key}
-        selected={key === props.selectedRowId}
+        selected={rowKey === props.selectedRowId}
         dimmed={tone === "muted"}
         hovered={hovered}
         {...hoverChange}
@@ -574,6 +584,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     section.entries.map((e) => ({
       row: e.row,
       key: e.key,
+      rowKey: entryRowKey(e),
       aggregateCount: e.aggregateCount,
       open: detailOpen(e.key),
     }));
@@ -584,7 +595,14 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
   // The root a move's reveal finds an opened card under (`display:
   // contents`: no box of its own).
   const focusGroup = (node: ReactNode): ReactNode => (
-    <FocusGroup movement={GRID_MOVEMENT} preferred={props.selectedRowId}>
+    <FocusGroup
+      movement={GRID_MOVEMENT}
+      preferred={
+        props.selectedRowId === undefined
+          ? undefined
+          : placedEntryKey(sections, props.selectedRowId)
+      }
+    >
       <div ref={root} className="contents">
         {node}
       </div>

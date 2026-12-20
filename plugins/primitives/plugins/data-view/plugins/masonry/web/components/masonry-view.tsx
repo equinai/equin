@@ -73,6 +73,8 @@ import {
   type DataViewPagePlaceholders,
   type FieldDef,
   type ViewSlots,
+  entryRowKey,
+  placedEntryKey,
 } from "@plugins/primitives/plugins/data-view/core";
 import {
   MASONRY_ZOOM_DEFAULT,
@@ -117,7 +119,10 @@ export const MASONRY_SLOTS: ViewSlots = {
 /** One tile: a data row and its precomputed key. */
 interface MasonryCell {
   row: unknown;
+  /** The tile's own key (a placement's, under a multi-valued group-by). */
   key: string;
+  /** The record's key (`entryRowKey`): selection, `hasChildren`, its reads. */
+  rowKey: string;
   aggregateCount?: number;
 }
 
@@ -305,6 +310,7 @@ export function MasonryView(props: DataViewRenderProps<unknown>): ReactNode {
     section.entries.map((e) => ({
       row: e.row,
       key: e.key,
+      rowKey: entryRowKey(e),
       aggregateCount: e.aggregateCount,
     }));
   const renderSection = (section: DataViewSection<unknown>): ReactNode => {
@@ -335,22 +341,28 @@ export function MasonryView(props: DataViewRenderProps<unknown>): ReactNode {
   // selected tile, else the one focused last), the arrows by each band's
   // layout, Home / End to the ends — tiles its window has not drawn too.
   return (
-    <FocusGroup preferred={props.selectedRowId}>
-    <div ref={rootRef}>
-      {sections.length === 1 && sections[0]!.key === null ? (
-        renderSection(sections[0]!)
-      ) : (
-        <GroupedSections
-          sections={sections}
-          collapsedSections={props.collapsedSections}
-          selectedRowId={props.selectedRowId}
-          setSectionCollapsed={props.setSectionCollapsed}
-          sectionSummary={props.sectionSummary}
-        >
-          {(section) => renderSection(section)}
-        </GroupedSections>
-      )}
-    </div>
+    <FocusGroup
+      preferred={
+        props.selectedRowId === undefined
+          ? undefined
+          : placedEntryKey(sections, props.selectedRowId)
+      }
+    >
+      <div ref={rootRef}>
+        {sections.length === 1 && sections[0]!.key === null ? (
+          renderSection(sections[0]!)
+        ) : (
+          <GroupedSections
+            sections={sections}
+            collapsedSections={props.collapsedSections}
+            selectedRowId={props.selectedRowId}
+            setSectionCollapsed={props.setSectionCollapsed}
+            sectionSummary={props.sectionSummary}
+          >
+            {(section) => renderSection(section)}
+          </GroupedSections>
+        )}
+      </div>
     </FocusGroup>
   );
 }
@@ -505,7 +517,7 @@ function MasonryBand({
           width={span.width}
           height={layout.height[i]!}
           stage={stage}
-          selected={cell.key === selectedRowId}
+          selected={cell.rowKey === selectedRowId}
         />,
       );
     };
@@ -559,10 +571,10 @@ const MasonryCellView = memo(function MasonryCellView({
   selected: boolean;
 }): ReactNode {
   const { cardFields, resolveCell, resolveEditor, visualLead, zones } = ctx;
-  const { row, key, aggregateCount } = cell;
+  const { row, key, rowKey, aggregateCount } = cell;
   const hover = ctx.rowHover;
-  const hovered = useIsHovered(hover, key);
-  const target = { row, hasChildren: ctx.hasChildren?.(key) ?? false };
+  const hovered = useIsHovered(hover, rowKey);
+  const target = { row, hasChildren: ctx.hasChildren?.(rowKey) ?? false };
   const tone = ctx.rowTone?.(row);
   const lead =
     cardFields.lead === undefined
@@ -586,7 +598,7 @@ const MasonryCellView = memo(function MasonryCellView({
     />
   );
   return (
-    <LiveRowScope rowKey={key}>
+    <LiveRowScope rowKey={rowKey}>
       <MasonryTile
         rowKey={key}
         left={left}
@@ -601,7 +613,7 @@ const MasonryCellView = memo(function MasonryCellView({
         {...(hover === undefined
           ? {}
           : {
-              onHoverChange: (inside: boolean) => hover.report(key, inside),
+              onHoverChange: (inside: boolean) => hover.report(rowKey, inside),
             })}
         dimmed={tone === "muted"}
         picture={picture}

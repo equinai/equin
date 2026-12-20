@@ -20,6 +20,7 @@ import type {
   SurfaceCustomColumns,
 } from "../../core";
 import { offeredOperators } from "./rule-resolution";
+import { isMultiValuedGroup } from "./use-data-view-sections";
 
 // A live DataView source's field resolution — pure, so the checks run wherever
 // a field is declared (the host's body, or a field-extension contributor's
@@ -106,6 +107,9 @@ export function liveGroupLowering<TRow>(
   field: FieldDef<TRow>,
   grouping: FieldGrouping,
 ): LiveGroupLowering {
+  // A row in one section per value (`values`) has no server partition yet:
+  // neither a GROUP BY nor an order by the column can list its sections.
+  if (isMultiValuedGroup(field)) return { kind: "none" };
   const sortable = plan.sortFields.some((f) => f.id === field.id);
   if (grouping.oneBucketPerValue === true) {
     const groupColumn = plan.groupColumns.get(field.id);
