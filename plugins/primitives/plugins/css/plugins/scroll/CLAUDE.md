@@ -68,7 +68,7 @@ document. A kept scroller restores whenever it mounts with a saved entry
 (auto-scroll's CLAUDE.md, "Restored whenever there is an entry"); a newly
 opened pane is a new instance, so it has none and opens at its top.
 
-A scroller's name in its keep scope is where it is written, and the build knows
+A scroller's name among its place's scrollers is where it is written, and the build knows
 that: `vite/index.ts` writes `keep={{ kind: "site", site:
 "<repo file>#<Component>#<n>" }}` on every `<Scroll>` and `<Column>` imported
 from their barrels and written with no `keep` (`n`: its place among that
@@ -188,12 +188,13 @@ whether Chrome moves the focus then.
 - **`hideScrollbar`** — `hide-scrollbar` (scrollable, no chrome). Default false.
 - **`isolate`** — new stacking context (`isolate`). Default false.
 - **`keep`** — how the offset fares across a page reload (and any other
-  unmount: a return to its pane), within the
-  enclosing keep scope (auto-scroll's `KeepScrollScope`; every pane opens
-  one). **Leave it unset**: a vertical scroller is kept by default (above).
+  unmount: a return to its pane), as view
+  state of the ambient `KeepScope` (kept-state: the pane instance) under what
+  auto-scroll's `KeptScrollContent` says it shows (every pane names its
+  address and views). **Leave it unset**: a vertical scroller is kept by default (above).
   A name (`keep="pane"`) keeps it under that name — unique in its scope, two
   live scrollers under one throw. `transient("<why>")` says its offset is
-  throwaway by design. Outside a scope nothing is kept.
+  throwaway by design. Outside either, nothing is kept; a closed pane's offsets go with it.
 - **`pressFocus`** — `y` / `both`: a press under a focusable box gives the
   scroller the focus (above). Default true.
 - **Owned, always.** A vertical (`y` / `both`) `<Scroll>` is owned by

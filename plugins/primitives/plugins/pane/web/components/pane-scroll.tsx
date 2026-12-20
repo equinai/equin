@@ -1,7 +1,7 @@
 import { Scroll, type ScrollProps } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { KeepScrollScope } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
-import { usePaneInstanceKey } from "../pane";
+import { KeptScrollContent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePaneContentKey } from "../pane";
 
 /**
  * `PaneScroll` props mirror `Scroll` minus the two axes the pane body fixes:
@@ -20,18 +20,19 @@ export type PaneScrollProps = Omit<ScrollProps, "axis" | "fill" | "keep">;
  * `layout` never writes it: its one scroll is the part's, kept under the same
  * name. Every header inside it is a `<Sticky>`.
  *
- * It opens the pane instance's keep scope (auto-scroll's `KeepScrollScope`,
- * keyed by tab, pane instance, address and views) and keeps its own offset in it across
- * a page reload, so a reloaded page opens where the reader left it. A body that
- * scrolls in a box of its own instead (a file preview, a code listing) keeps
- * that box by naming it: `<Scroll keep="…">` under this scope.
+ * It names what the pane instance shows (auto-scroll's `KeptScrollContent`:
+ * the pane, its address and views) and keeps its own offset under it, as view
+ * state of the instance's place (`KeepScope`) — so a reloaded page, or a pane
+ * returned to, opens where the reader left it. A body that scrolls in a box
+ * of its own instead (a file preview, a code listing) keeps that box by
+ * naming it: `<Scroll keep="…">` under the same content.
  *
  * It forwards `ref` (consumers may need the scroll-container element), `as`,
  * `hideScrollbar`, `isolate`, and composes `className` last.
  */
 export function PaneScroll({ className, ...rest }: PaneScrollProps) {
   return (
-    <KeepScrollScope scope={usePaneInstanceKey()}>
+    <KeptScrollContent content={usePaneContentKey()}>
       <Scroll
         axis="y"
         fill
@@ -39,6 +40,6 @@ export function PaneScroll({ className, ...rest }: PaneScrollProps) {
         className={cn("h-full", className)}
         {...rest}
       />
-    </KeepScrollScope>
+    </KeptScrollContent>
   );
 }

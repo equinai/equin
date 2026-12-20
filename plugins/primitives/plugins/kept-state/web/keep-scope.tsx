@@ -186,13 +186,25 @@ export function usePlaceClosed(onClosed: () => void): void {
   const fire = useEventCallback(onClosed);
   useEffect(() => {
     if (path === null) return;
-    const segments = path.split("/");
-    const listener = (segment: string) => {
-      if (segments.includes(segment)) fire();
-    };
-    forgetListeners.add(listener);
-    return () => {
-      forgetListeners.delete(listener);
-    };
+    return onPlaceForgotten(path, fire);
   }, [path, fire]);
+}
+
+/**
+ * Call `onForgotten` when the place `path` names, or one enclosing it, is
+ * forgotten ({@link forgetKeepScope}), before its entries are dropped.
+ * Returns the unsubscribe. Plugin-internal: `usePlaceClosed` is the hook.
+ */
+export function onPlaceForgotten(
+  path: string,
+  onForgotten: () => void,
+): () => void {
+  const segments = path.split("/");
+  const listener = (segment: string) => {
+    if (segments.includes(segment)) onForgotten();
+  };
+  forgetListeners.add(listener);
+  return () => {
+    forgetListeners.delete(listener);
+  };
 }

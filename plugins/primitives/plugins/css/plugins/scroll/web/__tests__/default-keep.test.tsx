@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StrictMode } from "react";
+import { StrictMode, useLayoutEffect, type ReactNode } from "react";
 import { act, cleanup, render } from "@testing-library/react";
 import {
-  KeepScrollScope,
+  KeptScrollContent,
   useStickyScroll,
 } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import {
+  forgetKeepScope,
+  KeepScope,
+} from "@plugins/primitives/plugins/kept-state/web";
+import { hash53 } from "@plugins/packages/plugins/string-hash/core";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { writeEntryUnchecked } from "@plugins/primitives/plugins/dom/plugins/web-storage/web/testing";
 import { PopupSurface } from "@plugins/primitives/plugins/overlay/plugins/popup-open/web";
@@ -18,6 +23,26 @@ import { Scroll } from "../index";
 // the stamp as the build would.
 
 const site = (s: string): ScrollSite => ({ kind: "site", site: s });
+
+// A place (kept-state's `KeepScope`, here one tab) showing `scope`: what a
+// pane instance is to its scrollers.
+function KeptPlace({
+  scope,
+  children,
+}: {
+  scope: string;
+  children: ReactNode;
+}) {
+  return (
+    <KeepScope segment="t:test">
+      <KeptScrollContent content={scope}>{children}</KeptScrollContent>
+    </KeepScope>
+  );
+}
+
+/** The view pool's entry of the scroller `name` of the content `scope`. */
+const entryId = (scope: string, name: string) =>
+  `kept/t:test|auto-scroll.offset#${hash53(scope).toString(36)}.${name}`;
 
 function keptKeys(container: HTMLElement): (string | null)[] {
   return [...container.querySelectorAll("[data-scroller]")].map((el) =>
@@ -42,13 +67,13 @@ vi.stubGlobal(
 );
 
 describe("Scroll's default keep", () => {
-  it("keeps under its call site in the scope", () => {
+  it("keeps under its call site in the place", () => {
     const view = render(
-      <KeepScrollScope scope="pane-1">
+      <KeptPlace scope="pane-1">
         <Scroll keep={site("a.tsx#A#0")} />
-      </KeepScrollScope>,
+      </KeptPlace>,
     );
-    expect(keptKeys(view.container)).toEqual(["pane-1#a.tsx#A#0"]);
+    expect(keptKeys(view.container)).toEqual(["t:test|pane-1#a.tsx#A#0"]);
   });
 
   it("a scroller mounted again in the same document opens where it was left (a pane returned to)", async () => {
@@ -66,9 +91,9 @@ describe("Scroll's default keep", () => {
     };
     const mount = (scope: string) =>
       render(
-        <KeepScrollScope scope={scope}>
+        <KeptPlace scope={scope}>
           <Scroll keep={site("a.tsx#Back#0")} ref={sized} />
-        </KeepScrollScope>,
+        </KeptPlace>,
       );
     const scroller = (view: ReturnType<typeof render>) =>
       view.container.querySelector<HTMLElement>("[data-scroller]")!;
@@ -87,6 +112,46 @@ describe("Scroll's default keep", () => {
     expect(fresh.scrollTop).toBe(0);
   });
 
+  it("a closed place takes its scrollers' offsets with it (forgetKeepScope), the close's own unmount included", async () => {
+    const sized = (el: HTMLElement | null) => {
+      if (!el) return;
+      Object.defineProperty(el, "scrollHeight", {
+        configurable: true,
+        value: 2000,
+      });
+      Object.defineProperty(el, "clientHeight", {
+        configurable: true,
+        value: 400,
+      });
+    };
+    const mount = () =>
+      render(
+        <KeepScope segment="p:closing">
+          <KeptScrollContent content="page">
+            <Scroll keep={site("a.tsx#Closed#0")} ref={sized} />
+          </KeptScrollContent>
+        </KeepScope>,
+      );
+    const scroller = (view: ReturnType<typeof render>) =>
+      view.container.querySelector<HTMLElement>("[data-scroller]")!;
+    const first = mount();
+    scroller(first).scrollTop = 600;
+    // Left and returned to: restored.
+    first.unmount();
+    const second = mount();
+    await Promise.resolve();
+    expect(scroller(second).scrollTop).toBe(600);
+    // Closed for good: the pane store forgets the place, then it unmounts —
+    // and the scroller's save on unmount must not put the entry back.
+    forgetKeepScope("p:closing");
+    second.unmount();
+    // The same instance back (the browser's Back to the closed pane): its
+    // top, like the rest of its view state.
+    const third = scroller(mount());
+    await Promise.resolve();
+    expect(third.scrollTop).toBe(0);
+  });
+
   it("a scroller taking over its call site in a place that stayed mounted opens at its top (a card closed, the next opened)", async () => {
     const sized = (el: HTMLElement | null) => {
       if (!el) return;
@@ -102,11 +167,11 @@ describe("Scroll's default keep", () => {
     // The card on show is component state: not in the place's key.
     function Cards({ show }: { show: string | null }) {
       return (
-        <KeepScrollScope scope="pane-cards">
+        <KeptPlace scope="pane-cards">
           {show !== null && (
             <Scroll key={show} keep={site("a.tsx#Card#1")} ref={sized} />
           )}
-        </KeepScrollScope>
+        </KeptPlace>
       );
     }
     const view = render(<Cards show="a" />);
@@ -136,56 +201,56 @@ describe("Scroll's default keep", () => {
   it("one call site rendered more than once in a scope keeps nothing, and throws nothing", () => {
     function Rows({ n }: { n: number }) {
       return (
-        <KeepScrollScope scope="pane-2">
+        <KeptPlace scope="pane-2">
           {Array.from({ length: n }, (_, i) => (
             <Scroll key={i} keep={site("a.tsx#Rows#0")} />
           ))}
-        </KeepScrollScope>
+        </KeptPlace>
       );
     }
     const view = render(<Rows n={1} />);
     // Alone, it keeps.
-    expect(keptKeys(view.container)).toEqual(["pane-2#a.tsx#Rows#0"]);
+    expect(keptKeys(view.container)).toEqual(["t:test|pane-2#a.tsx#Rows#0"]);
     // A second instance: neither can be told apart across a reload.
     view.rerender(<Rows n={3} />);
     expect(keptKeys(view.container)).toEqual([null, null, null]);
     // Back to one: the one left keeps again (a surface swapped for another
     // of its call site with a cross-fade is two live for the fade only).
     view.rerender(<Rows n={1} />);
-    expect(keptKeys(view.container)).toEqual(["pane-2#a.tsx#Rows#0"]);
+    expect(keptKeys(view.container)).toEqual(["t:test|pane-2#a.tsx#Rows#0"]);
   });
 
   it("a scroller swapped for another of its call site keeps once the old one is gone", () => {
     // The old instance outlives the new one's mount (a cross-fade).
     function Swap({ show }: { show: string[] }) {
       return (
-        <KeepScrollScope scope="pane-swap">
+        <KeptPlace scope="pane-swap">
           {show.map((id) => (
             <Scroll key={id} keep={site("a.tsx#Card#0")} data-id={id} />
           ))}
-        </KeepScrollScope>
+        </KeptPlace>
       );
     }
     const view = render(<Swap show={["a"]} />);
     view.rerender(<Swap show={["a", "b"]} />);
     expect(keptKeys(view.container)).toEqual([null, null]);
     view.rerender(<Swap show={["b"]} />);
-    expect(keptKeys(view.container)).toEqual(["pane-swap#a.tsx#Card#0"]);
+    expect(keptKeys(view.container)).toEqual(["t:test|pane-swap#a.tsx#Card#0"]);
     // And again on the next swap.
     view.rerender(<Swap show={["b", "c"]} />);
     view.rerender(<Swap show={["c"]} />);
-    expect(keptKeys(view.container)).toEqual(["pane-swap#a.tsx#Card#0"]);
+    expect(keptKeys(view.container)).toEqual(["t:test|pane-swap#a.tsx#Card#0"]);
   });
 
   it("carriers of one call site never hand the key back and forth (StrictMode, a third arriving as one leaves)", () => {
     function Swap({ show }: { show: string[] }) {
       return (
         <StrictMode>
-          <KeepScrollScope scope="pane-strict">
+          <KeptPlace scope="pane-strict">
             {show.map((id) => (
               <Scroll key={id} keep={site("a.tsx#Card#0")} data-id={id} />
             ))}
-          </KeepScrollScope>
+          </KeptPlace>
         </StrictMode>
       );
     }
@@ -196,21 +261,23 @@ describe("Scroll's default keep", () => {
     view.rerender(<Swap show={["b", "c"]} />);
     expect(keptKeys(view.container)).toEqual([null, null]);
     view.rerender(<Swap show={["c"]} />);
-    expect(keptKeys(view.container)).toEqual(["pane-strict#a.tsx#Card#0"]);
+    expect(keptKeys(view.container)).toEqual([
+      "t:test|pane-strict#a.tsx#Card#0",
+    ]);
     view.rerender(<Swap show={["c", "d"]} />);
     expect(keptKeys(view.container)).toEqual([null, null]);
   });
 
   it("a call site in a popup keeps nothing; a written name still does", () => {
     const view = render(
-      <KeepScrollScope scope="pane-3">
+      <KeptPlace scope="pane-3">
         <PopupSurface>
           <Scroll keep={site("a.tsx#Picker#0")} />
           <Scroll keep="named" />
         </PopupSurface>
-      </KeepScrollScope>,
+      </KeptPlace>,
     );
-    expect(keptKeys(view.container)).toEqual([null, "pane-3#named"]);
+    expect(keptKeys(view.container)).toEqual([null, "t:test|pane-3#named"]);
     // Says so, for the dev loss detector.
     expect(
       view.container
@@ -222,10 +289,10 @@ describe("Scroll's default keep", () => {
   it("a written name is still one scroller's: a second throws", () => {
     expect(() =>
       render(
-        <KeepScrollScope scope="pane-1">
+        <KeptPlace scope="pane-1">
           <Scroll keep="list" />
           <Scroll keep="list" />
-        </KeepScrollScope>,
+        </KeptPlace>,
       ),
     ).toThrow(/Two live scrollers keep their offset/);
   });
@@ -233,10 +300,10 @@ describe("Scroll's default keep", () => {
   it("transient, sideways, or outside a scope keeps nothing", () => {
     const view = render(
       <>
-        <KeepScrollScope scope="pane-1">
+        <KeptPlace scope="pane-1">
           <Scroll keep={transient("a picker list")} />
           <Scroll axis="x" keep={site("a.tsx#A#1")} />
-        </KeepScrollScope>
+        </KeptPlace>
         <Scroll keep={site("a.tsx#A#2")} />
       </>,
     );
@@ -264,9 +331,9 @@ describe("Scroll's default keep", () => {
       );
     }
     const view = render(
-      <KeepScrollScope scope="pane-1">
+      <KeptPlace scope="pane-1">
         <Follower />
-      </KeepScrollScope>,
+      </KeptPlace>,
     );
     const el = view.container.querySelector("[data-scroller]")!;
     expect(el.hasAttribute("data-scroll-follows")).toBe(true);
@@ -291,17 +358,17 @@ describe("Scroll's default keep", () => {
       );
     }
     const view = render(
-      <KeepScrollScope scope="pane-a">
+      <KeptPlace scope="pane-a">
         <Follower />
-      </KeepScrollScope>,
+      </KeptPlace>,
     );
-    // The keep scope changes under a live follower (a pane instance resolved
+    // What the place shows changes under a live follower (a pane instance resolved
     // after mount): the keep attaches again, sees the persisting follower and
     // stands down again — without taking the follower's own mark with it.
     view.rerender(
-      <KeepScrollScope scope="pane-b">
+      <KeptPlace scope="pane-b">
         <Follower />
-      </KeepScrollScope>,
+      </KeptPlace>,
     );
     const el = view.container.querySelector("[data-scroller]")!;
     expect(el.getAttribute("data-scroll-kept")).toBe("sticky:f-2");
@@ -325,7 +392,10 @@ describe("Scroll's default keep", () => {
     function Follower() {
       const { scrollRef, bottomSentinel, isFollowing, jumpToBottom } =
         useStickyScroll();
-      handle = { isFollowing, jumpToBottom };
+      // Handed out after the commit: a render must not write outside itself.
+      useLayoutEffect(() => {
+        handle = { isFollowing, jumpToBottom };
+      });
       return (
         <Scroll
           keep={site("a.tsx#F#0")}
@@ -341,9 +411,9 @@ describe("Scroll's default keep", () => {
     }
     const mount = () =>
       render(
-        <KeepScrollScope scope="pane-9">
+        <KeptPlace scope="pane-9">
           <Follower />
-        </KeepScrollScope>,
+        </KeptPlace>,
       );
     const scroller = (view: ReturnType<typeof render>) =>
       view.container.querySelector<HTMLElement>("[data-scroller]")!;
@@ -351,7 +421,9 @@ describe("Scroll's default keep", () => {
     it("stays kept by the scroller's reload keep", () => {
       const el = scroller(mount());
       expect(el.hasAttribute("data-scroll-follows")).toBe(true);
-      expect(el.getAttribute("data-scroll-kept")).toBe("pane-9#a.tsx#F#0");
+      expect(el.getAttribute("data-scroll-kept")).toBe(
+        "t:test|pane-9#a.tsx#F#0",
+      );
     });
 
     it("opens at the bottom, following, with nothing saved", () => {
@@ -362,7 +434,7 @@ describe("Scroll's default keep", () => {
 
     it("after a reload starts parked where the reader left it", async () => {
       // Saved before the scroller last unmounted (a reload, a pane left).
-      writeEntryUnchecked("auto-scroll.reload-offsets", "pane-9#a.tsx#F#0", {
+      writeEntryUnchecked("kept.view", entryId("pane-9", "a.tsx#F#0"), {
         top: 700,
       });
       const el = scroller(mount());
@@ -378,7 +450,7 @@ describe("Scroll's default keep", () => {
     });
 
     it("following again ends the restore: arriving content no longer puts the old offset back", async () => {
-      writeEntryUnchecked("auto-scroll.reload-offsets", "pane-9#a.tsx#F#0", {
+      writeEntryUnchecked("kept.view", entryId("pane-9", "a.tsx#F#0"), {
         top: 700,
       });
       const el = scroller(mount());

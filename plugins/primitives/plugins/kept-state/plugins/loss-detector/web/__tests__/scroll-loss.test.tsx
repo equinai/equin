@@ -5,13 +5,29 @@ import {
   QuotaStorage,
 } from "@plugins/primitives/plugins/dom/plugins/web-storage/web/testing";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
-import { KeepScrollScope } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { KeptScrollContent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { KeepScopeAt } from "@plugins/primitives/plugins/kept-state/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import {
   judgeScroller,
   watchScrollLoss,
   type ScrollLoss,
 } from "../internal/scroll-loss";
+
+// A pane instance (`place`: its `KeepScope` path) showing one address.
+function KeptPlace({
+  scope,
+  children,
+}: {
+  scope: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <KeepScopeAt path={scope}>
+      <KeptScrollContent content="files">{children}</KeptScrollContent>
+    </KeepScopeAt>
+  );
+}
 
 beforeAll(() => {
   installStorage("local", new QuotaStorage());
@@ -42,7 +58,7 @@ function box(
 function pane(scroll: React.ReactNode) {
   const { container } = render(
     <div data-pane-id="files">
-      <KeepScrollScope scope="t:1/p:abc">{scroll}</KeepScrollScope>
+      <KeptPlace scope="t:1/p:abc">{scroll}</KeptPlace>
     </div>,
   );
   const paneEl = container.querySelector<HTMLElement>("[data-pane-id]")!;
@@ -72,9 +88,11 @@ describe("judgeScroller", () => {
     expect(judgeScroller(el)).toBeNull();
   });
 
-  it("passes a scroller kept by name in its keep scope", () => {
+  it("passes a scroller kept by name in its place", () => {
     const el = pane(<Scroll keep="file-preview">body</Scroll>);
-    expect(el.getAttribute("data-scroll-kept")).toBe("t:1/p:abc#file-preview");
+    expect(el.getAttribute("data-scroll-kept")).toBe(
+      "t:1/p:abc|files#file-preview",
+    );
     box(el, { clientHeight: 800, scrollHeight: 4000, scrollTop: 1200 });
     expect(judgeScroller(el)).toBeNull();
   });
@@ -170,29 +188,31 @@ describe("two live scrollers sharing a keep name", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() =>
       render(
-        <KeepScrollScope scope="t:1/p:abc">
+        <KeptPlace scope="t:1/p:abc">
           <Scroll keep="list">a</Scroll>
           <Scroll keep="list">b</Scroll>
-        </KeepScrollScope>,
+        </KeptPlace>,
       ),
-    ).toThrow(/Two live scrollers keep their offset under "t:1\/p:abc#list"/);
+    ).toThrow(
+      /Two live scrollers keep their offset under "t:1\/p:abc\|files#list"/,
+    );
     vi.restoreAllMocks();
   });
 
   it("lets one scroller take a name its predecessor released", () => {
     const { rerender, container } = render(
-      <KeepScrollScope scope="t:1/p:xyz">
+      <KeptPlace scope="t:1/p:xyz">
         <Scroll key="a" keep="list">
           a
         </Scroll>
-      </KeepScrollScope>,
+      </KeptPlace>,
     );
     rerender(
-      <KeepScrollScope scope="t:1/p:xyz">
+      <KeptPlace scope="t:1/p:xyz">
         <Scroll key="b" keep="list">
           b
         </Scroll>
-      </KeepScrollScope>,
+      </KeptPlace>,
     );
     expect(container.querySelector("[data-scroll-kept]")?.textContent).toBe(
       "b",

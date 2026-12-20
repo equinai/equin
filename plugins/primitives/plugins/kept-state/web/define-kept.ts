@@ -74,12 +74,14 @@ const viewOwners = new Set<string>();
  * The pooled store all view state lives in: one session budget line however
  * many owners, oldest evicted when full (view state is a convenience, never
  * what the user made). Each entry is parsed with its owner's schema on read.
+ * The cap is 256 KB plus the 64 KB scroll offsets had in a store of their
+ * own until they became view state (auto-scroll's `auto-scroll.offset`).
  */
 const viewPool = defineStore<unknown>({
   owner: "kept.view",
   label: "Kept view state",
   area: "session",
-  cap: "256 KB",
+  cap: "320 KB",
   ttl: 7 * 24 * 60 * 60 * 1000,
   whenFull: "evict-oldest",
   schema: z.unknown(),

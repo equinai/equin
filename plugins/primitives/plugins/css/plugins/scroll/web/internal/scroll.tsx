@@ -187,9 +187,11 @@ export interface ScrollProps extends React.HTMLAttributes<HTMLElement> {
    */
   bleed?: boolean;
   /**
-   * How this scroller's offset fares across a page reload, within the
-   * enclosing keep scope (auto-scroll's `KeepScrollScope` — every pane opens
-   * one, keyed by its pane instance). Outside a scope nothing is kept.
+   * How this scroller's offset fares across a page reload and a return to
+   * its place: view state (kept-state) of the ambient `KeepScope` — the pane
+   * instance — under what auto-scroll's `KeptScrollContent` says the place
+   * shows (every pane names its address and views). Outside either, nothing
+   * is kept.
    *
    * Leave it unset: the build writes the call site here (`ScrollSite`, this
    * plugin's `vite/index.ts`), so a vertical scroller is kept by default under

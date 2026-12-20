@@ -56698,7 +56698,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withForegroundPriority`
     - **`string-hash`** — Portable string hashes in plain JS (no node:crypto, no Bun.hash), so every host — the Bun server, central and a browser page — computes the same value: hash53 (cyrb53, a 53-bit number, optionally seeded), hashHex (two seeded cyrb53s, ~106 bits as hex), hash64 (a 64-bit bigint), fnv1a32 (32-bit FNV-1a, for seeding), sha256Hex (a synchronous SHA-256, identical to node:crypto's hex digest), createSha256 (the same SHA-256, incremental over strings and bytes) and sha1Hex (SHA-1 for values already stored as one).
       - Cross-plugin:
-        - Imported by: 67 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
+        - Imported by: 68 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
           - `apps` ×19
           - `database` ×7
           - `network` ×5
@@ -56713,10 +56713,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `companions` ×2
           - `config_v2` ×2
           - `plugin-meta` ×2
+          - `primitives` ×2
           - `auth/privileged-access`
           - `map`
           - `media/image-gen/providers/fake`
-          - `primitives/dom/web-storage`
       - Core:
         - Exports (types): `Sha256Hasher`
         - Exports (values):
@@ -62215,7 +62215,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/script-var.defineScriptVar`
           - `primitives/css/scroll.Scroll`
           - `primitives/css/yield.yieldClass`
-          - `primitives/dom/auto-scroll.KeepScrollScope`
+          - `primitives/dom/auto-scroll.KeptScrollContent`
           - `primitives/scope/surface-id.useSurfaceTabId`
         - Exports (types):
           - `AppShellBottomBarItem`
@@ -66684,32 +66684,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `AudioContextError`
               - `openAudioContext`
-        - **`auto-scroll`** — The scroll-owning primitive: the one sanctioned home for driving a scroll container. The scroll owner (every vertical <Scroll> renders OwnedScrollRoom unless declared unowned (its unowned prop, a reason from a closed set); a scroller not drawn by <Scroll> calls useScrollOwner or is declared with unownedScroller): one writer per scroller — its position is state (start / end / anchor / offset) that only reader input and declared navigations change, reconciled once per frame after layout against the anchor's wanted top (what the reader pressed does not move), never written past the content's edges (an anchor the content cannot keep moves by what is missing, as the browser's clamp moves it), the browser's scroll anchoring off only while it holds a claim; scrollOwnerOf(el) → reveal / actOn / locate / follow / restore, actOn(el) to hand an element to its scroll parent's owner to keep where it is, declareLayoutMotion(box) for a tween no event announces, and OwnerAnchored for a region whose rows the owner keeps (out of the browser's anchoring). No function takes a delta, a snapshot or an anchor to keep, so a second vertical writer has no spelling. Stick-to-bottom streaming (useStickyScroll: the scroll owner's end mode on an owned <Scroll>; its JumpToBottomButton is the jump-button child, drawn with ui-kit, which this plugin never imports so ui-kit's own scrollers can be owned), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), the horizontal offset put back across a swap (restoreScrollLeft), a deep copy that keeps its scroll offsets (cloneWithScroll), an owned scroller's offset kept across a page reload (useKeptScroll(name) — keyed by the enclosing KeepScrollScope, the pane instance — handed to the owner's offset mode — whenever it mounts again: a reload, an unloaded tab shown again, a pane returned to), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep), the shared findScrollParent discovery (throwing while the page's stylesheet has not applied), and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (BrowserHoldRelease), the pressed-element watch (PressedWatch: a pressed element moving in its scroller with no reader scroll input emitted into pressedMovedSink) and the unowned-scroller watch (UnownedScrollWatch: a vertical scroller that moves while neither owned nor declared is reported once). The checks auto-scroll:unowned-listed and auto-scroll:vertical-scrollers hold every vertical scroller to the owner or a listed declaration.
+        - **`auto-scroll`** — The scroll-owning primitive: the one sanctioned home for driving a scroll container. The scroll owner (every vertical <Scroll> renders OwnedScrollRoom unless declared unowned (its unowned prop, a reason from a closed set); a scroller not drawn by <Scroll> calls useScrollOwner or is declared with unownedScroller): one writer per scroller — its position is state (start / end / anchor / offset) that only reader input and declared navigations change, reconciled once per frame after layout against the anchor's wanted top (what the reader pressed does not move), never written past the content's edges (an anchor the content cannot keep moves by what is missing, as the browser's clamp moves it), the browser's scroll anchoring off only while it holds a claim; scrollOwnerOf(el) → reveal / actOn / locate / follow / restore, actOn(el) to hand an element to its scroll parent's owner to keep where it is, declareLayoutMotion(box) for a tween no event announces, and OwnerAnchored for a region whose rows the owner keeps (out of the browser's anchoring). No function takes a delta, a snapshot or an anchor to keep, so a second vertical writer has no spelling. Stick-to-bottom streaming (useStickyScroll: the scroll owner's end mode on an owned <Scroll>; its JumpToBottomButton is the jump-button child, drawn with ui-kit, which this plugin never imports so ui-kit's own scrollers can be owned), container-scoped scrollToBottom / scrollChildIntoView, a scroll glided frame by frame on a given CSS curve so it moves in step with a transition beside it (glideScroll), gesture-agnostic edge auto-scroll (useEdgeAutoScroll), the horizontal offset put back across a swap (restoreScrollLeft), a deep copy that keeps its scroll offsets (cloneWithScroll), an owned scroller's offset kept as view state of its place (useKeptScroll(name): kept-state's view tier under the ambient KeepScope — the pane instance — and what KeptScrollContent says the place shows, so it is dropped when the place closes; handed to the owner's offset mode whenever the scroller mounts again: a reload, an unloaded tab shown again, a pane returned to), each scroller's keep as DOM marks the dev loss detector reads (scrollerKeep), the shared findScrollParent discovery (throwing while the page's stylesheet has not applied), and — mounted once at Core.Root — the browser's hold on a fragment target released at the reader's first input (BrowserHoldRelease), the pressed-element watch (PressedWatch: a pressed element moving in its scroller with no reader scroll input emitted into pressedMovedSink) and the unowned-scroller watch (UnownedScrollWatch: a vertical scroller that moves while neither owned nor declared is reported once). The checks auto-scroll:unowned-listed and auto-scroll:vertical-scrollers hold every vertical scroller to the owner or a listed declaration.
           - Web:
             - Contributes:
               - `Core.Root` → `BrowserHoldRelease`
               - `Core.Root` → `PressedWatch`
               - `Core.Root` → `UnownedScrollWatch`
-            - Uses:
-              - `primitives/dom/after-layout.layoutRead`
-              - `primitives/dom/after-layout.MutationChanges`
-              - `primitives/dom/after-layout.watchMutations`
-              - `primitives/dom/after-layout.watchPaintedFrames`
-              - `primitives/dom/auto-scroll/reader-input.createReaderWindow`
-              - `primitives/dom/auto-scroll/reader-input.DRAG_PX`
-              - `primitives/dom/auto-scroll/reader-input.inputUnheardIn`
-              - `primitives/dom/auto-scroll/reader-input.listenForReaderInput`
-              - `primitives/dom/auto-scroll/reader-input.pressCanScroll`
-              - `primitives/dom/auto-scroll/reader-input.ReaderInput`
+            - Uses: 23 symbols — full list in [`plugins/primitives/plugins/dom/plugins/auto-scroll/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/auto-scroll/REFERENCE.md)
+              - `primitives/dom/auto-scroll/reader-input` ×6
+              - `primitives/dom/after-layout` ×4
+              - `primitives/kept-state` ×4
+              - `primitives/dom/element-size` ×2
+              - `primitives/dom/web-storage` ×2
+              - `primitives/latest-ref` ×2
               - `primitives/dom/box-presence.generatesBox`
-              - `primitives/dom/element-size.useResizeObserver`
-              - `primitives/dom/element-size.useScrollerPlacement`
               - `primitives/dom/in-view.useInView`
               - `primitives/dom/page-styles.pageStylesApplied`
-              - `primitives/dom/web-storage.defineStore`
-              - `primitives/dom/web-storage.useStore`
-              - `primitives/latest-ref.useEventCallback`
-              - `primitives/latest-ref.useLatestRef`
             - Exports (types):
               - `CloneWithScrollOptions`
               - `CubicBezier`
@@ -66743,7 +66733,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `declareLayoutMotion`
               - `findScrollParent`
               - `glideScroll`
-              - `KeepScrollScope`
+              - `KeptScrollContent`
               - `OwnedScrollRoom`
               - `OwnerAnchored`
               - `PIN_HEAD_ATTR`
@@ -68605,7 +68595,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/background-supervisors/pane`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `shared/symbols-metadata.ts` (debt)
-    - **`kept-state`** — Kept state: what a reload, a tab switch or an upgrade must give back. defineKept declares a piece of it in one of two tiers — work (what the user made and the server does not have yet: its own local store, refused when full, one entry per subject) or view (where the user was looking: one pooled session store, keyed by the ambient KeepScope — the pane instance, else the tab — and dropped when that place closes, forgetKeepScope; usePlaceClosed(fn) runs fn as the place of its caller closes, for what it holds outside the page) — and useKept reads it as a useState drop-in. useDraft is the same over a store the caller declared (defineStore). Writes are batched to the end of the frame and flushed on pagehide (flushKept). submitKept clears work only once its send is taken, so a reload between the click and the ack keeps it. readDraft/writeDraft are the render-free twin for callers writing at input frequency; onDraftWritten(scope, listener) observes every write and clear in one composition scope; legacyDraftKeys carries drafts written before web-storage into a store. core/ holds the required `keep` prop of every text-input primitive (TextKeep: a kept binding, a part projected from one — keptPart / keptField / keptItem, so plain state has no spelling as kept — or transient("<why>")), and lint/ bans raw text fields (kept-state/no-raw-text-input).
+    - **`kept-state`** — Kept state: what a reload, a tab switch or an upgrade must give back. defineKept declares a piece of it in one of two tiers — work (what the user made and the server does not have yet: its own local store, refused when full, one entry per subject) or view (where the user was looking: one pooled session store, keyed by the ambient KeepScope — the pane instance, else the tab — and dropped when that place closes, forgetKeepScope; usePlaceClosed(fn) runs fn as the place of its caller closes, for what it holds outside the page) — and useKept reads it as a useState drop-in. useDraft is the same over a store the caller declared (defineStore). Writes are batched to the end of the frame and flushed on pagehide (flushKept). submitKept clears work only once its send is taken, so a reload between the click and the ack keeps it. useKeptSlot is the render-free twin of view state for callers writing at input frequency (a scroll offset: read / write / clear of one entry under the ambient KeepScope, no render per write), readDraft/writeDraft the same over a declared store; onDraftWritten(scope, listener) observes every write and clear in one composition scope; legacyDraftKeys carries drafts written before web-storage into a store. core/ holds the required `keep` prop of every text-input primitive (TextKeep: a kept binding, a part projected from one — keptPart / keptField / keptItem, so plain state has no spelling as kept — or transient("<why>")), and lint/ bans raw text fields (kept-state/no-raw-text-input).
       - Web:
         - Uses:
           - `primitives/dom/web-storage.defineStore`
@@ -68623,6 +68613,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DraftOptions`
           - `DraftWrite`
           - `KeepScopeUnmount`
+          - `KeptSlot`
           - `KeptView`
           - `KeptViewSpec`
           - `KeptWork`
@@ -68646,14 +68637,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useDraft`
           - `useKeepScope`
           - `useKept`
+          - `useKeptSlot`
           - `usePlaceClosed`
           - `useTransient`
           - `writeDraft`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --input`
-        - Imported by: 157 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
+        - Imported by: 158 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
           - `apps` ×48
-          - `primitives` ×30
+          - `primitives` ×31
           - `conversations` ×14
           - `fields` ×11
           - `auth` ×9
@@ -70552,7 +70544,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/text.Text`
           - `primitives/css/theme-boundary.Theme`
           - `primitives/css/yield.yieldClass`
-          - `primitives/dom/auto-scroll.KeepScrollScope`
+          - `primitives/dom/auto-scroll.KeptScrollContent`
           - `primitives/dom/element-size.useElementSize`
           - `primitives/dom/gesture-origin.isChromeGesture`
           - `primitives/dom/in-view.useInView`

@@ -398,7 +398,7 @@ export function FilePreviewBody(): ReactNode {
       // window, keyed on this mark.
       data-files-preview=""
       body={
-        // Kept across a reload in the pane's keep scope; a renderer that is
+        // Kept across a reload among the pane's scrollers; a renderer that is
         // its own scroll box (the code listing) keeps that box itself.
         <Scroll axis="both" keep="file-preview" className="h-full">
           <Theme

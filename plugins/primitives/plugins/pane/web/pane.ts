@@ -3520,31 +3520,29 @@ export function usePaneEntry(internal: PaneInternal): MatchEntry | null {
 }
 
 /**
- * The enclosing pane instance and what it shows, as a string that survives a
- * reload: the surface (tab) it is drawn in, the instance's uuid (kept across a
- * reload, back/forward and a persisted tab — the same uuid its `KeepScope` is
- * named by), the pane, its address and its on-screen views. Two instances
- * never share a key: not two tabs showing one page, nor one chain holding the
- * same pane at the same address twice (A | B | A — report-1795658217-pvolrz,
- * where an address-only key made both A's claim one kept-scroll key). The
- * address and views still take part so a view switch in place
- * (`useSetParams`, same uuid) keeps each view's offset apart. `undefined`
- * outside a pane instance (an exhibit, a test) — there is nothing to key on.
+ * What the enclosing pane instance shows, as a string that survives a reload:
+ * the pane, its address and its on-screen views — what auto-scroll's
+ * `KeptScrollContent` keys a pane's scrollers by, within the instance's place.
+ * The place itself (the tab, the instance's uuid) is not in it: that is the
+ * instance's `KeepScope` (`PaneInstance`), which keeps two instances apart —
+ * two tabs showing one page, one chain holding the same pane at the same
+ * address twice (A | B | A, report-1795658217-pvolrz) — and whose close drops
+ * the offsets with the rest of its view state. The address and views take
+ * part so a rewrite in place (`useSetParams`, same uuid) keeps each one's
+ * offset apart. `undefined` outside a pane instance (an exhibit, a test).
  */
-export function usePaneInstanceKey(): string | undefined {
+export function usePaneContentKey(): string | undefined {
   const match = useContext(PaneMatchContext);
   const instanceId = useContext(PaneInstanceContext);
-  const surfaceId = useContext(SurfaceIdContext);
-  if (!match || instanceId === undefined || surfaceId === undefined) {
-    return undefined;
-  }
+  if (!match || instanceId === undefined) return undefined;
   const entry = match.panes.find((e) => e.instanceId === instanceId);
   if (!entry) return undefined;
   const sorted = (rec: Readonly<Record<string, string>>) =>
     Object.entries(rec).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `${surfaceId}:${paneKeepSegment(entry.uuid)}:${entry.pane.id}:${JSON.stringify(
-    [sorted(entry.fullParams), sorted(entry.views)],
-  )}`;
+  return `${entry.pane.id}:${JSON.stringify([
+    sorted(entry.fullParams),
+    sorted(entry.views),
+  ])}`;
 }
 
 export function useCurrentPane(): PaneInternal | null {

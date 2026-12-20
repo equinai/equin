@@ -45,7 +45,7 @@ import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { SidebarItem } from "./sidebar-nav-item";
 import { useSurfaceTabId } from "@plugins/primitives/plugins/scope/plugins/surface-id/web";
-import { KeepScrollScope } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { KeptScrollContent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
 import { AppShellBrand, useHasAppShellBrand } from "./app-shell-brand";
 import { useRecordSidebarDrawn } from "../internal/sidebar-presence";
 import { defineScriptVar } from "@plugins/primitives/plugins/css/plugins/script-var/web";
@@ -538,16 +538,11 @@ export function AppShellLayout({
         ...hoverFillVar.style("var(--sidebar-accent)"),
       }}
     >
-      {/* The sidebar's keep scope: its scrollers (each `<Scroll>` is kept by
-          default, under its call site) keep their offsets across a reload,
-          per tab and per app's sidebar — no pane opens one here. */}
-      <KeepScrollScope
-        scope={
-          surfaceId === undefined
-            ? undefined
-            : `${surfaceId}:sidebar:${sidebarSlot.id}`
-        }
-      >
+      {/* What the sidebar's scrollers show (each `<Scroll>` is kept by
+          default, under its call site): this app's sidebar, within the tab's
+          place (its `KeepScope`) — no pane names it here. Their offsets are
+          the tab's view state, apart from another app's sidebar in it. */}
+      <KeptScrollContent content={`sidebar:${sidebarSlot.id}`}>
         {/* The sidebar's own scroller: the column below the brand, so a
             sidebar whose rows outgrow it scrolls instead of clipping its last
             rows (an app of plain nav entries — Debug's ~30 — has no section
@@ -566,7 +561,7 @@ export function AppShellLayout({
           <div aria-hidden className={`${rigidClass()} h-sidebar-end`} />
         </Scroll>
         <CloseDrawerOnNavigate />
-      </KeepScrollScope>
+      </KeptScrollContent>
     </div>
   );
 

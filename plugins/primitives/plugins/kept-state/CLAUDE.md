@@ -13,7 +13,7 @@ server data, **kept state** and transient state that may be lost. Design:
 | Place | tabs, pane routes, matrix params | tabs store, history (not here) |
 | Server truth | everything `useLive` reads | the server |
 | **Work** — made by the user, not on the server yet | composer text, form fields, chosen options | `defineKept({ tier: "work" })`: a local store of its own, `refuse` when full, 7-day TTL, one entry per **subject** |
-| **View** — where the user was looking | expanded, sub-tab, search query, selection | `defineKept({ tier: "view" })`: the one pooled session store, keyed by the ambient **KeepScope**, dropped when that place closes |
+| **View** — where the user was looking | expanded, sub-tab, search query, selection, a scroller's offset | `defineKept({ tier: "view" })`: the one pooled session store, keyed by the ambient **KeepScope**, dropped when that place closes |
 | Transient | hover, focus ring, menus, busy flags | React state — lost by design |
 | Process | playback, recording, an upload, a drag | memory, plus a reload hold (reload-readiness, P2) |
 
@@ -122,8 +122,16 @@ the frame (`requestAnimationFrame`; at once in a hidden page). `flushKept()`
 writes every pending one synchronously; it runs on `pagehide` and when the
 page hides, and the quiet reload (P2) calls it. `readDraft` answers from the
 pending writes first. `readDraft` / `writeDraft` stay the render-free,
-immediate twin for callers writing at input frequency (a scroll offset, a
-caret).
+immediate twin for callers writing at input frequency over a store of their
+own. For **view** state written that way (a scroll offset, a caret) it is
+`useKeptSlot(kept, key)`: the same pooled entry `useKept` would use under the
+ambient `KeepScope`, as `{ read, write, clear }` — no React state, no render
+per write, `null` outside every scope. The caller paces its writes (a
+debounce) and flushes on `pagehide`. Once its place is closed a slot's write
+stores nothing, so a save made by the close's own unmount does not put back
+what the close dropped. auto-scroll's kept offsets (`auto-scroll.offset`) are
+its first user: a scroller's offset is view state like any other, dropped
+with its place.
 
 ## Clear on ack: `submitKept`
 
@@ -219,7 +227,7 @@ processes, writes). What is left is work held in ordinary component state, and
 
 ## Plugin reference
 
-- Description: Kept state: what a reload, a tab switch or an upgrade must give back. defineKept declares a piece of it in one of two tiers — work (what the user made and the server does not have yet: its own local store, refused when full, one entry per subject) or view (where the user was looking: one pooled session store, keyed by the ambient KeepScope — the pane instance, else the tab — and dropped when that place closes, forgetKeepScope; usePlaceClosed(fn) runs fn as the place of its caller closes, for what it holds outside the page) — and useKept reads it as a useState drop-in. useDraft is the same over a store the caller declared (defineStore). Writes are batched to the end of the frame and flushed on pagehide (flushKept). submitKept clears work only once its send is taken, so a reload between the click and the ack keeps it. readDraft/writeDraft are the render-free twin for callers writing at input frequency; onDraftWritten(scope, listener) observes every write and clear in one composition scope; legacyDraftKeys carries drafts written before web-storage into a store. core/ holds the required `keep` prop of every text-input primitive (TextKeep: a kept binding, a part projected from one — keptPart / keptField / keptItem, so plain state has no spelling as kept — or transient("<why>")), and lint/ bans raw text fields (kept-state/no-raw-text-input).
+- Description: Kept state: what a reload, a tab switch or an upgrade must give back. defineKept declares a piece of it in one of two tiers — work (what the user made and the server does not have yet: its own local store, refused when full, one entry per subject) or view (where the user was looking: one pooled session store, keyed by the ambient KeepScope — the pane instance, else the tab — and dropped when that place closes, forgetKeepScope; usePlaceClosed(fn) runs fn as the place of its caller closes, for what it holds outside the page) — and useKept reads it as a useState drop-in. useDraft is the same over a store the caller declared (defineStore). Writes are batched to the end of the frame and flushed on pagehide (flushKept). submitKept clears work only once its send is taken, so a reload between the click and the ack keeps it. useKeptSlot is the render-free twin of view state for callers writing at input frequency (a scroll offset: read / write / clear of one entry under the ambient KeepScope, no render per write), readDraft/writeDraft the same over a declared store; onDraftWritten(scope, listener) observes every write and clear in one composition scope; legacyDraftKeys carries drafts written before web-storage into a store. core/ holds the required `keep` prop of every text-input primitive (TextKeep: a kept binding, a part projected from one — keptPart / keptField / keptItem, so plain state has no spelling as kept — or transient("<why>")), and lint/ bans raw text fields (kept-state/no-raw-text-input).
 - Web:
   - Uses:
     - `primitives/dom/web-storage.defineStore`
@@ -237,6 +245,7 @@ processes, writes). What is left is work held in ordinary component state, and
     - `DraftOptions`
     - `DraftWrite`
     - `KeepScopeUnmount`
+    - `KeptSlot`
     - `KeptView`
     - `KeptViewSpec`
     - `KeptWork`
@@ -260,14 +269,15 @@ processes, writes). What is left is work held in ordinary component state, and
     - `useDraft`
     - `useKeepScope`
     - `useKept`
+    - `useKeptSlot`
     - `usePlaceClosed`
     - `useTransient`
     - `writeDraft`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --input`
-  - Imported by: 157 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 158 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×48
-    - `primitives` ×30
+    - `primitives` ×31
     - `conversations` ×14
     - `fields` ×11
     - `auth` ×9

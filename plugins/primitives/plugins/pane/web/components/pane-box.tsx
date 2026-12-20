@@ -2,12 +2,8 @@ import type { CSSProperties, Ref } from "react";
 import { PortalForwardProvider } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { appThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
-import { KeepScrollScope } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
-import {
-  usePaneInstanceKey,
-  useSurfaceAppId,
-  type PaneInternal,
-} from "../pane";
+import { KeptScrollContent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { usePaneContentKey, useSurfaceAppId, type PaneInternal } from "../pane";
 import { PaneResolveGuard } from "./pane-resolve-guard";
 
 /**
@@ -76,10 +72,11 @@ interface PaneBoxProps {
  * subtree carries. Same role the placement paints, so where scope and host agree
  * this is a no-op repaint.
  *
- * It also opens the pane instance's scroll keep scope (auto-scroll's
- * `KeepScrollScope`, keyed by tab, pane instance, address and views), so any scroller
- * of the pane's body — `PaneScroll`, or a `<Scroll keep="…">` filling a body
- * that never renders one — keeps its offset across a reload.
+ * It also names what the pane instance shows (auto-scroll's
+ * `KeptScrollContent`: the pane, its address and views), so any scroller of
+ * the pane's body — `PaneScroll`, or a `<Scroll keep="…">` filling a body
+ * that never renders one — keeps its offset as view state of the instance's
+ * place (`PaneInstance`'s `KeepScope`), across a reload and a return to it.
  *
  * Layout renderers own where the box sits and how big it is (`className`,
  * `style`, `ref`); they do not own its identity. Bundling the stamping with the
@@ -101,9 +98,9 @@ export function PaneBox({ pane, params, className, style, ref }: PaneBoxProps) {
       style={style}
     >
       <PortalForwardProvider name="data-pane-id" value={pane.id}>
-        <KeepScrollScope scope={usePaneInstanceKey()}>
+        <KeptScrollContent content={usePaneContentKey()}>
           <PaneResolveGuard pane={pane} params={params} />
-        </KeepScrollScope>
+        </KeptScrollContent>
       </PortalForwardProvider>
     </Theme>
   );

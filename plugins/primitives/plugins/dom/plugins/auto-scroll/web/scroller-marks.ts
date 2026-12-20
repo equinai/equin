@@ -148,7 +148,7 @@ export function claimKeptKey(el: HTMLElement, key: string): () => void {
   const held = holders.get(key);
   if (held !== undefined && held !== el && held.isConnected)
     throw new Error(
-      `Two live scrollers keep their offset under "${key}": they would overwrite each other's saved offset. Give each its own \`keep\` name within its keep scope.`,
+      `Two live scrollers keep their offset under "${key}": they would overwrite each other's saved offset. Give each its own \`keep\` name among its place's scrollers.`,
     );
   holders.set(key, el);
   return () => {

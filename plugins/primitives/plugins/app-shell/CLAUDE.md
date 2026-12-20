@@ -378,7 +378,7 @@ and answers in a panel.
     - `primitives/css/script-var.defineScriptVar`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/yield.yieldClass`
-    - `primitives/dom/auto-scroll.KeepScrollScope`
+    - `primitives/dom/auto-scroll.KeptScrollContent`
     - `primitives/scope/surface-id.useSurfaceTabId`
   - Exports (types):
     - `AppShellBottomBarItem`

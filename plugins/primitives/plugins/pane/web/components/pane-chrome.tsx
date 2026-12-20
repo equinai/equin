@@ -33,7 +33,7 @@ import {
   type PaneLayout,
   type PartBars,
 } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
-import { KeepScrollScope } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { KeptScrollContent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
 import { PaneScroll } from "./pane-scroll";
 import {
   FloatingHeaderScroll,
@@ -47,7 +47,7 @@ import { InsidePaneTitleContext } from "./pane-title-guard";
 import {
   useBackDestination,
   usePaneEntry,
-  usePaneInstanceKey,
+  usePaneContentKey,
   usePaneTitle,
   type AnyPane,
   type BackDestination,
@@ -400,7 +400,7 @@ export function PaneChrome({
   footer,
   children,
 }: PaneChromeProps) {
-  const keepScope = usePaneInstanceKey();
+  const keptContent = usePaneContentKey();
   const entry = usePaneEntry(pane._internal);
   const layoutCtx = useContext(PaneLayoutContext);
   // Only the header's own double-click maximizes: not one bubbled through React
@@ -554,10 +554,10 @@ export function PaneChrome({
   const scroll =
     layout !== undefined ? (
       // The body is a `Part.Pane`: its scroller is the pane's one scroll, kept
-      // in the pane's keep scope under the name every pane body has.
+      // under the pane's content, by the name every pane body has.
       <TopChromeTaken>
         <ContentScope>
-          <KeepScrollScope scope={keepScope}>
+          <KeptScrollContent content={keptContent}>
             <Part.Pane
               layout={layout}
               toolbar={toolbar}
@@ -568,7 +568,7 @@ export function PaneChrome({
             >
               {children}
             </Part.Pane>
-          </KeepScrollScope>
+          </KeptScrollContent>
         </ContentScope>
       </TopChromeTaken>
     ) : (

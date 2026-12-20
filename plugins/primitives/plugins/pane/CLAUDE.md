@@ -531,9 +531,10 @@ put `overflow-*` on the body root:
 - Custom viewport (terminal, canvas) → root `h-full` (`overflow-hidden` OK).
   A custom viewport that scrolls (`<Scroll className="h-full">` filling the
   body) must name itself — `<Scroll keep="<name>">` — or a reload opens it at
-  its top: only `PaneScroll` and what names itself in the pane's keep scope
-  (opened by `PaneBox`, so a body with no `PaneScroll` has one too) are kept
-  across a reload. For a developer, the dev loss detector files a main
+  its top: only `PaneScroll` and what names itself under the pane's content
+  (auto-scroll's `KeptScrollContent`, named by `PaneBox`, so a body with no
+  `PaneScroll` has one too) are kept across a reload — as view state of the
+  pane instance's `KeepScope`, dropped when the pane is closed. For a developer, the dev loss detector files a main
   scroller that does neither as a `reload-loss`; one whose offset is
   throwaway by design says `keep={transient("<why>")}`.
 
@@ -1188,7 +1189,7 @@ out of the way: **what it opens takes its column**.
     - `primitives/css/text.Text`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/css/yield.yieldClass`
-    - `primitives/dom/auto-scroll.KeepScrollScope`
+    - `primitives/dom/auto-scroll.KeptScrollContent`
     - `primitives/dom/element-size.useElementSize`
     - `primitives/dom/gesture-origin.isChromeGesture`
     - `primitives/dom/in-view.useInView`

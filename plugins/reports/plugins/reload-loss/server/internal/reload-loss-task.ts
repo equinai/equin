@@ -77,7 +77,7 @@ function renderScrollLossTask(
     ...reportLines(row),
     "",
     `**How to fix**`,
-    `A body that is the pane's reading surface keeps its offset: render it as the pane's \`PaneScroll\`, or name it under the pane's keep scope — \`<Scroll keep="<name>">\`, the name unique among the pane's kept scrollers (\`primitives/dom/auto-scroll/CLAUDE.md\`, "Every scroller of a pane"). A follower that should come back to the row being read passes \`useStickyScroll({ persist })\`. Only a scroller whose offset is throwaway by design says so: \`keep={transient("<why>")}\`.`,
+    `A body that is the pane's reading surface keeps its offset: render it as the pane's \`PaneScroll\`, or name it among the pane's scrollers — \`<Scroll keep="<name>">\`, the name unique among the pane's kept scrollers (\`primitives/dom/auto-scroll/CLAUDE.md\`, "Every scroller of a pane"). A follower that should come back to the row being read passes \`useStickyScroll({ persist })\`. Only a scroller whose offset is throwaway by design says so: \`keep={transient("<why>")}\`.`,
   ];
   return { title, description: lines.join("\n") };
 }

@@ -114,7 +114,7 @@ export function CodePaneSurface({
       ref={ref}
       axis="both"
       // A pane's code is read in this box, not the pane's own scroller: kept
-      // across a reload in the pane's keep scope.
+      // across a reload among the pane's scrollers.
       keep="code"
       style={{ backgroundColor: codeBackground(dark) }}
       className={className ? `h-full ${className}` : "h-full"}
