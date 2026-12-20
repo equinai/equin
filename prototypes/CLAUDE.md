@@ -89,75 +89,42 @@ A theme is one way to close a difference, never the whole job.
    tool past it (declaring a view as a scene, § Scenes, is not a look
    change). Only the user decides the mock is wrong.
 2. **A theme measured off the mock** in every token group the mock decides
-   (type roles, density, shape, data-view chrome, sidebar, chart, …), not
-   just colour and font ([`theme` skill](../.claude/skills/theme/SKILL.md);
+   (every group [`ui/tokens`](../plugins/ui/plugins/tokens/CLAUDE.md) lists,
+   not just colour and font; [`theme` skill](../.claude/skills/theme/SKILL.md);
    the Prototypes app's theme, `apps/prototypes/shell`, is the precedent).
 3. **Find the setting that exists before calling a value out of reach.**
    Each `✗` row of step 5 names what sets the app's value: `→ token --x
    (group "g", file)` is a theme setting; `…, but set here by the app's own
    CSS` is a hand override to remove; `computed from`, `no token` or `no
    <prop> declared` is one the theme does not reach yet — unless the drawing
-   component takes it from its caller (a prop, an entry field). Read the
-   named group's CLAUDE.md, or look across
-   [`ui/tokens`](../plugins/ui/plugins/tokens/CLAUDE.md). Often missed:
-   - **Brand**: the glyph is the `Apps.App` entry's `mark`
-     ([`app-launcher`](../plugins/apps-core/plugins/app-launcher/CLAUDE.md));
-     the tile around it and the name: `sidebarBrandTile*`,
-     `sidebarBrandMarkSize`, `sidebarBrandName*`
-     ([`sidebar-metrics`](../plugins/ui/plugins/tokens/plugins/sidebar-metrics/CLAUDE.md),
-     [`sidebar-palette`](../plugins/ui/plugins/tokens/plugins/sidebar-palette/CLAUDE.md)).
-   - **Sidebar**: nav rows `radiusNavRow` (shape), `sidebarRowPadY`, the
-     current row `sidebarActive` / `sidebarActiveEmphasis`; section heads
-     `sidebarHeading*` (sidebar-metrics, -palette); tree rows `treeRowPadEnd`, `treeRowForeground`,
-     `treeIconSize` ([`tree`](../plugins/primitives/plugins/tree/CLAUDE.md)).
-     A count is data the row draws (`count`, tone `attention` for an inbox's
-     pill), styled by `sidebarCount*` / `sidebarCountAttention*`
-     ([`nav-count`](../plugins/primitives/plugins/app-shell/plugins/nav-count/CLAUDE.md)).
-   - **Pane title**: density `chromePaneTitleRole` / `…Emphasis` /
-     `…Family`, color-palette `paneTitleForeground`
-     ([`density`](../plugins/ui/plugins/tokens/plugins/density/CLAUDE.md),
-     [`color-palette`](../plugins/ui/plugins/tokens/plugins/color-palette/CLAUDE.md)).
-   - **Type**: `*Headline` for page titles, `lineHeightBase`, the heading
-     roles' `fontWeight*` and `letterSpacing*`, `letterSpacingEyebrow`,
-     `fontWeightControlFilled`
-     ([`type-scale`](../plugins/ui/plugins/tokens/plugins/type-scale/CLAUDE.md));
-     a bold label is `<Text strong>`, never a weight class
-     ([`text`](../plugins/primitives/plugins/css/plugins/text/CLAUDE.md)).
-   - **Lists**: `listTitle`, `listSlotGap`, a ruled toolbar
-     `toolbarRule*` / `toolbarPad*`, the search box `search*` (its
-     `searchBorder` is `transparent` by default), group headers
-     `groupHeaderPadTop` / `…Bottom` (a tag's dot is the tag's own colour)
-     ([`data-view` tokens](../plugins/ui/plugins/tokens/plugins/data-view/CLAUDE.md));
-     rows `padRowX/Y`, `rowGap`, `coverThumbW/H` (density; a sub-theme when
-     only one list is dense), a dense media row adds `stackedTrailing:
-     "slots"` ([list § One or two lines](../plugins/primitives/plugins/data-view/plugins/list/CLAUDE.md#one-or-two-lines-optionslines)).
-   - **Dates**: "Oct 2025" is the field's `display: "month-year"` (its
-     `FieldPresentation.Register` or `fieldOverrides`), never a hand `cell`;
-     each type's cell lists the displays it draws
-     ([`date/table`](../plugins/fields/plugins/date/plugins/table/CLAUDE.md)).
-   - **Cards**: a framed box is `Part.Card`, never a hand border and
-     padding; `wash` for its fill, `inset="compact"` (`partCardCompact*`)
-     for a denser one beside roomy ones, never a sub-theme
-     ([`surface-parts`](../plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md)).
-   - **On/off**: a picked chip (a filter, a tag) is `<ToggleChip active>`
-     in its variant (`solid`, `ghost`, `tinted`, `outline`)
-     ([`toggle-chip`](../plugins/primitives/plugins/css/plugins/toggle-chip/CLAUDE.md));
-     an on/off button is `<Button pressed>` / `<IconButton pressed>`, never
-     `aria-pressed`; its look color-palette `pressed` / `pressedForeground` /
-     `pressedBorder`
-     ([`ui-kit`](../plugins/primitives/plugins/css/plugins/ui-kit/CLAUDE.md#a-toggle-button-is-pressed-never-aria-pressed)).
-   - **Elsewhere**: [pill buttons](../plugins/ui/plugins/tokens/plugins/shape/CLAUDE.md#pill-buttons);
-     the [chart](../plugins/ui/plugins/tokens/plugins/chart/CLAUDE.md)
-     palette (`chart-1` is every one-series chart's colour, never the
-     accent); an app bottom bar's fill color-palette `bottomBar`, density
-     `bottomBarPadX/Y` and `bottomBarRuleTop` / `…Bottom` (ruled off the
-     content above: `1px` / `0px`)
-     ([`bottomBarSlot`](../plugins/primitives/plugins/app-shell/CLAUDE.md#a-bar-for-the-whole-app-bottombarslot)).
-4. **Shared parts before app CSS.** Cards, galleries, strips, hover controls,
-   tinted boxes: surface-parts' [§ Shared content
-   first](../plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md#shared-content-first);
-   an app-wide bar (a player, a transport) is app-shell's
-   [`bottomBarSlot`](../plugins/primitives/plugins/app-shell/CLAUDE.md#a-bar-for-the-whole-app-bottombarslot).
+   component takes it from its caller (a prop, an entry field). Look up the
+   current settings where they are kept, never from memory or a list:
+   - **Theme settings**: each group's CLAUDE.md under
+     [`ui/tokens`](../plugins/ui/plugins/tokens/CLAUDE.md) lists its tokens
+     and what each draws; a part's own CLAUDE.md names the tokens it reads
+     from general groups (density, shape, color-palette). Set the token whose
+     stated role covers the part, never a look-alike (the accent where the group has a colour of its own).
+     A token at its default may draw nothing (a transparent border, a `0px`
+     rule): set it, never draw the line by hand.
+   - **What the caller gives the component**: much of what a part shows is
+     data its caller passes — the app's registration entry, a row's fields
+     (a count and its tone), a field's declared display (how a date or a
+     number is written) — never a hand-drawn node or cell in its place. The
+     drawing component's CLAUDE.md lists its props, entry fields and the
+     forms it draws; its exhibit shows them
+     ([`exhibits`](../plugins/plugin-meta/plugins/exhibits/CLAUDE.md)).
+   - **State and emphasis are the part's own props**: an on, pressed or
+     picked look (a chip, a button) is the primitive's prop, never a hand `aria-pressed` or
+     class ([`ui-kit`](../plugins/primitives/plugins/css/plugins/ui-kit/CLAUDE.md#a-toggle-button-is-pressed-never-aria-pressed));
+     a bold or emphasised label is the text primitive's prop, never a weight
+     class ([`text`](../plugins/primitives/plugins/css/plugins/text/CLAUDE.md)).
+   - **A look one place differs in**: a variant the part offers per use (a
+     prop) first; a sub-theme on that region only when no prop draws it.
+4. **Shared parts before app CSS.** Look for the part that already draws it:
+   surface-parts' [§ Shared content
+   first](../plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md#shared-content-first)
+   and the regions the app shell offers
+   ([`app-shell`](../plugins/primitives/plugins/app-shell/CLAUDE.md)).
    A local-part exemption is the last resort for a part only this app draws,
    never for a look a shared part lacks (step 7); its `tried` names the parts
    weighed ([`exempt`](../plugins/framework/plugins/tooling/plugins/exempt/CLAUDE.md)).

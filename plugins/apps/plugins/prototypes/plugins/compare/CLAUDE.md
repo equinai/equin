@@ -155,8 +155,8 @@ verdict on a mock is a run without `--scene`.
 ### Views the mock reaches and nobody declared: `<out>-views.json`
 
 A view the mock holds in its own state (React's, with no fragment) cannot be
-opened by any run, and before this nothing said it existed: the Jukebox mock's
-Inbox and Explore were never compared, and the run read as complete. So a run
+opened by any run, and before this nothing said it existed: such views were
+never compared, and the run read as complete. So a run
 without `--scene` also **explores the mock** (`e2e/views.ts`), on its own
 content URL in a page of its own at the size the states were compared at
 (never the canvas, never the picks record):
@@ -169,8 +169,8 @@ content URL in a page of its own at the size the states were compared at
    at most 120 clicks — reloading between clicks, each a real pointer click
    (pointer events first, so a menu opening on pointerdown opens) at the
    visible centre of the clickable, found in the same evaluate that finds the
-   clickable (never a mark on it: the Jukebox mock remounts its sidebar
-   buttons 4×/s and a mark is gone before the click); a clickable another
+   clickable (never a mark on it: a mock that remounts its buttons
+   several times a second drops a mark before the click); a clickable another
    element is drawn over is listed `NOT CLICKED, unreachable` and gated like
    the budget. It opens the URL the mock's document was **served** at (its
    navigation entry), never its location now, which a page may rewrite;
@@ -290,9 +290,9 @@ The app settles after each (load, two frames, 500ms) and one line
 `app setup: goto <path>` / `app setup: click <selector>` is printed per step.
 Example: `"appSetup": [{ "when": { "layout": "list" }, "goto":
 "/sonata;view.sonata.library=all" }]`. An open menu: the mock's `menu` scene
-and `{ "scene": "menu", "click": "[aria-label^=\"Image model:\"]" }` — its
+and `{ "scene": "menu", "click": "<the menu's trigger>" }` — its
 portalled content is in the app's document like any other element, measured
-by its `slot` (Image Studio's mapping).
+by its `slot`.
 
 After the settle and the picks check, before the capture, each side is
 measured in its own document (the mock's iframe; the counterpart's iframe, or
@@ -321,8 +321,8 @@ whose first family never loaded reads as its fallback; families compare
 case-folded with a variable-font suffix dropped (`Inter Variable` = `Inter`).
 Each side is measured with its frame's scripts paused (a `debugger`
 statement, resumed after the font read): a page that re-renders between the
-measurement and the CDP read would replace the element it read (the Jukebox
-mock remounts its sidebar rows on every tick of its player clock). Coverage
+measurement and the CDP read would replace the element it read (as a mock that
+re-renders on every clock tick does). Coverage
 counts the element kinds the measuring pass read, never marks left on the
 elements, for the same reason. A hover entry and an `appSetup` click are
 Playwright actions on a locator that re-resolves the entry's selector at each
@@ -397,10 +397,10 @@ diff; `--fail-on-metrics` turns any value outside tolerance into a FAIL.
 
 #### What the run did not measure: coverage
 
-A table of matching values says nothing about the parts nobody mapped — the
-Image Studio mapping once read "28 of 33 values match" over 9 parts of a mock
-drawing ~260 CSS rules, and the mismatches the user then found were in the
-parts it never named. So every run (with or without `--metrics`) says what it
+A table of matching values says nothing about the parts nobody mapped — a
+mapping once read "28 of 33 values match" over 9 parts of a mock drawing
+~260 CSS rules, and the mismatches the user then found were in the parts it
+never named. So every run (with or without `--metrics`) says what it
 did NOT measure, in a **coverage** block and `<out>-coverage.json`:
 
 - **N of M visible element kinds measured, on each side.** Every element of the mock
