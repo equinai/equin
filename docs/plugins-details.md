@@ -49684,6 +49684,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ReconcileOutcome`
               - `ReconcilePolicy`
               - `ServiceForUser`
+              - `StaysUp`
             - Exports (values):
               - `APP_BUNDLE_ID`
               - `appExecutablePath`
@@ -49705,6 +49706,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `plannedServiceExecutable`
               - `reconcileLoginService`
               - `reloadService`
+              - `SERVICE_SETTLE_MS`
+              - `staysUp`
+              - `stoppedFacts`
               - `terminateProcess`
             - Register: `defineRefReaction('login-services.follow-main (refs/heads/main)')`
           - Cli:

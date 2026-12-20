@@ -75,8 +75,10 @@ export interface LoginService {
   remove(): Promise<boolean>;
   /**
    * Load (and so start) the written job; resolves with its pid once it runs —
-   * or, for a periodic service (`id.schedule`), with null once the manager
-   * holds it: its first run may already have exited.
+   * or with null once the manager holds it but it does not run now by
+   * design: a periodic service (`id.schedule`), whose first run may already
+   * have exited, or a `graphical` systemd unit outside a desktop session
+   * (enabled, it starts at the next login).
    */
   load(): Promise<number | null>;
   /** Stop the service through the manager. The definition stays. */

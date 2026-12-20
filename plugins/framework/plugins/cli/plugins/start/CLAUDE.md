@@ -115,10 +115,11 @@ systemd's `graphical-session.target`) and needs no lingering. With no service
 manager none is started, and `start` says so.
 
 **Parts left out.** A `graphical` service on a machine with no desktop
-(login-services' `hostDesktop`: Linux with no display outside SSH, no display
-manager and no desktop session installed — a headless server; not
-`systemctl get-default`, which is `graphical.target` on Ubuntu Server too) is
-left out: nothing built,
+(login-services' `hostDesktop`: Linux with no display manager and no desktop
+session installed — a headless server, or WSL, whose WSLg sets `DISPLAY` /
+`WAYLAND_DISPLAY` with no session to reach `graphical-session.target`; a
+display in the environment is never the test, nor `systemctl get-default`,
+which is `graphical.target` on Ubuntu Server too) is left out: nothing built,
 registered or asked of the OS, one line saying so. `--leave-out <ids>` (and an
 install's Skip, `EQUIN_INSTALL_LEFT_OUT`) leaves out the named ones; a later
 plain `start` adds them. `--system-packages` prints, and exits, what the OS
@@ -127,6 +128,27 @@ every install prepares (`Dep.systemPackages`, `everyInstall`): the apt
 packages on one `system-packages:` line, and each command a dependency's own
 tool installs its libraries with on a `system-setup:` line — install.sh
 installs them before the start step, reading only those lines.
+
+**A part that stops by itself.** A service is said to be on only once it has
+STAYED up: after reconciling them all, `start` gives every kept-alive one
+login-services' settle window (`staysUp`, `SERVICE_SETTLE_MS`, one window for
+all) and checks it is still the process it was seen as. One that died or was
+relaunched in that window (a program that cannot run on this machine — the
+menu-bar icon under WSLg, 2026-12-15, aborted on every launch while the install
+said `done`) is turned off and its definition removed (launchd would relaunch it
+for ever, and it would die again at every login), and said as an installer
+notice with its manager's state and its output's last lines as evidence, exit
+1 — in an install also the step's own diagnosis, an optional part's pause: Try
+again runs `start` again, Skip runs it with the part left out. While the window
+runs, `start` says `Checking that … stays on...`.
+
+**A `graphical` unit outside a desktop session** (an install over SSH or from
+a console onto a desktop machine): systemd's `load` only enables it — started
+now it would run with no display and die — so `start` says it starts at the
+next desktop session. "In a session": `graphical-session.target` active, or
+logind holds a graphical session of the user's (`loginctl show-user -p
+Display`) — a fact of the machine, not of the caller's environment, so main's
+follow-main reload (no display of its own) still starts it again.
 
 **A part that cannot be prepared** (every dependency is ensured before the
 gateway) ends `start` with exit 1 and an installer notice naming it

@@ -436,6 +436,11 @@ what skipping costs — raw lines only in `evidence` and the log.
   account and machine names removed; nothing is sent until the person
   submits it. A notice's Report (a part left out, not a failure) is the
   window's own `installIssueUrl` link, with no log.
+- **A part that stopped by itself**: a login service `./equin start` saw die
+  right after it started (it turns it off) ends the start step with the step's
+  own diagnosis, an optional part's pause (Try again, Skip), as a part that
+  could not be built does (§ One build of main per install) — the gateway is
+  already up by then. Reproduced in the dry run by `start:part`.
 - **A part left out** (`notice`): `./equin start` reports the login services
   macOS refused (App Management). The install goes on: a banner while it
   runs (Open App Management, Skip), "Installed without … Add it now" on the
@@ -482,6 +487,13 @@ translation layer).
   make an account and open the distribution as it (`[user]` `default=`).
 - **The system** reads `Windows (WSL2) <arch>` (`SYS_DESC`: the views'
   header, the report, the Fix prompt); estimates are `linux`'s.
+- **No menu-bar icon**: WSLg sets `DISPLAY` / `WAYLAND_DISPLAY` but WSL has no
+  desktop session (no display manager, no session file), so `hostDesktop` says
+  no desktop and `start` leaves the icon out, its GTK / WebKitGTK libraries
+  not installed. A display in the environment is not a desktop: the icon,
+  tied to `graphical-session.target`, aborted at every launch there
+  (2026-12-15, F7). Had it been added, `start` would have seen it stop
+  (§ Failures: diagnosis, pause, decisions).
 - **Links open in Windows**: `open_thing` uses `wslview` when installed, else
   `explorer.exe` (exit status meaningless: 1 even on success); the window's
   `open_url` and the menu-bar helper's `open_in_browser` do the same.
@@ -556,8 +568,9 @@ own updates) and one `system-setup:` line per command a dependency's own tool
 installs its libraries with (Playwright's `install-deps`, whose package list
 depends on the distribution release): what it is, then the argv,
 tab-separated, run as root. A
-machine with no desktop (`hostDesktop`: no display outside SSH, no display
-manager, no desktop session installed) never builds or registers a
+machine with no desktop (`hostDesktop`: no display manager, no desktop
+session installed — a display in the environment, WSLg's or `ssh -X`'s, does
+not count) never builds or registers a
 `graphical` service — `start` says it left it out.
 
 The install's build step is the same convergence run (`./equin build

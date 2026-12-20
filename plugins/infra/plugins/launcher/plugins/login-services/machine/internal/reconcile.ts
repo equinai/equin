@@ -1,4 +1,7 @@
-import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import {
+  asAppPath,
+  type AppPath,
+} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { mkdir, writeFile } from "node:fs/promises";
 import { exists } from "@plugins/packages/plugins/timed-fs/core";
 import { dirname } from "node:path";
@@ -50,6 +53,8 @@ export type ReconcileOutcome =
 export interface Reconciled {
   service: LoginService;
   outcome: ReconcileOutcome;
+  /** Where the job's output goes (null: `unregistered`, no job rendered) — a stopped service's evidence. */
+  stdioLog: AppPath | null;
 }
 
 /**
@@ -72,7 +77,7 @@ export async function reconcileLoginService<S extends DepSource>(
   const service = await manager.service(loginServiceId(decl));
   return {
     service,
-    outcome: await reconcileBound(manager, service, decl, ready, policy, app),
+    ...(await reconcileBound(manager, service, decl, ready, policy, app)),
   };
 }
 
@@ -83,11 +88,11 @@ async function reconcileBound<S extends DepSource>(
   ready: Ready<S>,
   policy: ReconcilePolicy,
   app: { host: MacosAppHost; log: (line: string) => void },
-): Promise<ReconcileOutcome> {
+): Promise<Omit<Reconciled, "service">> {
   // Decided before holding or writing anything: following main must never
   // register a service the user did not `start`.
   if (policy === "follow" && !(await exists(service.definitionPath())))
-    return { kind: "unregistered" };
+    return { outcome: { kind: "unregistered" }, stdioLog: null };
 
   await holdDep(ready, loginServiceHolder(decl));
   const before = await service.state();
@@ -107,6 +112,10 @@ async function reconcileBound<S extends DepSource>(
     await app.host.signer(),
   );
   const written = await service.write(job);
+  const done = (outcome: ReconcileOutcome) => ({
+    outcome,
+    stdioLog: job.stdioLog,
+  });
   const runningPid = before.kind === "loaded" ? before.pid : null;
   // An always-running service runs while it has a pid; a periodic one while
   // the manager holds it (it has a pid only mid-run).
@@ -117,12 +126,14 @@ async function reconcileBound<S extends DepSource>(
 
   if (policy === "follow") {
     if (before.kind !== "loaded")
-      return written.changed
-        ? { kind: "rewritten", path: written.path }
-        : { kind: "unchanged", pid: null };
-    if (!written.changed) return { kind: "unchanged", pid: runningPid };
+      return done(
+        written.changed
+          ? { kind: "rewritten", path: written.path }
+          : { kind: "unchanged", pid: null },
+      );
+    if (!written.changed) return done({ kind: "unchanged", pid: runningPid });
   } else if (policy === "start" && running && !written.changed) {
-    return { kind: "unchanged", pid: runningPid };
+    return done({ kind: "unchanged", pid: runningPid });
   }
 
   // The manager appends; truncate so the log holds this start's output. Its
@@ -141,12 +152,12 @@ async function reconcileBound<S extends DepSource>(
     await truncateLog();
     pid = await service.load();
   }
-  return {
+  return done({
     kind: "started",
     pid,
     path: written.path,
     reloaded: before.kind === "loaded",
-  };
+  });
 }
 
 /**

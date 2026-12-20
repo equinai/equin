@@ -62,6 +62,7 @@ Depending on the result:
 
 - `hostDesktop` (`login-services/.../desktop.ts`) should not offer the tray when no tray host exists. Check what `ksni` does on WSLg first.
   - If it fails loudly or hangs, treat a session with no StatusNotifierWatcher on D-Bus as "no tray". That is a generic test that also helps minimal Linux window managers, not a WSL special case.
+- **Done (2026-12-20)**, from the real install (Windows 11 VM, WSL 3.0.5, Ubuntu 26.04): the helper aborted at every launch (`Failed to initialize GTK`, tao panic, `status=6/ABRT`, systemd gave up after 5) while the install said `done`. The cause was one level up, in `hostDesktop`: it counted `DISPLAY` / `WAYLAND_DISPLAY` as a desktop, but a `graphical` unit is tied to `graphical-session.target`, which only a desktop session reaches, and WSL has none. It now decides from a desktop session alone, so WSL is no special case. `./equin start` also checks every service it started is still the same process 5 s later (`staysUp`), turns off one that stopped, and reports it (an installer notice; in an install the start step's optional-part pause, Try again / Skip), on every OS. A graphical unit loaded outside a desktop session (over SSH) is only enabled, for the next login.
 - The installer window isn't the default view (`DEFAULT_VIEW=terminal`), so nothing to do; `--probe` already falls back.
 
 ### 6. Docs

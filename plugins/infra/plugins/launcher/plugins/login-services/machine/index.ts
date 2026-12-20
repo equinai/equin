@@ -40,6 +40,8 @@ export { APP_BUNDLE_ID } from "./internal/macos-app-plist";
 export type { InstalledComponent } from "./internal/macos-app-plist";
 export type { ReconcileOutcome, ReconcilePolicy } from "./internal/reconcile";
 export { awaitProcessGone, terminateProcess } from "./internal/process";
+export { SERVICE_SETTLE_MS, staysUp, stoppedFacts } from "./internal/stays-up";
+export type { StaysUp } from "./internal/stays-up";
 export type {
   InstalledJob,
   LoginService,

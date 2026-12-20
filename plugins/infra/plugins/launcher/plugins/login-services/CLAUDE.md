@@ -132,6 +132,32 @@ environment is the starter's: the gateway's drift row (`launcher/gateway-drift`)
 moved from the launcher's `server` barrel: this machine half could not import
 that barrel without a launcher ↔ login-services cycle.
 
+## Started is not up: `staysUp`
+
+A manager reports a job started once its process exists; neither says whether
+the program survived its own start-up (launchd has no readiness signal,
+systemd's `Type=notify` needs every program to speak sd_notify), and a process
+exit has no event a non-parent can wait on. So `staysUp(service, pid, since)`
+(`machine/internal/stays-up.ts`) is ONE read after a fixed window,
+`SERVICE_SETTLE_MS` (5 s, under the 10 s relaunch interval): still that pid →
+`up`; gone, between relaunches, relaunched as another pid, or given up on →
+`stopped`, with the manager's state now (`stoppedFacts`). `./equin start` asks
+it of every kept-alive service it reconciled, together, before saying any is
+on, and turns off one that stopped (2026-12-15: the menu-bar icon aborted at
+every launch under WSLg; launchd would relaunch it for ever, and every install
+said it was added).
+
+`hostDesktop` (`machine/internal/desktop.ts`) decides from a desktop SESSION
+(a display manager, or an X / Wayland session file) — what reaches
+`graphical-session.target`, which a `graphical` unit is tied to. A display in
+the environment is not one (WSLg, `ssh -X`, Xvfb); `judgeDesktop` is the pure
+half, unit-tested. Once a desktop is installed, systemd's `load` of a
+`graphical` unit starts it only inside a desktop session
+(`graphical-session.target` active, or a graphical logind session of the
+user's — never the caller's environment: follow-main reloads it from main's
+backend); otherwise it only enables it and resolves `null` — it starts at
+the next login (`LoginService.load`).
+
 ## A reload never ends with the service down
 
 Every reload (the reconcile's, and the gateway's `start --force`) is
@@ -301,6 +327,7 @@ folder needs only its boundary row, not a barrel's doc and shipping policy.
     - `ReconcileOutcome`
     - `ReconcilePolicy`
     - `ServiceForUser`
+    - `StaysUp`
   - Exports (values):
     - `APP_BUNDLE_ID`
     - `appExecutablePath`
@@ -322,6 +349,9 @@ folder needs only its boundary row, not a barrel's doc and shipping policy.
     - `plannedServiceExecutable`
     - `reconcileLoginService`
     - `reloadService`
+    - `SERVICE_SETTLE_MS`
+    - `staysUp`
+    - `stoppedFacts`
     - `terminateProcess`
   - Register: `defineRefReaction('login-services.follow-main (refs/heads/main)')`
 - Cli:

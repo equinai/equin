@@ -5,7 +5,10 @@ import {
 import { exists } from "@plugins/packages/plugins/timed-fs/core";
 import { userInfo } from "node:os";
 import { join } from "node:path";
-import { spawnExpectOk } from "@plugins/infra/plugins/spawn/core";
+import {
+  spawnCaptured,
+  spawnExpectOk,
+} from "@plugins/infra/plugins/spawn/core";
 import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import { retryUntil, exponential } from "@plugins/packages/plugins/retry/core";
 import { SERVICE_STOP_WAIT_MS, type LoginServiceId } from "../../core";
@@ -63,6 +66,29 @@ function systemctl(...args: string[]): string[] {
     "--user",
     ...args,
   ];
+}
+
+/**
+ * Whether this user has a desktop session up for a `graphical` unit to start
+ * in now: the user manager reached `graphical-session.target` (GNOME, KDE),
+ * or logind holds a graphical session of the user's (`Display=`, set for an
+ * x11 / wayland session — a desktop that never starts the target: Xfce). A
+ * fact of the machine, never of the caller's environment: main's backend
+ * reloading the icon (follow-main) has no display of its own, yet must start
+ * it again in the session it ran in. `start` asks this only once `hostDesktop`
+ * found a desktop installed.
+ */
+async function inGraphicalSession(): Promise<boolean> {
+  const target = await spawnCaptured(
+    systemctl("is-active", "--quiet", "graphical-session.target"),
+    { timeoutMs: SYSTEMCTL_TIMEOUT_MS },
+  );
+  if (target.exitCode === 0) return true;
+  const res = await spawnExpectOk(
+    ["loginctl", "show-user", userInfo().username, "-p", "Display", "--value"],
+    { timeoutMs: SYSTEMCTL_TIMEOUT_MS },
+  );
+  return res.stdout.trim() !== "";
 }
 
 async function assertLingering(): Promise<void> {
@@ -133,7 +159,7 @@ function systemdService(id: LoginServiceId): LoginService {
     };
   }
 
-  async function load(): Promise<number> {
+  async function load(): Promise<number | null> {
     if (id.session === "background") await assertLingering();
     // systemd reads a unit file only on daemon-reload.
     await spawnExpectOk(systemctl("daemon-reload"), {
@@ -147,6 +173,16 @@ function systemdService(id: LoginServiceId): LoginService {
       throw new Error(
         `systemd cannot load ${unitPath()} (LoadState=${LoadState ?? "unknown"}); see \`journalctl --user -u ${unit}\``,
       );
+    }
+    // A graphical unit started with no desktop session to show on (an
+    // install over SSH or from a console onto a desktop machine) runs with
+    // no display and dies at once; enabled, it starts with the session at
+    // the next login. `null`: held, not running now by design.
+    if (id.session === "graphical" && !(await inGraphicalSession())) {
+      await spawnExpectOk(systemctl("enable", unit), {
+        timeoutMs: SYSTEMCTL_TIMEOUT_MS,
+      });
+      return null;
     }
     await spawnExpectOk(systemctl("enable", "--now", unit), {
       timeoutMs: SYSTEMCTL_TIMEOUT_MS,
