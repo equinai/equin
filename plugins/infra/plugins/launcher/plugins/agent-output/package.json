@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-infra-launcher-agent-output",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Where agents put files meant to last: the Agent output folder setting (Settings → Config, default ~/equin-agents) — one folder for the whole machine, handed to every app-launched agent at launch — and the rule a folder must pass (checkedAgentOutputFolder: not the home directory, nor a folder that holds or sits inside a checkout or the data root). The folder itself is read through the resolve child plugin (agentOutputDir). Nothing creates the folder: whoever writes a file there makes its topic subfolder."
+}

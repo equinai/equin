@@ -12,7 +12,8 @@
 # --name      VM name. Must start with "si-clean" (safety check below).
 #             Default: si-clean-<YYYYmmdd-HHMMSS>
 # --out       Where logs/summary go. Must NOT be under the data root.
-#             Default: ~/.equin-clean-install/<name>
+#             Default: $EQUIN_SCRATCH/clean-install/<name> when an agent runs
+#             it, else a fresh `mktemp -d` folder. Never the home directory.
 # --gui       Open the VM in a window instead of --no-graphics (needed once,
 #             for the interactive Claude Code login — see CLAUDE.md).
 # --keep      Don't stop/delete the VM on success. Combine with --from to
@@ -83,7 +84,11 @@ if [[ -z "$VM_NAME" ]]; then
   VM_NAME="si-clean-$(date +%Y%m%d-%H%M%S)"
 fi
 if [[ -z "$OUT_DIR" ]]; then
-  OUT_DIR="$HOME/.equin-clean-install/$VM_NAME"
+  if [[ -n "${EQUIN_SCRATCH:-}" ]]; then
+    OUT_DIR="$EQUIN_SCRATCH/clean-install/$VM_NAME"
+  else
+    OUT_DIR="$(mktemp -d)/$VM_NAME"
+  fi
 fi
 
 # ---- safety assertions -------------------------------------------------

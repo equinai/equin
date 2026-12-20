@@ -1,5 +1,5 @@
-// @hash a8321f961509
+// @hash a260990e29c4
 {
-  // Where a tab recorded from the browser extension is saved, as an MP4 (with the pointer's moves and clicks inside it, for an editor).
-  "folder": "~/Movies/equin"
+  // Where a tab recorded from the browser extension is saved, as an MP4 (with the pointer's moves and clicks inside it, for an editor). Empty: the recordings folder inside the Agent output folder.
+  "folder": ""
 }

@@ -20,8 +20,9 @@ prototype `proto-1794537939-tuvpg1` ("Record").
   the prototype's numbers on theme tokens. And the **relay page**
   (`recorderRelayApp`, `/home/browser-extension-recorder`): framed by the
   offscreen document, it posts each chunk to the endpoints below, same-origin.
-- **`core/`** — the Recordings folder setting (`recorderConfig`, default
-  `~/Movies/equin`; the recorder's other options are the extension's own, in
+- **`core/`** — the Recordings folder setting (`recorderConfig`; empty by
+  default, which means `recordings` inside the Agent output folder,
+  `launcher/agent-output`; the recorder's other options are the extension's own, in
   Chrome's storage, so ⌥⇧R needs no equin read), the endpoints, the file name
   (`<YYYY-MM-DD HH.MM> <title>.mp4`), and the **pointer track inside the
   video** (`cursor-track.ts`): every pointer sample of the recording (time on
@@ -129,6 +130,7 @@ prototype `proto-1794537939-tuvpg1` ("Record").
 - Machine:
   - Uses:
     - `infra/endpoints.implementMachine`
+    - `infra/launcher/agent-output/resolve.agentOutputDir`
     - `network/live.serveValue`
   - Register: `defineJob('recorder.save')`
   - Routes:

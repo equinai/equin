@@ -5,7 +5,7 @@
 //
 //   ./equin run plugins/apps/plugins/website/plugins/promo-film/e2e/piano-candidates.ts \
 //     --composition promo-film --candidates /abs/a.mid:65,/abs/b.mid:38 \
-//     --out ~/Downloads/showcase/piano-candidates [--seconds 10]
+//     --out "$EQUIN_OUTPUT/showcase/piano-candidates" [--seconds 10]
 //
 // The MIDIs are copied into the film's workspace folder (rewritten by every
 // seed), next to the practice file, so Files can open them.

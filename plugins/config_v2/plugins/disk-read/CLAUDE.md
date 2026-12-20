@@ -36,6 +36,7 @@
     - `framework/cli/build`
     - `framework/cli/deploy`
     - `infra/git/main-slots`
+    - `infra/launcher/agent-output/resolve`
     - `plugin-meta/relocate`
     - `tasks/task-list`
 - Exemptions:

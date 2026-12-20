@@ -14,10 +14,10 @@
 
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isPlatformApi } from "@plugins/framework/plugins/tooling/plugins/boundaries/core";
 import { envEntries } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
-import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import type { ArtifactBuilder } from "../core";
 import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 
@@ -38,23 +38,28 @@ const jsonOut = arg("json", "");
 if (process.env.BP_COLD_CHILD !== "1") {
   const results: unknown[] = [];
   for (let i = 1; i <= runs; i++) {
-    const dataRoot = mkdtempSync(join(HOME_DIR, ".bp-cold-"));
-    const out = join(dataRoot, "result.json");
-    const proc = Bun.spawnSync({
-      cmd: [process.execPath, import.meta.path, ...process.argv.slice(2)],
-      env: {
-        ...process.env,
-        BP_COLD_CHILD: "1",
-        ...envEntries({ DIR: dataRoot }),
-        BP_OUT: out,
-      },
-      stdout: "inherit",
-      stderr: "inherit",
-    });
-    if (proc.exitCode !== 0)
-      throw new Error(`cold run ${i} exited ${proc.exitCode}`);
-    results.push(JSON.parse(await Bun.file(out).text()));
-    rmSync(dataRoot, { recursive: true, force: true });
+    // Under the temp dir, never the home directory, and removed however the
+    // run ends: a failed run used to leave its data root in `~`.
+    const dataRoot = mkdtempSync(join(tmpdir(), "bp-cold-"));
+    try {
+      const out = join(dataRoot, "result.json");
+      const proc = Bun.spawnSync({
+        cmd: [process.execPath, import.meta.path, ...process.argv.slice(2)],
+        env: {
+          ...process.env,
+          BP_COLD_CHILD: "1",
+          ...envEntries({ DIR: dataRoot }),
+          BP_OUT: out,
+        },
+        stdout: "inherit",
+        stderr: "inherit",
+      });
+      if (proc.exitCode !== 0)
+        throw new Error(`cold run ${i} exited ${proc.exitCode}`);
+      results.push(JSON.parse(await Bun.file(out).text()));
+    } finally {
+      rmSync(dataRoot, { recursive: true, force: true });
+    }
   }
   if (jsonOut) writeFileSync(jsonOut, JSON.stringify(results, null, 2));
   process.exit(0);
@@ -62,7 +67,9 @@ if (process.env.BP_COLD_CHILD !== "1") {
 
 const { runWebArtifactsPipeline } = await import("../core/internal/pipeline");
 const root = REPO_ROOT;
-const stagingDir = asAppPath(mkdtempSync(join(HOME_DIR, ".bp-cold-staging-")));
+const stagingDir = asAppPath(mkdtempSync(join(tmpdir(), "bp-cold-staging-")));
+// Removed however this run ends (a throw included).
+process.on("exit", () => rmSync(stagingDir, { recursive: true, force: true }));
 const stages: Array<{ id: string; s: number }> = [];
 const t0 = performance.now();
 let threads = 0;
@@ -103,7 +110,6 @@ console.log(
 );
 for (const { id, s } of stages)
   console.log(`  ${id.padEnd(28)} ${s.toFixed(2)} s`);
-rmSync(stagingDir, { recursive: true, force: true });
 writeFileSync(
   process.env.BP_OUT!,
   JSON.stringify({ total, built: result.builtArtifacts, stages }),

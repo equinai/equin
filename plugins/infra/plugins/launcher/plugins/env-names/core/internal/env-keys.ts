@@ -123,6 +123,10 @@ export const RUNTIME_WITHHELD_ENV = {
     "this boot's id (kern.bootsessionuuid), for a process that cannot read it: Claude Code's Bash sandbox denies that sysctl, so a sandboxed agent's process, unsandboxed itself, delivers the id to its CLI and so to every command it runs (conversations/runtime-sdk bin/agent.ts → packages/sleep-clock). Withheld: a gateway started from such a shell would write it into its launchd plist and hand a past boot's id to every backend. The sealed test environment passes it on by name (framework/cli/test sealed-env.ts), its suites reading the sleep clock",
   SCRATCH:
     "one agent session's private scratch directory (/tmp/equin-scratch/<conversation id>, launcher/agent-scratch), so a fixed scratch name is that session's alone; delivered into that agent's own process environment by the agent launcher, and read by its guard hook",
+  OUTPUT:
+    "the Agent output folder, where files meant to last go (launcher/agent-output: the main instance's setting, one folder for the whole machine); delivered into each agent's own process environment by the agent launcher, and read by its guard hook for the refusal's hint",
+  WRITE_PLACES:
+    "every place one agent may write (launcher/agent-write-places agentWritePlaces, a JSON list of absolute paths), computed once by the agent launcher and delivered into that agent's own process environment; read by its guard hook as the Write/Edit boundary",
   PARENT_LIFELINE:
     "the lock file one spawn holds for the child it starts, set by infra/spawn for that child only (packages/flock lifeline.ts)",
   HOST_GRANT:

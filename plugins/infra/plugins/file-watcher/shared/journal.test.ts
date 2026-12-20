@@ -7,22 +7,24 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import {
   journalChangesSince,
   journalCursor,
   MAX_CURSOR_AGE_MS,
 } from "./journal";
 
-// The real FSEvents journal, so macOS only. Under the home dir: the journal is
-// trusted on the user's data volume alone.
+// The real FSEvents journal, so macOS only. The journal is trusted on the
+// user's data volume alone, which on macOS holds the temp dir too — so the
+// fixture lives there, never in the home directory (a killed run left its
+// folder in `~`).
 const onFsEvents = process.platform === "darwin";
 
 let dir: string;
 
 beforeEach(async () => {
-  dir = await realpath(await mkdtemp(join(HOME_DIR, ".equin-journal-test-")));
+  dir = await realpath(await mkdtemp(join(tmpdir(), "equin-journal-test-")));
 });
 
 afterEach(async () => {

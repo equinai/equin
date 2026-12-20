@@ -40,6 +40,7 @@ function bash(
       writableDataDirs: [],
       workspaceRoot: WORK,
       scratchDir: null,
+      launchPlaces: null,
       // No guard crashes here; one that did must not file a real report.
       crashSink: () =>
         Promise.reject(new Error("no guard crashes in this test")),

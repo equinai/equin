@@ -1,7 +1,11 @@
 // First: the data root, which the imports below may read.
 import "./declare-data-root";
 import { prototypesDir } from "@plugins/apps/plugins/prototypes/data-dirs";
-import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import {
+  envName,
+  readEnv,
+} from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import { decodeWritePlaces } from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
 import { runHook } from "../core/runner";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 
@@ -22,6 +26,16 @@ export async function guardHook(raw: string): Promise<string> {
       return "";
     }
   }
+  // Delivered together by an app launch; an agent launched before the list
+  // existed has neither and keeps the guards' own short list.
+  const writePlaces = readEnv("WRITE_PLACES");
+  const outputDir = readEnv("OUTPUT");
+  // One without the other is a broken launch, not a human session: reading it
+  // as "no list" would quietly apply the looser rule.
+  if (Boolean(writePlaces) !== Boolean(outputDir))
+    throw new Error(
+      `guards: ${envName("WRITE_PLACES")} and ${envName("OUTPUT")} are delivered together, and only one is set`,
+    );
   const output = await runHook(input as Parameters<typeof runHook>[0], {
     /**
      * The directories outside the checkout an agent may write into, read from
@@ -43,6 +57,10 @@ export async function guardHook(raw: string): Promise<string> {
     // Set by an app launch for every workspace kind; absent in a human session.
     workspaceRoot: readEnv("WORKSPACE_ROOT") || null,
     scratchDir: readEnv("SCRATCH") || null,
+    launchPlaces:
+      writePlaces && outputDir
+        ? { outputDir, writePlaces: decodeWritePlaces(writePlaces) }
+        : null,
     // Loaded on a crash only: the outbox writer and spawn stay off every call.
     crashSink: async () =>
       (await import("./crash-sink")).outboxCrashSink(REPO_ROOT),

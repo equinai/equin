@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
+import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { defineGuard } from "../define-guard";
 import type { FileInput } from "../types";
 import { worktreeContextOf } from "../worktree-root";
@@ -8,7 +9,9 @@ export const mainEditsGuard = defineGuard<FileInput>({
   name: "main-edits",
   matcher: ["Write", "Edit", "NotebookEdit"],
   check(input, ctx) {
-    let f = input.file_path;
+    // NotebookEdit names its file `notebook_path` and carries no `file_path`:
+    // read as absent, every notebook edit passed unchecked.
+    let f = input.file_path ?? input.notebook_path;
     if (!f) return null;
     if (!f.startsWith("/")) f = resolve(ctx.cwd, f);
 
@@ -20,7 +23,25 @@ export const mainEditsGuard = defineGuard<FileInput>({
     if (landing.kind === "workspace") return null;
     const workRoot = ctx.workRoot;
 
+    // Before the allowances: the plans folder sits inside `~/.claude`, which
+    // a launch's write list holds.
+    if (f.startsWith(`${HOME_DIR}/.claude/plans/`)) {
+      return {
+        blocked: `Do not edit plan files directly (${f}).`,
+        hint: "Use the `plan` skill instead — it writes the plan doc to the correct location.",
+        skipEpilogue: true,
+      };
+    }
+
     if (landing.kind === "elsewhere") {
+      // The launch's own write list (`GuardContext.launchPlaces`), the one
+      // value the Bash sandbox is given too — its `files` places: scratch,
+      // `/tmp`, the output folder. Not its `tools` places (the data root, the
+      // git dir, `~/.claude`): commands write there, a hand edit does not.
+      // Compared by real path, each place resolved the same way (`/tmp` is
+      // `/private/tmp`).
+      if (ctx.launchPlaces?.holdsFile(landing.real)) return null;
+
       // `/tmp` is a symlink to `/private/tmp` on macOS, so the scratchpad the
       // harness hands agents surfaces as its resolved `/private/tmp/...` form.
       if (/^\/(private\/)?tmp\//.test(f)) return null;
@@ -50,14 +71,6 @@ export const mainEditsGuard = defineGuard<FileInput>({
       }
     }
 
-    if (f.startsWith(`${HOME_DIR}/.claude/plans/`)) {
-      return {
-        blocked: `Do not edit plan files directly (${f}).`,
-        hint: "Use the `plan` skill instead — it writes the plan doc to the correct location.",
-        skipEpilogue: true,
-      };
-    }
-
     // Re-base a path in main (its checkout or a slot) onto the worktree for
     // the hint — but only when it is genuinely in main. A path inside ANOTHER
     // agent's worktree must not be re-based (it would compose a nonsense path).
@@ -71,19 +84,40 @@ export const mainEditsGuard = defineGuard<FileInput>({
 
     // Built from the same values the checks above read, so the message can
     // never advertise an allowlist the guard does not actually apply.
-    const allowlist = [
-      `workspace ${workRoot}`,
-      "/tmp",
-      ...ctx.writableDataDirs,
-    ].join(", ");
+    const places = ctx.launchPlaces;
+    const allowlist = (
+      places === null
+        ? [`workspace ${workRoot}`, "/tmp", ...ctx.writableDataDirs]
+        : [
+            `workspace ${workRoot}`,
+            // Not the places inside main (the repository's git dir): the
+            // list opens them to the agent's commands, never to an edit.
+            ...places.writePlaces
+              .filter((p) => p.use === "files" && p.path !== workRoot)
+              .map((p) => p.path),
+            ...ctx.writableDataDirs,
+          ]
+    ).join(", ");
+
+    const inWorktree = worktreeContextOf(workRoot) !== null;
+    const worktreeHint = `Your worktree IS your working copy of the repo — it contains everything the main repo does, including .claude/skills/ and .claude/settings.json. Edit those files at ${workRoot}/.claude/** instead of the shared root.`;
+    // Where the file should go instead, for a path that is not the repo's:
+    // the two places a launch hands every agent.
+    const placesHint =
+      places === null
+        ? null
+        : `Where files go: a file only this session needs (a log, a probe, a screenshot, a test fixture) in $${envName("SCRATCH")} (${ctx.scratch.dir}); a file meant to last (a film, an export, a generated document) in $${envName("OUTPUT")}/<topic>/ (${places.outputDir}/<topic>/ — reuse the topic's folder if it exists, \`mkdir -p\` it otherwise). Nowhere else in the home directory.`;
 
     return {
       blocked: `Refusing to edit ${f} — this path is not in the allowlist (${allowlist}).`,
       hint: relPath
         ? `Edit \`${workRoot}${relPath}\` instead — your worktree IS your working copy of the repo.`
-        : worktreeContextOf(workRoot)
-          ? `Your worktree IS your working copy of the repo — it contains everything the main repo does, including .claude/skills/ and .claude/settings.json. Edit those files at ${workRoot}/.claude/** instead of the shared root.`
-          : `Write inside your workspace (${workRoot}) or /tmp instead.`,
+        : landing.kind === "main" && inWorktree
+          ? worktreeHint
+          : (placesHint ??
+            (inWorktree
+              ? worktreeHint
+              : `Write inside your workspace (${workRoot}) or /tmp instead.`)),
     };
   },
 });

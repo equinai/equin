@@ -69,6 +69,9 @@ describe("agentSessionLaunch", () => {
       GUARDS_ROOT: "/fixture/repo",
       WORKSPACE_ROOT: "/fixture/workspaces/att-test-w6l1",
       SCRATCH: "/tmp/equin-scratch/conv-test",
+      OUTPUT: "/fixture/home/equin-agents",
+      WRITE_PLACES:
+        '[{"path":"/fixture/workspaces/att-test-w6l1","use":"files"}]',
       AGENT_BROWSER_MARK: '{"headers":{},"initScript":""}',
     }),
     CLAUDE_CODE_DISABLE_AGENT_VIEW: "1",
@@ -79,6 +82,14 @@ describe("agentSessionLaunch", () => {
     claudeBin: "/opt/claude/claude",
     command: "claude --x",
     args: ["the prompt"],
+  });
+
+  test("the output folder and the write list are delivered, so `env -i` keeps them", () => {
+    for (const key of ["OUTPUT", "WRITE_PLACES"] as const) {
+      expect(AGENT_SESSION_DELIVERED_ENV).toContain(envName(key));
+      expect(AGENT_SESSION_ENV_ALLOWLIST).toContain(envName(key));
+      expect(launch.env[envName(key)]).toBe(ENV[envName(key)]);
+    }
   });
 
   test("the environment is exactly the allowlist, delivered values included", () => {

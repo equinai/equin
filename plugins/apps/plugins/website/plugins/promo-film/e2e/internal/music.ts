@@ -14,7 +14,7 @@
 // `promo-music` dep (sha256, license) and switch this to `{ kind: "dep" }`.
 
 import { join } from "node:path";
-import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
+import { agentOutputDirSync } from "@plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve/e2e";
 import { ensureDepViaCli } from "@plugins/infra/plugins/deps/deps";
 import { downloadedFile } from "@plugins/infra/plugins/deps/plugins/download/deps";
 import { PROMO_MUSIC, promoMusic } from "../../deps";
@@ -37,16 +37,22 @@ export interface BeatGrid {
   subdivision?: 3 | 4;
 }
 
+/**
+ * Where the audition tracks are read from: `showcase/music-candidates` in the
+ * Agent output folder (launcher/agent-output), beside the film's versions.
+ */
+const MUSIC_CANDIDATES = join(
+  agentOutputDirSync(),
+  "showcase/music-candidates",
+);
+
 export type FilmMusic =
   | { kind: "dep" }
   | { kind: "file"; path: string; sectionStart: number; beat?: BeatGrid };
 
 export const FILM_MUSIC: FilmMusic = {
   kind: "file",
-  path: join(
-    HOME_DIR,
-    "Downloads/showcase/music-candidates/11-cant-stop-my-feet-loyalty-freak-music.mp3",
-  ),
+  path: join(MUSIC_CANDIDATES, "11-cant-stop-my-feet-loyalty-freak-music.mp3"),
   sectionStart: 0,
   // Measured 2026-11-09 on this file: 130.00 BPM, first beat (a downbeat:
   // beats 0 and 2 of each bar carry the kick, every bar's fourth beat its
@@ -64,7 +70,7 @@ export const FILM_MUSIC: FilmMusic = {
  * Other tracks to audition the SAME recordings with, by slug — `film.ts
  * --music <slug>` renders `equin-v<N>-music-<slug>.mp4` with one of them,
  * FILM_MUSIC untouched. Each file is
- * `~/Downloads/showcase/music-candidates/<slug>/<slug>.mp3` (Loyalty Freak
+ * `$EQUIN_OUTPUT/showcase/music-candidates/<slug>/<slug>.mp3` (Loyalty Freak
  * Music, CC0). The beat grids were measured 2026-11-09 on these files the way
  * BeatGrid says (an onset envelope — log-energy rise per 11.6 ms — whose
  * autocorrelation at 16 multiples of the period picks the tempo in 95-200
@@ -137,12 +143,7 @@ function candidate(
   const bar = (4 * 60) / beat.bpm;
   return {
     kind: "file",
-    path: join(
-      HOME_DIR,
-      "Downloads/showcase/music-candidates",
-      slug,
-      `${slug}.mp3`,
-    ),
+    path: join(MUSIC_CANDIDATES, slug, `${slug}.mp3`),
     sectionStart: Math.round(approxStart / bar) * bar,
     beat,
   };

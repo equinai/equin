@@ -89,6 +89,15 @@ export interface HookOptions {
    */
   scratchDir: string | null;
   /**
+   * The write list and output folder the launch delivered
+   * (`EQUIN_WRITE_PLACES`, `EQUIN_OUTPUT`), `null` in a session no app
+   * launched — see `GuardContext.launchPlaces`.
+   */
+  launchPlaces: {
+    outputDir: string;
+    writePlaces: readonly { path: string; use: "files" | "tools" }[];
+  } | null;
+  /**
    * Where a crashing guard is reported, loaded only once one has crashed
    * (`bin/crash-sink.ts` in the hook, a fake in a test).
    */
@@ -191,6 +200,7 @@ export async function runHook(
     input.tool_use_id ?? null,
     options.workspaceRoot,
     options.scratchDir,
+    options.launchPlaces,
   );
   const toolInput = (input.tool_input ?? {}) as Record<string, unknown>;
 

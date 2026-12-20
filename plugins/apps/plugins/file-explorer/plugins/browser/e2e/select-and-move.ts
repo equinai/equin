@@ -1,8 +1,9 @@
 // Row selection, drag to move and drag to pin in the file explorer, end to end
-// on a deployed build. A throwaway folder is made under the home directory
-// (the deploy reads the same disk) and removed at the end:
+// on a deployed build. A throwaway folder is made under the temp directory
+// (the deploy reads the same disk; never the home directory) and removed at
+// the end:
 //
-//   ~/.equin-e2e-move-<random>/
+//   <tmp>/equin-e2e-move-<random>/
 //     a.txt b.txt c.txt   → selected, then dragged into Docs
 //     Docs/sub/           → a collapsed folder that springs open; its own child
 //     Target/x.txt        → the name a dropped x.txt collides with
@@ -34,14 +35,15 @@
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright";
-import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import {
   arg,
   boot,
@@ -63,10 +65,9 @@ export const e2e = {
 
 const out = arg("out") ?? join(tmpdir(), "select-and-move");
 
-const root = join(
-  HOME_DIR,
-  `.equin-e2e-move-${Math.random().toString(36).slice(2, 8)}`,
-);
+// Its real path: the listing's row ids are the paths the server reads, and
+// the temp directory is reached through a link on macOS.
+const root = realpathSync(mkdtempSync(join(tmpdir(), "equin-e2e-move-")));
 const at = (...parts: string[]) => join(root, ...parts);
 mkdirSync(at("Docs", "sub"), { recursive: true });
 mkdirSync(at("Target"));

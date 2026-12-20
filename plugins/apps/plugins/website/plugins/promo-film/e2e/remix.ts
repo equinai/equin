@@ -9,7 +9,7 @@
 // the film has one), never over an existing file.
 //
 //   ./equin run plugins/apps/plugins/website/plugins/promo-film/e2e/remix.ts \
-//     --film ~/Downloads/showcase/equin-v23.mp4 --music go-to-the-picnic
+//     --film "$EQUIN_OUTPUT/showcase/equin-v23.mp4" --music go-to-the-picnic
 
 import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import {

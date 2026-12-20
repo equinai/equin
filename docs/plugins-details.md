@@ -23410,6 +23410,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Machine:
             - Uses:
               - `infra/endpoints.implementMachine`
+              - `infra/launcher/agent-output/resolve.agentOutputDir`
               - `network/live.serveValue`
             - Register: `defineJob('recorder.save')`
             - Routes:
@@ -23694,8 +23695,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 125 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×125
+    - Slot contributors: 126 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×126
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -23977,7 +23978,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withValueAtMergePath`
       - `withValueRestoredAtMergePath`
   - Cross-plugin:
-    - Imported by: 189 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+    - Imported by: 191 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
       - `apps` ×57
       - `conversations` ×19
       - `debug` ×18
@@ -23985,7 +23986,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `backup` ×12
       - `ui` ×11
       - `config_v2` ×9
-      - `infra` ×7
+      - `infra` ×9
       - `auth` ×6
       - `framework` ×5
       - `primitives` ×4
@@ -24240,6 +24241,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/cli/build`
           - `framework/cli/deploy`
           - `infra/git/main-slots`
+          - `infra/launcher/agent-output/resolve`
           - `plugin-meta/relocate`
           - `tasks/task-list`
       - Exemptions:
@@ -31218,6 +31220,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/claude-cli/accounts.watchClaudeAccounts`
           - `infra/claude-cli/sdk.bundledClaudeBin`
           - `infra/endpoints.implementMachine`
+          - `infra/launcher/agent-output/resolve.agentOutputDir`
           - `network/live.serveValue`
           - `packages/process-name.cloneNamedBinary`
           - `packages/process-name.cloneSharedBun`
@@ -39035,6 +39038,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata/sources/midi/folders`
               - `companions/browser-extension/recorder`
               - `conversations/workspace`
+              - `infra/launcher/agent-output`
     - **`duration`** — Duration field type: identity only, extends number — a span in milliseconds, drawn compact (`850ms`, `4.2s`, `1m 04s`, `2h 05m`) and filtered by operands typed in units (`30s`, `5m`); sort and grouping inherited from number.
       - Web:
         - Contributes: `Fields.Identity` "duration"
@@ -42034,14 +42038,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `UNDOCUMENTED_RUNTIME_FOLDERS`
           - `VERIFYING_FOLDERS`
       - Cross-plugin:
-        - Imported by: 110 plugins — full list in [`plugins/framework/plugins/plugin-id/REFERENCE.md`](../plugins/framework/plugins/plugin-id/REFERENCE.md)
+        - Imported by: 111 plugins — full list in [`plugins/framework/plugins/plugin-id/REFERENCE.md`](../plugins/framework/plugins/plugin-id/REFERENCE.md)
           - `apps` ×22
           - `plugin-meta` ×21
           - `tasks` ×14
           - `framework` ×11
           - `conversations` ×7
+          - `infra` ×6
           - `debug` ×5
-          - `infra` ×5
           - `build` ×3
           - `config_v2` ×3
           - `page` ×3
@@ -49508,6 +49512,52 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `releaseBundlePg`
           - `upgradeReleaseCluster`
       - Plugins:
+        - **`agent-output`** — Registers the Agent output folder setting for Settings → Config. Registers the Agent output folder setting (Settings → Config): where agents put files meant to last, one folder for the whole machine.
+          - Web:
+            - Contributes: `ConfigV2.WebRegister` "agent-output"
+            - Uses: `config_v2.ConfigV2`
+          - Server:
+            - Contributes: `ConfigV2.Register` "agent-output"
+            - Uses: `config_v2.ConfigV2`
+          - Core:
+            - Uses:
+              - `config_v2.defineConfig`
+              - `fields/directory-path/config.dirPathField`
+            - Exports (values):
+              - `agentOutputConfig`
+              - `AgentOutputFolderError`
+              - `checkedAgentOutputFolder`
+              - `DEFAULT_AGENT_OUTPUT_FOLDER`
+          - Cross-plugin:
+            - Imported by:
+              - `companions/browser-extension/recorder`
+              - `infra/launcher/agent-output/resolve`
+          - Plugins:
+            - **`resolve`** — agentOutputDir(): the Agent output folder on this computer — the main instance's setting read off disk and checked — for the agent launch (the output folder variable and the write list) and for backend code that keeps files there (the recorder's recordings).
+              - Core:
+                - Uses:
+                  - `config_v2/disk-read.readEffectiveConfigFromDisk`
+                  - `config_v2/disk-read.readEffectiveConfigFromDiskSync`
+                  - `framework/plugin-id.asPath`
+                  - `framework/plugin-id.asPluginId`
+                  - `infra/launcher/agent-output.agentOutputConfig`
+                  - `infra/launcher/agent-output.checkedAgentOutputFolder`
+                  - `infra/paths.dataRoot`
+                  - `infra/paths.mainWorkingTree`
+                  - `infra/paths.mainWorkingTreeSync`
+                  - `infra/paths/data-root-layout.HOME_DIR`
+                  - `infra/paths/repo-root.REPO_ROOT`
+                - Exports (values):
+                  - `resolveAgentOutputDir`
+                  - `resolveAgentOutputDirSync`
+              - Cross-plugin:
+                - Imported by:
+                  - `apps/website/pages/tips`
+                  - `apps/website/promo-film`
+                  - `companions/browser-extension/recorder`
+                  - `conversations/runtime-sdk`
+              - Machine:
+                - Exports (values): `agentOutputDir`
         - **`agent-scratch`** — Where an agent session keeps its scratch files: agentScratchDir(owner) — one private directory per session (/tmp/equin-scratch/<conversation or Claude session id>), delivered to an app-launched agent's shell as EQUIN_SCRATCH — and foreignTempPath(path), which says whether an absolute path names a fixed file in a temp directory every session shares (/tmp, /var/tmp) outside that session's own. A leaf with no imports, so the guard (before anything is installed) and the agent launcher read the same rule.
           - Cross-plugin:
             - Imported by:
@@ -49521,6 +49571,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `foreignTempPath`
               - `SCRATCH_ROOT`
               - `SHARED_TEMP_ROOTS`
+        - **`agent-write-places`** — Where an app-launched agent may write, declared once: agentWritePlaces(launch) — each place tagged `files` (the agent's own: the workspace, its scratch directory and /tmp, the agent output folder) or `tools` (state its commands keep: the data root, the repository's git dir, the tool caches and the CLI's settings under the home directory) — computed by the launch and delivered to the agent's process as EQUIN_WRITE_PLACES (encodeWritePlaces / decodeWritePlaces), so the Write/Edit guard (the `files` places), its refusal message and the Bash sandbox (all of them) read one value. A leaf with no imports.
+          - Cross-plugin:
+            - Imported by: `conversations/agent-launch`
+          - Core:
+            - Exports (types):
+              - `AgentLaunchPlaces`
+              - `WritePlace`
+            - Exports (values):
+              - `agentWritePlaces`
+              - `decodeWritePlaces`
+              - `encodeWritePlaces`
+              - `HOME_TOOL_PLACES`
         - **`env-names`** — The app's own environment variables, declared by key (forwarded to the runtime tree or withheld from it, with why), and the one way to read and write them: readEnv / envEntries / setEnv / setEnvDefault / unsetEnv, each key named EQUIN_<key>. A leaf importing only framework/product-name, so every runtime and the lowest-level packages can import it.
           - Core:
             - Uses:
@@ -50112,11 +50174,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 104 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+        - Imported by: 105 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
           - `framework` ×22
           - `apps` ×15
+          - `infra` ×13
           - `debug` ×12
-          - `infra` ×12
           - `conversations` ×10
           - `build` ×6
           - `database` ×5
@@ -50240,6 +50302,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `machineDeclaredRootEntriesSync`
           - `mainCheckoutsSync`
           - `mainNamespaceOwner`
+          - `mainWorkingTree`
           - `mainWorkingTreeSync`
           - `OPEN_KINDS`
           - `planMigration`
@@ -50270,8 +50333,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 174 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
-          - `infra` ×43
+        - Imported by: 175 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+          - `infra` ×44
           - `framework` ×29
           - `apps` ×26
           - `debug` ×15
@@ -50520,12 +50583,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `readHomeDataRootLayoutSync`
           - Cross-plugin:
             - Imported by:
-              - `apps/file-explorer/browser`
               - `apps/prototypes/files`
               - `apps/website/landing/screenshot`
-              - `apps/website/pages/tips`
               - `apps/website/promo-film`
               - `code-explorer/file-resolve`
+              - `conversations/runtime-sdk`
               - `debug/sentinel`
               - `framework/cli/start`
               - `framework/tooling/e2e-harness`
@@ -50533,6 +50595,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/file-watcher`
               - `infra/host-account`
               - `infra/host-fs`
+              - `infra/launcher/agent-output/resolve`
               - `infra/launcher/login-services`
               - `infra/paths`
               - `infra/paths/root-migration`
@@ -50773,9 +50836,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `REPO_ROOT_MODULE`
               - `scriptPath`
           - Cross-plugin:
-            - Imported by: 72 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
+            - Imported by: 73 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
               - `framework` ×16
-              - `infra` ×14
+              - `infra` ×15
               - `apps` ×8
               - `build` ×6
               - `conversations` ×5

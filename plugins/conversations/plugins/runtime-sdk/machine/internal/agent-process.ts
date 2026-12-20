@@ -9,6 +9,9 @@ import {
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { userInfo } from "node:os";
 import { agentScratchDir } from "@plugins/infra/plugins/launcher/plugins/agent-scratch/core";
+import { agentOutputDir } from "@plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve/machine";
+import { dataRoot } from "@plugins/infra/plugins/paths/core";
+import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import {
   agentSessionEnv,
   agentSessionLaunch,
@@ -25,7 +28,7 @@ import {
 } from "@plugins/infra/plugins/claude-cli/plugins/accounts/machine";
 import { SYSTEM_ACCOUNT_ID } from "@plugins/infra/plugins/claude-cli/plugins/accounts/core";
 import { acquireDirWatch } from "@plugins/infra/plugins/file-watcher/server";
-import { PGREP, PS } from "@plugins/infra/plugins/paths/server";
+import { GIT, PGREP, PS } from "@plugins/infra/plugins/paths/server";
 import { recordReport } from "@plugins/reports/plugins/engine/server";
 import { bundledClaudeBin } from "@plugins/infra/plugins/claude-cli/plugins/sdk/machine";
 import { getConfig } from "@plugins/config_v2/server";
@@ -189,6 +192,9 @@ export async function startAgentProcess(
       data: { errorType: "SdkAgentDuplicate", label: "runtime-sdk.exit" },
     });
   }
+  // First, before anything is written for this launch: a folder setting that
+  // cannot be used refuses the launch with its own message.
+  const outputDir = await agentOutputDir();
   await mkdir(agentDir(id), { recursive: true });
   // The session's EQUIN_SCRATCH (agentSessionEnv), there before its first
   // command. Under /tmp, so the OS reclaims it once the conversation is idle.
@@ -264,6 +270,12 @@ export async function startAgentProcess(
     env: agentSessionEnv(id, {
       workspaceRoot: options.cwd,
       guardsRoot: options.guardsRoot,
+      // The main instance's setting, whichever backend launches. Not created
+      // here: whoever keeps a file there makes its topic subfolder.
+      outputDir,
+      dataRoot: dataRoot(),
+      home: HOME_DIR,
+      repoGitDir: await repoGitDirOf(options.cwd),
     }),
     accountShell: userInfo().shell ?? "/bin/sh",
     claudeBin: options.claudeBin,
@@ -307,6 +319,27 @@ export async function startAgentProcess(
         : text;
     },
   };
+}
+
+/**
+ * The git dir of the repository `workspace` is a linked worktree of — where
+ * its commits and rebases write — or `null` when there is none outside the
+ * workspace: its `.git` is its own directory, or it is no git checkout.
+ */
+async function repoGitDirOf(workspace: string): Promise<string | null> {
+  const result = await spawnCaptured(
+    [GIT, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+    { cwd: workspace, timeoutMs: PROCESS_QUERY_TIMEOUT_MS },
+  );
+  // Not a git checkout (a scratch dir, a plain project folder): git's own
+  // answer, exit 128. Anything else — a timeout, no git — is a failure.
+  if (result.exitCode === 128) return null;
+  if (result.exitCode !== 0)
+    throw new Error(
+      `git rev-parse --git-common-dir failed in ${workspace} (exit ${String(result.exitCode)}): ${result.stderr.trim()}`,
+    );
+  const common = result.stdout.trim();
+  return common === "" || common.startsWith(`${workspace}/`) ? null : common;
 }
 
 /**

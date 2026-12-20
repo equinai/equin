@@ -635,6 +635,7 @@ Gotchas the spike hit:
     - `infra/claude-cli/accounts.watchClaudeAccounts`
     - `infra/claude-cli/sdk.bundledClaudeBin`
     - `infra/endpoints.implementMachine`
+    - `infra/launcher/agent-output/resolve.agentOutputDir`
     - `network/live.serveValue`
     - `packages/process-name.cloneNamedBinary`
     - `packages/process-name.cloneSharedBun`

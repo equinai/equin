@@ -1,7 +1,7 @@
 # promo-film
 
 **Reporting to the user: every file is written as its full path**
-(`~/Downloads/showcase/equin-v0.mp4` or the absolute path, never a bare name or
+(the absolute path, such as `<Agent output folder>/showcase/equin-v0.mp4`, never a bare name or
 a path relative to a folder named elsewhere) — the films, music candidates and
 previews, stills, logs — so each one is clickable.
 
@@ -198,8 +198,9 @@ checkout, and needs the promo-film build.
   The camera has no motion blur (media/film's default: CSS blur snaps on
   and off mid-move — v21's 0:28 Pick UI pull-back read as a shake).
 - **Every render is a new version; nothing is ever overwritten.** The plain
-  render writes `~/Downloads/showcase/equin-v<N>.mp4`, N one past the newest
-  version there; `--captions` writes `equin-v<N>-captions.mp4` for the newest
+  render writes `$EQUIN_OUTPUT/showcase/equin-v<N>.mp4` (the Agent output
+  folder, `launcher/agent-output`; `film.ts` resolves it itself), N one past
+  the newest version there; `--captions` writes `equin-v<N>-captions.mp4` for the newest
   version without one (render the plain variant first, same N); a preview
   writes `equin-v<N>-preview[-k].mp4`. Every full render also writes its
   light web version beside it — `equin-v<N>-web.mp4` (a `--music` render:
@@ -219,7 +220,7 @@ checkout, and needs the promo-film build.
   and end card land on it) and `sectionStart` (whole bars, chosen so the film
   ends on the track's own ending) — leaving `FILM_MUSIC` as it is.
 - **Another music on a finished film, without rendering:** `e2e/remix.ts
-  --film ~/Downloads/showcase/equin-v<N>.mp4 --music <slug>` (media/film's
+  --film "$EQUIN_OUTPUT/showcase/equin-v<N>.mp4" --music <slug>` (media/film's
   `remixFilm` over the film's kept `equin-v<N>.sound/`) writes
   `equin-v<N>-music-<slug>.mp4` (+ `-web.mp4`): the film's video untouched,
   its clicks and SFX as rendered, the new track's bar put where the film's

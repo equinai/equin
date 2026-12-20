@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { createContext } from "../context";
 import type { Verdict } from "../types";
 import { mainEditsGuard } from "./main-edits";
@@ -29,6 +30,107 @@ function denyReason(f: string, cwd: string): string {
   const v = verdict(f, cwd);
   return v.kind === "deny" ? v.reason : "";
 }
+
+describe("the launch's write list", () => {
+  // Fake paths, outside `/tmp` (which every session may write, and where a
+  // test run's own temp dir lives): a path that does not exist is judged as
+  // spelled.
+  const home = "/r/home";
+  const workspace = "/r/workspaces/att-1";
+  const output = `${home}/agents`;
+  const scratch = "/r/scratch/conv-1";
+  const launchPlaces = {
+    outputDir: output,
+    writePlaces: [
+      { path: workspace, use: "files" as const },
+      { path: scratch, use: "files" as const },
+      { path: "/tmp", use: "files" as const },
+      { path: output, use: "files" as const },
+      { path: join(home, ".claude"), use: "tools" as const },
+      { path: join(home, "data"), use: "tools" as const },
+    ],
+  };
+  const check = (input: { file_path?: string; notebook_path?: string }) =>
+    mainEditsGuard.check(
+      input,
+      createContext(
+        workspace,
+        "test",
+        [],
+        undefined,
+        null,
+        null,
+        workspace,
+        scratch,
+        launchPlaces,
+      ),
+    ) as Verdict;
+  const allowed = (v: Verdict) => v.kind === "allow";
+  const reason = (v: Verdict) => (v.kind === "deny" ? v.reason : "");
+
+  test("allows a file under the output folder", () => {
+    expect(allowed(check({ file_path: join(output, "films/x.md") }))).toBe(
+      true,
+    );
+  });
+
+  test("a place reached through a link is that place: /tmp is /private/tmp on macOS", () => {
+    expect(allowed(check({ file_path: "/private/tmp/x/y.txt" }))).toBe(true);
+  });
+
+  test("allows the workspace, scratch and /tmp", () => {
+    for (const f of [
+      join(workspace, "a.ts"),
+      join(scratch, "log.txt"),
+      "/tmp/x/y.txt",
+    ])
+      expect(allowed(check({ file_path: f }))).toBe(true);
+  });
+
+  test("refuses a file elsewhere in the home, and says where files go", () => {
+    const v = check({ file_path: join(home, "Documents/x.md") });
+    expect(allowed(v)).toBe(false);
+    expect(reason(v)).toContain(`$${envName("SCRATCH")}`);
+    expect(reason(v)).toContain(scratch);
+    expect(reason(v)).toContain(`$${envName("OUTPUT")}/<topic>/`);
+    expect(reason(v)).toContain(`${output}/<topic>/`);
+  });
+
+  test("a place the list keeps for tools stays closed to an edit, and is not advertised", () => {
+    for (const f of [
+      join(home, ".claude/settings.json"),
+      join(home, "data/state/config/main/x.jsonc"),
+    ]) {
+      const v = check({ file_path: f });
+      expect(allowed(v)).toBe(false);
+      expect(reason(v)).not.toContain(`${join(home, ".claude")},`);
+    }
+  });
+
+  test("a sibling whose name starts like a place's is refused", () => {
+    expect(allowed(check({ file_path: join(home, "agents-old/x.md") }))).toBe(
+      false,
+    );
+  });
+
+  test("a NotebookEdit is judged by its notebook_path", () => {
+    expect(
+      allowed(check({ notebook_path: join(home, "Documents/n.ipynb") })),
+    ).toBe(false);
+    expect(allowed(check({ notebook_path: join(output, "nb/n.ipynb") }))).toBe(
+      true,
+    );
+  });
+
+  test("a session no app launched keeps its short list: the output folder is not on it", () => {
+    const human = mainEditsGuard.check(
+      { file_path: join(output, "films/x.md") },
+      createContext(workspace),
+    ) as Verdict;
+    expect(allowed(human)).toBe(false);
+    expect(reason(human)).not.toContain(`$${envName("OUTPUT")}`);
+  });
+});
 
 describe("main-edits guard", () => {
   describe("boundary is the worktree root, not raw cwd", () => {

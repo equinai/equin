@@ -510,6 +510,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `machineDeclaredRootEntriesSync`
     - `mainCheckoutsSync`
     - `mainNamespaceOwner`
+    - `mainWorkingTree`
     - `mainWorkingTreeSync`
     - `OPEN_KINDS`
     - `planMigration`
@@ -540,8 +541,8 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `worktreeDataDir`
     - `worktreesDir`
 - Cross-plugin:
-  - Imported by: 174 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `infra` ×43
+  - Imported by: 175 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra` ×44
     - `framework` ×29
     - `apps` ×26
     - `debug` ×15

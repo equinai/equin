@@ -130,6 +130,11 @@ export function createContext(
   workspaceRoot: string | null = null,
   /** The launch-delivered `EQUIN_SCRATCH` — see `GuardContext.scratch`. */
   scratchDir: string | null = null,
+  /** The launch-delivered write list and output folder — see `GuardContext.launchPlaces`. */
+  launchPlaces: {
+    outputDir: string;
+    writePlaces: readonly { path: string; use: "files" | "tools" }[];
+  } | null = null,
 ): GuardContext {
   const workRoot = workspaceRoot ?? worktreeContextOf(cwd)?.worktreeRoot ?? cwd;
   // Main is guarded for an agent in a worktree and for an app-launched agent
@@ -143,6 +148,7 @@ export function createContext(
   // Real forms, resolved once per hook process and only when a guard asks
   // where a path lands (`mainRootOf`).
   let realWorkRoot: string | undefined;
+  let realPlaces: readonly string[] | undefined;
   let realRoots: readonly { root: string; real: string }[] | undefined;
   return {
     cwd,
@@ -187,6 +193,20 @@ export function createContext(
             delivered: false,
           }
         : { dir: scratchDir, delivered: true },
+    launchPlaces:
+      launchPlaces === null
+        ? null
+        : {
+            ...launchPlaces,
+            // Real forms resolved once per hook process, on the first path
+            // that lands outside the workspace and main.
+            holdsFile(real: string): boolean {
+              realPlaces ??= launchPlaces.writePlaces
+                .filter((p) => p.use === "files")
+                .map((p) => realTargetSync(p.path));
+              return realPlaces.some((place) => isWithin(real, place));
+            },
+          },
     get dataRoot(): DataRootView {
       return dataRootViewSync();
     },

@@ -1,0 +1,5 @@
+// @hash 80d018bb6e90
+{
+  // Where agents put files meant to last (films, exports, generated documents), each in a subfolder named after its topic. One folder for the whole machine, read from the main instance's setting and handed to every agent at launch. Not your home folder itself, and not a folder that holds a checkout or sits inside one.
+  "folder": "~/equin-agents"
+}

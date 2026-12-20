@@ -51,7 +51,7 @@ import {
   type Value,
   type Vec2,
 } from "@plugins/media/plugins/film/e2e";
-import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
+import { agentOutputDirSync } from "@plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve/e2e";
 import {
   FILM_CLOCK_FILE,
   FilmClockSchema,
@@ -86,7 +86,7 @@ const LEAD_IN = 0.6;
 const TAIL = 0.9;
 const LOOP_FADE = 0.3;
 /** Where the tips' versions are written. */
-const OUT_DIR = join(HOME_DIR, "Downloads/tips");
+const OUT_DIR = join(agentOutputDirSync(), "tips");
 
 export interface TipVideo {
   /** Names the take and the files: `<slug>-v<N>.mp4` and `<slug>-v<N>-web.mp4`. */

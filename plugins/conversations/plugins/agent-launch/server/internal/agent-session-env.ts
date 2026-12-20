@@ -11,6 +11,10 @@ import {
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
 import { agentScratchDir } from "@plugins/infra/plugins/launcher/plugins/agent-scratch/core";
 import {
+  agentWritePlaces,
+  encodeWritePlaces,
+} from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
+import {
   agentBrowserMark,
   agentSessionBrowserSource,
 } from "@plugins/infra/plugins/request-origin/core";
@@ -67,6 +71,12 @@ import {
  *   (`agentScratchDir(conversationId)`), so a scratch file it names — a push
  *   message, a log — is never another session's file of the same name. The
  *   `shared-tmp` guard refuses fixed names in `/tmp` and points here.
+ * - `EQUIN_OUTPUT` — the Agent output folder (launcher/agent-output): where a
+ *   file meant to last goes, in a topic-named subfolder. One folder for the
+ *   whole machine, the main instance's setting. The launch does not create it.
+ * - `EQUIN_WRITE_PLACES` — every place this agent may write
+ *   (`agentWritePlaces`, as JSON), computed here once: the Write/Edit guard
+ *   reads it as its boundary, and so will the Bash sandbox's write list.
  * - `EQUIN_AGENT_BROWSER_MARK` — the agent mark (`agentBrowserMark`, as
  *   JSON) the repo's patched Playwright stamps on every browser context a
  *   process of this session creates. Main is read-only for agents only as far
@@ -83,6 +93,8 @@ export const AGENT_SESSION_DELIVERED_ENV: readonly string[] = [
   envName("GUARDS_ROOT"),
   envName("WORKSPACE_ROOT"),
   envName("SCRATCH"),
+  envName("OUTPUT"),
+  envName("WRITE_PLACES"),
   envName("AGENT_BROWSER_MARK"),
 ];
 
@@ -108,8 +120,18 @@ export type AgentSessionEnv = Record<string, string>;
  */
 export function agentSessionEnv(
   conversationId: string,
-  roots: { workspaceRoot: string; guardsRoot: string },
+  roots: {
+    workspaceRoot: string;
+    guardsRoot: string;
+    /** The Agent output folder (`agentOutputDir()`), resolved by the caller. */
+    outputDir: string;
+    /** The data root, the account's home, and the git dir of the repository the workspace is a linked worktree of (`null`: none outside it). */
+    dataRoot: string;
+    home: string;
+    repoGitDir: string | null;
+  },
 ): AgentSessionEnv {
+  const scratchDir = agentScratchDir(conversationId);
   return {
     ...envEntries({
       CONVERSATION_ID: conversationId,
@@ -117,7 +139,18 @@ export function agentSessionEnv(
       PARENT_HOST: namespaceLabel(runtimeNamespace()),
       GUARDS_ROOT: roots.guardsRoot,
       WORKSPACE_ROOT: roots.workspaceRoot,
-      SCRATCH: agentScratchDir(conversationId),
+      SCRATCH: scratchDir,
+      OUTPUT: roots.outputDir,
+      WRITE_PLACES: encodeWritePlaces(
+        agentWritePlaces({
+          workspaceRoot: roots.workspaceRoot,
+          scratchDir,
+          dataRoot: roots.dataRoot,
+          outputDir: roots.outputDir,
+          repoGitDir: roots.repoGitDir,
+          home: roots.home,
+        }),
+      ),
       AGENT_BROWSER_MARK: JSON.stringify(
         agentBrowserMark(agentSessionBrowserSource(conversationId)),
       ),

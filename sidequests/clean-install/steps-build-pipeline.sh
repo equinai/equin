@@ -23,10 +23,10 @@
 #       --upload $R/main.bundle:/tmp/main.bundle --keep --name si-clean-bp
 #
 #   # 3. Copy the results back (run.sh already printed the guest IP; or
-#   #    `~/.local/bin/tart ip si-clean-bp`). The run dir (~/.equin-clean-install/
-#   #    si-clean-bp/) holds one log per step incl. every profile JSON; the raw
+#   #    `~/.local/bin/tart ip si-clean-bp`). The run dir (run.sh prints it as
+#   #    "Out dir") holds one log per step incl. every profile JSON; the raw
 #   #    cpu-profiles are in the last step's tarball:
-#   OUT=~/.equin-clean-install/si-clean-bp
+#   OUT=<the Out dir run.sh printed>
 #   scp -i $OUT/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
 #     admin@$(~/.local/bin/tart ip si-clean-bp):/tmp/bp-out.tgz $OUT/bp-out.tgz
 #   #    (opts = SSH_OPTS in run.sh.)

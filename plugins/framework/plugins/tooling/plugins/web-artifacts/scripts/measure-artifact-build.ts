@@ -17,17 +17,19 @@
 
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
-import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import { loadBabelContributions } from "@plugins/framework/plugins/web-core/core";
 import { loadRepoSnapshot } from "@plugins/framework/plugins/tooling/core";
 import { joinAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 
 // The store's dirs freeze at first import (store.ts): point the data root at a
 // throwaway dir BEFORE any web-artifacts module loads (they load below, by
-// relative dynamic import).
-const dataRoot = mkdtempSync(join(HOME_DIR, ".bp-measure-"));
+// relative dynamic import). Under the temp dir, never the home directory, and
+// removed however the script ends (a throw included).
+const dataRoot = mkdtempSync(join(tmpdir(), "bp-measure-"));
+process.on("exit", () => rmSync(dataRoot, { recursive: true, force: true }));
 setEnv("DIR", dataRoot);
 
 const arg = (name: string, dflt: string) => {
@@ -118,10 +120,7 @@ if (only !== "single")
   await time("full (buildArtifact)", async () => {
     for (const t of sample) await buildArtifact(t, ctx);
   });
-if (only === "full") {
-  rmSync(dataRoot, { recursive: true, force: true });
-  process.exit(0);
-}
+if (only === "full") process.exit(0);
 const perTarget: Array<{ name: string; ms: number }> = [];
 await time("single, React", async () => {
   for (const t of sample) {
@@ -150,10 +149,7 @@ await time("single, no React", async () => {
       false,
     );
 });
-if (only === "single") {
-  rmSync(dataRoot, { recursive: true, force: true });
-  process.exit(0);
-}
+if (only === "single") process.exit(0);
 // Batched: one plugin's own files are never another's, and every @plugins
 // spec of another plugin is external — the union external is "any bare spec".
 const input = Object.fromEntries(sample.map((t) => [t.dirName, t.entryFile]));
@@ -161,5 +157,3 @@ const externalAny = (id: string) =>
   !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("\0");
 await time("batch, React", () => bare(input, externalAny, true));
 await time("batch, no React", () => bare(input, externalAny, false));
-
-rmSync(dataRoot, { recursive: true, force: true });

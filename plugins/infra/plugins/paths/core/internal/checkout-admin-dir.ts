@@ -189,6 +189,18 @@ export function mainWorkingTreeSync(root: AppPath): AppPath | null {
   return basename(common) === ".git" ? asAppPath(dirname(common)) : null;
 }
 
+/** {@link mainWorkingTreeSync}, without holding the thread. */
+export async function mainWorkingTree(root: AppPath): Promise<AppPath | null> {
+  const dotGit = joinAppPath(root, ".git");
+  if (!(await exists(dotGit))) return null;
+  if ((await stat(dotGit)).isDirectory()) return root;
+  const gitDir = gitDirFromDotGitFile(root, await readFile(dotGit, "utf8"));
+  const commondir = joinAppPath(gitDir, "commondir");
+  if (!(await exists(commondir))) return root;
+  const common = commonDirOf(gitDir, await readFile(commondir, "utf8"));
+  return basename(common) === ".git" ? asAppPath(dirname(common)) : null;
+}
+
 /**
  * Every checkout of `root`'s repository that is main: its main working tree
  * ({@link mainWorkingTreeSync}) first, then each linked worktree stamped a main

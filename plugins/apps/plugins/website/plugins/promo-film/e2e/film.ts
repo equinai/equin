@@ -14,7 +14,8 @@
 // cores; --workers 1 renders serially) — the same film either way.
 //
 // Every render is a new version, never an overwrite (runFilm refuses one):
-// the plain render writes ~/Downloads/showcase/equin-v<N>.mp4 with N one past
+// the plain render writes $EQUIN_OUTPUT/showcase/equin-v<N>.mp4 (the Agent
+// output folder, launcher/agent-output) with N one past
 // the newest there; --captions writes equin-v<N>-captions.mp4 for the newest
 // version that has none yet (render the plain variant first); each full
 // render also writes its light web version beside it (`<name>-web.mp4`,
@@ -28,9 +29,9 @@
 //
 //   ./equin run plugins/apps/plugins/website/plugins/promo-film/e2e/film.ts --music hug-convoy
 
-import { readdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
+import { agentOutputDirSync } from "@plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve/e2e";
 import {
   arg,
   usage,
@@ -50,7 +51,7 @@ export const e2e = {
   writes: false,
   run: {
     manual: ["heavy", "arguments"],
-    why: "Renders the promo film from record.ts's recordings (--rec-dir) to ~/Downloads, frame by frame.",
+    why: "Renders the promo film from record.ts's recordings (--rec-dir) to the Agent output folder's showcase/, frame by frame.",
   },
 } satisfies E2eScript;
 
@@ -61,10 +62,11 @@ if (arg("rec-dir") === undefined)
   );
 
 /** Where the film's versions live. */
-const SHOWCASE = join(HOME_DIR, "Downloads/showcase");
+const SHOWCASE = join(agentOutputDirSync(), "showcase");
 
 /** The output for this render: the next free version name (see above). */
 function versionedOut(ctx: FilmContext): string {
+  mkdirSync(SHOWCASE, { recursive: true });
   const files = readdirSync(SHOWCASE);
   const has = (f: string) => files.includes(f);
   const versions = files

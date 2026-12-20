@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-infra-launcher-agent-output-resolve",
+  "private": true,
+  "version": "0.0.1",
+  "description": "The Agent output folder, resolved: agentOutputDir() (machine, async — the agent launch, the recorder) and agentOutputDirSync() (e2e — repo scripts, whoever runs them) read the MAIN instance's setting off disk from any checkout and check it (agent-output's checkedAgentOutputFolder), so a worktree's agents and a terminal run get the same folder. Host-only code, kept out of agent-output's browser-loadable core. Does not create the folder."
+}

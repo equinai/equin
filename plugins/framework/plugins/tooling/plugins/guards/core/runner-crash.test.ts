@@ -30,6 +30,7 @@ describe("a guard that throws", () => {
         writableDataDirs: [],
         workspaceRoot: null,
         scratchDir: null,
+        launchPlaces: null,
         crashSink: async () => ({
           async file(r) {
             filed.push(r);

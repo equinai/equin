@@ -61,6 +61,7 @@ export {
   isMainCheckoutOrSlot,
   isMainSlotCheckout,
   mainCheckoutsSync,
+  mainWorkingTree,
   mainWorkingTreeSync,
   stampMainSlot,
 } from "./internal/checkout-admin-dir";

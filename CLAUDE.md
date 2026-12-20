@@ -130,7 +130,7 @@ Take the **highest rung** that can express the constraint, even if it churns cal
 ## Tools & environment
 
 - **Search:** never unbounded `find` (has crashed macOS) — `rg --files -g`, `fd`, or `find -maxdepth`. `rg` is recursive; never pass `-r` (it means `--replace`).
-- **Scratch files** go in `$EQUIN_SCRATCH`, never a fixed `/tmp/<name>`.
+- **Where files go.** Your worktree for repo changes. `$EQUIN_SCRATCH` for anything only this session needs (logs, probes, screenshots, test fixtures), never a fixed `/tmp/<name>`. `$EQUIN_OUTPUT/<topic>/` for anything meant to last (films, exports, generated documents) — reuse the topic's folder if it exists. Nowhere else in `~`: the write is refused.
 - **Scripts:** `./equin run <file>.ts`, never bare `bun <file>.ts`.
 - **Subagents:** pass `model: "opus"` for real work; `model: "sonnet"` only for lookups and mechanical refactors.
 - **On breakage**, rebase first (`git fetch origin main && git rebase origin/main`; uncommitted work goes in a temporary commit first, never `git stash`) — it may be fixed.

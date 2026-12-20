@@ -30,12 +30,11 @@
     - `readHomeDataRootLayoutSync`
 - Cross-plugin:
   - Imported by:
-    - `apps/file-explorer/browser`
     - `apps/prototypes/files`
     - `apps/website/landing/screenshot`
-    - `apps/website/pages/tips`
     - `apps/website/promo-film`
     - `code-explorer/file-resolve`
+    - `conversations/runtime-sdk`
     - `debug/sentinel`
     - `framework/cli/start`
     - `framework/tooling/e2e-harness`
@@ -43,6 +42,7 @@
     - `infra/file-watcher`
     - `infra/host-account`
     - `infra/host-fs`
+    - `infra/launcher/agent-output/resolve`
     - `infra/launcher/login-services`
     - `infra/paths`
     - `infra/paths/root-migration`

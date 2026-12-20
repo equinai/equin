@@ -189,6 +189,25 @@ export interface GuardContext {
    */
   scratch: { dir: string; delivered: boolean };
   /**
+   * What an app launch declared about where this agent may write
+   * (`launcher/agent-write-places`): the whole write list the launch computed,
+   * each place `files` (the agent's own: the workspace, scratch and `/tmp`,
+   * the output folder) or `tools` (state its commands keep: the data root, the
+   * repository's git dir, the tool caches, the CLI's settings) — and the Agent
+   * output folder (`$EQUIN_OUTPUT`) a refusal points at. The same value the
+   * Bash sandbox is given, so the two cannot disagree; a file guard reads the
+   * `files` places only (`holdsFile`): a hand edit of `~/.claude/settings.json`
+   * or of main's config stays refused. `null` in a session no app launched
+   * (and for an agent launched before the list was delivered): the file
+   * guards then keep their own short list (`/tmp`, `writableDataDirs`).
+   */
+  launchPlaces: {
+    outputDir: string;
+    writePlaces: readonly { path: string; use: "files" | "tools" }[];
+    /** Is `real` (a real path, `Landing.real`) one of the `files` places or below one? Each place compared by its own real path. */
+    holdsFile(real: string): boolean;
+  } | null;
+  /**
    * This process's data root as `dataRootWriteViolationSync` (`infra/paths`)
    * reads it — built on first read, so a guard that never asks never reads
    * the disk (and a split install throws only there).
@@ -222,6 +241,8 @@ export interface BashInput {
 }
 export interface FileInput {
   file_path?: string;
+  /** What NotebookEdit names its file by — it carries no `file_path`. */
+  notebook_path?: string;
 }
 export interface AgentInput {
   model?: string;

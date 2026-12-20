@@ -5543,8 +5543,20 @@
     "plugins/infra/plugins/launcher": {
       "name": "@equin/plugin-infra-launcher",
     },
+    "plugins/infra/plugins/launcher/plugins/agent-output": {
+      "name": "@equin/plugin-infra-launcher-agent-output",
+      "version": "0.0.1",
+    },
+    "plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve": {
+      "name": "@equin/plugin-infra-launcher-agent-output-resolve",
+      "version": "0.0.1",
+    },
     "plugins/infra/plugins/launcher/plugins/agent-scratch": {
       "name": "@equin/plugin-infra-launcher-agent-scratch",
+      "version": "0.0.1",
+    },
+    "plugins/infra/plugins/launcher/plugins/agent-write-places": {
+      "name": "@equin/plugin-infra-launcher-agent-write-places",
       "version": "0.0.1",
     },
     "plugins/infra/plugins/launcher/plugins/env-names": {
@@ -12003,7 +12015,13 @@
 
     "@equin/plugin-infra-launcher": ["@equin/plugin-infra-launcher@workspace:plugins/infra/plugins/launcher"],
 
+    "@equin/plugin-infra-launcher-agent-output": ["@equin/plugin-infra-launcher-agent-output@workspace:plugins/infra/plugins/launcher/plugins/agent-output"],
+
+    "@equin/plugin-infra-launcher-agent-output-resolve": ["@equin/plugin-infra-launcher-agent-output-resolve@workspace:plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve"],
+
     "@equin/plugin-infra-launcher-agent-scratch": ["@equin/plugin-infra-launcher-agent-scratch@workspace:plugins/infra/plugins/launcher/plugins/agent-scratch"],
+
+    "@equin/plugin-infra-launcher-agent-write-places": ["@equin/plugin-infra-launcher-agent-write-places@workspace:plugins/infra/plugins/launcher/plugins/agent-write-places"],
 
     "@equin/plugin-infra-launcher-env-names": ["@equin/plugin-infra-launcher-env-names@workspace:plugins/infra/plugins/launcher/plugins/env-names"],
 

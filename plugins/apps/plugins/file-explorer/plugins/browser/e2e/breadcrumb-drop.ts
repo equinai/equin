@@ -1,8 +1,9 @@
 // Drag files onto the path bar's crumbs to move them up, end to end on a
-// deployed build. A throwaway folder is made under the home directory (the
-// deploy reads the same disk) and removed at the end:
+// deployed build. A throwaway folder is made under the temp directory (the
+// deploy reads the same disk; never the home directory) and removed at the
+// end:
 //
-//   ~/.equin-e2e-crumb-<random>/
+//   <tmp>/equin-e2e-crumb-<random>/
 //     Inner/a.txt c.txt   → the listing; a.txt dragged onto the parent's crumb
 //
 //  1. Over the parent's crumb the crumb lights up (the drop ring).
@@ -14,11 +15,17 @@
 //   ./equin run plugins/apps/plugins/file-explorer/plugins/browser/e2e/breadcrumb-drop.ts \
 //     [--out /tmp/breadcrumb-drop] [--headed]
 
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { Locator, Page } from "playwright";
-import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import {
   arg,
   boot,
@@ -39,10 +46,9 @@ export const e2e = {
 
 const out = arg("out") ?? join(tmpdir(), "breadcrumb-drop");
 
-const root = join(
-  HOME_DIR,
-  `.equin-e2e-crumb-${Math.random().toString(36).slice(2, 8)}`,
-);
+// Its real path: the listing's row ids are the paths the server reads, and
+// the temp directory is reached through a link on macOS.
+const root = realpathSync(mkdtempSync(join(tmpdir(), "equin-e2e-crumb-")));
 const at = (...parts: string[]) => join(root, ...parts);
 mkdirSync(at("Inner"), { recursive: true });
 for (const name of ["a.txt", "c.txt"]) {

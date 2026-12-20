@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { getConfig } from "@plugins/config_v2/server";
 import { db } from "@plugins/database/server";
 import { HttpError } from "@plugins/infra/plugins/endpoints/core";
 import { implementMachine } from "@plugins/infra/plugins/endpoints/machine";
 import { resolveHostPath } from "@plugins/infra/plugins/host-fs/server";
+import { agentOutputDir } from "@plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve/machine";
 import { readyNow } from "@plugins/infra/plugins/deps/deps";
 import { requestDep } from "@plugins/infra/plugins/deps/server";
 import { ffmpeg } from "@plugins/media/plugins/ffmpeg/deps";
@@ -31,20 +33,20 @@ import {
   type Upload,
 } from "./upload-store";
 
-/** The configured Recordings folder, resolved; a 400 when none is set. */
-function recordingsFolder(): string {
+/**
+ * The Recordings folder, resolved: the one set in config, else `recordings`
+ * inside the Agent output folder.
+ */
+export async function recordingsFolder(): Promise<string> {
   const configured = getConfig(recorderConfig).folder;
-  if (configured === "")
-    throw new HttpError(
-      400,
-      "No Recordings folder is set (Settings → Config → Recorder).",
-    );
-  return resolveHostPath(configured);
+  return configured === ""
+    ? join(await agentOutputDir(), "recordings")
+    : resolveHostPath(configured);
 }
 
 /** Recording `id` as the Recordings folder holds it; a 404 when it holds none. */
 async function uploadOf(id: string | undefined): Promise<Upload> {
-  const folder = recordingsFolder();
+  const folder = await recordingsFolder();
   const upload = id === undefined ? null : await readUpload(folder, id);
   if (upload === null)
     throw new HttpError(
@@ -57,7 +59,7 @@ async function uploadOf(id: string | undefined): Promise<Upload> {
 export const handleCreate = implementMachine(
   createTabRecording,
   async ({ body }) => {
-    const folder = recordingsFolder();
+    const folder = await recordingsFolder();
     await mkdir(folder, { recursive: true });
     const id = randomUUID();
     await createUpload(folder, id, recordingBaseName(body.title, new Date()));
@@ -121,7 +123,7 @@ export const handleFinish = implementMachine(
     // re-asserts it (the extension resends a request equin did not answer).
     perRecording.run(params.id ?? "", async () => {
       const id = params.id ?? "";
-      const folder = recordingsFolder();
+      const folder = await recordingsFolder();
       const upload = await readUpload(folder, id);
       if (upload === null) {
         // Saved already: a resent request whose first try landed.

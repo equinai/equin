@@ -21,7 +21,7 @@ A mirrored file is cached once and served immutable, so **a new render is a new
 file name, never a re-upload under the same one**:
 
 1. Render it: `promo-film`'s `film.ts` writes the master
-   `~/Downloads/showcase/equin-v<N>.mp4` and, beside it, the web version
+   `$EQUIN_OUTPUT/showcase/equin-v<N>.mp4` (the Agent output folder) and, beside it, the web version
    `equin-v<N>-web.mp4` (~16 MB, faststart) — the site serves the web one.
 2. `gh release upload website-media -R equinai/equin equin-v<N>-web.mp4 equin-v<N>-web-poster.jpg`
    (the poster: a frame of the film, `ffmpeg -ss <t> -i … -frames:v 1 -q:v 3`).
