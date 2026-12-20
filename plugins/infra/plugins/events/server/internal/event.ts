@@ -262,19 +262,19 @@ async function dispatch<T>(
   for (const row of rows) {
     // biome-ignore lint/suspicious/noExplicitAny: row shape is dynamic per table.
     const r = row as any;
-    const resolved = await resolveDelivery(
-      {
-        eventName: def.name,
-        triggerId: r.id as string,
-        jobName: r.jobName as string,
-        jobWith: (r.jobWith ?? {}) as Record<string, unknown>,
-        eventPayload: (payload ?? {}) as Record<string, unknown>,
-        oneShot: r.oneShot as boolean,
-      },
-      tx,
-    );
-    if (!resolved) continue;
-    if (defersToOutbox(resolved.target, tx)) {
+    const resolved = resolveDelivery({
+      eventName: def.name,
+      triggerId: r.id as string,
+      jobName: r.jobName as string,
+      jobWith: (r.jobWith ?? {}) as Record<string, unknown>,
+      eventPayload: (payload ?? {}) as Record<string, unknown>,
+      oneShot: r.oneShot as boolean,
+    });
+    if (resolved.kind === "skip") continue;
+    // A target this process did not load (an `exec` child's partial start)
+    // goes through the outbox like a keyed target of an open transaction:
+    // the schema owner's queue runs it with the whole registry.
+    if (resolved.kind === "defer" || defersToOutbox(resolved.target, tx)) {
       deferred.push(resolved.delivery);
     } else {
       inline.push(resolved);

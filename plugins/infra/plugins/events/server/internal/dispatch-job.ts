@@ -14,6 +14,11 @@ import {
 // targets in one queue write (`enqueueDeliveries`), outside every caller's
 // locks.
 //
+// It also carries every matched trigger whose target job the emitting process
+// did not load and may not judge gone — an `exec` child, which often starts
+// only its own job's closure (`deliver.ts`, `process-role.ts`): this run,
+// in the schema owner's queue, resolves it against the whole registry.
+//
 // Every other target — any target of an emit without a transaction, and a
 // `dedup: "none"` target of one with — is enqueued inline by emit() and never
 // passes through here. (Until 2026-11 every matched trigger had a row of its
@@ -38,13 +43,23 @@ export const eventsDispatchJob = defineJob({
   dedup: "none",
   run: async ({ input }) => {
     // One queue write for every target that resolves. A failure throws and
-    // the row retries, re-delivering every target — each is keyed or
-    // singleton, so a re-delivery replaces its still-pending row.
+    // the row retries, re-delivering every target: a keyed or singleton one
+    // replaces its still-pending row; a `dedup: "none"` one (deferred by an
+    // `exec` child) is delivered at least once — a failure after the write
+    // (a oneShot row's delete) enqueues it again.
     const deliveries = "deliveries" in input ? input.deliveries : [input];
     const resolved: ResolvedDelivery[] = [];
     for (const d of deliveries) {
-      const r = await resolveDelivery(d);
-      if (r) resolved.push(r);
+      const r = resolveDelivery(d);
+      if (r.kind === "deliver") resolved.push(r);
+      // Only a process that owns the schema runs the queue, and it judges
+      // every unknown target itself — a deferral here means the outbox ran
+      // where its targets cannot be told apart from gone ones.
+      else if (r.kind === "defer") {
+        throw new Error(
+          `[events] events.dispatch ran in a process that does not own the schema; cannot judge job "${d.jobName}" (trigger ${d.triggerId}, event "${d.eventName}")`,
+        );
+      }
     }
     if (resolved.length > 0) await enqueueDeliveries(resolved);
   },

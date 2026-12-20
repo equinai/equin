@@ -13,6 +13,7 @@ import { db } from "@plugins/database/server";
 import { reportServerError } from "@plugins/framework/plugins/server-core/core";
 import { resolveEventFields } from "./event-field";
 import { isOpenTransaction } from "./open-transaction";
+import { ownsSchema } from "./process-role";
 import { triggerTableRegistry } from "./registry";
 
 /** One matched trigger row, and the event payload it matched. */
@@ -28,6 +29,7 @@ export type TriggerDelivery = z.infer<typeof TriggerDeliverySchema>;
 
 /** A delivery whose target resolved and whose payloads parse — ready to enqueue. */
 export interface ResolvedDelivery {
+  kind: "deliver";
   delivery: TriggerDelivery;
   target: RegisteredJob;
   /** The trigger's `with`, its event fields resolved against the payload. */
@@ -36,36 +38,61 @@ export interface ResolvedDelivery {
 }
 
 /**
+ * What delivery does with one matched trigger:
+ * - `deliver` — enqueue its target.
+ * - `skip` — nothing (declined by the target's `when`, drift, or a target the
+ *   schema owner does not know, reported).
+ * - `defer` — the target is not a job THIS process loaded, and this process
+ *   does not own the schema (`process-role.ts`): hand it to the outbox, which
+ *   the schema owner's queue runs with its whole registry.
+ */
+export type DeliveryResolution =
+  | ResolvedDelivery
+  | { kind: "skip" }
+  | { kind: "defer"; delivery: TriggerDelivery };
+
+const SKIP = { kind: "skip" } as const;
+
+/**
  * Resolve one matched trigger to the job it delivers to, or to nothing.
+ * Delivery never deletes a binding: whether a job is gone is judged only by
+ * the schema owner's boot sweep (`sweepStaleTriggers`), the one place whose
+ * registry is, by construction, the code the database now serves.
  *
  * A subscriber's problem never fails the emitter (a drifted subscriber must not
  * roll back a task status change):
- * - Unknown target (a stale binding whose job was removed): the trigger row is
- *   removed (self-heal) and reported.
+ * - Unknown target, outside the schema owner (an `exec` child, often a
+ *   partial start): the job may simply live outside this process's graph —
+ *   deferred to the outbox.
+ * - Unknown target in the schema owner: reported and skipped, the row kept.
+ *   Either the binding is stale (a runtime row for a job removed since this
+ *   boot's sweep, which the next boot's sweep removes) or the job is newer
+ *   than this process (an old backend still draining while the new one,
+ *   which synced the row, takes over) — and no process can tell the two apart
+ *   from its own registry. Until 2026-12-20 delivery deleted the row from
+ *   whatever process emitted, and an `exec` child deleted the static trigger
+ *   of a job outside its closure (`conversations.judge-launch`).
  * - Contract drift (the stored `with` — its event fields resolved — or the
  *   event payload no longer parses against the target's schemas, or the
  *   payload lacks a field an `eventField` names): reported and skipped. Deterministic — the same
  *   payload never parses — so there is nothing to retry; the binding stays, the
  *   contract needs fixing.
  */
-export async function resolveDelivery(
-  d: TriggerDelivery,
-  tx?: EnqueueTx,
-): Promise<ResolvedDelivery | null> {
+export function resolveDelivery(d: TriggerDelivery): DeliveryResolution {
   const target = UNSAFE_getRegisteredJob(d.jobName);
   if (!target) {
-    // An empty registry is not a stale binding — it is an emit before the
-    // register phase, and deleting the row then would wipe a valid trigger.
+    // An empty registry is no graph at all — an emit before the register
+    // phase, or from a process that booted none: say so rather than defer.
     if (getAllRegisteredJobNames().size === 0) {
       throw new Error(
         `[events] "${d.eventName}" emitted before any job was registered (trigger ${d.triggerId} → "${d.jobName}")`,
       );
     }
-    const msg = `[events] removing stale trigger ${d.triggerId}: job "${d.jobName}" no longer exists (event "${d.eventName}")`;
+    if (!ownsSchema()) return { kind: "defer", delivery: d };
+    const msg = `[events] trigger ${d.triggerId} names job "${d.jobName}", which this backend does not have (event "${d.eventName}"): skipped; the next boot's sweep removes it if the job is gone`;
     console.warn(msg);
-    reportServerError({ message: msg });
-    await deleteTriggerRow(tx ?? db, d);
-    return null;
+    reportServerError({ message: msg, scope: d.jobName });
+    return SKIP;
   }
 
   // `z.never()` means the target ignores events — deliver undefined. The
@@ -76,7 +103,7 @@ export async function resolveDelivery(
     const parsedEvent = target.eventSchema.safeParse(d.eventPayload);
     if (!parsedEvent.success) {
       reportDrift(d, "event", parsedEvent.error.message);
-      return null;
+      return SKIP;
     }
     event = parsedEvent.data;
     // The target's own say on which events it reacts to (`defineJob`'s
@@ -85,7 +112,7 @@ export async function resolveDelivery(
     // A `when` that throws is the subscriber's bug: reported and skipped like
     // drift, never thrown into (or rolling back) the emitter.
     if (target.when !== undefined && !jobTakes(d, target.when, event)) {
-      return null;
+      return SKIP;
     }
   }
   const resolvedWith = resolveEventFields(d.jobWith, d.eventPayload);
@@ -95,14 +122,20 @@ export async function resolveDelivery(
       "input",
       `the payload has no ${resolvedWith.missing.map((f) => JSON.stringify(f)).join(", ")} for the trigger's eventField`,
     );
-    return null;
+    return SKIP;
   }
   const parsedInput = target.inputSchema.safeParse(resolvedWith.input);
   if (!parsedInput.success) {
     reportDrift(d, "input", parsedInput.error.message);
-    return null;
+    return SKIP;
   }
-  return { delivery: d, target, input: resolvedWith.input, event };
+  return {
+    kind: "deliver",
+    delivery: d,
+    target,
+    input: resolvedWith.input,
+    event,
+  };
 }
 
 /**

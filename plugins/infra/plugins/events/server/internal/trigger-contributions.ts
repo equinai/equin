@@ -1,6 +1,7 @@
 import {
   defineServerContribution,
   reportServerError,
+  type SchemaOwner,
 } from "@plugins/framework/plugins/server-core/core";
 import { notInArray, sql } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -36,7 +37,8 @@ export const Trigger = defineServerContribution<TriggerSpec<any, any>>(
  *
  * Owning EVERY declared row assumes the backend syncing is the only plugin set
  * that database serves: a composition gets a database of its own
- * (`ensureDatabase`, never a fork), and an `exec` child runs no `onReady`.
+ * (`ensureDatabase`, never a fork), and only the schema owner may sync — the
+ * `SchemaOwner` an `exec` child (often a partial start) never holds.
  *
  * One read per trigger table, then one write statement — at most one DELETE
  * and one INSERT per table, only for the rows that differ, and none at all
@@ -45,7 +47,9 @@ export const Trigger = defineServerContribution<TriggerSpec<any, any>>(
  * a window between a job's delete and its re-insert in which its event fired
  * into nothing.
  */
-export async function syncTriggerContributions(): Promise<void> {
+export async function syncTriggerContributions(
+  _owner: SchemaOwner,
+): Promise<void> {
   const declared = Trigger.getContributions();
   const jobNames = [...new Set(declared.map((t) => t.do.name))];
 
@@ -125,10 +129,12 @@ export async function syncTriggerContributions(): Promise<void> {
 // removed (no find-then-sweep TOCTOU where a row could be reported-but-kept or
 // swept-but-unreported). It runs in the events plugin's `onReady`, after the
 // register phase has fully populated the job registry, so the "not registered"
-// test reflects the complete job set. Deletion is surfaced loudly — a silent
+// test reflects the complete job set — and only in the schema owner (the
+// `SchemaOwner` it takes; see `process-role.ts`), whose registry is the
+// whole app's, never a partial process's subset. Deletion is surfaced loudly — a silent
 // boot delete would hide the signal that a job was removed without cleaning up
 // its triggers.
-export async function sweepStaleTriggers(): Promise<void> {
+export async function sweepStaleTriggers(_owner: SchemaOwner): Promise<void> {
   const registeredNames = getAllRegisteredJobNames();
   // An empty registry means jobs haven't registered yet; sweeping now would
   // delete every (valid) trigger. By `onReady` the register phase has run, so

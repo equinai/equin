@@ -2,6 +2,7 @@ import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-c
 import { eventsDispatchJob } from "./internal/dispatch-job";
 import { jobEventTriggerSource } from "./internal/background-trigger-source";
 import { jobsHooksRegistration } from "./internal/install-jobs-hooks";
+import { noteSchemaRole } from "./internal/process-role";
 import {
   handleListEmissions,
   handleListTriggers,
@@ -60,8 +61,16 @@ export default {
     ...eventTriggersServed.declare,
     jobEventTriggerSource,
   ],
-  onReady: async () => {
-    await syncTriggerContributions();
-    await sweepStaleTriggers();
+  // An `exec` child's registry is a subset: it defers a target it did not
+  // load to the owner's queue (`internal/process-role.ts`).
+  onReadyBlocking: ({ schema }) => noteSchemaRole(schema),
+  onReady: async ({ schema }) => {
+    if (schema.kind !== "owner") {
+      throw new Error(
+        "[events] onReady ran in a process that does not own the schema; trigger sync and sweep need the whole registry",
+      );
+    }
+    await syncTriggerContributions(schema.owner);
+    await sweepStaleTriggers(schema.owner);
   },
 } satisfies ServerPluginDefinition;

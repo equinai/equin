@@ -50,17 +50,23 @@ const delivery = (status: string, jobName: string = doneOnly.name) => ({
 });
 
 describe("resolveDelivery with a job's when", () => {
-  test("an event the job accepts is delivered, with its event", async () => {
-    const resolved = await resolveDelivery(delivery("done"));
-    expect(resolved?.event).toEqual({ status: "done" });
+  test("an event the job accepts is delivered, with its event", () => {
+    const resolved = resolveDelivery(delivery("done"));
+    expect(resolved.kind === "deliver" && resolved.event).toEqual({
+      status: "done",
+    });
   });
 
-  test("an event the job declines is not delivered", async () => {
-    expect(await resolveDelivery(delivery("working"))).toBeNull();
+  test("an event the job declines is not delivered", () => {
+    expect(resolveDelivery(delivery("working"))).toEqual({
+      kind: "skip",
+    });
   });
 
-  test("a when that throws is skipped, never thrown into the emitter", async () => {
-    expect(await resolveDelivery(delivery("done", throwing.name))).toBeNull();
+  test("a when that throws is skipped, never thrown into the emitter", () => {
+    expect(resolveDelivery(delivery("done", throwing.name))).toEqual({
+      kind: "skip",
+    });
   });
 
   test("a row queued before its job had a when still runs only what when takes", async () => {
@@ -69,5 +75,17 @@ describe("resolveDelivery with a job's when", () => {
     await job?.run({ input: {}, event: { status: "working" }, ctx });
     await job?.run({ input: {}, event: { status: "done" }, ctx });
     expect(ran).toEqual(["done"]);
+  });
+});
+
+// The 2026-12-20 incident: an `exec` child (a partial start) emitted an event
+// whose subscriber job lived outside its closure, and delivery deleted the
+// binding as stale. A process that does not own the schema — this suite boots
+// no graph, so `ownsSchema()` is false — must hand the target on, never
+// judge it gone (no row is touched: no database is reached at all).
+describe("resolveDelivery with a target this process did not load", () => {
+  test("defers it to the outbox instead of deleting the binding", () => {
+    const d = delivery("done", "events-test.not-loaded-here");
+    expect(resolveDelivery(d)).toEqual({ kind: "defer", delivery: d });
   });
 });

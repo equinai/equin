@@ -8,7 +8,7 @@ outlive the code that created it — most dangerously when its target job is
 deleted but the row survives. Every emission of that event then tries to
 deliver to a job that cannot resolve; pre-fix those threw and
 graphile retried each into a dead job (the `improve.apply-queue-top` ×589
-retry storm). Two independent layers now make that drift self-correcting, so a
+retry storm). Two layers now keep that drift from accumulating, so a
 stale binding can never re-accumulate dead jobs:
 
 1. **Boot sweep** — `sweepStaleTriggers()` (in `onReady`) deletes, in one atomic
@@ -16,10 +16,25 @@ stale binding can never re-accumulate dead jobs:
    the live job registry, and reports what it removed. It runs after the
    register phase, so the registry is complete (an empty-registry guard prevents
    wiping valid triggers if ever called too early).
-2. **Delivery self-heal** — `resolveDelivery` (`deliver.ts`) resolves the
-   target by name; an unknown job means the binding is dead, so it removes that
-   trigger row and returns without throwing. This covers the window between a
-   job's removal and the next boot sweep.
+2. **No delete at delivery.** `resolveDelivery` (`deliver.ts`) never removes
+   a row. A target the schema owner does not have is reported and skipped (the
+   next boot's sweep removes the row if its job is gone); a target another
+   process did not load is deferred to the outbox (below).
+
+**Only the schema owner's boot judges a binding stale.** Whether a job name is
+still a job is a question about the code the database now serves. Only the
+owner's boot has that registry by construction (`SchemaRole` "owner": the
+serving backend, a browser host, a test host — the sweep and the sync take its
+`SchemaOwner`, which an `exec` child never holds). Delivery cannot judge it:
+an `exec` child often starts only its job's closure, and an old backend still
+draining during a restart lacks the jobs the new one just synced. So an
+`exec` child (`internal/process-role.ts`) defers an unknown target into the
+`events.dispatch` outbox row, which the owner's queue resolves against its
+whole registry; a `dedup: "none"` target deferred this way is delivered at
+least once. Until 2026-12-20 delivery deleted from whichever process emitted:
+the `worktree.prepare` child emitting `conversations.launchMarked` deleted the
+static trigger of `conversations.judge-launch` (outside its closure), and the
+judge stopped until the next boot.
 
 A trigger's `with` is the target's input; a field may instead name a field of
 the event — `with: { pageId: eventField("pageId") }` (`internal/event-field.ts`,
@@ -58,7 +73,8 @@ subscriber must never fail — or roll back — the emitter.
 ## Delivery: inline, plus one outbox row per transactional emit
 
 `emit()` resolves each matched trigger (`resolveDelivery`: unknown target →
-self-heal, drift → report and skip) and enqueues its target — the target's
+reported and skipped in the schema owner, the outbox anywhere else; drift →
+report and skip) and enqueues its target — the target's
 own queue row, run id and dedup key, built exactly as its `enqueue(with,
 { _event, tx })` builds it — right away when it can. Every target enqueued
 right away goes in ONE queue write (`enqueueMany`, jobs): on the desktop one
