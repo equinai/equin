@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ClipboardEvent,
   type DragEvent,
   type MouseEvent,
   type ReactNode,
@@ -41,7 +40,10 @@ import {
   runActivation,
   type Activation,
 } from "@plugins/primitives/plugins/link-gesture/core";
-import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
+import {
+  useSurfacePaste,
+  useSurfaceShortcuts,
+} from "@plugins/primitives/plugins/shortcuts/web";
 import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
 import {
   hasFileLocations,
@@ -551,29 +553,23 @@ function Listing({ browser }: { browser: FileBrowserReady }): ReactNode {
     });
   };
 
-  // ⌘V, while the listing has the focus (a text field — a name being edited
-  // — keeps its own paste): files on the system clipboard are added as new
-  // files; otherwise the file clipboard's entries are pasted. A clipboard
-  // event rather than a shortcut: only the paste carries the system
-  // clipboard's files, and copying entries here replaces what it held.
-  const onPaste = (e: ClipboardEvent<HTMLElement>) => {
-    const target = e.target instanceof Element ? e.target : null;
-    if (target?.closest("input, textarea, [contenteditable]") != null) return;
-    if (target?.closest("[data-tree-row]") == null) return;
-    if (!writable(dir)) return;
-    const files = Array.from(e.clipboardData.items)
-      .filter((item) => item.kind === "file")
-      .map((item) => item.getAsFile())
-      .filter((file): file is File => file !== null);
-    if (files.length > 0) {
-      e.preventDefault();
-      addPasted(dir, files);
-      return;
-    }
-    if (pasteable === null) return;
-    e.preventDefault();
-    paste(dir);
-  };
+  // ⌘V on this surface, wherever the focus is — a row, the header, or
+  // nowhere after opening a folder unmounted the row that had it (a text
+  // field — a name being edited, the filter — keeps its own paste): files on
+  // the system clipboard are added as new files; otherwise the file
+  // clipboard's entries are pasted. A paste event rather than a shortcut:
+  // only the paste carries the system clipboard's files, and copying entries
+  // here replaces what it held.
+  useSurfacePaste({
+    region: { root: treeRef, pointer: true },
+    when: (e) =>
+      writable(dir) && (clipboardFiles(e).length > 0 || pasteable !== null),
+    handler: ({ event }) => {
+      const files = clipboardFiles(event);
+      if (files.length > 0) addPasted(dir, files);
+      else paste(dir);
+    },
+  });
 
   const onDisk = (path: string) => isOnDisk(listings, folderOf(path));
   // What the row actions call, stable across renders (they run on a click);
@@ -628,7 +624,7 @@ function Listing({ browser }: { browser: FileBrowserReady }): ReactNode {
   );
 
   // ⌘C / ⌘X on the selected rows — while the listing has the focus (a text
-  // field keeps its own). ⌘V is the listing's paste event (`onPaste`).
+  // field keeps its own). ⌘V is the surface's paste (`useSurfacePaste`).
   const selectedPaths = [...selection.selected];
   const inListing = (e: KeyboardEvent) =>
     e.target instanceof Element && e.target.closest("[data-tree-row]") !== null;
@@ -781,7 +777,6 @@ function Listing({ browser }: { browser: FileBrowserReady }): ReactNode {
             ref={treeRef}
             {...background.props}
             onContextMenu={onContextMenu}
-            onPaste={onPaste}
             className={cn(
               "h-full part-inset-x-sm",
               background.over && DROP_TARGET_RING,
@@ -912,6 +907,14 @@ function focusRow(
   const target =
     rows.find((r) => r.dataset.treeId === selected) ?? rows[0] ?? null;
   focusElement(target, { reveal: true });
+}
+
+/** The files on a paste's system clipboard (a copied image, a screenshot). */
+function clipboardFiles(e: ClipboardEvent): File[] {
+  return Array.from(e.clipboardData?.items ?? [])
+    .filter((item) => item.kind === "file")
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null);
 }
 
 /** Exactly `path`, which is the anchor — kept as is when it already is. */

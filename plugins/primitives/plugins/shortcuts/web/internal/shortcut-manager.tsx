@@ -6,6 +6,7 @@ import { comboIsCommand, targetClaimsKey } from "./target-claims-key";
 import { useDynamicShortcuts } from "./dynamic-registry";
 import { getFocusedSurfaceId } from "./focused-surface";
 import { regionWinners } from "./region";
+import { dispatchSurfacePaste } from "./surface-paste";
 
 export function ShortcutManager() {
   const staticShortcuts = Shortcuts.Shortcut.useContributions();
@@ -129,12 +130,24 @@ export function ShortcutManager() {
       }
     }
 
+    // A paste goes by the same rules as a key: the focused surface's, to the
+    // region holding it (`useSurfacePaste`).
+    function handlePaste(event: ClipboardEvent) {
+      dispatchSurfacePaste(
+        event,
+        focusPlace(event.target, pressedAt),
+        pointerAt,
+      );
+    }
+
     window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("paste", handlePaste);
     window.addEventListener("pointerover", handlePointerOver, true);
     window.addEventListener("pointerdown", handlePointerDown, true);
     document.addEventListener("pointerout", handlePointerOut, true);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("paste", handlePaste);
       window.removeEventListener("pointerover", handlePointerOver, true);
       window.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("pointerout", handlePointerOut, true);

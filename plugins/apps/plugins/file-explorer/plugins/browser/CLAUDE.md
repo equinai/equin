@@ -29,7 +29,7 @@
     - `ConfigV2.WebRegister` "files"
     - `FieldPresentation.Register` "collection:file-explorer.entry"
     - `ThemeEngine.SubTheme` "Files document"
-  - Uses: 118 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 119 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×13
     - `primitives/data-view` ×11
     - `primitives/css/ui-kit` ×7
@@ -41,6 +41,7 @@
     - `network/live/live-state` ×3
     - `primitives/css/resizable` ×3
     - `primitives/path-bar` ×3
+    - `primitives/shortcuts` ×3
     - `reorder` ×3
     - `config_v2` ×2
     - `primitives/copy-to-clipboard` ×2
@@ -48,7 +49,6 @@
     - `primitives/link-gesture` ×2
     - `primitives/networking` ×2
     - `primitives/overlay/cursor-menu` ×2
-    - `primitives/shortcuts` ×2
     - `shell/notifications` ×2
     - `companions/menu-bar/app-window.useNativeFileDrag`
     - `fields/date/format.useDateFormatter`

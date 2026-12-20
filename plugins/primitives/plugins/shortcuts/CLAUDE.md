@@ -67,6 +67,21 @@ Every player binds Space through `usePlayPauseShortcut(toggle)` — never its ow
 of the three rules, it yields to a native `<video>`/`<audio>`'s own controls,
 but not to a button merely left focused (the link that opened the player).
 
+## Paste = the surface's, not the focused element's
+
+A paste event starts at the focused element. After a navigation unmounts it
+(opening a folder replaces the row that had focus), that is the body, which no
+element-level `onPaste` hears. So ⌘V is not a shortcut either: only the paste
+event carries the system clipboard's files. `useSurfacePaste({ region, when,
+handler })` registers one with the manager's window `paste` listener, under
+the same rules as a key: a text field (input, textarea, contenteditable) keeps
+its own paste, an element that `preventDefault`ed owns it, the focused surface
+only, then the region holding focus (or the pressed element), else under the
+pointer (`pointer: true`), else — only while the focus is nowhere (the body) —
+the one region alone on the surface. Focus placed elsewhere (a transcript
+beside a file listing) gives the paste to nobody. Files' listing is the
+reference (`apps/file-explorer/browser`).
+
 ## The focused surface, and surface signals
 
 Exactly one surface is focused per page (`setFocusedSurfaceId`, written by the
@@ -94,7 +109,7 @@ has no other reactive read. Design: `research/2026-11-05-global-ambient-signals-
 
 ## Plugin reference
 
-- Description: Central keyboard shortcut registry. Plugins contribute shortcuts via defineShortcut(); a single keydown listener dispatches to the active handler. Owns the page's focused surface, and surface signals keyed by it (defineSurfaceSignal: a surface publishes a value, global chrome reads the focused surface's, another part of the same surface its own — only when both render in the same plugin scope).
+- Description: Central keyboard shortcut registry. Plugins contribute shortcuts via defineShortcut(); a single keydown listener dispatches to the active handler. Owns the page's focused surface and the paste that reaches it (useSurfacePaste: ⌘V on a surface wherever on it the focus is, a text field keeping its own), and surface signals keyed by it (defineSurfaceSignal: a surface publishes a value, global chrome reads the focused surface's, another part of the same surface its own — only when both render in the same plugin scope).
 - Load-bearing: yes
 - Web:
   - Slots: `Shortcuts.Shortcut`
@@ -112,6 +127,8 @@ has no other reactive read. Design: `research/2026-11-05-global-ambient-signals-
     - `Keystroke`
     - `ShortcutDescriptor`
     - `ShortcutRegion`
+    - `SurfacePaste`
+    - `SurfacePasteEvent`
     - `SurfaceSignal`
   - Exports (values):
     - `defineShortcut`
@@ -126,6 +143,7 @@ has no other reactive read. Design: `research/2026-11-05-global-ambient-signals-
     - `useOwnSurfaceSignal`
     - `usePageShortcuts`
     - `usePlayPauseShortcut`
+    - `useSurfacePaste`
     - `useSurfaceShortcuts`
     - `useSurfaceSignal`
 - Cross-plugin:

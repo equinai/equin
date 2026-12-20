@@ -7104,7 +7104,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConfigV2.WebRegister` "files"
               - `FieldPresentation.Register` "collection:file-explorer.entry"
               - `ThemeEngine.SubTheme` "Files document"
-            - Uses: 118 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md)
+            - Uses: 119 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md)
               - `primitives/pane` ×13
               - `primitives/data-view` ×11
               - `primitives/css/ui-kit` ×7
@@ -7116,6 +7116,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live/live-state` ×3
               - `primitives/css/resizable` ×3
               - `primitives/path-bar` ×3
+              - `primitives/shortcuts` ×3
               - `reorder` ×3
               - `config_v2` ×2
               - `primitives/copy-to-clipboard` ×2
@@ -7123,7 +7124,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/link-gesture` ×2
               - `primitives/networking` ×2
               - `primitives/overlay/cursor-menu` ×2
-              - `primitives/shortcuts` ×2
               - `shell/notifications` ×2
               - `companions/menu-bar/app-window.useNativeFileDrag`
               - `fields/date/format.useDateFormatter`
@@ -71703,7 +71703,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/runtime-sdk`
           - `infra/claude-cli/availability`
           - `integrations/google-maps`
-    - **`shortcuts`** — Central keyboard shortcut registry. Plugins contribute shortcuts via defineShortcut(); a single keydown listener dispatches to the active handler. Owns the page's focused surface, and surface signals keyed by it (defineSurfaceSignal: a surface publishes a value, global chrome reads the focused surface's, another part of the same surface its own — only when both render in the same plugin scope).
+    - **`shortcuts`** — Central keyboard shortcut registry. Plugins contribute shortcuts via defineShortcut(); a single keydown listener dispatches to the active handler. Owns the page's focused surface and the paste that reaches it (useSurfacePaste: ⌘V on a surface wherever on it the focus is, a text field keeping its own), and surface signals keyed by it (defineSurfaceSignal: a surface publishes a value, global chrome reads the focused surface's, another part of the same surface its own — only when both render in the same plugin scope).
       - Web:
         - Slots: `Shortcuts.Shortcut`
         - Slot contributors:
@@ -71720,6 +71720,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Keystroke`
           - `ShortcutDescriptor`
           - `ShortcutRegion`
+          - `SurfacePaste`
+          - `SurfacePasteEvent`
           - `SurfaceSignal`
         - Exports (values):
           - `defineShortcut`
@@ -71734,6 +71736,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useOwnSurfaceSignal`
           - `usePageShortcuts`
           - `usePlayPauseShortcut`
+          - `useSurfacePaste`
           - `useSurfaceShortcuts`
           - `useSurfaceSignal`
       - Cross-plugin:
