@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-conversations-launch-timeline-slow-launch",
+  "description": "A slow agent launch files a slow-op report: request → first token over its budget (10 s), or request → setup done (every checkout step, the background ones included) over its budget (60 s), each judged on awake time from the launch record, with its per-stretch and per-step split and its checkout source.",
+  "private": true,
+  "version": "0.0.1"
+}

@@ -1,0 +1,7 @@
+// @hash 941f0993aa96
+{
+  // File a slow-op report (launch first-token) when an agent launch takes longer than this from its request (the conversation's creation) to the agent's first streamed token — the agent working on its prompt.
+  "firstTokenMs": 10000,
+  // File a slow-op report (launch setup) when an agent launch's whole preparation — every checkout step (claim / add, dependency store, install, fsmonitor, index refresh), the ones still running after the agent works included — ends longer than this after its request.
+  "setupMs": 60000
+}

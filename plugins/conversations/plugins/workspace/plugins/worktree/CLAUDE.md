@@ -122,13 +122,13 @@ Design: [`research/2026-10-28-global-supervised-worktree-checkout.md`](../../../
 - Description: The worktree workspace: a conversation runs in its attempt's git checkout of this repo (`.claude/worktrees/<id>`), with a forked DB and config dir — checked out by the supervised worktree.prepare job (a detached child a restart does not kill) that the spawn job requests and waits on, resumable while the checkout exists. Keeps git's fsmonitor daemon running for main's own checkout and for exactly the checkouts in use — whose attempt is still retained, or that someone reads now (a checkout watch open in main's backend: a tab showing a closed conversation's edited files, a file explorer over it) — main only: worktree.fsmonitor-reconcile at start and every 10 minutes, one pass at a time; worktree.fsmonitor-on-read for a checkout whose first reader came; worktree.fsmonitor-release for the one checkout whose conversation closed.
 - Server:
   - Contributes: `trigger` "worktree.fsmonitor-on-conversation-ended"
-  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 44 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra/worktree` ×13
     - `infra/jobs/supervised-job` ×6
     - `infra/jobs` ×4
+    - `conversations/launch-timeline` ×3
     - `infra/git/fsmonitor` ×3
     - `tasks/tasks-core` ×3
-    - `conversations/launch-timeline` ×2
     - `infra/events` ×2
     - `infra/git/checkout-watch` ×2
     - `config_v2.getConfig`

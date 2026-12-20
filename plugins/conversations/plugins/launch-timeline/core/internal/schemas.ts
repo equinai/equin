@@ -12,7 +12,7 @@ import { nullable } from "@plugins/fields/core";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
 import { ClockStampSchema } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/plugins/schema/core";
 import { unstampedInstant } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
-import { LAUNCH_INSTANT_IDS } from "./phases";
+import { LAUNCH_CHECK_IDS, LAUNCH_INSTANT_IDS } from "./phases";
 
 /**
  * A stored instant: a stamp — or a bare wall instant (epoch ms), read as a
@@ -109,8 +109,19 @@ export const launchShape = defineExtensionShape({
      * Code missing): no later process — a resume — claims the record.
      */
     abandonedAt: nullable(dateField()),
+    /**
+     * The judgements already filed for this launch (slow-launch): each is
+     * claimed here first-wins, so the marks that can complete it (landing in
+     * any order) or a replayed announcement never file it twice.
+     */
+    judgedChecks: jsonField({
+      schema: cappedList(z.enum(LAUNCH_CHECK_IDS), {
+        max: LAUNCH_CHECK_IDS.length,
+      }),
+      default: [],
+    }),
   },
-  serverOnly: ["agentPid"],
+  serverOnly: ["agentPid", "judgedChecks"],
 });
 export type LaunchRecord = z.infer<typeof launchShape.schema>;
 

@@ -5,6 +5,8 @@ import {
   type TurnId,
   type TurnKind,
 } from "@plugins/conversations/plugins/turn-ledger/core";
+import { clockStampNow } from "@plugins/packages/plugins/sleep-clock/core";
+import type { ClockStamp } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
 import {
   acceptTurn,
   applyTurnEvent,
@@ -237,14 +239,22 @@ export async function launchWithHeldTurn(
  *
  * A retry that finds nothing held (an earlier attempt typed it, or Stop took
  * it back) types nothing.
+ *
+ * Answers when it typed one (stamped as it was handed to the agent: the
+ * launch record's `prompt-typed`), or `undefined` when nothing was typed.
  */
 export async function typeLaunchTurn(
   conversationId: string,
   runtime: Pick<ConversationRuntime, "send">,
-): Promise<void> {
+): Promise<ClockStamp | undefined> {
+  let typedAt: ClockStamp | undefined;
   await withOldestHeldTurn(conversationId, async (prompt) => {
-    if (prompt !== undefined) await runtime.send(conversationId, prompt);
+    if (prompt === undefined) return;
+    const at = clockStampNow();
+    await runtime.send(conversationId, prompt);
+    typedAt = at;
   });
+  return typedAt;
 }
 
 /**

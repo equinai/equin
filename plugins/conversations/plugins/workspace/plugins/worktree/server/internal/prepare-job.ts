@@ -13,6 +13,7 @@ import { spareRefillJob } from "@plugins/infra/plugins/worktree/plugins/spare-po
 import { compositionsConfig } from "@plugins/plugin-meta/plugins/composition/core";
 import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
 import {
+  announceCheckoutEnded,
   markCheckoutBooted,
   markCheckoutEnded,
 } from "@plugins/conversations/plugins/launch-timeline/server";
@@ -141,5 +142,9 @@ export const worktreePrepareJob = defineSupervisedJob({
   async onEnded(_runId, terminal, { input }) {
     await checkoutProgress.emit({ attemptId: input.attemptId });
     if (terminal.exitCode === 0) await spareRefillJob.enqueue({});
+    // The launch's checkout ended: its judge (launch-timeline's
+    // `launchMarked`) is told from here, the backend, which holds every job.
+    if (terminal.exitCode === 0 && input.conversationId !== undefined)
+      await announceCheckoutEnded(input.conversationId);
   },
 });

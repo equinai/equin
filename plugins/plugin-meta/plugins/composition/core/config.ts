@@ -669,6 +669,10 @@ export const compositionsConfig = defineConfig({
               "apps.file-explorer.**",
               // The agent's git worktree (DB fork, checkout): the computer's.
               "!conversations.workspace.worktree.**",
+              // The slow-launch judge files slow-op reports (debug/slow-ops,
+              // the computer's funnel) on the computer's launch records; a
+              // demo launches no agent to judge.
+              "!conversations.launch-timeline.slow-launch.**",
               // The get_timeline tool call's renderer: it draws this host's
               // incident timeline, which a demo has none of.
               "!conversations.conversation-view.jsonl-viewer.tool-call.timeline.**",

@@ -7,8 +7,11 @@ import {
   type CheckoutSourceKind,
   type CheckoutStep,
   type LaunchMarks,
+  type JudgedLaunch,
+  type LaunchCheck,
 } from "../../core";
 import { launches } from "./tables";
+import { launchMarked } from "./tables-launch-marked";
 
 // The launch record's writers. Every mark is first-wins — `new || marks`
 // (jsonb concatenation: the right side's keys win) — so a retried spawn, a
@@ -46,6 +49,7 @@ export async function openLaunch(
       checkoutSteps: [],
       checkoutSource: null,
       abandonedAt: null,
+      judgedChecks: [],
     })
     .onConflictDoNothing();
 }
@@ -99,6 +103,30 @@ export async function markCheckoutEnded(
 }
 
 /**
+ * The checkout child's run ended well: announce the launch's `prepare-ended`
+ * (`launchMarked`) — from the BACKEND (the prepare job's `onEnded`), never
+ * from the child that wrote it. An event is delivered by the emitting
+ * process's job registry, and the child boots only its own closure: its
+ * delivery would find no judge job there and remove the binding as stale
+ * (infra/events' self-heal). Announced only when the record holds the mark.
+ */
+export async function announceCheckoutEnded(
+  conversationId: string,
+): Promise<void> {
+  const [row] = await db
+    .select({ conversationId: t.conversationId })
+    .from(t)
+    .where(
+      and(
+        eq(t.conversationId, conversationId),
+        sql`${t.marks} ? 'prepare-ended'`,
+      ),
+    );
+  if (row !== undefined)
+    await launchMarked.emit({ conversationId, instant: "prepare-ended" });
+}
+
+/**
  * The spawn gave up before its agent started (dead-lettered, or Claude Code
  * missing): the record stays as far as it got, and no later process claims
  * it. A launch whose agent already started keeps its claim.
@@ -134,27 +162,89 @@ export async function markAgentLaunchPhase(
   at: ClockStamp,
 ): Promise<void> {
   const marks: LaunchMarks = { [phase]: at };
-  if (phase === "agent-started") {
-    await db
-      .update(t)
-      .set({ marks: mergeFirstWins(marks), agentPid: pid })
-      .where(
-        and(
-          eq(t.conversationId, conversationId),
-          isNull(t.agentPid),
-          isNull(t.abandonedAt),
-        ),
-      );
-    return;
-  }
-  await db
+  const landed =
+    phase === "agent-started"
+      ? await db
+          .update(t)
+          .set({ marks: mergeFirstWins(marks), agentPid: pid })
+          .where(
+            and(
+              eq(t.conversationId, conversationId),
+              isNull(t.agentPid),
+              isNull(t.abandonedAt),
+            ),
+          )
+          .returning({ conversationId: t.conversationId })
+      : await db
+          .update(t)
+          .set({ marks: mergeFirstWins(marks) })
+          .where(
+            and(
+              eq(t.conversationId, conversationId),
+              eq(t.agentPid, pid),
+              sql`NOT (${t.marks} ? ${phase})`,
+            ),
+          )
+          .returning({ conversationId: t.conversationId });
+  if (landed.length > 0)
+    await launchMarked.emit({ conversationId, instant: phase });
+}
+
+/**
+ * The spawn job typed the launch's prompt into its agent (the oldest held
+ * turn, once the workspace's prepare returned). Written by the backend, so
+ * it announces itself (`launchMarked`) like the agent's phases. First-wins:
+ * a retried spawn that types nothing writes nothing.
+ */
+export async function markLaunchPromptTyped(
+  conversationId: string,
+  at: ClockStamp,
+): Promise<void> {
+  const marks: LaunchMarks = { "prompt-typed": at };
+  const landed = await db
     .update(t)
     .set({ marks: mergeFirstWins(marks) })
     .where(
       and(
         eq(t.conversationId, conversationId),
-        eq(t.agentPid, pid),
-        sql`NOT (${t.marks} ? ${phase})`,
+        sql`NOT (${t.marks} ? 'prompt-typed')`,
       ),
-    );
+    )
+    .returning({ conversationId: t.conversationId });
+  if (landed.length > 0)
+    await launchMarked.emit({ conversationId, instant: "prompt-typed" });
+}
+
+/**
+ * One launch's record as the judges read it, or `undefined` when the
+ * conversation has none (one launched before records, or not by a spawn).
+ */
+export async function readLaunch(
+  conversationId: string,
+): Promise<JudgedLaunch | undefined> {
+  return launches.get(conversationId);
+}
+
+/**
+ * Claim one judgement of a launch (slow-launch's judge): true for the one
+ * caller that adds it to `judgedChecks`, false once it was claimed — so a
+ * check two events make ready is filed once.
+ */
+export async function claimLaunchCheck(
+  conversationId: string,
+  check: LaunchCheck,
+): Promise<boolean> {
+  const claimed = await db
+    .update(t)
+    .set({
+      judgedChecks: sql`${t.judgedChecks} || ${JSON.stringify([check])}::jsonb`,
+    })
+    .where(
+      and(
+        eq(t.conversationId, conversationId),
+        sql`NOT (${t.judgedChecks} ? ${check})`,
+      ),
+    )
+    .returning({ conversationId: t.conversationId });
+  return claimed.length > 0;
 }

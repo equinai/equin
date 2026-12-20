@@ -1,5 +1,6 @@
 export {
   AGENT_LAUNCH_PHASES,
+  LAUNCH_CHECK_IDS,
   LAUNCH_INSTANT_IDS,
   LAUNCH_PHASE_IDS,
   LAUNCH_PHASES,
@@ -7,6 +8,7 @@ export {
 } from "./internal/phases";
 export type {
   AgentLaunchPhase,
+  LaunchCheck,
   LaunchInstant,
   LaunchPhase,
   LaunchSegment,
@@ -32,3 +34,10 @@ export {
   segmentStats,
 } from "./internal/stats";
 export type { LaunchSample, Percentiles, SegmentStats } from "./internal/stats";
+export {
+  JUDGED_INSTANTS,
+  judgeLaunch,
+  LAUNCH_CHECKS,
+  readyChecks,
+} from "./internal/judge";
+export type { JudgedLaunch, LaunchSkip, LaunchVerdict } from "./internal/judge";

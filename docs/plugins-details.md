@@ -23695,8 +23695,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 126 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×126
+    - Slot contributors: 127 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×127
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -23978,9 +23978,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withValueAtMergePath`
       - `withValueRestoredAtMergePath`
   - Cross-plugin:
-    - Imported by: 191 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+    - Imported by: 192 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
       - `apps` ×57
-      - `conversations` ×19
+      - `conversations` ×20
       - `debug` ×18
       - `tasks` ×15
       - `backup` ×12
@@ -24511,16 +24511,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `report-kind` "conversation-stuck-turn"
       - `report-kind` "held-turn-undelivered"
       - `resource.declare` "conversations.partial-message"
-    - Uses: 97 symbols — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
+    - Uses: 98 symbols — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
       - `tasks/tasks-core` ×30
       - `conversations/turn-ledger` ×17
       - `conversations/transcript-watcher` ×7
       - `conversations/conversation-preprompt` ×3
+      - `conversations/launch-timeline` ×3
       - `conversations/spawn-failure` ×3
       - `conversations/workspace` ×3
       - `infra/claude-cli/availability` ×3
       - `tasks/auto-start` ×3
-      - `conversations/launch-timeline` ×2
       - `database` ×2
       - `infra/endpoints` ×2
       - `infra/events` ×2
@@ -30611,7 +30611,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/tasks-core._conversations`
           - `tasks/tasks-core.conversationStatusChanged`
         - Register: `defineJob('conversations.idle-blocker.notify')`
-    - **`launch-timeline`** — Agent launches in Debug → Profiling: per-stretch p50 / p90 of the newest launch records (request → spawn → checkout child start, boot, checkout → agent started → CLI ready → first token → first message, and the totals), split by spare / fresh checkout, and each checkout step's. One record per agent launch (conversations_ext_launch): from the request to the first streamed token and the first complete message — the spawn job opens it (openLaunch), the worktree.prepare child marks its start, boot, every checkout step and its end (markCheckoutBooted / markCheckoutEnded), and the sdk runtime marks what the agent's events report (markAgentLaunchPhase: started, CLI ready, first token, first message). First-wins marks; served as the conversations.launches window.
+    - **`launch-timeline`** — Agent launches in Debug → Profiling: per-stretch p50 / p90 of the newest launch records (request → spawn → checkout child start, boot, checkout → agent started → CLI ready → first token → first message, and the totals), split by spare / fresh checkout, and each checkout step's. One record per agent launch (conversations_ext_launch): from the request to the first streamed token and the first complete message — the spawn job opens it (openLaunch), the worktree.prepare child marks its start, boot, every checkout step and its end (markCheckoutBooted / markCheckoutEnded), the sdk runtime marks what the agent's events report (markAgentLaunchPhase: started, CLI ready, first token, first message), and the spawn job marks the launch prompt typed (markLaunchPromptTyped). First-wins marks; served as the conversations.launches window. Announces, from the backend only, each mark that can complete a judgement (conversations.launchMarked: prompt typed, first token, checkout ended) and holds each judgement's first-wins claim (claimLaunchCheck) for slow-launch.
       - Web:
         - Contributes: `Profiling.Section` → `LaunchesSection`
         - Uses:
@@ -30633,16 +30633,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `database.db`
           - `infra/entity-extensions.defineExtension`
+          - `infra/events.defineTriggerEvent`
           - `network/live.serveCollection`
           - `tasks/tasks-core._conversations`
-        - DB schema: `plugins/conversations/plugins/launch-timeline/server/internal/tables.ts`
+        - DB schema:
+          - `plugins/conversations/plugins/launch-timeline/server/internal/tables-launch-marked.ts`
+          - `plugins/conversations/plugins/launch-timeline/server/internal/tables.ts`
         - Entity extension of: `tasks/tasks-core` (table `conversations_ext_launch`)
+        - Exports (types): `LaunchMarkedPayload`
         - Exports (values):
           - `abandonLaunch`
+          - `announceCheckoutEnded`
+          - `claimLaunchCheck`
+          - `launchMarked`
           - `markAgentLaunchPhase`
           - `markCheckoutBooted`
           - `markCheckoutEnded`
+          - `markLaunchPromptTyped`
           - `openLaunch`
+          - `readLaunch`
+        - Register: `defineTriggerEvent('conversations.launchMarked')`
         - Resources:
           - `conversations.launches` (keyed, window)
           - `conversations.launches:groups` (push)
@@ -30659,6 +30669,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `network/live.liveCollection`
           - `packages/list-bound.cappedList`
           - `packages/sleep-clock/stamp.awakeBetween`
+          - `packages/sleep-clock/stamp.AwakeSpan`
           - `packages/sleep-clock/stamp.ClockStamp`
           - `packages/sleep-clock/stamp.unstampedInstant`
           - `packages/sleep-clock/stamp/schema.ClockStampSchema`
@@ -30666,12 +30677,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AgentLaunchPhase`
           - `CheckoutSourceKind`
           - `CheckoutStep`
+          - `JudgedLaunch`
+          - `LaunchCheck`
           - `LaunchInstant`
           - `LaunchMarks`
           - `LaunchPhase`
           - `LaunchRecord`
           - `LaunchSample`
           - `LaunchSegment`
+          - `LaunchSkip`
+          - `LaunchVerdict`
           - `Percentiles`
           - `SegmentStats`
         - Exports (values):
@@ -30681,6 +30696,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `checkoutStepStats`
           - `conversationLaunches`
           - `instantOf`
+          - `JUDGED_INSTANTS`
+          - `judgeLaunch`
+          - `LAUNCH_CHECK_IDS`
+          - `LAUNCH_CHECKS`
           - `LAUNCH_INSTANT_IDS`
           - `LAUNCH_PHASE_IDS`
           - `LAUNCH_PHASES`
@@ -30689,12 +30708,41 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `launchShape`
           - `MAX_CHECKOUT_STEPS`
           - `percentiles`
+          - `readyChecks`
           - `segmentStats`
       - Cross-plugin:
         - Imported by:
           - `conversations`
+          - `conversations/launch-timeline/slow-launch`
           - `conversations/runtime-sdk`
           - `conversations/workspace/worktree`
+      - Exemptions:
+        - Exempts itself from: `ids:pk-declared` — `server/internal/tables-launch-marked.ts` (debt)
+      - Plugins:
+        - **`slow-launch`** — Slow-launch web presence: registers the launch budgets (request → first token, request → setup done) for Settings → Config. The reports are slow-op reports (operation kind `launch`) — no renderer of its own. Judges every agent launch once its record holds a check's marks (conversations.launchMarked: prompt-typed, first-token, prepare-ended, in any order): request → first token over firstTokenMs (only a launch that typed a prompt, once its checkout ended), or request → setup done over setupMs, on awake time, files one slow-op item (operation kind `launch`, operation `first-token (<checkout source>)` / `setup (<checkout source>)`) whose waits are the launch's stretches and checkout steps — so the report names the slowest — through the slow-op funnel (dark wakes off, deduped per operation). Each check filed once (claimed first-wins on the record). Skips an abandoned spawn (its failure is its report) and a launch across a reboot.
+          - Web:
+            - Contributes: `ConfigV2.WebRegister` "slow-launch"
+            - Uses: `config_v2.ConfigV2`
+          - Server:
+            - Contributes:
+              - `ConfigV2.Register` "slow-launch"
+              - `trigger` "conversations.judge-launch"
+            - Uses:
+              - `config_v2.ConfigV2`
+              - `config_v2.getConfig`
+              - `conversations/launch-timeline.claimLaunchCheck`
+              - `conversations/launch-timeline.launchMarked`
+              - `conversations/launch-timeline.readLaunch`
+              - `debug/slow-ops.recordSlowOp`
+              - `infra/events.eventField`
+              - `infra/events.Trigger`
+              - `infra/jobs.defineJob`
+            - Register: `defineJob('conversations.judge-launch')`
+          - Core:
+            - Uses:
+              - `config_v2.defineConfig`
+              - `fields/int/config.intField`
+            - Exports (values): `slowLaunchConfig`
     - **`model-provider`** — Model pickers and labels over the live model catalog: useModelCatalog (the pushed, preloaded catalog), useVisibleModels / useModelItems / ModelSelect / ModelChoiceLabel (families with today's version as a hint, pinned versions the user turned on), and the corruption reporter for malformed stored models. Model ids, families and choices: the id grammar every concrete version follows (flag, label and family derive from the id alone), the catalog shape and its pure readers (resolveModel, choiceHint, selectableChoices), and the model-provider config.
       - Web:
         - Contributes:
@@ -32545,13 +32593,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`worktree`** — The worktree workspace: a conversation runs in its attempt's git checkout of this repo (`.claude/worktrees/<id>`), with a forked DB and config dir — checked out by the supervised worktree.prepare job (a detached child a restart does not kill) that the spawn job requests and waits on, resumable while the checkout exists. Keeps git's fsmonitor daemon running for main's own checkout and for exactly the checkouts in use — whose attempt is still retained, or that someone reads now (a checkout watch open in main's backend: a tab showing a closed conversation's edited files, a file explorer over it) — main only: worktree.fsmonitor-reconcile at start and every 10 minutes, one pass at a time; worktree.fsmonitor-on-read for a checkout whose first reader came; worktree.fsmonitor-release for the one checkout whose conversation closed.
           - Server:
             - Contributes: `trigger` "worktree.fsmonitor-on-conversation-ended"
-            - Uses: 43 symbols — full list in [`plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md`](../plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md)
+            - Uses: 44 symbols — full list in [`plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md`](../plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md)
               - `infra/worktree` ×13
               - `infra/jobs/supervised-job` ×6
               - `infra/jobs` ×4
+              - `conversations/launch-timeline` ×3
               - `infra/git/fsmonitor` ×3
               - `tasks/tasks-core` ×3
-              - `conversations/launch-timeline` ×2
               - `infra/events` ×2
               - `infra/git/checkout-watch` ×2
               - `config_v2.getConfig`
@@ -37324,6 +37372,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/font-family --font-mono`
         - Imported by:
+          - `conversations/launch-timeline/slow-launch`
           - `debug/boot-budget`
           - `debug/boot-monitor`
           - `debug/health-monitor`
@@ -39660,10 +39709,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `intField`
               - `intSample`
           - Cross-plugin:
-            - Imported by: 79 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
+            - Imported by: 80 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
               - `apps` ×29
               - `debug` ×14
-              - `conversations` ×10
+              - `conversations` ×11
               - `infra` ×6
               - `tasks` ×6
               - `backup` ×4
@@ -43458,10 +43507,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 243 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 244 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×74
               - `primitives` ×38
-              - `conversations` ×29
+              - `conversations` ×30
               - `page` ×26
               - `debug` ×12
               - `tasks` ×9
@@ -47218,8 +47267,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TriggerRowSchema`
           - `TriggersPayloadSchema`
       - Cross-plugin:
-        - Imported by: 56 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
-          - `conversations` ×15
+        - Imported by: 58 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
+          - `conversations` ×17
           - `tasks` ×14
           - `apps` ×12
           - `infra` ×5
@@ -49113,9 +49162,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 124 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+        - Imported by: 125 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
           - `apps` ×39
-          - `conversations` ×20
+          - `conversations` ×21
           - `infra` ×17
           - `debug` ×14
           - `tasks` ×13

@@ -43,6 +43,11 @@ export const LAUNCH_PHASES = [
     by: "Claude Code answered its initialize (`ready`).",
   },
   {
+    id: "prompt-typed",
+    label: "Launch prompt typed",
+    by: "The spawn job typed the launch's prompt (the oldest held turn) into the agent, once the workspace's prepare returned. Absent for a launch with nothing to type: its first token answers a message typed later.",
+  },
+  {
     id: "first-token",
     label: "First streamed token",
     by: "The first streamed frame of the model's first reply.",
@@ -143,6 +148,12 @@ export const LAUNCH_SEGMENTS: readonly LaunchSegment[] = [
     to: "first-token",
   },
   {
+    id: "model",
+    label: "Prompt typed → first token",
+    from: "prompt-typed",
+    to: "first-token",
+  },
+  {
     id: "first-message",
     label: "First token → first message",
     from: "first-token",
@@ -153,6 +164,13 @@ export const LAUNCH_SEGMENTS: readonly LaunchSegment[] = [
     label: "Request → agent started",
     from: "requested",
     to: "agent-started",
+    total: true,
+  },
+  {
+    id: "to-prompt",
+    label: "Request → prompt typed",
+    from: "requested",
+    to: "prompt-typed",
     total: true,
   },
   {
@@ -170,3 +188,11 @@ export const LAUNCH_SEGMENTS: readonly LaunchSegment[] = [
     total: true,
   },
 ];
+
+/**
+ * The judgements of a launch (`judgeLaunch`): request → first token, and
+ * request → the whole setup done. Each is filed at most once per launch
+ * (`judgedChecks` on the record).
+ */
+export const LAUNCH_CHECK_IDS = ["first-token", "setup"] as const;
+export type LaunchCheck = (typeof LAUNCH_CHECK_IDS)[number];

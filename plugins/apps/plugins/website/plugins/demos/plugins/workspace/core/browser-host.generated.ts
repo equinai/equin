@@ -1101,6 +1101,7 @@ export const browserHost = {
     "conversations.conversation-view.jsonl-viewer.tool-call.task-triage",
     "conversations.conversation-view.jsonl-viewer.tool-call.timeline",
     "conversations.conversation-view.push-and-exit",
+    "conversations.launch-timeline.slow-launch",
     "primitives.dom.static-render",
     "review.plugin-changes",
     "review.plugin-changes.api-changes",

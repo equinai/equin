@@ -1,4 +1,4 @@
-// @hash f5a1f0388050
+// @hash e22f38258e96
 {
   "manifests": [
     {
@@ -242,6 +242,7 @@
         "tasks.outcome-report.capability",
         "apps.file-explorer.**",
         "!conversations.workspace.worktree.**",
+        "!conversations.launch-timeline.slow-launch.**",
         "!conversations.conversation-view.jsonl-viewer.tool-call.timeline.**",
         "apps.home.**",
         "!apps.home.tour.**",

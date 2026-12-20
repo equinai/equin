@@ -17,6 +17,7 @@ import {
 } from "@plugins/tasks/plugins/tasks-core/server";
 import {
   abandonLaunch,
+  markLaunchPromptTyped,
   openLaunch,
 } from "@plugins/conversations/plugins/launch-timeline/server";
 import { stampOfWallInstant } from "@plugins/infra/plugins/host/plugins/machine-sleep/server";
@@ -198,7 +199,12 @@ export const spawnConversationJob = defineJob({
       // prompt (kind `launch`), else one the user sent while this was
       // starting — goes to the agent now (path A of held-turn delivery,
       // turns.ts). The rest wait for the flush the status flip triggers.
-      await typeLaunchTurn(conversationId, runtime);
+      const promptTyped = await typeLaunchTurn(conversationId, runtime);
+      // Only a launch that typed a prompt has its first token judged
+      // (launch-timeline): with nothing typed, the first token answers
+      // whatever a person types later.
+      if (promptTyped !== undefined)
+        await markLaunchPromptTyped(conversationId, promptTyped);
       // Done with the row: the reconciler takes it out of `starting` now,
       // rather than once the queue completes this run.
       handOverStarting(conversationId);

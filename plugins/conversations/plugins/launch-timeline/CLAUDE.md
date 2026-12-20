@@ -59,7 +59,8 @@ like the marks.
 | `prepare-ended` | same | `setupWorktree` returned |
 | `agent-started` | runtime-sdk's consumer, `markAgentLaunchPhase` | the agent's `started` line — since fix 6, as soon as the checkout's files exist, so usually BEFORE `prepare-ended` (the install and index refresh overlap the agent's start; since 2026-12-20 the launch prompt is typed once the files are written and the install gated, so `first-token` usually precedes `prepare-ended` too) |
 | `cli-ready` | same | its `ready` line (Claude Code's initialize) |
-| `first-token` | same | its `first_token` line: the first streamed content frame (not `message_start`), once per process |
+| `prompt-typed` | the spawn job, `markLaunchPromptTyped` | it typed the launch's prompt (the oldest held turn) into the agent, once the workspace's `prepare` returned; absent when there was nothing to type (since 2026-12-20) |
+| `first-token` | runtime-sdk's consumer, `markAgentLaunchPhase` | its `first_token` line: the first streamed content frame (not `message_start`), once per process |
 | `first-message` | same | its `first_message` line: the first complete top-level assistant message (not a failed request's), once per process |
 
 - **First-wins.** Every write is `new || marks` (jsonb: the right side wins),
@@ -82,6 +83,22 @@ like the marks.
   a fork, a rewind, a hibernation wake (`inline-launch.ts`). A scratch
   workspace's launch has no checkout phases; it counts only in the stretches
   it has.
+
+## Judging it: a slow launch files a report
+
+`conversations.launchMarked` `{ conversationId, instant }` is emitted in the
+backend once a mark landed: the agent's phases by `markAgentLaunchPhase` when
+its write lands (first-wins: a replayed events file emits nothing), the
+prompt by `markLaunchPromptTyped`, the checkout's end by the prepare job's
+`onEnded` (`announceCheckoutEnded`) once the child's run ended well (a replay
+may announce it again: the judge's claim, `judgedChecks` via
+`claimLaunchCheck`, files each check once). **Never from the checkout child**: an event is
+delivered through the emitting process's job registry, the child boots only
+its own closure, and delivery removes a binding whose job it does not know as
+stale — the child's emit deleted the judge's trigger (2026-12-20).
+`judgeLaunch` (core, pure) judges one stretch of a record on awake time and
+splits it; the `slow-launch` sub-plugin subscribes and files through the
+slow-op funnel. See [`plugins/slow-launch/CLAUDE.md`](plugins/slow-launch/CLAUDE.md).
 
 ## Reading it
 
@@ -120,7 +137,7 @@ like the marks.
 
 ## Plugin reference
 
-- Description: Agent launches in Debug → Profiling: per-stretch p50 / p90 of the newest launch records (request → spawn → checkout child start, boot, checkout → agent started → CLI ready → first token → first message, and the totals), split by spare / fresh checkout, and each checkout step's. One record per agent launch (conversations_ext_launch): from the request to the first streamed token and the first complete message — the spawn job opens it (openLaunch), the worktree.prepare child marks its start, boot, every checkout step and its end (markCheckoutBooted / markCheckoutEnded), and the sdk runtime marks what the agent's events report (markAgentLaunchPhase: started, CLI ready, first token, first message). First-wins marks; served as the conversations.launches window.
+- Description: Agent launches in Debug → Profiling: per-stretch p50 / p90 of the newest launch records (request → spawn → checkout child start, boot, checkout → agent started → CLI ready → first token → first message, and the totals), split by spare / fresh checkout, and each checkout step's. One record per agent launch (conversations_ext_launch): from the request to the first streamed token and the first complete message — the spawn job opens it (openLaunch), the worktree.prepare child marks its start, boot, every checkout step and its end (markCheckoutBooted / markCheckoutEnded), the sdk runtime marks what the agent's events report (markAgentLaunchPhase: started, CLI ready, first token, first message), and the spawn job marks the launch prompt typed (markLaunchPromptTyped). First-wins marks; served as the conversations.launches window. Announces, from the backend only, each mark that can complete a judgement (conversations.launchMarked: prompt typed, first token, checkout ended) and holds each judgement's first-wins claim (claimLaunchCheck) for slow-launch.
 - Web:
   - Contributes: `Profiling.Section` → `LaunchesSection`
   - Uses:
@@ -142,16 +159,26 @@ like the marks.
   - Uses:
     - `database.db`
     - `infra/entity-extensions.defineExtension`
+    - `infra/events.defineTriggerEvent`
     - `network/live.serveCollection`
     - `tasks/tasks-core._conversations`
-  - DB schema: `plugins/conversations/plugins/launch-timeline/server/internal/tables.ts`
+  - DB schema:
+    - `plugins/conversations/plugins/launch-timeline/server/internal/tables-launch-marked.ts`
+    - `plugins/conversations/plugins/launch-timeline/server/internal/tables.ts`
   - Entity extension of: `tasks/tasks-core` (table `conversations_ext_launch`)
+  - Exports (types): `LaunchMarkedPayload`
   - Exports (values):
     - `abandonLaunch`
+    - `announceCheckoutEnded`
+    - `claimLaunchCheck`
+    - `launchMarked`
     - `markAgentLaunchPhase`
     - `markCheckoutBooted`
     - `markCheckoutEnded`
+    - `markLaunchPromptTyped`
     - `openLaunch`
+    - `readLaunch`
+  - Register: `defineTriggerEvent('conversations.launchMarked')`
   - Resources:
     - `conversations.launches` (keyed, window)
     - `conversations.launches:groups` (push)
@@ -168,6 +195,7 @@ like the marks.
     - `network/live.liveCollection`
     - `packages/list-bound.cappedList`
     - `packages/sleep-clock/stamp.awakeBetween`
+    - `packages/sleep-clock/stamp.AwakeSpan`
     - `packages/sleep-clock/stamp.ClockStamp`
     - `packages/sleep-clock/stamp.unstampedInstant`
     - `packages/sleep-clock/stamp/schema.ClockStampSchema`
@@ -175,12 +203,16 @@ like the marks.
     - `AgentLaunchPhase`
     - `CheckoutSourceKind`
     - `CheckoutStep`
+    - `JudgedLaunch`
+    - `LaunchCheck`
     - `LaunchInstant`
     - `LaunchMarks`
     - `LaunchPhase`
     - `LaunchRecord`
     - `LaunchSample`
     - `LaunchSegment`
+    - `LaunchSkip`
+    - `LaunchVerdict`
     - `Percentiles`
     - `SegmentStats`
   - Exports (values):
@@ -190,6 +222,10 @@ like the marks.
     - `checkoutStepStats`
     - `conversationLaunches`
     - `instantOf`
+    - `JUDGED_INSTANTS`
+    - `judgeLaunch`
+    - `LAUNCH_CHECK_IDS`
+    - `LAUNCH_CHECKS`
     - `LAUNCH_INSTANT_IDS`
     - `LAUNCH_PHASE_IDS`
     - `LAUNCH_PHASES`
@@ -198,11 +234,17 @@ like the marks.
     - `launchShape`
     - `MAX_CHECKOUT_STEPS`
     - `percentiles`
+    - `readyChecks`
     - `segmentStats`
 - Cross-plugin:
   - Imported by:
     - `conversations`
+    - `conversations/launch-timeline/slow-launch`
     - `conversations/runtime-sdk`
     - `conversations/workspace/worktree`
+- Exemptions:
+  - Exempts itself from: `ids:pk-declared` — `server/internal/tables-launch-marked.ts` (debt)
+- Sub-plugins:
+  - **`slow-launch`** — Slow-launch web presence: registers the launch budgets (request → first token, request → setup done) for Settings → Config. The reports are slow-op reports (operation kind `launch`) — no renderer of…
 
 <!-- AUTOGENERATED:END -->

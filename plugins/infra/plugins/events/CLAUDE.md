@@ -244,8 +244,8 @@ insert and the ring's inline prune reach it through the change feed. The
     - `TriggerRowSchema`
     - `TriggersPayloadSchema`
 - Cross-plugin:
-  - Imported by: 56 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×15
+  - Imported by: 58 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×17
     - `tasks` ×14
     - `apps` ×12
     - `infra` ×5

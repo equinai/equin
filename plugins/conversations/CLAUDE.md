@@ -115,16 +115,16 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `report-kind` "conversation-stuck-turn"
     - `report-kind` "held-turn-undelivered"
     - `resource.declare` "conversations.partial-message"
-  - Uses: 97 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 98 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/tasks-core` ×30
     - `conversations/turn-ledger` ×17
     - `conversations/transcript-watcher` ×7
     - `conversations/conversation-preprompt` ×3
+    - `conversations/launch-timeline` ×3
     - `conversations/spawn-failure` ×3
     - `conversations/workspace` ×3
     - `infra/claude-cli/availability` ×3
     - `tasks/auto-start` ×3
-    - `conversations/launch-timeline` ×2
     - `database` ×2
     - `infra/endpoints` ×2
     - `infra/events` ×2
@@ -367,7 +367,7 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
   - **`effort-provider`** — Registry mapping thinking-mode (effort) levels to Claude CLI delivery (--effort flag / --settings ultracode) and display metadata. Reusable EffortSelect picker.
   - **`hibernation`** — Records conversation selection so idle hibernation can reset the idle timer and transparently resume. Idle-conversation hibernation, portable half: the global hibernation config, and the viewed…
   - **`idle-blocker`** — Idle blocker `agents`: any conversation starting or working (isAgentBusy) keeps the host busy; every conversation.statusChanged that crosses that line asks the idle signal to re-evaluate.
-  - **`launch-timeline`** — Agent launches in Debug → Profiling: per-stretch p50 / p90 of the newest launch records (request → spawn → checkout child start, boot, checkout → agent started → CLI ready → first token → first…
+  - **`launch-timeline`** [exempt] [1 sub-plugin] — Agent launches in Debug → Profiling: per-stretch p50 / p90 of the newest launch records (request → spawn → checkout child start, boot, checkout → agent started → CLI ready → first token → first…
   - **`model-provider`** [exempt] [2 sub-plugins] — Model pickers and labels over the live model catalog: useModelCatalog (the pushed, preloaded catalog), useVisibleModels / useModelItems / ModelSelect / ModelChoiceLabel (families with today's…
   - **`pane-restore`** — Saves and restores the pane route per conversation in the budgeted web storage.
   - **`preprompts`** — Settings library of system-prompt snippets and a reusable picker for selecting a task's preprompt. Library of named instruction snippets added to a task's agent system prompt, after Claude Code's…
