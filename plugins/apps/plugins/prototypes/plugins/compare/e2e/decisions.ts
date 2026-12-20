@@ -427,6 +427,10 @@ export interface Sighting {
   rows: { state: string; row: MetricRow }[];
   /** mock / app: visible elements its selector matched, summed. */
   matched: number;
+  /** mock / app: its own elements the matcher paired by a pin, words or name — the other side draws them. */
+  paired: { state: string; how: string; other: string }[];
+  /** mock / app: its own elements the matcher left unpaired (or paired by position only). */
+  unpaired: number;
   /** token-group: states where the group read at its defaults. */
   atDefaults: string[];
 }
@@ -435,6 +439,8 @@ export const emptySighting = (): Sighting => ({
   states: [],
   rows: [],
   matched: 0,
+  paired: [],
+  unpaired: 0,
   atDefaults: [],
 });
 
@@ -481,12 +487,20 @@ function staleWhy(d: Decision, seen: Sighting): { why: string } | null {
     case "view":
       return null;
     case "mock":
-    case "app":
-      return seen.matched === 0
-        ? {
-            why: `orphaned: ${t.selector} matches nothing on screen in the ${t.on} (${seen.states.join(", ")}) — remove it, or point it at what it meant`,
-          }
-        : null;
+    case "app": {
+      if (seen.matched === 0)
+        return {
+          why: `orphaned: ${t.selector} matches nothing on screen in the ${t.on} (${seen.states.join(", ")}) — remove it, or point it at what it meant`,
+        };
+      // Every element it decides is paired by a pin, its words or its name:
+      // the other side draws it now.
+      const p = seen.paired[0];
+      if (p !== undefined && seen.unpaired === 0)
+        return {
+          why: `resolved: the ${t.on === "mock" ? "app" : "mock"} draws it now — paired by ${p.how} with ${p.other} [${p.state}]${seen.paired.length > 1 ? ` (+${seen.paired.length - 1} more)` : ""}; remove it, or split the pair (the mapping's "match") if the pairing is wrong`,
+        };
+      return null;
+    }
     case "token-group":
       return seen.atDefaults.length === 0
         ? {
@@ -588,6 +602,8 @@ export interface Undecided {
   mockParts: number;
   appParts: number;
   tokenGroups: number;
+  /** Areas the matcher left missing or extra that no decision covers. */
+  unpaired: number;
   views: string[];
 }
 
@@ -610,6 +626,8 @@ export function gateVerdict(
     left.appParts > 0 &&
       `${left.appParts} app element kind(s) read by no entry`,
     left.tokenGroups > 0 && `${left.tokenGroups} token group(s) at defaults`,
+    left.unpaired > 0 &&
+      `${left.unpaired} area(s) missing or extra (the matcher's leftovers)`,
     left.views.length > 0 &&
       `${left.views.length} view(s) neither measured nor decided (${list(left.views)})`,
   ].filter((x): x is string => typeof x === "string");

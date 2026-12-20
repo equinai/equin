@@ -184,6 +184,14 @@ import {
   type Undecided,
 } from "./decisions";
 import { readRefFacts } from "./decision-refs";
+import { readTree, type PinSelector } from "./tree";
+import {
+  matchText,
+  matchTrees,
+  nodeText,
+  type Correction,
+  type How,
+} from "./matcher";
 import { MappingSchema } from "./part-metrics";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
@@ -447,6 +455,7 @@ const undecided: Undecided = {
   mockParts: 0,
   appParts: 0,
   tokenGroups: 0,
+  unpaired: 0,
   views: [],
 };
 
@@ -760,6 +769,8 @@ const accountFor: {
   open: { selector: string; at: string; reason: string; count: number }[];
   /** Token groups the view reads that the app's theme sets nothing of. */
   atDefaults: GroupReading[];
+  /** The matcher's leftovers no decision covers: what the mock draws and the app not, and the reverse. */
+  unpaired?: { missing: string[]; extra: string[] };
 }[] = [];
 
 /**
@@ -773,7 +784,8 @@ function accountForText(): string | null {
     (a) =>
       a.parts.length > 0 ||
       a.atDefaults.length > 0 ||
-      a.open.some((l) => l.count > 0),
+      a.open.some((l) => l.count > 0) ||
+      (a.unpaired?.missing.length ?? 0) + (a.unpaired?.extra.length ?? 0) > 0,
   );
   if (open.length === 0) return null;
   const out = [
@@ -790,6 +802,10 @@ function accountForText(): string | null {
       if (l.count === 0) continue;
       out.push(`    OPEN ${l.selector} ×${l.count} — ${l.at}: ${l.reason}`);
     }
+    for (const m of a.unpaired?.missing ?? [])
+      out.push(`    MISSING in the app: ${m}`);
+    for (const x of a.unpaired?.extra ?? [])
+      out.push(`    EXTRA in the app: ${x}`);
     for (const g of a.atDefaults) {
       out.push(
         `    THEME AT DEFAULTS: token group ${g.group}, read by ${g.readBy} element(s) here — set it from the mock (${g.file}), or decide it (on: token-group)`,
@@ -1135,6 +1151,215 @@ async function runCoverage(
   }
 }
 
+/** Pairs a decision's own element may have: by these, the other side draws it (a pin, its words, its name). */
+const STRONG: ReadonlySet<How> = new Set<How>(["pin", "text", "name"]);
+
+/**
+ * The matcher (./matcher.ts): both sides' element trees read, paired —
+ * mapping entries and `match` corrections as pins, then regions, words and
+ * names, repeated groups, order inside a pair, containers by their contents —
+ * and every area left printed as missing (the mock draws it, the app not) or
+ * extra, per layout area. Under --fail-on-metrics a leftover no decision
+ * covers fails the run. Writes `<out>-match.json` (both trees and every pair)
+ * and `<out>-match.txt` (every pair, by area).
+ */
+async function runMatch(
+  page: Page,
+  r: ReturnType<typeof report>,
+  st: RunState,
+): Promise<void> {
+  const mapping = st.mapping;
+  const mockFrame = await iframeIn(screen(page, "A"));
+  if (!mockFrame) throw new Error("frame A (the mock) has no live iframe");
+  const pinsM: PinSelector[] = [];
+  const pinsA: PinSelector[] = [];
+  /** Each correction by pin index on each side (a split's app side may be absent). */
+  const wanted: {
+    m: number;
+    a: number | null;
+    split: boolean;
+    what: string;
+    /** A `match` correction: nothing else checks that its selectors find an element drawn here. */
+    correction: boolean;
+  }[] = [];
+  for (const t of mapping?.targets ?? []) {
+    if (t.hover) continue;
+    wanted.push({
+      m: pinsM.length,
+      a: pinsA.length,
+      split: false,
+      what: `entry ${t.key}`,
+      correction: false,
+    });
+    pinsM.push({ selector: t.mock.selector, nth: t.mock.nth });
+    pinsA.push({ selector: t.app.selector, nth: t.app.nth });
+  }
+  for (const c of mapping?.match ?? []) {
+    const a = c.app === null ? null : pinsA.length;
+    wanted.push({
+      m: pinsM.length,
+      a,
+      split: c.split,
+      what: `match ${c.mock.selector}${c.app ? ` ↔ ${c.app.selector}` : ""}`,
+      correction: true,
+    });
+    pinsM.push(c.mock);
+    if (c.app !== null) pinsA.push(c.app);
+  }
+  const sideDecisions = (side: "mock" | "app"): Decision[] =>
+    (mapping?.decisions ?? []).filter((d) => d.target.on === side && covers(d));
+  const selectorOf = (d: Decision): string =>
+    d.target.on === "mock" || d.target.on === "app" ? d.target.selector : "";
+  const sample = mapping?.sampleContent ?? [];
+  const mock = await readTree(
+    { frame: mockFrame, root: null },
+    {
+      pins: pinsM,
+      sampleContent: sample.map((c) => c.mock),
+      decided: sideDecisions("mock").map(selectorOf),
+    },
+  );
+  const app = await readTree(await appMetricsScope(page), {
+    pins: pinsA,
+    sampleContent: sample.flatMap((c) => (c.app === undefined ? [] : [c.app])),
+    decided: sideDecisions("app").map(selectorOf),
+  });
+  const nodeOfPin = (nodes: typeof mock.tree.nodes): Map<number, number> => {
+    const out = new Map<number, number>();
+    for (const n of nodes) for (const p of n.pins ?? []) out.set(p, n.id);
+    return out;
+  };
+  const pm = nodeOfPin(mock.tree.nodes);
+  const pa = nodeOfPin(app.tree.nodes);
+  const corrections: Correction[] = [];
+  const unresolved: string[] = [];
+  for (const w of wanted) {
+    const m = pm.get(w.m);
+    const a = w.a === null ? null : pa.get(w.a);
+    if (m === undefined || a === undefined) {
+      // A mapping entry matching nothing fails the metrics pass by its
+      // selector; a `match` correction is checked nowhere else.
+      if (w.correction)
+        unresolved.push(
+          `${w.what}: ${m === undefined ? "the mock side" : "the app side"} finds no visible element in this state`,
+        );
+      continue;
+    }
+    corrections.push({ mock: m, app: a, split: w.split });
+  }
+  const result = matchTrees({
+    mock: mock.tree,
+    app: app.tree,
+    corrections,
+  });
+  if (wanted.some((w) => w.correction) || result.conflicts.length > 0)
+    r.ok(
+      tag(st, "every match correction finds its elements and holds"),
+      unresolved.length === 0 && result.conflicts.length === 0,
+      [...unresolved, ...result.conflicts].join("; "),
+    );
+  const jsonPath = `${st.out}-match.json`;
+  const txtPath = `${st.out}-match.txt`;
+  writeFileSync(
+    jsonPath,
+    JSON.stringify(
+      {
+        proto: name,
+        picks,
+        scene: st.scene?.name ?? null,
+        mock: mock.tree,
+        app: app.tree,
+        result,
+      },
+      null,
+      1,
+    ) + "\n",
+  );
+  writeFileSync(
+    txtPath,
+    matchText({ result, mock: mock.tree, app: app.tree, full: true }) + "\n",
+  );
+  console.log(
+    matchText({
+      result,
+      mock: mock.tree,
+      app: app.tree,
+      shown: 8,
+      files: `every pair in ${txtPath}, both trees in ${jsonPath}`,
+    }),
+  );
+  // What each decision on one side met: its own elements, paired or not.
+  for (const [side, tree, partnerOf] of [
+    ["mock", mock.tree, new Map(result.pairs.map((p) => [p.mock, p]))],
+    ["app", app.tree, new Map(result.pairs.map((p) => [p.app, p]))],
+  ] as const) {
+    for (const d of sideDecisions(side)) {
+      const roots = tree.nodes.filter(
+        (n) => n.decided?.root === true && n.decided.selector === selectorOf(d),
+      );
+      for (const n of roots) {
+        const p = partnerOf.get(n.id);
+        const other =
+          p === undefined
+            ? undefined
+            : side === "mock"
+              ? app.tree.nodes[p.app]!
+              : mock.tree.nodes[p.mock]!;
+        // The other side draws it: a pin, or the same words or name on an
+        // element of the same role (a decided button "Lyrics" is not drawn
+        // by an app heading "Lyrics").
+        if (
+          p !== undefined &&
+          other !== undefined &&
+          (p.how === "pin" || (STRONG.has(p.how) && other.role === n.role))
+        )
+          sighting(d).paired.push({
+            state: st.name,
+            how: p.how,
+            other: nodeText(other),
+          });
+        else sighting(d).unpaired++;
+      }
+    }
+  }
+  const open = [...result.missing, ...result.extra].filter(
+    (l) => l.decided === undefined,
+  );
+  if (!mapping) return;
+  undecided.unpaired += open.length;
+  const say = (l: (typeof open)[number], tree: typeof mock.tree): string =>
+    `${l.area}: ${nodeText(tree.nodes[l.id]!)}${l.ids.length > 1 ? ` ×${l.ids.length}` : ""}`;
+  const unpaired = {
+    missing: result.missing
+      .filter((l) => l.decided === undefined)
+      .map((l) => say(l, mock.tree)),
+    extra: result.extra
+      .filter((l) => l.decided === undefined)
+      .map((l) => say(l, app.tree)),
+  };
+  const entry = accountFor.find((a) => a.state === st.name);
+  if (entry) entry.unpaired = unpaired;
+  else
+    accountFor.push({
+      state: st.name,
+      parts: [],
+      open: [],
+      atDefaults: [],
+      unpaired,
+    });
+  if (failOnMetrics) {
+    r.ok(
+      tag(st, "every visible area is paired, or decided"),
+      open.length === 0,
+      `${result.missing.filter((l) => l.decided === undefined).length} missing and ${result.extra.filter((l) => l.decided === undefined).length} extra area(s), not decided — listed under "matched areas" above: make the app draw it (or stop drawing it), correct a wrong pair (the mapping's "match"), or decide it (a decision on: mock / app)`,
+    );
+  } else if (open.length > 0) {
+    r.note(
+      `${tag(st, "")}${open.length} area(s) missing or extra, not decided — pass --fail-on-metrics to make it a verdict`,
+    );
+  }
+}
+
 /**
  * The token groups this view reads in the app and whether its theme sets
  * them (./theme-groups.ts): a group read here and set by nothing paints its
@@ -1415,6 +1640,7 @@ async function runState(
   }
   const covered = await runMetrics(page, r, size, st);
   await runCoverage(page, r, st, covered);
+  await runMatch(page, r, st);
   await runThemeGroups(page, r, st);
   if (metricsOnly) {
     for (const err of captured.pageErrors)

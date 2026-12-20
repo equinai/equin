@@ -348,6 +348,30 @@ const SampleContentSchema = z
   })
   .strict();
 
+/**
+ * A correction to the automatic pairing (./matcher.ts): pin a mock element to
+ * an app element (the matcher pairs them before any rule), or split them
+ * (`split: true` — never paired together; without `app`, the mock element
+ * pairs with nothing and is reported missing). Mapping entries are pins
+ * already; this is for a pair no entry measures.
+ */
+const MatchCorrectionSchema = z
+  .object({
+    mock: z.string().min(1),
+    nth: z.number().int().min(0).optional(),
+    app: z.string().min(1).optional(),
+    appNth: z.number().int().min(0).optional(),
+    split: z.literal(true).optional(),
+    when: SetupWhen,
+    scene: z.string().min(1).optional(),
+    /** Why the matcher's own pairing is wrong here: printed with the pair. */
+    note: z.string().min(1),
+  })
+  .strict()
+  .refine((c) => c.split === true || c.app !== undefined, {
+    message: "a pin names its app element (app), or the entry is a split",
+  });
+
 export const MappingSchema = z
   .object({
     proto: z.string(),
@@ -383,9 +407,19 @@ export const MappingSchema = z
           .strict(),
       )
       .optional(),
+    /** Corrections to the automatic pairing: pins and splits. */
+    match: z.array(MatchCorrectionSchema).optional(),
     parts: z.array(EntrySchema).min(1),
   })
   .strict();
+
+/** A correction, resolved for this run: each side's element by selector and match index. */
+export interface MatchCorrection {
+  mock: { selector: string; nth: number };
+  app: { selector: string; nth: number } | null;
+  split: boolean;
+  note: string;
+}
 
 /** One app-side setup step that applies to this run's picks. */
 export type AppSetupStep =
@@ -405,6 +439,8 @@ export interface LoadedMapping {
   decisions: Decision[];
   /** Declared states another mapping measures, with that mapping. */
   measuredElsewhere: { scene: string; mapping: string }[];
+  /** Corrections to the automatic pairing that apply here. */
+  match: MatchCorrection[];
 }
 
 /** Every `when` name / value must be a declared option (and value). */
@@ -597,6 +633,21 @@ export function loadMapping(
       sampleContent.push({ mock: c.mock, app: c.app, note: c.note });
     }
   });
+  const match: MatchCorrection[] = [];
+  (mapping.match ?? []).forEach((c, i) => {
+    problems.push(...whenProblems(`match.${i}`, c.when, options));
+    problems.push(...sceneProblems(`match.${i}`, c.scene));
+    if (!matches(c.when, c.scene)) return;
+    match.push({
+      mock: { selector: c.mock, nth: c.nth ?? 0 },
+      app:
+        c.app === undefined
+          ? null
+          : { selector: c.app, nth: c.appNth ?? c.nth ?? 0 },
+      split: c.split === true,
+      note: c.note,
+    });
+  });
   const parsedDecisions = parseDecisions(mapping.decisions ?? [], states);
   problems.push(...parsedDecisions.problems);
   for (const d of parsedDecisions.decisions) {
@@ -630,6 +681,7 @@ export function loadMapping(
       appliesTo(d, effective, d.target.on === "view" ? null : state),
     ),
     measuredElsewhere,
+    match,
   };
 }
 

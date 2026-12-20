@@ -295,6 +295,7 @@ describe("the gate", () => {
     mockParts: 0,
     appParts: 0,
     tokenGroups: 0,
+    unpaired: 0,
     views: [],
   };
   test("clean, with decided differences, or not a pass", () => {

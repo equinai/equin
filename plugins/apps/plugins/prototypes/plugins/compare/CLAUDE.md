@@ -451,6 +451,72 @@ differences (most repeated first in each area):
   (`values off (raw): 704 of 2033 — start 175 of 630, …`, also a verdict
   note). The `--fail-on-metrics` FAIL line names the top causes.
 
+#### Matched areas: every element paired, missing or extra (`e2e/matcher.ts`)
+
+Mapping entries name the parts someone thought of; a mock's round Play disc
+inside a mapped player bar and the app's bare ▶ icon button were never
+paired, so their difference was never read. So every run (with or without
+`--metrics`) also reads **each side's element tree** (`e2e/tree.ts`, in the
+page: every visible element that draws something by itself — the coverage
+pass's rule —, every element with a role a person acts on or reads by — a
+button, a link, a heading, a field —, and every element holding two or more
+of those; a wrapper holding one is passed through) and **pairs the two
+trees** with a pure function, most reliable rule first. Each pair records
+which rule made it:
+
+| `how` | Pairs |
+| --- | --- |
+| `pin` | a mapping entry's two elements (hover entries aside), or a `match` correction |
+| `region` | each of the mock's layout areas (`e2e/areas.ts`) with the app element on the same box (overlap ≥ 0.6): the app's layout need not tile for its sidebar to be found |
+| `text` | the same words on both sides (case, accents and symbols folded: `≡ Queue` = `Queue`) |
+| `name` | the same name where a side names it by `aria-label`, `title` or `alt` — the mock's `≡ Queue` pill and the app's icon button labelled Queue |
+| `group` | repeated siblings (3 or more, one tag, class and hook): the groups pair (rows ×40 ↔ rows ×20; two unlike roles — a chip and an image — only when they hold a role in common, a plain box against any role) and their first instances are compared, the rest are the same part with other content and are neither missing nor extra. A group split over several containers (a heat map's cells drawn row by row) joins the paired group of its signature under the same paired ancestor — the closest in size when several are |
+| `order` | inside a paired container, between elements already paired, the ones left pair in order — same role only, at about the same place in their containers (within 15% across, 50% down): the Play disc between Previous and Next pairs with the app's Play button between its own |
+| `contents` | a container whose paired elements all sit in one container on the other side (the closest in size among those holding nothing else paired) |
+
+Each rule but `pin` pairs only inside a pair already made (a node with a node under its
+nearest paired ancestor's counterpart); `text`, `name`, `group` and `order` also only in the same region. Words
+repeated in a scope (a tag name on every row) pair only when both sides
+repeat them equally; words a button and its label both carry are the
+button's. **What is left is reported, never guessed**: `missing` (the mock
+draws it, the app not) or `extra`, the topmost element of each unpaired
+subtree (its unpaired insides folded in, `(+N inside)`), unpaired repeated
+siblings counted together (`×15`). Not reported: a glyph or words inside a
+pair whose other side draws them itself — a glyph where it draws an icon, words
+where it says the same words, and nothing unpaired inside (the mock's own `▶` in its button,
+the app's svg inside its labelled one), a wrapper on its paired ancestor's
+own box, sample content (`sampleContent`). A leftover a `mock` / `app`
+decision covers prints `[decided: <selector>]`.
+
+The block, per state, per area:
+
+```
+matched areas (mock ↔ app; every pair in <out>-match.txt, both trees in <out>-match.json):
+  517 mock and 642 app elements: 145 paired (pin 4, region 3, text 75, name 5, group 20, order 31, contents 7), 21 repeated group(s) …, 4 missing (4 not decided), 17 extra (17 not decided)
+  bottom bar: 13 paired (region 1, name 5, order 6, contents 1) · 0 missing · 2 extra
+    extra    span.text-caption "∞ YouTube autoplay · after …"
+```
+
+`<out>-match.txt` lists every pair by area with its `how` — read it when a
+difference looks wrong: a wrong pair produces believable differences, and a
+pair by `order` alone is the least sure. **Correct it in the mapping**, never
+by hand-mapping around it — `match` (top level): `{ "mock": "<selector>",
+"app": "<selector>", "note": "…" }` pins two elements (`nth` / `appNth`, which defaults to `nth`,
+pick among matches), `{ "mock": "…", "app": "…", "split": true, "note": "…" }`
+keeps them apart, `{ "mock": "…", "split": true, "note": "…" }` keeps the
+mock element unpaired; `when` / `scene` as elsewhere. A correction whose selector finds no visible element in a state it applies to, or that contradicts another (two pins on one element, a pin a split forbids), fails the run (`every match correction finds its elements and holds`).
+
+Under `--fail-on-metrics` a missing or extra area no decision covers is a
+FAIL (`every visible area is paired, or decided`), counted in the gate.
+Pairing does not yet compare a pair's looks (shape, icon, label, colour,
+spacing per pair): the metrics still read only mapped entries.
+
+What it cannot pair: the insides of an image, canvas or chart path,
+pseudo-elements, and two elements nothing ties together — no shared words or
+name, no paired neighbours to order them by (each is reported, one missing and
+one extra). Tested on element trees dumped from saved Jukebox builds
+(`e2e/fixtures/`, `e2e/matcher-fixtures.test.ts`).
+
 #### What the run did not measure: coverage
 
 A table of matching values says nothing about the parts nobody mapped — a
@@ -586,9 +652,10 @@ group now — remove it); the mock's value changed (void, every kind); the
 app's value changed under a user's kind (void; a task's kind stays, with a
 note to update `appValue`); its target matches nothing in any state it
 applies to (`orphaned`) — nothing of it on screen, by the coverage rule above:
-a target clipped away or covered whole matches nothing. A `mock` / `app` decision cannot tell that the
-other side now draws its part (no pairing reads it yet): it goes stale only
-once its selector matches nothing. A decision applying to no measured state (a
+a target clipped away or covered whole matches nothing; a `mock` / `app` decision whose every element the
+matcher (below) now pairs by a pin, or by its words or name with an element of the same role (`resolved`: the
+other side draws it — remove it, or split the pair if the pairing is wrong;
+a pair by position alone does not count). A decision applying to no measured state (a
 `--scene` run elsewhere) is listed `not checked`. A decision whose backing
 fails covers nothing, so its difference also fails where it is measured.
 

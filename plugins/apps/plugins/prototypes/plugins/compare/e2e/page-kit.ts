@@ -60,6 +60,17 @@ export interface PageKit {
    * pointer would reach.
    */
   pointOf(el: Element): { x: number; y: number } | { blocked: string };
+  /**
+   * The text runs an element draws itself (its own visible, inked text
+   * nodes), each read as words or as one glyph: an icon font's ligature
+   * (`icon` set), or a run of symbols with no letter or digit (`⌂`, `▶`,
+   * `≡` — a mock's stand-in glyph; `icon` null, `symbol` true).
+   */
+  ownRuns(
+    el: Element,
+  ): { text: string; icon: IconReading | null; symbol: boolean }[];
+  /** An svg icon as the app's `<Icon>` draws it (glyph, style, fill, weight, size). */
+  svgIcon(svg: Element): IconReading;
 }
 
 export const MAX_CHILDREN_IN_PAGE = 24;
@@ -924,7 +935,38 @@ export function installPageKit(maxChildren: number): void {
     return { x, y };
   };
 
+  const ownRuns = (
+    el: Element,
+  ): { text: string; icon: IconReading | null; symbol: boolean }[] => {
+    const out: { text: string; icon: IconReading | null; symbol: boolean }[] =
+      [];
+    if (clear(getComputedStyle(el).color)) return out;
+    for (const n of el.childNodes) {
+      if (n.nodeType !== Node.TEXT_NODE) continue;
+      const text = (n.textContent ?? "").trim().replace(/\s+/g, " ");
+      if (text === "") continue;
+      const box = textBox(n as Text);
+      if (box.width === 0 || box.height === 0) continue;
+      if (isGlyph(text, el, box)) {
+        out.push({ text, icon: glyphIcon(text, el), symbol: false });
+        continue;
+      }
+      // A leading symbol before the words ("⤨ Shuffle", "≡ Queue") is a
+      // glyph drawn in the words' place: read apart, as the icon it stands for.
+      const lead = /^([^\p{L}\p{N}\s]+)\s+(.*[\p{L}\p{N}].*)$/u.exec(text);
+      if (lead) {
+        out.push({ text: lead[1]!, icon: null, symbol: true });
+        out.push({ text: lead[2]!, icon: null, symbol: false });
+      } else {
+        out.push({ text, icon: null, symbol: !WORDY.test(text) });
+      }
+    }
+    return out;
+  };
+
   w.__pmKit = {
+    ownRuns,
+    svgIcon,
     color,
     visible,
     onScreen,

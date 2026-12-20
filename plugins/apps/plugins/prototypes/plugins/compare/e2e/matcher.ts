@@ -1,0 +1,1216 @@
+// Pairs the mock's elements with the app's, so each area of the view is
+// compared with its counterpart — or named as missing (the mock draws it, the
+// app does not) or extra (the app draws it, the mock does not). A pure
+// function over two element trees (./tree.ts), so it is tested on trees
+// dumped from saved builds.
+//
+// The rules, most reliable first; each pair records which made it:
+//
+//   pin       a mapping entry or a `match` correction names both elements;
+//   region    the same layout area on both sides (sidebar, top strip, main,
+//             bottom bar, a floating panel — ./areas.ts), by its edges;
+//   text      the same words (a heading, a nav row, a pill "≡ Queue" and a
+//             button whose words are "Queue");
+//   name      the same name where one side names it by aria-label, title or
+//             alt (the mock's "≡ Queue" pill and the app's icon button
+//             labelled "Queue");
+//   group     repeated siblings (rows ×38, rows ×27): the groups pair, and
+//             one representative of each is compared — the rest are the
+//             same part with other content;
+//   order     inside a paired container, between elements already paired,
+//             the elements left pair in order when they play the same role
+//             (the mock's Play disc between Previous and Next meets the
+//             app's Play icon button between its own);
+//   contents  a container whose paired elements all sit in one container on
+//             the other side pairs with it (a card the app draws as a bare
+//             wrapper around the same title and buttons).
+//
+// What is left is reported, never guessed: missing or extra, the topmost
+// element of each unpaired subtree, repeated siblings counted together.
+// Pairs made by position alone ("order") need the same role on both sides;
+// otherwise the two stay unpaired, each reported.
+//
+// Each rule pairs only inside a pair already made (the scope): a node pairs
+// with a node under its nearest paired ancestor's counterpart, and — when
+// both sides have that area — in the same area. Words repeated within a
+// scope (a tag name on every row) pair only when both sides repeat them
+// equally, in order.
+
+import type { ElementTree, NodeRole, TreeNode } from "./tree";
+
+export type How =
+  "root" | "pin" | "region" | "text" | "name" | "group" | "order" | "contents";
+
+export const HOWS: readonly How[] = [
+  "pin",
+  "region",
+  "text",
+  "name",
+  "group",
+  "order",
+  "contents",
+];
+
+/** A pin (`split: false`) pairs two nodes; a split keeps a mock node from pairing with that app node (null: with any). */
+export interface Correction {
+  mock: number;
+  app: number | null;
+  split: boolean;
+}
+
+export interface Pair {
+  mock: number;
+  app: number;
+  how: How;
+  /** The mock node's area. */
+  area: string;
+}
+
+/** Two repeated groups paired: every member, the first pair their representative. */
+export interface GroupPair {
+  mock: number[];
+  app: number[];
+  rep: { mock: number; app: number };
+  area: string;
+}
+
+export interface Leftover {
+  /** The topmost unpaired node. */
+  id: number;
+  /** Instances: unpaired repeated siblings are one leftover. */
+  ids: number[];
+  area: string;
+  /** Unpaired nodes inside it, folded into it. */
+  holds: number;
+  /** A decision on this side covers it (its selector). */
+  decided?: string;
+}
+
+/** A leftover icon or words whose counterpart draws them itself (the mock's own `▶` in its Play button, the app's svg inside its button). */
+export interface Absorbed {
+  side: "mock" | "app";
+  id: number;
+  /** The paired node on the other side drawing it itself. */
+  by: number;
+}
+
+export interface MatchResult {
+  pairs: Pair[];
+  groups: GroupPair[];
+  missing: Leftover[];
+  extra: Leftover[];
+  absorbed: Absorbed[];
+  /** Pins naming a node already paired otherwise, or the same node twice: the first wins. */
+  conflicts: string[];
+}
+
+// --- the trees, indexed ------------------------------------------------------
+
+interface Side {
+  tree: ElementTree;
+  nodes: readonly TreeNode[];
+  kids: number[][];
+  depth: number[];
+  area: string[];
+  areaNames: Set<string>;
+  /** Repeated sibling groups (same parent, same sig, 3 or more): their members. */
+  groups: number[][];
+  groupOf: Map<number, number>;
+  /** Each node's drawn extent: its box joined with every descendant's (a scrolled list's full length). */
+  extent: NodeBoxLike[];
+}
+
+type NodeBoxLike = { x: number; y: number; w: number; h: number };
+
+const MIN_GROUP = 3;
+
+function indexSide(tree: ElementTree): Side {
+  const nodes = tree.nodes;
+  nodes.forEach((n, i) => {
+    if (n.id !== i) throw new Error(`element tree: node ${i} has id ${n.id}`);
+    if (n.parent !== null && n.parent >= i)
+      throw new Error(
+        `element tree: node ${i}'s parent ${n.parent} is not before it`,
+      );
+  });
+  const kids: number[][] = nodes.map(() => []);
+  const depth: number[] = nodes.map(() => 0);
+  for (const n of nodes) {
+    if (n.parent === null) continue;
+    kids[n.parent]!.push(n.id);
+    depth[n.id] = depth[n.parent]! + 1;
+  }
+  // Areas are assigned once the regions are paired (matchTrees).
+  const area: string[] = nodes.map(() => "page");
+  const groups: number[][] = [];
+  const groupOf = new Map<number, number>();
+  for (const ks of kids) {
+    const bySig = new Map<string, number[]>();
+    for (const k of ks) {
+      const sig = nodes[k]!.sig;
+      bySig.set(sig, [...(bySig.get(sig) ?? []), k]);
+    }
+    for (const members of bySig.values()) {
+      if (members.length < MIN_GROUP) continue;
+      for (const m of members) groupOf.set(m, groups.length);
+      groups.push(members);
+    }
+  }
+  const extent: NodeBoxLike[] = nodes.map((n) => ({ ...n.box }));
+  for (let i = nodes.length - 1; i > 0; i--) {
+    const p = nodes[i]!.parent!;
+    const a = extent[p]!;
+    const b = extent[i]!;
+    const x = Math.min(a.x, b.x);
+    const y = Math.min(a.y, b.y);
+    extent[p] = {
+      x,
+      y,
+      w: Math.max(a.x + a.w, b.x + b.w) - x,
+      h: Math.max(a.y + a.h, b.y + b.h) - y,
+    };
+  }
+  return {
+    extent,
+    tree,
+    nodes,
+    kids,
+    depth,
+    area,
+    areaNames: new Set(tree.areas.map((a) => a.name)),
+    groups,
+    groupOf,
+  };
+}
+
+const INTERACTIVE = new Set<NodeRole>([
+  "button",
+  "link",
+  "textbox",
+  "select",
+  "checkbox",
+  "radio",
+  "switch",
+  "tab",
+  "slider",
+  "menuitem",
+]);
+
+/** Words folded for comparison: accents and case dropped, every run of symbols one space. */
+function foldWords(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** A name as matched: case and accents folded, symbols dropped; null when nothing is left to match on (symbols, a number alone). */
+export function nameKey(text: string): string | null {
+  const k = foldWords(text);
+  if (k.length < 2 || !/\p{L}/u.test(k)) return null;
+  return k;
+}
+
+/** How much two boxes overlap: their intersection over their union. */
+function iou(
+  p: { x: number; y: number; w: number; h: number },
+  q: { x: number; y: number; w: number; h: number },
+): number {
+  const w = Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x));
+  const h = Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
+  const inter = w * h;
+  const union = p.w * p.h + q.w * q.h - inter;
+  return union <= 0 ? 0 : inter / union;
+}
+
+/** A region pairs with a box that covers at least this share of it, and it of the box. */
+const REGION_IOU = 0.6;
+/** A wrapper this close to its paired ancestor's box is that ancestor's surface. */
+const SAME_BOX_IOU = 0.9;
+/**
+ * How far apart, as a share of their containers' drawn extents, two elements
+ * paired by order alone may sit: across (a chip at a toolbar's left and one
+ * at its middle are different chips) and down (looser — a list runs to its
+ * own length on each side).
+ */
+const ORDER_NEAR_X = 0.15;
+const ORDER_NEAR_Y = 0.5;
+/** …and be of about the same size: a "Show more" button is not a full-width group header (shapeCost: e² ≈ 7× in width and height together). */
+const ORDER_SHAPE = 2;
+
+/**
+ * The outermost node drawing an area's box: the side's own area element when
+ * it has one, else the node overlapping the box most (the app's sidebar is an
+ * absolute panel its layout never tiles, so its areas say only `page`).
+ */
+function regionNode(
+  side: Side,
+  box: { x: number; y: number; w: number; h: number },
+): number | null {
+  let best: { id: number; score: number } | null = null;
+  for (const n of side.nodes) {
+    if (n.parent === null) continue;
+    const score = iou(n.box, box);
+    // Outermost first: a wrapper on the very same box wins over its child.
+    if (score >= REGION_IOU && (best === null || score > best.score + 0.01))
+      best = { id: n.id, score };
+  }
+  return best?.id ?? null;
+}
+
+// --- the matcher -------------------------------------------------------------
+
+export function matchTrees(arg: {
+  mock: ElementTree;
+  app: ElementTree;
+  corrections?: readonly Correction[];
+}): MatchResult {
+  const M = indexSide(arg.mock);
+  const A = indexSide(arg.app);
+  if (M.nodes.length === 0 || A.nodes.length === 0)
+    throw new Error("element tree: a side has no root");
+  const m2a = new Map<number, number>();
+  const a2m = new Map<number, number>();
+  const pairs: Pair[] = [];
+  const conflicts: string[] = [];
+  const coveredM = new Set<number>();
+  const coveredA = new Set<number>();
+  const groupPairs: GroupPair[] = [];
+  const pairedGroupsM = new Set<number>();
+  const pairedGroupsA = new Set<number>();
+  const splits = (arg.corrections ?? []).filter((c) => c.split);
+  const forbidden = (m: number, a: number): boolean =>
+    splits.some((s) => s.mock === m && (s.app === null || s.app === a));
+  const keptApart = (m: number): boolean =>
+    splits.some((s) => s.mock === m && s.app === null);
+
+  /** The areas paired as regions: only these constrain a pair. */
+  const regions = new Map<string, { mock: number; app: number }>();
+  const sameArea = (m: number, a: number): boolean => {
+    const am = M.area[m]!;
+    const aa = A.area[a]!;
+    return am === aa || !regions.has(am) || !regions.has(aa);
+  };
+  const free = (m: number, a: number): boolean =>
+    !m2a.has(m) &&
+    !a2m.has(a) &&
+    !coveredM.has(m) &&
+    !coveredA.has(a) &&
+    !forbidden(m, a);
+  const pair = (m: number, a: number, how: How): void => {
+    m2a.set(m, a);
+    a2m.set(a, m);
+    pairs.push({ mock: m, app: a, how, area: M.area[m]! });
+    queue.push([m, a]);
+  };
+
+  /** The nearest paired proper ancestor (the root is always paired). */
+  const scopeOf = (
+    side: Side,
+    paired: Map<number, number>,
+    id: number,
+  ): number => {
+    for (let p = side.nodes[id]!.parent; p !== null; p = side.nodes[p]!.parent)
+      if (paired.has(p)) return p;
+    return 0;
+  };
+  const isUnder = (side: Side, id: number, anc: number): boolean => {
+    for (let p: number | null = id; p !== null; p = side.nodes[p]!.parent)
+      if (p === anc) return true;
+    return false;
+  };
+  /** Nodes of `side` under `root` (not itself) whose nearest paired ancestor is `root`, in document order. */
+  const inScope = (
+    side: Side,
+    paired: Map<number, number>,
+    covered: Set<number>,
+    root: number,
+  ): number[] => {
+    const out: number[] = [];
+    const walk = (id: number): void => {
+      for (const k of side.kids[id]!) {
+        if (covered.has(k) || paired.has(k)) continue;
+        out.push(k);
+        walk(k);
+      }
+    };
+    walk(root);
+    return out;
+  };
+
+  const queue: [number, number][] = [];
+  pair(0, 0, "root");
+
+  // 1. Pins.
+  for (const c of arg.corrections ?? []) {
+    if (!M.nodes[c.mock] || (c.app !== null && !A.nodes[c.app]))
+      throw new Error(
+        `correction names node ${c.mock} ↔ ${c.app}, outside the trees`,
+      );
+    if (c.split || c.app === null) continue;
+    if (forbidden(c.mock, c.app)) {
+      conflicts.push(
+        `pin ${M.nodes[c.mock]!.el} ↔ ${A.nodes[c.app]!.el}: a split keeps them apart`,
+      );
+      continue;
+    }
+    if (m2a.has(c.mock) || a2m.has(c.app)) {
+      const was = m2a.get(c.mock);
+      if (was !== c.app)
+        conflicts.push(
+          `pin ${M.nodes[c.mock]!.el} ↔ ${A.nodes[c.app]!.el}: ${was !== undefined ? `the mock element is pinned to ${A.nodes[was]!.el} already` : `the app element is pinned to ${M.nodes[a2m.get(c.app)!]!.el} already`}`,
+        );
+      continue;
+    }
+    pair(c.mock, c.app, "pin");
+  }
+
+  // 2. Regions: each of the mock's layout areas, and the app node on the
+  // same edges covering the same box. An app node's area is then the region
+  // it sits in — the app's own layout need not tile its box for it.
+  // Each node's area is the region it sits in (its own box may scroll
+  // out of the area's: a shelf's tiles past its right edge).
+  A.area.fill("page");
+  M.area.fill("page");
+  for (const a of M.tree.areas) {
+    if (a.name === "page") continue;
+    const box = { x: a.x, y: a.y, w: a.width, h: a.height };
+    const m = regionNode(M, box);
+    const y = regionNode(A, box);
+    if (m === null || y === null || !free(m, y)) continue;
+    pair(m, y, "region");
+    regions.set(a.name, { mock: m, app: y });
+  }
+  for (const [side, key] of [
+    [A, "app"],
+    [M, "mock"],
+  ] as const) {
+    const roots = new Set([...regions.values()].map((r) => r[key]));
+    for (const [name, r] of regions) {
+      const stack = [r[key]];
+      while (stack.length > 0) {
+        const id = stack.pop()!;
+        side.area[id] = name;
+        for (const k of side.kids[id]!) if (!roots.has(k)) stack.push(k);
+      }
+    }
+  }
+
+  // 3–5 per scope, then containers by contents, until nothing pairs.
+  for (;;) {
+    while (queue.length > 0) {
+      const [sm, sa] = queue.shift()!;
+      byName(sm, sa);
+      byGroup(sm, sa);
+      byOrder(sm, sa);
+    }
+    if (!byContents()) break;
+  }
+  foldSiblingGroups(M, m2a, coveredM, pairedGroupsM, "mock");
+  foldSiblingGroups(A, a2m, coveredA, pairedGroupsA, "app");
+
+  /**
+   * A repeated group split over several containers (a heat map's rows, each
+   * holding its own cells) is one part: an unpaired group of the same
+   * signature as a paired one, under its paired ancestor (not the root), joins it —
+   * the same part with other content, neither missing nor extra.
+   */
+  function foldSiblingGroups(
+    side: Side,
+    paired: Map<number, number>,
+    covered: Set<number>,
+    pairedGroups: Set<number>,
+    name: "mock" | "app",
+  ): void {
+    for (let gi = 0; gi < side.groups.length; gi++) {
+      if (pairedGroups.has(gi)) continue;
+      // A member paired by its own words (a row's label) stays paired.
+      const members = side.groups[gi]!.filter((id) => !paired.has(id));
+      if (members.length === 0 || members.some((id) => covered.has(id)))
+        continue;
+      const sig = side.nodes[members[0]!]!.sig;
+      const scope = scopeOf(side, paired, members[0]!);
+      const candidates = groupPairs.filter((g) => {
+        const rep = name === "mock" ? g.rep.mock : g.rep.app;
+        // Its rows may be paired themselves (the first row by contents):
+        // the group's own scope holds the paired group's.
+        return (
+          side.nodes[rep]!.sig === sig &&
+          scope !== 0 &&
+          isUnder(side, scopeOf(side, paired, rep), scope)
+        );
+      });
+      // Several paired groups of that signature (a row's label and its cells
+      // drawn as the same button): each member votes for the one whose
+      // representative is closest in size; the most votes take the group.
+      const votes = new Map<GroupPair, number>();
+      for (const id of members) {
+        let best: GroupPair | undefined;
+        let bestCost = Infinity;
+        for (const g of candidates) {
+          const rep = name === "mock" ? g.rep.mock : g.rep.app;
+          const cost = shapeCost(side.nodes[id]!.box, side.nodes[rep]!.box);
+          if (cost < bestCost) [best, bestCost] = [g, cost];
+        }
+        if (best) votes.set(best, (votes.get(best) ?? 0) + 1);
+      }
+      const gp = [...votes].sort((p, q) => q[1] - p[1])[0]?.[0];
+      if (gp === undefined) continue;
+      pairedGroups.add(gi);
+      if (name === "mock") gp.mock = [...gp.mock, ...members];
+      else gp.app = [...gp.app, ...members];
+      coverGroup(side, covered, paired, members, -1);
+    }
+  }
+
+  function byName(sm: number, sa: number): void {
+    const cm = inScope(M, m2a, coveredM, sm);
+    const ca = inScope(A, a2m, coveredA, sa);
+    if (cm.length === 0 || ca.length === 0) return;
+    type Carrier = { id: number; from: string };
+    /**
+     * Per key, its occurrences: the nodes carrying it, those nested on one
+     * path (a button and the label inside it, a heading and its link) one
+     * occurrence — which of them pairs is chosen against the other side.
+     */
+    const index = (side: Side, ids: number[]) => {
+      const carriers = new Map<string, Carrier[]>();
+      for (const id of ids) {
+        const seen = new Set<string>();
+        for (const n of side.nodes[id]!.names) {
+          const k = nameKey(n.text);
+          if (k === null || seen.has(k)) continue;
+          seen.add(k);
+          carriers.set(k, [...(carriers.get(k) ?? []), { id, from: n.from }]);
+        }
+      }
+      const out = new Map<string, Carrier[][]>();
+      for (const [k, cs] of carriers) {
+        const chains: Carrier[][] = [];
+        for (const c of cs) {
+          const chain = chains.find((ch) => isUnder(side, c.id, ch[0]!.id));
+          if (chain) chain.push(c);
+          else chains.push([c]);
+        }
+        out.set(k, chains);
+      }
+      return out;
+    };
+    const im = index(M, cm);
+    const ia = index(A, ca);
+    /** The members of two occurrences that pair: free, in one area, the same role first, then the closest in size. */
+    const pick = (xs: Carrier[], ys: Carrier[]): [Carrier, Carrier] | null => {
+      let best: { x: Carrier; y: Carrier; cost: number } | null = null;
+      for (const x of xs)
+        for (const y of ys) {
+          if (!free(x.id, y.id) || !sameArea(x.id, y.id)) continue;
+          const cost =
+            (M.nodes[x.id]!.role === A.nodes[y.id]!.role ? 0 : 10) +
+            shapeCost(M.nodes[x.id]!.box, A.nodes[y.id]!.box);
+          if (best === null || cost < best.cost) best = { x, y, cost };
+        }
+      return best === null ? null : [best.x, best.y];
+    };
+    // Unique words first: the surest pairs claim their nodes before a repeated key.
+    const keys = [...im.keys()]
+      .filter((k) => ia.has(k))
+      .sort((x, y) => im.get(x)!.length - im.get(y)!.length);
+    for (const k of keys) {
+      const xs = im.get(k)!;
+      const ys = ia.get(k)!;
+      if (xs.length !== ys.length) continue;
+      // Repeated equally on both sides: paired in order, roles alike.
+      if (
+        xs.length > 1 &&
+        xs.some(
+          (x, i) => M.nodes[x[0]!.id]!.role !== A.nodes[ys[i]![0]!.id]!.role,
+        )
+      )
+        continue;
+      xs.forEach((x, i) => {
+        const p = pick(x, ys[i]!);
+        if (p === null) return;
+        const [a, b] = p;
+        pair(
+          a.id,
+          b.id,
+          a.from === "words" && b.from === "words" ? "text" : "name",
+        );
+      });
+    }
+  }
+
+  function groupsInScope(
+    side: Side,
+    paired: Map<number, number>,
+    done: Set<number>,
+    scope: number,
+  ): number[] {
+    const out: number[] = [];
+    side.groups.forEach((members, gi) => {
+      if (done.has(gi)) return;
+      const parent = side.nodes[members[0]!]!.parent!;
+      const s = paired.has(parent) ? parent : scopeOf(side, paired, parent);
+      if (s === scope) out.push(gi);
+    });
+    return out;
+  }
+
+  function coverGroup(
+    side: Side,
+    covered: Set<number>,
+    paired: Map<number, number>,
+    members: number[],
+    rep: number,
+  ): void {
+    for (const m of members) {
+      if (m === rep || paired.has(m)) continue;
+      // A mock element split from everything stays out, to be reported.
+      if (side === M && keptApart(m)) continue;
+      const stack = [m];
+      while (stack.length > 0) {
+        const id = stack.pop()!;
+        if (paired.has(id)) continue;
+        covered.add(id);
+        stack.push(...side.kids[id]!);
+      }
+    }
+  }
+
+  function byGroup(sm: number, sa: number): void {
+    const gm = groupsInScope(M, m2a, pairedGroupsM, sm);
+    const ga = groupsInScope(A, a2m, pairedGroupsA, sa);
+    if (gm.length === 0 || ga.length === 0) return;
+    const takeA = new Set<number>();
+    const link = (
+      gi: number,
+      gj: number,
+      rep: { mock: number; app: number },
+    ): void => {
+      pairedGroupsM.add(gi);
+      pairedGroupsA.add(gj);
+      takeA.add(gj);
+      if (!m2a.has(rep.mock)) pair(rep.mock, rep.app, "group");
+      coverGroup(M, coveredM, m2a, M.groups[gi]!, rep.mock);
+      coverGroup(A, coveredA, a2m, A.groups[gj]!, rep.app);
+      groupPairs.push({
+        mock: M.groups[gi]!,
+        app: A.groups[gj]!,
+        rep,
+        area: M.area[rep.mock]!,
+      });
+    };
+    // Linked by a member already paired (by its words).
+    for (const gi of gm) {
+      for (const mm of M.groups[gi]!) {
+        const am = m2a.get(mm);
+        if (am === undefined) continue;
+        const gj = A.groupOf.get(am);
+        if (gj === undefined || !ga.includes(gj) || takeA.has(gj)) continue;
+        link(gi, gj, { mock: mm, app: am });
+        break;
+      }
+    }
+    // Else by role and shape: the closest unpaired group in the scope.
+    const scopeBox = M.nodes[sm]!.box;
+    const appScopeBox = A.nodes[sa]!.box;
+    const cand: { gi: number; gj: number; cost: number }[] = [];
+    for (const gi of gm) {
+      if (pairedGroupsM.has(gi)) continue;
+      const x = M.nodes[M.groups[gi]![0]!]!;
+      for (const gj of ga) {
+        if (takeA.has(gj)) continue;
+        const y = A.nodes[A.groups[gj]![0]!]!;
+        if (!sameArea(x.id, y.id) || forbidden(x.id, y.id)) continue;
+        const shape = shapeCost(x.box, y.box);
+        const place =
+          Math.abs(
+            rel(x.box.x, scopeBox.x, scopeBox.w) -
+              rel(y.box.x, appScopeBox.x, appScopeBox.w),
+          ) +
+          Math.abs(
+            rel(x.box.y, scopeBox.y, scopeBox.h) -
+              rel(y.box.y, appScopeBox.y, appScopeBox.h),
+          );
+        // A tile that is one button on one side and a card holding a button
+        // on the other is the same tile: a role apart costs. Two things a
+        // person acts on or reads differently (a chip and an image) are not
+        // paired by shape and place alone: they need a role in common inside.
+        // A plain box says nothing against a role (a cell drawn as a button).
+        const plain = (r: NodeRole): boolean => r === "box" || r === "group";
+        if (
+          !rolesAlike(x.role, y.role) &&
+          !plain(x.role) &&
+          !plain(y.role) &&
+          !shareRole(M, x.id, A, y.id)
+        )
+          continue;
+        const cost = shape + place + (rolesAlike(x.role, y.role) ? 0 : 0.5);
+        if (cost <= 1.5) cand.push({ gi, gj, cost });
+      }
+    }
+    cand.sort((p, q) => p.cost - q.cost);
+    for (const c of cand) {
+      if (pairedGroupsM.has(c.gi) || takeA.has(c.gj)) continue;
+      const ra = A.groups[c.gj]!.find(
+        (id) => !a2m.has(id) && !coveredA.has(id),
+      );
+      const rm =
+        ra === undefined
+          ? undefined
+          : M.groups[c.gi]!.find(
+              (id) => !m2a.has(id) && !coveredM.has(id) && !forbidden(id, ra),
+            );
+      if (rm === undefined || ra === undefined) continue;
+      link(c.gi, c.gj, { mock: rm, app: ra });
+    }
+  }
+
+  function byOrder(sm: number, sa: number): void {
+    /** The meaningful nodes under `id`: paired ones (anchors) and drawing / role nodes, through pure containers. */
+    const frontier = (
+      side: Side,
+      paired: Map<number, number>,
+      covered: Set<number>,
+      id: number,
+    ): number[] => {
+      const out: number[] = [];
+      for (const k of side.kids[id]!) {
+        if (covered.has(k)) continue;
+        if (paired.has(k) || side.nodes[k]!.role !== "group") out.push(k);
+        else out.push(...frontier(side, paired, covered, k));
+      }
+      return out;
+    };
+    let xs = frontier(M, m2a, coveredM, sm);
+    let ys = frontier(A, a2m, coveredA, sa);
+    for (let round = 0; round < 64; round++) {
+      alignInOrder(xs, ys, sm, sa);
+      const expand = (
+        side: Side,
+        paired: Map<number, number>,
+        covered: Set<number>,
+        list: number[],
+      ) => {
+        let changed = false;
+        const out = list.flatMap((id) => {
+          if (paired.has(id) || side.kids[id]!.length === 0) return [id];
+          const f = frontier(side, paired, covered, id);
+          if (f.length === 0) return [id];
+          changed = true;
+          return f;
+        });
+        return { out, changed };
+      };
+      const em = expand(M, m2a, coveredM, xs);
+      const ea = expand(A, a2m, coveredA, ys);
+      if (!em.changed && !ea.changed) return;
+      xs = em.out;
+      ys = ea.out;
+    }
+  }
+
+  /** Pair the unpaired nodes of two sequences in order, between anchors paired with each other, by equal role. */
+  function alignInOrder(
+    xs: number[],
+    ys: number[],
+    sm: number,
+    sa: number,
+  ): void {
+    // Where each sits in its container's drawn extent: a pair by order alone
+    // must also sit in about the same place (a chip at the toolbar's left
+    // edge is not the chip at its middle).
+    const em = M.extent[sm]!;
+    const ea = A.extent[sa]!;
+    /** How close two elements sit, 1 (same place) down to 0 (the limit); null past it. */
+    const near = (x: number, y: number): number | null => {
+      const bx = M.nodes[x]!.box;
+      const by = A.nodes[y]!.box;
+      // Along whichever line they align on — start, centre or end: words
+      // of other lengths start at the same place, a centred button is
+      // centred on both sides.
+      const along = (
+        p0: number,
+        p1: number,
+        e0: { at: number; size: number },
+        q0: number,
+        q1: number,
+        e1: { at: number; size: number },
+      ): number =>
+        Math.min(
+          ...[0, 0.5, 1].map((f) =>
+            Math.abs(
+              rel(p0 + f * (p1 - p0), e0.at, e0.size) -
+                rel(q0 + f * (q1 - q0), e1.at, e1.size),
+            ),
+          ),
+        );
+      const dx = along(
+        bx.x,
+        bx.x + bx.w,
+        { at: em.x, size: em.w },
+        by.x,
+        by.x + by.w,
+        { at: ea.x, size: ea.w },
+      );
+      const dy = along(
+        bx.y,
+        bx.y + bx.h,
+        { at: em.y, size: em.h },
+        by.y,
+        by.y + by.h,
+        { at: ea.y, size: ea.h },
+      );
+      if (dx > ORDER_NEAR_X || dy > ORDER_NEAR_Y) return null;
+      if (shapeCost(bx, by) > ORDER_SHAPE) return null;
+      return 1 - (dx / ORDER_NEAR_X + dy / ORDER_NEAR_Y) / 2;
+    };
+    const posA = new Map(ys.map((y, j) => [y, j]));
+    // Anchors: x paired to a y in this sequence; keep the longest chain in order on both sides.
+    const anchors: [number, number][] = [];
+    xs.forEach((x, i) => {
+      const a = m2a.get(x);
+      const j = a === undefined ? undefined : posA.get(a);
+      if (j !== undefined) anchors.push([i, j]);
+    });
+    const chain = longestIncreasing(anchors);
+    let pi = 0;
+    let pj = 0;
+    for (const [ai, aj] of [
+      ...chain,
+      [xs.length, ys.length] as [number, number],
+    ]) {
+      const segM = xs.slice(pi, ai).filter((x) => !m2a.has(x));
+      const segA = ys.slice(pj, aj).filter((y) => !a2m.has(y));
+      for (const [x, y] of lcsBy(segM, segA, (x, y) =>
+        M.nodes[x]!.role === A.nodes[y]!.role &&
+        M.nodes[x]!.role !== "group" &&
+        free(x, y) &&
+        sameArea(x, y)
+          ? near(x, y)
+          : null,
+      ))
+        pair(x, y, "order");
+      pi = ai + 1;
+      pj = aj + 1;
+    }
+  }
+
+  /** Containers whose paired nodes sit in one container on the other side. Returns whether any paired. */
+  function byContents(): boolean {
+    let any = false;
+    const pairedUnder = (
+      side: Side,
+      paired: Map<number, number>,
+      id: number,
+    ): number[] => {
+      const out: number[] = [];
+      const stack = [...side.kids[id]!];
+      while (stack.length > 0) {
+        const k = stack.pop()!;
+        if (paired.has(k)) out.push(k);
+        stack.push(...side.kids[k]!);
+      }
+      return out;
+    };
+    for (let m = M.nodes.length - 1; m > 0; m--) {
+      if (m2a.has(m) || coveredM.has(m)) continue;
+      const inner = pairedUnder(M, m2a, m);
+      if (inner.length < 2) continue;
+      const partners = inner.map((x) => m2a.get(x)!);
+      const lca = lowestCommonAncestor(A, partners);
+      if (lca === null || a2m.has(lca) || coveredA.has(lca)) continue;
+      // Up from the lowest common ancestor through unpaired containers
+      // holding nothing else paired: the one drawing m's box most closely
+      // (a group header that is a button around the label's row).
+      let a = lca;
+      let best = shapeCost(M.nodes[m]!.box, A.nodes[lca]!.box);
+      for (
+        let p = A.nodes[lca]!.parent;
+        p !== null && !a2m.has(p) && !coveredA.has(p);
+        p = A.nodes[p]!.parent
+      ) {
+        if (pairedUnder(A, a2m, p).length !== pairedUnder(A, a2m, lca).length)
+          break;
+        const score = shapeCost(M.nodes[m]!.box, A.nodes[p]!.box);
+        if (score < best) {
+          best = score;
+          a = p;
+        }
+      }
+      // The counterpart must hold no paired node from outside m, and sit in m's scope.
+      const theirs = pairedUnder(A, a2m, a);
+      if (theirs.some((y) => !isUnder(M, a2m.get(y)!, m))) continue;
+      const scope = m2a.get(scopeOf(M, m2a, m))!;
+      if (!isUnder(A, a, scope) || a === scope) continue;
+      if (!free(m, a)) continue;
+      pair(m, a, "contents");
+      any = true;
+    }
+    return any;
+  }
+
+  // 6. What is left.
+  const wrappers: { side: "mock" | "app"; id: number; by: number }[] = [];
+  const sameBoxAsScope = (
+    side: Side,
+    paired: Map<number, number>,
+    id: number,
+  ): boolean =>
+    iou(side.nodes[id]!.box, side.nodes[scopeOf(side, paired, id)]!.box) >=
+    SAME_BOX_IOU;
+  const leftovers = (
+    side: Side,
+    paired: Map<number, number>,
+    covered: Set<number>,
+  ): number[] => {
+    const out: number[] = [];
+    const walk = (id: number, inLeftover: boolean): void => {
+      for (const k of side.kids[id]!) {
+        if (covered.has(k)) continue;
+        if (paired.has(k)) {
+          walk(k, false);
+          continue;
+        }
+        const n = side.nodes[k]!;
+        // A wrapper on its paired ancestor's own box (a panel's inner
+        // surface, a page background under the root) is that area's surface,
+        // read with it: not a part of its own.
+        // A decided one stays a leftover: its decision is what covers it.
+        if (
+          !inLeftover &&
+          n.role === "box" &&
+          !n.decided &&
+          sameBoxAsScope(side, paired, k)
+        ) {
+          wrappers.push({
+            side: side === M ? "mock" : "app",
+            id: k,
+            by: scopeOf(side, paired, k),
+          });
+          walk(k, false);
+          continue;
+        }
+        const counts = n.role !== "group" && !n.sample;
+        if (counts && !inLeftover) out.push(k);
+        walk(k, inLeftover || counts);
+      }
+    };
+    walk(0, false);
+    return out;
+  };
+  const absorbed: Absorbed[] = [];
+  const report = (
+    side: Side,
+    other: Side,
+    paired: Map<number, number>,
+    covered: Set<number>,
+    sideName: "mock" | "app",
+  ): Leftover[] => {
+    const tops = leftovers(side, paired, covered).filter((id) => {
+      const n = side.nodes[id]!;
+      // Words or a glyph only (a heading's words count as words): read
+      // with the pair when the other side's element draws them itself.
+      if (n.role !== "icon" && n.role !== "text" && n.role !== "heading")
+        return true;
+      if (n.draws.length === 0 || n.decided) return true;
+      const p = scopeOf(side, paired, id);
+      const q = paired.get(p);
+      if (q === undefined || p === 0) return true;
+      const them = other.nodes[q]!;
+      if (!n.draws.every((d) => them.draws.includes(d))) return true;
+      // Nothing unpaired inside it is lost with it.
+      const stack = [...side.kids[id]!];
+      while (stack.length > 0) {
+        const k = stack.pop()!;
+        if (paired.has(k) || covered.has(k)) continue;
+        if (side.nodes[k]!.role !== "group") return true;
+        stack.push(...side.kids[k]!);
+      }
+      // Words are read with the pair only when the other side says them too
+      // (a glyph's shape is step 4's: the other side drawing an icon is enough).
+      if (n.role !== "icon") {
+        // Folded as names are, numbers kept (a count "237" in a "237 songs" pill).
+        const own = n.names
+          .filter((x) => x.from === "words")
+          .map((x) => foldWords(x.text));
+        const theirs = them.names.map((x) => foldWords(x.text));
+        if (
+          own.length === 0 ||
+          !own.every(
+            (k) => k !== "" && theirs.some((t) => ` ${t} `.includes(` ${k} `)),
+          )
+        )
+          return true;
+      }
+      absorbed.push({ side: sideName, id, by: q });
+      return false;
+    });
+    const byGroup = new Map<string, number[]>();
+    for (const id of tops) {
+      const g = side.groupOf.get(id);
+      const key = g === undefined ? `n${id}` : `g${g}`;
+      byGroup.set(key, [...(byGroup.get(key) ?? []), id]);
+    }
+    return [...byGroup.values()].map((ids) => {
+      const id = ids[0]!;
+      let holds = 0;
+      for (const top of ids) {
+        const stack = [...side.kids[top]!];
+        while (stack.length > 0) {
+          const k = stack.pop()!;
+          if (paired.has(k) || covered.has(k)) continue;
+          if (side.nodes[k]!.role !== "group") holds++;
+          stack.push(...side.kids[k]!);
+        }
+      }
+      const dec = side.nodes[id]!.decided;
+      return {
+        id,
+        ids,
+        area: side.area[id]!,
+        holds,
+        ...(dec ? { decided: dec.selector } : {}),
+      };
+    });
+  };
+
+  // Areas are known once the regions are: each pair is in its mock node's.
+  for (const p of pairs) p.area = M.area[p.mock]!;
+  for (const g of groupPairs) g.area = M.area[g.rep.mock]!;
+  return {
+    pairs: pairs.filter((p) => p.how !== "root"),
+    groups: groupPairs,
+    missing: report(M, A, m2a, coveredM, "mock"),
+    extra: report(A, M, a2m, coveredA, "app"),
+    absorbed: [...absorbed, ...wrappers],
+    conflicts,
+  };
+}
+
+/** How far apart two boxes' sizes are: the log ratios of their widths and heights, summed (0 = the same size). */
+function shapeCost(p: NodeBoxLike, q: NodeBoxLike): number {
+  return (
+    Math.abs(Math.log(Math.max(1, p.w) / Math.max(1, q.w))) +
+    Math.abs(Math.log(Math.max(1, p.h) / Math.max(1, q.h)))
+  );
+}
+
+const rel = (v: number, start: number, size: number): number =>
+  size <= 0 ? 0 : (v - start) / size;
+
+/** Non-interactive roles pair with each other in a repeated group (a row is a box on one side, a plain container on the other). */
+/** Whether two subtrees (each node with its insides) hold a role in common that a person acts on. */
+function shareRole(X: Side, x: number, Y: Side, y: number): boolean {
+  const roles = (side: Side, id: number): Set<NodeRole> => {
+    const out = new Set<NodeRole>();
+    const stack = [id];
+    while (stack.length > 0) {
+      const k = stack.pop()!;
+      if (INTERACTIVE.has(side.nodes[k]!.role)) out.add(side.nodes[k]!.role);
+      stack.push(...side.kids[k]!);
+    }
+    return out;
+  };
+  const rx = roles(X, x);
+  return [...roles(Y, y)].some((r) => rx.has(r));
+}
+
+function rolesAlike(a: NodeRole, b: NodeRole): boolean {
+  return a === b || (!INTERACTIVE.has(a) && !INTERACTIVE.has(b));
+}
+
+function lowestCommonAncestor(side: Side, ids: number[]): number | null {
+  if (ids.length === 0) return null;
+  const chain = (id: number): number[] => {
+    const out: number[] = [];
+    for (let p: number | null = id; p !== null; p = side.nodes[p]!.parent)
+      out.unshift(p);
+    return out;
+  };
+  let common = chain(ids[0]!);
+  for (const id of ids.slice(1)) {
+    const c = chain(id);
+    let i = 0;
+    while (i < common.length && i < c.length && common[i] === c[i]) i++;
+    common = common.slice(0, i);
+  }
+  return common.at(-1) ?? null;
+}
+
+/** The longest chain of (i, j) increasing in both, in i order. */
+function longestIncreasing(points: [number, number][]): [number, number][] {
+  const n = points.length;
+  if (n === 0) return [];
+  const len = new Array<number>(n).fill(1);
+  const prev = new Array<number>(n).fill(-1);
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < i; k++)
+      if (points[k]![1] < points[i]![1] && len[k]! + 1 > len[i]!) {
+        len[i] = len[k]! + 1;
+        prev[i] = k;
+      }
+  let best = 0;
+  for (let i = 1; i < n; i++) if (len[i]! > len[best]!) best = i;
+  const out: [number, number][] = [];
+  for (let i = best; i !== -1; i = prev[i]!) out.unshift(points[i]!);
+  return out;
+}
+
+/**
+ * The longest common subsequence of two lists: `alike` scores a possible
+ * pair from 0 to 1 (null: no pair). The most pairs win; among as many, the
+ * highest summed score (the date pairs with the date, not with the tag
+ * before it).
+ */
+function lcsBy<X, Y>(
+  xs: readonly X[],
+  ys: readonly Y[],
+  alike: (x: X, y: Y) => number | null,
+): [X, Y][] {
+  const n = xs.length;
+  const m = ys.length;
+  if (n === 0 || m === 0) return [];
+  // One more pair always outweighs any sum of scores.
+  const PAIR = Math.min(n, m) + 1;
+  const best: Float64Array[] = Array.from(
+    { length: n + 1 },
+    () => new Float64Array(m + 1),
+  );
+  const score: (number | null)[][] = xs.map((x) => ys.map((y) => alike(x, y)));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--) {
+      const s = score[i]![j]!;
+      best[i]![j] = Math.max(
+        best[i + 1]![j]!,
+        best[i]![j + 1]!,
+        s === null ? 0 : PAIR + s + best[i + 1]![j + 1]!,
+      );
+    }
+  const out: [X, Y][] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    const s = score[i]![j]!;
+    if (s !== null && best[i]![j] === PAIR + s + best[i + 1]![j + 1]!) {
+      out.push([xs[i]!, ys[j]!]);
+      i++;
+      j++;
+    } else if (best[i + 1]![j]! >= best[i]![j + 1]!) i++;
+    else j++;
+  }
+  return out;
+}
+
+// --- the report ----------------------------------------------------------------
+
+const clipText = (s: string, n: number): string =>
+  s.length > n ? `${s.slice(0, n - 1)}…` : s;
+
+/** A node for a reader: its element, then what it shows (its words or name, else its glyph). */
+export function nodeText(n: TreeNode): string {
+  const name = n.names[0]?.text;
+  const shows = name !== undefined ? `"${clipText(name, 32)}"` : n.glyph;
+  return `${n.el}${shows === undefined ? "" : ` ${shows}`}`;
+}
+
+function leftoverText(l: Leftover, side: ElementTree): string {
+  const n = side.nodes[l.id]!;
+  return `${nodeText(n)}${l.ids.length > 1 ? ` ×${l.ids.length}` : ""}${l.holds > 0 ? ` (+${l.holds} inside)` : ""}${l.decided ? ` [decided: ${l.decided}]` : ""}`;
+}
+
+/** Per area: how many pairs and how each was made, and what is missing or extra. */
+export interface AreaSummary {
+  area: string;
+  pairs: number;
+  by: Partial<Record<How, number>>;
+  groups: number;
+  missing: Leftover[];
+  extra: Leftover[];
+}
+
+export function summarizeByArea(
+  r: MatchResult,
+  mock: ElementTree,
+): AreaSummary[] {
+  const order = [
+    ...new Set([
+      ...mock.areas.map((a) => a.name),
+      ...r.pairs.map((p) => p.area),
+      ...r.missing.map((l) => l.area),
+      ...r.extra.map((l) => l.area),
+    ]),
+  ];
+  return order
+    .map((area) => {
+      const pairs = r.pairs.filter((p) => p.area === area);
+      const by: Partial<Record<How, number>> = {};
+      for (const p of pairs) by[p.how] = (by[p.how] ?? 0) + 1;
+      return {
+        area,
+        pairs: pairs.length,
+        by,
+        groups: r.groups.filter((g) => g.area === area).length,
+        missing: r.missing.filter((l) => l.area === area),
+        extra: r.extra.filter((l) => l.area === area),
+      };
+    })
+    .filter((s) => s.pairs + s.missing.length + s.extra.length > 0);
+}
+
+const byText = (by: Partial<Record<How, number>>): string =>
+  HOWS.filter((h) => (by[h] ?? 0) > 0)
+    .map((h) => `${h} ${by[h]}`)
+    .join(", ");
+
+/**
+ * The transcript's block: per area, the pairs by how they were made and every
+ * missing and extra element (the first `shown` per list; `full` lists every
+ * pair too, for the file).
+ */
+export function matchText(arg: {
+  result: MatchResult;
+  mock: ElementTree;
+  app: ElementTree;
+  shown?: number;
+  full?: boolean;
+  files?: string;
+}): string {
+  const { result: r, mock, app } = arg;
+  const shown = arg.shown ?? Infinity;
+  const undecidedOf = (ls: readonly Leftover[]) =>
+    ls.filter((l) => l.decided === undefined).length;
+  const all: Partial<Record<How, number>> = {};
+  for (const p of r.pairs) all[p.how] = (all[p.how] ?? 0) + 1;
+  const out = [
+    `matched areas (mock ↔ app${arg.files ? `; ${arg.files}` : ""}):`,
+    `  ${mock.nodes.length} mock and ${app.nodes.length} app elements: ${r.pairs.length} paired (${byText(all)}), ${r.groups.length} repeated group(s) compared by one representative, ${r.missing.length} missing (${undecidedOf(r.missing)} not decided), ${r.extra.length} extra (${undecidedOf(r.extra)} not decided)`,
+  ];
+  for (const c of r.conflicts) out.push(`  CONFLICT ${c}`);
+  for (const s of summarizeByArea(r, mock)) {
+    out.push(
+      `  ${s.area}: ${s.pairs} paired${s.pairs > 0 ? ` (${byText(s.by)})` : ""}${s.groups > 0 ? `, ${s.groups} group(s)` : ""} · ${s.missing.length} missing · ${s.extra.length} extra`,
+    );
+    if (arg.full) {
+      for (const p of r.pairs.filter((x) => x.area === s.area))
+        out.push(
+          `    ${p.how.padEnd(8)} ${nodeText(mock.nodes[p.mock]!)}  ↔  ${nodeText(app.nodes[p.app]!)}`,
+        );
+      for (const g of r.groups.filter((x) => x.area === s.area))
+        out.push(
+          `    group    ${nodeText(mock.nodes[g.rep.mock]!)} ×${g.mock.length}  ↔  ${nodeText(app.nodes[g.rep.app]!)} ×${g.app.length}`,
+        );
+    }
+    const list = (label: string, ls: Leftover[], side: ElementTree) => {
+      for (const l of ls.slice(0, shown))
+        out.push(`    ${label}  ${leftoverText(l, side)}`);
+      if (ls.length > shown)
+        out.push(`    ${label}  … +${ls.length - shown} more`);
+    };
+    list("missing", s.missing, mock);
+    list("extra  ", s.extra, app);
+  }
+  return out.join("\n");
+}
