@@ -7,6 +7,7 @@
 // See "The guard survives a broken checkout" in ../CLAUDE.md.
 import {
   assertCheckoutInstalled,
+  awaitCheckoutInstall,
   holdGuardLease,
   mainCheckoutFallback,
   runGuardWithFallback,
@@ -23,7 +24,11 @@ const result = await runGuardWithFallback({
   // Run from one of main's slots (a scratch agent's guards), the slot is held
   // shared while the guard loads and runs (`holdGuardLease`), so no build
   // checks it out under it; a lock that cannot be taken fails the live run.
+  //
+  // A checkout still installing (a launch's agent sent its first prompt as
+  // the files were written) is waited for first: its own guard then judges.
   live: async () => {
+    awaitCheckoutInstall(import.meta.path);
     assertCheckoutInstalled(import.meta.path);
     const lease = holdGuardLease(import.meta.path);
     try {

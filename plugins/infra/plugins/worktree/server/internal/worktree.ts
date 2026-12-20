@@ -39,6 +39,7 @@ import {
   harvestDepStore,
 } from "./dep-store-pool";
 import { installCheckout } from "./install-checkout";
+import { announceAndInstall } from "./install-gate";
 import type { IndexPublish } from "@plugins/infra/plugins/git/plugins/private-index/core";
 import {
   type CheckoutTier,
@@ -1645,9 +1646,11 @@ export async function setupWorktree(
   onStep: OnSetupStep,
   /**
    * Called once the checkout's files are written and locked — before its
-   * install, fsmonitor and index refresh. A caller can start work that needs
-   * only the files (a launch starts its agent's process) while the rest runs;
-   * whatever needs `node_modules` waits for `setupWorktree` to return.
+   * install, fsmonitor and index refresh — with the checkout's install gate
+   * already held (`install-gate.ts`), until the install settled. A caller can
+   * start work in the files at once (a launch starts its agent and sends its
+   * first prompt): what needs `node_modules` — the guard hook, and through it
+   * every Bash call — waits on the gate, so for exactly the install.
    */
   onWritten: () => Promise<void>,
   signal?: AbortSignal,
@@ -1673,16 +1676,17 @@ export async function setupWorktree(
       onStep,
       signal,
     );
-    await onWritten();
     // Every path ends installed — this one too: it covers a checkout made
     // before checkouts installed themselves, and a retry whose install failed.
     // ~140 ms of freshness check when already installed. Not frozen: its
     // package.jsons are the agent's own edits (see installCheckout).
-    const depStore = await installCheckout(
-      repoRoot,
-      wtPath,
-      { frozen: false, onStep, tier: LAUNCH_TIER },
-      signal,
+    const depStore = await announceAndInstall(wtPath, onWritten, signal, () =>
+      installCheckout(
+        repoRoot,
+        wtPath,
+        { frozen: false, onStep, tier: LAUNCH_TIER },
+        signal,
+      ),
     );
     // A checkout discarded and written again here is a new one: turn its
     // fsmonitor on, then fill its untracked cache (the refresh records the
@@ -1739,18 +1743,19 @@ export async function setupWorktree(
     signal,
     onStep,
   );
-  // Outside the gate too: the files are there, whatever waits on them goes on.
-  await onWritten();
-  // Outside the gate: it serialises git mutations host-wide, and the install is
-  // guarded by the checkout's own `.install.lock`. A claimed spare is already
-  // installed, but its switch may have moved `bun.lock` (a frozen re-install);
-  // a fresh add installs from scratch. Thrown, so the launch fails loudly with
-  // install's own output.
-  const depStore = await installCheckout(
-    repoRoot,
-    wtPath,
-    { frozen: true, onStep, tier: LAUNCH_TIER },
-    signal,
+  // Outside the mutate gate: it serialises git mutations host-wide, and the
+  // install is guarded by the checkout's own `.install.lock` — and announced
+  // by its install gate, under which the files are announced. A claimed spare
+  // is already installed, but its switch may have moved `bun.lock` (a frozen
+  // re-install); a fresh add installs from scratch. Thrown, so the launch
+  // fails loudly with install's own output.
+  const depStore = await announceAndInstall(wtPath, onWritten, signal, () =>
+    installCheckout(
+      repoRoot,
+      wtPath,
+      { frozen: true, onStep, tier: LAUNCH_TIER },
+      signal,
+    ),
   );
   // The checkout's git fsmonitor first (infra/git/fsmonitor): its reads then
   // cost what changed, not its ~25k files, however cold the machine's file

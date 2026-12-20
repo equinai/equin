@@ -39,7 +39,7 @@ deploy. So `prepare` never makes it:
   `checkoutState` reads `complete` (a claimed spare switched, a cold add's
   tree written — the child discards only an `unfinished` checkout, so a
   complete one stays), the loop calls `filesReady` (the spawn starts the agent
-  process, with no prompt) and goes on waiting for the run's end. Claude
+  process, with no prompt) and goes on waiting (below). Claude
   Code's own startup (~4 s, the same in an empty dir) then overlaps the
   child's install, fsmonitor and index refresh instead of following them
   (`research/2026-11-17-global-launch-and-build-latency-benchmark.md`, fix 6).
@@ -47,11 +47,29 @@ deploy. So `prepare` never makes it:
   (`tables-checkout-progress.ts`, filtered by attempt): the child emits it
   from `setupWorktree`'s `onWritten` (files written and locked, before the
   install), and the job's `onEnded` on every run end — so a run that fails
-  before writing them wakes the spawn too. After, on `runEnded`. Nothing
-  reaches the agent before the run ended: the conversation stays `starting`
-  while its spawn is in flight, so every turn is held (conversations' CLAUDE.md,
-  "Status reconciliation"), and a launch that fails for good stops the agent
-  it started (the spawn's `onDead`).
+  before writing them wakes the spawn too. A launch that fails for good
+  stops the agent it started (the spawn's `onDead`).
+- **The first prompt goes at files-written; the first tool call waits for
+  the install.** `setupWorktree` holds the checkout's **install gate**
+  (infra/worktree) from before it announces the files until its install
+  settled, and the guard of every tool call waits on that gate
+  (guards' CLAUDE.md). So the loop returns once the files are `complete` and
+  a run holds the gate (`checkoutInstall` reads `installing`) — not at the
+  run's end — and the spawn sends the prompt. A stamp alone (`installed`)
+  counts only once a run of this spawn ended 0: a claimed spare and a resume
+  carry an older one, which their run re-installs under the gate (a window
+  the review of this change caught — the spare's stamp read usable before
+  its gate was held). Missing a short re-install's window costs the wait for
+  the run's end, as before. Until then the conversation stays `starting` and every
+  turn is held (conversations' CLAUDE.md, "Status reconciliation"). The run's
+  dep-store, install, fsmonitor and index refresh go on behind the agent's
+  first thinking; a run failing after that point dead-letters on its own, and
+  the agent's guard, finding no install, says so on every call (main's guard
+  judges meanwhile) — except where an older stamp survives a failed
+  re-install (a spare, a resume): the agent then works on that older install
+  of its own, and only the dead-lettered run says so. Before 2026-12-20 the prompt waited for the run's end:
+  conv-1797771984-pjjmhv sat 105 s with its CLI ready (fsmonitor 48 s,
+  dep-store 52 s). Plan: `research/2026-12-20-conversations-prompt-at-files-written.md`.
 - **Nothing is installed in the spawn — a resume included.** A resume's
   existing checkout is re-locked and installed (non-frozen) by a prepare run
   too: `setupWorktree`'s `existing` path. It used to be adopted in process
@@ -102,8 +120,8 @@ Design: [`research/2026-10-28-global-supervised-worktree-checkout.md`](../../../
 - Description: The worktree workspace: a conversation runs in its attempt's git checkout of this repo (`.claude/worktrees/<id>`), with a forked DB and config dir — checked out by the supervised worktree.prepare job (a detached child a restart does not kill) that the spawn job requests and waits on, resumable while the checkout exists. Keeps git's fsmonitor daemon running for main's own checkout and for exactly the checkouts in use — whose attempt is still retained, or that someone reads now (a checkout watch open in main's backend: a tab showing a closed conversation's edited files, a file explorer over it) — main only: worktree.fsmonitor-reconcile at start and every 10 minutes, one pass at a time; worktree.fsmonitor-on-read for a checkout whose first reader came; worktree.fsmonitor-release for the one checkout whose conversation closed.
 - Server:
   - Contributes: `trigger` "worktree.fsmonitor-on-conversation-ended"
-  - Uses: 42 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `infra/worktree` ×12
+  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra/worktree` ×13
     - `infra/jobs/supervised-job` ×6
     - `infra/jobs` ×4
     - `infra/git/fsmonitor` ×3

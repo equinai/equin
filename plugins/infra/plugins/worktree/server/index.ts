@@ -26,6 +26,7 @@ export {
   emptyWorktreeTrash,
   WorktreeGitTimeoutError,
 } from "./internal/worktree";
+export { checkoutInstall, type CheckoutInstall } from "./internal/install-gate";
 export {
   createSpareWorktree,
   pruneSpares,

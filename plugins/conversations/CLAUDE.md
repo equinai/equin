@@ -53,8 +53,10 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
   files exist (`WorkspacePrepareCtx.filesReady`: a checkout's files, before
   its install), so Claude Code's startup overlaps the rest of `prepare`. While
   the spawn is in flight a live agent does not move the row (`planLive`), so
-  every turn is held (turn-ledger's `isComingUp`) and no tool call can run
-  guards against a half-installed checkout. Once `prepare` returned the spawn
+  every turn is held (turn-ledger's `isComingUp`). A worktree's `prepare`
+  returns once the checkout's install is gated, not done: every tool call's
+  guard waits on that gate (`conversations/workspace/worktree`), so the
+  prompt goes at files-written. Once `prepare` returned the spawn
   types the oldest held turn — the launch prompt — into the agent
   (`typeLaunchTurn`), then hands the row over (`spawn-handover.ts`: an
   in-process mark that takes it out of `spawnInFlight` before the queue

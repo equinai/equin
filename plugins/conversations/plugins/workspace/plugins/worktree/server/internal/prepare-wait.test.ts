@@ -2,7 +2,10 @@ import { clockStamp } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/
 import { describe, expect, test } from "bun:test";
 import { isNonRetryableError } from "@plugins/infra/plugins/jobs/server";
 import type { SupervisedRunRow } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
-import type { CheckoutState } from "@plugins/infra/plugins/worktree/server";
+import type {
+  CheckoutInstall,
+  CheckoutState,
+} from "@plugins/infra/plugins/worktree/server";
 import {
   SUPERVISED_EXIT_SUPERSEDED,
   SUPERVISED_EXIT_TEMPFAIL,
@@ -39,6 +42,11 @@ type Outcome =
  */
 function world(opts: {
   state: CheckoutState;
+  /**
+   * The install's state at the start. Default: a complete checkout is
+   * installed (a resume's), any other is not.
+   */
+  install?: CheckoutInstall;
   outcomes?: Outcome[];
   openRun?: boolean;
   /**
@@ -51,12 +59,27 @@ function world(opts: {
    * loop's read of the run and its wait (a spare checkout's usual timing).
    */
   endsDuringFilesReady?: boolean;
+  /**
+   * An "ok" run writes the files, then takes the install gate at the next
+   * wake (a cold add's files read complete before its gate is held).
+   */
+  gatesAfterWrite?: boolean;
   /** Requests are absorbed: no run ever claims one (a lost claim). */
   lostClaims?: boolean;
+  /**
+   * Each wait SUSPENDS, as the real job's does: once time has passed it
+   * throws, and the caller walks the loop again from the top (`walk`) —
+   * memoized steps and resolved waits read back, all in-memory state lost.
+   */
+  suspends?: boolean;
   /** How long the machine sleeps inside each wait that times out. */
   napPerTimeoutMs?: number;
 }) {
   let state = opts.state;
+  // An "ok" run gates the install as it writes the files (`installing`), and
+  // leaves it `installed`; a failed one leaves an install it gated undone.
+  let install: CheckoutInstall =
+    opts.install ?? (state === "complete" ? "installed" : "not-installed");
   const outcomes = [...(opts.outcomes ?? [])];
   let run: (SupervisedRunRow & { outcome?: Outcome }) | null = null;
   let pendingRequest = false;
@@ -91,7 +114,13 @@ function world(opts: {
     ) {
       written = true;
       state = "complete";
+      if (!opts.gatesAfterWrite) install = "installing";
       log.push(`written:${run.id}`);
+      return true;
+    }
+    if (run?.open && written && install !== "installing") {
+      install = "installing";
+      log.push(`gated:${run.id}`);
       return true;
     }
     if (run?.open) {
@@ -99,14 +128,17 @@ function world(opts: {
       const outcome = outcomes.shift() ?? "ok";
       if (outcome === "ok") {
         state = "complete";
+        install = "installed";
         run = { ...run, open: false, exitCode: 0 };
       } else if (outcome === "tempfail") {
+        if (install === "installing") install = "not-installed";
         run = { ...run, open: false, exitCode: SUPERVISED_EXIT_TEMPFAIL };
       } else if (outcome === "superseded" || outcome === "superseded-spent") {
         run = { ...run, open: false, exitCode: SUPERVISED_EXIT_SUPERSEDED };
         // The job's own re-run, on the backend main serves now.
         if (outcome === "superseded") pendingRespawn = true;
       } else {
+        if (install === "installing") install = "not-installed";
         state = "unfinished";
         run = {
           ...run,
@@ -154,6 +186,7 @@ function world(opts: {
       pendingRequest = !opts.lostClaims;
       return Promise.resolve();
     },
+    installState: () => Promise.resolve(install),
     filesReady: () => {
       log.push("files-ready");
       if (opts.endsDuringFilesReady) advance();
@@ -163,6 +196,7 @@ function world(opts: {
       clockStamp(clock.wallMs, { boot: "B", asleepMs: clock.asleepMs }),
   };
 
+  const resolvedWaits = new Set<string>();
   const ctx = {
     step: async <R>(name: string, fn: () => Promise<R> | R): Promise<R> => {
       if (steps.has(name)) return steps.get(name) as R;
@@ -181,6 +215,7 @@ function world(opts: {
         settled: { recheck: () => Promise<boolean> } | { noRecheck: string };
       },
     ): Promise<T | null> => {
+      if (opts.suspends && resolvedWaits.has(waitOpts.name ?? "")) return null;
       log.push(`wait:${JSON.stringify(waitOpts.where)}`);
       if ("recheck" in waitOpts.settled && (await waitOpts.settled.recheck())) {
         log.push("rechecked");
@@ -190,6 +225,11 @@ function world(opts: {
         log.push("timeout");
         clock.wallMs += PREPARE_WAIT_MS;
         clock.asleepMs += Math.min(opts.napPerTimeoutMs ?? 0, PREPARE_WAIT_MS);
+      }
+      if (opts.suspends) {
+        resolvedWaits.add(waitOpts.name ?? "");
+        log.push("suspended");
+        throw SUSPENDED;
       }
       return null;
     },
@@ -201,18 +241,79 @@ function world(opts: {
   return { deps, ctx, log, steps };
 }
 
+const SUSPENDED = new Error("suspended");
+
+/** The spawn job over a suspending world: each suspend replays the loop from the top. */
+async function walk(w: ReturnType<typeof world>): Promise<void> {
+  for (;;) {
+    try {
+      await prepareWorktree(w.ctx, "att-1", w.deps);
+      return;
+    } catch (err) {
+      if (err !== SUSPENDED) throw err;
+    }
+  }
+}
+
 describe("prepareWorktree", () => {
-  test("a complete checkout (a resume) is still installed by a prepare run — nothing in process — its files ready at once", async () => {
-    const w = world({ state: "complete" });
+  test("replayed after each suspend, it is usable once the files are written and the install gated — not at the run's end", async () => {
+    // 2026-12-20, conv-1797775349-864lgu on the first build of this change:
+    // the replay after the wait did not know its request yet, took the open
+    // run for someone else's and waited for its end (prompt at +68.7 s,
+    // prepare-ended +68.4 s).
+    const w = world({ state: "absent", writesFirst: true, suspends: true });
+    await walk(w);
+    expect(w.log).toEqual([
+      "request",
+      'wait:{"attemptId":"att-1"}',
+      "claimed:run-0",
+      "suspended",
+      'wait:{"attemptId":"att-1"}',
+      "written:run-0",
+      "suspended",
+      "files-ready",
+    ]);
+    expect(w.log).not.toContain("ended:run-0");
+  });
+
+  test("a complete, installed checkout (a resume) still gets a prepare run — nothing in process — and is usable once that run holds its gate", async () => {
+    const w = world({ state: "complete", writesFirst: true });
     await prepareWorktree(w.ctx, "att-1", w.deps);
     expect(w.log).toEqual([
       // The files are already there: the agent may start before any run.
       "files-ready",
       "request",
-      'wait:{"kindId":"worktreeprepare"}',
+      'wait:{"attemptId":"att-1"}',
       "claimed:run-0",
-      'wait:{"kindId":"worktreeprepare","runId":"run-0"}',
-      "ended:run-0",
+      // Its older stamp is no answer: the run re-installs it under the gate.
+      'wait:{"attemptId":"att-1"}',
+      "written:run-0",
+    ]);
+    expect(w.log).not.toContain("ended:run-0");
+  });
+
+  test("a claimed spare reads complete with its own older stamp before its gate is held — not usable until it is", async () => {
+    // Review of this change: the spare's stamp made the window between the
+    // claim's lock and the gate read usable, and the frozen re-install ran
+    // under the agent's first tool call.
+    const w = world({
+      state: "absent",
+      writesFirst: true,
+      gatesAfterWrite: true,
+    });
+    const installState = w.deps.installState;
+    // The spare came installed: once its files are there, its stamp is.
+    w.deps.installState = async () => {
+      const i = await installState();
+      return i === "not-installed" && w.log.includes("written:run-0")
+        ? "installed"
+        : i;
+    };
+    await prepareWorktree(w.ctx, "att-1", w.deps);
+    expect(w.log.slice(-3)).toEqual([
+      "files-ready",
+      'wait:{"attemptId":"att-1"}',
+      "gated:run-0",
     ]);
   });
 
@@ -230,7 +331,9 @@ describe("prepareWorktree", () => {
     ]);
   });
 
-  test("the files are ready while the run still installs — then the run is waited on to its end", async () => {
+  test("the files written with their install gated are usable — the run's install and end are not waited for", async () => {
+    // 2026-12-20, conv-1797771984-pjjmhv: the prompt waited 105 s past a
+    // ready CLI for the run's dep-store, install and fsmonitor.
     const w = world({ state: "absent", writesFirst: true });
     await prepareWorktree(w.ctx, "att-1", w.deps);
     expect(w.log).toEqual([
@@ -239,21 +342,18 @@ describe("prepareWorktree", () => {
       "claimed:run-0",
       'wait:{"attemptId":"att-1"}',
       "written:run-0",
-      // The checkout reads complete under an open run: the agent starts now.
+      // The checkout reads complete under an open run holding its gate: the
+      // agent starts, and the loop returns — the spawn sends the prompt.
       "files-ready",
-      // From here on, the run's end.
-      'wait:{"kindId":"worktreeprepare","runId":"run-0"}',
-      "ended:run-0",
     ]);
+    expect(w.log).not.toContain("ended:run-0");
   });
 
-  test("a run that ends while the agent starts is seen by the wait's recheck — never waited out to its timeout", async () => {
-    // 2026-11-20: a quarter of spare launches waited exactly PREPARE_WAIT_MS
-    // here — the run's end was announced before the wait was armed.
+  test("files written before their install is gated are not usable — waited on until the gate is held", async () => {
     const w = world({
       state: "absent",
       writesFirst: true,
-      endsDuringFilesReady: true,
+      gatesAfterWrite: true,
     });
     await prepareWorktree(w.ctx, "att-1", w.deps);
     expect(w.log).toEqual([
@@ -263,8 +363,27 @@ describe("prepareWorktree", () => {
       'wait:{"attemptId":"att-1"}',
       "written:run-0",
       "files-ready",
-      "ended:run-0",
-      'wait:{"kindId":"worktreeprepare","runId":"run-0"}',
+      // No stamp, no gate: a tool call now would find nothing to wait on.
+      'wait:{"attemptId":"att-1"}',
+      "gated:run-0",
+    ]);
+    expect(w.log).not.toContain("timeout");
+  });
+
+  test("a run that ends while the agent starts is seen — never waited out to its timeout", async () => {
+    // 2026-11-20: a quarter of spare launches waited exactly PREPARE_WAIT_MS
+    // — the run's end was announced before the wait was armed.
+    const w = world({
+      state: "absent",
+      writesFirst: true,
+      gatesAfterWrite: true,
+      endsDuringFilesReady: true,
+    });
+    await prepareWorktree(w.ctx, "att-1", w.deps);
+    expect(w.log.slice(-4)).toEqual([
+      "files-ready",
+      "gated:run-0",
+      'wait:{"attemptId":"att-1"}',
       "rechecked",
     ]);
     expect(w.log).not.toContain("timeout");
@@ -286,20 +405,35 @@ describe("prepareWorktree", () => {
     await prepareWorktree(w.ctx, "att-1", w.deps);
     expect(w.log.filter((l) => l === "files-ready")).toHaveLength(1);
     expect(w.log.filter((l) => l === "request")).toHaveLength(2);
-    expect(w.log.at(-1)).toBe("ended:run-1");
+    expect(w.log.at(-1)).toBe("files-ready");
   });
 
-  test("an open run is waited on — never raced — and one this spawn did not request does not stand for its own", async () => {
-    const w = world({ state: "complete", openRun: true });
+  test("an open run over an installed checkout is usable once it holds the gate — no second run is requested beside it", async () => {
+    const w = world({ state: "complete", openRun: true, writesFirst: true });
     await prepareWorktree(w.ctx, "att-1", w.deps);
     expect(w.log).toEqual([
       "files-ready",
-      'wait:{"kindId":"worktreeprepare","runId":"run-0"}',
+      'wait:{"attemptId":"att-1"}',
+      "written:run-0",
+    ]);
+  });
+
+  test("an open run whose checkout is not installed nor gated is waited on — never raced", async () => {
+    const w = world({
+      state: "complete",
+      install: "not-installed",
+      openRun: true,
+    });
+    await prepareWorktree(w.ctx, "att-1", w.deps);
+    expect(w.log).toEqual([
+      "files-ready",
+      'wait:{"attemptId":"att-1"}',
       "ended:run-0",
+      // Not ours: a run of its own is still asked for, and waited on.
       "request",
-      'wait:{"kindId":"worktreeprepare"}',
+      'wait:{"attemptId":"att-1"}',
       "claimed:run-1",
-      'wait:{"kindId":"worktreeprepare","runId":"run-1"}',
+      'wait:{"attemptId":"att-1"}',
       "ended:run-1",
     ]);
   });
@@ -309,6 +443,7 @@ describe("prepareWorktree", () => {
     // complete, the run says it is not installed.
     const w = world({
       state: "complete",
+      install: "not-installed",
       outcomes: [{ error: "install" }, "ok"],
     });
     // `world` marks a failed run's checkout unfinished; keep it complete here.

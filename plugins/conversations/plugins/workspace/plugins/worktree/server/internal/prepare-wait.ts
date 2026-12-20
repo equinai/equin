@@ -7,7 +7,10 @@ import {
   type RunEndedPayload,
   type SupervisedRunRow,
 } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
-import type { CheckoutState } from "@plugins/infra/plugins/worktree/server";
+import type {
+  CheckoutInstall,
+  CheckoutState,
+} from "@plugins/infra/plugins/worktree/server";
 import {
   checkoutProgress,
   type CheckoutProgressPayload,
@@ -123,6 +126,12 @@ export interface PrepareDeps {
    * so it must be idempotent.
    */
   filesReady(): Promise<void>;
+  /**
+   * Where the checkout's install stands (`checkoutInstall`): `installing`
+   * while a run holds its install gate — the guard of every tool call waits
+   * on it — `installed` with its stamp, else `not-installed`.
+   */
+  installState(): Promise<CheckoutInstall>;
   /** Both clocks, now (`clockStampNow`): what a request's age is judged on. */
   now(): ClockStamp;
 }
@@ -149,13 +158,20 @@ interface PrepareRequest {
  * `checkoutState` reads `complete` (a claimed spare switched, a cold add's
  * tree written — the child discards only an `unfinished` one, so a complete
  * one stays) `deps.filesReady()` is called, and the agent starts in it while
- * the child goes on installing. Until then each wait is on the attempt's
- * `checkoutProgress` (its files written, or its run ended), after it on the
- * run's `runEnded`. The loop itself still returns only once the run is over.
+ * the child goes on installing. Then it is USABLE once a run holds its
+ * install gate (`installState` reads `installing`: the child holds it from
+ * before it announces the files until its install settled, and every tool
+ * call's guard waits on it): the loop returns, and the spawn sends the first
+ * prompt. The run's own end (install, fsmonitor, index refresh) is not waited
+ * for then — a run that fails after that point dead-letters on its own, and
+ * the agent's guard, finding no install, says so on every call (a spare's or
+ * a resume's older stamp survives a failed re-install: the agent then works
+ * on that older install of its own). Each wait is on the attempt's
+ * `checkoutProgress` (its files written under the gate, or its run ended).
  *
- * - A run is open → wait for it to end. Checked FIRST: a checkout can read
- *   complete while its child still installs it, and nothing here may race the
- *   child.
+ * - Files written, install gated → done. Before that:
+ * - A run is open → wait for it to move (its files and gate, or its end) —
+ *   nothing here requests a second run of the same checkout while one runs.
  * - A run THIS spawn requested exited 0 and the checkout is complete → done:
  *   that child made (or found), locked and installed it.
  * - Otherwise a run is needed — a resume too, whose checkout already exists:
@@ -211,11 +227,22 @@ export async function prepareWorktree(
     // Read after the run, so a run that ended in between is never taken for
     // one whose files are still being written.
     const state = await deps.checkoutState();
+    const install =
+      state === "complete" ? await deps.installState() : "not-installed";
     if (!filesReady && state === "complete") {
       await deps.filesReady();
       filesReady = true;
     }
-    // What this pass saw, read again once a wait is armed: the run it read
+    // Usable once the files are written and a run holds their install gate
+    // (`installing`): every tool call's guard waits on it, so the prompt
+    // goes now and nothing can outrun the install (dep-store, install) or
+    // need what follows it (fsmonitor, index refresh). A stamp alone
+    // (`installed`) is not enough while a run may still come or run: a
+    // claimed spare and a resume carry an older one, which their run
+    // re-installs under the gate — so `installed` counts only once a run of
+    // ours ended 0 (below). Missing the gate's window (a re-install of a
+    // few hundred ms) costs the wait for that run's end, as before.
+    if (state === "complete" && install === "installing") return; // What this pass saw, read again once a wait is armed: the run it read
     // having ended (or another one being newest), or the files it found
     // missing being there, is what the wait is for — and an event for it
     // that fired before the wait was armed reaches nobody. The spawn starts
@@ -226,17 +253,19 @@ export async function prepareWorktree(
       runId: run?.id ?? null,
       open: run?.open === true,
       filesReady,
+      install,
     };
     const moved = async (): Promise<boolean> => {
       const now = await deps.latestRun();
       if ((now?.id ?? null) !== seen.runId) return true;
       if ((now?.open === true) !== seen.open) return true;
-      return !seen.filesReady && (await deps.checkoutState()) === "complete";
+      if ((await deps.checkoutState()) !== "complete") return false;
+      return !seen.filesReady || (await deps.installState()) !== seen.install;
     };
     if (run?.open) {
-      await (filesReady
-        ? wait(ctx, deps.kindId, run.id, i, moved)
-        : waitProgress(ctx, attemptId, i, moved));
+      // Its files and its install gate are announced by `checkoutProgress`,
+      // its end too (`onEnded`) — the only moves this loop waits for.
+      await waitProgress(ctx, attemptId, i, moved);
       continue;
     }
     const ours = request !== null && run !== null && run.id !== request.after;
@@ -246,12 +275,11 @@ export async function prepareWorktree(
       !ours &&
       awakeBetween(request.at, deps.now()).awakeMs < PENDING_REQUEST_AWAKE_MS
     ) {
-      // Requested, not claimed yet: wait for any run of the kind to end — ours
-      // ends with one, and a timeout is a re-look. Before its files, for the
-      // attempt's checkout to move instead: the run writing them says so.
-      await (filesReady
-        ? wait(ctx, deps.kindId, null, i, moved)
-        : waitProgress(ctx, attemptId, i, moved));
+      // Requested, not claimed yet: wait for the attempt's checkout to move —
+      // its run writing the files, gating the install or ending (a claim
+      // lost to a run that was ending: that run is this attempt's, and its
+      // end says so). A timeout is a re-look.
+      await waitProgress(ctx, attemptId, i, moved);
       continue;
     }
     if (

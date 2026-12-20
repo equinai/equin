@@ -158,10 +158,22 @@ resolved npm packages by walking up into main's `node_modules`.
 `setupWorktree` takes a REQUIRED `onWritten`, called once the checkout's files
 are written and locked (every path: a claimed spare, a cold add, an existing
 checkout converged) and before its install, fsmonitor and index refresh. The
-`worktree.prepare` child uses it to wake the spawn, which starts its agent's
-process in the files while the rest runs (`conversations/workspace/worktree`).
-Whatever needs `node_modules` — a guard hook, `./equin` — still waits for
-`setupWorktree` to return.
+`worktree.prepare` child uses it to wake the spawn, which starts its agent in
+the files and sends its first prompt while the rest runs
+(`conversations/workspace/worktree`).
+
+**The install gate** (`server/internal/install-gate.ts`): an exclusive flock
+on `<admin dir>/install-gate.lock` (`INSTALL_GATE_FILE`, core), which
+`setupWorktree` itself takes BEFORE `onWritten` and releases once the install
+settled (`announceAndInstall`) — so no caller can announce files whose
+install nobody gates. The guard bootstrap waits on it shared before it judges
+a call (`guards/bin/bootstrap.ts`, `awaitCheckoutInstall`), and every Bash
+call — so every `./equin` — passes the guard first: what needs
+`node_modules` waits for exactly the install, and never resolves into main's.
+fsmonitor and the index refresh run after the release: they only speed later
+reads up. `checkoutInstall(path)` reads it without waiting: `installing`
+(gate held), `installed` (stamp), `not-installed`. A flock, so a dead child
+frees it.
 
 ## Every checkout records where its time went (`server/internal/setup-steps.ts`)
 
@@ -446,6 +458,7 @@ pid liveness.
   - Exports (types):
     - `AdoptResult`
     - `CheckoutHead`
+    - `CheckoutInstall`
     - `CheckoutSource`
     - `CheckoutState`
     - `CompositionMarker`
@@ -473,6 +486,7 @@ pid liveness.
   - Exports (values):
     - `addCheckout`
     - `appCheckoutOf`
+    - `checkoutInstall`
     - `checkoutState`
     - `claimingMarker`
     - `classifyNamespace`
@@ -538,8 +552,9 @@ pid liveness.
 - Exemptions:
   - Exempts itself from:
     - `worktree/no-raw-worktree-git` — `.` (sanctioned)
-    - `boundaries/no-platform-api` — `server/internal/composition-namespace.ts`, `server/internal/dep-store-pool.ts`, `server/internal/install-checkout.ts`, `server/internal/rename-pool.ts`, `server/internal/spare-name.ts`, `server/internal/spare.ts`, `server/internal/spec.ts`, `server/internal/tree-pool.ts`, `server/internal/worktree-op.ts`, `server/internal/worktree-op-marker.ts`, `server/internal/worktree.ts` (debt)
+    - `boundaries/no-platform-api` — `server/internal/composition-namespace.ts`, `server/internal/dep-store-pool.ts`, `server/internal/install-checkout.ts`, `server/internal/install-gate.ts`, `server/internal/rename-pool.ts`, `server/internal/spare-name.ts`, `server/internal/spare.ts`, `server/internal/spec.ts`, `server/internal/tree-pool.ts`, `server/internal/worktree-op.ts`, `server/internal/worktree-op-marker.ts`, `server/internal/worktree.ts` (debt)
     - `user-path/no-unproven-claim` — `server/internal/worktree.ts` (sanctioned)
+    - `user-path/no-unproven-claim` — `server/internal/install-gate.ts` (sanctioned)
     - `blocking-fs/no-sync-fs` — `server/internal/worktree-op-marker.ts` (sanctioned)
     - `repo-walk-safety/no-adhoc-repo-listing` — `server/internal/worktree.ts` (sanctioned)
   - Exempted by: `infra/worktree` (0 debt)
@@ -551,6 +566,8 @@ pid liveness.
     - `ATTEMPT_BRANCH_PREFIX`
     - `attemptBranchName`
     - `attemptBranchRef`
+    - `INSTALL_GATE_FILE`
+    - `INSTALL_STAMP_REL`
     - `isOpKind`
     - `OP_KIND_IDS`
     - `OP_KINDS`

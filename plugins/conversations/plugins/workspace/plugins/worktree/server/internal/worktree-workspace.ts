@@ -12,6 +12,7 @@ import {
 import { attemptBranchName } from "@plugins/infra/plugins/worktree/core";
 import { latestSupervisedRun } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
 import {
+  checkoutInstall,
   checkoutState,
   ensureMainWorktreeRoot,
   gitWorktreesDir,
@@ -50,8 +51,11 @@ export const worktreeWorkspace: WorkspaceImpl<"worktree"> = {
   // `worktree.prepare` child, which a backend restart does not kill — a
   // resume's existing checkout too; this only requests it and waits, durably
   // (see `prepareWorktree`). Its files come first: once they read complete,
-  // `filesReady` starts the agent while the child still installs. Nothing here spawns: a child of the backend dies
-  // with every restart that overlaps it.
+  // `filesReady` starts the agent while the child still installs, and once
+  // that install is gated (the checkout's install gate, which every tool
+  // call's guard waits on) this returns and the first prompt goes. Nothing
+  // here spawns: a child of the backend dies with every restart that
+  // overlaps it.
   //
   // `signal` is the spawn dispatch's deadline, bounding the git reads of
   // `checkoutState`.
@@ -70,6 +74,7 @@ export const worktreeWorkspace: WorkspaceImpl<"worktree"> = {
       request: async () => {
         await worktreePrepareJob.enqueue(input);
       },
+      installState: () => checkoutInstall(path),
       filesReady,
       now: clockStampNow,
     });

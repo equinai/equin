@@ -82,6 +82,41 @@ export function assertCheckoutInstalled(script: string): void {
     throw new CheckoutNotInstalledError(root);
 }
 
+// ── The install gate ────────────────────────────────────────────────────────
+//
+// A launch's agent gets its first prompt while its checkout still installs
+// (infra/worktree's install gate): `setupWorktree` holds the gate exclusive
+// from before it announces the files until the install settled. A call
+// judged meanwhile would find no stamp and run main's guard instead, so the
+// bootstrap first waits for the gate — for exactly the install.
+
+/** infra/worktree's `INSTALL_GATE_FILE`, in the checkout's admin dir; `bootstrap.test.ts` pins the copy. */
+export const INSTALL_GATE_FILE = "install-gate.lock";
+
+/**
+ * Wait until nobody installs the checkout holding `script`: a blocking shared
+ * flock of its install gate, released at once. A gate nobody ever took (no
+ * file — main's checkout, a checkout made before the gate) is no wait.
+ * Unbounded here: a hook still waiting at Claude Code's hook timeout is
+ * blocked (`onFailure: "block"`), never run unguarded.
+ */
+export function awaitCheckoutInstall(script: string): void {
+  const admin = adminDirOf(checkoutRootOf(script));
+  if (admin === null) return;
+  let fd: number;
+  try {
+    fd = openSync(join(admin, INSTALL_GATE_FILE), constants.O_RDONLY);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw err;
+  }
+  try {
+    flockSharedSync(fd);
+  } finally {
+    closeSync(fd); // closing the descriptor drops the lock
+  }
+}
+
 // ── The main-slot lease ─────────────────────────────────────────────────────
 //
 // A guard run from one of main's slots (infra/git/main-slots) — a scratch

@@ -139,14 +139,13 @@ export const spawnConversationJob = defineJob({
       const workspace = Workspace.get(spec.kind);
       const runtime = Runtime.get(runtimeId);
       // The agent's process starts as soon as the workspace's files exist
-      // (its cwd), not once the workspace is ready: Claude Code's own startup
-      // (~4 s, the same in an empty dir) then runs while the workspace's
-      // `prepare` finishes what only the first turn needs — a checkout's
-      // install and index refresh. It starts with no prompt, and the row
-      // stays `starting` (plan-update: a spawn in flight holds it), so every
-      // turn — the launch prompt and anything sent meanwhile — stays held:
-      // nothing reaches the agent, and no tool call runs its guards, before
-      // the workspace is ready.
+      // (its cwd): Claude Code's own startup (~4 s, the same in an empty dir)
+      // then runs while the workspace's `prepare` goes on. It starts with no
+      // prompt, and the row stays `starting` (plan-update: a spawn in flight
+      // holds it), so every turn stays held until `prepare` returns — which
+      // a worktree does once its install is GATED, not done: every tool
+      // call's guard waits on the checkout's install gate, so the prompt
+      // goes at files-written and only a tool call waits for the install.
       //
       // Idempotent: called again on a replay of `prepare` (each wake of a
       // suspended spawn re-walks it), and a retry whose earlier attempt
@@ -195,7 +194,7 @@ export const spawnConversationJob = defineJob({
       // this attempt — `onDead` stops the agent of a launch that died, which
       // must never be one that already took its prompt.
       await clearSpawnFailure(conversationId);
-      // The workspace is ready: the oldest held turn — the launch's own
+      // The workspace is usable: the oldest held turn — the launch's own
       // prompt (kind `launch`), else one the user sent while this was
       // starting — goes to the agent now (path A of held-turn delivery,
       // turns.ts). The rest wait for the flush the status flip triggers.

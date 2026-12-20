@@ -14,6 +14,7 @@ export default [
       "server/internal/composition-namespace.ts",
       "server/internal/dep-store-pool.ts",
       "server/internal/install-checkout.ts",
+      "server/internal/install-gate.ts",
       "server/internal/rename-pool.ts",
       "server/internal/spare-name.ts",
       "server/internal/spare.ts",
@@ -33,6 +34,13 @@ export default [
     kind: "sanctioned",
     reason:
       "The main worktree — git's first `worktree list` entry, the checkout the app runs from (ensureMainWorktreeRoot). Every other listed path stays a plain string: git lists worktrees wherever their owner put them. And an external repository's root (externalRoot: a project a repo workspace runs in), claimed at that one boundary so the checkout routines typed over AppPath can run on it — they reach it only through git children and async fs, never a synchronous call.",
+  },
+  {
+    rule: "user-path/no-unproven-claim",
+    paths: ["server/internal/install-gate.ts"],
+    kind: "sanctioned",
+    reason:
+      "An agent checkout this plugin made (`<main worktree>/.claude/worktrees/<attempt>`, setupWorktree's own path, or the same path a waiter derives for that attempt): the app owns it, and its admin dir is read to find the checkout's install gate.",
   },
   {
     rule: "blocking-fs/no-sync-fs",

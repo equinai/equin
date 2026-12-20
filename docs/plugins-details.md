@@ -32544,8 +32544,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`worktree`** — The worktree workspace: a conversation runs in its attempt's git checkout of this repo (`.claude/worktrees/<id>`), with a forked DB and config dir — checked out by the supervised worktree.prepare job (a detached child a restart does not kill) that the spawn job requests and waits on, resumable while the checkout exists. Keeps git's fsmonitor daemon running for main's own checkout and for exactly the checkouts in use — whose attempt is still retained, or that someone reads now (a checkout watch open in main's backend: a tab showing a closed conversation's edited files, a file explorer over it) — main only: worktree.fsmonitor-reconcile at start and every 10 minutes, one pass at a time; worktree.fsmonitor-on-read for a checkout whose first reader came; worktree.fsmonitor-release for the one checkout whose conversation closed.
           - Server:
             - Contributes: `trigger` "worktree.fsmonitor-on-conversation-ended"
-            - Uses: 42 symbols — full list in [`plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md`](../plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md)
-              - `infra/worktree` ×12
+            - Uses: 43 symbols — full list in [`plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md`](../plugins/conversations/plugins/workspace/plugins/worktree/REFERENCE.md)
+              - `infra/worktree` ×13
               - `infra/jobs/supervised-job` ×6
               - `infra/jobs` ×4
               - `infra/git/fsmonitor` ×3
@@ -42702,7 +42702,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/spawn/daemon/bundle` (1 debt)
               - `infra/ssh` (2 debt)
               - `infra/stack-sampler` (1 debt)
-              - `infra/worktree` (11 debt)
+              - `infra/worktree` (12 debt)
               - `infra/worktree/reclaim` (2 debt)
               - `integrations/youtube/audio-fetch` (3 debt)
               - `packages/flock` (2 debt)
@@ -43454,10 +43454,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 242 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 243 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×74
               - `primitives` ×38
-              - `conversations` ×28
+              - `conversations` ×29
               - `page` ×26
               - `debug` ×12
               - `tasks` ×9
@@ -51669,6 +51669,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types):
           - `AdoptResult`
           - `CheckoutHead`
+          - `CheckoutInstall`
           - `CheckoutSource`
           - `CheckoutState`
           - `CompositionMarker`
@@ -51696,6 +51697,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `addCheckout`
           - `appCheckoutOf`
+          - `checkoutInstall`
           - `checkoutState`
           - `claimingMarker`
           - `classifyNamespace`
@@ -51761,8 +51763,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from:
           - `worktree/no-raw-worktree-git` — `.` (sanctioned)
-          - `boundaries/no-platform-api` — `server/internal/composition-namespace.ts`, `server/internal/dep-store-pool.ts`, `server/internal/install-checkout.ts`, `server/internal/rename-pool.ts`, `server/internal/spare-name.ts`, `server/internal/spare.ts`, `server/internal/spec.ts`, `server/internal/tree-pool.ts`, `server/internal/worktree-op.ts`, `server/internal/worktree-op-marker.ts`, `server/internal/worktree.ts` (debt)
+          - `boundaries/no-platform-api` — `server/internal/composition-namespace.ts`, `server/internal/dep-store-pool.ts`, `server/internal/install-checkout.ts`, `server/internal/install-gate.ts`, `server/internal/rename-pool.ts`, `server/internal/spare-name.ts`, `server/internal/spare.ts`, `server/internal/spec.ts`, `server/internal/tree-pool.ts`, `server/internal/worktree-op.ts`, `server/internal/worktree-op-marker.ts`, `server/internal/worktree.ts` (debt)
           - `user-path/no-unproven-claim` — `server/internal/worktree.ts` (sanctioned)
+          - `user-path/no-unproven-claim` — `server/internal/install-gate.ts` (sanctioned)
           - `blocking-fs/no-sync-fs` — `server/internal/worktree-op-marker.ts` (sanctioned)
           - `repo-walk-safety/no-adhoc-repo-listing` — `server/internal/worktree.ts` (sanctioned)
         - Exempted by: `infra/worktree` (0 debt)
@@ -51774,6 +51777,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ATTEMPT_BRANCH_PREFIX`
           - `attemptBranchName`
           - `attemptBranchRef`
+          - `INSTALL_GATE_FILE`
+          - `INSTALL_STAMP_REL`
           - `isOpKind`
           - `OP_KIND_IDS`
           - `OP_KINDS`

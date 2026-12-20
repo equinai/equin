@@ -47,6 +47,15 @@ bootstrap checks for the install stamp (`node_modules/.equin-deps`, a literal
 resolve the guard's npm packages by walking up into main's `node_modules`. So a
 missing stamp is a live failure with that reason, and main's guard runs.
 Checkouts install at creation (`infra/worktree`), so this is the backstop.
+
+**A checkout still installing is waited for.** A launch's agent gets its first
+prompt as its checkout's files are written, while the install runs under the
+checkout's install gate (`infra/worktree`: an exclusive flock in its admin dir,
+`INSTALL_GATE_FILE`, pinned by `bootstrap.test.ts`). Before the stamp check the
+bootstrap takes that gate shared and lets it go (`awaitCheckoutInstall`): no
+gate file or a free gate is no wait; a held one is a wait for exactly the
+install, after which the checkout's own guard judges. Unbounded on purpose: a
+hook still waiting at Claude Code's hook timeout is blocked, never run.
 `bin/stop-guard.ts` is the same shape — stamp check, then `import("./stop-hook")`
 — but fails open: no stamp, exit 0 with the reason on stderr. The check measures
 both entry points.

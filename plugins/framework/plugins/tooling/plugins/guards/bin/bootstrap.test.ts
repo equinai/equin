@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -18,9 +18,15 @@ import { openOwnedFdSync } from "@plugins/packages/plugins/owned-fd/core";
 import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { STAMP_REL } from "@plugins/framework/plugins/cli/plugins/bootstrap/cli";
 import {
+  INSTALL_GATE_FILE as WORKTREE_GATE_FILE,
+  INSTALL_STAMP_REL as WORKTREE_STAMP_REL,
+} from "@plugins/infra/plugins/worktree/core";
+import {
   adminDirOf,
   assertCheckoutInstalled,
+  awaitCheckoutInstall,
   CheckoutNotInstalledError,
+  INSTALL_GATE_FILE,
   GIT_LOCK_DIR,
   holdGuardLease,
   noteGuardDrain,
@@ -161,8 +167,9 @@ describe("assertCheckoutInstalled", () => {
     return { root, script: join(bin, "guard.ts") };
   }
 
-  test("the stamp it looks for is the one ensureDeps writes", () => {
+  test("the stamp it looks for is the one ensureDeps writes — and infra/worktree reads", () => {
     expect(INSTALL_STAMP_REL).toBe(STAMP_REL);
+    expect(WORKTREE_STAMP_REL).toBe(STAMP_REL);
   });
 
   test("no stamp is a named failure, so main's guard runs with the reason", async () => {
@@ -191,6 +198,59 @@ describe("assertCheckoutInstalled", () => {
     mkdirSync(join(root, "node_modules"));
     writeFileSync(join(root, STAMP_REL), "{}");
     expect(() => assertCheckoutInstalled(script)).not.toThrow();
+  });
+});
+
+describe("the install gate", () => {
+  let base = "";
+  afterEach(() => {
+    if (base) rmSync(base, { recursive: true, force: true });
+  });
+
+  // A linked-worktree-shaped checkout whose git dir exists, and its gate path.
+  function checkout(): { script: string; gate: string } {
+    base = realpathSync(mkdtempSync(join(tmpdir(), "guard-gate-")));
+    const root = join(base, "wt");
+    const gitDir = join(base, "gitdir");
+    mkdirSync(join(root, "bin"), { recursive: true });
+    mkdirSync(join(gitDir, GIT_LOCK_DIR), { recursive: true });
+    writeFileSync(join(root, ".git"), `gitdir: ${gitDir}\n`);
+    return {
+      script: join(root, "bin", "guard.ts"),
+      gate: join(gitDir, GIT_LOCK_DIR, INSTALL_GATE_FILE),
+    };
+  }
+
+  test("its file is the one infra/worktree's setupWorktree holds", () => {
+    expect(INSTALL_GATE_FILE).toBe(WORKTREE_GATE_FILE);
+  });
+
+  test("a gate nobody ever took is no wait", () => {
+    const { script } = checkout();
+    expect(() => awaitCheckoutInstall(script)).not.toThrow();
+  });
+
+  test("a guard judged while the checkout installs waits for the install, then goes on", async () => {
+    const { script, gate } = checkout();
+    const held = openOwnedFdSync(asAppPath(gate), "w");
+    expect(flockTry(held.fd)).toBe(true);
+    // In a child: the wait blocks its thread, as it does in the hook.
+    const waiter = spawn(
+      process.execPath,
+      [
+        "-e",
+        `const { awaitCheckoutInstall } = await import(${JSON.stringify(join(import.meta.dir, "bootstrap.ts"))}); awaitCheckoutInstall(${JSON.stringify(script)}); console.log("through");`,
+      ],
+      { stdio: ["ignore", "pipe", "inherit"] },
+    );
+    let out = "";
+    waiter.stdout.on("data", (b: Buffer) => (out += b.toString()));
+    const exited = new Promise<number | null>((r) => waiter.on("exit", r));
+    await Bun.sleep(400);
+    expect(out).toBe("");
+    held.close(); // the install settled: the gate is free
+    expect(await exited).toBe(0);
+    expect(out.trim()).toBe("through");
   });
 });
 
