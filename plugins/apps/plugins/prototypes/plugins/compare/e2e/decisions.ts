@@ -484,7 +484,7 @@ function staleWhy(d: Decision, seen: Sighting): { why: string } | null {
     case "app":
       return seen.matched === 0
         ? {
-            why: `orphaned: ${t.selector} matches nothing visible in the ${t.on} (${seen.states.join(", ")}) — remove it, or point it at what it meant`,
+            why: `orphaned: ${t.selector} matches nothing on screen in the ${t.on} (${seen.states.join(", ")}) — remove it, or point it at what it meant`,
           }
         : null;
     case "token-group":

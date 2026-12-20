@@ -11,7 +11,25 @@ import type { RawColor } from "./values";
 /** What the kit offers the passes that call it. */
 export interface PageKit {
   color(css: string): RawColor;
+  /**
+   * Its ::before / ::after can draw: they lie outside its box, so an owner
+   * with no box of its own (a 0×0 anchor holding a dot) keeps them while its
+   * CSS lets it draw and no ancestor clips its place away.
+   */
+  pseudoShown(el: Element): boolean;
+  /** Its CSS lets it draw (display, visibility, opacity): says nothing of where its box lands. */
   visible(el: Element): boolean;
+  /**
+   * Some pixel of it reaches the screen: `visible`, and some part of its box
+   * is left by every ancestor that clips it (an `overflow: hidden` pane at
+   * zero width, the document's own extent), and — where that part is in the
+   * viewport — not covered whole by another element that paints (a few
+   * points hit-tested, never every pixel). What scrolling reaches counts: a
+   * scroller clips to its scrolled extent, and a part outside the viewport
+   * is not hit-tested. Coverage's definition of drawn; `pointOf` aims at the
+   * same clipped box.
+   */
+  onScreen(el: Element): boolean;
   /** It paints a box a person can see; given the element, a fill equal to the one under it does not count. */
   paintsBox(cs: CSSStyleDeclaration, el?: Element): boolean;
   /** The element drawing an element's words (its first non-icon text run's parent); null = none. */
@@ -94,7 +112,17 @@ export function installPageKit(maxChildren: number): void {
     }
     return { css, rgba: null };
   };
-  const clear = (css: string): boolean => color(css).rgba?.[3] === 0;
+  // Memoized: a computed colour string always resolves the same, and the
+  // on-screen hit test asks it of every element over a tested point.
+  const clearMemo = new Map<string, boolean>();
+  const clear = (css: string): boolean => {
+    let c = clearMemo.get(css);
+    if (c === undefined) {
+      c = color(css).rgba?.[3] === 0;
+      clearMemo.set(css, c);
+    }
+    return c;
+  };
 
   const splitTop = (css: string): string[] => {
     const out: string[] = [];
@@ -566,22 +594,323 @@ export function installPageKit(maxChildren: number): void {
     };
   };
 
+  // --- on screen -----------------------------------------------------------
+
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const empty = (b: Box): boolean => b.right <= b.left || b.bottom <= b.top;
+  const meet = (a: Box, b: Box): Box => ({
+    left: Math.max(a.left, b.left),
+    top: Math.max(a.top, b.top),
+    right: Math.min(a.right, b.right),
+    bottom: Math.min(a.bottom, b.bottom),
+  });
+  const viewport = (): Box => ({
+    left: 0,
+    top: 0,
+    right: innerWidth,
+    bottom: innerHeight,
+  });
+  // A display:contents element has no box of its own: its contents' is the
+  // one it draws in.
+  const boxOf = (el: Element): Box => {
+    if (getComputedStyle(el).display !== "contents") {
+      return el.getBoundingClientRect();
+    }
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect();
+  };
+  // It is the containing block of fixed / absolute descendants whatever its
+  // own position (a transform in any spelling, a filter, perspective,
+  // containment, or the promise of one through will-change).
+  const holdsFixed = (cs: CSSStyleDeclaration): boolean =>
+    cs.transform !== "none" ||
+    cs.translate !== "none" ||
+    cs.rotate !== "none" ||
+    cs.scale !== "none" ||
+    cs.filter !== "none" ||
+    cs.backdropFilter !== "none" ||
+    cs.perspective !== "none" ||
+    cs.transformStyle === "preserve-3d" ||
+    /\b(transform|translate|rotate|scale|filter|perspective)\b/.test(
+      cs.willChange,
+    ) ||
+    /\b(paint|layout|strict|content)\b/.test(cs.contain) ||
+    /size/.test(cs.containerType);
+  // Overflow clips only a box that holds block content: an inline box (or a
+  // table row / group) ignores it, and an svg's own viewport clipping is
+  // not a box this reads (its clientWidth is 0).
+  const clipsChildren = (a: Element, cs: CSSStyleDeclaration): boolean =>
+    !(a instanceof SVGElement) &&
+    cs.display !== "inline" &&
+    !/^table-(row|row-group|header-group|footer-group|column|column-group)$/.test(
+      cs.display,
+    ) &&
+    (cs.overflowX !== "visible" || cs.overflowY !== "visible");
+  // One axis of a clipping ancestor, in viewport px (`scale`: its drawn
+  // size over its layout size, for a transformed clipper): its padding box
+  // on that axis, and whether it scrolls there (`auto` / `scroll` with room
+  // to show something) — `hidden` / `clip`, or a zero-size scroller, only
+  // cut.
+  const clipAxis = (
+    overflow: string,
+    from: number,
+    size: number,
+    scale: number,
+  ): { range: [number, number]; scrolls: boolean } | null => {
+    if (overflow === "visible") return null;
+    return {
+      range: [from, from + size * scale],
+      scrolls: (overflow === "auto" || overflow === "scroll") && size > 0,
+    };
+  };
+  /**
+   * Where `el` lands, against every ancestor that clips it on its
+   * containing-block chain (an absolute descendant escapes a static
+   * `overflow: hidden` parent; a fixed one escapes everything up to a
+   * transform), in viewport coordinates:
+   * - `now`: the part of its box shown at the current scroll positions;
+   * - `reach`: empty when no scrolling shows any of it. A scroller stands in
+   *   for what it scrolls — the content it holds is reachable (either way:
+   *   a reversed flow scrolls up or left), so from there up the chain the
+   *   scroller's own box is what the clips above judge. The document is the
+   *   last scroller (the viewport, for a fixed element nothing holds).
+   */
+  const shownBox = (el: Element): { now: Box; reach: Box } => {
+    let now = boxOf(el);
+    let reach = now;
+    let position = getComputedStyle(el).position;
+    for (
+      let a = el.parentElement;
+      // A zero-size box (a 0×0 anchor) is walked on: only a box an ancestor
+      // cut past nothing ends the walk.
+      a &&
+      a !== document.documentElement &&
+      reach.right >= reach.left &&
+      reach.bottom >= reach.top;
+      a = a.parentElement
+    ) {
+      const cs = getComputedStyle(a);
+      if (cs.display === "contents") continue;
+      const holds =
+        position === "fixed"
+          ? holdsFixed(cs)
+          : position === "absolute"
+            ? cs.position !== "static" || holdsFixed(cs)
+            : true;
+      if (!holds) continue;
+      position = cs.position;
+      if (!clipsChildren(a, cs)) continue;
+      const r = a.getBoundingClientRect();
+      const he = a as HTMLElement;
+      const sx = he.offsetWidth > 0 ? r.width / he.offsetWidth : 1;
+      const sy = he.offsetHeight > 0 ? r.height / he.offsetHeight : 1;
+      const x = clipAxis(
+        cs.overflowX,
+        r.left + a.clientLeft * sx,
+        a.clientWidth,
+        sx,
+      );
+      const y = clipAxis(
+        cs.overflowY,
+        r.top + a.clientTop * sy,
+        a.clientHeight,
+        sy,
+      );
+      const [left, right] = x?.range ?? [-Infinity, Infinity];
+      const [top, bottom] = y?.range ?? [-Infinity, Infinity];
+      now = meet(now, { left, top, right, bottom });
+      reach = {
+        left: x?.scrolls ? left : Math.max(reach.left, left),
+        right: x?.scrolls ? right : Math.min(reach.right, right),
+        top: y?.scrolls ? top : Math.max(reach.top, top),
+        bottom: y?.scrolls ? bottom : Math.min(reach.bottom, bottom),
+      };
+    }
+    if (position === "fixed") {
+      return { now: meet(now, viewport()), reach: meet(reach, viewport()) };
+    }
+    const root = document.documentElement;
+    const page = {
+      left: -scrollX,
+      top: -scrollY,
+      right: -scrollX + Math.max(root.scrollWidth, innerWidth),
+      bottom: -scrollY + Math.max(root.scrollHeight, innerHeight),
+    };
+    return { now: meet(now, page), reach: meet(reach, page) };
+  };
+  const alphaMemo = new Map<string, number>();
+  const alphaOf = (css: string): number => {
+    let a = alphaMemo.get(css);
+    if (a === undefined) {
+      const rgba = color(css).rgba;
+      if (!rgba) throw new Error(`page-kit: cannot read the colour "${css}"`);
+      a = rgba[3];
+      alphaMemo.set(css, a);
+    }
+    return a;
+  };
+  // An element hides what is under it where it paints an opaque fill with
+  // nothing see-through above it on the way to `stop`: a dimming backdrop,
+  // a fading layer, a transparent picture (an svg, a png avatar, a canvas)
+  // hide nothing.
+  const hides = (
+    e: Element,
+    cs: CSSStyleDeclaration,
+    stop: Element,
+  ): boolean => {
+    const tag = e.tagName.toLowerCase();
+    if (
+      tag !== "video" &&
+      tag !== "iframe" &&
+      alphaOf(cs.backgroundColor) < 1
+    ) {
+      return false;
+    }
+    for (let o: Element | null = e; o && o !== stop; o = o.parentElement) {
+      if (Number(getComputedStyle(o).opacity) < 1) return false;
+    }
+    return true;
+  };
+  /**
+   * At (x, y), something is drawn over `el`'s own paint: an element on the
+   * path from the hit up to the ancestor it shares with `el` hides what is
+   * under it (`hides`). A hit on `el` or an ancestor (what shows through it)
+   * covers nothing, nor does a transparent layer (a stretched click target).
+   * Inside `el`, only a child filling all of `el`'s shown box covers it (a
+   * frame its body fills shows nothing of itself): children leaving gaps (a
+   * grid drawing its lines with a gap over its background) leave it seen.
+   * null: no answer at that point (the hit test found nothing: Chromium
+   * rounds a point half a pixel from the viewport's edge out of it).
+   */
+  const coveredAt = (
+    el: Element,
+    shown: Box,
+    inScroller: boolean,
+    x: number,
+    y: number,
+  ): boolean | null => {
+    const hit = document.elementFromPoint(x, y);
+    if (hit === null) return null;
+    const inside = el.contains(hit);
+    // Scrolling moves it from under what is drawn over it now (a sticky
+    // header, a fixed bar): only a child that fills it hides it for good.
+    if (!inside && inScroller) return false;
+    const stop = inside ? el : null;
+    for (
+      let e: Element | null = hit;
+      e && !e.contains(el);
+      e = e.parentElement
+    ) {
+      const cs = getComputedStyle(e);
+      if (!hides(e, cs, stop ?? commonAncestor(e, el))) continue;
+      if (!inside) return true;
+      const r = e.getBoundingClientRect();
+      if (
+        r.left <= shown.left + 0.5 &&
+        r.top <= shown.top + 0.5 &&
+        r.right >= shown.right - 0.5 &&
+        r.bottom >= shown.bottom - 0.5
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+  // It sits in a container that scrolls (the document included): one with
+  // content beyond its room on an axis it lets scroll.
+  const scrolls = (el: Element): boolean => {
+    for (let a = el.parentElement; a; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      const root = a === document.documentElement || a === document.body;
+      const sx =
+        cs.overflowX === "auto" ||
+        cs.overflowX === "scroll" ||
+        (root && cs.overflowX === "visible");
+      const sy =
+        cs.overflowY === "auto" ||
+        cs.overflowY === "scroll" ||
+        (root && cs.overflowY === "visible");
+      if (sx && a.scrollWidth > a.clientWidth + 1) return true;
+      if (sy && a.scrollHeight > a.clientHeight + 1) return true;
+    }
+    return false;
+  };
+  const commonAncestor = (a: Element, b: Element): Element => {
+    let c: Element | null = a;
+    while (c && !c.contains(b)) c = c.parentElement;
+    return c ?? document.documentElement;
+  };
+  // It paints at its edge (a border, an outline, a shadow): a child filling
+  // its padding box never hides that.
+  const paintsEdge = (cs: CSSStyleDeclaration): boolean =>
+    SIDES.some(
+      (s) =>
+        parseFloat(cs.getPropertyValue(`border-${s.toLowerCase()}-width`)) >
+          0 &&
+        cs.getPropertyValue(`border-${s.toLowerCase()}-style`) !== "none" &&
+        !clear(cs.getPropertyValue(`border-${s.toLowerCase()}-color`)),
+    ) ||
+    (cs.outlineStyle !== "none" &&
+      parseFloat(cs.outlineWidth) > 0 &&
+      !clear(cs.outlineColor)) ||
+    shadowVisible(cs.boxShadow);
+  const onScreen = (el: Element): boolean => {
+    if (!visible(el)) return false;
+    const { now: box, reach } = shownBox(el);
+    if (empty(reach)) return false;
+    // Hit-tested where it is shown in the viewport now (a part reached only
+    // by scrolling is not). An element taking no pointer events is passed
+    // through by the hit test, which then finds what is under it: no answer
+    // about what is over it.
+    const seen = meet(box, viewport());
+    const cs = getComputedStyle(el);
+    if (empty(seen) || cs.pointerEvents === "none") return true;
+    const edge = paintsEdge(cs);
+    const inScroller = scrolls(el);
+    // Nine points: the corners and the edges' middles a pixel in, and the
+    // centre. Covered at every point that answers: off screen; no point
+    // answering: on. Its edge paint (border, outline, shadow) is covered
+    // only by something outside it.
+    const inset = (from: number, to: number): number[] =>
+      to - from > 2 ? [from + 1, (from + to) / 2, to - 1] : [(from + to) / 2];
+    let answered = false;
+    for (const y of inset(seen.top, seen.bottom)) {
+      for (const x of inset(seen.left, seen.right)) {
+        const covered = coveredAt(el, box, inScroller, x, y);
+        if (covered === false) return true;
+        if (covered === null) continue;
+        if (edge && el.contains(document.elementFromPoint(x, y))) return true;
+        answered = true;
+      }
+    }
+    return !answered;
+  };
+
+  const pseudoShown = (el: Element): boolean => {
+    if (onScreen(el)) return true;
+    const own = boxOf(el);
+    if ((own.right - own.left) * (own.bottom - own.top) !== 0) return false;
+    if (!visible(el)) return false;
+    const { reach } = shownBox(el);
+    return reach.right >= reach.left && reach.bottom >= reach.top;
+  };
+
   const pointOf = (
     el: Element,
   ): { x: number; y: number } | { blocked: string } => {
     el.scrollIntoView({ block: "center", inline: "center" });
-    // The centre of its part in the viewport: an element taller than the
-    // viewport (a panel) is reached where it shows.
-    const r = el.getBoundingClientRect();
-    const left = Math.max(r.left, 0);
-    const right = Math.min(r.right, innerWidth);
-    const top = Math.max(r.top, 0);
-    const bottom = Math.min(r.bottom, innerHeight);
-    if (right <= left || bottom <= top) {
-      return { blocked: "no part of it is in the viewport" };
+    // The centre of its shown part in the viewport: an element taller than
+    // the viewport (a panel) is reached where it shows, one half clipped
+    // away by a scroller where the other half is.
+    const shown = meet(shownBox(el).now, viewport());
+    if (empty(shown)) {
+      return {
+        blocked: "no part of it is on screen (clipped, or off the viewport)",
+      };
     }
-    const x = (left + right) / 2;
-    const y = (top + bottom) / 2;
+    const x = (shown.left + shown.right) / 2;
+    const y = (shown.top + shown.bottom) / 2;
     const hit = document.elementFromPoint(x, y);
     if (hit === null) return { blocked: "its centre is outside the viewport" };
     if (hit !== el && !el.contains(hit)) {
@@ -598,6 +927,8 @@ export function installPageKit(maxChildren: number): void {
   w.__pmKit = {
     color,
     visible,
+    onScreen,
+    pseudoShown,
     paintsBox,
     wordsOf,
     readChildren,
@@ -658,11 +989,11 @@ export interface CoverageInPage {
   kinds: CoverageKind[];
   /** The unmeasured parts, largest first. */
   unmappedParts: UnmappedPart[];
-  /** The mapping's open items on this side (drawn here only, not decided yet), and how many visible elements each took out with their subtrees. */
+  /** The mapping's open items on this side (drawn here only, not decided yet), and how many elements with something on screen each took out with their subtrees. */
   openSideOnly: { selector: string; count: number }[];
-  /** The mapping's sample-content selectors, and how many visible elements each took out. */
+  /** The mapping's sample-content selectors, and how many elements with something on screen each took out. */
   sampleContent: { selector: string; count: number }[];
-  /** The mapping's decided differences on this side (drawn here only: a `mock` / `app` decision), and how many visible elements each took out with their subtrees. */
+  /** The mapping's decided differences on this side (drawn here only: a `mock` / `app` decision), and how many elements with something on screen each took out with their subtrees. */
   sideOnly: { selector: string; count: number }[];
   /** ::before / ::after drawing something: no selector reaches them, so nothing measures them. */
   pseudo: { display: string; count: number }[];
@@ -703,13 +1034,37 @@ export function coverageInPage(arg: {
   if (!scope) throw new Error(`coverage: root ${arg.root} not found`);
   const covered = new Set(arg.covered);
   const hoverCovered = new Set(arg.hoverCovered);
+  // Once per element per call: the :hover pass asks again for every rule
+  // matching it, and each answer hit-tests up to nine points.
+  const shownMemo = new Map<Element, boolean>();
+  const onScreen = (el: Element): boolean => {
+    let v = shownMemo.get(el);
+    if (v === undefined) {
+      v = kit.onScreen(el);
+      shownMemo.set(el, v);
+    }
+    return v;
+  };
+  // A selector's match is left out whenever its CSS lets it draw, but is
+  // COUNTED only when something of it is on screen: a decision whose target
+  // shows nothing (a closed pane clipped to zero width) matches nothing, so
+  // it goes stale as orphaned instead of declaring away what is not there.
+  const subtreeOnScreen = (el: Element): boolean => {
+    if (onScreen(el)) return true;
+    for (const d of el.querySelectorAll("*")) {
+      if (d instanceof SVGElement && d.tagName.toLowerCase() !== "svg")
+        continue;
+      if (onScreen(d)) return true;
+    }
+    return false;
+  };
   const excluded = new Set<Element>();
   const sampleContent = arg.sampleContent.map((selector) => {
     let count = 0;
     for (const el of scope.querySelectorAll(selector)) {
       if (!kit.visible(el)) continue;
       excluded.add(el);
-      count++;
+      if (onScreen(el)) count++;
     }
     return { selector, count };
   });
@@ -719,7 +1074,7 @@ export function coverageInPage(arg: {
       if (!kit.visible(el)) continue;
       excluded.add(el);
       for (const d of el.querySelectorAll("*")) excluded.add(d);
-      count++;
+      if (subtreeOnScreen(el)) count++;
     }
     return { selector, count };
   });
@@ -729,7 +1084,7 @@ export function coverageInPage(arg: {
       if (!kit.visible(el)) continue;
       excluded.add(el);
       for (const d of el.querySelectorAll("*")) excluded.add(d);
-      count++;
+      if (subtreeOnScreen(el)) count++;
     }
     return { selector, count };
   });
@@ -750,8 +1105,13 @@ export function coverageInPage(arg: {
     if (SKIP.has(tag)) continue;
     // Inside an svg: the svg is the icon.
     if (el instanceof SVGElement && tag !== "svg") continue;
-    if (!kit.visible(el)) continue;
     if (excluded.has(el)) continue;
+    // Some pixel of it on screen: an element clipped away by an ancestor (a
+    // closed pane's content) or covered whole (a frame under the body it
+    // holds) draws nothing a mapping could be asked to measure. Its
+    // ::before / ::after draw outside its box (kit.pseudoShown).
+    const shown = onScreen(el);
+    if (!shown && !kit.pseudoShown(el)) continue;
     for (const ps of ["::before", "::after"] as const) {
       const pcs = getComputedStyle(el, ps);
       const content = pcs.content;
@@ -763,6 +1123,7 @@ export function coverageInPage(arg: {
       p.count++;
       pseudo.set(k.key + ps, p);
     }
+    if (!shown) continue;
     const draws = kit.drawsOf(el);
     if (draws.length === 0) continue;
     const k = kit.kindOf(el);
@@ -896,7 +1257,7 @@ export function coverageInPage(arg: {
             throw err;
           }
           for (const el of els) {
-            if (excluded.has(el) || !kit.visible(el)) continue;
+            if (excluded.has(el) || !onScreen(el)) continue;
             const k = kit.kindOf(el);
             const h = hover.get(k.key) ?? {
               key: k.key,

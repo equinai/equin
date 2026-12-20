@@ -462,9 +462,22 @@ did NOT measure, in a **coverage** block and `<out>-coverage.json`:
 - **N of M visible element kinds measured, on each side.** Every element of the mock
   that draws something by itself — its own words, an icon (an svg, or a
   ligature glyph of an icon font), an image, a form control, or a painted box
-  (fill, border, shadow) — visible (`checkVisibility` with opacity and
-  visibility, a non-zero box; a word in a transparent ink draws nothing; an
-  element scrolled below the fold still counts, so it is mapped too), grouped
+  (fill, border, shadow) — **on screen** (page-kit `onScreen`; the views'
+  clicks aim at the same clipped box): `checkVisibility` with opacity and
+  visibility; some part of its box left by every ancestor that clips it on
+  its containing-block chain (content kept in the page inside a zero-width
+  `overflow: hidden` pane is not drawn; a scroller with room cuts nothing,
+  its content reachable); and, where that part is in the viewport, not
+  covered at every one of nine hit-tested points (corners, edge middles,
+  centre) by an opaque fill at full opacity — a dimming backdrop, a fading
+  layer, an svg or an image hide nothing. A child covers it only by filling
+  its whole box (a frame its body fills shows nothing of itself; a grid's
+  gap lines between filled cells still show), and never its border, outline
+  or shadow. An element taking no pointer events, or whose shown part is out
+  of the viewport, is not hit-tested; a ::before / ::after on an owner with
+  no box of its own still counts; a word in a transparent ink draws nothing;
+  an element scrolled below the fold still
+  counts, so it is mapped too. Grouped
   into **kinds** by ancestry (`div.bar > button.tool > span.ms`, its
   instances counted together). A kind is measured when some instance was compared
   at rest by the metrics pass: as an entry's element (when the entry's `props`
@@ -572,7 +585,8 @@ the difference is gone (`resolved`: within tolerance, the theme sets the
 group now — remove it); the mock's value changed (void, every kind); the
 app's value changed under a user's kind (void; a task's kind stays, with a
 note to update `appValue`); its target matches nothing in any state it
-applies to (`orphaned`). A `mock` / `app` decision cannot tell that the
+applies to (`orphaned`) — nothing of it on screen, by the coverage rule above:
+a target clipped away or covered whole matches nothing. A `mock` / `app` decision cannot tell that the
 other side now draws its part (no pairing reads it yet): it goes stale only
 once its selector matches nothing. A decision applying to no measured state (a
 `--scene` run elsewhere) is listed `not checked`. A decision whose backing

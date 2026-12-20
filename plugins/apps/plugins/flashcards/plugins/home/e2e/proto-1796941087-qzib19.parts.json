@@ -23,13 +23,6 @@
   ],
   "decisions": [
     {
-      "on": "app",
-      "app": "div.overflow-hidden.part-reset.bleed-stop.bg-background",
-      "kind": "tool-limit",
-      "task": "task-1797779830-6kjfpj",
-      "reason": "nothing of it is on screen, yet coverage counts it: the surface's pane frame, painted in the shell's background and covered whole by the pane body (mapped as pane content surface, the mock's page background): none of it shows"
-    },
-    {
       "on": "mock",
       "mock": ".decks > button.add",
       "kind": "user-decided",
