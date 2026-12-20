@@ -2914,6 +2914,16 @@ export interface SegmentedQuickFilter {
   /** The segmented control's accessible name ("Whose visits"). */
   label: string;
   options: readonly QuickFilterOption[];
+  /**
+   * Draw after each option how many rows picking it would leave ("All 198 ·
+   * New 66"). Derived by the DataView, never handed in: the active view's
+   * filter with this option's rule put on the field, its locked rules kept
+   * (exactly what picking it writes), counted over the rows in memory — the search not applied, as a
+   * view's count. No number while the rows are not known (loading, failed)
+   * or a rule does not resolve. Rows the surface does not hold whole — a live
+   * `source`, or `paging` — cannot be counted: it throws. Default off.
+   */
+  counts?: true;
 }
 
 /**

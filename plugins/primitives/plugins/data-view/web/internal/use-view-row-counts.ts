@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useViewGetter } from "@plugins/primitives/plugins/data-view/plugins/view-core/web";
 import type { FieldDef, FilterGroup, FilterOperatorSet } from "../../core";
 import { useDataViewControls } from "../components/controls/controls-context";
+import { filterColumns } from "@plugins/network/plugins/live/plugins/filter/core";
 import { lowerFilterGroup, makeRowMatcher } from "./evaluate-filter";
 import { useFilterClock } from "./use-filter-clock";
 
@@ -54,7 +55,7 @@ export function useViewRowCounts(): (viewId: string) => number | undefined {
 }
 
 /** The rows `filter` keeps, or `undefined` when that cannot be said. */
-function countRows(
+export function countRows(
   filter: FilterGroup | null,
   rows: readonly unknown[] | null,
   fields: FieldDef<unknown>[],
@@ -65,6 +66,17 @@ function countRows(
   const lowered = lowerFilterGroup(filter, fields, resolveOperatorSet, now);
   if (lowered.unavailable.length > 0) return undefined;
   if (lowered.filter === undefined) return rows.length;
+  // A row whose value of a field the filter reads is not known yet (its own
+  // read, `FieldDef.rowState`) has no match yet: no count rather than one
+  // that grows when the value lands.
+  for (const id of filterColumns(lowered.filter)) {
+    const rowState = fields.find((f) => f.id === id)?.rowState;
+    if (
+      rowState !== undefined &&
+      rows.some((row) => rowState(row).status !== "known")
+    )
+      return undefined;
+  }
   const matches = makeRowMatcher(lowered.filter, fields, resolveOperatorSet);
   let count = 0;
   for (const row of rows) if (matches(row)) count++;

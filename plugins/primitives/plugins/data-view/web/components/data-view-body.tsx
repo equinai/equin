@@ -2188,6 +2188,8 @@ function DataViewBodyInner<TRow>(
             (readiness === undefined || readiness.status === "ready")
               ? effectiveRows
               : null,
+          rowsWhole: props.source == null && heldPaging === undefined,
+          rowsPending: notKnown.length > 0,
           expandAll,
           promotedSettings,
           searchScope: searchScopeControl,

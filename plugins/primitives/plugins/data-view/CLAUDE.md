@@ -1699,6 +1699,16 @@ One-click controls over the active view's filter, declared with the rows
   `viewEdits: "draft"` and counts in the Filter badge.
 - **Custom state**: a rule no option names (hand-edited, nested, under `or`)
   selects no segment (`SegmentedControl value={null}`).
+- **Option counts** (`counts: true` on a segmented one, default off): each
+  segment draws how many rows picking it would leave ("All 198 · New 66"),
+  DERIVED, never handed in — the active filter with that option picked
+  (`applyQuickOption`, then `keepLockedRules`: exactly what a click writes)
+  over the rows in memory (`web/internal/quick-filter-counts.ts`); the
+  search is not applied, as a view's count. No number while the rows are
+  loading or failed, some are held out pending a value the view reads, a
+  row's value of a field the option reads is not known yet (`rowState`), or
+  a rule does not resolve. A surface not holding its rows whole (a live
+  `source`, `paging`: `DataViewControlsContextValue.rowsWhole`) throws.
 - **Rendered by the host** (`web/components/toolbar/quick-filters.tsx`, one
   control each, read from `useDataViewControls()`), placed by the
   arrangement as `ToolbarParts.quickFilters`: `PillsToolbar` in its own pill

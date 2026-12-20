@@ -124,6 +124,19 @@ export interface DataViewControlsContextValue {
    */
   rows: readonly unknown[] | null;
   /**
+   * Whether `rows` are all the surface's rows: `false` for a live source and
+   * for in-memory rows the consumer pages (`DataViewProps.paging` — what is
+   * held is a loaded prefix). A count that must be exact (a quick filter's
+   * option counts) refuses a surface whose rows are not whole.
+   */
+  rowsWhole: boolean;
+  /**
+   * Some held rows are out of `rows` while a value the active view is laid
+   * out by is read for them (`FieldDef.rowState`; the body draws them in its
+   * pending tail). A count over `rows` then misses them: not known yet.
+   */
+  rowsPending: boolean;
+  /**
    * The active view's expand-all capability, or `null` when it has none — it
    * draws no hierarchy, or no row it draws has children. Reported UP by the
    * view (`DataViewRenderProps.reportExpandAll`), since only the view knows
@@ -179,6 +192,8 @@ export function DataViewControlsProvider({
   filter,
   sort,
   rows,
+  rowsWhole,
+  rowsPending,
   expandAll,
   promotedSettings,
   searchScope,
@@ -204,6 +219,8 @@ export function DataViewControlsProvider({
       filter,
       sort,
       rows,
+      rowsWhole,
+      rowsPending,
       expandAll,
       promotedSettings,
       searchScope,
@@ -228,6 +245,8 @@ export function DataViewControlsProvider({
       filter,
       sort,
       rows,
+      rowsWhole,
+      rowsPending,
       expandAll,
       promotedSettings,
       searchScope,

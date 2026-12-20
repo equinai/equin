@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { SegmentedControl } from "@plugins/primitives/plugins/css/plugins/toggle-chip/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
@@ -16,12 +16,14 @@ import {
   applyQuickOption,
 } from "../../internal/quick-filter";
 import { isOperatorOffered } from "../../internal/rule-resolution";
+import { useQuickOptionCounts } from "../../internal/quick-filter-counts";
 
 /**
  * The surface's quick filters (`DataViewProps.quickFilters`), over the active
  * view's filter — what each shows read off it, an edit written through the
  * same `setFilter` the Filter panel uses. A segmented one selects none when
- * the filter holds a rule no option names; an operand one draws its
+ * the filter holds a rule no option names, and with `counts` draws each
+ * option's count (`useQuickOptionCounts`); an operand one draws its
  * operator's own `ValueInput`. Reads the controls context, so it renders
  * wherever the toolbar's controls do (the band, the compact fold's panel, a
  * hosted frame's options, a section's `⋯`).
@@ -64,10 +66,21 @@ function SegmentedQuickFilterControl({
   qf: SegmentedQuickFilter;
 }): ReactNode {
   const { filter } = useDataViewControls();
+  const counts = useQuickOptionCounts(qf);
+  const options = useMemo(
+    () =>
+      counts === null
+        ? qf.options
+        : qf.options.map((o) => {
+            const count = counts.get(o.id);
+            return count === undefined ? o : { ...o, count };
+          }),
+    [qf.options, counts],
+  );
   return (
     <SegmentedControl
       label={qf.label}
-      options={qf.options}
+      options={options}
       value={activeQuickOption(filter.filter, qf)}
       onChange={(id) => {
         const option = qf.options.find((o) => o.id === id);
