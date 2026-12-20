@@ -53,7 +53,7 @@ browser, month first, day first).
     - `formatterFor`
     - `prefsOf`
 - Cross-plugin:
-  - Imported by: 71 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 72 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×29
     - `debug` ×9
     - `conversations` ×7
@@ -66,6 +66,7 @@ browser, month first, day first).
     - `backup`
     - `build`
     - `code-explorer/commit-detail`
+    - `companions/browser-extension/jukebox`
     - `integrations/google-maps/usage`
     - `page/inline-date`
     - `review`

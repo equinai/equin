@@ -3,7 +3,9 @@ import { HttpError, implement } from "@plugins/infra/plugins/endpoints/server";
 import { youtubeVideoId } from "@plugins/integrations/plugins/youtube/core";
 import {
   addSong,
+  addSongs,
   deleteSong,
+  deleteSongs,
   jukeboxListenIdKind,
   jukeboxSongIdKind,
   recordListen,
@@ -17,7 +19,9 @@ import { recordVideoRefused, sweepVideosJob } from "./videos";
 import { titleOfLink } from "./link-title";
 import {
   addSong as saveSong,
+  addSongs as saveSongs,
   deleteSong as removeSong,
+  deleteSongs as removeSongs,
   replaceSongVideo as replaceVideo,
   updateSong as editSong,
 } from "./songs-repo";
@@ -25,6 +29,14 @@ import {
 export const handleAddSong = implement(addSong, async ({ body }) =>
   saveSong({ ...body, title: body.title ?? (await titleOfLink(body.url)) }),
 );
+
+export const handleAddSongs = implement(addSongs, async ({ body }) =>
+  saveSongs(body),
+);
+
+export const handleDeleteSongs = implement(deleteSongs, async ({ body }) => ({
+  deleted: await removeSongs(body.ids),
+}));
 
 export const handleUpdateSong = implement(
   updateSong,

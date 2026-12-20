@@ -990,6 +990,10 @@
       "name": "@equin/plugin-apps-jukebox-shell",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/jukebox/plugins/youtube-list": {
+      "name": "@equin/plugin-apps-jukebox-youtube-list",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/keyboard-party": {
       "name": "@equin/plugin-apps-keyboard-party",
       "version": "0.0.1",
@@ -2268,6 +2272,10 @@
     },
     "plugins/companions/plugins/browser-extension/plugins/equin-site": {
       "name": "@equin/plugin-companions-browser-extension-equin-site",
+      "version": "0.0.1",
+    },
+    "plugins/companions/plugins/browser-extension/plugins/jukebox": {
+      "name": "@equin/plugin-companions-browser-extension-jukebox",
       "version": "0.0.1",
     },
     "plugins/companions/plugins/browser-extension/plugins/mobile-view": {
@@ -9787,6 +9795,8 @@
 
     "@equin/plugin-apps-jukebox-shell": ["@equin/plugin-apps-jukebox-shell@workspace:plugins/apps/plugins/jukebox/plugins/shell"],
 
+    "@equin/plugin-apps-jukebox-youtube-list": ["@equin/plugin-apps-jukebox-youtube-list@workspace:plugins/apps/plugins/jukebox/plugins/youtube-list"],
+
     "@equin/plugin-apps-keyboard-party": ["@equin/plugin-apps-keyboard-party@workspace:plugins/apps/plugins/keyboard-party"],
 
     "@equin/plugin-apps-keyboard-party-isle-building": ["@equin/plugin-apps-keyboard-party-isle-building@workspace:plugins/apps/plugins/keyboard-party/plugins/isle-building"],
@@ -10402,6 +10412,8 @@
     "@equin/plugin-companions-browser-extension-accounts-row": ["@equin/plugin-companions-browser-extension-accounts-row@workspace:plugins/companions/plugins/browser-extension/plugins/accounts-row"],
 
     "@equin/plugin-companions-browser-extension-equin-site": ["@equin/plugin-companions-browser-extension-equin-site@workspace:plugins/companions/plugins/browser-extension/plugins/equin-site"],
+
+    "@equin/plugin-companions-browser-extension-jukebox": ["@equin/plugin-companions-browser-extension-jukebox@workspace:plugins/companions/plugins/browser-extension/plugins/jukebox"],
 
     "@equin/plugin-companions-browser-extension-mobile-view": ["@equin/plugin-companions-browser-extension-mobile-view@workspace:plugins/companions/plugins/browser-extension/plugins/mobile-view"],
 

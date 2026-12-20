@@ -15,25 +15,72 @@ export const AddSongBodySchema = z.object({
   url: z.string().trim().min(1),
   /** Absent: read from the link (a YouTube video's own title, else the link's last path part). */
   title: z.string().trim().min(1).optional(),
+  /**
+   * What the link itself calls the song (a YouTube video's own title), when
+   * `title` is a cleaned form of it. Kept only when it differs from the title.
+   */
+  originalTitle: z.string().optional(),
   /** The artist's name: found by its key, or created. */
   artist: z.string().trim().min(1).optional(),
+  /** A song saved with a tag is filed; with none it goes to the inbox. */
   tags: TagIdsSchema.optional(),
 });
 export type AddSongBody = z.infer<typeof AddSongBodySchema>;
 
 export const AddSongResultSchema = z.discriminatedUnion("kind", [
-  /** Added, in the inbox. */
+  /** Added: in the inbox, or filed when it came with a tag. */
   z.object({ kind: z.literal("added"), song: JukeboxSongRecordSchema }),
   /** This link is a song already; nothing changed. */
   z.object({ kind: z.literal("already-saved"), song: JukeboxSongRecordSchema }),
 ]);
 export type AddSongResult = z.infer<typeof AddSongResultSchema>;
 
-/** Save a link as a song, into the inbox (dated now). */
+/** Save a link as a song (dated now): into the inbox, or filed when it comes with a tag. */
 export const addSong = defineEndpoint({
   route: "POST /api/jukebox/songs",
   body: AddSongBodySchema,
   response: AddSongResultSchema,
+});
+
+/** The most songs one batch saves or deletes: a whole playlist as offered (200). */
+export const SONGS_BATCH_MAX = 200;
+
+export const AddSongsBodySchema = z.object({
+  /** The songs, each with its own title (a batch reads none from the link). */
+  songs: cappedList(
+    AddSongBodySchema.omit({ tags: true }).required({ title: true }),
+    { max: SONGS_BATCH_MAX },
+  ).min(1),
+  /** Tags every one of them gets: with one they are filed, with none they go to the inbox. */
+  tags: TagIdsSchema.optional(),
+});
+export type AddSongsBody = z.infer<typeof AddSongsBodySchema>;
+
+export const AddSongsResultSchema = z.object({
+  /** The songs added, in the order given. */
+  added: cappedList(JukeboxSongRecordSchema, { max: SONGS_BATCH_MAX }),
+  /** The songs whose link was a song already (or given twice): left as they are. */
+  alreadySaved: cappedList(JukeboxSongRecordSchema, { max: SONGS_BATCH_MAX }),
+});
+export type AddSongsResult = z.infer<typeof AddSongsResultSchema>;
+
+/** Save several links as songs in one write (a playlist, an album). */
+export const addSongs = defineEndpoint({
+  route: "POST /api/jukebox/songs/batch",
+  body: AddSongsBodySchema,
+  response: AddSongsResultSchema,
+});
+
+/**
+ * Delete several songs in one write (a batch save undone). An id that is no
+ * song any more is skipped; an artist left with no song is deleted.
+ */
+export const deleteSongs = defineEndpoint({
+  route: "POST /api/jukebox/songs/delete",
+  body: z.object({
+    ids: cappedList(z.string().min(1), { max: SONGS_BATCH_MAX }).min(1),
+  }),
+  response: z.object({ deleted: z.number().int() }),
 });
 
 export const UpdateSongBodySchema = z.object({

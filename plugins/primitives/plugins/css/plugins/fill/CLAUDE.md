@@ -80,7 +80,7 @@ primitive exists to name.
     - `Fill`
     - `fillClasses`
 - Cross-plugin:
-  - Imported by: 226 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 227 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×74
     - `primitives` ×37
     - `conversations` ×29
@@ -96,10 +96,10 @@ primitive exists to name.
     - `review` ×3
     - `apps-core` ×2
     - `auth` ×2
+    - `companions` ×2
     - `hints` ×2
     - `search` ×2
     - `active-data/go`
-    - `companions/panel`
     - `fields/string-list/config`
     - `music/background`
     - `tag-tree/picker`

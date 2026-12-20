@@ -38,7 +38,7 @@ defined in exactly one place. The distinct export buys two things:
   - Exports (types): `ClusterProps`
   - Exports (values): `Cluster`
 - Cross-plugin:
-  - Imported by: 88 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 89 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×40
     - `conversations` ×12
     - `debug` ×12
@@ -47,6 +47,7 @@ defined in exactly one place. The distinct export buys two things:
     - `page` ×2
     - `tasks` ×2
     - `code-explorer/commit-detail`
+    - `companions/browser-extension/jukebox`
     - `config_v2/fields`
     - `fields/dynamic-flags/config`
     - `infra/claude-cli`

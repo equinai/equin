@@ -31,14 +31,14 @@ throws on an invalid URL); anything else is rethrown.
 
 - Description: Floor-safe spellings of built-ins newer than the browser floor (framework/tooling/lint/browser-floor), each answering as the built-in does: canParseUrl (URL.canParse), parseUrl (URL.parse), jsonResponse (Response.json), promiseWithResolvers (Promise.withResolvers), anySignal (AbortSignal.any), bytesToBase64 / base64ToBytes (Uint8Array toBase64 / fromBase64, without Buffer). Plain JS on every host.
 - Cross-plugin:
-  - Imported by: 26 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×9
     - `conversations` ×3
+    - `companions` ×2
     - `framework` ×2
     - `infra` ×2
     - `media` ×2
     - `auth`
-    - `companions/browser-extension`
     - `database`
     - `debug/billing`
     - `integrations/youtube`

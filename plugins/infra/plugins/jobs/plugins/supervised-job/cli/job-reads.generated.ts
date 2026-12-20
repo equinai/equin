@@ -17,6 +17,7 @@ export const jobReads: Readonly<Record<string, readonly string[]>> = {
   "image-gen.run": ["image-gen.provider"],
   "jukebox.video-search": [],
   "jukebox.videos.lengths": [],
+  "jukebox.youtube-list": [],
   "sonata.ug-alignment.align": [],
   "workspace.repo-land": [],
   "worktree-cleanup.reap-stale": ["Workspace.Reclaimed"],

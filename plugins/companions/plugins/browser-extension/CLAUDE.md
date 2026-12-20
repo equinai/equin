@@ -163,6 +163,14 @@ site page; each row moves one axis, so a page offers at most three rows, a
 diagonal being two hops, over the website's own mappings in
 `apps/website/shell` and `live-demo`).
 
+## Jukebox
+
+`plugins/jukebox` is the popup's Jukebox section, shown on a YouTube video:
+the song the tab plays, offered for the Jukebox, and — when the URL carries a
+`list=` — the whole playlist. It needs nothing from the shell (no capability,
+no script in the page): the video and the list come from the tab's URL, and
+everything else from equin. See its `CLAUDE.md`.
+
 ## Shipping and self-update
 
 `./equin build` runs `writeExtensionShell` (`cli/`) — each script bundled on
@@ -252,6 +260,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `BrowserExtension.PageAction`
   - Slot contributors:
     - `BrowserExtension.Section` ← `companions.browser-extension`
+    - `BrowserExtension.Section` ← `companions.browser-extension.jukebox`
     - `BrowserExtension.Section` ← `companions.browser-extension.mobile-view`
     - `BrowserExtension.Section` ← `companions.browser-extension.recorder`
     - `BrowserExtension.Section` ← `companions.browser-extension.wish`
@@ -422,6 +431,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
   - Imported by:
     - `companions/browser-extension/accounts-row`
     - `companions/browser-extension/equin-site`
+    - `companions/browser-extension/jukebox`
     - `companions/browser-extension/mobile-view`
     - `companions/browser-extension/recorder`
     - `companions/browser-extension/wish`
@@ -442,6 +452,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
 - Sub-plugins:
   - **`accounts-row`** — The browser extension's row in Settings → Accounts (Auth.Integration, service equin): not built / not connected / connected · up to date / update pending — read live from the served shell's digest…
   - **`equin-site`** — The equin site's page actions in the browser extension, over one address model (core: parseEquinAddress / formatEquinAddress) that reads any equin page as an instance (a worktree, main, equin.ai) ×…
+  - **`jukebox`** [exempt] — The browser extension's Jukebox section (BrowserExtension.Section 'jukebox'), shown on a YouTube video: the song the tab plays, offered for the Jukebox — its title and artist read from the video's…
   - **`mobile-view`** — The browser extension's Mobile view switch (BrowserExtension.Section 'mobile-view'), shown on an equin page: on moves the tab into a phone-sized window of its own (the Phone device size, no reload)…
   - **`recorder`** — The browser extension's tab recorder, in the panel: the Record section (BrowserExtension.Section 'record', after Wish) — the 'Record this tab' row with the size dropdown (each preset named by the…
   - **`wish`** — The browser extension's Wish section (BrowserExtension.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline…

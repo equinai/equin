@@ -39,6 +39,13 @@ export {
   type AddSongBody,
   AddSongResultSchema,
   type AddSongResult,
+  addSongs,
+  AddSongsBodySchema,
+  type AddSongsBody,
+  AddSongsResultSchema,
+  type AddSongsResult,
+  deleteSongs,
+  SONGS_BATCH_MAX,
   updateSong,
   UpdateSongBodySchema,
   type UpdateSongBody,
@@ -56,6 +63,8 @@ export {
   type ImportSong,
 } from "./internal/import-file";
 export { artistKey } from "./internal/artist-key";
+export { songOfVideo, type VideoSong } from "./internal/video-title";
+export { suggestTagsForArtist } from "./internal/tag-suggestions";
 export { songSourceOf } from "./internal/source";
 export {
   DEAD_VIDEO_STATUSES,

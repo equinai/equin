@@ -65,7 +65,7 @@ slots-as-props, which is what `<Frame>` did before it was deleted.
     - `Rigid`
     - `rigidClass`
 - Cross-plugin:
-  - Imported by: 175 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 176 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×53
     - `conversations` ×31
     - `primitives` ×23
@@ -79,11 +79,11 @@ slots-as-props, which is what `<Frame>` did before it was deleted.
     - `config_v2` ×3
     - `auth` ×2
     - `backup` ×2
+    - `companions` ×2
     - `infra` ×2
     - `shell` ×2
     - `active-data/show-me`
     - `apps-core/phone-actions`
-    - `companions/panel`
     - `fields/media`
     - `hints/ask`
     - `reorder/node-types/header`

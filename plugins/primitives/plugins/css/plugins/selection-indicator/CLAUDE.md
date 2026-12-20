@@ -41,6 +41,7 @@ of scope; they have no `--radius` rounding problem. See
     - `ui/tokens/type-scale --line-height-3xs`
   - Imported by:
     - `active-data/go`
+    - `companions/browser-extension/jukebox`
     - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
     - `debug/icons`
     - `page/read-only-view`

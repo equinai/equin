@@ -8,6 +8,8 @@ import {
   jukeboxSongIdKind,
   songSourceOf,
   type AddSongBody,
+  type AddSongsBody,
+  type AddSongsResult,
   type JukeboxArtistId,
   type JukeboxTagId,
   type AddSongResult,
@@ -111,45 +113,94 @@ async function requireSong(
   return song;
 }
 
-/** Saves a link as a song, into the inbox, dated now. */
+/**
+ * Saves a link as a song, dated now: into the inbox, or filed when it comes
+ * with a tag (the person already said where it goes).
+ */
 export async function addSong(
   body: AddSongBody & { title: string },
 ): Promise<AddSongResult> {
-  const link = linkOf(body.url);
   return db.transaction(async (tx) => {
     const tags = body.tags ?? [];
     await assertTags(tx, tags);
-    const artistId =
-      body.artist === undefined
-        ? null
-        : await findOrCreateArtist(tx, body.artist);
-    const [inserted] = await tx
-      .insert(_jukeboxSongs)
-      .values({
-        id: jukeboxSongIdKind.mint(),
-        title: body.title,
-        ...link,
-        artistId,
-        tags,
-        inbox: true,
-      })
-      .onConflictDoNothing({ target: _jukeboxSongs.url })
-      .returning();
-    if (inserted) {
-      if (inserted.youtubeId !== null)
-        await jukeboxVideoLinked.emit({}, { tx });
-      return { kind: "added", song: inserted };
-    }
-    const [existing] = await tx
-      .select()
-      .from(_jukeboxSongs)
-      .where(eq(_jukeboxSongs.url, link.url));
-    if (!existing)
-      throw new Error(`song ${link.url} conflicted but is not stored`);
-    // The artist found or created for nothing: gone again if it was new.
-    await deleteArtistIfOrphaned(tx, artistId);
-    return { kind: "already-saved", song: existing };
+    return insertSong(tx, body, tags);
   });
+}
+
+/**
+ * Saves several links as songs, dated now, in one transaction: each as
+ * `addSong` would, all under the same tags. A link that is a song already —
+ * or that the batch gives twice — is left as it is and answered as
+ * `alreadySaved`.
+ */
+export async function addSongs(body: AddSongsBody): Promise<AddSongsResult> {
+  return db.transaction(async (tx) => {
+    const tags = body.tags ?? [];
+    await assertTags(tx, tags);
+    const result: AddSongsResult = { added: [], alreadySaved: [] };
+    for (const song of body.songs) {
+      const one = await insertSong(tx, song, tags);
+      if (one.kind === "added") result.added.push(one.song);
+      else if (
+        // A link the batch gives twice: its song is the one just added.
+        !result.added.some((s) => s.id === one.song.id) &&
+        !result.alreadySaved.some((s) => s.id === one.song.id)
+      ) {
+        result.alreadySaved.push(one.song);
+      }
+    }
+    return result;
+  });
+}
+
+/** One song's insert, inside its write's transaction (the tags checked by the caller). */
+async function insertSong(
+  tx: DbExecutor,
+  body: Omit<AddSongBody, "tags"> & { title: string },
+  tags: readonly JukeboxTagId[],
+): Promise<AddSongResult> {
+  const link = linkOf(body.url);
+  const artistId =
+    body.artist === undefined
+      ? null
+      : await findOrCreateArtist(tx, body.artist);
+  const [inserted] = await tx
+    .insert(_jukeboxSongs)
+    .values({
+      id: jukeboxSongIdKind.mint(),
+      title: body.title,
+      originalTitle: originalTitleOf(body),
+      ...link,
+      artistId,
+      tags: [...tags],
+      inbox: tags.length === 0,
+    })
+    .onConflictDoNothing({ target: _jukeboxSongs.url })
+    .returning();
+  if (inserted) {
+    if (inserted.youtubeId !== null) await jukeboxVideoLinked.emit({}, { tx });
+    return { kind: "added", song: inserted };
+  }
+  const [existing] = await tx
+    .select()
+    .from(_jukeboxSongs)
+    .where(eq(_jukeboxSongs.url, link.url));
+  if (!existing)
+    throw new Error(`song ${link.url} conflicted but is not stored`);
+  // The artist found or created for nothing: gone again if it was new.
+  await deleteArtistIfOrphaned(tx, artistId);
+  return { kind: "already-saved", song: existing };
+}
+
+/** The link's own title, kept only when the song's title is another text. */
+function originalTitleOf(body: {
+  title: string;
+  originalTitle?: string;
+}): string | null {
+  const original = blankToNull(body.originalTitle ?? null);
+  return original === null || original.trim() === body.title.trim()
+    ? null
+    : original;
 }
 
 /** A free-form text left blank is no text. */
@@ -259,6 +310,25 @@ function replaceInTransaction(
     if (!updated) throw new Error(`song ${song.id} vanished mid-update`);
     await jukeboxVideoLinked.emit({}, { tx });
     return { kind: "replaced", song: updated };
+  });
+}
+
+/**
+ * Deletes several songs in one transaction, skipping an id that is no song
+ * (already deleted); each artist left with no song goes too. Answers how
+ * many were deleted.
+ */
+export async function deleteSongs(ids: readonly string[]): Promise<number> {
+  const keys = [...new Set(ids)].map((id) => jukeboxSongIdKind.key(id));
+  return db.transaction(async (tx) => {
+    const deleted = await tx
+      .delete(_jukeboxSongs)
+      .where(inArray(_jukeboxSongs.id, keys))
+      .returning({ artistId: _jukeboxSongs.artistId });
+    for (const artistId of new Set(deleted.map((d) => d.artistId))) {
+      await deleteArtistIfOrphaned(tx, artistId);
+    }
+    return deleted.length;
   });
 }
 

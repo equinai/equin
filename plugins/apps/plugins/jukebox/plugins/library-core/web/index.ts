@@ -11,6 +11,8 @@ export {
   useJukeboxArtists,
   useJukeboxTags,
   useAddSong,
+  useAddSongs,
+  useDeleteSongs,
   useUpdateSong,
   useDeleteSong,
   useReplaceSongVideo,
@@ -23,7 +25,7 @@ export {
 
 export default {
   description:
-    "Contract layer for the Jukebox app, web half: the live artists and tag-tree hooks and the song mutations (add — by link alone too —, edit, delete, file the inbox's suggested songs, sweep the videos not checked yet). The songs are read through `jukeboxSongs` (core) — a DataView's live source.",
+    "Contract layer for the Jukebox app, web half: the live artists and tag-tree hooks and the song mutations (add — by link alone too, or several in one write —, edit, delete — several too —, file the inbox's suggested songs, sweep the videos not checked yet). The songs are read through `jukeboxSongs` (core) — a DataView's live source.",
   contributions: [
     IdKinds.Kind({ kind: jukeboxSongIdKind }),
     IdKinds.Kind({ kind: jukeboxArtistIdKind }),

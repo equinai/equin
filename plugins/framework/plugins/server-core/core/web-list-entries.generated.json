@@ -787,6 +787,7 @@
   {"list":"companions.browser-extension.section","plugin":"companions.browser-extension","fact":{"component":{"$code":true},"id":"header","label":"Header"}},
   {"list":"companions.browser-extension.section","plugin":"companions.browser-extension","fact":{"component":{"$code":true},"id":"page-actions","label":"Page actions"}},
   {"list":"companions.browser-extension.section","plugin":"companions.browser-extension","fact":{"component":{"$code":true},"id":"footer","label":"Footer"}},
+  {"list":"companions.browser-extension.section","plugin":"companions.browser-extension.jukebox","fact":{"component":{"$code":true},"id":"jukebox","label":"Jukebox"}},
   {"list":"companions.browser-extension.section","plugin":"companions.browser-extension.mobile-view","fact":{"component":{"$code":true},"id":"mobile-view","label":"Mobile view"}},
   {"list":"companions.browser-extension.section","plugin":"companions.browser-extension.recorder","fact":{"component":{"$code":true},"id":"record","label":"Record"}},
   {"list":"companions.browser-extension.section","plugin":"companions.browser-extension.wish","fact":{"component":{"$code":true},"id":"wish","label":"Wish"}},

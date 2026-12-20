@@ -1,4 +1,4 @@
-// @hash 41643dfad239
+// @hash 5e3e3b264e58
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -10,6 +10,7 @@
     "companions.browser-extension:header",
     "companions.browser-extension:page-actions",
     "companions.browser-extension:footer",
+    "companions.browser-extension.jukebox:jukebox",
     "companions.browser-extension.mobile-view:mobile-view",
     "companions.browser-extension.recorder:record",
     "companions.browser-extension.wish:wish"

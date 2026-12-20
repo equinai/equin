@@ -4,7 +4,9 @@ import type { ResourceResult } from "@plugins/network/plugins/live/plugins/live-
 import { useTagTree } from "@plugins/tag-tree/plugins/engine/web";
 import {
   addSong,
+  addSongs,
   deleteSong,
+  deleteSongs,
   fileSuggestedInbox,
   jukeboxArtists,
   jukeboxTagTree,
@@ -34,6 +36,16 @@ export function useJukeboxTags(): ResourceResult<JukeboxTag[]> {
 /** Save a link as a song (into the inbox). Branch on `added` / `already-saved`. */
 export function useAddSong() {
   return useEndpointMutation(addSong);
+}
+
+/** Save several links as songs in one write. Answers which were `added` and which `alreadySaved`. */
+export function useAddSongs() {
+  return useEndpointMutation(addSongs);
+}
+
+/** Delete several songs in one write (a batch save undone). */
+export function useDeleteSongs() {
+  return useEndpointMutation(deleteSongs);
 }
 
 /** Edit a song: title, artist (by name; null clears), tags, inbox. */
