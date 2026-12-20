@@ -43,7 +43,8 @@ import type { QueryDb, QueryStep, RoutedSource } from "./spec";
 // declared join (`./routes`, `./joins`), so a write to a table a grouping reads
 // recomputes it and a write to any other table reaches none — without
 // depending on a captured read-set. A grouping reads a join only when its
-// grouped column or its `where` references it (or it is a required lookup): a
+// grouped column or its `where` references it (or it is a required lookup the
+// database does not enforce — `JoinPlan.enforced`): a
 // 1:1 LEFT join that nothing references changes no count, so it is not joined,
 // and its writes reach none of those tuples. Rendered here, beside the window
 // compiler, so the relations its SQL reads and the ones its routes name come
@@ -124,7 +125,8 @@ export interface GroupTuple {
   uses: ReadonlyMap<string, TupleUse>;
   /**
    * The relations that decide WHICH rows the tuple counts — the base, the
-   * required lookups, the `where`'s relations and what they hang off. Every
+   * unenforced required lookups, the `where`'s relations and what they hang
+   * off. Every
    * other included relation is read by the grouped value only: a write to it
    * moves the count of the rows it touches, never which rows are counted.
    */
@@ -151,6 +153,13 @@ export interface GroupArmPlan<Row, P extends ResourceParams> {
   joins: JoinPlan;
   /** The host's identity column (`GroupsQuerySpec.hostPk`) — what a member is. */
   hostPk: PgColumn | undefined;
+  /**
+   * The required lookups every tuple joins — those the database does not
+   * enforce (`JoinPlan.enforced`). An enforced one filters no host, so it is
+   * joined only by a tuple reading it, and its existence is no hidden filter
+   * on the candidates (`candidatesOf`).
+   */
+  forced: ReadonlySet<string>;
   db: QueryDb;
   /** One `full` route per relation: any written row may move a count. */
   routes: readonly FullRoute[];
@@ -228,8 +237,18 @@ export function planGroupArm<
     })),
   ];
 
+  // The required lookups every tuple joins: those the database does not
+  // enforce. An enforced one (`JoinPlan.enforced`: a NOT NULL foreign key to
+  // the lookup's key) drops no host row, so a tuple joins it only when its
+  // grouped column or `where` reads it — and a write to its table (a new task,
+  // under `decisions.list`'s task lookup) reaches no tuple that does not.
+  const forced = new Set(
+    [...joins.required].filter((alias) => !joins.enforced.has(alias)),
+  );
+
   // One tuple's grouping and the joins its SQL reads: the grouped column's and
-  // the `where`'s relations, the required lookups, and what they hang off.
+  // the `where`'s relations, the required lookups the database does not
+  // enforce, and what they hang off.
   const tuple = (params: P): GroupTuple => {
     const q = spec.query(params);
     const read = joins.columnsIn([q.column, q.where]);
@@ -243,7 +262,7 @@ export function planGroupArm<
       }
     }
     const included = joins.closure([
-      ...joins.required,
+      ...forced,
       ...read.map(([relation]) => relation),
     ]);
     const uses = new Map<string, TupleUse>([[BASE_RELATION, MEMBERSHIP]]);
@@ -251,10 +270,7 @@ export function planGroupArm<
     const whereRead = q.where === undefined ? [] : joins.columnsIn([q.where]);
     const membership = new Set<string>([
       BASE_RELATION,
-      ...joins.closure([
-        ...joins.required,
-        ...whereRead.map(([relation]) => relation),
-      ]),
+      ...joins.closure([...forced, ...whereRead.map(([relation]) => relation)]),
     ]);
     // What the `where` reads of the base, and every join condition's base
     // columns (a lookup's foreign key moves what an INNER join keeps).
@@ -324,7 +340,7 @@ export function planGroupArm<
     hostPk: PgColumn,
   ): QueryStep<{ id: string }> => {
     const included = joins.closure([
-      ...joins.required,
+      ...forced,
       ...conjuncts.flatMap((c) =>
         [...c.relations].filter((r) => r !== BASE_RELATION),
       ),
@@ -351,6 +367,7 @@ export function planGroupArm<
     query,
     candidates,
     hostPk: spec.hostPk,
+    forced,
     db,
   };
 }
@@ -450,9 +467,10 @@ async function readHostIds<Row, P extends ResourceParams>(
  * `GROUP_MEMBERS_MAX` ids (past it, `null`: any host). A relation every
  * conjunct is independent of has the members themselves (a host it touches
  * satisfies the whole `where` exactly when it was counted); one every
- * conjunct reads has `null`. Behind a required (INNER) lookup the base and
- * the lookups are `null` too: the join's existence is a filter no conjunct
- * states.
+ * conjunct reads has `null`. Behind a required (INNER) lookup the database
+ * does not enforce (`GroupArmPlan.forced`) the base and the lookups are `null`
+ * too: the join's existence is a filter no conjunct states. An enforced one
+ * filters nothing.
  */
 async function candidatesOf<Row, P extends ResourceParams>(
   arm: GroupArmPlan<Row, P>,
@@ -462,16 +480,15 @@ async function candidatesOf<Row, P extends ResourceParams>(
   hostPk: PgColumn,
 ): Promise<Map<string, ReadonlySet<string> | null>> {
   const requiredTables =
-    arm.joins.required.size === 0
+    arm.forced.size === 0
       ? new Set<string>()
       : new Set(
-          [BASE_RELATION, ...arm.joins.closure(arm.joins.required)].map(
-            (relation) =>
-              relation === BASE_RELATION
-                ? arm.base.name
-                : getTableName(
-                    arm.joins.joins.find((j) => j.alias === relation)!.table,
-                  ),
+          [BASE_RELATION, ...arm.joins.closure(arm.forced)].map((relation) =>
+            relation === BASE_RELATION
+              ? arm.base.name
+              : getTableName(
+                  arm.joins.joins.find((j) => j.alias === relation)!.table,
+                ),
           ),
         );
   const bySubset = new Map<string, Promise<ReadonlySet<string> | null>>();

@@ -210,6 +210,14 @@ export interface JoinPlan {
   readonly joins: readonly CompiledJoin[];
   /** The INNER joins: every tuple reads them, as membership. */
   readonly required: ReadonlySet<string>;
+  /**
+   * The required lookups the DATABASE enforces (`enforcedLookup`): hung off
+   * the base by a NOT NULL column carrying a foreign key to the lookup's own
+   * key, so every host row has exactly one joined row and the INNER join drops
+   * none. A read that projects none of its columns (a grouping, a count) may
+   * leave it unjoined — and then no write to its table can move that read.
+   */
+  readonly enforced: ReadonlySet<string>;
   /** Render a `ColumnRef` as the column the SQL reads (A4-checked) — see `ReadColumn`. */
   render(ref: ColumnRef): ReadColumn;
   /**
@@ -720,6 +728,36 @@ export function assertHopsCovered(
       );
     }
   }
+}
+
+/**
+ * A required lookup the database itself guarantees (`JoinPlan.enforced`):
+ * hung straight off the base, its `on` a NOT NULL base column carrying a
+ * single-column foreign key to the lookup's `pk` (on the lookup's table). The
+ * foreign key holds every committed host row to exactly one joined row (a
+ * delete of that row cascades, nulls nothing or is refused), so the INNER join
+ * filters nothing: a read that projects none of its columns counts the same
+ * rows without it. Read off the declaration (the table's foreign keys), never
+ * stated beside it.
+ */
+function enforcedLookup(baseTable: PgTable, join: CompiledJoin): boolean {
+  const spec = join.spec;
+  if (spec.kind !== "lookup" || join.parent !== null) return false;
+  const on = spec.on.col;
+  if (!on.notNull) return false;
+  const lookup = getTableConfig(spec.table);
+  return getTableConfig(baseTable).foreignKeys.some((fk) => {
+    const ref = fk.reference();
+    const target = getTableConfig(ref.foreignTable);
+    return (
+      ref.columns.length === 1 &&
+      ref.columns[0]!.name === on.name &&
+      ref.foreignColumns.length === 1 &&
+      ref.foreignColumns[0]!.name === spec.pk.name &&
+      target.name === lookup.name &&
+      (target.schema ?? "public") === (lookup.schema ?? "public")
+    );
+  });
 }
 
 /**
@@ -1495,6 +1533,12 @@ function compilePlan(
   // An INNER join below a LEFT one: its ancestors are read as membership too
   // (`closure`), since a missing ancestor row drops the host.
 
+  const enforced = new Set(
+    joins
+      .filter((j) => j.inner && enforcedLookup(base.table, j))
+      .map((j) => j.alias),
+  );
+
   for (const j of joins) {
     assertStableRead(j.on, `${label}: join "${j.alias}"'s condition`);
   }
@@ -1528,6 +1572,7 @@ function compilePlan(
     baseName,
     joins,
     required,
+    enforced,
     render,
     // Every column of every relation — a predicate may read a server-only
     // column, which never reaches the wire.

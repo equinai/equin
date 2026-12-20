@@ -139,6 +139,14 @@ grouped column's / `where`'s closure of required joins reads it, else
 `value`; any other join route (a lookup's `reverse`, a chained join) stays
 `full`.
 
+**A required lookup the database enforces is joined only when read**
+(`JoinPlan.enforced`, `enforcedLookup` in `joins.ts`): hung off the base by a
+NOT NULL column whose declared foreign key names the lookup's `pk`, the
+INNER join drops no host row — so a grouping / count tuple whose column and
+`where` read none of its columns neither joins it nor uses its route, and its
+existence is no hidden filter on the candidates. Read off the table's
+foreign keys, never stated beside the join.
+
 So a write reaches a tuple only through a member (value role, deletes) or a
 candidate of its table (membership role); an insert always recomputes. One
 task's status fact moving recomputes the supervisor groupings whose tree

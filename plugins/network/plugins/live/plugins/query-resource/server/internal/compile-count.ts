@@ -17,7 +17,8 @@ import type { QueryDb } from "./spec";
 // A grouping with no grouped column: planned by the grouping planner
 // (`planGroupArm`) — the same `full` routes (any written row of a relation it
 // reads may move the total), the same per-tuple joins (only the ones its
-// `where` reads, and the required lookups) — and rendered here without the
+// `where` reads, and the required lookups the database does not enforce) —
+// and rendered here without the
 // GROUP BY, so it is always exactly one row, `0` for no match.
 
 /** One tuple's total, decoded from its params by the caller. */
@@ -54,7 +55,7 @@ export function compileCountQuery<P extends ResourceParams>(
     {
       ...spec,
       // No grouped column: a constant reads no relation, so the tuple's
-      // joins are exactly its `where`'s (and the required lookups).
+      // joins are exactly its `where`'s (and the unenforced required lookups).
       query: (params) => ({
         column: sql`NULL`,
         where: spec.query(params).where,

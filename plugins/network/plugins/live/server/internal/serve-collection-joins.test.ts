@@ -750,6 +750,125 @@ describe("serveCollection with joins — each tuple's read-set and role", () => 
   });
 });
 
+// ── A required lookup the database enforces ─────────────────────────────────
+
+// `decisions.list`'s shape: every decision names its task by a NOT NULL
+// foreign key, joined INNER for the task's title.
+const owners = pgTable("fk_owners", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+});
+const owned = pgTable("fk_owned", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  ownerId: text("owner_id")
+    .notNull()
+    .references(() => owners.id, { onDelete: "cascade" }),
+  // The same lookup, unenforced: NOT NULL with no foreign key, and a
+  // foreign key on a nullable column.
+  bareOwnerId: text("bare_owner_id").notNull(),
+  nullableOwnerId: text("nullable_owner_id").references(() => owners.id),
+});
+const ON = {
+  enforced: owned.ownerId,
+  "no-fk": owned.bareOwnerId,
+  nullable: owned.nullableOwnerId,
+} as const;
+
+function compileOwned(
+  on: keyof typeof ON,
+  script?: (q: RecordedQuery) => unknown[],
+) {
+  const c = liveCollection(`test.live.joins-fk-${seq++}`, {
+    fields: {
+      id: textField({ label: "Id", filterable: false }),
+      title: textField({ label: "Title" }),
+      ownerName: textField({ label: "Owner" }),
+    },
+    id: "id",
+    sortable: ["title"],
+    default: { orderBy: [["title", "asc"]], limit: 10 },
+    maxLimit: 50,
+  });
+  const ownerJoin: LookupJoin<"owner", typeof owners> = {
+    kind: "lookup",
+    alias: "owner",
+    table: owners,
+    pk: owners.id,
+    on: {
+      from: "base",
+      col: ON[on],
+    },
+    required: true,
+  };
+  const recording = recordingQueryDb(script);
+  const specs = compileCollection(c, {
+    from: owned,
+    joins: [ownerJoin],
+    columns: { ownerName: (j) => j.owner.name },
+    db: recording.db,
+  });
+  return { c, groups: specs.groups, ...recording };
+}
+
+describe("serveCollection with joins — a required lookup the database enforces", () => {
+  test("a grouping reading none of its columns neither joins it nor reads its table: a new owner reaches no tuple", async () => {
+    const { c, groups, calls } = compileOwned("enforced");
+    const params = c.groups.groups.encode({ groupBy: "title" });
+    expect(usesOf(groups.reach, params)).toEqual({ base: "membership" });
+    await groups.loader(params);
+    expect(calls.some((q) => q.sql.includes('"fk_owners"'))).toBe(false);
+  });
+
+  test("a grouping by one of its columns joins it — read by the value only, not the membership", async () => {
+    const { c, groups, calls } = compileOwned("enforced");
+    const params = c.groups.groups.encode({ groupBy: "ownerName" });
+    expect(usesOf(groups.reach, params)).toEqual({
+      base: "membership",
+      owner: "value",
+    });
+    await groups.loader(params);
+    expect(calls.some((q) => q.sql.includes('inner join "fk_owners"'))).toBe(
+      true,
+    );
+  });
+
+  test("an unenforced required lookup (no foreign key, or a nullable column) is still joined by every tuple, as membership", async () => {
+    for (const on of ["no-fk", "nullable"] as const) {
+      const { c, groups, calls } = compileOwned(on);
+      const params = c.groups.groups.encode({ groupBy: "title" });
+      expect(usesOf(groups.reach, params)).toEqual({
+        base: "membership",
+        owner: "membership",
+      });
+      await groups.loader(params);
+      expect(calls.some((q) => q.sql.includes('inner join "fk_owners"'))).toBe(
+        true,
+      );
+    }
+  });
+
+  test("its existence is no hidden filter: the base's candidates are the members, not unknown", async () => {
+    const script = (q: RecordedQuery) =>
+      q.sql.includes('::text as "id"') ? [{ id: "h1" }] : [];
+    for (const [on, base] of [
+      ["enforced", new Set(["h1"])],
+      ["no-fk", null],
+      ["nullable", null],
+    ] as const) {
+      const { c, groups } = compileOwned(on, script);
+      let note: MemberNote | undefined;
+      await groups.loader(
+        c.groups.groups.encode({ groupBy: "title" }),
+        undefined,
+        { noteLoaded: (n: MemberNote) => (note = n) } as never,
+      );
+      expect(note?.members).toEqual(new Set(["h1"]));
+      expect(note?.candidates.get("fk_owned") ?? null).toEqual(base);
+    }
+  });
+});
+
 // ── SQL ──────────────────────────────────────────────────────────────────────
 
 describe("serveCollection with joins — the SQL", () => {
