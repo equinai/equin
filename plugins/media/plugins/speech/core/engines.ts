@@ -18,6 +18,11 @@ interface EngineFields {
 /** Audio in, text out: a `transcribe` session. */
 export interface TranscribeEngine extends EngineFields {
   readonly capability: "transcribe";
+  /**
+   * The voice detector its sessions run: the engine hears only what it calls
+   * speech (silence in place of the rest), and the page's `onVoice` is its.
+   */
+  readonly vad: VadEngine;
 }
 
 /**
@@ -43,7 +48,16 @@ export interface TurnEngine extends EngineFields {
   readonly capability: "turn";
 }
 
-export type SpeechEngine = TranscribeEngine | SpeakEngine | TurnEngine;
+/**
+ * Audio in, per 32 ms: is it a human voice? Never a session of its own —
+ * every transcribe session runs its engine's (`TranscribeEngine.vad`).
+ */
+export interface VadEngine extends EngineFields {
+  readonly capability: "vad";
+}
+
+export type SpeechEngine =
+  TranscribeEngine | SpeakEngine | TurnEngine | VadEngine;
 
 /** What an engine does: the `open` it serves (`turn`: inside a transcribe session). */
 export type SpeechCapability = SpeechEngine["capability"];
@@ -52,6 +66,22 @@ export const SPEECH_PYTHON_DEP_ID = "speech-python";
 export const PARAKEET_MODEL_DEP_ID = "speech-parakeet-v3";
 export const PHONON_EN_MODEL_DEP_ID = "speech-phonon-31m-en";
 export const SMART_TURN_MODEL_DEP_ID = "speech-smart-turn-v3";
+export const SILERO_VAD_MODEL_DEP_ID = "speech-silero-vad";
+
+/**
+ * Silero VAD v5 (MIT): whether 32 ms of audio carries a human voice — the
+ * gate voice agents put before speech-to-text (Pipecat, LiveKit,
+ * faster-whisper). Rain, keys, a fan or music alone are not speech to it,
+ * where a level gate heard them as voice and the recogniser made words up
+ * from them. Run in numpy by the host (≈ 1 ms per 32 ms, on a CPU core).
+ */
+export const SILERO_VAD_ENGINE = {
+  id: "silero-vad",
+  label: "Silero VAD v5 (on-device)",
+  capability: "vad",
+  model: SILERO_VAD_MODEL_DEP_ID,
+  sizeHint: "≈2 MB",
+} as const satisfies VadEngine;
 
 export const PARAKEET_ENGINE = {
   id: "parakeet",
@@ -59,6 +89,7 @@ export const PARAKEET_ENGINE = {
   capability: "transcribe",
   model: PARAKEET_MODEL_DEP_ID,
   sizeHint: "≈3 GB",
+  vad: SILERO_VAD_ENGINE,
 } as const satisfies TranscribeEngine;
 
 export const PHONON_EN_ENGINE = {
@@ -86,6 +117,7 @@ export const SPEECH_ENGINES: readonly SpeechEngine[] = [
   PARAKEET_ENGINE,
   PHONON_EN_ENGINE,
   SMART_TURN_ENGINE,
+  SILERO_VAD_ENGINE,
 ];
 
 export function speechEngine(id: string): SpeechEngine {
@@ -116,7 +148,12 @@ export function turnEngine(id: string): TurnEngine {
   return engine;
 }
 
-/** Every infra/deps id an engine needs installed, the shared Python env first. */
+/**
+ * Every infra/deps id an engine needs installed, the shared Python env
+ * first; a transcribe engine's voice detector after its model.
+ */
 export function speechEngineDeps(engine: SpeechEngine): readonly string[] {
-  return [SPEECH_PYTHON_DEP_ID, engine.model];
+  return engine.capability === "transcribe"
+    ? [SPEECH_PYTHON_DEP_ID, engine.model, engine.vad.model]
+    : [SPEECH_PYTHON_DEP_ID, engine.model];
 }

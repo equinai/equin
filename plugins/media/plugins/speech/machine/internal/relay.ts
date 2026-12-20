@@ -127,22 +127,29 @@ function resolveOpen(open: SpeechOpen): {
     };
   }
   const engine = speechEngine(open.engine);
-  if (engine.capability !== open.capability) {
+  if (engine.capability !== "transcribe") {
     throw new Error(
       `engine "${engine.id}" does ${engine.capability}, not ${open.capability}`,
     );
   }
+  // Every transcribe session runs its engine's voice detector.
+  const { vad } = engine;
   if (open.turn === undefined)
     return {
-      engines: [engine],
-      hostOpen: ([modelDir]) => ({ ...open, modelDir: folder(modelDir) }),
+      engines: [engine, vad],
+      hostOpen: ([modelDir, vadModelDir]) => ({
+        ...open,
+        modelDir: folder(modelDir),
+        vadModelDir: folder(vadModelDir),
+      }),
     };
   const turn = turnEngine(open.turn);
   return {
-    engines: [engine, turn],
-    hostOpen: ([modelDir, turnModelDir]) => ({
+    engines: [engine, vad, turn],
+    hostOpen: ([modelDir, vadModelDir, turnModelDir]) => ({
       ...open,
       modelDir: folder(modelDir),
+      vadModelDir: folder(vadModelDir),
       turnModelDir: folder(turnModelDir),
     }),
   };

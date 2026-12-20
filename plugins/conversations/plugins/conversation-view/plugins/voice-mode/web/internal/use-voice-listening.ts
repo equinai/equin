@@ -23,6 +23,8 @@ import {
   TURN_CHECK_PAUSE_MS,
   UNFINISHED_PAUSE_MS,
   UNSURE_EXPIRES_MS,
+  NOISE_FADES_MS,
+  hearsNoise,
   wantsVoice,
   bargeIn,
   bargeText,
@@ -67,6 +69,12 @@ export interface VoiceListening {
    * voice by a second or two).
    */
   voiced: boolean;
+  /**
+   * The microphone hears sound the voice detector does not take for a voice
+   * (rain, keys, music): none of it reaches the recogniser, so nothing is
+   * sent — said on the surface, never drawn as words.
+   */
+  noise: boolean;
   /** The user's mute: the microphone reaches the engine as silence. */
   muted: boolean;
   toggleMute: () => void;
@@ -206,6 +214,46 @@ export function useVoiceListening({
       armVoicedRef.current = null;
     };
   }, []);
+  // Sound that is not speech (`hearsNoise`): one timer, due when the
+  // verdict can change by time alone; a frame re-reads it.
+  const [noise, setNoise] = useState(false);
+  const soundRef = useRef({ lastSoundAt: -Infinity, soundSince: 0 });
+  const noiseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noiseRef = useRef(false);
+  // `readNoise` itself, for its own timer (set below once declared).
+  const readNoiseRef = useRef<(() => void) | null>(null);
+  const readNoise = useEventCallback((): void => {
+    if (noiseTimerRef.current !== null) clearTimeout(noiseTimerRef.current);
+    noiseTimerRef.current = null;
+    const now = performance.now();
+    const verdict = hearsNoise(
+      { ...soundRef.current, lastVoiceAt: lastVoiceAtRef.current },
+      now,
+    );
+    if (verdict.noise !== noiseRef.current) {
+      noiseRef.current = verdict.noise;
+      setNoise(verdict.noise);
+      if (verdict.noise)
+        clientLog(
+          "voice-mode",
+          "hearing sound with no voice in it (not speech): the recogniser hears silence, nothing is sent",
+        );
+    }
+    if (verdict.recheckAt !== null)
+      noiseTimerRef.current = setTimeout(
+        () => readNoiseRef.current?.(),
+        Math.max(0, verdict.recheckAt - now),
+      );
+  });
+  useEffect(() => {
+    readNoiseRef.current = readNoise;
+  }, [readNoise]);
+  useEffect(
+    () => () => {
+      if (noiseTimerRef.current !== null) clearTimeout(noiseTimerRef.current);
+    },
+    [],
+  );
   // Deferred, or dropping what was heard before the hand-over: nothing heard
   // counts.
   const deferredRef = useLatestRef(deferred);
@@ -497,8 +545,22 @@ export function useVoiceListening({
       }
       if (overVoice() && (firstVoiceRef.current === null || gap))
         firstVoiceRef.current = now;
+      if (noiseRef.current) readNoise();
       // They went on talking: a verdict or a wait under way is out of date.
       if (wantsVoice(stateRef.current.phase)) dispatch({ kind: "voice" });
+    },
+    onSound: () => {
+      if (deaf()) return;
+      const now = performance.now();
+      const sound = soundRef.current;
+      // A new stretch of sound: after a quiet spell, or after the voice.
+      if (
+        now - sound.lastSoundAt >= NOISE_FADES_MS ||
+        lastVoiceAtRef.current >= sound.soundSince
+      )
+        sound.soundSince = now;
+      sound.lastSoundAt = now;
+      if (noiseTimerRef.current === null || noiseRef.current) readNoise();
     },
   });
   const sessionRef = useLatestRef(session);
@@ -639,6 +701,7 @@ export function useVoiceListening({
     phase: state.phase,
     heard,
     voiced,
+    noise,
     muted,
     toggleMute: () => setMuted((m) => !m),
     begin,

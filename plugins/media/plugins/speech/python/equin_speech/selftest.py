@@ -1,7 +1,7 @@
 """End-to-end check of a running host: streams a WAV file through one session
 and fails unless the finals make a non-empty transcript.
 
-    python -m equin_speech.selftest --socket <path> --model-dir <dir>
+    python -m equin_speech.selftest --socket <path> --model-dir <dir> --vad-model-dir <dir>
         --wav <16 kHz mono s16 .wav> [--engine parakeet] [--speed 1.0]
         [--settle-at <seconds> ...]
         [--turn-model-dir <dir> --judge-at <seconds> ...]
@@ -44,6 +44,7 @@ async def run(
     pcm: bytes,
     engine: str,
     model_dir: Path,
+    vad_model_dir: Path,
     speed: float,
     settle_at: list[float],
     turn_model_dir: Path | None = None,
@@ -55,6 +56,7 @@ async def run(
     settled = 0
     judges_sent = 0
     judged = 0
+    voiced = 0
     t0 = time.monotonic()
 
     def at() -> str:
@@ -65,10 +67,11 @@ async def run(
             json.dumps(
                 {
                     "t": "open",
-                    "protocol": 4,
+                    "protocol": 5,
                     "capability": "transcribe",
                     "engine": engine,
                     "modelDir": str(model_dir),
+                    "vadModelDir": str(vad_model_dir),
                     **(
                         {"turn": "smart-turn", "turnModelDir": str(turn_model_dir)}
                         if turn_model_dir is not None
@@ -132,8 +135,10 @@ async def run(
                         raise SystemExit(f"selftest: `judged` out of [0, 1]: {msg}")
                 case "error":
                     raise SystemExit(f"selftest: host error: {msg}")
+                case "voice":
+                    voiced += 1
                 case "done":
-                    print(f"[{at()}] done", flush=True)
+                    print(f"[{at()}] done ({voiced * 32} ms heard as speech)", flush=True)
                     break
                 case _:
                     print(f"[{at()}] {msg['t']}", flush=True)
@@ -151,6 +156,7 @@ def main() -> None:
     parser.add_argument("--wav", required=True, type=Path)
     parser.add_argument("--engine", default="parakeet")
     parser.add_argument("--model-dir", required=True, type=Path)
+    parser.add_argument("--vad-model-dir", required=True, type=Path)
     parser.add_argument("--settle-at", type=float, action="append", default=[])
     parser.add_argument("--speed", type=float, default=1.0)
     parser.add_argument("--turn-model-dir", type=Path)
@@ -162,7 +168,7 @@ def main() -> None:
     reference = None
     if args.settle_at:
         reference = asyncio.run(
-            run(args.socket, pcm, args.engine, args.model_dir, args.speed, [])
+            run(args.socket, pcm, args.engine, args.model_dir, args.vad_model_dir, args.speed, [])
         )
         print(f"reference:  {reference!r}", flush=True)
     transcript = asyncio.run(
@@ -171,6 +177,7 @@ def main() -> None:
             pcm,
             args.engine,
             args.model_dir,
+            args.vad_model_dir,
             args.speed,
             args.settle_at,
             args.turn_model_dir,

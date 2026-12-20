@@ -26,6 +26,7 @@ word: the next window, heard with more right context, may place that word
 earlier, and resuming past it drops it.
 """
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -54,7 +55,11 @@ QUIET_CONTEXT = 50
 #: Silence a settle or finish decodes the draft against, so the last frames
 #: reach the encoder.
 SETTLE_PAD_SAMPLES = 16_000 // 2
+#: Encoder frames either side of a word that must hold some sound for the
+#: word to be kept (≈ 320 ms: a token is emitted near, not on, its sound).
+HEARD_MARGIN = 4
 MODEL_FILES = ("config.json", "model.safetensors")
+_WORDY = re.compile(r"[^\W_]")
 CAPABILITY = "transcribe"
 
 
@@ -200,8 +205,42 @@ class Stream:
         self._draft: list[str] = []
         self._emitted = 0
         self._started = False
+        #: Per encoder frame since the stream's start: whether any of its
+        #: audio is not digital silence. Silence is what the host feeds in
+        #: place of everything that is not speech (`speech_gate.py`) and a
+        #: muted microphone sends, and Parakeet makes words up from it
+        #: ("Yeah.", "Mm-hmm.", "No, no." — measured on zeros and on
+        #: −70 / −90 dBFS noise, 2026-12-20): a word with no sound under it
+        #: is never kept.
+        self._sounding = bytearray()
+        self._pending_frame = np.zeros(0, dtype=np.float32)
+
+    def _hear(self, pcm: np.ndarray) -> None:
+        samples = self._sub * self._mel._hop
+        audio = np.concatenate((self._pending_frame, pcm))
+        n = len(audio) // samples
+        if n:
+            frames = audio[: n * samples].reshape(n, samples)
+            self._sounding.extend(np.any(frames != 0, axis=1).astype(np.uint8).tobytes())
+        self._pending_frame = audio[n * samples :]
+
+    def _heard(self, frame: int) -> bool:
+        """Sound within HEARD_MARGIN encoder frames of `frame` (a frame not
+        complete yet counts as sound: its samples wait in `_pending_frame`)."""
+        lo = max(0, frame - HEARD_MARGIN)
+        hi = frame + HEARD_MARGIN + 1
+        if hi > len(self._sounding) and np.any(self._pending_frame != 0):
+            return True
+        return any(self._sounding[lo:hi])
+
+    def _kept(self, first: int, token: _Token) -> bool:
+        """A token is kept unless it is a word over silence. Punctuation is
+        always kept: the "?" ending a sentence comes a few frames after its
+        sound, and alone it starts no turn."""
+        return not _WORDY.search(token.text) or self._heard(first + token.frame)
 
     def feed(self, pcm: np.ndarray) -> "Update":
+        self._hear(pcm)
         self._step(pcm, final=False)
         return self._take(final_draft=False)
 
@@ -240,7 +279,9 @@ class Stream:
         self._mel.last, self._mel.buf = mel
         self._frames, self._start = frames, start
         real = [t for t in settled if first + t.frame < real_end]
-        guessed = len(settled) - len(real)
+        guessed = sum(
+            1 for t in settled if first + t.frame >= real_end and self._kept(first, t)
+        )
         if guessed:
             del self._finalized[-guessed:]
         if real:
@@ -307,8 +348,8 @@ class Stream:
             self._after_last = first + resume
         else:
             resume = self._settled - first
-        self._finalized.extend(t.text for t in settled)
-        self._draft = [t.text for t in tokens[n:]]
+        self._finalized.extend(t.text for t in settled if self._kept(first, t))
+        self._draft = [t.text for t in tokens[n:] if self._kept(first, t)]
         # Up to the next token (or the settle limit) the decoder only saw
         # blanks, so it can resume nearer to it — not right at it: the next
         # window, heard with more right context, may start that word earlier.

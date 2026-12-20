@@ -144,13 +144,22 @@ export function useSpeechSession(opts: {
    */
   muted?: boolean;
   /**
-   * Called for each captured frame that carries voice — its level well
-   * above the room's floor (`core/voice-gate.ts`) — never while `muted`. For a caller that decides a
+   * Called for each 32 ms of audio the host's voice detector (Silero VAD)
+   * heard as speech — a human voice, not rain, keys or music — never while
+   * `muted` (the host hears silence then). For a caller that decides a
    * pause ends a turn: the engine's draft trails the voice by a second or
    * two, so a pause in the TEXT is no pause in the speech. `at` is where the
-   * frame starts in the session's audio, in samples — what `judge` takes.
+   * chunk starts in the session's audio, in samples — what `judge` takes.
    */
   onVoice?: (at: number) => void;
+  /**
+   * Called for each captured frame well above the room's floor
+   * (`core/voice-gate.ts`), speech or not, never while `muted`: something
+   * was heard. A caller tells sound that is not speech from the user's
+   * voice by `onVoice` not following it — never sent to the engine as
+   * words (only speech reaches it).
+   */
+  onSound?: (at: number) => void;
   /**
    * Called with each new draft (`partial`), in order with `onFinal` and
    * with what `settle` / `judge` resolve — for a caller whose decision reads
@@ -326,6 +335,10 @@ export function useSpeechSession(opts: {
                 : s,
           );
           break;
+        case "voice":
+          // The host counts from its own first sample.
+          optsRef.current.onVoice?.(baseRef.current + msg.at);
+          break;
         case "partial":
           partialRef.current = msg.text;
           optsRef.current.onPartial?.(msg.text);
@@ -421,7 +434,7 @@ export function useSpeechSession(opts: {
       gate = step.gate;
       // Silence of the same length, so the host's clock runs on.
       if (optsRef.current.muted) pcm.fill(0);
-      else if (step.voice) optsRef.current.onVoice?.(sentRef.current);
+      else if (step.voice) optsRef.current.onSound?.(sentRef.current);
       if (!reconnectingRef.current && !ws.current) return;
       send(pcm.buffer as ArrayBuffer);
       sentRef.current += pcm.length;

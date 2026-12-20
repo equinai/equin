@@ -61,6 +61,9 @@ interface Ear {
   draft: string;
 }
 
+/** The script's voice is on: the stubbed host's voice detector hears speech. */
+const speaking = { on: false };
+
 const db = openDeployDb();
 const since = new Date();
 try {
@@ -74,8 +77,19 @@ try {
       if (!wav) {
         await page.routeWebSocket(/\/ws\/media\/speech/, (ws) => {
           let ear: Ear | null = null;
+          /** Microphone samples this session received (16-bit). */
+          let received = 0;
           ws.onMessage((message) => {
-            if (typeof message !== "string") return; // microphone audio
+            if (typeof message !== "string") {
+              // Microphone audio: while the script speaks, each frame is
+              // speech to the host's voice detector (`voice`), on every ear
+              // that hears the microphone, as the real host says it.
+              const at = received;
+              received += message.byteLength / 2;
+              if (speaking.on && ear)
+                ws.send(JSON.stringify({ t: "voice", at }));
+              return;
+            }
             const m = JSON.parse(message) as {
               t: string;
               id?: string;
@@ -232,6 +246,7 @@ async function hear(
 ): Promise<number> {
   let said = "";
   await fakeMicSpeaks(page, true);
+  speaking.on = true;
   await page.waitForTimeout(300);
   for (const [i, w] of words.entries()) {
     said = said ? `${said} ${w}` : w;
@@ -244,6 +259,7 @@ async function hear(
     await page.waitForTimeout(gapMs);
   }
   if (shotsDir) await page.screenshot({ path: `${shotsDir}/home-you.png` });
+  speaking.on = false;
   await fakeMicSpeaks(page, false);
   return performance.now();
 }

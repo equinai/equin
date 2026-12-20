@@ -21,13 +21,14 @@ describe("speech engines' dependencies", () => {
     }
   });
 
-  it("every engine needs the shared Python env, then its model", () => {
+  it("every engine needs the shared Python env, then its model (and a transcribe engine its voice detector's)", () => {
     expect(speechPythonDep.id).toBe(SPEECH_PYTHON_DEP_ID);
     for (const engine of SPEECH_ENGINES) {
-      expect(speechEngineDeps(engine)).toEqual([
-        SPEECH_PYTHON_DEP_ID,
-        engine.model,
-      ]);
+      expect(speechEngineDeps(engine)).toEqual(
+        engine.capability === "transcribe"
+          ? [SPEECH_PYTHON_DEP_ID, engine.model, engine.vad.model]
+          : [SPEECH_PYTHON_DEP_ID, engine.model],
+      );
     }
   });
 });

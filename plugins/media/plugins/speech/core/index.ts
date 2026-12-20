@@ -26,6 +26,8 @@ export {
   PARAKEET_MODEL_DEP_ID,
   PHONON_EN_ENGINE,
   PHONON_EN_MODEL_DEP_ID,
+  SILERO_VAD_ENGINE,
+  SILERO_VAD_MODEL_DEP_ID,
   SMART_TURN_ENGINE,
   SMART_TURN_MODEL_DEP_ID,
   SPEECH_ENGINES,
@@ -41,6 +43,7 @@ export type {
   SpeechEngine,
   TranscribeEngine,
   TurnEngine,
+  VadEngine,
 } from "./engines";
 export {
   PHONON_EN_DEFAULT_VOICE,

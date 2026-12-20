@@ -197,6 +197,16 @@ export function voiceLine(
       ) : null,
     };
   }
+  // Sound with no voice in it (rain, keys, music): the recogniser hears
+  // silence in its place, so nothing comes of it — said, never drawn as
+  // words. Below every other state: it explains a quiet Listening only.
+  if (mode.listening.noise) {
+    return {
+      tone: "listening",
+      who: "Listening",
+      caption: <Soft>Hearing sound, not speech: nothing is sent</Soft>,
+    };
+  }
   return { tone: "listening", who: "Listening", caption: null };
 }
 

@@ -4,7 +4,7 @@ transcribe session beside it.
 
     python -m equin_speech.speak_selftest --socket <path> --model-dir <phonon dir>
         [--engine-voice default-voice.safetensors] [--out <dir>]
-        [--transcribe-model-dir <parakeet dir> --wav <16 kHz mono .wav>]
+        [--transcribe-model-dir <parakeet dir> --vad-model-dir <silero-vad dir> --wav <16 kHz mono .wav>]
 
 Fails unless:
 - every sentence is answered `started`, frames, `spoken`, in order, and each
@@ -132,7 +132,7 @@ async def speak_run(
             json.dumps(
                 {
                     "t": "open",
-                    "protocol": 4,
+                    "protocol": 5,
                     "capability": "speak",
                     "voice": "selftest",
                     "engine": "phonon",
@@ -228,7 +228,9 @@ async def main_async(args: argparse.Namespace) -> None:
     pcm = read_pcm(args.wav)
     _, transcript = await asyncio.gather(
         speak,
-        run_transcribe(args.socket, pcm, "parakeet", args.transcribe_model_dir, 1.0, []),
+        run_transcribe(
+            args.socket, pcm, "parakeet", args.transcribe_model_dir, args.vad_model_dir, 1.0, []
+        ),
     )
     print(f"transcript: {transcript!r}", flush=True)
     if not transcript.strip():
@@ -242,10 +244,11 @@ def main() -> None:
     parser.add_argument("--engine-voice", default="default-voice.safetensors")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--transcribe-model-dir", type=Path)
+    parser.add_argument("--vad-model-dir", type=Path)
     parser.add_argument("--wav", type=Path)
     args = parser.parse_args()
-    if (args.wav is None) != (args.transcribe_model_dir is None):
-        parser.error("--wav and --transcribe-model-dir go together")
+    if not (args.wav is None) == (args.transcribe_model_dir is None) == (args.vad_model_dir is None):
+        parser.error("--wav, --transcribe-model-dir and --vad-model-dir go together")
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
     asyncio.run(main_async(args))

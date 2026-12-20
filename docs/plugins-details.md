@@ -30253,6 +30253,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ReaderState`
               - `ReaderStep`
               - `ReadingMessage`
+              - `SoundTimes`
               - `SpokenIntent`
               - `SpokenQuestion`
               - `Utterance`
@@ -30273,11 +30274,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `HEARD_QUOTE_WORDS`
               - `heardText`
               - `heardUpTo`
+              - `hearsNoise`
               - `IMAGINED`
               - `isStopCommand`
               - `judgeOverlap`
               - `listen`
               - `NO_BARGE`
+              - `NOISE_AFTER_MS`
+              - `NOISE_FADES_MS`
               - `passReading`
               - `questionSentences`
               - `QUIET`
@@ -54365,6 +54369,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TranscribeEngine`
           - `TranscribeHostMessage`
           - `TurnEngine`
+          - `VadEngine`
           - `VoiceGate`
         - Exports (values):
           - `FLOOR_RISE_DB_PER_S`
@@ -54376,6 +54381,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PHONON_EN_DEFAULT_VOICE`
           - `PHONON_EN_ENGINE`
           - `PHONON_EN_MODEL_DEP_ID`
+          - `SILERO_VAD_ENGINE`
+          - `SILERO_VAD_MODEL_DEP_ID`
           - `SMART_TURN_ENGINE`
           - `SMART_TURN_MODEL_DEP_ID`
           - `speakableBreak`

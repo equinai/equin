@@ -33,6 +33,8 @@ export {
   stripSpokenTurn,
 } from "./spoken-turn";
 export { voiceModeConfig } from "./config";
+export { NOISE_AFTER_MS, NOISE_FADES_MS, hearsNoise } from "./sound";
+export type { SoundTimes } from "./sound";
 export { VOICE_NOTE_TEMPLATE, VOICE_NOTE_VARIABLES } from "./instructions";
 export { questionSentences } from "./question-speech";
 export type { SpokenQuestion } from "./question-speech";

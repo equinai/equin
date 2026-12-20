@@ -80,9 +80,21 @@ await withBrowser(
     /** What the turn model answers each `judge`: the chance the turn is finished. */
     let verdict = 0.9;
     let judges = 0;
+    /** The script's voice is on: the host's voice detector hears speech. */
+    let micVoiced = false;
     await page.routeWebSocket(/\/ws\/media\/speech/, (ws) => {
+      /** Microphone samples this session received (16-bit). */
+      let received = 0;
       ws.onMessage((message) => {
-        if (typeof message !== "string") return; // microphone audio
+        if (typeof message !== "string") {
+          // Microphone audio: while the voice is on, each frame is speech to
+          // the host's voice detector, as the real host says (`voice`).
+          const at = received;
+          received += message.byteLength / 2;
+          if (micVoiced && ws === ear)
+            ws.send(JSON.stringify({ t: "voice", at }));
+          return;
+        }
         const m = JSON.parse(message) as {
           t: string;
           id?: string;
@@ -134,6 +146,7 @@ await withBrowser(
       // The voice first: an engine's draft always trails it.
       const voiceAt = performance.now();
       await fakeMicSpeaks(page, true);
+      micVoiced = true;
       await page.waitForTimeout(300);
       for (const [i, w] of words.entries()) {
         said = said ? `${said} ${w}` : w;
@@ -147,6 +160,7 @@ await withBrowser(
         draft = said;
         await page.waitForTimeout(150);
       }
+      micVoiced = false;
       await fakeMicSpeaks(page, false);
       return voiceAt;
     };

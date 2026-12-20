@@ -23,7 +23,7 @@ import { z } from "zod";
 export const SPEECH_WS_PATH = "/ws/media/speech";
 
 /** Bump on any change below; the relay and host must speak the same one. */
-export const SPEECH_PROTOCOL = 4;
+export const SPEECH_PROTOCOL = 5;
 
 /** The sample rate every transcribed audio frame is sent at. */
 export const SPEECH_SAMPLE_RATE = 16_000;
@@ -64,6 +64,8 @@ export const SpeechHostOpenSchema = z.discriminatedUnion("capability", [
     modelDir: z.string().min(1),
     /** The turn engine's model folder, when the page named one. */
     turnModelDir: z.string().min(1).optional(),
+    /** The engine's voice detector's model folder (`TranscribeEngine.vad`). */
+    vadModelDir: z.string().min(1),
   }),
   SpeakOpen.extend({
     engine: z.string().min(1),
@@ -125,6 +127,13 @@ export const TranscribeHostMessageSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("ready") }),
   /** The not-yet-final tail of what is being said: replaced by the next. */
   z.object({ t: z.literal("partial"), text: z.string() }),
+  /**
+   * The voice detector heard speech in the 32 ms chunk starting at sample
+   * `at` (counted from the session's first sample sent) — sent as each
+   * chunk is judged, ahead of the words. Only speech reaches the engine:
+   * every other chunk is heard as silence.
+   */
+  z.object({ t: z.literal("voice"), at: z.number().int().nonnegative() }),
   /** Settled text, never revised: append it. */
   z.object({ t: z.literal("final"), text: z.string() }),
   /** Answer to `settle`, in order: every `final` it settled has been sent. */

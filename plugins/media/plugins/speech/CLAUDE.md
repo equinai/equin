@@ -1,8 +1,8 @@
 # speech
 
-The local speech host: on-device speech-to-text (Parakeet TDT v3),
-text-to-speech (Phonon 31M English) and end-of-turn detection (Smart Turn
-v3.2), all on MLX — the plumbing of the
+The local speech host: on-device speech-to-text (Parakeet TDT v3) behind a
+voice detector (Silero VAD v5), text-to-speech (Phonon 31M English) and
+end-of-turn detection (Smart Turn v3.2), on MLX and numpy — the plumbing of the
 conversation voice mode. Plans: `research/2026-12-10-primitives-local-voice-input-v2.md`
 (the host), `research/2026-12-17-conversations-voice-mode.md` (voice mode;
 this plugin is its stages 1–2).
@@ -14,7 +14,8 @@ Nothing here costs an install that never opts in:
 - **Dependencies** (`deps/`): `speech-python` (a uv env, ≈470 MB: mlx,
   parakeet-mlx, mlx-audio, websockets) and one sha256-pinned model download
   per engine (`speech-parakeet-v3` 2.5 GB, `speech-phonon-31m-en` 103 MB,
-  `speech-smart-turn-v3` 32 MB) are
+  `speech-smart-turn-v3` 32 MB, `speech-silero-vad` 2 MB — every transcribe
+  engine's, so a machine set up before it sees Update) are
   infra/deps declarations — installed only by `useSpeechSetup(engine).install()`,
   which the user's Set up press calls. That install marks them **kept**
   (infra/deps): an upgrade that moves one (a `uv.lock` bump, a new `uv`) is
@@ -78,7 +79,7 @@ runs, and a person's session is never queued behind agent work.
 
 ## The wire
 
-`core/protocol.ts` (`SPEECH_PROTOCOL` 4), spoken end to end — page ⇄ relay
+`core/protocol.ts` (`SPEECH_PROTOCOL` 5), spoken end to end — page ⇄ relay
 (`machine/internal/relay.ts`) ⇄ host (`python/equin_speech/server.py`,
 WebSocket over the host's Unix socket). The first client message is `open`
 (`SpeechOpen`); its `capability` decides the rest.
@@ -86,7 +87,8 @@ WebSocket over the host's Unix socket). The first client message is `open`
 - **transcribe** — client: `open { protocol, capability: "transcribe",
   engine, turn? }`, then binary 16 kHz mono s16le PCM frames, `settle` (and,
   with a `turn` engine, `judge { from }`) any number of times, then
-  `finish`. Host: `warming` / `ready`, `partial { text }`
+  `finish`. Host: `warming` / `ready`, `voice { at }` (the voice detector
+  heard speech in the 32 ms from sample `at`), `partial { text }`
   (replaced by the next), `final { text }` (appended, never revised),
   `settled` (answers each `settle`, in order, once its finals are sent; the
   stream stays open), `judged { complete }` (answers each `judge`, in
@@ -104,15 +106,39 @@ WebSocket over the host's Unix socket). The first client message is `open`
   `useSpeechSession({ muted })`: while `muted` is true the microphone keeps
   streaming, as silence (the frames zeroed in the page) — the engine's clock
   and draft go on, it just hears nothing (voice mode: the user's mute).
-  `useSpeechSession({ onVoice })`: called for each captured frame carrying
-  voice, never while muted — the pause a caller ends a turn on is the
-  voice's, since the engine's draft trails it by a second or two. Voice is
-  judged by the **voice gate** (`core/voice-gate.ts`, `gateFrame`): a frame
-  over `VOICE_RMS_MIN` (about −50 dBFS) and `VOICE_OVER_FLOOR` (×4, 12 dB)
-  times the room's floor — the floor falls at once to a quieter frame and
-  rises `FLOOR_RISE_DB_PER_S` only, so a loud room raises it instead of
-  holding a pause open, while a sentence (pauses between words) never
-  lifts it to the voice's level.
+  `useSpeechSession({ onVoice })`: called per `voice` — each 32 ms the
+  host's **voice detector** heard as speech, never while muted (the host
+  hears silence then) — the pause a caller ends a turn on is the voice's,
+  since the engine's draft trails it by a second or two.
+  `useSpeechSession({ onSound })`: each captured frame well above the room
+  (the page's level gate, `core/voice-gate.ts`, `gateFrame`: over
+  `VOICE_RMS_MIN`, about −50 dBFS, and ×4 the room's floor, which follows
+  the room), speech or not — a caller reads sound with no `onVoice` after
+  it as noise.
+  **Only speech reaches the engine** (`python/equin_speech/speech_gate.py`):
+  every transcribe session runs Silero VAD v5 (MIT, the engine's
+  `TranscribeEngine.vad`) on each 32 ms as it lands
+  (`engines/silero_vad.py`, numpy, ≈ 1 ms per chunk on a CPU core); speech
+  is a run of at least 5 chunks (160 ms, `MIN_SPEECH_CHUNKS`) over its
+  threshold — loud music and a fan cross it for 1–3 chunks (music alone was
+  sent as "Yeah"), the shortest word said alone holds 9 or more — so a
+  `voice` can come up to ≈ 130 ms after its chunk, at a run's start only; a
+  chunk
+  is heard as it is within 10 chunks (≈ 320 ms) before detected speech or
+  10 (≈ 320 ms) after it, and as silence of the same length otherwise — so
+  the session's clock is unchanged and rain, keys, a fan or music alone
+  never become words. Speech itself is released at once; only an
+  utterance's start waits for its prefix. `settle` / `finish` decide what
+  is held first. Before (a level gate only), Parakeet made words up from a
+  quiet room and voice mode sent them as turns ("It was", "I could have
+  been": conv-1797771861-qmgdbz, 2026-12-20). Design and measurements:
+  `research/2026-12-20-conversations-voice-mode-noise.md`. The turn engine
+  still judges the audio as it was. **A word over silence is never kept**
+  (`engines/parakeet.py` `_kept`): Parakeet makes words up from digital
+  silence and faint noise ("Yeah.", "Mm-hmm.", "No, no." — measured on
+  zeros and −70 / −90 dBFS noise), and the gate feeds it silence; a word
+  token with no sound within 4 encoder frames (≈ 320 ms) is dropped (a
+  muted microphone, zeros too, makes no words either). Punctuation stays.
 - **speak** — client: `open { protocol, capability: "speak", voice }` (a
   voice, never an engine), then `say { id, text }` (one sentence each,
   queued), `stop`, `finish`. Host: `warming`, `ready { sampleRate }`,
@@ -126,8 +152,8 @@ WebSocket over the host's Unix socket). The first client message is `open`
   another `started`, frame or `spoken` after its `stopped`.
 - The relay passes everything through but `open`: it sends the host
   `SpeechHostOpen` — the same plus `modelDir` (the engine's installed model
-  folder), for a transcribe session naming a turn engine its
-  `turnModelDir`, and for speak, `engine` and `engineVoice` (the voice's
+  folder), for a transcribe session its voice detector's `vadModelDir` and,
+  naming a turn engine, its `turnModelDir`, and for speak, `engine` and `engineVoice` (the voice's
   engine and its name for it). It speaks only `error`: no host to reach, an unknown
   engine or voice, or the host's socket closed with a code other than 1000
   (the host died mid-session).
@@ -169,7 +195,8 @@ Bump `SPEECH_PROTOCOL` on any change; the host refuses another.
 
 Engines are a closed list, plain data in `core/engines.ts`: id, `capability`
 (the `open` it serves; `turn`: never a session of its own, named by a
-transcribe session's `open`), `model` (its model files' infra/deps id), size, and
+transcribe session's `open`; `vad`: never a session of its own, a transcribe
+engine's `vad`, run by every session of it), `model` (its model files' infra/deps id), size, and
 for a speak engine its output `sampleRate` (the page builds its playback
 context at that rate inside the user's gesture, before the host answers;
 `ready` must agree). Every engine runs in the one Python env;
@@ -294,11 +321,13 @@ undoes it.
 
 From `python/`, against the `speech-python` env:
 
-- `python -m equin_speech.selftest --socket <sock> --model-dir <dir> --wav
+- `python -m equin_speech.selftest --socket <sock> --model-dir <dir>
+  --vad-model-dir <silero-vad dir> --wav
   <16 kHz mono .wav> --settle-at 4` — fails unless each `settle` is answered
   by `settled` with no partial left and the finals are non-empty.
 - `python -m equin_speech.speak_selftest --socket <sock> --model-dir <phonon
-  dir> [--out <dir>] [--transcribe-model-dir <parakeet dir> --wav <wav>]` —
+  dir> [--out <dir>] [--transcribe-model-dir <parakeet dir> --vad-model-dir
+  <silero-vad dir> --wav <wav>]` —
   three sentences in a row (first audio, RTF, load average printed), a stop
   mid-generation (no `spoken` for it, the queued sentence never starts, the
   next starts right after `stopped`), and with `--wav` a dictation beside it.
@@ -375,6 +404,7 @@ Platform: macOS on Apple Silicon (MLX). Elsewhere a session answers
     - `TranscribeEngine`
     - `TranscribeHostMessage`
     - `TurnEngine`
+    - `VadEngine`
     - `VoiceGate`
   - Exports (values):
     - `FLOOR_RISE_DB_PER_S`
@@ -386,6 +416,8 @@ Platform: macOS on Apple Silicon (MLX). Elsewhere a session answers
     - `PHONON_EN_DEFAULT_VOICE`
     - `PHONON_EN_ENGINE`
     - `PHONON_EN_MODEL_DEP_ID`
+    - `SILERO_VAD_ENGINE`
+    - `SILERO_VAD_MODEL_DEP_ID`
     - `SMART_TURN_ENGINE`
     - `SMART_TURN_MODEL_DEP_ID`
     - `speakableBreak`

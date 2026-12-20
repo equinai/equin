@@ -1,5 +1,5 @@
 """The speech host: one WebSocket per session over a Unix socket, speaking
-`core/protocol.ts` (SPEECH_PROTOCOL 4).
+`core/protocol.ts` (SPEECH_PROTOCOL 5).
 
     python -m equin_speech.server --socket <path> [--idle-exit-s 600]
 
@@ -45,11 +45,14 @@ from websockets.exceptions import ConnectionClosed
 
 from . import memory, priority
 from .engines import ENGINES, Update
+from .speech_gate import SpeechGate
 
-PROTOCOL = 4
+PROTOCOL = 5
 SAMPLE_RATE = 16_000
 #: Audio gathered before a step runs: at most one partial per this much.
 STEP_SAMPLES = SAMPLE_RATE * 3 // 10
+#: The voice detector's chunk (`engines/silero_vad.py`).
+VAD_CHUNK = 512
 READY_LINE = "equin-speech: listening"
 
 
@@ -138,6 +141,16 @@ CLOSED = object()
 
 
 @dataclass(frozen=True)
+class Heard:
+    """Audio as it landed, and the voice detector's verdicts it decided, in
+    chunk order (a chunk's verdict can come with later audio: the detector
+    waits for a run to be long enough to be speech)."""
+
+    pcm: np.ndarray
+    verdicts: list[bool]
+
+
+@dataclass(frozen=True)
 class Judge:
     """A `judge`: the turn from sample `start` of the session's audio to the
     last sample sent before it."""
@@ -180,6 +193,8 @@ class Opened:
     engine_voice: str | None
     #: transcribe: the turn engine that answers `judge`, if one was named.
     turn: "EngineSlot | None" = None
+    #: transcribe: the voice detector every session runs (`vadModelDir`).
+    vad: "EngineSlot | None" = None
 
 
 class Host:
@@ -230,7 +245,7 @@ class Host:
             reader = asyncio.create_task(self._read_speak(ws, queue, control))
             loop = self._speak(ws, opened, queue, control)
         else:
-            reader = asyncio.create_task(self._read(ws, queue))
+            reader = asyncio.create_task(self._read(ws, queue, opened))
             loop = self._process(ws, opened, queue)
         try:
             await loop
@@ -290,7 +305,13 @@ class Host:
             if not isinstance(turn_dir, str) or not turn_dir:
                 raise SessionError("`open` names a `turn` engine but no `turnModelDir`")
             turn = self._slot(turn_id, turn_module, turn_dir)
-        return Opened(capability, slot, engine_voice, turn)
+        vad = None
+        if capability == "transcribe":
+            vad_dir = msg.get("vadModelDir")
+            if not isinstance(vad_dir, str) or not vad_dir:
+                raise SessionError("a transcribe `open` names no `vadModelDir`")
+            vad = self._slot("silero-vad", ENGINES["silero-vad"], vad_dir)
+        return Opened(capability, slot, engine_voice, turn, vad)
 
     def _slot(self, engine_id: str, module: ModuleType, model_dir: str) -> EngineSlot:
         slot = self._engines.get(engine_id)
@@ -299,10 +320,21 @@ class Host:
             self._engines[engine_id] = slot
         return slot
 
-    async def _read(self, ws: ServerConnection, queue: asyncio.Queue[Any]) -> None:
+    async def _read(
+        self, ws: ServerConnection, queue: asyncio.Queue[Any], opened: Opened
+    ) -> None:
         """Hands every client message to the processor as soon as it lands,
-        so audio sent while the engine warms or a step runs is kept."""
+        so audio sent while the engine warms or a step runs is kept. Audio is
+        judged by the voice detector first, here (≈ 1 ms per 32 ms, on its
+        own thread): each chunk heard as speech is told to the page at once
+        (`voice`), whatever the recogniser is busy with, and the processor
+        gets the audio with its verdicts (`Heard`)."""
+        vad_slot = opened.vad
+        if vad_slot is None:
+            queue.put_nowait(SessionError("a transcribe session without a voice detector"))
+            return
         try:
+            vad = await vad_slot.run((await vad_slot.model()).open_stream)
             async for message in ws:
                 if isinstance(message, bytes):
                     if len(message) % 2:
@@ -313,7 +345,12 @@ class Host:
                             )
                         )
                         return
-                    queue.put_nowait(message)
+                    pcm = np.frombuffer(message, dtype="<i2").astype(np.float32) / 32768.0
+                    verdicts = await vad_slot.run(vad.feed, pcm)
+                    for v in verdicts:
+                        if v.speech:
+                            await self._send(ws, {"t": "voice", "at": v.index * VAD_CHUNK})
+                    queue.put_nowait(Heard(pcm, [v.speech for v in verdicts]))
                     continue
                 try:
                     msg = json.loads(message)
@@ -336,21 +373,34 @@ class Host:
                 return
         except ConnectionClosed:
             pass
+        except Exception as err:
+            # The processor fails the session with it (a reader task's own
+            # exception would go nowhere).
+            queue.put_nowait(err)
+            return
         queue.put_nowait(CLOSED)
 
     async def _process(
         self, ws: ServerConnection, opened: Opened, queue: asyncio.Queue[Any]
     ) -> None:
-        slot, turn_slot = opened.slot, opened.turn
-        if not slot.loaded or (turn_slot is not None and not turn_slot.loaded):
+        slot, turn_slot, vad_slot = opened.slot, opened.turn, opened.vad
+        if (
+            not slot.loaded
+            or (turn_slot is not None and not turn_slot.loaded)
+            or (vad_slot is not None and not vad_slot.loaded)
+        ):
             await self._send(ws, {"t": "warming"})
         model = await slot.model()
         turn_model = await turn_slot.model() if turn_slot is not None else None
+        if vad_slot is not None:
+            await vad_slot.model()
         await self._send(ws, {"t": "ready"})
         stream = await slot.run(model.open_stream)
 
-        pending: list[bytes] = []
-        pending_bytes = 0
+        # What the recogniser hears: speech, and silence in place of the rest.
+        gate = SpeechGate()
+        pending: list[np.ndarray] = []
+        pending_samples = 0
         partial = ""
         # The audio a `judge` looks at: its `from` counts from the session's
         # first sample.
@@ -367,14 +417,19 @@ class Host:
             complete = await turn_slot.run(turn_model.complete, audio)
             await self._send(ws, {"t": "judged", "complete": complete})
 
+        def hold(pcm: np.ndarray) -> None:
+            nonlocal pending_samples
+            if pcm.size:
+                pending.append(pcm)
+                pending_samples += pcm.size
+
         async def feed() -> None:
-            nonlocal pending_bytes, partial
-            if not pending_bytes:
+            nonlocal pending_samples, partial
+            if not pending_samples:
                 return
-            audio = b"".join(pending)
+            pcm = np.concatenate(pending)
             pending.clear()
-            pending_bytes = 0
-            pcm = np.frombuffer(audio, dtype="<i2").astype(np.float32) / 32768.0
+            pending_samples = 0
             partial = await self._emit(ws, await slot.run(stream.feed, pcm), partial)
 
         while True:
@@ -384,6 +439,7 @@ class Host:
             # In order: audio sent after a `settle` is not part of it.
             for item in items:
                 if item is SETTLE or item is FINISH:
+                    hold(gate.flush())
                     await feed()
                     last = stream.finish if item is FINISH else stream.settle
                     partial = await self._emit(ws, await slot.run(last), partial)
@@ -396,13 +452,15 @@ class Host:
                     return
                 elif isinstance(item, Judge):
                     await judge(item)
-                elif isinstance(item, SessionError):
+                elif isinstance(item, Exception):
                     raise item
+                elif isinstance(item, Heard):
+                    # The turn model judges the audio as it was.
+                    tail.add(item.pcm)
+                    hold(gate.push(item.pcm, item.verdicts))
                 else:
-                    pending.append(item)
-                    pending_bytes += len(item)
-                    tail.add(np.frombuffer(item, dtype="<i2").astype(np.float32) / 32768.0)
-            if pending_bytes >= STEP_SAMPLES * 2:
+                    raise TypeError(f"transcribe: unexpected item {item!r}")
+            if pending_samples >= STEP_SAMPLES:
                 await feed()
 
     async def _read_speak(

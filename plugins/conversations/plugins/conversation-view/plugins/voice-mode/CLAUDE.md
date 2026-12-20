@@ -35,7 +35,7 @@ its voices, dictation and playback are `media/speech`'s.
   design and measurements:
   `research/2026-12-18-conversations-voice-mode-turn-end.md`). A pause of
   `TURN_CHECK_PAUSE_MS` (300 ms) with no voice (the speech session's
-  `onVoice`: `media/speech`'s voice gate) asks the turn engine (Smart Turn
+  `onVoice`: `media/speech`'s voice detector) asks the turn engine (Smart Turn
   v3.2, `TURN_ENGINE`) whether the turn's audio — from its first voiced
   frame, minus 500 ms, at most its last 8 s — sounds finished
   (`useSpeechSession().judge`). Finished (≥ `FINISHED_THRESHOLD`): the
@@ -48,8 +48,16 @@ its voices, dictation and playback are `media/speech`'s.
   turn is sent as it is after `UNFINISHED_PAUSE_MS` (3 s) with no voice:
   the bound on any wait (plus the settle). Only the VOICE moves the phase
   back: the engine's words trail it by a second or two.
-- Voice mode's ear needs both engines set up (`EAR_ENGINES`: Parakeet and
-  Smart Turn); a machine set up before needs the 32 MB model (Update).
+- **Voice is a human voice**: `onVoice` is the speech host's voice detector
+  (Silero VAD, `media/speech`), and only what it calls speech reaches the
+  recogniser — rain, keys, a fan, a door or music alone start no turn and
+  hold no pause open. Sound the microphone hears with no voice in it
+  (`onSound` with no `onVoice`, `core/sound.ts`) is said on the surface —
+  "Listening · Hearing sound, not speech: nothing is sent" — never drawn as
+  words (`research/2026-12-20-conversations-voice-mode-noise.md`).
+- Voice mode's ear needs both engines set up (`EAR_ENGINES`: Parakeet, with
+  its voice detector, and Smart Turn); a machine set up before needs the
+  missing models (Update).
 
 - The surface's mute is the **microphone's** mute (the same silence).
 - **The sent turn** is the words plus a `<voice-mode language="…">` token
@@ -333,6 +341,7 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
     - `ReaderState`
     - `ReaderStep`
     - `ReadingMessage`
+    - `SoundTimes`
     - `SpokenIntent`
     - `SpokenQuestion`
     - `Utterance`
@@ -353,11 +362,14 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
     - `HEARD_QUOTE_WORDS`
     - `heardText`
     - `heardUpTo`
+    - `hearsNoise`
     - `IMAGINED`
     - `isStopCommand`
     - `judgeOverlap`
     - `listen`
     - `NO_BARGE`
+    - `NOISE_AFTER_MS`
+    - `NOISE_FADES_MS`
     - `passReading`
     - `questionSentences`
     - `QUIET`

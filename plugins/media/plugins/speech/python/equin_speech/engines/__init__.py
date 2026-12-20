@@ -20,12 +20,17 @@ on that one thread, so a model needs no lock of its own.
 - `turn`: `Model.complete(pcm) -> float`, the chance (0–1) that the turn in
   `pcm` (float32 mono at 16 kHz, ending now) is finished. Never a session of
   its own: a transcribe session names it and asks it to `judge`.
+- `vad`: `Model.open_stream() -> Stream`; `Stream.feed(pcm) -> [Verdict(index,
+  speech, prob)]`, one per 512-sample chunk, in order, once decided (a
+  chunk's verdict may come with later audio). Never a session of its
+  own: every transcribe session runs one, and the recogniser hears only what
+  it calls speech (`speech_gate.py`).
 """
 
 from dataclasses import dataclass
 from types import ModuleType
 
-from . import parakeet, phonon, smart_turn
+from . import parakeet, phonon, silero_vad, smart_turn
 
 
 @dataclass(frozen=True)
@@ -42,4 +47,5 @@ ENGINES: dict[str, ModuleType] = {
     "parakeet": parakeet,
     "phonon": phonon,
     "smart-turn": smart_turn,
+    "silero-vad": silero_vad,
 }
