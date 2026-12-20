@@ -26,6 +26,7 @@ import {
 import {
   CRUMB_FOLD_ATTR,
   CRUMB_INDEX_ATTR,
+  CRUMB_LEAVING_ATTR,
   useAncestorCollapse,
 } from "./use-ancestor-collapse";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -518,6 +519,7 @@ export function Breadcrumb({
           align="center"
           gap="2xs"
           aria-hidden
+          {...{ [CRUMB_LEAVING_ATTR]: "" }}
           className={cn(
             "breadcrumb-leaving text-muted-foreground",
             yieldClass("x"),

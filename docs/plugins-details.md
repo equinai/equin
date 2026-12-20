@@ -62097,6 +62097,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AdaptiveBarPanel`
           - `AdaptiveBarProps`
           - `AdaptiveBarYieldProps`
+          - `YieldGive`
+          - `YieldGiveReporter`
         - Exports (values):
           - `AdaptiveBar`
           - `AdaptiveBarCollapsed`
@@ -62105,6 +62107,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AdaptiveBarYield`
           - `isAdaptiveBarItem`
           - `usePanelInline`
+          - `useYieldGive`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --background`
@@ -62116,6 +62119,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/sonata`
           - `apps/website/shell`
           - `conversations/conversation-view/prompt-templates`
+          - `primitives/breadcrumb`
           - `primitives/pane`
           - `reorder/node-types/divider`
           - `reorder/node-types/overflow`
@@ -62436,9 +62440,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Slots: `BreadcrumbSlots.Separator`
         - Slot contributors: `BreadcrumbSlots.Separator` ← `ui.breadcrumb-separator`
-        - Uses: 22 symbols — full list in [`plugins/primitives/plugins/breadcrumb/REFERENCE.md`](../plugins/primitives/plugins/breadcrumb/REFERENCE.md)
+        - Uses: 23 symbols — full list in [`plugins/primitives/plugins/breadcrumb/REFERENCE.md`](../plugins/primitives/plugins/breadcrumb/REFERENCE.md)
           - `primitives/css/ui-kit` ×9
           - `primitives/dom/element-size` ×2
+          - `primitives/adaptive-bar.useYieldGive`
           - `primitives/css/fill.fillClasses`
           - `primitives/css/line.Line`
           - `primitives/css/rigid.rigidClass`

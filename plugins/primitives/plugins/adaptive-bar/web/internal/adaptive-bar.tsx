@@ -102,7 +102,7 @@ import {
   isDockedInline,
   supportsStatePreservingMove,
 } from "./relocate";
-import { AdaptiveBarYield, yieldFloorPx } from "./bar-yield";
+import { AdaptiveBarYield, yieldFloorPx, type YieldGive } from "./bar-yield";
 import { MenuToggle } from "./menu-toggle";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { rendersNothing } from "./presence";
@@ -678,7 +678,8 @@ function AdaptiveBarShell({
    * rendering anything. What the content-changed signal compares against, so a
    * cell re-rendering its own internals does not cost a fit pass.
    */
-  const yieldReservedRef = useRef(false);
+  const yieldGiveRef = useRef<() => YieldGive | null>(() => null);
+  const yieldFloorRef = useRef(0);
 
   /**
    * The declared ladders, mirrored into React state.
@@ -868,30 +869,33 @@ function AdaptiveBarShell({
         const absent = rendersNothing(entry.container);
         if (absent !== (entry.container.hidden === true)) bump();
       },
-      claimYield(cell) {
+      claimYield(cell, give) {
         if (yieldCellRef.current !== null) {
           throw new Error(
             "adaptive-bar: a bar has at most one <AdaptiveBar.Yield>. It is the row's give — the one child excluded from the fit ledger and allowed below its own content width — so two of them would split the leftover between themselves and both ellipsize, decided by their content rather than by the author. Make the second one an <AdaptiveBar.Item>, which the fit can size and relocate.",
           );
         }
         yieldCellRef.current = cell;
+        yieldGiveRef.current = give;
         // The budget just lost this cell's floor, which is a smaller row for
         // everyone else — so it is decided again rather than at the next resize.
         bump();
         return () => {
           if (yieldCellRef.current !== cell) return;
           yieldCellRef.current = null;
-          yieldReservedRef.current = false;
+          yieldGiveRef.current = () => null;
+          yieldFloorRef.current = 0;
           bump();
         };
       },
       yieldContentChanged() {
         const cell = yieldCellRef.current;
         if (cell === null) return;
-        // `yieldReservedRef` is what the last pass decided from, so this
+        // `yieldFloorRef` is what the last pass decided from, so this
         // compares the new truth against the committed one and stays quiet
         // otherwise — the same discipline as `contentChanged` above.
-        if (yieldFloorPx(cell) > 0 !== yieldReservedRef.current) bump();
+        const floor = yieldFloorPx(cell, yieldGiveRef.current());
+        if (Math.abs(floor - yieldFloorRef.current) >= 1) bump();
       },
     }),
     [bump, putLadder],
@@ -1225,8 +1229,11 @@ function AdaptiveBarShell({
     // when there is no yielding child, and zero when it renders nothing — an
     // empty cell has no legibility to protect, and a title-less header must
     // land its actions where it always did.
-    const yieldFloor = yieldFloorPx(yieldCellRef.current);
-    yieldReservedRef.current = yieldFloor > 0;
+    const yieldFloor = yieldFloorPx(
+      yieldCellRef.current,
+      yieldGiveRef.current(),
+    );
+    yieldFloorRef.current = yieldFloor;
     /**
      * What the search is handed, as against `available`, which is what the ROW
      * has. The two are the same number until a yielding cell reserves its

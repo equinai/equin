@@ -78,6 +78,10 @@ path showed `… › leaf` with hundreds of pixels standing empty.)
 - **Widths are layout pixels**: `getBoundingClientRect` widths are divided by
   the trail's own transform scale, so an open width cached at one zoom is not
   compared against free space measured at another (a scaled canvas frame).
+- **Inside a pane title** (an adaptive bar's yield cell) it reports its
+  narrowest form through `useYieldGive` — the trail folded all the way: the
+  overflow crumb (once seen), separators, gaps and trailing actions, plus the
+  leaf — so the bar relocates header actions before the leaf drops below 8em.
 - Pinned by `web/__tests__/ancestor-collapse.test.tsx` against a scripted
   layout and a hand-fired `ResizeObserver`.
 
@@ -89,9 +93,10 @@ path showed `… › leaf` with hundreds of pixels standing empty.)
 - Web:
   - Slots: `BreadcrumbSlots.Separator`
   - Slot contributors: `BreadcrumbSlots.Separator` ← `ui.breadcrumb-separator`
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×9
     - `primitives/dom/element-size` ×2
+    - `primitives/adaptive-bar.useYieldGive`
     - `primitives/css/fill.fillClasses`
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`

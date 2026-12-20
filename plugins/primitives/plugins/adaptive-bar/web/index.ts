@@ -17,7 +17,10 @@ export {
 } from "./internal/bar-item";
 export {
   AdaptiveBarYield,
+  useYieldGive,
   type AdaptiveBarYieldProps,
+  type YieldGive,
+  type YieldGiveReporter,
 } from "./internal/bar-yield";
 export {
   adaptiveBarReportSink,

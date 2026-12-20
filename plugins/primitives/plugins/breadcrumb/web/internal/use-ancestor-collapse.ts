@@ -1,14 +1,17 @@
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   layoutWidthPx,
   useResizeObserver,
 } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import { useYieldGive } from "@plugins/primitives/plugins/adaptive-bar/web";
 import { planFold } from "./fold-plan";
 
 /** Marks a visible ancestor crumb with its index in the trail. */
 export const CRUMB_INDEX_ATTR = "data-crumb-index";
 /** Marks the overflow crumb the folded ancestors live behind. */
 export const CRUMB_FOLD_ATTR = "data-crumb-fold";
+/** Marks the crumbs drawn while they wipe out (decoration that gives first). */
+export const CRUMB_LEAVING_ATTR = "data-crumb-leaving";
 
 /** Each ancestor's last seen width, and the trail they were measured on. */
 interface SeenWidths {
@@ -72,6 +75,14 @@ export interface AncestorCollapseInput {
  * `getBoundingClientRect` are divided back by the trail's own scale, the same
  * space `scrollWidth` / `clientWidth` already report in.
  *
+ * **It tells an enclosing yielding cell how far the trail can give**
+ * (`useYieldGive`, when the trail is a pane title in an adaptive bar): at its
+ * narrowest every ancestor is folded, so the trail is its rigid parts (the
+ * overflow crumb once seen, separators, gaps, trailing actions) plus the leaf.
+ * The bar then holds back room for the LEAF's legible width rather than a
+ * flat floor the rigid parts would spend — otherwise a header's other
+ * occupants stay inline while the page's name is cut to one letter.
+ *
  * **What it needs from the layout**: the trail must be given a definite width
  * (it takes the row's slack, so it is, wherever the row itself has one). Inside
  * a parent that shrink-wraps its content instead, the room around the trail is
@@ -86,6 +97,7 @@ export function useAncestorCollapse({
 }: AncestorCollapseInput): number {
   const [hidden, setHidden] = useState(0);
   const seen = useRef<SeenWidths | null>(null);
+  const reportGive = useYieldGive();
 
   useResizeObserver(
     [rootRef, prefixRef, leafRef],
@@ -93,9 +105,7 @@ export function useAncestorCollapse({
       const root = rootRef.current;
       const leaf = leafRef.current;
       const prefix = prefixRef.current;
-      if (root === null || leaf === null || prefix === null || count === 0) {
-        return;
-      }
+      if (root === null || leaf === null) return;
       const rootRect = root.getBoundingClientRect();
       // Visual px per layout px (a CSS transform on an ancestor); 1 when the
       // trail is not laid out at all, so nothing divides by zero.
@@ -103,6 +113,24 @@ export function useAncestorCollapse({
       const scale =
         rootWidth > 0 && rootRect.width > 0 ? rootRect.width / rootWidth : 1;
       const leftOf = (el: Element) => el.getBoundingClientRect().left / scale;
+      const widthOf = (el: Element | null) =>
+        el === null ? 0 : el.getBoundingClientRect().width / scale;
+      // The row is left-packed, so its free space is what lies past its last
+      // child's right edge.
+      const last = root.lastElementChild;
+      const free =
+        last === null
+          ? 0
+          : (rootRect.right - last.getBoundingClientRect().right) / scale;
+
+      if (prefix === null || count === 0) {
+        reportGive?.({
+          element: root,
+          rigidPx: rigidWidth(root, rootWidth, free, widthOf, leaf, 0),
+          text: leaf,
+        });
+        return;
+      }
 
       if (seen.current === null || seen.current.trailKey !== trailKey) {
         seen.current = { trailKey, widths: [], foldUnit: undefined };
@@ -125,13 +153,21 @@ export function useAncestorCollapse({
           leftOf(crumbs.length > 0 ? crumbs[0]! : leaf) - leftOf(fold);
       }
 
-      // The row is left-packed, so its free space is what lies past its last
-      // child's right edge.
-      const last = root.lastElementChild;
-      const free =
-        last === null
-          ? 0
-          : (rootRect.right - last.getBoundingClientRect().right) / scale;
+      // Folded all the way, the ancestor run is the overflow crumb alone —
+      // until it is first seen, nothing (the fold that follows measures it,
+      // and this report grows to include it).
+      reportGive?.({
+        element: root,
+        rigidPx: rigidWidth(
+          root,
+          rootWidth,
+          free,
+          widthOf,
+          leaf,
+          (record.foldUnit ?? 0) - widthOf(prefix),
+        ),
+        text: leaf,
+      });
       const next = planFold({
         hidden: Math.min(hidden, count),
         count,
@@ -142,8 +178,30 @@ export function useAncestorCollapse({
       });
       if (next !== hidden) setHidden(next);
     },
-    { deps: [trailKey, hidden, count] },
+    { deps: [trailKey, hidden, count, reportGive] },
   );
+  // Withdraw the report with the trail.
+  useEffect(() => {
+    if (reportGive === null) return;
+    return () => reportGive(null);
+  }, [reportGive]);
 
   return Math.min(hidden, count);
+}
+
+/**
+ * What the trail cannot give, less its leaf: its width, less its free space,
+ * the leaf, the crumbs wiping out (decoration, first to go) and whatever the
+ * ancestor run would give back folded all the way (`foldDelta`, negative).
+ */
+function rigidWidth(
+  root: HTMLElement,
+  rootWidth: number,
+  free: number,
+  widthOf: (el: Element | null) => number,
+  leaf: HTMLElement,
+  foldDelta: number,
+): number {
+  const leaving = widthOf(root.querySelector(`[${CRUMB_LEAVING_ATTR}]`));
+  return Math.max(0, rootWidth - free - widthOf(leaf) - leaving + foldDelta);
 }

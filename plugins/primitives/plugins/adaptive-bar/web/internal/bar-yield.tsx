@@ -1,10 +1,14 @@
 import {
+  createContext,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   type ReactElement,
   type ReactNode,
 } from "react";
+import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
+import { layoutWidthPx } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
@@ -64,18 +68,76 @@ const YIELD_FLOOR_EM = 8;
  */
 const MEDIUM_FONT_PX = 16;
 
+/** A reported width moving by less than this is a rounding artefact. */
+const SUBPIXEL_PX = 0.5;
+
+/**
+ * What a yielding cell's content says about how far it can really give, when
+ * it is more than a line of text (a breadcrumb: a fold crumb, separators and
+ * trailing actions around the one label that ellipsizes).
+ *
+ * - `element` — the box inside the cell that gives (it holds the cell's slack
+ *   and every part that can shrink or fold). Everything in the cell outside it
+ *   is rigid chrome, priced as `cell width − element width`.
+ * - `rigidPx` — what `element` cannot give: its width at its narrowest, less
+ *   its `text`.
+ * - `text` — the one label that ellipsizes; it keeps
+ *   `min(its whole width, YIELD_FLOOR_EM)`.
+ */
+export interface YieldGive {
+  element: HTMLElement;
+  rigidPx: number;
+  text: HTMLElement;
+}
+
+/** Reports (or withdraws, with `null`) its content's {@link YieldGive}. */
+export type YieldGiveReporter = (give: YieldGive | null) => void;
+
+const YieldGiveContext = createContext<YieldGiveReporter | null>(null);
+
+/**
+ * The enclosing yielding cell's reporter, or `null` outside one. Content whose
+ * narrowest legible form is more than its text — rigid parts beside the label
+ * that ellipsizes — reports them, so the cell's floor keeps
+ * {@link YIELD_FLOOR_EM} of the LABEL legible, not of the whole cell: without
+ * it a breadcrumb's fold crumb, separator and actions spend the floor and the
+ * label is cut to one letter while the bar's occupants stay inline.
+ */
+export function useYieldGive(): YieldGiveReporter | null {
+  return useContext(YieldGiveContext);
+}
+
+function emPx(el: HTMLElement): number {
+  const fontPx = Number.parseFloat(getComputedStyle(el).fontSize);
+  return Number.isFinite(fontPx) ? fontPx : MEDIUM_FONT_PX;
+}
+
 /**
  * The room this bar must hold back from its occupants for the yielding cell.
  *
  * Zero when there is no yielding child, and zero when it is rendering nothing.
  * Otherwise {@link YIELD_FLOOR_EM} times the cell's OWN computed font size —
  * the cell's, not the row's, because the title may set its own type scale and
- * the floor is about that text.
+ * the floor is about that text. When the cell's content reported a
+ * {@link YieldGive}, the floor is that content's narrowest legible form
+ * instead: the chrome around the giving element, its rigid parts, and its
+ * label's `min(whole width, YIELD_FLOOR_EM)` — the label's font size, the
+ * label's own width (a short name reserves only itself).
  */
-export function yieldFloorPx(el: HTMLElement | null): number {
+export function yieldFloorPx(
+  el: HTMLElement | null,
+  give: YieldGive | null = null,
+): number {
   if (el === null || rendersNothing(el)) return 0;
-  const fontPx = Number.parseFloat(getComputedStyle(el).fontSize);
-  return YIELD_FLOOR_EM * (Number.isFinite(fontPx) ? fontPx : MEDIUM_FONT_PX);
+  if (give !== null && el.contains(give.element)) {
+    const chrome = Math.max(0, layoutWidthPx(el) - layoutWidthPx(give.element));
+    const label = Math.min(
+      give.text.scrollWidth,
+      YIELD_FLOOR_EM * emPx(give.text),
+    );
+    return chrome + give.rigidPx + label;
+  }
+  return YIELD_FLOOR_EM * emPx(el);
 }
 
 /**
@@ -175,6 +237,28 @@ export function AdaptiveBarYield({
 }: AdaptiveBarYieldProps): ReactElement {
   const registry = useContext(BarRegistryContext);
   const cellRef = useRef<HTMLDivElement>(null);
+  const giveRef = useRef<YieldGive | null>(null);
+  const registryRef = useLatestRef(registry);
+  // Stable: the content reports from its own measuring pass, and a changed
+  // report re-asks the bar (which compares the floor it decided from).
+  const report = useMemo<YieldGiveReporter>(
+    () => (give) => {
+      const prev = giveRef.current;
+      if (
+        prev === give ||
+        (prev !== null &&
+          give !== null &&
+          prev.element === give.element &&
+          prev.text === give.text &&
+          Math.abs(prev.rigidPx - give.rigidPx) < SUBPIXEL_PX)
+      ) {
+        return;
+      }
+      giveRef.current = give;
+      registryRef.current?.yieldContentChanged();
+    },
+    [registryRef],
+  );
 
   // In an effect rather than in render: render is re-entrant and (under
   // StrictMode) double-invoked, so a claim taken there would accuse a bar of
@@ -195,7 +279,7 @@ export function AdaptiveBarYield({
     const stop = watchMutations(cell, { childList: true }, () => {
       registry.yieldContentChanged();
     });
-    const release = registry.claimYield(cell);
+    const release = registry.claimYield(cell, () => giveRef.current);
     return () => {
       stop();
       release();
@@ -216,7 +300,9 @@ export function AdaptiveBarYield({
 
   return (
     <div ref={cellRef} className={cn(cellClass, className)}>
-      {children}
+      <YieldGiveContext.Provider value={report}>
+        {children}
+      </YieldGiveContext.Provider>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { YieldGive } from "./bar-yield";
 import type { PortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type {
   ActionForm,
@@ -83,11 +84,14 @@ export interface BarRegistry {
    * The claim carries the cell's element because the claim IS the registration:
    * the bar holds back a floor for this cell out of the fit's budget
    * (`yieldFloorPx`), and that number is read off the element — its font size,
-   * and whether it is rendering anything at all.
+   * and whether it is rendering anything at all — or, when its content
+   * reported one, off the content's own narrowest form (`give`, read at each
+   * pass: `YieldGive`).
    */
-  claimYield(cell: HTMLElement): () => void;
+  claimYield(cell: HTMLElement, give: () => YieldGive | null): () => void;
   /**
-   * The yielding cell started or stopped rendering anything.
+   * The yielding cell started or stopped rendering anything, or its content
+   * reported a new narrowest form (`YieldGive`) — either moves its floor.
    *
    * An empty cell reserves no floor — there is no title to keep legible — so
    * this is the edge that changes the budget, and the same signal an occupant

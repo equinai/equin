@@ -98,6 +98,16 @@ foreign cell, so one showing or resizing re-asks the fit.
   chars at 14px).
 - One constant, not a prop.
 
+**Content with rigid parts around its label reports them** (`useYieldGive()`,
+`null` outside a yield cell): `{ element, rigidPx, text }` — the box that gives,
+what it cannot give besides its label, and the label that ellipsizes. The floor
+is then `(cell − element) + rigidPx + min(text's whole width, 8em of its font)`:
+8em of the LABEL stays legible, not of the cell. A changed report re-asks the
+fit (`yieldContentChanged` compares the floor the last pass used). The
+breadcrumb reports (its fold crumb, separators and actions); without it a file
+browser's path-bar title spent the 8em on chrome and read `L…` while its Filter
+stayed inline. Pinned in `web/__tests__/yield-give.test.tsx`.
+
 Edges (pinned in `web/__tests__/row-inset.test.tsx`):
 
 - **An empty cell reserves nothing** (judged by `rendersNothing`, same as an
@@ -577,6 +587,8 @@ half in the panel reads as two broken navigations.
     - `AdaptiveBarPanel`
     - `AdaptiveBarProps`
     - `AdaptiveBarYieldProps`
+    - `YieldGive`
+    - `YieldGiveReporter`
   - Exports (values):
     - `AdaptiveBar`
     - `AdaptiveBarCollapsed`
@@ -585,6 +597,7 @@ half in the panel reads as two broken navigations.
     - `AdaptiveBarYield`
     - `isAdaptiveBarItem`
     - `usePanelInline`
+    - `useYieldGive`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --background`
@@ -596,6 +609,7 @@ half in the panel reads as two broken navigations.
     - `apps/sonata`
     - `apps/website/shell`
     - `conversations/conversation-view/prompt-templates`
+    - `primitives/breadcrumb`
     - `primitives/pane`
     - `reorder/node-types/divider`
     - `reorder/node-types/overflow`
