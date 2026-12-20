@@ -56,6 +56,26 @@ the M5 Pro (18 cores) with CPU burners at default QoS, Phonon, same sentences:
 (Default QoS also lands the threads on efficiency cores when idle.) The
 player's stall handling below is the bound around what remains.
 
+The tier is the same in every checkout: a host starts only for a speech
+session (a page's microphone or voice, or a selftest run by hand) — no
+automated test or check starts one — so a host on an agent worktree mostly
+serves a person testing that build, who waits on its frames as much as on
+main's.
+
+## Memory
+
+The host holds Parakeet's 1.2 GB of weights and live arrays (peak 2.2 GB),
+Phonon's 0.1 GB, and MLX's **buffer cache, capped at 512 MB**
+(`python/equin_speech/memory.py`, set at start). MLX keeps every freed Metal
+buffer for reuse up to its memory limit (60.8 GB here), and Parakeet's window
+changes length each step, so uncapped the cache only grew: a voice-mode host
+reached 10.3 GB in 18 min. A cap of 0 triples the step time; why 512 MB, with
+the measurements: `memory.py`.
+
+No host-admission grant: admission measures the host as the rest of the
+machine (`otherBytes`, `infra/host/host-admission`), like any app the person
+runs, and a person's session is never queued behind agent work.
+
 ## The wire
 
 `core/protocol.ts` (`SPEECH_PROTOCOL` 4), spoken end to end — page ⇄ relay

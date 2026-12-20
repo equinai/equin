@@ -12,7 +12,8 @@ transcribe session may also name a `turn` engine: it then answers `judge`
 (is the turn in the audio so far finished?) from the audio it already holds.
 
 Runs at the interactive scheduling tier (`priority.py`): someone is waiting
-on every frame.
+on every frame. MLX's buffer cache is capped (`memory.py`): uncapped, it kept
+every freed buffer and grew the host to 10 GB.
 
 Prints `equin-speech: listening` to stderr once the socket accepts
 connections; every other line on stderr is a diagnostic. Exits 0 once no
@@ -42,7 +43,7 @@ import numpy as np
 from websockets.asyncio.server import ServerConnection, unix_serve
 from websockets.exceptions import ConnectionClosed
 
-from . import priority
+from . import memory, priority
 from .engines import ENGINES, Update
 
 PROTOCOL = 4
@@ -532,6 +533,7 @@ async def main(argv: list[str] | None = None) -> None:
         f"scheduling: process {priority.leave_darwin_background()}, "
         f"loop thread {priority.boost_thread()}"
     )
+    log(memory.bound_buffer_cache())
     host = Host(args.idle_exit_s)
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
