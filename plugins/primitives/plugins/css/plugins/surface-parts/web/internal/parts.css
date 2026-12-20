@@ -166,10 +166,11 @@
   --part-block-end: var(--pad-card);
 }
 /* A card's own distances, read once per card from its inset's tokens: the
-   default inset's (`--part-card-*`), or a `compact` card's
-   (`--part-card-compact-*`, `Part.Card inset="compact"`). Every rule below
-   reads these, never the tokens, so a compact card is compact all through —
-   its head, its meta, its body — while a card nested in it takes its own. */
+   default inset's (`--part-card-*`), a `compact` card's
+   (`--part-card-compact-*`, `Part.Card inset="compact"`) or a `roomy` one's
+   (`--part-card-roomy-*`). Every rule below reads these, never the tokens, so
+   a compact card is compact all through — its head, its meta, its body, its
+   corners — while a card nested in it takes its own. */
 .part-card {
   --part-card-at-x: var(--part-card-pad-x);
   --part-card-at-head-y: var(--part-card-head-pad-y);
@@ -177,6 +178,7 @@
   --part-card-at-start: var(--part-card-body-pad-top);
   --part-card-at-end: var(--part-card-body-pad-bottom);
   --part-card-at-gap: var(--part-card-gap);
+  --part-card-at-radius: var(--part-card-radius);
 }
 .part-card[data-inset="compact"] {
   --part-card-at-x: var(--part-card-compact-pad-x);
@@ -185,6 +187,16 @@
   --part-card-at-start: var(--part-card-compact-body-pad-top);
   --part-card-at-end: var(--part-card-compact-body-pad-bottom);
   --part-card-at-gap: var(--part-card-compact-gap);
+  --part-card-at-radius: var(--part-card-compact-radius);
+}
+.part-card[data-inset="roomy"] {
+  --part-card-at-x: var(--part-card-roomy-pad-x);
+  --part-card-at-head-y: var(--part-card-roomy-head-pad-y);
+  --part-card-at-head-h: var(--part-card-roomy-head-min-h);
+  --part-card-at-start: var(--part-card-roomy-body-pad-top);
+  --part-card-at-end: var(--part-card-roomy-body-pad-bottom);
+  --part-card-at-gap: var(--part-card-roomy-gap);
+  --part-card-at-radius: var(--part-card-roomy-radius);
 }
 .part-card {
   --part-fill: max(0px, calc(var(--part-card-at-x) - var(--pad-row-x)));
@@ -225,7 +237,7 @@
   border-width: var(--part-card-border-width);
   border-style: solid;
   border-color: var(--part-card-border);
-  border-radius: var(--part-card-radius);
+  border-radius: var(--part-card-at-radius);
   background: var(--part-card-fill);
   box-shadow: var(--part-card-shadow);
   /* What a `<Sticky mask>` band inside the card masks with, and what a hovered
@@ -412,7 +424,7 @@
   min-height: var(--part-card-at-head-h);
   padding-block: var(--part-card-at-head-y);
   padding-inline: var(--part-card-at-x);
-  border-radius: var(--part-card-radius);
+  border-radius: var(--part-card-at-radius);
 }
 .part-card-head > .part-head-meta {
   padding-inline: var(--part-card-at-x);

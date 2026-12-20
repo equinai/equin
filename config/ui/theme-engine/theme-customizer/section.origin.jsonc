@@ -1,4 +1,4 @@
-// @hash 35df1089eaff
+// @hash 8fc550691751
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -19,6 +19,7 @@
     "ui.tokens.diff-palette.customizer:diff-palette",
     "ui.tokens.file-type-palette.customizer:file-type-palette",
     "ui.tokens.font-family.customizer:font-family",
+    "ui.tokens.heatmap.customizer:heatmap",
     "ui.tokens.icons.customizer:icons",
     "ui.tokens.material.customizer:material",
     "ui.tokens.overlay.customizer:overlay",

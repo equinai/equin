@@ -9,7 +9,12 @@ import {
 } from "react";
 import { Input } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
-import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import {
+  Text,
+  rolePickClass,
+  rolePickScope,
+} from "@plugins/primitives/plugins/css/plugins/text/web";
+import { TOP_SEARCH_FIELD_PICK } from "@plugins/ui/plugins/tokens/plugins/top-search/core";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
@@ -174,10 +179,17 @@ export function TopSearch({
         if (to !== null && !box.current?.contains(to)) setOpen(false);
       }}
     >
-      <label className="top-search-field" data-part="top-search.field">
+      {/* The field's text takes the type the theme picks
+          (`TOP_SEARCH_FIELD_PICK`, unset the field's own `body`). */}
+      <label
+        className="top-search-field"
+        data-part="top-search.field"
+        style={rolePickScope(TOP_SEARCH_FIELD_PICK)}
+      >
         <Icon icon={searchIcon} className="top-search-icon" aria-hidden />
         <Input
           ref={input}
+          className={rolePickClass(TOP_SEARCH_FIELD_PICK.fallback)}
           keep={transient(
             "the app's search query: held by the app, which names it in the URL it opens",
           )}

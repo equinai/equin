@@ -298,6 +298,8 @@ export type SharedPart =
   | "ui/tokens/font-family"
   | "ui/tokens/font-family/customizer"
   | "ui/tokens/font-family/google-fonts"
+  | "ui/tokens/heatmap"
+  | "ui/tokens/heatmap/customizer"
   | "ui/tokens/icons"
   | "ui/tokens/icons/customizer"
   | "ui/tokens/material"

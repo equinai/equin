@@ -23,6 +23,16 @@ data:
 - **`Sparkline`** draws a decorative trend with an end dot.
 - **`ChartState`** shows loading, empty or error at the chart's height.
 - **`Legend`** renders only for two or more series or a compare line.
+- **`Heatmap`** takes `columns` (`{ key, label, hint? }`), `rows` (`{ key,
+  head }` — the head is the caller's node, a link to the row) and `cell(row,
+  column)` → `{ count, label, action? }`, plus an optional `legend` (its two
+  ends' words). A cell is the map's own part, never a control: its height,
+  corners, the gap between cells, the empty fill and the row heads' width are
+  the heatmap token group's ([`ui/tokens/heatmap`](../../../../../ui/plugins/tokens/plugins/heatmap/CLAUDE.md));
+  its colour is `heatShade(count, max)` (core): `chart-1` mixed into the
+  empty fill, square-root scaled. A cell with an `action` is a button (its
+  spoken name `label: action.label`); one without is an image of its count.
+  The map scrolls sideways under its 40rem floor.
 
 ## Rules the kit enforces
 
@@ -74,18 +84,23 @@ theme CSS, so they render on a bare page as well as in the app.
 
 ## Plugin reference
 
-- Description: Hand-rolled SVG chart kit, knowing nothing about metrics: TimeChart (area / line / stack / mirror / net, a dashed compare line, gaps for null, partial buckets drawn lighter / dashed, hover + keyboard tooltip, onPick), Sparkline, Histogram, the ChartTable twin, ChartOrTable and ChartState (loading / empty / error at chart height). A chart with one series draws in the chart palette's first slot (--chart-1); several series take --categorical-1…10 in fixed order, the tail folding into Other; chrome is neutral tokens.
+- Description: Hand-rolled SVG chart kit, knowing nothing about metrics: TimeChart (area / line / stack / mirror / net, a dashed compare line, gaps for null, partial buckets drawn lighter / dashed, hover + keyboard tooltip, onPick), Sparkline, Histogram, Heatmap (rows × columns of counts, its cells the heatmap token group's), the ChartTable twin, ChartOrTable and ChartState (loading / empty / error at chart height). A chart with one series draws in the chart palette's first slot (--chart-1); several series take --categorical-1…10 in fixed order, the tail folding into Other; chrome is neutral tokens.
 - Web:
   - Uses:
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`
     - `primitives/css/coords.Placed`
+    - `primitives/css/fill.Fill`
+    - `primitives/css/rigid.rigidClass`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Inset`
     - `primitives/css/spacing.Stack`
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Button`
+    - `primitives/css/ui-kit.cn`
+    - `primitives/css/ui-kit.ControlSizeProvider`
+    - `primitives/css/ui-kit.WithTooltip`
     - `primitives/data-table.ColumnDef`
     - `primitives/data-table.DataTable`
     - `primitives/dom/element-size.useElementSize`
@@ -94,6 +109,10 @@ theme CSS, so they render on a bare page as well as in the app.
     - `ChartOrTableProps`
     - `ChartStateProps`
     - `ChartTableProps`
+    - `HeatmapCell`
+    - `HeatmapColumn`
+    - `HeatmapProps`
+    - `HeatmapRow`
     - `HistogramBin`
     - `HistogramProps`
     - `LegendProps`
@@ -103,6 +122,7 @@ theme CSS, so they render on a bare page as well as in the app.
     - `ChartOrTable`
     - `ChartState`
     - `ChartTable`
+    - `Heatmap`
     - `Histogram`
     - `Legend`
     - `Sparkline`
@@ -114,8 +134,14 @@ theme CSS, so they render on a bare page as well as in the app.
     - `ui/tokens/color-palette --card`
     - `ui/tokens/color-palette --destructive`
     - `ui/tokens/color-palette --faint-foreground`
+    - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/color-palette --success`
+    - `ui/tokens/heatmap --heat-cell-gap`
+    - `ui/tokens/heatmap --heat-cell-h`
+    - `ui/tokens/heatmap --heat-cell-radius`
+    - `ui/tokens/heatmap --heat-empty`
+    - `ui/tokens/heatmap --heat-label-w`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-scale`
@@ -153,6 +179,9 @@ theme CSS, so they render on a bare page as well as in the app.
     - `formatAxis`
     - `formatSigned`
     - `formatValue`
+    - `HEAT_EMPTY`
+    - `heatLegendSteps`
+    - `heatShade`
     - `linearScale`
     - `linePaths`
     - `niceTicks`

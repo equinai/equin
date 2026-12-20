@@ -18,12 +18,12 @@
     - `DEFAULT_DARK_PRIMARY_TEXT`
 - Cross-plugin:
   - Tokens used by: 626 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×155
+    - `apps` ×154
     - `conversations` ×97
     - `primitives` ×93
     - `debug` ×45
     - `page` ×34
-    - `ui` ×29
+    - `ui` ×30
     - `plugin-meta` ×27
     - `tasks` ×20
     - `reports` ×19

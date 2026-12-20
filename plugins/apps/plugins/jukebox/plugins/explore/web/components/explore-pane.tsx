@@ -10,12 +10,7 @@ import {
   matchResource,
   useCombinedResources,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
-import {
-  Button,
-  ControlSizeProvider,
-  WithTooltip,
-  cn,
-} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
@@ -23,7 +18,6 @@ import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
 import { Meter } from "@plugins/primitives/plugins/css/plugins/meter/web";
-import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
@@ -47,7 +41,7 @@ import {
   useLibraryLinks,
   usePlayScope,
 } from "@plugins/apps/plugins/jukebox/plugins/library/web";
-import { ONE_SERIES } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/core";
+import { Heatmap as ChartHeatmap } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/web";
 
 const checkIcon = symbol("travel-explore");
 
@@ -138,19 +132,6 @@ function Headline({ explore }: { explore: Explore }): ReactNode {
   );
 }
 
-/**
- * A count's shade: the one-series chart colour (`--chart-1`, as every
- * single-series chart) mixed into the empty cell's surface,
- * darker for more. Square-root scaled, so a genre's
- * quiet years still read against its one busy one; an empty cell is the bare
- * surface.
- */
-function shade(count: number, max: number): string {
-  if (count === 0 || max === 0) return "var(--muted)";
-  const pct = Math.round(18 + 82 * Math.sqrt(count / max));
-  return `color-mix(in oklab, ${ONE_SERIES} ${pct}%, var(--muted))`;
-}
-
 function Heatmap({
   explore,
   tags,
@@ -171,10 +152,7 @@ function Heatmap({
   );
   const years: number[] = [];
   for (let y = EXPLORE_FIRST_YEAR; y <= lastYear; y++) years.push(y);
-  const max = Math.max(
-    0,
-    ...explore.genres.flatMap((g) => g.years.map((y) => y.count)),
-  );
+  const nameOf = (tagId: string) => names.get(tagId) ?? "Untitled genre";
   return (
     <Stack gap="sm">
       <Stack direction="row" gap="sm" align="baseline">
@@ -191,141 +169,83 @@ function Heatmap({
         </Text>
       ) : (
         <Card>
-          <Scroll axis="x">
-            {/* xs: a cell is a compact control's height. */}
-            <ControlSizeProvider size="xs">
-              <Stack gap="2xs" className="min-w-160">
-                <Stack direction="row" gap="2xs" align="center">
-                  <span className={cn("w-36", rigidClass())} />
-                  {years.map((year) => (
-                    <Fill key={year}>
-                      <WithTooltip
-                        content={
-                          year === EXPLORE_FIRST_YEAR
-                            ? `Saved in ${year} or before: the bookmarks were imported on 18 Mar ${year}`
-                            : undefined
-                        }
-                      >
-                        <Text
-                          as="div"
-                          variant="caption"
-                          tone="muted"
-                          className="text-center tabular-nums"
-                        >
-                          {yearLabel(year, true)}
-                        </Text>
-                      </WithTooltip>
-                    </Fill>
-                  ))}
-                </Stack>
-                {explore.genres.map((genre) => {
-                  const name = names.get(genre.tagId) ?? "Untitled genre";
-                  const cells = new Map(genre.years.map((y) => [y.year, y]));
-                  return (
-                    <Stack
-                      key={genre.tagId}
-                      direction="row"
-                      gap="2xs"
-                      align="center"
-                    >
-                      <span className={cn("w-36", rigidClass())}>
-                        <Button
-                          variant="link"
-                          className="h-auto max-w-full"
-                          {...activationProps(tagLink(genre.tagId))}
-                        >
-                          <Line>
-                            <Text variant="label" tone="subtle">
-                              {name}
-                            </Text>
-                          </Line>
-                        </Button>
-                      </span>
-                      {years.map((year) => {
-                        const cell = cells.get(year);
-                        const count = cell?.count ?? 0;
-                        const playable = cell?.playable ?? 0;
-                        const when = yearLabel(year, false);
-                        const saved = `${name} · ${when} — ${count.toLocaleString()} song${count === 1 ? "" : "s"}`;
-                        // A cell whose songs are all off YouTube or dead
-                        // plays nothing: say so, and offer no press.
-                        const text =
-                          count === 0 || playable === count
-                            ? saved
-                            : `${saved}, ${playable.toLocaleString()} play${playable === 1 ? "s" : ""} here`;
-                        return (
-                          <Fill key={year}>
-                            <WithTooltip content={text}>
-                              <Button
-                                variant="ghost"
-                                aria-label={
-                                  playable === 0
-                                    ? text
-                                    : `${text}: shuffle them`
-                                }
-                                disabled={playable === 0}
-                                className="w-full rounded-sm hover:state-ring-thin hover:outline-foreground disabled:opacity-100"
-                                style={{ background: shade(count, max) }}
-                                onClick={() =>
-                                  play({
-                                    query: {
-                                      scope: {
-                                        kind: "tag",
-                                        tagId: genre.tagId,
-                                      },
-                                      group: {
-                                        by: "addedAt",
-                                        from: new Date(
-                                          year === EXPLORE_FIRST_YEAR
-                                            ? 0
-                                            : Date.UTC(year, 0, 1),
-                                        ).toISOString(),
-                                        to: new Date(
-                                          Date.UTC(year + 1, 0, 1),
-                                        ).toISOString(),
-                                      },
-                                    },
-                                    name: `${name} in ${when}`,
-                                    link: here,
-                                    mode: "shuffled",
-                                  })
-                                }
-                              />
-                            </WithTooltip>
-                          </Fill>
-                        );
-                      })}
-                    </Stack>
-                  );
-                })}
-                <Legend max={max} />
-              </Stack>
-            </ControlSizeProvider>
-          </Scroll>
+          <ChartHeatmap
+            label="Songs saved per genre and year"
+            columns={years.map((year) => ({
+              key: String(year),
+              label: yearLabel(year, true),
+              hint:
+                year === EXPLORE_FIRST_YEAR
+                  ? `Saved in ${year} or before: the bookmarks were imported on 18 Mar ${year}`
+                  : undefined,
+            }))}
+            rows={explore.genres.map((genre) => ({
+              key: genre.tagId,
+              genre,
+              head: (
+                <Button
+                  variant="link"
+                  className="h-auto max-w-full"
+                  {...activationProps(tagLink(genre.tagId))}
+                >
+                  <Line>
+                    <Text variant="label" tone="subtle">
+                      {nameOf(genre.tagId)}
+                    </Text>
+                  </Line>
+                </Button>
+              ),
+            }))}
+            cell={(row, column) => {
+              const { genre } = row;
+              const year = Number(column.key);
+              const name = nameOf(genre.tagId);
+              const cell = genre.years.find((y) => y.year === year);
+              const count = cell?.count ?? 0;
+              const playable = cell?.playable ?? 0;
+              const when = yearLabel(year, false);
+              const saved = `${name} · ${when} — ${count.toLocaleString()} song${count === 1 ? "" : "s"}`;
+              // A cell whose songs are all off YouTube or dead plays
+              // nothing: say so, and offer no press.
+              const label =
+                count === 0 || playable === count
+                  ? saved
+                  : `${saved}, ${playable.toLocaleString()} play${playable === 1 ? "s" : ""} here`;
+              return {
+                count,
+                label,
+                action:
+                  playable === 0
+                    ? undefined
+                    : {
+                        label: "shuffle them",
+                        run: () =>
+                          play({
+                            query: {
+                              scope: { kind: "tag", tagId: genre.tagId },
+                              group: {
+                                by: "addedAt",
+                                from: new Date(
+                                  year === EXPLORE_FIRST_YEAR
+                                    ? 0
+                                    : Date.UTC(year, 0, 1),
+                                ).toISOString(),
+                                to: new Date(
+                                  Date.UTC(year + 1, 0, 1),
+                                ).toISOString(),
+                              },
+                            },
+                            name: `${name} in ${when}`,
+                            link: here,
+                            mode: "shuffled",
+                          }),
+                      },
+              };
+            }}
+            legend={{ fewer: "fewer", more: "more" }}
+          />
         </Card>
       )}
-    </Stack>
-  );
-}
-
-function Legend({ max }: { max: number }): ReactNode {
-  const steps = [1, max / 8, max / 3, max].map((v) => Math.max(1, v));
-  return (
-    <Stack direction="row" gap="xs" align="center">
-      <Text variant="caption" tone="muted">
-        fewer
-      </Text>
-      {steps.map((v, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className={cn("h-2.5 w-3.5 rounded-xs", rigidClass())}
-          style={{ background: shade(v, max) }}
-        />
-      ))}
-      <Text variant="caption" tone="muted">
-        more
-      </Text>
     </Stack>
   );
 }

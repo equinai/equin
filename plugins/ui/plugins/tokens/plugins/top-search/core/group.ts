@@ -1,4 +1,11 @@
+import {
+  PICK_EMPHASES,
+  PICK_FAMILIES,
+  PICK_RUNGS,
+  type RolePart,
+} from "@plugins/primitives/plugins/css/plugins/text/core";
 import { defineTokenGroup } from "@plugins/ui/plugins/theme-engine/core";
+import { tokenVarName } from "@plugins/ui/plugins/theme-engine/plugins/token-var-name/core";
 
 /**
  * The look of the app shell's top search strip (app-shell `top-search`): an
@@ -33,6 +40,25 @@ export const topSearchGroup = defineTokenGroup("top-search", {
   topSearchPadEnd: { default: "0.5rem", label: "Field inset end" },
   topSearchGap: { default: "0.625rem", label: "Field gap" },
   topSearchIconSize: { default: "1rem", label: "Field icon size" },
+  // The field's text (what is typed, and the placeholder): its type, picked
+  // as every themed part's is (a rung, a shared weight, a family — never a
+  // size). Unset, the rung is `body`, what a field draws at its default
+  // density, so a theme that leaves these out keeps the field's type.
+  topSearchFieldRole: {
+    default: "initial",
+    label: "Field type role",
+    values: PICK_RUNGS,
+  },
+  topSearchFieldEmphasis: {
+    default: "role",
+    label: "Field emphasis",
+    values: PICK_EMPHASES,
+  },
+  topSearchFieldFamily: {
+    default: "role",
+    label: "Field family",
+    values: PICK_FAMILIES,
+  },
   topSearchFill: { default: "var(--card)", label: "Field fill" },
   topSearchBorder: { default: "var(--border)", label: "Field border" },
   topSearchHoverBorder: {
@@ -83,6 +109,18 @@ export const topSearchGroup = defineTokenGroup("top-search", {
     label: "Matched text fill",
   },
 });
+
+/**
+ * The field's type pick (`topSearchFieldRole` / `Emphasis` / `Family`), for
+ * `rolePickScope` + `rolePickClass` (text web) on the field. Unset, it draws
+ * `body`, the rung a field draws at its default density.
+ */
+export const TOP_SEARCH_FIELD_PICK = {
+  role: tokenVarName("topSearchFieldRole"),
+  emphasis: tokenVarName("topSearchFieldEmphasis"),
+  family: tokenVarName("topSearchFieldFamily"),
+  fallback: "body",
+} as const satisfies RolePart;
 
 export type TopSearchTokenValues = {
   [K in keyof typeof topSearchGroup.schema]: string;

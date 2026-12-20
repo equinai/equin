@@ -145,4 +145,43 @@ export const surfacePartsGroup = defineTokenGroup("surface-parts", {
     default: "var(--space-xs)",
     label: "Compact card body gap",
   },
+  // Its corners. Default the card's: a theme whose small tiles are rounder
+  // or squarer than its panels sets this one.
+  partCardCompactRadius: {
+    default: "var(--part-card-radius)",
+    label: "Compact card radius",
+  },
+  // ── Roomy card (`Part.Card inset="roomy"`) ─────────────────────────────
+  // The card a screen leads with (a hero over the panels and tiles under
+  // it): the same parts at wider distances, still the theme's. Every default
+  // is the default card's own token, so a roomy card draws exactly like a
+  // default one until a theme sets these.
+  partCardRoomyPadX: {
+    default: "var(--part-card-pad-x)",
+    label: "Roomy card inset X",
+  },
+  partCardRoomyHeadPadY: {
+    default: "var(--part-card-head-pad-y)",
+    label: "Roomy card head padding Y",
+  },
+  partCardRoomyHeadMinH: {
+    default: "var(--part-card-head-min-h)",
+    label: "Roomy card head min height",
+  },
+  partCardRoomyBodyPadTop: {
+    default: "var(--part-card-body-pad-top)",
+    label: "Roomy card body inset top",
+  },
+  partCardRoomyBodyPadBottom: {
+    default: "var(--part-card-body-pad-bottom)",
+    label: "Roomy card body inset bottom",
+  },
+  partCardRoomyGap: {
+    default: "var(--part-card-gap)",
+    label: "Roomy card body gap",
+  },
+  partCardRoomyRadius: {
+    default: "var(--part-card-radius)",
+    label: "Roomy card radius",
+  },
 });

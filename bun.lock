@@ -9014,6 +9014,14 @@
       "name": "@equin/plugin-ui-tokens-font-family-google-fonts",
       "version": "0.0.1",
     },
+    "plugins/ui/plugins/tokens/plugins/heatmap": {
+      "name": "@equin/plugin-ui-tokens-heatmap",
+      "version": "0.0.1",
+    },
+    "plugins/ui/plugins/tokens/plugins/heatmap/plugins/customizer": {
+      "name": "@equin/plugin-ui-tokens-heatmap-customizer",
+      "version": "0.0.1",
+    },
     "plugins/ui/plugins/tokens/plugins/icons": {
       "name": "@equin/plugin-ui-tokens-icons",
       "version": "0.0.1",
@@ -13606,6 +13614,10 @@
     "@equin/plugin-ui-tokens-font-family-customizer": ["@equin/plugin-ui-tokens-font-family-customizer@workspace:plugins/ui/plugins/tokens/plugins/font-family/plugins/customizer"],
 
     "@equin/plugin-ui-tokens-font-family-google-fonts": ["@equin/plugin-ui-tokens-font-family-google-fonts@workspace:plugins/ui/plugins/tokens/plugins/font-family/plugins/google-fonts"],
+
+    "@equin/plugin-ui-tokens-heatmap": ["@equin/plugin-ui-tokens-heatmap@workspace:plugins/ui/plugins/tokens/plugins/heatmap"],
+
+    "@equin/plugin-ui-tokens-heatmap-customizer": ["@equin/plugin-ui-tokens-heatmap-customizer@workspace:plugins/ui/plugins/tokens/plugins/heatmap/plugins/customizer"],
 
     "@equin/plugin-ui-tokens-icons": ["@equin/plugin-ui-tokens-icons@workspace:plugins/ui/plugins/tokens/plugins/icons"],
 

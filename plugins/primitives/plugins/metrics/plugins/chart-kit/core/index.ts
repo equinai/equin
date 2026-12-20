@@ -27,3 +27,4 @@ export {
   type ColoredSeries,
 } from "./layout";
 export { NO_VALUE, formatAxis, formatSigned, formatValue } from "./format";
+export { HEAT_EMPTY, heatLegendSteps, heatShade } from "./heat";

@@ -408,6 +408,8 @@ export const staticHosts: Record<string, StaticHost> = {
       "ui/plugins/tokens/plugins/font-family",
       "ui/plugins/tokens/plugins/font-family/plugins/customizer",
       "ui/plugins/tokens/plugins/font-family/plugins/google-fonts",
+      "ui/plugins/tokens/plugins/heatmap",
+      "ui/plugins/tokens/plugins/heatmap/plugins/customizer",
       "ui/plugins/tokens/plugins/icons",
       "ui/plugins/tokens/plugins/icons/plugins/customizer",
       "ui/plugins/tokens/plugins/material",

@@ -20,6 +20,7 @@ and the field registry (188 modules).
     - `ui/theme-engine`
     - `ui/tokens/data-view`
     - `ui/tokens/sidebar-metrics`
+    - `ui/tokens/top-search`
 - Core:
   - Exports (values): `tokenVarName`
 

@@ -35,6 +35,8 @@ sets its own page values (no inset above, `2xl` under).
 | `partCardFill` / `partCardWellFill` | `var(--card)` / `var(--muted)` | A card, and a card inside a card |
 | `partCardBorder` / `partCardBorderWidth` | `var(--border)` / `1px` | The card's frame |
 | `partCardShadow` | `var(--shadow-sm)` | The card's shadow (a well has none) |
+| `partCardCompact*` (`PadX`, `HeadPadY`, `HeadMinH`, `BodyPadTop`, `BodyPadBottom`, `Gap`, `Radius`) | `sm` / `xs` steps, the card's radius | A `Part.Card inset="compact"`: a small tile beside full cards |
+| `partCardRoomy*` (the same seven) | the default card's own token each | A `Part.Card inset="roomy"`: the card a screen leads with (a hero); draws as a default card until a theme sets these |
 
 Rules:
 

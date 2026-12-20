@@ -35,6 +35,8 @@ An app's one search, drawn in the app shell's top strip. The app hands
     - `network/live/live-state.foldResource`
     - `network/live/live-state.matchResource`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/text.rolePickClass`
+    - `primitives/css/text.rolePickScope`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Input`
     - `primitives/dom/scroll-reveal.focusElement`

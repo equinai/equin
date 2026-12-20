@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-ui-tokens-heatmap-customizer",
+  "description": "Customizer section for the heatmap token group.",
+  "private": true,
+  "version": "0.0.1"
+}

@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-ui-tokens-heatmap",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Heatmap token group: the metrics and empty fill of chart-kit's Heatmap cells."
+}

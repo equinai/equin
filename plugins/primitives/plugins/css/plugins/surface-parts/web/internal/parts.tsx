@@ -434,14 +434,20 @@ export type CardLayout = "flow" | "fill";
 export type CardWash = StatusTone | "accent";
 
 /**
- * How far a card's content stands from its edge: `default` (the theme's card
- * inset, `--part-card-*`) or `compact` — a denser card beside full ones (a
- * grid of small tiles under a roomy hero card), at the theme's compact
- * distances (`--part-card-compact-*`: inset, head padding and floor, body
- * bottom, gap). The word is the card's; the distances stay the theme's, so
- * neither needs a hand padding nor a sub-theme around one card.
+ * What size of card this is — how far its content stands from its edge and
+ * how round its corners are. A closed ladder, the card's own word; the
+ * distances stay the theme's, so no card needs a hand padding nor a
+ * sub-theme around it:
+ *
+ * - `compact` — a denser card beside full ones (a grid of small tiles), at
+ *   the theme's compact distances (`--part-card-compact-*`: inset, head
+ *   padding and floor, body top and bottom, gap, radius);
+ * - `default` — the theme's card (`--part-card-*`): a panel;
+ * - `roomy` — the card a screen leads with (a hero over the panels), at the
+ *   theme's roomy distances (`--part-card-roomy-*`, each defaulting to the
+ *   default card's, so it draws as one until a theme sets them).
  */
-export type CardInset = "default" | "compact";
+export type CardInset = "compact" | "default" | "roomy";
 
 interface PartCardBase extends Measured, HeadLine {
   /** Bars under the header: one, or an array. */
@@ -454,7 +460,7 @@ interface PartCardBase extends Measured, HeadLine {
    * A washed card keeps its tone at every depth.
    */
   wash?: CardWash;
-  /** `compact`: the theme's denser card distances (see {@link CardInset}). */
+  /** The card's size on the theme's ladder (see {@link CardInset}). */
   inset?: CardInset;
   /** The body. Without one the card is its header alone (a one-line card). */
   children?: ReactNode;

@@ -835,6 +835,81 @@ const cardInset = isolatedExhibit({
   },
 });
 
+// A roomy card (`inset="roomy"`) over a default one, unset and under the
+// values a theme writes to draw Jukebox's mock hero (proto-1792801597-cohp0r:
+// `.hero { padding: 26px }` over `.panel { padding: 18px }`). Unset, every
+// roomy token is the default card's, so it draws as one; set, its text stands
+// 26px inside its hairline on the start side and the top while the default
+// card beside it keeps its own inset.
+const MOCK_HERO_PAD = 26;
+const roomyPadX = defineScriptVar({
+  name: "--part-card-roomy-pad-x",
+  reach: "subtree",
+  why: "the exhibit box stands in for a theme scope; the roomy card below reads it",
+});
+// A headless card keeps its body as far from its top as from its bottom, so
+// the hero's top inset is the rung's body bottom.
+const roomyPadEnd = defineScriptVar({
+  name: "--part-card-roomy-body-pad-bottom",
+  reach: "subtree",
+  why: "the exhibit box stands in for a theme scope; the roomy card below reads it",
+});
+function roomyInset(themed: boolean) {
+  const pad = themed ? MOCK_HERO_PAD : CARD_PAD;
+  return isolatedExhibit({
+    id: themed
+      ? "surface-parts/card-inset-roomy"
+      : "surface-parts/card-inset-roomy-unset",
+    label: themed
+      ? "A roomy card over a default one, under a theme's roomy values"
+      : "A roomy card under no theme value draws as a default card",
+    widths: PANE_WIDTHS,
+    render: () => (
+      <div
+        style={
+          themed
+            ? {
+                ...roomyPadX.style(`${MOCK_HERO_PAD / 16}rem`),
+                ...roomyPadEnd.style(`${MOCK_HERO_PAD / 16}rem`),
+              }
+            : undefined
+        }
+      >
+        <PaneStage height={260}>
+          <Part.Pane layout="flow">
+            <div>
+              <Probe id="roomy-top" />
+              <Part.Card inset="roomy" data-geo="roomy">
+                <Probe id="roomy-text" />
+                <Text variant="body">Your taste, mapped</Text>
+              </Part.Card>
+            </div>
+            <Part.Card data-geo="default">
+              <Probe id="default-text" />
+              <Text variant="body">A default card keeps its inset.</Text>
+            </Part.Card>
+          </Part.Pane>
+        </PaneStage>
+      </div>
+    ),
+    geometry: {
+      dims: DIMS,
+      invariants: [
+        at("roomy", PANE_TEXT),
+        // 1px hairline + the rung's inset on the start side.
+        at("roomy-text", PANE_TEXT + 1 + pad),
+        ...(themed
+          ? [below("roomy-text", 1 + MOCK_HERO_PAD, "roomy-top")]
+          : []),
+        at("default-text", CARD_TEXT),
+        { kind: "noClip" as const },
+      ],
+    },
+  });
+}
+const roomyUnset = roomyInset(false);
+const roomyThemed = roomyInset(true);
+
 // Rhythm. The step between the blocks of a body is the surface's skin and no
 // surface takes it as a prop: a pane 12, a card 8. Rhythm inside the app's
 // own content is the content's (`Stack gap`).
@@ -1018,6 +1093,8 @@ export const proofExhibits: Exhibit[] = [
   bars,
   cardBody,
   cardInset,
+  roomyUnset,
+  roomyThemed,
   rhythm,
   page,
   pageNarrow,

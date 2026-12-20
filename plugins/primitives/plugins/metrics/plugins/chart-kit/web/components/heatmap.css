@@ -1,0 +1,48 @@
+/* A heatmap (`Heatmap`): every metric is a heatmap token
+ * (ui/tokens/heatmap), so an app's theme draws it. */
+
+/* The gap between two cells, on both axes: between the lines, and between
+ * a line's head and cells. */
+.heat-map {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--heat-cell-gap);
+}
+.heat-line {
+  display: flex;
+  align-items: center;
+  column-gap: var(--heat-cell-gap);
+}
+
+/* A cell: a box of the theme's height and corners, filled with its count's
+ * shade (set inline from the data). */
+.heat-cell {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--heat-cell-h);
+  border-radius: var(--heat-cell-radius);
+  padding: 0;
+  border: 0;
+}
+.heat-cell[data-acts] {
+  cursor: pointer;
+}
+/* A pressed cell whose action is still running (its playlist loading). */
+.heat-cell[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.5;
+}
+
+/* The row heads' column. */
+.heat-head {
+  inline-size: var(--heat-label-w);
+  min-inline-size: 0;
+}
+
+/* The legend's swatches: small squared chips of the shades (the cell's
+ * radius would round a swatch this small into a pill). */
+.heat-swatch {
+  display: inline-block;
+  inline-size: 0.875rem;
+  block-size: 0.625rem;
+}

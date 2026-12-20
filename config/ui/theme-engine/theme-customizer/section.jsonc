@@ -1,4 +1,4 @@
-// @hash 35df1089eaff
+// @hash 8fc550691751
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -39,6 +39,8 @@
     "ui.tokens.data-view.customizer:data-view",
     "ui.tokens.surface-parts.customizer:surface-parts",
     "ui.tokens.chart.customizer:chart",
+    // A heatmap's cells, with the chart colour they are drawn in.
+    "ui.tokens.heatmap.customizer:heatmap",
     "ui.tokens.categorical.customizer:categorical",
     "ui.tokens.file-type-palette.customizer:file-type-palette",
     "ui.tokens.diff-palette.customizer:diff-palette",

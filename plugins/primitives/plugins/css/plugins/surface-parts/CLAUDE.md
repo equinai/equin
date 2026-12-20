@@ -32,7 +32,7 @@ No part takes `className`, a padding prop, a gap prop or `style`.
 | --- | --- |
 | `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `overlay` (chrome floating over the body), `layout`: `flow` \| `page` \| `fill`. **A pane does not write it**: `<PaneChrome layout toolbar footer>` renders it, and the pane's children are its body; the pane header stays `PaneChrome`'s. Written directly only where there is no pane (an exhibit's stage) |
 | `Part.Panel` | `header`, `toolbar` (0..n), `media`, `footer` (0..n), `skin`: `menu` \| `card` \| `popover`, `layout`: `flow` \| `fill`. Its body is an owned `<Scroll>` (auto-scroll's scroll owner), but on `popover`. Popover, menu, dialog, sheet, sidebar, floating card: the host floats and sizes it. **A popover does not write it**: `<InlinePopover layout header footer>` renders it (`skin="popover"`), and the popover's children are its body |
-| `Part.Card` | the head (`title`, `icon`, `hint`, `actions`, `meta`, `collapsible`: `open` \| `closed` \| a held `{ open, onOpenChange }`), `toolbar`, `footer`, `layout`: `flow` \| `fill`, `wash`, `inset`: `default` \| `compact`, `ref`. No children: a one-line card. A card in a card is drawn as a well. What `section-card` and `detail-sections` draw |
+| `Part.Card` | the head (`title`, `icon`, `hint`, `actions`, `meta`, `collapsible`: `open` \| `closed` \| a held `{ open, onOpenChange }`), `toolbar`, `footer`, `layout`: `flow` \| `fill`, `wash`, `inset`: `compact` \| `default` \| `roomy`, `ref`. No children: a one-line card. A card in a card is drawn as a well. What `section-card` and `detail-sections` draw |
 
 | In a body | Sits on | What it is |
 | --- | --- | --- |
@@ -51,13 +51,16 @@ its tone nested too. Each tone's colour is a theme token
 washed card, so a theme can make the washes gradients): a tinted note, tile or
 hero is a washed card, never a `bg-primary/10` of your own.
 
-**A card's inset** (`inset`) is `default` or `compact`: a denser card beside
-roomy ones (a grid of small tiles under a hero card) says `inset="compact"`,
-and the theme's compact distances (`--part-card-compact-pad-x`,
-`-head-pad-y`, `-head-min-h`, `-body-pad-top`, `-body-pad-bottom`, `-gap`) draw its head and
-body; the default card's tokens are untouched. A card nested in a compact one
-takes its own inset. Never a hand padding on one card, nor a sub-theme around
-it to shrink `--part-card-pad-x`.
+**A card's inset** (`inset`) is its size, a closed ladder: `compact` \|
+`default` \| `roomy`. A denser card beside full ones (a grid of small tiles)
+says `compact`, the card a screen leads with (a hero over the panels) says
+`roomy`; each draws its head, body and corners from the theme's distances for
+that rung (`--part-card-compact-*` / `--part-card-roomy-*`: `pad-x`,
+`head-pad-y`, `head-min-h`, `body-pad-top`, `body-pad-bottom`, `gap`,
+`radius`), and the default card's tokens are untouched. Every roomy default
+is the default card's token, so a roomy card draws as a default one until a
+theme sets it. A card nested in another takes its own inset. Never a hand
+padding on one card, nor a sub-theme around it to change `--part-card-pad-x`.
 
 **A card's head** is one line: a lead `icon`, the title, a muted `hint` and
 `actions` at its end; then `meta`: lines under the title line, each child one
@@ -517,8 +520,8 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `partOwedEndVar`
     - `partOwedStartVar`
 - Cross-plugin:
-  - Uses tokens: 57 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/surface-parts` ×41
+  - Uses tokens: 65 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/surface-parts` ×49
     - `ui/tokens/density` ×10
     - `ui/tokens/color-palette` ×6
   - Imported by: 43 plugins — full list in [REFERENCE.md](./REFERENCE.md)
