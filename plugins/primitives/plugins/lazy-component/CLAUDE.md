@@ -26,6 +26,7 @@
     - `apps/website/shell`
     - `map/google`
     - `page/math/render`
+    - `primitives/file-viewer/office`
     - `primitives/file-viewer/word`
     - `primitives/graph-canvas`
     - `primitives/markdown`

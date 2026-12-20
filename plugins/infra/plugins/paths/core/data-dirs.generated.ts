@@ -89,6 +89,7 @@ export const dataDirsEntries: CollectedEntry[] = [
   { pluginPath: "packages/plugins/source-digest", id: "packages.source-digest", loader: () => import("@plugins/packages/plugins/source-digest/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "plugin-meta/plugins/plugin-records", id: "plugin-meta.plugin-records", loader: () => import("@plugins/plugin-meta/plugins/plugin-records/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "primitives/plugins/css/plugins/layout-harness", id: "primitives.css.layout-harness", loader: () => import("@plugins/primitives/plugins/css/plugins/layout-harness/data-dirs"), dependsOn: ["infra/plugins/paths"] },
+  { pluginPath: "primitives/plugins/file-viewer/plugins/office", id: "primitives.file-viewer.office", loader: () => import("@plugins/primitives/plugins/file-viewer/plugins/office/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "release/plugins/bundles", id: "release.bundles", loader: () => import("@plugins/release/plugins/bundles/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "release/plugins/source-checkout", id: "release.source-checkout", loader: () => import("@plugins/release/plugins/source-checkout/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "reports", id: "reports", loader: () => import("@plugins/reports/data-dirs"), dependsOn: ["infra/plugins/paths"] },

@@ -339,8 +339,8 @@ file viewer all name a file system and read through here.
     - `snapEdge`
     - `writeFileLocations`
 - Cross-plugin:
-  - Imported by: 29 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives` ×11
+  - Imported by: 30 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives` ×12
     - `apps` ×7
     - `conversations` ×4
     - `infra` ×3

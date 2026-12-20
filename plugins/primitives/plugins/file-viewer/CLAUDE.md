@@ -32,8 +32,10 @@ text (`<Markdown untrusted>`).
   `contentType`) — so a file whose name says nothing (a mail's `text/calendar`
   invite with no `.ics` name, a nameless PDF) still gets its preview.
   Each renderer is one sub-plugin under `plugins/` (code, markdown, html, image,
-  media, pdf, word, calendar, diff, fallback); a domain renderer lives with its domain (Sonata's
+  media, pdf, word, office, calendar, diff, fallback); a domain renderer lives with its domain (Sonata's
   MIDI preview under `apps/sonata/plugins/sources/plugins/midi/plugins/file-preview`).
+  A format the page cannot render, converted on the machine (a PowerPoint
+  deck → PDF by LibreOffice, confined), goes through the `office` plugin.
 - **A format converted to HTML is shown as a stranger's page.** A renderer
   that turns a file into HTML in the page (word: docx-preview) hands a `DocumentConverter` to `ConvertedDocument`, which shows the
   result in `IsolatedDocument` under the untrusted policy whatever the file's
@@ -81,6 +83,7 @@ text (`<Markdown untrusted>`).
     - `FileViewer.Renderer` ← `primitives.file-viewer.image`
     - `FileViewer.Renderer` ← `primitives.file-viewer.markdown`
     - `FileViewer.Renderer` ← `primitives.file-viewer.media`
+    - `FileViewer.Renderer` ← `primitives.file-viewer.office`
     - `FileViewer.Renderer` ← `primitives.file-viewer.pdf`
     - `FileViewer.Renderer` ← `primitives.file-viewer.word`
   - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
@@ -172,6 +175,7 @@ text (`<Markdown untrusted>`).
     - `primitives/file-viewer/image`
     - `primitives/file-viewer/markdown`
     - `primitives/file-viewer/media`
+    - `primitives/file-viewer/office`
     - `primitives/file-viewer/pdf`
     - `primitives/file-viewer/word`
 - Sub-plugins:
@@ -183,6 +187,7 @@ text (`<Markdown untrusted>`).
   - **`image`** — Image preview for .png, .jpg, .gif, .webp, .svg, and similar files.
   - **`markdown`** — Rendered markdown preview for .md and .mdx files.
   - **`media`** — Video and audio player for media files in any file system (.mp4, .mov, .webm, .mp3, .wav, .flac, …): the themed media player (media/player), auto-playing on open, its keyboard (Space to play /…
+  - **`office`** — Slides preview for presentations (.pptx, .ppsx, .potx, .pptm, .ppt, .pps, .odp) in any file system, and for a part declared as one (a mail attachment): the deck is converted to PDF on this computer…
   - **`pdf`** — PDF preview for .pdf files in any file system, in the browser's own PDF viewer (pages, zoom, search, print).
   - **`word`** — Word document preview for .docx / .docm / .dotx files in any file system, and for a part declared as one (a mail attachment): the document laid out as pages by docx-preview (styles, numbering…
 

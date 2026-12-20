@@ -995,7 +995,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `VARIANT_COUNT_CAP`
     - `waitSplit`
 - Cross-plugin:
-  - Imported by: 93 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 94 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×27
     - `debug` ×24
     - `apps` ×13
@@ -1005,13 +1005,13 @@ remaining allocations are one flat band array per completed entry span, and what
     - `auth` ×2
     - `build` ×2
     - `integrations` ×2
+    - `primitives` ×2
     - `reports` ×2
     - `companions/browser-extension`
     - `config_v2`
     - `framework/tooling/web-artifacts/served-addresses`
     - `network/live/change-feed`
     - `plugin-meta/plugin-tree`
-    - `primitives/log-channels`
     - `tasks/tasks-core`
 - Exemptions:
   - Exempts itself from:

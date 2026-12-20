@@ -534,8 +534,8 @@ torch.
   - Uses tokens:
     - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/font-family --font-mono`
-  - Imported by: 51 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `infra` ×19
+  - Imported by: 53 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra` ×20
     - `apps` ×6
     - `framework` ×6
     - `companions` ×4
@@ -546,6 +546,7 @@ torch.
     - `integrations` ×2
     - `packages` ×2
     - `debug/profiling/tab-memory`
+    - `primitives/file-viewer/office`
 - Deps:
   - Exports (types):
     - `BundleSpec`
@@ -621,6 +622,7 @@ torch.
   - **`playwright-browser`** [exempt] — The playwright-browser installer kind of infra/deps: playwrightBrowser({ browser: "chromium" }) (its deps barrel) declares the browser build the workspace's playwright-core pins — identity = that…
   - **`python`** [exempt] [1 sub-plugin] — The python installer kind of infra/deps (pythonEnv, runPython, PythonEntryError) over uv, with its caches as declared data dirs Its uv-updater sub-plugin keeps every python/ project's uv.lock and…
   - **`rust`** [exempt] [1 sub-plugin] — The rust installer kind of infra/deps, on top of the build kind: cargoBuild({ crate, bin }) (its deps barrel) builds a plugin's rust/ crate with cargo build --release --locked under the mise-pinned…
+  - **`setup`** — A feature's opt-in setup of its optional dependencies, page side: useDepSetup(depIds, { sizeHint? }) reads them live from deps.states as one DepSetup state (loading / ready / absent with what is…
   - **`sweep`** — The daily deps.sweep job: removes installed optional-dependency identities that no checkout in use declares (main's, and the agent checkouts whose attempt is retained) and that sat unused for 14…
   - **`updates`** — Registers the Dependency upgrades automation's config (schedule, push policy, model, prompt template) for the Automations pane and Settings → Config. The updater registry (UpdaterDeclare) and the…
 

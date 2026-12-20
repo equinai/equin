@@ -37,6 +37,7 @@ export const depsEntries: CollectedEntry[] = [
   { pluginPath: "media/plugins/speech", id: "media.speech", loader: () => import("@plugins/media/plugins/speech/deps"), dependsOn: [] },
   { pluginPath: "packages/plugins/signal-origin", id: "packages.signal-origin", loader: () => import("@plugins/packages/plugins/signal-origin/deps"), dependsOn: [] },
   { pluginPath: "packages/plugins/spawn-disclaim", id: "packages.spawn-disclaim", loader: () => import("@plugins/packages/plugins/spawn-disclaim/deps"), dependsOn: [] },
+  { pluginPath: "primitives/plugins/file-viewer/plugins/office", id: "primitives.file-viewer.office", loader: () => import("@plugins/primitives/plugins/file-viewer/plugins/office/deps"), dependsOn: [] },
 ];
 
 export interface CompositionIdentity {

@@ -210,6 +210,7 @@ must be the new one (`./equin start --force`).
     - `page/embed`
     - `page/prototype`
     - `primitives/file-viewer`
+    - `primitives/file-viewer/office`
     - `primitives/file-viewer/pdf`
 - Exemptions:
   - Exempts itself from:

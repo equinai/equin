@@ -1347,13 +1347,13 @@ out of the way: **what it opens takes its column**.
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/shape --spacing`
-  - Imported by: 245 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 246 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×97
     - `conversations` ×33
     - `debug` ×31
     - `active-data` ×14
     - `tasks` ×13
-    - `primitives` ×10
+    - `primitives` ×11
     - `apps-core` ×7
     - `plugin-meta` ×6
     - `companions` ×4

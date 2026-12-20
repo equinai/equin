@@ -5303,6 +5303,10 @@
       "name": "@equin/plugin-infra-deps-rust-cargo-updater",
       "version": "0.0.1",
     },
+    "plugins/infra/plugins/deps/plugins/setup": {
+      "name": "@equin/plugin-infra-deps-setup",
+      "version": "0.0.1",
+    },
     "plugins/infra/plugins/deps/plugins/sweep": {
       "name": "@equin/plugin-infra-deps-sweep",
       "version": "0.0.1",
@@ -5672,6 +5676,10 @@
     },
     "plugins/infra/plugins/spawn": {
       "name": "@equin/plugin-infra-spawn",
+      "version": "0.0.1",
+    },
+    "plugins/infra/plugins/spawn/plugins/confined": {
+      "name": "@equin/plugin-infra-spawn-confined",
       "version": "0.0.1",
     },
     "plugins/infra/plugins/spawn/plugins/daemon": {
@@ -7564,6 +7572,10 @@
     },
     "plugins/primitives/plugins/file-viewer/plugins/media": {
       "name": "@equin/plugin-primitives-file-viewer-media",
+      "version": "0.0.1",
+    },
+    "plugins/primitives/plugins/file-viewer/plugins/office": {
+      "name": "@equin/plugin-primitives-file-viewer-office",
       "version": "0.0.1",
     },
     "plugins/primitives/plugins/file-viewer/plugins/pdf": {
@@ -11873,6 +11885,8 @@
 
     "@equin/plugin-infra-deps-rust-cargo-updater": ["@equin/plugin-infra-deps-rust-cargo-updater@workspace:plugins/infra/plugins/deps/plugins/rust/plugins/cargo-updater"],
 
+    "@equin/plugin-infra-deps-setup": ["@equin/plugin-infra-deps-setup@workspace:plugins/infra/plugins/deps/plugins/setup"],
+
     "@equin/plugin-infra-deps-sweep": ["@equin/plugin-infra-deps-sweep@workspace:plugins/infra/plugins/deps/plugins/sweep"],
 
     "@equin/plugin-infra-deps-updates": ["@equin/plugin-infra-deps-updates@workspace:plugins/infra/plugins/deps/plugins/updates"],
@@ -12046,6 +12060,8 @@
     "@equin/plugin-infra-secrets": ["@equin/plugin-infra-secrets@workspace:plugins/infra/plugins/secrets"],
 
     "@equin/plugin-infra-spawn": ["@equin/plugin-infra-spawn@workspace:plugins/infra/plugins/spawn"],
+
+    "@equin/plugin-infra-spawn-confined": ["@equin/plugin-infra-spawn-confined@workspace:plugins/infra/plugins/spawn/plugins/confined"],
 
     "@equin/plugin-infra-spawn-daemon": ["@equin/plugin-infra-spawn-daemon@workspace:plugins/infra/plugins/spawn/plugins/daemon"],
 
@@ -12934,6 +12950,8 @@
     "@equin/plugin-primitives-file-viewer-markdown": ["@equin/plugin-primitives-file-viewer-markdown@workspace:plugins/primitives/plugins/file-viewer/plugins/markdown"],
 
     "@equin/plugin-primitives-file-viewer-media": ["@equin/plugin-primitives-file-viewer-media@workspace:plugins/primitives/plugins/file-viewer/plugins/media"],
+
+    "@equin/plugin-primitives-file-viewer-office": ["@equin/plugin-primitives-file-viewer-office@workspace:plugins/primitives/plugins/file-viewer/plugins/office"],
 
     "@equin/plugin-primitives-file-viewer-pdf": ["@equin/plugin-primitives-file-viewer-pdf@workspace:plugins/primitives/plugins/file-viewer/plugins/pdf"],
 

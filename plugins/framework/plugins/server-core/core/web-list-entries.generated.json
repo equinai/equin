@@ -1718,6 +1718,7 @@
   {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.markdown","fact":{"component":{"$code":true},"id":"markdown","label":"Markdown","supports":{"$code":true}}},
   {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.media","fact":{"component":{"$code":true},"id":"video","label":"Video","supports":{"$code":true}}},
   {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.media","fact":{"component":{"$code":true},"id":"audio","label":"Audio","supports":{"$code":true}}},
+  {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.office","fact":{"component":{"$code":true},"id":"slides","label":"Slides","supports":{"$code":true}}},
   {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.pdf","fact":{"component":{"$code":true},"id":"pdf","label":"PDF","supports":{"$code":true}}},
   {"list":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer.word","fact":{"component":{"$code":true},"id":"word","label":"Document","supports":{"$code":true}}},
   {"list":"primitives.markdown.enhancer","plugin":"active-data","fact":{"Component":{"$code":true},"id":"active-data","stage":0}},

@@ -1153,7 +1153,7 @@ connection and every statement on it gives up after 60 s with no reply, and the
     - `TOTAL_JOB_SLOTS`
     - `zombieAfterMsFor`
 - Cross-plugin:
-  - Imported by: 123 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 124 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×39
     - `conversations` ×20
     - `infra` ×17
@@ -1169,6 +1169,7 @@ connection and every statement on it gives up after 60 s with no reply, and the
     - `config_v2/auto-merge`
     - `media/image-gen/images`
     - `network/live/live-state-snapshot`
+    - `primitives/file-viewer/office`
     - `shell/notifications`
     - `upstream`
     - `wish`

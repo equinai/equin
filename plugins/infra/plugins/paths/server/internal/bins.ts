@@ -22,6 +22,15 @@ export const SYSCTL =
 export const LSAPPINFO: string | null = Bun.which("lsappinfo", {
   PATH: "/usr/bin",
 });
+/**
+ * macOS's `sandbox-exec`: runs a program under a sandbox profile
+ * (`infra/spawn/confined`). Looked up in the system's own bin folder only,
+ * never a same-named tool on PATH (it is what confines a stranger's file);
+ * `null` where it is not there (Linux).
+ */
+export const SANDBOX_EXEC: string | null = Bun.which("sandbox-exec", {
+  PATH: "/usr/bin",
+});
 /** `mkfifo`: makes a named pipe. */
 export const MKFIFO = Bun.which("mkfifo") ?? "mkfifo";
 /**

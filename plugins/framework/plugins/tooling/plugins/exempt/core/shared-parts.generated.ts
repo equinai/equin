@@ -146,6 +146,7 @@ export type SharedPart =
   | "primitives/file-viewer/image"
   | "primitives/file-viewer/markdown"
   | "primitives/file-viewer/media"
+  | "primitives/file-viewer/office"
   | "primitives/file-viewer/pdf"
   | "primitives/file-viewer/word"
   | "primitives/filepath-breadcrumb"

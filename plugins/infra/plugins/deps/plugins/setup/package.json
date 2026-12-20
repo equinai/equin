@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-infra-deps-setup",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A feature's opt-in setup of its optional dependencies, page side: useDepSetup(depIds) reads them live from deps.states as one setup state and gives install(), the user's opt-in."
+}

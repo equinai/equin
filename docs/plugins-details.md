@@ -43453,9 +43453,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 241 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 242 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×74
-              - `primitives` ×37
+              - `primitives` ×38
               - `conversations` ×28
               - `page` ×26
               - `debug` ×12
@@ -46204,8 +46204,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/font-family --font-mono`
-        - Imported by: 51 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
-          - `infra` ×19
+        - Imported by: 53 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
+          - `infra` ×20
           - `apps` ×6
           - `framework` ×6
           - `companions` ×4
@@ -46216,6 +46216,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `integrations` ×2
           - `packages` ×2
           - `debug/profiling/tab-memory`
+          - `primitives/file-viewer/office`
       - Deps:
         - Exports (types):
           - `BundleSpec`
@@ -46376,6 +46377,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `media/ffmpeg`
               - `media/film`
               - `media/speech`
+              - `primitives/file-viewer/office`
           - Deps:
             - Exports (types):
               - `DownloadDerive`
@@ -46678,6 +46680,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (values):
                   - `CARGO_HOLDS`
                   - `CARGO_HOLDS_FILE`
+        - **`setup`** — A feature's opt-in setup of its optional dependencies, page side: useDepSetup(depIds, { sizeHint? }) reads them live from deps.states as one DepSetup state (loading / ready / absent with what is left to download and whether it is an update / installing / failed / unavailable) and gives install(), the user's opt-in that asks infra/deps to install and keep every one. foldDepSetup is the pure fold behind it.
+          - Web:
+            - Uses:
+              - `infra/endpoints.useEndpointMutation`
+              - `network/live.useLive`
+              - `network/live/live-state.foldResource`
+            - Exports (types):
+              - `DepSetup`
+              - `DepSetupSet`
+            - Exports (values):
+              - `foldDepSetup`
+              - `useDepSetup`
+          - Cross-plugin:
+            - Imported by:
+              - `media/speech`
+              - `primitives/file-viewer/office`
         - **`sweep`** — The daily deps.sweep job: removes installed optional-dependency identities that no checkout in use declares (main's, and the agent checkouts whose attempt is retained) and that sat unused for 14 days (sweepUnusedDeps over the git worktree list).
           - Server:
             - Uses:
@@ -46883,14 +46901,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 343 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+        - Imported by: 344 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
           - `apps` ×121
           - `conversations` ×41
-          - `infra` ×24
+          - `infra` ×25
           - `tasks` ×24
           - `debug` ×23
           - `page` ×18
-          - `primitives` ×15
+          - `primitives` ×16
           - `auth` ×11
           - `ui` ×8
           - `reports` ×6
@@ -46900,12 +46918,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `companions` ×4
           - `build` ×3
           - `config_v2` ×3
-          - `media` ×3
           - `network` ×3
           - `shell` ×3
           - `active-data` ×2
           - `fields` ×2
           - `history` ×2
+          - `media` ×2
           - `screenshot` ×2
           - `tag-tree` ×2
           - `upstream` ×2
@@ -49097,7 +49115,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 123 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+        - Imported by: 124 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
           - `apps` ×39
           - `conversations` ×20
           - `infra` ×17
@@ -49113,6 +49131,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2/auto-merge`
           - `media/image-gen/images`
           - `network/live/live-state-snapshot`
+          - `primitives/file-viewer/office`
           - `shell/notifications`
           - `upstream`
           - `wish`
@@ -50255,15 +50274,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 171 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
-          - `infra` ×41
+        - Imported by: 173 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+          - `infra` ×42
           - `framework` ×29
           - `apps` ×26
           - `debug` ×15
           - `conversations` ×11
           - `build` ×8
+          - `primitives` ×5
           - `backup` ×4
-          - `primitives` ×4
           - `database` ×3
           - `packages` ×3
           - `plugin-meta` ×3
@@ -50349,6 +50368,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RUN_TERMINAL_SUFFIX`
           - `RUN_TRANSCRIPT_SUFFIX`
           - `SAMPLE`
+          - `SANDBOX_EXEC`
           - `SERVER_CORE_RELATIVE`
           - `SYSCTL`
           - `SYSTEM_ZIP`
@@ -50729,8 +50749,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `snapEdge`
               - `writeFileLocations`
           - Cross-plugin:
-            - Imported by: 29 plugins — full list in [`plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md)
-              - `primitives` ×11
+            - Imported by: 30 plugins — full list in [`plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/file-systems/REFERENCE.md)
+              - `primitives` ×12
               - `apps` ×7
               - `conversations` ×4
               - `infra` ×3
@@ -51019,7 +51039,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `VARIANT_COUNT_CAP`
           - `waitSplit`
       - Cross-plugin:
-        - Imported by: 93 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
+        - Imported by: 94 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
           - `infra` ×27
           - `debug` ×24
           - `apps` ×13
@@ -51029,13 +51049,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `auth` ×2
           - `build` ×2
           - `integrations` ×2
+          - `primitives` ×2
           - `reports` ×2
           - `companions/browser-extension`
           - `config_v2`
           - `framework/tooling/web-artifacts/served-addresses`
           - `network/live/change-feed`
           - `plugin-meta/plugin-tree`
-          - `primitives/log-channels`
           - `tasks/tasks-core`
       - Exemptions:
         - Exempts itself from:
@@ -51288,8 +51308,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `spawnToFile`
           - `watchChildKills`
       - Cross-plugin:
-        - Imported by: 131 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
-          - `infra` ×37
+        - Imported by: 132 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
+          - `infra` ×38
           - `framework` ×35
           - `apps` ×15
           - `database` ×7
@@ -51329,6 +51349,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/spawn` (0 debt)
           - `packages/flock` (0 debt)
       - Plugins:
+        - **`confined`** — A child process that can reach almost nothing: spawnConfined(argv, { readOnly, workDir, socketDir?, machServices?, timeoutMs }) runs a program under the macOS sandbox (sandbox-exec) with no network, writes only inside its work folder, reads only the system, the paths it is given and its work folder (the rest of /Users and /Volumes denied), and an environment of its own (HOME and TMPDIR inside the work folder, nothing inherited). For a program fed a stranger's file (an office document converter). confinement() says whether this host can confine (one real trial run); on a host that cannot, spawnConfined throws CannotConfineError: there is no unconfined run.
+          - Cross-plugin:
+            - Imported by: `primitives/file-viewer/office`
+          - Machine:
+            - Exports (types):
+              - `ConfinedSpawnOptions`
+              - `Confinement`
+            - Exports (values):
+              - `CannotConfineError`
+              - `confinement`
+              - `spawnConfined`
         - **`daemon`** — defineDaemon: the one declared long-lived process or thread a backend runs on its own — a named, described declaration (startedBy boot | on-demand, where every-worktree | main | host-singleton, restart never | backoff) whose spawnProcess / spawnWorker supervise a child process or Bun Worker (one respawn loop: doubling backoff, give-up after repeated rapid exits unless giveUp "never", healthy on survival or a ready signal — a process's onSpawn ctx.ready() or a worker's; respawnNow skips a pending wait; exit transitions carry the process's { code, signal }), and whose launchDetached / attach follow a detached process by its pid file. Records per declaration its instances (pid, since, restarts, last exit) and each incarnation as a run for the Background activity catalog (onDaemonActivity / listDaemons / daemonRecentRuns).
           - Server:
             - Uses:
@@ -54078,8 +54109,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2.ConfigV2`
           - `config_v2.useConfigResult`
           - `config_v2.useSetConfig`
-          - `infra/endpoints.useEndpointMutation`
-          - `network/live.useLive`
+          - `infra/deps/setup.DepSetup`
+          - `infra/deps/setup.useDepSetup`
           - `network/live/live-state.foldResource`
           - `primitives/dom/audio-context.openAudioContext`
           - `primitives/dom/audio-context.OwnedAudioContext`
@@ -54742,15 +54773,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 438 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 439 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×134
           - `conversations` ×78
           - `tasks` ×39
           - `debug` ×37
-          - `infra` ×26
+          - `infra` ×27
           - `active-data` ×15
           - `page` ×15
-          - `primitives` ×13
+          - `primitives` ×14
           - `build` ×10
           - `integrations` ×6
           - `stats` ×6
@@ -54761,13 +54792,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `review` ×4
           - `config_v2` ×3
           - `database` ×3
-          - `media` ×3
           - `plugin-meta` ×3
           - `reports` ×3
           - `ui` ×3
           - `backup` ×2
           - `hints` ×2
           - `history` ×2
+          - `media` ×2
           - `release` ×2
           - `search` ×2
           - `shell` ×2
@@ -55200,15 +55231,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 384 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 386 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×117
               - `conversations` ×51
               - `debug` ×32
               - `tasks` ×31
               - `ui` ×30
-              - `primitives` ×20
+              - `primitives` ×21
               - `page` ×16
-              - `infra` ×12
+              - `infra` ×13
               - `auth` ×9
               - `build` ×9
               - `active-data` ×6
@@ -55848,7 +55879,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 117 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 118 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×28
           - `apps` ×21
           - `debug` ×15
@@ -55867,6 +55898,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2`
           - `installer/waits`
           - `plugin-meta/plugin-records`
+          - `primitives/file-viewer/office`
           - `shell/notifications`
       - Exemptions:
         - Exempts itself from: `cancellation/no-anonymous-abort` — `core/internal/awake-deadline.ts` (sanctioned)
@@ -56964,8 +56996,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withChangedFilesWork`
           - `withFsCallTally`
       - Cross-plugin:
-        - Imported by: 213 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
-          - `infra` ×60
+        - Imported by: 215 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
+          - `infra` ×61
           - `framework` ×34
           - `apps` ×24
           - `debug` ×17
@@ -56977,12 +57009,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `plugin-meta` ×5
           - `reports` ×4
           - `integrations` ×3
+          - `primitives` ×3
           - `release` ×3
           - `companions` ×2
           - `config_v2` ×2
           - `installer` ×2
           - `media` ×2
-          - `primitives` ×2
           - `apps-core/app-preload`
           - `code-explorer`
           - `hints/ask`
@@ -64963,9 +64995,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 546 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 547 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×150
-              - `primitives` ×123
+              - `primitives` ×124
               - `conversations` ×55
               - `page` ×27
               - `debug` ×26
@@ -68006,6 +68038,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `page/embed`
               - `page/prototype`
               - `primitives/file-viewer`
+              - `primitives/file-viewer/office`
               - `primitives/file-viewer/pdf`
           - Exemptions:
             - Exempts itself from:
@@ -68204,6 +68237,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FileViewer.Renderer` ← `primitives.file-viewer.image`
           - `FileViewer.Renderer` ← `primitives.file-viewer.markdown`
           - `FileViewer.Renderer` ← `primitives.file-viewer.media`
+          - `FileViewer.Renderer` ← `primitives.file-viewer.office`
           - `FileViewer.Renderer` ← `primitives.file-viewer.pdf`
           - `FileViewer.Renderer` ← `primitives.file-viewer.word`
         - Uses: 29 symbols — full list in [`plugins/primitives/plugins/file-viewer/REFERENCE.md`](../plugins/primitives/plugins/file-viewer/REFERENCE.md)
@@ -68295,6 +68329,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/file-viewer/image`
           - `primitives/file-viewer/markdown`
           - `primitives/file-viewer/media`
+          - `primitives/file-viewer/office`
           - `primitives/file-viewer/pdf`
           - `primitives/file-viewer/word`
       - Plugins:
@@ -68450,6 +68485,88 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/density --space-lg`
               - `ui/tokens/shape --spacing`
+        - **`office`** — Slides preview for presentations (.pptx, .ppsx, .potx, .pptm, .ppt, .pps, .odp) in any file system, and for a part declared as one (a mail attachment): the deck is converted to PDF on this computer by LibreOffice, run confined, and shown in the browser's PDF viewer; a deck converted once opens at once the next time. Until LibreOffice is installed the tab says what it costs (≈300 MB download) with Install and Download; nothing leaves the computer.
+          - Web:
+            - Contributes: `FileViewer.Renderer` "Slides" → `LazyBoundary`
+            - Uses:
+              - `infra/deps/setup.useDepSetup`
+              - `infra/endpoints.useEndpointMutation`
+              - `infra/paths/file-systems.fileBytesUnavailableMessage`
+              - `infra/paths/file-systems.useFileBytes`
+              - `network/live.useLive`
+              - `network/live/live-state.foldResource`
+              - `primitives/css/ui-kit.Button`
+              - `primitives/embed/frame.PdfFrame`
+              - `primitives/file-viewer.FileRendererProps`
+              - `primitives/file-viewer.FileViewer`
+              - `primitives/file-viewer.NoPreview`
+              - `primitives/file-viewer.UnloadedFile`
+              - `primitives/lazy-component.lazyComponent`
+              - `primitives/loading.Loading`
+              - `primitives/pane.PaneMessage`
+          - Server:
+            - Contributes: `resource.declare` "file-viewer.office-pdf"
+            - Resources: `file-viewer.office-pdf` (push, notified)
+          - Machine:
+            - Uses:
+              - `infra/endpoints.implementMachine`
+              - `infra/endpoints.machineHandler`
+              - `infra/spawn/confined.confinement`
+              - `infra/spawn/confined.spawnConfined`
+              - `network/live.serveValue`
+            - Register:
+              - `defineJob('file-viewer-office.convert-pdf')`
+              - `defineJob('file-viewer-office.sweep')`
+            - Routes:
+              - `POST /api/file-viewer/office/:key`
+              - `POST /api/file-viewer/office/:key/retry`
+              - `GET /api/file-viewer/office/:key`
+          - Core:
+            - Uses:
+              - `infra/endpoints.assetPath`
+              - `infra/endpoints.AssetPath`
+              - `infra/endpoints.blob`
+              - `infra/endpoints.byteStream`
+              - `infra/endpoints.defineEndpoint`
+              - `infra/paths/file-systems.declaredContentType`
+              - `infra/paths/file-systems.FILE_BYTES_MAX`
+              - `infra/paths/file-systems.FileSource`
+              - `network/live.liveValue`
+              - `primitives/file-viewer.fileExtension`
+            - Exports (types):
+              - `OfficeExtension`
+              - `OfficeFileType`
+              - `OfficeFormat`
+              - `OfficePdfFailureKind`
+              - `OfficePdfState`
+            - Exports (values):
+              - `ensureOfficePdf`
+              - `getOfficePdf`
+              - `isOfficeExtension`
+              - `isOfficePdfKey`
+              - `LIBREOFFICE_DEP_ID`
+              - `LIBREOFFICE_DISK_HINT`
+              - `LIBREOFFICE_DOWNLOAD_HINT`
+              - `OFFICE_EXTENSIONS`
+              - `OFFICE_FORMATS`
+              - `OFFICE_SOURCE_MAX_BYTES`
+              - `officeExtensionOf`
+              - `officePdf`
+              - `officePdfAsset`
+              - `OfficePdfFailureKindSchema`
+              - `OfficePdfStateSchema`
+              - `PRESENTATIONS`
+              - `retryOfficePdf`
+          - Deps:
+            - Uses:
+              - `infra/deps.defineDep`
+              - `infra/deps.Ready`
+              - `infra/deps/download.download`
+              - `infra/deps/download.downloadedFile`
+              - `infra/deps/download.DownloadSource`
+            - Exports (values):
+              - `libreoffice`
+              - `libreofficePaths`
         - **`pdf`** — PDF preview for .pdf files in any file system, in the browser's own PDF viewer (pages, zoom, search, print).
           - Web:
             - Contributes: `FileViewer.Renderer` "PDF" → `PdfView`
@@ -69014,6 +69131,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/website/shell`
           - `map/google`
           - `page/math/render`
+          - `primitives/file-viewer/office`
           - `primitives/file-viewer/word`
           - `primitives/graph-canvas`
           - `primitives/markdown`
@@ -69130,11 +69248,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 275 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+        - Imported by: 276 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
           - `apps` ×93
           - `ui` ×28
           - `conversations` ×26
-          - `primitives` ×23
+          - `primitives` ×24
           - `debug` ×21
           - `tasks` ×19
           - `page` ×11
@@ -69234,7 +69352,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
-        - Imported by: 97 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
+        - Imported by: 98 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
           - `apps` ×20
           - `debug` ×15
           - `infra` ×13
@@ -69246,6 +69364,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `build` ×2
           - `companions` ×2
           - `integrations` ×2
+          - `primitives` ×2
           - `reports` ×2
           - `active-data/show-me`
           - `apps-core/app-preload`
@@ -69253,7 +69372,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2`
           - `media/image-gen/images`
           - `packages/source-digest/prune`
-          - `primitives/log-channels/memory-persistence`
           - `release`
           - `shell/toast`
           - `tasks/automations`
@@ -70850,13 +70968,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 245 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Imported by: 246 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `apps` ×97
           - `conversations` ×33
           - `debug` ×31
           - `active-data` ×14
           - `tasks` ×13
-          - `primitives` ×10
+          - `primitives` ×11
           - `apps-core` ×7
           - `plugin-meta` ×6
           - `companions` ×4

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
@@ -54,7 +55,9 @@ export interface PreviewFailure {
  * file — and, for a file on the computer's disk, which has a default app, an Open with
  * default app button (not for a file inside an archive, which has no file of
  * its own to hand an app) — for any other file, which has none, a Download
- * of its bytes — after a Retry button when `onRetry` is given. The fallback
+ * of its bytes — after a Retry button when `onRetry` is given, and after
+ * `action` first: the one thing that would make the preview possible (the
+ * office renderer's Install LibreOffice). The fallback
  * renderer shows it when no other renderer is offered; the code renderer
  * shows it when a read finds the file binary; the media renderer, with a
  * failure, when the player cannot open the file.
@@ -63,10 +66,13 @@ export function NoPreview({
   file,
   failure,
   onRetry,
+  action,
 }: {
   file: FileSource;
   failure?: PreviewFailure;
   onRetry?: () => void;
+  /** A control drawn first in the button row (before Retry and Open / Download). */
+  action?: ReactNode;
 }) {
   const name = locationName(file);
   return (
@@ -98,6 +104,7 @@ export function NoPreview({
           </Text>
         )}
         <Stack direction="row" align="center" gap="sm">
+          {action}
           {onRetry && (
             <Button variant="outline" onClick={onRetry}>
               Retry

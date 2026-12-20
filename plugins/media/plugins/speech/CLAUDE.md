@@ -309,8 +309,8 @@ Platform: macOS on Apple Silicon (MLX). Elsewhere a session answers
     - `config_v2.ConfigV2`
     - `config_v2.useConfigResult`
     - `config_v2.useSetConfig`
-    - `infra/endpoints.useEndpointMutation`
-    - `network/live.useLive`
+    - `infra/deps/setup.DepSetup`
+    - `infra/deps/setup.useDepSetup`
     - `network/live/live-state.foldResource`
     - `primitives/dom/audio-context.openAudioContext`
     - `primitives/dom/audio-context.OwnedAudioContext`
