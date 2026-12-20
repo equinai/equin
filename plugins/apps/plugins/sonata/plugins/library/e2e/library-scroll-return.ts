@@ -10,6 +10,12 @@
  *  3. the reader's scroll after the return is theirs: it moves, and is what
  *     the next return restores.
  *
+ * In a grouped Library (its default: by source) every frame that lists the
+ * groups also holds their rows' room: a group the reader had read is read
+ * again from the list's first render (data-view keeps which were read with
+ * the place), so the list is never drawn as bare headers — shorter than the
+ * saved offset, with the groups above it left unread.
+ *
  * The offset is kept by auto-scroll's `useScrollAcrossReload` (a kept scroller
  * restores whenever it mounts with a saved entry); nothing in the Library or
  * its back button declares it.
@@ -42,6 +48,8 @@ export const e2e = {
 } satisfies E2eScript;
 
 const BACK = 'button[aria-label="Back to Library"]';
+/** A group header of the list (data-view's `dv.group-chevron` part). */
+const GROUP = '[data-part="dv.group-chevron"]';
 const by = numArg("by", 1500);
 /** The Library view to scroll (its id in sonata.library, e.g. `all`: a windowed table). */
 const view = arg("view");
@@ -53,6 +61,8 @@ interface Place {
   /** The first row fully on screen, and its top in the viewport. */
   row: string;
   rowTop: number;
+  /** The group headers the scroller draws (0: the view is not grouped). */
+  groups: number;
 }
 
 interface Frame {
@@ -62,11 +72,12 @@ interface Frame {
   /** How far the content lets the scroller go. */
   reach: number;
   rowTop: number | null;
+  groups: number;
 }
 
 /** The Library's main scroller: the kept one with the most to scroll. */
 async function place(page: Page): Promise<Place> {
-  return page.evaluate(() => {
+  return page.evaluate((groupMark) => {
     const scrollers = [
       ...document.querySelectorAll<HTMLElement>(
         "[data-scroller][data-scroll-kept]",
@@ -87,8 +98,9 @@ async function place(page: Page): Promise<Place> {
       scrollTop: sc.scrollTop,
       row: row.getAttribute("data-row-key")!,
       rowTop: row.getBoundingClientRect().top,
+      groups: sc.querySelectorAll(groupMark).length,
     };
-  });
+  }, GROUP);
 }
 
 /**
@@ -102,7 +114,7 @@ async function framesOfReturn(
   ms: number,
 ): Promise<Frame[]> {
   return page.evaluate(
-    ({ how, key, row, ms, back }) =>
+    ({ how, key, row, ms, back, groupMark }) =>
       new Promise<Frame[]>((resolve) => {
         const frames: Frame[] = [];
         const t0 = performance.now();
@@ -121,6 +133,7 @@ async function framesOfReturn(
               scrollTop: sc.scrollTop,
               reach: sc.scrollHeight - sc.clientHeight,
               rowTop: r ? r.getBoundingClientRect().top : null,
+              groups: sc.querySelectorAll(groupMark).length,
             },
           };
         };
@@ -137,7 +150,7 @@ async function framesOfReturn(
           document.querySelector<HTMLElement>(back)!.click();
         else window.history.back();
       }),
-    { how, key: at.key, row: at.row, ms, back: BACK },
+    { how, key: at.key, row: at.row, ms, back: BACK, groupMark: GROUP },
   );
 }
 
@@ -220,6 +233,27 @@ await withBrowser(async (h) => {
               .join(", ")})`
           : ""
       }`,
+    );
+    // A frame listing the groups without their rows' room is a list the
+    // saved offset is not a place in.
+    const listed = frames.filter((f) => f.groups > 0);
+    const bare = listed.filter((f) => f.reach < left.scrollTop - 1);
+    r.ok(
+      `${label}: every painted frame listing the groups holds their rows' room`,
+      left.groups === 0 || (listed.length > 0 && bare.length === 0),
+      left.groups === 0
+        ? "the view is not grouped: nothing to hold"
+        : `${left.groups} groups when left; ${listed.length} frames listed them, ${bare.length} too short for the saved offset${
+            bare.length
+              ? ` (${bare
+                  .slice(0, 6)
+                  .map(
+                    (f) =>
+                      `${f.groups} groups, reach ${fmt(f.reach)}@${f.at}ms`,
+                  )
+                  .join("; ")})`
+              : ""
+          }`,
     );
     r.ok(
       `${label}: the row that was first on screen is where it was`,

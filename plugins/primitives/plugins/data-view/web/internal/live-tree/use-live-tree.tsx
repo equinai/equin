@@ -127,6 +127,8 @@ export function useLiveTree<TRow>(args: {
   resolveGrouping: (typeId: string, groupingId: string) => FieldGrouping;
   now: number;
   collapsedSections: ReadonlySet<string>;
+  /** The roots read's `sectionsKeep` (`useLiveSource`). */
+  sectionsKeep: string;
   hierarchy: LiveHierarchyConfig<TRow> | undefined;
   selectedRowId: string | undefined;
 }): LiveTreeView<TRow> | null {
@@ -140,6 +142,7 @@ export function useLiveTree<TRow>(args: {
     resolveGrouping,
     now,
     collapsedSections,
+    sectionsKeep,
     hierarchy,
     selectedRowId,
   } = args;
@@ -202,6 +205,7 @@ export function useLiveTree<TRow>(args: {
     resolveGrouping,
     now,
     collapsedSections,
+    sectionsKeep,
     tree: treeOrder,
     // A tree source declares no `searchEverywhere` (`liveDataSource` refuses
     // it): its search runs in the view.
@@ -238,6 +242,8 @@ export function useLiveTree<TRow>(args: {
     resolveGrouping,
     now,
     collapsedSections,
+    // Never sectioned (no group-by, above).
+    sectionsKeep: null,
     tree: hitsOrder,
     // A tree source declares no `searchEverywhere` (`liveDataSource` refuses
     // it): its search runs in the view.

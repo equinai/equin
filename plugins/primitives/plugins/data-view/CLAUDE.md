@@ -172,6 +172,7 @@ ignored by the read path until forked, silently dropping edits.
 | Instance def `{ id, name, view:{ type, sort?, filter?, …opts } }` (array-ordered) | `viewsDescriptor` config row (user-global layer) |
 | Active instance id | the pane URL `;view.<storageKey>` (see "Addressable views"), and localStorage `${storageKey}:active-view` (per device) |
 | Row expand map (tree nodes, row details, attached rows) | kept view state `data-view.expanded`, keyed by `storageKey` in the place it renders in (kept-state: a reload or remount gives it back, closing the place drops it) |
+| The sections a server-sectioned view has read (a live source grouped by a groupable column: each section reads once its footer came into view) | kept view state `data-view.sections-read`, keyed by `storageKey:viewId` in the place, with the query it was read under (a new query starts over). A section not read yet takes no room, so which are read decides the list's height above the reader: kept with the place, a list mounted again reads them from its first render and its kept scroll offset is restored into the same list |
 | A view's own view state beyond the map (the list's one open fold row and one exclusive detail) | kept view state under `DataViewRenderProps.keep` (`<storageKey>/<viewId>`) — never React state |
 | Collapsed group sections, collapsed view section (sections chrome) | localStorage `${storageKey}:view-state` (per device: a preference over the view's fixed group values, never a row's) |
 | Search query | **sessionStorage** `${storageKey}:view-query` (per tab) |

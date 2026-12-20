@@ -75,6 +75,7 @@ import {
   type SearchScope,
   type ViewState,
 } from "../../core";
+import { KeepScope } from "@plugins/primitives/plugins/kept-state/web";
 import { liveDataSource } from "../internal/live-data-source";
 import { liveGroupLowering, resolveLiveFields } from "../internal/live-fields";
 import {
@@ -262,6 +263,7 @@ function mount(
         resolveGrouping,
         now: 0,
         collapsedSections: NO_COLLAPSED,
+        sectionsKeep: null,
         searchScope: initial.searchScope ?? "everywhere",
         ...(initial.foldHead !== undefined
           ? { foldHead: initial.foldHead }
@@ -758,6 +760,7 @@ function LiveBody(props: {
     resolveGrouping,
     now: 0,
     collapsedSections: NO_COLLAPSED,
+    sectionsKeep: null,
     searchScope: "view",
   });
   const state = resolveBodyState({
@@ -861,6 +864,8 @@ describe("useLiveSource — server sections", () => {
     fields: FieldDef<Thread>[];
     state: ViewState;
     collapsed: ReadonlySet<string>;
+    /** The read's `sectionsKeep`, under a place (a `KeepScope`). */
+    keep?: string;
     onView: (view: SourceView<Thread> | null) => void;
   }) {
     const plan = resolveLiveFields(
@@ -879,6 +884,7 @@ describe("useLiveSource — server sections", () => {
       resolveGrouping,
       now: 0,
       collapsedSections: props.collapsed,
+      sectionsKeep: props.keep ?? null,
       searchScope: "view",
     });
     const { onView } = props;
@@ -889,7 +895,7 @@ describe("useLiveSource — server sections", () => {
   function mountSectioned(
     live: LiveStateHarness,
     c: C,
-    initial: { state: ViewState; scoped?: boolean },
+    initial: { state: ViewState; scoped?: boolean; keep?: string },
   ) {
     const all = liveDataSource(c, { searchable: ["subject"], ...TEST_SURFACE });
     const source = initial.scoped
@@ -901,15 +907,25 @@ describe("useLiveSource — server sections", () => {
       latest = view;
     };
     vi.spyOn(live.notifications, "hasEverBeenReady").mockReturnValue(true);
+    const sectioned = (state: ViewState, collapsed: ReadonlySet<string>) => (
+      <Sectioned
+        source={source}
+        fields={fields}
+        state={state}
+        collapsed={collapsed}
+        {...(initial.keep === undefined ? {} : { keep: initial.keep })}
+        onView={onView}
+      />
+    );
     const tree = (state: ViewState, collapsed: ReadonlySet<string>) => (
       <Provided live={live}>
-        <Sectioned
-          source={source}
-          fields={fields}
-          state={state}
-          collapsed={collapsed}
-          onView={onView}
-        />
+        {initial.keep === undefined ? (
+          sectioned(state, collapsed)
+        ) : (
+          <KeepScope segment="p:sections-test">
+            {sectioned(state, collapsed)}
+          </KeepScope>
+        )}
       </Provided>
     );
     const rendered = render(tree(initial.state, NO_COLLAPSED));
@@ -923,6 +939,10 @@ describe("useLiveSource — server sections", () => {
       },
       rerender(state: ViewState, collapsed: ReadonlySet<string>) {
         rendered.rerender(tree(state, collapsed));
+      },
+      unmount() {
+        rendered.unmount();
+        latest = null;
       },
     };
   }
@@ -1060,6 +1080,52 @@ describe("useLiveSource — server sections", () => {
     m.rerender(byUnread, new Set(["false"]));
     await waitFor(() => expect(observers(client, falseKey)).toBe(0));
     expect(m.view().sections[1]!.rows).toEqual([]);
+  });
+
+  it("the sections read are the place's: a list mounted again reads them from its first render, a new query none", async () => {
+    const c = threads();
+    const live = createLiveStateHarness();
+    const client = live.queryClient;
+    const groups = [
+      { value: true, count: 3 },
+      { value: false, count: 2 },
+    ];
+    act(() => {
+      client.setQueryData(groupsKey(c, "unread"), groups);
+    });
+    const falseKey = sectionKey(c, clause("unread", "eq", false));
+    const trueKey = sectionKey(c, clause("unread", "eq", true));
+    const first = mountSectioned(live, c, { state: byUnread, keep: "list" });
+    await waitFor(() => expect(first.view().sections).toHaveLength(2));
+    // "false" came into view; "true" never did.
+    act(() => first.view().sections[1]!.paging.loadMore());
+    await waitFor(() => expect(observers(client, falseKey)).toBe(1));
+    first.unmount();
+    await waitFor(() => expect(observers(client, falseKey)).toBe(0));
+
+    // The place shown again (a pane returned to, a reload): nothing sighted.
+    const again = mountSectioned(live, c, { state: byUnread, keep: "list" });
+    await waitFor(() => expect(observers(client, falseKey)).toBe(1));
+    expect(again.view().sections[1]!.paging.growing).toBe(true);
+    expect(observers(client, trueKey)).toBe(0);
+
+    // Another query of the same list starts over.
+    const sorted: ViewState = {
+      ...byUnread,
+      sort: [{ fieldId: "subject", direction: "desc" }],
+    };
+    again.rerender(sorted, NO_COLLAPSED);
+    await waitFor(() => expect(observers(client, falseKey)).toBe(0));
+    await waitFor(() => expect(again.view().sections).toHaveLength(2));
+    // No section of the new query is read (its reads have their own keys).
+    expect(
+      client
+        .getQueryCache()
+        .findAll()
+        .filter((q) => (q.queryKey as unknown[])[0] === c.key)
+        .filter((q) => q.getObserversCount() > 0),
+    ).toEqual([]);
+    expect(again.view().sections.every((s) => !s.paging.growing)).toBe(true);
   });
 
   it("a blank text value is the one None; the grouping full at its max says so", async () => {

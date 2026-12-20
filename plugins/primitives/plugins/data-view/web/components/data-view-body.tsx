@@ -944,6 +944,9 @@ function DataViewBodyInner<TRow>(
         : undefined,
     [foldHeadBy, foldHeadField],
   );
+  // This view among the lists of its place: what its read sections are kept
+  // under (one entry per view, like the scroller's offset per view).
+  const sectionsKeep = `${storageKey}:${activeViewId}`;
   const live = useLiveSource({
     source: flatLiveSource,
     collection: liveSource?.collection ?? null,
@@ -955,6 +958,7 @@ function DataViewBodyInner<TRow>(
     resolveGrouping: groupingRegistry.resolve,
     now,
     collapsedSections,
+    sectionsKeep,
     searchScope,
   });
   // No flaw: a headed fold is a live source's read (`FoldByHeadRule`), and a
@@ -981,6 +985,7 @@ function DataViewBodyInner<TRow>(
     resolveGrouping: groupingRegistry.resolve,
     now,
     collapsedSections,
+    sectionsKeep: `${sectionsKeep}:tree`,
     hierarchy: liveHierarchy,
     selectedRowId,
   });

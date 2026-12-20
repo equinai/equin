@@ -25,6 +25,12 @@ import type {
   LiveSortDirection,
 } from "@plugins/network/plugins/live/core";
 import { useLive } from "@plugins/network/plugins/live/web";
+import { hash53 } from "@plugins/packages/plugins/string-hash/core";
+import {
+  defineKept,
+  useKept,
+} from "@plugins/primitives/plugins/kept-state/web";
+import { z } from "zod";
 import type {
   LoadWait,
   ResourceReadiness,
@@ -221,6 +227,13 @@ export function useLiveSource<TRow>(args: {
   /** The view's collapsed group sections: a collapsed section reads nothing. */
   collapsedSections: ReadonlySet<string>;
   /**
+   * What names this read among the lists of its place (the surface and its
+   * view; stable across a reload): the key the sections it has read are kept
+   * under (`sectionsRead`). `null`: remembered while mounted only (a read
+   * that is never sectioned).
+   */
+  sectionsKeep: string | null;
+  /**
    * A live tree's level read (`live-tree/`): `orderTail` is the column every
    * order ends in (the tree's rank — a sort orders siblings, the rank breaks
    * its ties), and `include: "ancestors"` also reads the loaded rows'
@@ -251,6 +264,7 @@ export function useLiveSource<TRow>(args: {
     resolveGrouping,
     now,
     collapsedSections,
+    sectionsKeep,
     tree,
     foldHead,
     searchScope,
@@ -587,6 +601,7 @@ export function useLiveSource<TRow>(args: {
     lowering: sectionedLowering,
     now,
     collapsedSections,
+    keep: sectionsKeep,
     read,
   });
 
@@ -827,17 +842,20 @@ interface SectionedLowering<TRow> {
  * - a section is ACTIVE once its footer asked for its first page (it was
  *   expanded and came into view) and while it is not collapsed — the latch
  *   resets when the query does (`resetKey`). An inactive section reads
- *   nothing; its paging's `loadMore` is what activates it.
+ *   nothing; its paging's `loadMore` is what activates it. The latch is kept
+ *   view state of the place (`sectionsRead`), not this mount's: see there.
  */
 function useSectionedReads<TRow>(args: {
   source: LiveDataSource<TRow> | undefined;
   lowering: SectionedLowering<TRow> | null;
   now: number;
   collapsedSections: ReadonlySet<string>;
+  /** The key the sections read are kept under (`useLiveSource`'s `sectionsKeep`). */
+  keep: string | null;
   /** What the view reads (`SourceViewBase.read`). */
   read: DataViewLiveRead;
 }): SectionedSourceView<TRow> | null {
-  const { source, lowering, now, collapsedSections, read } = args;
+  const { source, lowering, now, collapsedSections, keep, read } = args;
   const foldsHeads = lowering?.foldsHeads ?? false;
   const format = useDateFormatter();
   const resetKey = lowering?.resetKey ?? null;
@@ -875,21 +893,27 @@ function useSectionedReads<TRow>(args: {
     [],
   );
 
-  // Which sections asked to be read, under which query.
-  const [activated, setActivated] = useState<{
-    resetKey: string | null;
-    keys: ReadonlySet<string>;
-  }>({ resetKey: null, keys: NO_KEYS });
+  // Which sections asked to be read, under which query (`sectionsRead`).
+  const queryHash = resetKey === null ? null : hash53(resetKey);
+  const [activated, setActivated] = useKept(sectionsRead, NONE_READ, {
+    key: keep,
+  });
   const activate = useCallback(
     (key: string) =>
       setActivated((prev) => {
-        const base = prev.resetKey === resetKey ? prev.keys : NO_KEYS;
-        if (prev.resetKey === resetKey && base.has(key)) return prev;
-        return { resetKey, keys: new Set([...base, key]) };
+        const base = prev.query === queryHash ? prev.keys : NO_KEY_LIST;
+        if (prev.query === queryHash && base.includes(key)) return prev;
+        return { query: queryHash, keys: [...base, key] };
       }),
-    [resetKey],
+    [queryHash, setActivated],
   );
-  const latched = activated.resetKey === resetKey ? activated.keys : NO_KEYS;
+  const latched = useMemo(
+    (): ReadonlySet<string> =>
+      activated.query === queryHash && queryHash !== null
+        ? new Set(activated.keys)
+        : NO_KEYS,
+    [activated, queryHash],
+  );
 
   const [reports, setReports] = useState<
     ReadonlyMap<string, { resetKey: string; report: SectionReport<unknown> }>
@@ -1069,6 +1093,34 @@ function useSectionedReads<TRow>(args: {
 }
 
 type GroupsReady = Extract<GroupsResult, { status: "ready" }>;
+
+/**
+ * The sections of a sectioned view the reader has read (each one's footer
+ * came into view once), and the query they were read under (`resetKey`,
+ * hashed: a new query starts over). Kept view state of the place, like the
+ * scroller's offset beside it — not this mount's memory: a section not read
+ * yet takes no room, so which sections are read decides how tall the list is
+ * above the reader, and an offset is only a place in the list it was saved
+ * in. A list mounted again (a pane returned to, an unloaded tab shown again,
+ * a reload) reads those sections from its first render, whatever is on
+ * screen, so its kept offset is restored into the same list. When this was
+ * the mount's, a restore could start before a section above it had been
+ * sighted, and that section then stayed unread until scrolled up to
+ * (task-1797769253-jhr2wi).
+ */
+const sectionsRead = defineKept({
+  owner: "data-view.sections-read",
+  tier: "view",
+  schema: z.object({
+    query: z.number().nullable(),
+    keys: z.array(z.string()),
+  }),
+});
+const NO_KEY_LIST: readonly string[] = [];
+const NONE_READ: { query: number | null; keys: string[] } = {
+  query: null,
+  keys: [],
+};
 
 /**
  * A section not read yet: its footer's first sighting asks for a page, which
