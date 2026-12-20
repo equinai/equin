@@ -143,10 +143,10 @@ A theme is one way to close a difference, never the whole job.
      --color-scheme light --out "$EQUIN_SCRATCH/<proto>-light"
    ```
    Every part the run names unmapped is a value left off the mock, not out
-   of scope: map it, or declare it `leftOff` with its task (step 7).
+   of scope: map it, or decide it in the mapping's `decisions` (step 7).
    What it measures and fails on:
    [`compare`](../plugins/apps/plugins/prototypes/plugins/compare/CLAUDE.md)
-   (states, `skipScenes`, Part metrics, coverage, `appOnly`). Hover states it
+   (states, Part metrics, coverage, decisions). Hover states it
    only lists: check those by hover entries.
 6. **Register before/after, mock → app, per view** (and per scheme):
    `register_before_after` with `beforePath` = compare-diff's
@@ -163,12 +163,17 @@ A theme is one way to close a difference, never the whole job.
      drive): `add_task` to the Harness background supervisor
      (`background_supervisor: "srole-1794590912-980ltp"`, `start:
      "manual"`). Never route around it by editing the mock.
-   - Your report lists every value this run leaves off the mock (part,
-     property, mock vs app) with the task filed for it; another task, open
-     or done, never covers them. An unmapped part is left off whole: map it,
-     or declare it in the mapping's `leftOff` with its task. The run's
-     closing block lists every unmapped part, `leftOff` part and token group
-     left at its defaults; your report covers each line.
+   - Every difference left is decided in the mapping's `decisions` list, from
+     a closed set of kinds: `primitive-gap` (an open UI Design task),
+     `deferred-app-work` (an open task), `tool-limit` (an open Harness task)
+     — yours to set — and `app-better`, `mock-placeholder`, `user-decided`,
+     which only the user sets (a `dec-…` they answered; ask them with a
+     decision). One nobody has decided is written `open`, and fails the run
+     until it is. A view not measured is decided the same way. The run
+     closes with every decided difference by kind with its reason, the open
+     items, the stale decisions and the gate's line (`pass, clean` / `pass,
+     with N decided differences` / `not a pass — …`): paste that block in
+     your report.
 
 ## Metadata (in `<head>`)
 

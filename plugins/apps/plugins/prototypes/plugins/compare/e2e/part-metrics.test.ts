@@ -68,7 +68,21 @@ describe("loadMapping scene", () => {
     path,
     JSON.stringify({
       proto: "proto-x",
-      skipScenes: [{ scene: "detail", note: "another pane's" }],
+      decisions: [
+        {
+          on: "view",
+          scene: "detail",
+          kind: "open",
+          reason: "another pane's",
+        },
+        {
+          on: "mock",
+          mock: ".kbd",
+          scene: "menu",
+          kind: "open",
+          reason: "key hints",
+        },
+      ],
       parts: [
         { label: "hero", mock: ".hero", app: ".hero", scene: "start" },
         { label: "menu", mock: ".menu", app: ".menu", scene: "menu" },
@@ -81,6 +95,14 @@ describe("loadMapping scene", () => {
     loadMapping(path, "proto-x", [], {}, states, state).targets.map(
       (t) => t.key,
     );
+  test("decisions apply by state; a view's applies everywhere", () => {
+    const ats = (state: string): string[] =>
+      loadMapping(path, "proto-x", [], {}, states, state).decisions.map(
+        (d) => d.at,
+      );
+    expect(ats("start")).toEqual(["decisions.0"]);
+    expect(ats("menu")).toEqual(["decisions.0", "decisions.1"]);
+  });
   test("the start is named like any scene", () => {
     expect(keys("start")).toEqual(["hero", "bar"]);
     expect(keys("menu")).toEqual(["menu", "bar"]);

@@ -1,0 +1,352 @@
+import { describe, expect, test } from "bun:test";
+import type { z } from "zod";
+import {
+  backingProblem,
+  coveringDecision,
+  DecisionEntrySchema,
+  decisionsText,
+  emptySighting,
+  gateVerdict,
+  judge,
+  parseDecisions,
+  type Decision,
+  type RefFacts,
+  type Sighting,
+  type Undecided,
+} from "./decisions";
+import type { MetricRow } from "./values";
+
+const STATES = ["start", "explore", "menu"];
+const TASK = "task-1797768059-0dp7qq";
+const DEC = "dec-1796962307-bs1zoy";
+
+/** An entry as written in the file (ids as plain strings), read the way the run reads it. */
+type DecisionEntry = z.input<typeof DecisionEntrySchema>;
+
+const parse = (entries: DecisionEntry[]) =>
+  parseDecisions(
+    entries.map((e) => DecisionEntrySchema.parse(e)),
+    STATES,
+  );
+const one = (e: DecisionEntry): Decision => {
+  const { decisions, problems } = parse([e]);
+  expect(problems).toEqual([]);
+  return decisions[0]!;
+};
+
+const facts = (over: Partial<RefFacts> = {}): RefFacts => ({
+  tasks: new Map([[TASK, { status: "new", areas: ["UI Design"] }]]),
+  decisions: new Map([[DEC, { label: "D7", answered: true }]]),
+  ...over,
+});
+
+const row = (
+  key: string,
+  prop: string,
+  mock: string,
+  app: string,
+  ok = false,
+): MetricRow => ({ part: key, key, prop, mock, app, delta: "≠", ok });
+
+const gap = (over: Partial<DecisionEntry> = {}): DecisionEntry => ({
+  on: "value",
+  kind: "primitive-gap",
+  task: TASK,
+  reason: "the toolbar's gap is not a token",
+  parts: ["toolbar"],
+  prop: ["padding-top", "padding-left"],
+  mockValue: "18",
+  appValue: "12",
+  ...over,
+});
+
+describe("parseDecisions", () => {
+  test("each kind takes its own backing, never another's", () => {
+    const { problems } = parse([
+      {
+        on: "view",
+        scene: "explore",
+        kind: "user-decided",
+        task: TASK,
+        reason: "x",
+      },
+      { on: "view", scene: "explore", kind: "primitive-gap", reason: "x" },
+      {
+        on: "view",
+        scene: "explore",
+        kind: "app-better",
+        decision: DEC,
+        reason: "x",
+      },
+      {
+        on: "view",
+        scene: "explore",
+        kind: "open",
+        decision: DEC,
+        reason: "x",
+      },
+    ]);
+    expect(problems).toEqual([
+      'decisions.0: kind user-decided takes no "task" — it is the user\'s: cite their answered decision in "decision"',
+      'decisions.0: kind user-decided is the user\'s to set: it needs "decision", a dec-… the user answered',
+      'decisions.1: kind primitive-gap needs "task": the open task filed for it',
+      'decisions.2: kind app-better needs "better": in which way the app is better',
+      'decisions.3: kind open takes no "decision"',
+    ]);
+  });
+  test("a target takes its own fields, and names declared states", () => {
+    const { problems } = parse([
+      { on: "mock", app: ".x", kind: "open", reason: "x" },
+      { on: "value", parts: ["a"], prop: "color", kind: "open", reason: "x" },
+      { on: "view", scenes: ["nope"], kind: "open", reason: "x" },
+    ]);
+    expect(problems).toEqual([
+      'decisions.0: "app" is not a field of a decision on mock',
+      'decisions.0: a decision on mock names its selector: "mock"',
+      'decisions.1: a decision on values records what it was made against: "parts", "prop", "mockValue" and "appValue", as the report prints them',
+      'decisions.2: scene: the prototype declares no state "nope" (start, explore, menu)',
+    ]);
+  });
+});
+
+describe("backingProblem", () => {
+  test("an open task in its area backs an agent's kind", () => {
+    expect(backingProblem(one(gap()), facts())).toBeNull();
+  });
+  test("a closed task expires it; a task outside the area does not back it", () => {
+    expect(
+      backingProblem(
+        one(gap()),
+        facts({
+          tasks: new Map([[TASK, { status: "done", areas: ["UI Design"] }]]),
+        }),
+      ),
+    ).toContain("expired");
+    expect(backingProblem(one(gap({ kind: "tool-limit" })), facts())).toContain(
+      "is not a Harness task",
+    );
+    expect(
+      backingProblem(one(gap({ kind: "deferred-app-work" })), facts()),
+    ).toBeNull();
+  });
+  test("a user's kind needs the user's answer", () => {
+    const d = one({
+      on: "mock",
+      mock: ".add",
+      kind: "user-decided",
+      decision: DEC,
+      reason: "not built",
+    });
+    expect(backingProblem(d, facts())).toBeNull();
+    expect(
+      backingProblem(
+        d,
+        facts({
+          decisions: new Map([[DEC, { label: "D7", answered: false }]]),
+        }),
+      ),
+    ).toContain("no answer from the user");
+    expect(backingProblem(d, facts({ decisions: new Map() }))).toContain(
+      "main has no such decision",
+    );
+  });
+});
+
+describe("coveringDecision", () => {
+  test("covers an off row of its parts and properties at its mock value", () => {
+    const d = one(gap());
+    expect(
+      coveringDecision(row("toolbar", "padding-top", "18", "12"), [d]),
+    ).toBe(d);
+    expect(
+      coveringDecision(row("toolbar", "padding-top", "18.2", "12"), [d]),
+    ).toBe(d);
+    expect(
+      coveringDecision(row("toolbar", "padding-top", "20", "12"), [d]),
+    ).toBeNull();
+    expect(
+      coveringDecision(row("other", "padding-top", "18", "12"), [d]),
+    ).toBeNull();
+    // A side it does not name is not its, even in the same family.
+    expect(
+      coveringDecision(row("toolbar", "padding-bottom", "18", "12"), [d]),
+    ).toBeNull();
+    expect(
+      coveringDecision(row("toolbar", "padding-top", "18", "18", true), [d]),
+    ).toBeNull();
+  });
+  test("a task's kind stays on a moved app value; a user's kind does not", () => {
+    const moved = row("toolbar", "padding-left", "18", "14");
+    expect(coveringDecision(moved, [one(gap())])).not.toBeNull();
+    const user = one(
+      gap({
+        kind: "app-better",
+        task: undefined,
+        decision: DEC,
+        better: "denser",
+      }),
+    );
+    expect(coveringDecision(moved, [user])).toBeNull();
+    expect(
+      coveringDecision(row("toolbar", "padding-left", "18", "12"), [user]),
+    ).toBe(user);
+  });
+});
+
+const seen = (over: Partial<Sighting>): Sighting => ({
+  ...emptySighting(),
+  states: ["start"],
+  ...over,
+});
+
+describe("judge", () => {
+  test("a value decision goes stale when resolved, the mock moves, or a user-approved app value moves", () => {
+    const d = one(gap());
+    const at = (r: MetricRow) => seen({ rows: [{ state: "start", row: r }] });
+    expect(
+      judge(d, at(row("toolbar", "padding-top", "18", "12")), null, true).kind,
+    ).toBe("holds");
+    const resolved = judge(
+      d,
+      at(row("toolbar", "padding-top", "18", "18", true)),
+      null,
+      true,
+    );
+    expect(resolved.kind === "stale" && resolved.why).toContain("resolved");
+    const mock = judge(
+      d,
+      at(row("toolbar", "padding-top", "16", "12")),
+      null,
+      true,
+    );
+    expect(mock.kind === "stale" && mock.why).toContain("the mock changed");
+    const task = judge(
+      d,
+      at(row("toolbar", "padding-top", "18", "14")),
+      null,
+      true,
+    );
+    expect(task.kind === "holds" && task.notes[0]).toContain("update appValue");
+    const user = one(
+      gap({ kind: "user-decided", task: undefined, decision: DEC }),
+    );
+    const app = judge(
+      user,
+      at(row("toolbar", "padding-top", "18", "14")),
+      null,
+      true,
+    );
+    expect(app.kind === "stale" && app.why).toContain("the app changed");
+  });
+  test("a value decision over rows no side can read decides nothing", () => {
+    const unread: MetricRow = {
+      ...row("toolbar", "padding-top", "18", "12"),
+      unread: true,
+    };
+    const s = judge(
+      one(gap()),
+      seen({ rows: [{ state: "start", row: unread }] }),
+      null,
+      true,
+    );
+    expect(s.kind === "stale" && s.why).toContain("nothing to decide");
+  });
+  test("orphaned when nothing it names is measured; not checked when it applied nowhere", () => {
+    const d = one(gap());
+    expect(judge(d, seen({}), null, true).kind).toBe("stale");
+    expect(judge(d, emptySighting(), null, true).kind).toBe("not-checked");
+    const part = one({ on: "app", app: ".x", kind: "open", reason: "r" });
+    expect(judge(part, seen({ matched: 0 }), null, true).kind).toBe("stale");
+    expect(judge(part, seen({ matched: 2 }), null, true).kind).toBe("open");
+    const group = one({
+      on: "token-group",
+      group: "chart",
+      kind: "deferred-app-work",
+      task: TASK,
+      reason: "r",
+    });
+    expect(judge(group, seen({ atDefaults: [] }), null, true).kind).toBe(
+      "stale",
+    );
+    expect(judge(group, seen({ atDefaults: ["start"] }), null, true).kind).toBe(
+      "holds",
+    );
+  });
+  test("a failed backing wins; a view is judged only on a run opening every view", () => {
+    const view = one({
+      on: "view",
+      scenes: ["explore", "menu"],
+      kind: "open",
+      reason: "inherited",
+    });
+    expect(judge(view, emptySighting(), "nope", true)).toEqual({
+      kind: "invalid",
+      why: "nope",
+    });
+    expect(judge(view, emptySighting(), null, true).kind).toBe("open");
+    expect(judge(view, emptySighting(), null, false).kind).toBe("not-checked");
+  });
+});
+
+describe("the gate", () => {
+  const none: Undecided = {
+    values: 0,
+    differences: 0,
+    mockParts: 0,
+    appParts: 0,
+    tokenGroups: 0,
+    views: [],
+  };
+  test("clean, with decided differences, or not a pass", () => {
+    const d = one(gap());
+    expect(gateVerdict([], none).line).toBe("pass, clean");
+    expect(
+      gateVerdict([{ d, s: { kind: "holds", notes: [] } }], none).line,
+    ).toBe("pass, with 1 decided difference");
+    const v = gateVerdict([{ d, s: { kind: "open" } }], {
+      ...none,
+      values: 3,
+      differences: 2,
+    });
+    expect(v.pass).toBe(false);
+    expect(v.line).toBe(
+      "not a pass — 3 value(s) off in 2 difference(s); 1 open item(s)",
+    );
+  });
+  test("another failed check keeps the gate from a pass", () => {
+    const v = gateVerdict([], none, 2);
+    expect(v.pass).toBe(false);
+    expect(v.line).toBe(
+      "not a pass — 2 other check(s) failed (the FAIL lines above)",
+    );
+  });
+  test("the closing block lists decided ones by kind, the open and the stale", () => {
+    const decided = one(gap());
+    const open = one({
+      on: "view",
+      scene: "explore",
+      kind: "open",
+      reason: "inherited skip",
+    });
+    const text = decisionsText({
+      mapping: "x.parts.json",
+      standings: [
+        { d: decided, s: { kind: "holds", notes: [] } },
+        { d: open, s: { kind: "open" } },
+      ],
+      facts: facts(),
+      left: none,
+    });
+    expect(text).toBe(
+      [
+        "decisions (x.parts.json: 2):",
+        "  decided differences, by kind:",
+        "    Primitive gap:",
+        `      decisions.0  padding-top, padding-left 18 → 12 on toolbar — ${TASK}: the toolbar's gap is not a token`,
+        "  OPEN — not decided; each fails the gate until it is fixed or decided (a task for an agent's kind, the user's answer for theirs):",
+        "    decisions.0  view explore — inherited skip",
+        "  gate: not a pass — 1 open item(s)",
+      ].join("\n"),
+    );
+  });
+});

@@ -168,6 +168,24 @@ import {
 } from "./theme-groups";
 import { prototypesDir } from "@plugins/apps/plugins/prototypes/data-dirs";
 import { exploreViews, START_STATE, viewsText } from "./views";
+import {
+  backingProblem,
+  citedIds,
+  coveringDecision,
+  DECISION_KINDS,
+  decisionsText,
+  emptySighting,
+  gateVerdict,
+  isAbout,
+  judge,
+  type Decision,
+  type RefFacts,
+  type Sighting,
+  type Undecided,
+} from "./decisions";
+import { readRefFacts } from "./decision-refs";
+import { MappingSchema } from "./part-metrics";
+import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
 
 export const e2e = {
@@ -398,10 +416,102 @@ const loadFor = (state: string | null): LoadedMapping | undefined =>
         declaredStates.map((s) => s.name),
         state,
       );
-/** The declared states the mapping says it does not measure, with why. */
-const skipped = new Map(
-  (loadFor(START_STATE)?.skipScenes ?? []).map((s) => [s.scene, s.note]),
+const mapping0All = loadFor(START_STATE);
+/** Every decision in the mapping, whatever its picks and state. */
+const allDecisions: readonly Decision[] = mapping0All?.allDecisions ?? [];
+/** What main's database says about the tasks and decisions they cite. */
+const refFacts: RefFacts | null =
+  allDecisions.length > 0 ? await readRefFacts(citedIds(allDecisions)) : null;
+/** Why each decision's backing does not hold (absent: it holds). */
+const backing = new Map(
+  allDecisions.flatMap((d) => {
+    const why = refFacts === null ? null : backingProblem(d, refFacts);
+    return why === null ? [] : [[d.at, why] as const];
+  }),
 );
+/** A decision whose task or answered decision backs it (or an open item): it covers what it targets. */
+const covers = (d: Decision): boolean => !backing.has(d.at);
+/** What the run saw of each decision, by its `at`. */
+const sightings = new Map<string, Sighting>(
+  allDecisions.map((d) => [d.at, emptySighting()]),
+);
+const sighting = (d: Decision): Sighting => {
+  const x = sightings.get(d.at);
+  if (!x) throw new Error(`no sighting slot for ${d.at}`);
+  return x;
+};
+/** What the run left undecided, summed over its states. */
+const undecided: Undecided = {
+  values: 0,
+  differences: 0,
+  mockParts: 0,
+  appParts: 0,
+  tokenGroups: 0,
+  views: [],
+};
+
+/**
+ * Declared states another mapping of this prototype measures: that mapping
+ * must exist, map this prototype and neither hand them off nor decide them
+ * away itself — else nobody measures them.
+ */
+function checkMeasuredElsewhere(): string[] {
+  const problems: string[] = [];
+  for (const m of mapping0All?.measuredElsewhere ?? []) {
+    const path = `${REPO_ROOT}/${m.mapping}`;
+    if (!existsSync(path)) {
+      problems.push(`${m.scene}: ${m.mapping} does not exist`);
+      continue;
+    }
+    const other = MappingSchema.safeParse(
+      JSON.parse(readFileSync(path, "utf8")),
+    );
+    if (!other.success) {
+      problems.push(`${m.scene}: ${m.mapping} is not a parts mapping`);
+      continue;
+    }
+    if (other.data.proto !== name) {
+      problems.push(
+        `${m.scene}: ${m.mapping} maps ${other.data.proto}, not ${name}`,
+      );
+      continue;
+    }
+    if (
+      (other.data.measuredElsewhere ?? []).some((x) =>
+        x.scenes.includes(m.scene),
+      )
+    ) {
+      problems.push(`${m.scene}: ${m.mapping} hands it off too`);
+    }
+    if (
+      (other.data.decisions ?? []).some(
+        (d) =>
+          d.on === "view" &&
+          (d.scene === m.scene || (d.scenes ?? []).includes(m.scene)),
+      )
+    ) {
+      problems.push(`${m.scene}: ${m.mapping} decides it away instead`);
+    }
+  }
+  return problems;
+}
+const elsewhereProblems = checkMeasuredElsewhere();
+
+/** The declared states the mapping does not open here: decided views, and views another mapping measures. */
+const skipped = new Map<string, string>([
+  ...(mapping0All?.measuredElsewhere ?? []).map((m): [string, string] => [
+    m.scene,
+    `measured by ${m.mapping}`,
+  ]),
+  ...(mapping0All?.decisions ?? []).flatMap((d) =>
+    d.target.on === "view"
+      ? d.target.scenes.map((v): [string, string] => [
+          v,
+          `${d.at}, ${DECISION_KINDS[d.kind].label}: ${d.reason}`,
+        ])
+      : [],
+  ),
+]);
 const wanted = onlyScene
   ? [{ name: onlyScene.name, scene: onlyScene }]
   : declaredStates.filter((s) => !skipped.has(s.name));
@@ -639,22 +749,23 @@ async function runSetup(
 const rawCounts: { state: string; off: number; total: number }[] = [];
 
 /**
- * What each measured state leaves off the mock — its unmapped parts and its
- * declared leftOff parts — gathered for the run's closing "account for"
- * block: the list a report must cover, one line per part.
+ * What each measured state leaves off the mock — its unmapped parts and the
+ * parts its open items (not decided) take out — gathered for the run's
+ * closing "account for" block: the list a report must cover, one line per
+ * part.
  */
 const accountFor: {
   state: string;
   parts: UnmappedPart[];
-  leftOff: { mock: string; task: string; note: string; count: number }[];
+  open: { selector: string; at: string; reason: string; count: number }[];
   /** Token groups the view reads that the app's theme sets nothing of. */
   atDefaults: GroupReading[];
 }[] = [];
 
 /**
  * The closing block: per state, every part the run left off the mock — the
- * unmapped ones (largest first) and the declared leftOff ones with their
- * tasks. A coverage failure listed kinds; agents stopped on it anyway, and
+ * unmapped ones (largest first) and the open items (not decided) with their
+ * reasons. A coverage failure listed kinds; agents stopped on it anyway, and
  * their worst misses were in parts they never mapped. This names the parts.
  */
 function accountForText(): string | null {
@@ -662,26 +773,26 @@ function accountForText(): string | null {
     (a) =>
       a.parts.length > 0 ||
       a.atDefaults.length > 0 ||
-      a.leftOff.some((l) => l.count > 0),
+      a.open.some((l) => l.count > 0),
   );
   if (open.length === 0) return null;
   const out = [
     metricsPath === undefined
-      ? "left off the mock — no --metrics mapping, so nothing below is measured: write one (<app>/e2e/<proto>.parts.json) mapping each part, or declaring it leftOff with the task filed for it:"
-      : "left off the mock — map each part, or declare it leftOff with the task filed for it; the report lists every one (part, values, task):",
+      ? "left off the mock — no --metrics mapping, so nothing below is measured: write one (<app>/e2e/<proto>.parts.json) mapping each part, or deciding it (its decisions):"
+      : "left off the mock — map each part, or decide it in the mapping's decisions; the report lists every one (part, values, decision):",
   ];
   for (const a of open) {
     out.push(`  [${a.state}]`);
     if (a.parts.length > 0) {
       out.push(...unmappedPartsText(a.parts, UNMAPPED_PARTS_SHOWN));
     }
-    for (const l of a.leftOff) {
+    for (const l of a.open) {
       if (l.count === 0) continue;
-      out.push(`    LEFT OFF ${l.mock} ×${l.count} — ${l.task}: ${l.note}`);
+      out.push(`    OPEN ${l.selector} ×${l.count} — ${l.at}: ${l.reason}`);
     }
     for (const g of a.atDefaults) {
       out.push(
-        `    THEME AT DEFAULTS: token group ${g.group}, read by ${g.readBy} element(s) here — set it from the mock (${g.file}), or declare it in themeDefaults`,
+        `    THEME AT DEFAULTS: token group ${g.group}, read by ${g.readBy} element(s) here — set it from the mock (${g.file}), or decide it (on: token-group)`,
       );
     }
   }
@@ -758,7 +869,29 @@ async function runMetrics(
           };
     return { ...row, area: areaOf(box, areas) };
   });
+  // Each off row's decision, and what each decision applying here saw.
+  // A decision is seen in a state once its target is measured there: values
+  // here, parts in the coverage pass, token groups once the theme is read.
+  const here = st.mapping?.decisions ?? [];
+  const valueDecisions = here.filter((d) => d.target.on === "value");
+  for (const d of valueDecisions) sighting(d).states.push(st.name);
+  for (const d of valueDecisions) {
+    const t = d.target;
+    if (t.on !== "value") continue;
+    for (const row of rows)
+      if (isAbout(t, row)) sighting(d).rows.push({ state: st.name, row });
+  }
+  const usableValues = valueDecisions.filter(covers);
+  for (const row of placed) {
+    const d = coveringDecision(row, usableValues);
+    if (d !== null) row.decidedBy = { at: d.at, kind: d.kind };
+  }
   const off = placed.filter((row) => !row.ok && !row.unread);
+  const undecidedOff = off.filter((row) => row.decidedBy === undefined);
+  undecided.values += undecidedOff.length;
+  undecided.differences += new Set(
+    undecidedOff.map((r) => `${r.prop}\u0000${r.mock}\u0000${r.app}`),
+  ).size;
   const tol = Object.entries(metricsTolerance)
     .map(([k, v]) => `${k}=${v}`)
     .join(",");
@@ -822,13 +955,13 @@ async function runMetrics(
   console.log(`wrote ${path}, ${tablePath}`);
   if (failOnMetrics) {
     r.ok(
-      tag(st, "every part metric is within tolerance"),
-      off.length === 0,
-      `${off.length} values off: ${causesSummary(placed)}`,
+      tag(st, "every value off is decided"),
+      undecidedOff.length === 0,
+      `${undecidedOff.length} values off, not decided: ${causesSummary(undecidedOff)}`,
     );
   } else if (off.length > 0) {
     r.note(
-      `${tag(st, "")}${off.length} part metrics off — pass --fail-on-metrics to make it a verdict`,
+      `${tag(st, "")}${off.length} part metrics off (${undecidedOff.length} not decided) — pass --fail-on-metrics to make it a verdict`,
     );
   }
   if (unread.length > 0) {
@@ -863,35 +996,62 @@ async function runCoverage(
   const mockFrame = await iframeIn(screen(page, "A"));
   if (!mockFrame) throw new Error("frame A (the mock) has no live iframe");
   const sample = mapping?.sampleContent ?? [];
-  const appOnly = mapping?.appOnly ?? [];
-  const mockOnly = mapping?.mockOnly ?? [];
-  const leftOff = mapping?.leftOff ?? [];
+  // What one side draws alone, as the decisions applying here say: a
+  // decided one (backed) or an open one leaves that side's coverage; one
+  // whose backing fails covers nothing, so its part is still unmeasured.
+  const sideDecisions = (side: "mock" | "app"): Decision[] =>
+    (mapping?.decisions ?? []).filter((d) => d.target.on === side && covers(d));
+  const selectorOf = (d: Decision): string =>
+    d.target.on === "mock" || d.target.on === "app" ? d.target.selector : "";
+  const split = (side: "mock" | "app") => {
+    const ds = sideDecisions(side);
+    return {
+      ds,
+      decided: ds.filter((d) => d.kind !== "open").map(selectorOf),
+      open: ds.filter((d) => d.kind === "open").map(selectorOf),
+      notes: ds.map((d): [string, string] => [
+        selectorOf(d),
+        `${d.at}, ${DECISION_KINDS[d.kind].label}${d.task ? ` (${d.task})` : d.decision ? ` (${d.decision})` : ""}: ${d.reason}`,
+      ]),
+    };
+  };
+  const mockSide = split("mock");
+  const appSide = split("app");
   const mock = await measureCoverage(
     { frame: mockFrame, root: null },
     "mock",
     covered?.mock ?? null,
     sample.map((s) => s.mock),
-    mockOnly.map((m) => m.mock),
-    leftOff.map((l) => l.mock),
+    mockSide.decided,
+    mockSide.open,
   );
   const app = await measureCoverage(
     await appMetricsScope(page),
     "app",
     covered?.app ?? null,
     sample.flatMap((s) => (s.app === undefined ? [] : [s.app])),
-    appOnly.map((a) => a.app),
+    appSide.decided,
+    appSide.open,
   );
+  const countOf = (c: Coverage, selector: string): number =>
+    [...c.sideOnly, ...c.openSideOnly]
+      .filter((x) => x.selector === selector)
+      .reduce((n, x) => Math.max(n, x.count), 0);
+  for (const d of (mapping?.decisions ?? []).filter(
+    (x) => x.target.on === "mock" || x.target.on === "app",
+  ))
+    sighting(d).states.push(st.name);
+  for (const d of mockSide.ds)
+    sighting(d).matched += countOf(mock, selectorOf(d));
+  for (const d of appSide.ds)
+    sighting(d).matched += countOf(app, selectorOf(d));
   console.log(
     coverageText(
       mock,
       "mock",
       new Map([
         ...sample.map((s): [string, string] => [s.mock, s.note]),
-        ...mockOnly.map((m): [string, string] => [m.mock, m.note]),
-        ...leftOff.map((l): [string, string] => [
-          l.mock,
-          `${l.task}: ${l.note}`,
-        ]),
+        ...mockSide.notes,
       ]),
     ),
   );
@@ -903,7 +1063,7 @@ async function runCoverage(
         ...sample.flatMap((s): [string, string][] =>
           s.app === undefined ? [] : [[s.app, s.note]],
         ),
-        ...appOnly.map((a): [string, string] => [a.app, a.note]),
+        ...appSide.notes,
       ]),
     ),
   );
@@ -919,14 +1079,22 @@ async function runCoverage(
   console.log(`wrote ${path}`);
   const mockLeft = mock.total - mock.mapped;
   const appLeft = app.total - app.mapped;
+  if (mapping) {
+    undecided.mockParts += mockLeft;
+    undecided.appParts += appLeft;
+  }
   accountFor.push({
     state: st.name,
     atDefaults: [],
     parts: mock.unmappedParts,
-    leftOff: leftOff.map((l) => ({
-      ...l,
-      count: mock.leftOff.find((m) => m.selector === l.mock)?.count ?? 0,
-    })),
+    open: mockSide.ds
+      .filter((d) => d.kind === "open")
+      .map((d) => ({
+        selector: selectorOf(d),
+        at: d.at,
+        reason: d.reason,
+        count: countOf(mock, selectorOf(d)),
+      })),
   });
   const largest = (c: Coverage): string =>
     c.unmappedParts
@@ -945,38 +1113,19 @@ async function runCoverage(
     r.ok(
       tag(st, "every visible mock element kind is measured"),
       mockLeft === 0,
-      `${mockLeft} of ${mock.total} not mapped, in ${mock.unmappedParts.length} part(s) — largest: ${largest(mock)}. Map each, or declare it leftOff with its task; every one is under "unmapped parts" above`,
+      `${mockLeft} of ${mock.total} not mapped, in ${mock.unmappedParts.length} part(s) — largest: ${largest(mock)}. Map each, or decide it (a decision on: mock); every one is under "unmapped parts" above`,
     );
     r.ok(
       tag(st, "every visible app element kind is read by an entry"),
       appLeft === 0,
       `${appLeft} of ${app.total} drawn by the app and read by no entry, in ${app.unmappedParts.length} part(s) — largest: ${largest(app)}; listed above`,
     );
-    const declared = app.sideOnly.filter((a) => a.count > 0);
-    if (declared.length > 0) {
+    const decidedHere = [...mock.sideOnly, ...app.sideOnly].filter(
+      (x) => x.count > 0,
+    ).length;
+    if (decidedHere > 0) {
       r.note(
-        `${tag(st, "")}${declared.length} declared app-only difference(s) the mock does not draw: ${declared
-          .map((a) => a.selector)
-          .join(", ")}`,
-      );
-    }
-    const left = mock.leftOff.filter((l) => l.count > 0);
-    if (left.length > 0) {
-      r.note(
-        `${tag(st, "")}${left.length} part(s) of the mock LEFT OFF (declared leftOff), each a difference the report lists with its task: ${left
-          .map(
-            (l) =>
-              `${l.selector} (${leftOff.find((x) => x.mock === l.selector)?.task ?? "?"})`,
-          )
-          .join(", ")}`,
-      );
-    }
-    const absent = mock.sideOnly.filter((m) => m.count > 0);
-    if (absent.length > 0) {
-      r.note(
-        `${tag(st, "")}${absent.length} declared mock-only difference(s) the app does not draw: ${absent
-          .map((m) => m.selector)
-          .join(", ")}`,
+        `${tag(st, "")}${decidedHere} decided difference(s) one side draws alone — listed under "decisions" at the end`,
       );
     }
   } else if (mockLeft > 0 || appLeft > 0) {
@@ -990,9 +1139,9 @@ async function runCoverage(
  * The token groups this view reads in the app and whether its theme sets
  * them (./theme-groups.ts): a group read here and set by nothing paints its
  * schema defaults, and no failing value need point at it (a chart's colour
- * nobody mapped). Listed every run; under --fail-on-metrics each one not
- * declared in the mapping's `themeDefaults` is a FAIL, and so is an app
- * painting no theme of its own.
+ * nobody mapped). Listed every run; under --fail-on-metrics each one no
+ * decision covers (`on: "token-group"`) is a FAIL, and so is an app painting
+ * no theme of its own.
  */
 async function runThemeGroups(
   page: Page,
@@ -1000,14 +1149,24 @@ async function runThemeGroups(
   st: RunState,
 ): Promise<void> {
   const owners = await tokenOwners();
+  const groupDecisions = (st.mapping?.decisions ?? []).filter(
+    (d) => d.target.on === "token-group",
+  );
+  const groupOf = (d: Decision): string =>
+    d.target.on === "token-group" ? d.target.group : "";
   const declared = new Map(
-    (st.mapping?.themeDefaults ?? []).map((d) => [d.group, d.note]),
+    groupDecisions
+      .filter(covers)
+      .map((d) => [
+        groupOf(d),
+        `${d.at}, ${DECISION_KINDS[d.kind].label}: ${d.reason}`,
+      ]),
   );
   const known = new Set([...owners.values()].map((o) => o.group));
-  const unknown = [...declared.keys()].filter((g) => !known.has(g));
+  const unknown = groupDecisions.map(groupOf).filter((g) => !known.has(g));
   if (unknown.length > 0) {
     r.fail(
-      tag(st, "every themeDefaults group is a declared token group"),
+      tag(st, "every token-group decision names a declared token group"),
       `${unknown.join(", ")} — no defineTokenGroup declares it (groups: ${[...known].sort().join(", ")})`,
     );
   }
@@ -1022,15 +1181,22 @@ async function runThemeGroups(
     );
     return;
   }
+  const allAtDefaults = groupsAtDefaults(groups, new Set());
+  for (const d of groupDecisions) sighting(d).states.push(st.name);
+  for (const d of groupDecisions) {
+    if (allAtDefaults.some((g) => g.group === groupOf(d)))
+      sighting(d).atDefaults.push(st.name);
+  }
   const atDefaults = groupsAtDefaults(groups, new Set(declared.keys()));
+  if (st.mapping) undecided.tokenGroups += atDefaults.length;
   const entry = accountFor.find((a) => a.state === st.name);
   if (entry) entry.atDefaults = atDefaults;
-  else accountFor.push({ state: st.name, parts: [], leftOff: [], atDefaults });
+  else accountFor.push({ state: st.name, parts: [], open: [], atDefaults });
   const why = `${atDefaults.length} token group(s) this view reads that the app's theme sets none of, so they paint their schema defaults: ${atDefaults
     .map((g) => `${g.group} (read by ${g.readBy})`)
     .join(
       ", ",
-    )} — set each from the mock, or declare it in themeDefaults with why`;
+    )} — set each from the mock, or decide it (a decision on: token-group)`;
   const ownWhy = `the app paints the desktop's theme (${groups.themeId ?? "?"}), none of its own — a mock's look is the app's theme (prototypes/CLAUDE.md § Matching, step 2)`;
   if (failOnMetrics && st.mapping) {
     r.ok(
@@ -1328,7 +1494,7 @@ async function runViews(
   mockDoc: MockDoc,
 ): Promise<void> {
   for (const [scene, note] of skipped) {
-    console.log(`  NOT MEASURED, skipped by the mapping: ${scene} — ${note}`);
+    console.log(`  not opened here: ${scene} — ${note}`);
   }
   if (onlyScene) {
     console.log(
@@ -1355,10 +1521,10 @@ async function runViews(
     meta.scenes,
     {
       sampleContent: (mapping0?.sampleContent ?? []).map((c) => c.mock),
-      mockOnly: [
-        ...(mapping0?.mockOnly ?? []).map((c) => c.mock),
-        ...(mapping0?.leftOff ?? []).map((c) => c.mock),
-      ],
+      // What the mock draws alone, decided or open: not a state of its own.
+      mockOnly: (mapping0?.decisions ?? []).flatMap((d) =>
+        d.target.on === "mock" && covers(d) ? [d.target.selector] : [],
+      ),
     },
   );
   await context.close();
@@ -1417,13 +1583,87 @@ async function runViews(
   }
 }
 
+/**
+ * The closing decisions block and the gate: every decision judged from its
+ * backing and what the states saw (./decisions.ts), the decided differences
+ * listed by kind with their reasons, the open items, the stale ones, and one
+ * line — pass, clean / pass, with N decided differences / not a pass.
+ */
+function closeDecisions(r: Report, unmeasured: readonly string[]): void {
+  undecided.views = [
+    ...(onlyScene ? notRun.map((s) => s.name) : []),
+    ...unmeasured,
+  ];
+  // A view decision is judged only where it applied: under this run's picks
+  // (its `when`), on a run opening every view.
+  const viewsDecidedHere = new Set(
+    (mapping0All?.decisions ?? []).map((d) => d.at),
+  );
+  const standings = allDecisions.map((d) => ({
+    d,
+    s: judge(
+      d,
+      sighting(d),
+      backing.get(d.at) ?? null,
+      onlyScene === null && viewsDecidedHere.has(d.at),
+    ),
+  }));
+  if (metricsPath === undefined) return;
+  // Every check failed so far: the decision checks below are not made yet.
+  const otherFailures = r.failures.length + elsewhereProblems.length;
+  console.log(
+    decisionsText({
+      mapping: metricsPath,
+      standings,
+      facts: refFacts,
+      left: undecided,
+      otherFailures,
+    }),
+  );
+  if (elsewhereProblems.length > 0) {
+    r.fail(
+      "every view handed to another mapping is measured there",
+      elsewhereProblems.join("; "),
+    );
+  }
+  const stale = standings.filter(
+    (x) => x.s.kind === "stale" || x.s.kind === "invalid",
+  );
+  const open = standings.filter((x) => x.s.kind === "open");
+  const staleWhy = `${stale.length} decision(s) stale or not backed: ${stale
+    .map(
+      (x) =>
+        `${x.d.at} (${x.s.kind === "stale" || x.s.kind === "invalid" ? x.s.why : ""})`,
+    )
+    .join("; ")}`;
+  const openWhy = `${open.length} open item(s), not decided: ${open
+    .map((x) => x.d.at)
+    .join(", ")} — fix each, or decide it`;
+  const gate = gateVerdict(standings, undecided, otherFailures);
+  if (failOnMetrics) {
+    r.ok(
+      "every decision holds (backed, not stale)",
+      stale.length === 0,
+      staleWhy,
+    );
+    r.ok("no open item is left", open.length === 0, openWhy);
+  } else {
+    if (stale.length > 0) r.note(staleWhy);
+    if (open.length > 0) r.note(openWhy);
+  }
+  r.note(`decisions gate: ${gate.line}`);
+}
+
 await withBrowser(async (h) => {
   const r = report(`compare-diff — ${meta.title}`);
   if (states.length === 0) throw new Error("no state to run");
   let mockDoc: MockDoc | undefined;
+  /** States the run opened and could not measure: their failures are above. */
+  const unmeasured: string[] = [];
   for (const st of states) {
     const outcome = await runState(h, r, st);
     if (outcome.kind === "measured") mockDoc = outcome.doc;
+    else unmeasured.push(st.name);
   }
   if (mockDoc === undefined) {
     r.note(
@@ -1434,6 +1674,7 @@ await withBrowser(async (h) => {
   }
   const left = accountForText();
   if (left !== null) console.log(left);
+  if (metricsPath !== undefined) closeDecisions(r, unmeasured);
   // The raw count, always: collapsed causes can read short while many
   // values are still off.
   if (rawCounts.length > 0) {

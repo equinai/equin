@@ -488,6 +488,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-weight-medium`
   - Imported by:
+    - `apps/prototypes/compare`
     - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
     - `framework/cli/push`
     - `tasks/decisions/answer-echo`

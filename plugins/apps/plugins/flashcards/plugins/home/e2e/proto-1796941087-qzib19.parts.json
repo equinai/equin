@@ -21,54 +21,46 @@
       "note": "the mock's home-ml shows Transformers & LLMs folded (its sample's open set); the app opens every top section, so the run folds the seeded deck's third top section, Transformers & LLMs, by its caret"
     }
   ],
-  "skipScenes": [
+  "decisions": [
     {
-      "scene": "card",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
+      "on": "app",
+      "app": "div.overflow-hidden.part-reset.bleed-stop.bg-background",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the surface's pane frame, painted in the shell's background and covered whole by the pane body (mapped as pane content surface, the mock's page background): none of it shows"
     },
     {
-      "scene": "card-revealed",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
+      "on": "app",
+      "app": ".fc-deck-top [aria-label='Deck history'], .fc-deck-top [aria-label='Deck history'] svg",
+      "kind": "open",
+      "reason": "not decided (asked by a task, no user decision on the difference): the open deck's history (every agent write a version, restorable): asked by the close-out task, not drawn by the mock; it takes Play's place in the open card's head",
+      "scene": "home-toki"
     },
     {
-      "scene": "card-ml",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
-    },
+      "on": "mock",
+      "mock": ".decks > button.add",
+      "kind": "user-decided",
+      "decision": "dec-1796962307-bs1zoy",
+      "reason": "\"+ New deck\" is not built (D7 = B); + New deck: out of the plan's scope (research/2026-12-11-apps-flashcards.md, Out of scope); a deck is made by an agent through flashcards_write_deck"
+    }
+  ],
+  "measuredElsewhere": [
     {
-      "scene": "card-ml-curve",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
-    },
-    {
-      "scene": "card-ml-plain",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
-    },
-    {
-      "scene": "card-settings",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
-    },
-    {
-      "scene": "done",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
-    },
-    {
-      "scene": "ask-open",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
-    },
-    {
-      "scene": "ask-toki",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
-    },
-    {
-      "scene": "ask-ml",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
-    },
-    {
-      "scene": "ask-past",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
-    },
-    {
-      "scene": "ask-dot",
-      "note": "the round pane's state: measured by flashcards/round/e2e/proto-1796941087-qzib19.parts.json"
+      "scenes": [
+        "card",
+        "card-revealed",
+        "card-ml",
+        "card-ml-curve",
+        "card-ml-plain",
+        "card-settings",
+        "done",
+        "ask-open",
+        "ask-toki",
+        "ask-ml",
+        "ask-past",
+        "ask-dot"
+      ],
+      "mapping": "plugins/apps/plugins/flashcards/plugins/round/e2e/proto-1796941087-qzib19.parts.json"
     }
   ],
   "parts": [
@@ -1325,23 +1317,6 @@
         "type",
         "color"
       ]
-    }
-  ],
-  "mockOnly": [
-    {
-      "mock": ".decks > button.add",
-      "note": "+ New deck: out of the plan's scope (research/2026-12-11-apps-flashcards.md, Out of scope); a deck is made by an agent through flashcards_write_deck"
-    }
-  ],
-  "appOnly": [
-    {
-      "app": "div.overflow-hidden.part-reset.bleed-stop.bg-background",
-      "note": "the surface's pane frame, painted in the shell's background and covered whole by the pane body (mapped as pane content surface, the mock's page background): none of it shows"
-    },
-    {
-      "scene": "home-toki",
-      "app": ".fc-deck-top [aria-label='Deck history'], .fc-deck-top [aria-label='Deck history'] svg",
-      "note": "the open deck's history (every agent write a version, restorable): asked by the close-out task, not drawn by the mock; it takes Play's place in the open card's head"
     }
   ],
   "sampleContent": [

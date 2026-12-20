@@ -23,6 +23,8 @@ export const REPORT_VERSION = 2;
 /** An off row with the area its part sits in. */
 export interface PlacedRow extends MetricRow {
   area: string;
+  /** The mapping decision covering this off row (`decisions.3`, kind), when one does. */
+  decidedBy?: { at: string; kind: string };
 }
 
 /** Off rows sharing one cause: one property, one mock value, one app value. */
@@ -44,7 +46,7 @@ const NUMBER = /^-?\d+(\.\d+)?$/;
  * A number to the half pixel: one grid track measured 66.42 here and 66.44
  * there is one cause (sub-pixel layout rounding), not two lines.
  */
-const valueKey = (v: string): string =>
+export const valueKey = (v: string): string =>
   NUMBER.test(v) ? String(Math.round(Number(v) * 2) / 2) : v;
 
 const causeKey = (r: MetricRow): string =>
@@ -293,13 +295,23 @@ function partsText(c: Cause, shown = 4): string {
   return `${named.join(", ")}${keys.length > shown ? `, +${keys.length - shown} more` : ""}`;
 }
 
+/** What decides a cause's rows: `[decided: decisions.3 primitive-gap]`, `[2 of 5 decided]`, or nothing. */
+function decidedText(c: Cause): string {
+  const by = c.rows.flatMap((r) => (r.decidedBy ? [r.decidedBy] : []));
+  if (by.length === 0) return "";
+  const ats = [...new Set(by.map((b) => `${b.at} ${b.kind}`))];
+  return by.length === c.rows.length
+    ? `  [decided: ${ats.join(", ")}]`
+    : `  [${by.length} of ${c.rows.length} decided: ${ats.join(", ")}]`;
+}
+
 /** One cause's line, `×N` when it repeats. */
 export function causeLine(c: Cause): string {
   const n = c.rows.length;
   const first = c.rows[0]!;
   const title = causeTitle({ ...c, relativeTo: first.relativeTo });
   const count = n > 1 ? `×${n}  ` : "";
-  return `${count}${title}  — ${partsText(c)}`;
+  return `${count}${title}  — ${partsText(c)}${decidedText(c)}`;
 }
 
 /** The app source, when every row of the cause names the same one. */
@@ -324,9 +336,10 @@ export function metricsReportText(arg: {
 }): string {
   const off = arg.rows.filter((r) => !r.ok && !r.unread);
   const causes = collapseByCause(arg.rows);
+  const decided = off.filter((r) => r.decidedBy !== undefined).length;
   const out: string[] = [];
   out.push(
-    `values off:   ${off.length} of ${arg.total} (raw) — ${causes.length} difference${causes.length === 1 ? "" : "s"} once rows sharing one cause are one line; the full table: ${arg.tableFile}`,
+    `values off:   ${off.length} of ${arg.total} (raw) — ${causes.length} difference${causes.length === 1 ? "" : "s"} once rows sharing one cause are one line${decided > 0 ? `; ${decided} of the values off decided, ${off.length - decided} not` : ""}; the full table: ${arg.tableFile}`,
   );
   out.push(deltaText(arg.delta));
 

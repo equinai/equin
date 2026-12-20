@@ -181,7 +181,7 @@ async function kindsOf(
     hoverCovered: [],
     sampleContent: exclude.sampleContent,
     sideOnly: exclude.mockOnly,
-    leftOff: [],
+    openSideOnly: [],
     hoverRules: false,
   });
   return res.kinds.map((k) => ({

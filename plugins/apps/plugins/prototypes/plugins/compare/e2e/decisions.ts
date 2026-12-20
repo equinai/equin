@@ -1,0 +1,693 @@
+/**
+ * A decision for every difference left. A mapping's `decisions` list says,
+ * for each difference between the mock and the app the run will not see
+ * fixed, which of a CLOSED set of kinds it is and what backs it — an open
+ * task, or a decision the user answered. It replaced five free-text escape
+ * lists (`leftOff`, `mockOnly`, `appOnly`, `skipScenes`, `themeDefaults`),
+ * under which 21 views of one mock stayed skipped behind a note written for
+ * another task and a whole view was never measured.
+ *
+ * A decision is about one target:
+ *
+ * - `view` — declared states of the mock the run does not open;
+ * - `mock` / `app` — what one side draws and the other does not (a
+ *   selector; its subtree leaves that side's coverage);
+ * - `token-group` — a group this view reads that the theme leaves at its
+ *   defaults;
+ * - `value` — off values: parts (row keys), the row properties (one, or the
+ *   sides a merged line names: `padding-right`, `padding-left`) and the mock
+ *   and app values it was decided against.
+ *
+ * It goes stale, and fails the run, when what it was made against is gone:
+ * the difference resolved, the mock's value changed, the app's value changed
+ * under a kind the user set, the task it cites closed, its target matching
+ * nothing. A difference nobody has decided yet is written `open` — kept in
+ * the file for the next reader, always failing the gate.
+ *
+ * Pure but for nothing: the run reads the task and decision facts
+ * (./decision-refs.ts) and the measurements, and this module judges them.
+ * Tested in ./decisions.test.ts.
+ */
+
+import { z } from "zod";
+import { taskIdKind } from "@plugins/tasks/plugins/task-ids/core";
+import { decisionIdKind } from "@plugins/tasks/plugins/decisions/core";
+import type { MetricRow } from "./values";
+import { valueKey } from "./report";
+
+// --- the closed set of kinds ------------------------------------------------
+
+/** What backs a kind: an open task (in a background supervisor's area, when named), or a decision the user answered. */
+type Backing =
+  | { kind: "task"; area: string | null }
+  | { kind: "decision" }
+  | { kind: "none" };
+
+export interface KindSpec {
+  label: string;
+  /** Who may set it: an agent (an open task backs it) or the user (an answered decision does). */
+  by: "agent" | "user" | "nobody";
+  backing: Backing;
+}
+
+/**
+ * The kinds, as data. `area` names the background supervisor whose tree the
+ * cited task must sit in (the task, or an ancestor, filed into it).
+ */
+export const DECISION_KINDS = {
+  "primitive-gap": {
+    label: "Primitive gap",
+    by: "agent",
+    backing: { kind: "task", area: "UI Design" },
+  },
+  "deferred-app-work": {
+    label: "Deferred app work",
+    by: "agent",
+    backing: { kind: "task", area: null },
+  },
+  "tool-limit": {
+    label: "Tool limit",
+    by: "agent",
+    backing: { kind: "task", area: "Harness" },
+  },
+  "app-better": {
+    label: "App better than the mock",
+    by: "user",
+    backing: { kind: "decision" },
+  },
+  "mock-placeholder": {
+    label: "Mock placeholder",
+    by: "user",
+    backing: { kind: "decision" },
+  },
+  "user-decided": {
+    label: "Decided by the user",
+    by: "user",
+    backing: { kind: "decision" },
+  },
+  open: {
+    label: "Open (not decided)",
+    by: "nobody",
+    backing: { kind: "none" },
+  },
+} as const satisfies Record<string, KindSpec>;
+
+export type DecisionKind = keyof typeof DECISION_KINDS;
+const KIND_NAMES = Object.keys(DECISION_KINDS) as [
+  DecisionKind,
+  ...DecisionKind[],
+];
+
+const TARGETS = ["view", "mock", "app", "token-group", "value"] as const;
+export type TargetKind = (typeof TARGETS)[number];
+
+// --- the file's shape -------------------------------------------------------
+
+/** One `decisions` entry as written. Combinations are checked in {@link parseDecisions}. */
+export const DecisionEntrySchema = z
+  .object({
+    /** What the decision is about. */
+    on: z.enum(TARGETS),
+    kind: z.enum(KIND_NAMES),
+    /** Why — printed with the decision on every run. */
+    reason: z.string().min(1),
+    /** The task backing an agent's kind (`task-…`). */
+    task: taskIdKind.schema.optional(),
+    /** The answered user decision backing a user's kind (`dec-…`). */
+    decision: decisionIdKind.schema.optional(),
+    /** app-better: in which way the app is better. */
+    better: z.string().min(1).optional(),
+    /** Only under these mock picks. */
+    when: z.record(z.string(), z.string()).optional(),
+    /** Only in this declared state (`start` or a scene); for `view`, the view. */
+    scene: z.string().min(1).optional(),
+    /** view: several views at once. */
+    scenes: z.array(z.string().min(1)).min(1).optional(),
+    /** mock: the selector, in the mock's document. */
+    mock: z.string().min(1).optional(),
+    /** app: the selector, in the app's document. */
+    app: z.string().min(1).optional(),
+    /** token-group: the group. */
+    group: z.string().min(1).optional(),
+    /** value: the row keys (`part`, `part › 2 text`), as the report names them. */
+    parts: z.array(z.string().min(1)).min(1).optional(),
+    /**
+     * value: the row property, or several (the sides a merged line names —
+     * `["padding-right", "padding-left"]`). Never a family name: a family
+     * would claim sides that were never off at these values.
+     */
+    prop: z
+      .union([z.string().min(1), z.array(z.string().min(1)).min(1)])
+      .optional(),
+    /** value: the mock's value it was decided against, as the report prints it. */
+    mockValue: z.string().optional(),
+    /** value: the app's value it was decided against. */
+    appValue: z.string().optional(),
+  })
+  .strict();
+
+export type DecisionEntry = z.infer<typeof DecisionEntrySchema>;
+
+export type Target =
+  | { on: "view"; scenes: string[] }
+  | { on: "mock"; selector: string }
+  | { on: "app"; selector: string }
+  | { on: "token-group"; group: string }
+  | {
+      on: "value";
+      parts: string[];
+      props: string[];
+      mockValue: string;
+      appValue: string;
+    };
+
+/** One decision, read and shape-checked. */
+export interface Decision {
+  /** `decisions.3` — how every line names it. */
+  at: string;
+  target: Target;
+  kind: DecisionKind;
+  reason: string;
+  task?: string;
+  decision?: string;
+  better?: string;
+  when?: Record<string, string>;
+  /** The state it is scoped to (not for `view`). */
+  scene?: string;
+}
+
+const FIELDS_OF: Record<TargetKind, readonly (keyof DecisionEntry)[]> = {
+  view: ["scene", "scenes"],
+  mock: ["mock", "scene"],
+  app: ["app", "scene"],
+  "token-group": ["group", "scene"],
+  value: ["parts", "prop", "mockValue", "appValue", "scene"],
+};
+const TARGET_FIELDS = [
+  "scene",
+  "scenes",
+  "mock",
+  "app",
+  "group",
+  "parts",
+  "prop",
+  "mockValue",
+  "appValue",
+] as const;
+
+/**
+ * Shape and combination problems, by entry: each target its own fields,
+ * each kind its own backing — never one for another (a task on a user's
+ * kind would read as approval nobody gave).
+ */
+export function parseDecisions(
+  entries: readonly DecisionEntry[],
+  /** Every declared state: `start`, then each scene. */
+  states: readonly string[],
+): { decisions: Decision[]; problems: string[] } {
+  const problems: string[] = [];
+  const decisions: Decision[] = [];
+  entries.forEach((e, i) => {
+    const at = `decisions.${i}`;
+    const own: string[] = [];
+    for (const f of TARGET_FIELDS) {
+      if (e[f] !== undefined && !FIELDS_OF[e.on].includes(f)) {
+        own.push(`"${f}" is not a field of a decision on ${e.on}`);
+      }
+    }
+    const spec: KindSpec = DECISION_KINDS[e.kind];
+    const needTask = spec.backing.kind === "task";
+    const needDecision = spec.backing.kind === "decision";
+    if (needTask && e.task === undefined)
+      own.push(`kind ${e.kind} needs "task": the open task filed for it`);
+    if (!needTask && e.task !== undefined)
+      own.push(
+        `kind ${e.kind} takes no "task"${needDecision ? ` — it is the user's: cite their answered decision in "decision"` : ""}`,
+      );
+    if (needDecision && e.decision === undefined)
+      own.push(
+        `kind ${e.kind} is the user's to set: it needs "decision", a dec-… the user answered`,
+      );
+    if (!needDecision && e.decision !== undefined)
+      own.push(`kind ${e.kind} takes no "decision"`);
+    if (e.kind === "app-better" && e.better === undefined)
+      own.push(
+        `kind app-better needs "better": in which way the app is better`,
+      );
+    if (e.kind !== "app-better" && e.better !== undefined)
+      own.push(`"better" belongs to kind app-better`);
+    const sceneOk = (s: string, field: string): void => {
+      if (!states.includes(s))
+        own.push(
+          `${field}: the prototype declares no state "${s}" (${states.join(", ")})`,
+        );
+    };
+    let target: Target | null = null;
+    switch (e.on) {
+      case "view": {
+        const scenes = [
+          ...(e.scene !== undefined ? [e.scene] : []),
+          ...(e.scenes ?? []),
+        ];
+        if (scenes.length === 0)
+          own.push(`a decision on a view names it: "scene" or "scenes"`);
+        for (const s of scenes) sceneOk(s, "scene");
+        target = { on: "view", scenes };
+        break;
+      }
+      case "mock":
+      case "app": {
+        const sel = e.on === "mock" ? e.mock : e.app;
+        if (sel === undefined)
+          own.push(`a decision on ${e.on} names its selector: "${e.on}"`);
+        else target = { on: e.on, selector: sel };
+        break;
+      }
+      case "token-group":
+        if (e.group === undefined)
+          own.push(`a decision on a token-group names it: "group"`);
+        else target = { on: "token-group", group: e.group };
+        break;
+      case "value":
+        if (
+          e.parts === undefined ||
+          e.prop === undefined ||
+          e.mockValue === undefined ||
+          e.appValue === undefined
+        ) {
+          own.push(
+            `a decision on values records what it was made against: "parts", "prop", "mockValue" and "appValue", as the report prints them`,
+          );
+        } else {
+          target = {
+            on: "value",
+            parts: e.parts,
+            props: typeof e.prop === "string" ? [e.prop] : e.prop,
+            mockValue: e.mockValue,
+            appValue: e.appValue,
+          };
+        }
+        break;
+    }
+    if (e.on !== "view" && e.scene !== undefined) sceneOk(e.scene, "scene");
+    if (own.length > 0 || target === null) {
+      problems.push(...own.map((p) => `${at}: ${p}`));
+      return;
+    }
+    decisions.push({
+      at,
+      target,
+      kind: e.kind,
+      reason: e.reason,
+      task: e.task,
+      decision: e.decision,
+      better: e.better,
+      when: e.when,
+      scene: e.on === "view" ? undefined : e.scene,
+    });
+  });
+  return { decisions, problems };
+}
+
+/** Whether a decision applies under these picks in this state (null: entries for every state only). */
+export function appliesTo(
+  d: Decision,
+  effective: Readonly<Record<string, string>>,
+  state: string | null,
+): boolean {
+  return (
+    Object.entries(d.when ?? {}).every(([n, v]) => effective[n] === v) &&
+    (d.scene === undefined || d.scene === state)
+  );
+}
+
+// --- what backs it ----------------------------------------------------------
+
+/** What main's database says about the ids the decisions cite (./decision-refs.ts). */
+export interface RefFacts {
+  tasks: ReadonlyMap<
+    string,
+    {
+      status: string;
+      /** The background supervisors the task's tree is filed into (itself or an ancestor). */
+      areas: readonly string[];
+    }
+  >;
+  decisions: ReadonlyMap<string, { label: string; answered: boolean }>;
+}
+
+const CLOSED_TASK = new Set(["done", "dropped"]);
+
+/**
+ * Why a decision's backing does not hold, or null. A task must exist, be
+ * open (neither done nor dropped — a closed one expires the decision) and,
+ * for a kind that names an area, sit in that supervisor's tree. A decision
+ * must exist and carry the user's answer.
+ */
+export function backingProblem(d: Decision, facts: RefFacts): string | null {
+  const spec: KindSpec = DECISION_KINDS[d.kind];
+  if (spec.backing.kind === "task") {
+    const t = d.task === undefined ? undefined : facts.tasks.get(d.task);
+    if (t === undefined) return `${d.task}: main has no such task`;
+    if (CLOSED_TASK.has(t.status))
+      return `expired: ${d.task} is ${t.status} — fix the difference, or decide it again`;
+    const area = spec.backing.area;
+    if (
+      area !== null &&
+      !t.areas.some((a) => a.toLowerCase() === area.toLowerCase())
+    ) {
+      return `${d.task} is not a ${area} task (filed into ${t.areas.join(", ") || "no background supervisor"}) — a ${spec.label.toLowerCase()} is filed with the ${area} supervisor`;
+    }
+    return null;
+  }
+  if (spec.backing.kind === "decision") {
+    const x =
+      d.decision === undefined ? undefined : facts.decisions.get(d.decision);
+    if (x === undefined) return `${d.decision}: main has no such decision`;
+    if (!x.answered)
+      return `${d.decision} (${x.label}) has no answer from the user yet — only the user decides this kind`;
+    return null;
+  }
+  return null;
+}
+
+/** Every task and decision id the decisions cite. */
+export function citedIds(decisions: readonly Decision[]): {
+  tasks: string[];
+  decisions: string[];
+} {
+  return {
+    tasks: [...new Set(decisions.flatMap((d) => (d.task ? [d.task] : [])))],
+    decisions: [
+      ...new Set(decisions.flatMap((d) => (d.decision ? [d.decision] : []))),
+    ],
+  };
+}
+
+// --- values -----------------------------------------------------------------
+
+/** The row is one this value decision is about (its parts and property), whatever its values. */
+export function isAbout(
+  t: Extract<Target, { on: "value" }>,
+  row: Pick<MetricRow, "key" | "prop">,
+): boolean {
+  return t.parts.includes(row.key) && t.props.includes(row.prop);
+}
+
+/**
+ * The decision covering an off row, or null: one about it whose recorded
+ * mock value is the row's (to the half pixel), and — for a user's kind, who
+ * approved one look — whose app value is too. A task's kind stays on an app
+ * value that moved and still differs. `usable` holds the decisions whose
+ * backing holds (and `open` ones: an open item covers its row as known and
+ * undecided, failing the gate once, as open).
+ */
+export function coveringDecision(
+  row: MetricRow,
+  usable: readonly Decision[],
+): Decision | null {
+  if (row.ok || row.unread) return null;
+  for (const d of usable) {
+    if (d.target.on !== "value" || !isAbout(d.target, row)) continue;
+    if (valueKey(row.mock) !== valueKey(d.target.mockValue)) continue;
+    const user = DECISION_KINDS[d.kind].by === "user";
+    if (user && valueKey(row.app) !== valueKey(d.target.appValue)) continue;
+    return d;
+  }
+  return null;
+}
+
+// --- what each decision met, across the run's states ----------------------
+
+/** What the run saw of one decision, gathered state by state. */
+export interface Sighting {
+  /** The measured states it applied to. */
+  states: string[];
+  /** value: every row it is about (ok or off), with its state. */
+  rows: { state: string; row: MetricRow }[];
+  /** mock / app: visible elements its selector matched, summed. */
+  matched: number;
+  /** token-group: states where the group read at its defaults. */
+  atDefaults: string[];
+}
+
+export const emptySighting = (): Sighting => ({
+  states: [],
+  rows: [],
+  matched: 0,
+  atDefaults: [],
+});
+
+/** How one decision stands at the end of the run. */
+export type Standing =
+  | { kind: "holds"; notes: string[] }
+  | { kind: "open" }
+  | { kind: "stale"; why: string }
+  | { kind: "invalid"; why: string }
+  /** It applied to no state this run measured: not judged. */
+  | { kind: "not-checked" };
+
+const list = (xs: readonly string[], n = 4): string =>
+  `${xs.slice(0, n).join(", ")}${xs.length > n ? `, +${xs.length - n} more` : ""}`;
+
+/**
+ * Judge one decision from its backing and what the run saw: invalid (its
+ * task or decision does not back it), open, stale (resolved, the mock
+ * changed, a user-approved app value changed, its target matched nothing),
+ * not checked (no measured state it applies to), or it holds.
+ */
+export function judge(
+  d: Decision,
+  seen: Sighting,
+  backing: string | null,
+  /** view: the run measured all declared states this mapping does not hand off. */
+  runOpensViews: boolean,
+): Standing {
+  if (backing !== null) return { kind: "invalid", why: backing };
+  if (d.target.on === "view") {
+    if (!runOpensViews) return { kind: "not-checked" };
+    return d.kind === "open" ? { kind: "open" } : { kind: "holds", notes: [] };
+  }
+  if (seen.states.length === 0) return { kind: "not-checked" };
+  const stale = staleWhy(d, seen);
+  if (stale !== null) return { kind: "stale", why: stale.why };
+  if (d.kind === "open") return { kind: "open" };
+  return { kind: "holds", notes: notesOf(d, seen) };
+}
+
+function staleWhy(d: Decision, seen: Sighting): { why: string } | null {
+  const t = d.target;
+  switch (t.on) {
+    case "view":
+      return null;
+    case "mock":
+    case "app":
+      return seen.matched === 0
+        ? {
+            why: `orphaned: ${t.selector} matches nothing visible in the ${t.on} (${seen.states.join(", ")}) — remove it, or point it at what it meant`,
+          }
+        : null;
+    case "token-group":
+      return seen.atDefaults.length === 0
+        ? {
+            why: `resolved: the theme sets ${t.group} now, or no measured view reads it at its defaults — remove it`,
+          }
+        : null;
+    case "value": {
+      if (seen.rows.length === 0) {
+        return {
+          why: `orphaned: no measured row is ${list(t.parts)} · ${t.props.join(", ")} — remove it, or name the parts and properties as the full table does`,
+        };
+      }
+      const seenParts = new Set(seen.rows.map((r) => r.row.key));
+      const missing = t.parts.filter((p) => !seenParts.has(p));
+      if (missing.length > 0) {
+        return {
+          why: `orphaned in part: ${list(missing)} measured nowhere — drop them from "parts"`,
+        };
+      }
+      const judged = seen.rows.filter((r) => !r.row.unread);
+      if (judged.length === 0) {
+        return {
+          why: `nothing to decide: ${list(t.parts)} · ${t.props.join(", ")} is not readable on one side (a ? row, never counted off) — remove it`,
+        };
+      }
+      const mockMoved = judged.filter(
+        (r) => valueKey(r.row.mock) !== valueKey(t.mockValue),
+      );
+      if (mockMoved.length > 0) {
+        const r = mockMoved[0]!;
+        return {
+          why: `void, the mock changed: ${r.row.key} ${r.row.prop} is ${r.row.mock} in the mock now (decided against ${t.mockValue}) — decide it again`,
+        };
+      }
+      const fixed = judged.filter((r) => r.row.ok);
+      if (fixed.length > 0) {
+        return {
+          why: `resolved: ${list([...new Set(fixed.map((r) => r.row.key))])} within tolerance now — remove ${fixed.length === judged.length ? "the decision" : "those parts"}`,
+        };
+      }
+      if (DECISION_KINDS[d.kind].by === "user") {
+        const moved = judged.filter(
+          (r) => valueKey(r.row.app) !== valueKey(t.appValue),
+        );
+        if (moved.length > 0) {
+          const r = moved[0]!;
+          return {
+            why: `void, the app changed: ${r.row.key} ${r.row.prop} is ${r.row.app} in the app now (the user approved ${t.appValue}) — ask again`,
+          };
+        }
+      }
+      return null;
+    }
+  }
+}
+
+function notesOf(d: Decision, seen: Sighting): string[] {
+  const t = d.target;
+  if (t.on !== "value") return [];
+  const moved = seen.rows.filter(
+    (r) => !r.row.unread && valueKey(r.row.app) !== valueKey(t.appValue),
+  );
+  if (moved.length === 0) return [];
+  return [
+    `the app's value moved and still differs: ${moved[0]!.row.key} is ${moved[0]!.row.app} now (recorded ${t.appValue}) — update appValue`,
+  ];
+}
+
+// --- the closing block ------------------------------------------------------
+
+export function targetText(t: Target): string {
+  switch (t.on) {
+    case "view":
+      return `view ${t.scenes.join(", ")}`;
+    case "mock":
+      return `drawn by the mock only: ${t.selector}`;
+    case "app":
+      return `drawn by the app only: ${t.selector}`;
+    case "token-group":
+      return `token group ${t.group} at its defaults`;
+    case "value":
+      return `${t.props.join(", ")} ${t.mockValue} → ${t.appValue} on ${list(t.parts, 3)}`;
+  }
+}
+
+function backingText(d: Decision, facts: RefFacts | null): string {
+  if (d.task !== undefined) return d.task;
+  if (d.decision !== undefined) {
+    const x = facts?.decisions.get(d.decision);
+    return x ? `${d.decision} (${x.label})` : d.decision;
+  }
+  return "";
+}
+
+/** What the run left undecided, counted per target — what the gate still waits on. */
+export interface Undecided {
+  values: number;
+  differences: number;
+  mockParts: number;
+  appParts: number;
+  tokenGroups: number;
+  views: string[];
+}
+
+/** The gate's verdict over decisions and what is left undecided. */
+export function gateVerdict(
+  standings: readonly { d: Decision; s: Standing }[],
+  left: Undecided,
+  /** The run's other failed checks (a state not measured, a selector matching nothing, …): no pass while any is left. */
+  otherFailures = 0,
+): { pass: boolean; line: string } {
+  const open = standings.filter((x) => x.s.kind === "open").length;
+  const stale = standings.filter(
+    (x) => x.s.kind === "stale" || x.s.kind === "invalid",
+  ).length;
+  const decided = standings.filter((x) => x.s.kind === "holds").length;
+  const undecided = [
+    left.values > 0 &&
+      `${left.values} value(s) off in ${left.differences} difference(s)`,
+    left.mockParts > 0 && `${left.mockParts} mock element kind(s) not measured`,
+    left.appParts > 0 &&
+      `${left.appParts} app element kind(s) read by no entry`,
+    left.tokenGroups > 0 && `${left.tokenGroups} token group(s) at defaults`,
+    left.views.length > 0 &&
+      `${left.views.length} view(s) neither measured nor decided (${list(left.views)})`,
+  ].filter((x): x is string => typeof x === "string");
+  const blockers = [
+    ...undecided,
+    open > 0 && `${open} open item(s)`,
+    stale > 0 && `${stale} stale or unbacked decision(s)`,
+    otherFailures > 0 &&
+      `${otherFailures} other check(s) failed (the FAIL lines above)`,
+  ].filter((x): x is string => typeof x === "string");
+  if (blockers.length > 0)
+    return { pass: false, line: `not a pass — ${blockers.join("; ")}` };
+  return decided === 0
+    ? { pass: true, line: "pass, clean" }
+    : {
+        pass: true,
+        line: `pass, with ${decided} decided difference${decided === 1 ? "" : "s"}`,
+      };
+}
+
+/**
+ * The closing block: every decided difference by kind with its reason (the
+ * list a report pastes for the user), the open items, the stale ones with
+ * what to do, then the gate's line.
+ */
+export function decisionsText(arg: {
+  mapping: string;
+  standings: readonly { d: Decision; s: Standing }[];
+  facts: RefFacts | null;
+  left: Undecided;
+  otherFailures?: number;
+}): string {
+  const { standings, facts } = arg;
+  const out = [`decisions (${arg.mapping}: ${standings.length}):`];
+  const holds = standings.filter((x) => x.s.kind === "holds");
+  if (holds.length > 0) {
+    out.push("  decided differences, by kind:");
+    for (const kind of KIND_NAMES) {
+      const of = holds.filter((x) => x.d.kind === kind);
+      if (of.length === 0) continue;
+      out.push(`    ${DECISION_KINDS[kind].label}:`);
+      for (const { d, s } of of) {
+        out.push(
+          `      ${d.at}  ${targetText(d.target)}${d.scene ? ` [${d.scene}]` : ""} — ${backingText(d, facts)}: ${d.reason}${d.better ? ` (better: ${d.better})` : ""}`,
+        );
+        if (s.kind === "holds")
+          for (const n of s.notes) out.push(`        note: ${n}`);
+      }
+    }
+  }
+  const open = standings.filter((x) => x.s.kind === "open");
+  if (open.length > 0) {
+    out.push(
+      "  OPEN — not decided; each fails the gate until it is fixed or decided (a task for an agent's kind, the user's answer for theirs):",
+    );
+    for (const { d } of open)
+      out.push(
+        `    ${d.at}  ${targetText(d.target)}${d.scene ? ` [${d.scene}]` : ""} — ${d.reason}`,
+      );
+  }
+  const stale = standings.filter(
+    (x) => x.s.kind === "stale" || x.s.kind === "invalid",
+  );
+  if (stale.length > 0) {
+    out.push("  STALE or UNBACKED — fix or remove each:");
+    for (const { d, s } of stale)
+      out.push(
+        `    ${d.at}  ${targetText(d.target)} (${DECISION_KINDS[d.kind].label}) — ${s.kind === "stale" || s.kind === "invalid" ? s.why : ""}`,
+      );
+  }
+  const unchecked = standings.filter((x) => x.s.kind === "not-checked");
+  if (unchecked.length > 0) {
+    out.push(
+      `  not checked this run (no measured state they apply to): ${unchecked.map((x) => x.d.at).join(", ")}`,
+    );
+  }
+  out.push(
+    `  gate: ${gateVerdict(standings, arg.left, arg.otherFailures).line}`,
+  );
+  return out.join("\n");
+}

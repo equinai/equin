@@ -180,68 +180,161 @@
       "note": "a click on the card shows the answer"
     }
   ],
-  "skipScenes": [
+  "decisions": [
     {
-      "scene": "start",
-      "note": "the home pane's state: measured by flashcards/home/e2e/proto-1796941087-qzib19.parts.json"
+      "on": "app",
+      "app": ".fc-side",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen",
+      "scene": "card"
     },
     {
-      "scene": "home",
-      "note": "the home pane's state: measured by flashcards/home/e2e/proto-1796941087-qzib19.parts.json"
+      "on": "app",
+      "app": ".fc-side",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen",
+      "scene": "card-revealed"
     },
     {
-      "scene": "home-toki",
-      "note": "the home pane's state: measured by flashcards/home/e2e/proto-1796941087-qzib19.parts.json"
+      "on": "app",
+      "app": "div.overflow-hidden.part-reset.bleed-stop.bg-background",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the surface's pane frame, painted in the shell's background and covered whole by the pane body (mapped as pane content surface, the mock's page background): none of it shows"
     },
     {
-      "scene": "home-ml",
-      "note": "the home pane's state: measured by flashcards/home/e2e/proto-1796941087-qzib19.parts.json"
+      "on": "app",
+      "app": ".fc-side",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen",
+      "scene": "ask-dot"
+    },
+    {
+      "on": "app",
+      "app": ".fc-qa-more",
+      "kind": "open",
+      "reason": "not decided: the task it cites (task-1796951428-w6qmq2) is done and carries no user decision on showing it — Explain and Details, folded under the answer: the card's explanation, expert details and related terms, which the mock's sample cards do not carry (task-1796951428-w6qmq2 decides to show them, folded, so the revealed side stays the answer)",
+      "scene": "card-ml"
+    },
+    {
+      "on": "app",
+      "app": ".fc-side",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the app keeps an empty pane box until it first opens",
+      "scene": "card-ml"
+    },
+    {
+      "on": "app",
+      "app": ".fc-qa-more",
+      "kind": "open",
+      "reason": "not decided: the task it cites (task-1796951428-w6qmq2) is done and carries no user decision on showing it — Explain and Details, folded under the answer: the card's explanation, expert details and related terms, which the mock's sample cards do not carry (task-1796951428-w6qmq2 decides to show them, folded, so the revealed side stays the answer)",
+      "scene": "card-ml-curve"
+    },
+    {
+      "on": "app",
+      "app": ".fc-side",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the app keeps an empty pane box until it first opens",
+      "scene": "card-ml-curve"
+    },
+    {
+      "on": "app",
+      "app": ".fc-qa-more",
+      "kind": "open",
+      "reason": "not decided: the task it cites (task-1796951428-w6qmq2) is done and carries no user decision on showing it — Explain and Details, folded under the answer: the card's explanation, expert details and related terms, which the mock's sample cards do not carry (task-1796951428-w6qmq2 decides to show them, folded, so the revealed side stays the answer)",
+      "scene": "card-ml-plain"
+    },
+    {
+      "on": "app",
+      "app": ".fc-side",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the app keeps an empty pane box until it first opens",
+      "scene": "card-ml-plain"
+    },
+    {
+      "on": "mock",
+      "mock": "kbd",
+      "kind": "open",
+      "reason": "not decided (the plan says so; no user decision recorded): key hints: the plan (research/2026-12-11-apps-flashcards.md, Theme and UI) and the task say no visible key hints"
+    },
+    {
+      "on": "mock",
+      "mock": ".also .spk",
+      "kind": "open",
+      "reason": "not decided (the plan says so; no user decision recorded): the listen button: audio is out of the plan's scope",
+      "scene": "card-revealed"
+    },
+    {
+      "on": "mock",
+      "mock": ".also .spk",
+      "kind": "open",
+      "reason": "not decided (the plan says so; no user decision recorded): the listen button: audio is out of the plan's scope",
+      "scene": "card-settings"
+    },
+    {
+      "on": "mock",
+      "mock": ".shell > .pane",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen",
+      "scene": "card"
+    },
+    {
+      "on": "mock",
+      "mock": ".shell > .pane",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen",
+      "scene": "card-revealed"
+    },
+    {
+      "on": "mock",
+      "mock": ".shell > .pane",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen",
+      "scene": "ask-dot"
+    },
+    {
+      "on": "mock",
+      "mock": ".shell > .pane",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane",
+      "scene": "card-ml"
+    },
+    {
+      "on": "mock",
+      "mock": ".shell > .pane",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane",
+      "scene": "card-ml-curve"
+    },
+    {
+      "on": "mock",
+      "mock": ".shell > .pane",
+      "kind": "tool-limit",
+      "task": "task-1797779830-6kjfpj",
+      "reason": "nothing of it is on screen, yet coverage counts it: the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane",
+      "scene": "card-ml-plain"
     }
   ],
-  "mockOnly": [
+  "measuredElsewhere": [
     {
-      "mock": "kbd",
-      "note": "key hints: the plan (research/2026-12-11-apps-flashcards.md, Theme and UI) and the task say no visible key hints"
-    },
-    {
-      "scene": "card-revealed",
-      "mock": ".also .spk",
-      "note": "the listen button: audio is out of the plan's scope"
-    },
-    {
-      "scene": "card-settings",
-      "mock": ".also .spk",
-      "note": "the listen button: audio is out of the plan's scope"
-    },
-    {
-      "scene": "card",
-      "mock": ".shell > .pane",
-      "note": "the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen"
-    },
-    {
-      "scene": "card-revealed",
-      "mock": ".shell > .pane",
-      "note": "the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen"
-    },
-    {
-      "scene": "ask-dot",
-      "mock": ".shell > .pane",
-      "note": "the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen"
-    },
-    {
-      "scene": "card-ml",
-      "mock": ".shell > .pane",
-      "note": "the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane"
-    },
-    {
-      "scene": "card-ml-curve",
-      "mock": ".shell > .pane",
-      "note": "the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane"
-    },
-    {
-      "scene": "card-ml-plain",
-      "mock": ".shell > .pane",
-      "note": "the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane"
+      "scenes": [
+        "start",
+        "home",
+        "home-toki",
+        "home-ml"
+      ],
+      "mapping": "plugins/apps/plugins/flashcards/plugins/home/e2e/proto-1796941087-qzib19.parts.json"
     }
   ],
   "parts": [
@@ -4571,57 +4664,6 @@
         "color"
       ],
       "note": "its y follows the card's height, which is the card's own content (see card)"
-    }
-  ],
-  "appOnly": [
-    {
-      "scene": "card",
-      "app": ".fc-side",
-      "note": "the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen"
-    },
-    {
-      "scene": "card-revealed",
-      "app": ".fc-side",
-      "note": "the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen"
-    },
-    {
-      "app": "div.overflow-hidden.part-reset.bleed-stop.bg-background",
-      "note": "the surface's pane frame, painted in the shell's background and covered whole by the pane body (mapped as pane content surface, the mock's page background): none of it shows"
-    },
-    {
-      "scene": "ask-dot",
-      "app": ".fc-side",
-      "note": "the closed side pane: the mock keeps its content in the page, clipped to a zero-width pane; the app keeps an empty pane box until it first opens. Nothing of it is on screen"
-    },
-    {
-      "scene": "card-ml",
-      "app": ".fc-qa-more",
-      "note": "Explain and Details, folded under the answer: the card's explanation, expert details and related terms, which the mock's sample cards do not carry (task-1796951428-w6qmq2 decides to show them, folded, so the revealed side stays the answer)"
-    },
-    {
-      "scene": "card-ml",
-      "app": ".fc-side",
-      "note": "the closed side pane: the app keeps an empty pane box until it first opens"
-    },
-    {
-      "scene": "card-ml-curve",
-      "app": ".fc-qa-more",
-      "note": "Explain and Details, folded under the answer: the card's explanation, expert details and related terms, which the mock's sample cards do not carry (task-1796951428-w6qmq2 decides to show them, folded, so the revealed side stays the answer)"
-    },
-    {
-      "scene": "card-ml-curve",
-      "app": ".fc-side",
-      "note": "the closed side pane: the app keeps an empty pane box until it first opens"
-    },
-    {
-      "scene": "card-ml-plain",
-      "app": ".fc-qa-more",
-      "note": "Explain and Details, folded under the answer: the card's explanation, expert details and related terms, which the mock's sample cards do not carry (task-1796951428-w6qmq2 decides to show them, folded, so the revealed side stays the answer)"
-    },
-    {
-      "scene": "card-ml-plain",
-      "app": ".fc-side",
-      "note": "the closed side pane: the app keeps an empty pane box until it first opens"
     }
   ],
   "sampleContent": [

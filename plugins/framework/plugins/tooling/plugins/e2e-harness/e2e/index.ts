@@ -32,6 +32,8 @@ export { pageFetch } from "./page-fetch";
 export type { PageFetchInit } from "./page-fetch";
 export { openDeployDb } from "./deploy-db";
 export type { DeployDb } from "./deploy-db";
+export { openMainDbReadOnly } from "./main-db";
+export type { MainDbReader } from "./main-db";
 export { withBrowser, boot, DEFAULT_VIEWPORT } from "./browser";
 export { awaitDeploySettled } from "./deploy-settled";
 // The readiness waits (`waitFor`, `ELEMENT_TIMEOUT_MS`, `waitForNetworkIdle`,

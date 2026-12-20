@@ -1,91 +1,5 @@
 {
   "proto": "proto-1792801597-cohp0r",
-  "skipScenes": [
-    {
-      "scene": "tag",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "tag-from-card",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "artist",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "saved-view",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "saved-forgotten",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "saved-month",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "saved-elsewhere",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "inbox",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "explore",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "broken",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "broken-review",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "info",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "info-removed",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "replace",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "replace-pick",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "replaced",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "playing",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "video",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "queue",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "queue-empty",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    },
-    {
-      "scene": "autoplay-off",
-      "note": "this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'"
-    }
-  ],
   "appSetup": [
     {
       "scene": "start",
@@ -141,6 +55,36 @@
     {
       "scene": "search-all",
       "goto": "/jukebox/search;q=chill"
+    }
+  ],
+  "decisions": [
+    {
+      "on": "view",
+      "scenes": [
+        "tag",
+        "tag-from-card",
+        "artist",
+        "saved-view",
+        "saved-forgotten",
+        "saved-month",
+        "saved-elsewhere",
+        "inbox",
+        "explore",
+        "broken",
+        "broken-review",
+        "info",
+        "info-removed",
+        "replace",
+        "replace-pick",
+        "replaced",
+        "playing",
+        "video",
+        "queue",
+        "queue-empty",
+        "autoplay-off"
+      ],
+      "kind": "open",
+      "reason": "not measured and not decided: these views were skipped under a note written for another task (\"this mapping measures the top search strip (task D26); the rest of Jukebox is the theming rounds'\") — map each view, or decide it"
     }
   ],
   "parts": [

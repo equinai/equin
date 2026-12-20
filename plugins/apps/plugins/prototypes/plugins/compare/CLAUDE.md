@@ -129,12 +129,14 @@ flow), each in a fresh canvas session, and runs the whole comparison on each
 — setup, metrics, coverage, pictures — writing `<out>-<state>-*` and naming
 each verdict line `[<state>]`. A mock that draws several views (a sidebar of
 Listen / Inbox / Explore) is measured on each, never on its default alone.
-A mapping that does not measure some declared states (another mapping's —
-one mock, two panes — or a state the user decided the app does not have)
-names them in `skipScenes` (`{ "scene": "<name>" | "start", "note" }`): they
-are not opened, and each is printed as `NOT MEASURED, skipped by the
-mapping` with its note on every run. Every `scene` in a mapping (a part's,
-`appSetup`'s, `sampleContent`'s, `appOnly`'s, `mockOnly`'s, `skipScenes`')
+A mapping that does not measure some declared states names each either in
+`measuredElsewhere` (`{ "scenes": [...], "mapping": "<repo path>" }`: another
+mapping of the same prototype measures them — one mock, two panes; the run
+checks that mapping exists, maps this prototype and neither hands them off
+nor decides them away) or in a decision on the view (`on: "view"`, below).
+They are not opened, and each is printed as `not opened here` with why.
+Every `scene` in a mapping (a part's, `appSetup`'s, `sampleContent`'s, a
+decision's)
 names a declared state the same way: a scene's name, or `start` for the page
 with no scene — so a part only the start draws is `"scene": "start"`. A declared scene no `appSetup` step
 applies to is compared in the state the app opens in, and the run says so.
@@ -162,7 +164,7 @@ content URL in a page of its own at the size the states were compared at
 (never the canvas, never the picks record):
 
 1. it reads the element kinds (coverage's ancestry keys, the mapping's
-   `sampleContent` and `mockOnly` left out) of every declared state;
+   `sampleContent` and its decisions on the mock left out) of every declared state;
 2. from the start, it clicks each kind of clickable element — a button, a
    link, a clicking role, anything styled `cursor: pointer`: every instance
    of a kind with up to 12, the first 3 of a kind with more (a list's rows),
@@ -392,7 +394,8 @@ harness's `deltaE`, the worse of the two composites over black and white (so
 alpha counts). A selector that matches nothing (or fewer than `nth`)
 on either side fails the run; the other entries are still measured and
 printed, so one missing part does not hide the rest. `--metrics-only` skips the pixel and colour
-diff; `--fail-on-metrics` turns any value outside tolerance into a FAIL.
+diff; `--fail-on-metrics` turns any value outside tolerance that no decision
+covers into a FAIL (`every value off is decided`).
 
 #### The report: causes, areas, since last run (`e2e/report.ts`)
 
@@ -488,8 +491,7 @@ did NOT measure, in a **coverage** block and `<out>-coverage.json`:
   listed after the parts as `its own fill / border only`, its area not
   counted. The first 8 per side are printed (every one in
   `<out>-coverage.json`), and the FAIL line names the largest. Each is values
-  left off the mock until an entry maps it, or the mapping declares it
-  `leftOff` with the task filed for it (below).
+  left off the mock until an entry maps it, or a decision covers it (below).
 - **Sample content** the mapping leaves out on each side, with its note (`sampleContent`,
   below) and how many elements it took out.
 - **Not readable**: `::before` / `::after` that draw (no selector reaches a
@@ -518,35 +520,79 @@ measured and states the mock reaches undeclared are gated (the views block).
 descendants**, so a badge drawn on a sample picture, the tile's corners and
 its fill stay chrome to measure. There is no other way to drop a kind from
 coverage: a mock element the app does not draw is a difference (map it; its
-app side matching nothing fails the run, unless it is a declared `mockOnly`,
-below), and a mock that no longer says what the app should be is updated. What the app draws and the mock does not is
-declared in `appOnly` (`app` selector, optional `when` / `scene`, a required
-`note`): its whole subtree leaves the app's coverage and is printed on every
-run as a `DIFFERENCE, drawn by the app only` line and a verdict note — the
-mapping says it out loud, the run never passes it silently.
-
-Its mirror is `mockOnly` (`mock` selector, optional `when` / `scene`, a
-required `note`): what the mock draws and the app deliberately does not — a
-part of a later mock pass the user has not approved yet, or one the user
-decided against (a key hint the plan says never to show). Its subtree leaves
-the mock's coverage and is printed as a `DIFFERENCE, drawn by the mock only`
-line and a verdict note on every run. It is for a decision, never for a part
-not built yet by oversight: that one is mapped and fails.
-
-The third way out of coverage is `leftOff` (`mock` selector, `task` — a
-`task-…` id, validated — optional `when` / `scene`, a required `note` saying
-what is left off): a part of the mock this run does not match yet, with the
-task filed for it (`prototypes/CLAUDE.md` § Matching, step 7). Its subtree
-leaves the mock's coverage, so the gate passes over it, and it is printed as
-`LEFT OFF (declared leftOff)` and a verdict note on every run. Not for a
-decision (that is `mockOnly`), never without a task.
+app side matching nothing fails the run), and a mock that no longer says what
+the app should be is updated. What one side draws and the other does not is a
+decision (below).
 
 **The run closes with what it left off the mock**, after every state: per
-state, its unmapped parts (largest first), its declared `leftOff` parts with
-their tasks, and the token groups its theme leaves at their defaults (below)
-— the list a report covers, one line each. Agents stopped on a coverage
-FAIL that listed element kinds, and their worst misses were in parts they
-never mapped; this names the parts.
+state, its unmapped parts (largest first), its open items, and the token
+groups its theme leaves at their defaults (below) — the list a report covers,
+one line each. Agents stopped on a coverage FAIL that listed element kinds,
+and their worst misses were in parts they never mapped; this names the parts.
+
+#### A decision for every difference (`e2e/decisions.ts`)
+
+A difference the run will not see fixed passes only as a **decision** in the
+mapping's `decisions` list — one closed set of kinds, each backed by a record
+the run checks in main's database (read only: a worktree's database is a fork
+as old as the worktree):
+
+| `kind` | Backed by | Set by |
+|---|---|---|
+| `primitive-gap` | `task`: an open task in the UI Design supervisor's tree | an agent |
+| `deferred-app-work` | `task`: an open task | an agent |
+| `tool-limit` | `task`: an open task in the Harness supervisor's tree | an agent |
+| `app-better` | `decision`: a `dec-…` the user answered, and `better`: in which way | the user |
+| `mock-placeholder` | `decision`: a `dec-…` the user answered | the user |
+| `user-decided` | `decision`: a `dec-…` the user answered | the user |
+| `open` | nothing: written while nobody has decided; always fails the gate | — |
+
+Every decision has a `reason` (printed on every run), optional `when` picks
+and a `scene`, and is `on` one target:
+
+- `view` (`scene` or `scenes`) — declared states the run does not open.
+- `mock` / `app` (a selector) — what one side draws and the other does not;
+  its whole subtree leaves that side's coverage.
+- `token-group` (`group`) — a group the view reads at its schema defaults.
+- `value` (`parts`: row keys as the report names them; `prop`: the row
+  property, or a list — the sides a merged line names, `["padding-right",
+  "padding-left"]`, never a family, which would claim sides never off;
+  `mockValue`, `appValue`: what it was decided against — copy the row's
+  `key`, `prop`, `mock` and `app` from `<out>-metrics.json`: the transcript
+  and the table clip long values) — covers each off row
+  of those parts and property whose mock value (to the half pixel) is the
+  recorded one; a user's kind also needs the recorded app value (the user
+  approved one look). A covered cause's line ends `[decided: decisions.3
+  primitive-gap]`.
+
+**A decision goes stale**, and fails the run (`every decision holds`): its
+backing fails (the task done or dropped — expired —, outside its
+supervisor's tree, a decision with no answer, an id main does not hold);
+the difference is gone (`resolved`: within tolerance, the theme sets the
+group now — remove it); the mock's value changed (void, every kind); the
+app's value changed under a user's kind (void; a task's kind stays, with a
+note to update `appValue`); its target matches nothing in any state it
+applies to (`orphaned`). A `mock` / `app` decision cannot tell that the
+other side now draws its part (no pairing reads it yet): it goes stale only
+once its selector matches nothing. A decision applying to no measured state (a
+`--scene` run elsewhere) is listed `not checked`. A decision whose backing
+fails covers nothing, so its difference also fails where it is measured.
+
+**The gate**: a pass needs every view measured or decided, every visible
+kind measured or decided on both sides, every off value covered, every token
+group set or decided, no open item (`no open item is left`), no stale
+decision, and no other check failed (a state not measured, a selector
+matching nothing: the gate line counts them). The closing `decisions` block lists every decided difference by
+kind with its reason and backing, the open items, the stale ones with what
+to do, then `gate: pass, clean` / `gate: pass, with N decided differences` /
+`gate: not a pass — …` (also a verdict note). The raw count of values off is
+still printed beside it.
+
+When a difference can't be fixed now: file the task (`add_task` to the
+supervisor the kind names) and write the agent's kind, or ask the user with a
+decision and write theirs once answered. Never a user's kind without their
+answer, never an old note carried over as a decision: what nobody decided is
+`open`.
 
 Values neither side's DOM can say (an unnamed svg's glyph) print `?`, are
 counted neither off nor ok, and are named in a verdict note.
@@ -571,9 +617,9 @@ coverage block each state prints `theme groups` (`e2e/theme-groups.ts`):
 
 Each group reads `set`, `partly set` (the vars read here at their defaults
 named) or `AT DEFAULTS` (the theme sets none of it). Under
-`--fail-on-metrics` a group at its defaults is a FAIL unless the mapping
-declares the defaults right (`themeDefaults: [{ "group", "note" }]`, a group
-some `defineTokenGroup` declares), and so is an app painting the desktop's
+`--fail-on-metrics` a group at its defaults is a FAIL unless a decision
+covers it (`on: "token-group"`, a group some `defineTokenGroup` declares),
+and so is an app painting the desktop's
 theme rather than one of its own. A counterpart with no visible app theme
 boundary (`[data-theme-scope^="app:"]`) fails the state, and a painted
 group block without the stamp (a deploy built before theme-engine stamped

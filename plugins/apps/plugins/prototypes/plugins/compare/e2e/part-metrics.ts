@@ -59,7 +59,12 @@ import {
   type ValueKind,
 } from "./values";
 import { DATA_VIEW_PARTS } from "@plugins/primitives/plugins/data-view/core";
-import { taskIdKind } from "@plugins/tasks/plugins/task-ids/core";
+import {
+  appliesTo,
+  DecisionEntrySchema,
+  parseDecisions,
+  type Decision,
+} from "./decisions";
 import {
   describeSource,
   loadTokenOwners,
@@ -343,56 +348,7 @@ const SampleContentSchema = z
   })
   .strict();
 
-const AppOnlySchema = z
-  .object({
-    /** CSS selector in the app's document: a thing the app draws and the mock does not (its subtree with it). */
-    app: z.string().min(1),
-    /** Only under these mock picks. */
-    when: SetupWhen,
-    /** Only in this declared state: a scene, or `start`. */
-    scene: z.string().min(1).optional(),
-    /** Why the mock does not draw it: printed as a difference on every run. */
-    note: z.string().min(1),
-  })
-  .strict();
-
-const MockOnlySchema = z
-  .object({
-    /**
-     * CSS selector in the mock's document: a thing the mock draws and the app
-     * deliberately does not (its subtree with it) — a part of the design not
-     * built yet, or one the user decided against.
-     */
-    mock: z.string().min(1),
-    /** Only under these mock picks. */
-    when: SetupWhen,
-    /** Only in this declared state: a scene, or `start`. */
-    scene: z.string().min(1).optional(),
-    /** Why the app does not draw it: printed as a difference on every run. */
-    note: z.string().min(1),
-  })
-  .strict();
-
-const LeftOffSchema = z
-  .object({
-    /**
-     * CSS selector in the mock's document: a part this run leaves off the
-     * mock (its subtree with it) — not matched yet, with the task filed for
-     * it. Not a decision (that is `mockOnly`): debt with an owner.
-     */
-    mock: z.string().min(1),
-    /** The task filed for it (`task-…`): what the run's report cites. */
-    task: taskIdKind.schema,
-    /** Only under these mock picks. */
-    when: SetupWhen,
-    /** Only in this declared state: a scene, or `start`. */
-    scene: z.string().min(1).optional(),
-    /** What is left off (the values, mock vs app): printed on every run. */
-    note: z.string().min(1),
-  })
-  .strict();
-
-const MappingSchema = z
+export const MappingSchema = z
   .object({
     proto: z.string(),
     /** Clicks made in the app before measuring and capturing, keyed by picks. */
@@ -404,47 +360,26 @@ const MappingSchema = z
      */
     sampleContent: z.array(SampleContentSchema).optional(),
     /**
-     * What the app draws and the mock does not — a difference, declared so
-     * the app's coverage can be complete; printed on every run, never passed
-     * silently.
+     * Every difference the run will not see fixed, decided: a closed kind
+     * backed by an open task or an answered user decision, or `open` while
+     * nobody has decided it (./decisions.ts). The one way a view, a part one
+     * side draws alone, a token group at its defaults or an off value passes.
      */
-    appOnly: z.array(AppOnlySchema).optional(),
+    decisions: z.array(DecisionEntrySchema).optional(),
     /**
-     * What the mock draws and the app deliberately does not — a difference,
-     * declared so the mock's coverage can be complete; printed on every run,
-     * never passed silently.
+     * Declared states another mapping of the same prototype measures (one
+     * mock, two panes): the run does not open them here, and checks that the
+     * other mapping exists, maps this prototype and does not hand them off
+     * or decide them away itself.
      */
-    mockOnly: z.array(MockOnlySchema).optional(),
-    /**
-     * Parts of the mock this run leaves off, each with the task filed for it
-     * — out of the mock's coverage, printed as LEFT OFF on every run and in
-     * the verdict, so the report lists them. The other way through an
-     * unmeasured part is to map it.
-     */
-    leftOff: z.array(LeftOffSchema).optional(),
-    /**
-     * Token groups this view reads that the app's theme rightly leaves at
-     * their schema defaults (the mock draws exactly them), each with why —
-     * else a group read here and set by nothing is reported AT DEFAULTS.
-     */
-    themeDefaults: z
+    measuredElsewhere: z
       .array(
         z
-          .object({ group: z.string().min(1), note: z.string().min(1) })
-          .strict(),
-      )
-      .optional(),
-    /**
-     * Declared states of the mock this mapping does not measure — another
-     * mapping's (one mock, two panes), or one the user decided the app does
-     * not have — by scene name, or `start` for the mock's default state.
-     * A run without --scene opens every other declared state; these are
-     * printed as not measured, with their note, on every run.
-     */
-    skipScenes: z
-      .array(
-        z
-          .object({ scene: z.string().min(1), note: z.string().min(1) })
+          .object({
+            scenes: z.array(z.string().min(1)).min(1),
+            /** The other mapping, from the repo root. */
+            mapping: z.string().endsWith(".parts.json"),
+          })
           .strict(),
       )
       .optional(),
@@ -464,16 +399,12 @@ export interface LoadedMapping {
   appSetup: AppSetupStep[];
   /** The sample-content selectors that apply to this run, with their notes. */
   sampleContent: { mock: string; app?: string; note: string }[];
-  /** The app-only selectors that apply to this run, with their notes. */
-  appOnly: { app: string; note: string }[];
-  /** The mock-only selectors that apply to this run, with their notes. */
-  mockOnly: { mock: string; note: string }[];
-  /** The mock's parts this run leaves off, with their tasks and notes. */
-  leftOff: { mock: string; task: string; note: string }[];
-  /** Token groups declared right at their schema defaults, with why. */
-  themeDefaults: { group: string; note: string }[];
-  /** The declared states this mapping does not measure (`start` or a scene name), with their notes. */
-  skipScenes: { scene: string; note: string }[];
+  /** Every decision in the file, shape-checked (whatever its picks and state). */
+  allDecisions: Decision[];
+  /** The decisions that apply under this run's picks in this state (`view` ones: under its picks). */
+  decisions: Decision[];
+  /** Declared states another mapping measures, with that mapping. */
+  measuredElsewhere: { scene: string; mapping: string }[];
 }
 
 /** Every `when` name / value must be a declared option (and value). */
@@ -666,30 +597,27 @@ export function loadMapping(
       sampleContent.push({ mock: c.mock, app: c.app, note: c.note });
     }
   });
-  const appOnly: { app: string; note: string }[] = [];
-  (mapping.appOnly ?? []).forEach((c, i) => {
-    problems.push(...whenProblems(`appOnly.${i}`, c.when, options));
-    problems.push(...sceneProblems(`appOnly.${i}`, c.scene));
-    if (matches(c.when, c.scene)) appOnly.push({ app: c.app, note: c.note });
-  });
-  const mockOnly: { mock: string; note: string }[] = [];
-  (mapping.mockOnly ?? []).forEach((c, i) => {
-    problems.push(...whenProblems(`mockOnly.${i}`, c.when, options));
-    problems.push(...sceneProblems(`mockOnly.${i}`, c.scene));
-    if (matches(c.when, c.scene)) mockOnly.push({ mock: c.mock, note: c.note });
-  });
-  const leftOff: { mock: string; task: string; note: string }[] = [];
-  (mapping.leftOff ?? []).forEach((c, i) => {
-    problems.push(...whenProblems(`leftOff.${i}`, c.when, options));
-    problems.push(...sceneProblems(`leftOff.${i}`, c.scene));
-    if (matches(c.when, c.scene)) {
-      leftOff.push({ mock: c.mock, task: c.task, note: c.note });
+  const parsedDecisions = parseDecisions(mapping.decisions ?? [], states);
+  problems.push(...parsedDecisions.problems);
+  for (const d of parsedDecisions.decisions) {
+    problems.push(...whenProblems(d.at, d.when, options));
+  }
+  const measuredElsewhere = (mapping.measuredElsewhere ?? []).flatMap((m, i) =>
+    m.scenes.map((scene) => {
+      problems.push(...sceneProblems(`measuredElsewhere.${i}`, scene));
+      return { scene, mapping: m.mapping };
+    }),
+  );
+  const handedOff = new Set(measuredElsewhere.map((m) => m.scene));
+  for (const d of parsedDecisions.decisions) {
+    if (d.target.on !== "view") continue;
+    for (const v of d.target.scenes) {
+      if (handedOff.has(v))
+        problems.push(
+          `${d.at}: view ${v} is also in measuredElsewhere — one or the other`,
+        );
     }
-  });
-  const skipScenes = mapping.skipScenes ?? [];
-  skipScenes.forEach((s, i) => {
-    problems.push(...sceneProblems(`skipScenes.${i}`, s.scene));
-  });
+  }
   if (problems.length > 0) {
     usage(`--metrics ${path}:\n  ${problems.join("\n  ")}`);
   }
@@ -697,11 +625,11 @@ export function loadMapping(
     targets,
     appSetup,
     sampleContent,
-    appOnly,
-    mockOnly,
-    leftOff,
-    themeDefaults: mapping.themeDefaults ?? [],
-    skipScenes,
+    allDecisions: parsedDecisions.decisions,
+    decisions: parsedDecisions.decisions.filter((d) =>
+      appliesTo(d, effective, d.target.on === "view" ? null : state),
+    ),
+    measuredElsewhere,
   };
 }
 
@@ -1813,10 +1741,10 @@ export async function measureCoverage(
   side: "mock" | "app",
   covered: CoveredKinds | null,
   sampleContent: readonly string[],
-  /** What this side draws and the other does not (appOnly / mockOnly): whole subtrees left out. */
+  /** What this side draws and the other does not, decided (a `mock` / `app` decision): whole subtrees left out. */
   sideOnly: readonly string[] = [],
-  /** The mock's parts this run leaves off (leftOff): whole subtrees left out. */
-  leftOff: readonly string[] = [],
+  /** What this side draws and the other does not, written `open` (not decided yet): whole subtrees left out, listed as open. */
+  openSideOnly: readonly string[] = [],
 ): Promise<Coverage> {
   await scope.frame.evaluate(installPageKit, MAX_CHILDREN_IN_PAGE);
   const res = await scope.frame.evaluate(coverageInPage, {
@@ -1825,7 +1753,7 @@ export async function measureCoverage(
     hoverCovered: [...(covered?.hovered ?? [])],
     sampleContent: [...sampleContent],
     sideOnly: [...sideOnly],
-    leftOff: [...leftOff],
+    openSideOnly: [...openSideOnly],
     hoverRules: side === "mock",
   });
   return {
@@ -1872,14 +1800,14 @@ export function coverageText(
   if (c.unmappedParts.length > 0) {
     out.push(
       side === "mock"
-        ? `  unmapped parts, largest first — each is values left off until an entry maps it or the mapping declares it leftOff with its task:`
+        ? `  unmapped parts, largest first — each is values left off until an entry maps it or a decision covers it:`
         : `  unread parts of the app, largest first:`,
     );
     out.push(...unmappedPartsText(c.unmappedParts, UNMAPPED_PARTS_SHOWN));
   }
-  for (const l of c.leftOff) {
+  for (const l of c.openSideOnly) {
     out.push(
-      `  LEFT OFF (declared leftOff): ${l.selector} ×${l.count} — ${notes.get(l.selector) ?? ""}`,
+      `  OPEN, drawn by the ${side} only (an open item, not decided): ${l.selector} ×${l.count} — ${notes.get(l.selector) ?? ""}`,
     );
   }
   for (const s of c.sampleContent) {
@@ -1889,7 +1817,7 @@ export function coverageText(
   }
   for (const s of c.sideOnly) {
     out.push(
-      `  DIFFERENCE, drawn by the ${side} only (declared ${side}Only): ${s.selector} ×${s.count} — ${notes.get(s.selector) ?? ""}`,
+      `  DECIDED DIFFERENCE, drawn by the ${side} only: ${s.selector} ×${s.count} — ${notes.get(s.selector) ?? ""}`,
     );
   }
   if (c.pseudo.length > 0) {

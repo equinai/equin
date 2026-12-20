@@ -76,9 +76,9 @@ the pane, settings or thread, slides over the round's right edge (400px).
 
 `e2e/proto-1796941087-qzib19.parts.json` maps the four round scenes, the
 three interview cards (`card-ml`, `card-ml-curve`, `card-ml-plain`) and the
-five ask scenes. Declared `mockOnly`: the key hints (`kbd`: the plan says no
-visible key hints) and the card's own speaker button (audio is out of the
-plan's scope; the thread's rows do play). The interview scenes play the deck
+five ask scenes. Still `open` in its decisions, waiting on the user: the key
+hints (`kbd`: the plan says no visible key hints) and the card's own speaker
+button (audio is out of the plan's scope; the thread's rows do play). The interview scenes play the deck
 "ML interview", which `qa/e2e/ml-sample.ts` makes the mock's ten sample
 cards with no memory — run it before each, since a scene's round answers
 cards and so moves where the next round opens.

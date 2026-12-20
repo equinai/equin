@@ -50885,10 +50885,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `REPO_ROOT_MODULE`
               - `scriptPath`
           - Cross-plugin:
-            - Imported by: 73 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
+            - Imported by: 74 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
               - `framework` ×16
               - `infra` ×15
-              - `apps` ×8
+              - `apps` ×9
               - `build` ×6
               - `conversations` ×5
               - `packages` ×4
@@ -78856,6 +78856,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --spacing`
           - `ui/tokens/type-scale --font-weight-medium`
         - Imported by:
+          - `apps/prototypes/compare`
           - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
           - `framework/cli/push`
           - `tasks/decisions/answer-echo`

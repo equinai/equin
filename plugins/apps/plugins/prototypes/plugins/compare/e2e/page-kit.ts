@@ -658,11 +658,11 @@ export interface CoverageInPage {
   kinds: CoverageKind[];
   /** The unmeasured parts, largest first. */
   unmappedParts: UnmappedPart[];
-  /** The mapping's `leftOff` selectors (the mock's parts a run leaves off, each with its task), and how many visible elements each took out with their subtrees. */
-  leftOff: { selector: string; count: number }[];
+  /** The mapping's open items on this side (drawn here only, not decided yet), and how many visible elements each took out with their subtrees. */
+  openSideOnly: { selector: string; count: number }[];
   /** The mapping's sample-content selectors, and how many visible elements each took out. */
   sampleContent: { selector: string; count: number }[];
-  /** The mapping's selectors for what this side draws and the other does not (appOnly on the app, mockOnly on the mock), and how many visible elements each took out with their subtrees. */
+  /** The mapping's decided differences on this side (drawn here only: a `mock` / `app` decision), and how many visible elements each took out with their subtrees. */
   sideOnly: { selector: string; count: number }[];
   /** ::before / ::after drawing something: no selector reaches them, so nothing measures them. */
   pseudo: { display: string; count: number }[];
@@ -679,8 +679,8 @@ export interface CoverageInPage {
  * pass read: each entry's element, its words element and its drawn
  * children). Elements a `sampleContent` selector matches are left out —
  * those elements only, never their descendants, so a badge on a sample
- * picture still counts. A `sideOnly` selector (the mapping's `appOnly` on the
- * app, `mockOnly` on the mock) leaves out its whole subtree.
+ * picture still counts. A `sideOnly` / `openSideOnly` selector (the mapping's
+ * decisions on what this side draws alone) leaves out its whole subtree.
  */
 export function coverageInPage(arg: {
   /** The counterpart drawn inline in the page (an exhibit): its frame screen; null = the whole document. */
@@ -692,8 +692,8 @@ export function coverageInPage(arg: {
   sampleContent: string[];
   /** Whole subtrees left out: what this side draws and the other does not (declared, a difference). */
   sideOnly: string[];
-  /** Whole subtrees left out: parts of the mock this run leaves off, each with its task. */
-  leftOff: string[];
+  /** Whole subtrees left out: what this side draws and the other does not, written open (not decided). */
+  openSideOnly: string[];
   /** Read the document's :hover rules (the mock's: its CSS is the design). */
   hoverRules: boolean;
 }): CoverageInPage {
@@ -723,7 +723,7 @@ export function coverageInPage(arg: {
     }
     return { selector, count };
   });
-  const leftOff = arg.leftOff.map((selector) => {
+  const openSideOnly = arg.openSideOnly.map((selector) => {
     let count = 0;
     for (const el of scope.querySelectorAll(selector)) {
       if (!kit.visible(el)) continue;
@@ -930,7 +930,7 @@ export function coverageInPage(arg: {
   return {
     kinds: [...kinds.values()],
     unmappedParts,
-    leftOff,
+    openSideOnly,
     sampleContent,
     sideOnly,
     pseudo: [...pseudo.values()],
