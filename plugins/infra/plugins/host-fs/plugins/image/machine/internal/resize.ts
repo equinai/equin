@@ -22,7 +22,7 @@ import {
   type ResizedEdge,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { asUserPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { loadSharp } from "../../server/internal/sharp";
+import { loadSharp } from "./sharp";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 
 /** JPEG / WebP quality of a resized copy: invisible loss at thumbnail and screen sizes. */

@@ -7,7 +7,6 @@ import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import { Log } from "@plugins/primitives/plugins/log-channels/server";
 import { OFFICE_EXTENSIONS } from "../../core";
 import { libreoffice, libreofficePaths } from "../../deps";
-import { officePdfCacheDir } from "../../data-dirs";
 import {
   cacheDir,
   cachePath,
@@ -18,7 +17,6 @@ import {
 import { pdfName, sourceName } from "./cache-state";
 import { convertToPdf } from "./convert";
 import { officePdfServed } from "./state";
-import { sweepOfficePdfs } from "./sweep";
 
 const log = Log.channel("file-viewer-office");
 
@@ -112,31 +110,5 @@ export const convertOfficePdfJob = defineJob({
   onDead: async ({ input }) => {
     await removeSources(input.key);
     officePdfServed.notify({ key: input.key });
-  },
-});
-
-/**
- * Daily: bound the converted-PDF cache — 30 days unused, then 1 GB, least
- * recently used first. The cache is host-wide; one sweeper is enough
- * (main-only, by its schedule).
- */
-export const sweepOfficePdfsJob = defineJob({
-  name: "file-viewer-office.sweep",
-  description:
-    "Deletes converted slide PDFs unused for 30 days, then the oldest past 1 GB, so the cache stays small.",
-  hold: "seconds",
-  input: z.object({}),
-  event: z.never(),
-  dedup: "singleton",
-  schedule: { cron: "10 6 * * *" }, // daily at 06:10 UTC
-  async run() {
-    const r = await sweepOfficePdfs({
-      dir: officePdfCacheDir.path,
-      nowMs: wallNow("retention"),
-    });
-    const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
-    log.publish(
-      `office PDF sweep: removed ${r.removed} (${mb(r.removedBytes)} MB), kept ${mb(r.keptBytes)} MB`,
-    );
   },
 });

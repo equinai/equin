@@ -1,10 +1,5 @@
-import { loadCollectedDir } from "@plugins/framework/plugins/tooling/plugins/collected-dir/core";
 import type { Namespace } from "@plugins/infra/plugins/namespace/core";
-import {
-  isDataDir,
-  thisProcessMayMoveSharedData,
-  type DataDir,
-} from "../../core/internal/data-dir";
+import { thisProcessMayMoveSharedData } from "../../core/internal/data-dir";
 import {
   recordOrphanTombstones,
   settleOrphanTombstones,
@@ -13,6 +8,7 @@ import {
   type SoleDeclarations,
 } from "../../core/internal/data-dirs-manifest";
 import { orphanedDataDirs } from "../../data-dirs";
+import { loadDeclaredDataDirs } from "./declared-data-dirs";
 
 /**
  * Read what `namespace` alone may own under the data root — call BEFORE its
@@ -41,13 +37,7 @@ export async function settleOrphanedDataDirs(): Promise<
   OrphanSettlement[] | "not-the-mover"
 > {
   if (!(await thisProcessMayMoveSharedData())) return "not-the-mover";
-  const { dataDirsEntries } = await import("../../core/data-dirs.generated");
-  const loaded = await loadCollectedDir<DataDir>(dataDirsEntries, {
-    isItem: isDataDir,
-    dedupeKey: (d) => `${d.spec.kind}/${d.spec.name}`,
-    label: "data-dir",
-    strict: true,
-  });
+  const loaded = await loadDeclaredDataDirs({ strict: true });
   const declared = new Set<string>();
   for (const item of loaded) {
     declared.add(`${item.spec.kind}/${item.spec.name}`);

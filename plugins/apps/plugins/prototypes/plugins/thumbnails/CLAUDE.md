@@ -33,7 +33,7 @@ and the PNG route. The one thing a host brings is the **renderer**, the
 `ThumbnailRenderer` host service (`server/internal/renderer.ts`), a union:
 
 - `renders` — `thumbnails#machine`: headless Chromium through Playwright, the
-  `render-thumbnail` / `sweep-thumbnails` jobs, `requestDep(chromium)` and the
+  `render-thumbnail` job, `requestDep(chromium)` and the
   `onDepInstallSettled` re-sync; it also binds `thumbnailCache` to the data dir
   (`FileRootLocation`).
 - `unavailable` — `thumbnails/no-renderer` (base-excluded; the browser host):
@@ -70,7 +70,8 @@ The filename IS the folder's content hash, which buys three things: two
 worktrees holding the same prototype share one render; the route can say
 `immutable` and mean it (an edit yields a different URL, never a stale hit); and
 the sweep can be a dumb age-based unlink, since anything it drops is
-regenerable. It must stay outside `prototypes/` — `prototypes:self-contained`
+regenerable (declared on the data dir — 30 days untouched — and run by the
+shared daily `paths.cache-sweep`). It must stay outside `prototypes/` — `prototypes:self-contained`
 rejects a subdirectory there.
 
 Hashing **content**, not `(mtime, size)`: a `git checkout` rewrites mtimes
@@ -241,9 +242,7 @@ Design: `research/2026-08-16-apps-prototype-gallery-thumbnails.md`.
     - `usePrototypeThumbnails`
 - Machine:
   - Uses: `infra/paths/data-files.FileRootLocation`
-  - Register:
-    - `defineJob('prototypes.render-thumbnail')`
-    - `defineJob('prototypes.sweep-thumbnails')`
+  - Register: `defineJob('prototypes.render-thumbnail')`
 - Core:
   - Uses:
     - `infra/endpoints.assetPath`

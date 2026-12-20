@@ -15181,9 +15181,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `usePrototypeThumbnails`
           - Machine:
             - Uses: `infra/paths/data-files.FileRootLocation`
-            - Register:
-              - `defineJob('prototypes.render-thumbnail')`
-              - `defineJob('prototypes.sweep-thumbnails')`
+            - Register: `defineJob('prototypes.render-thumbnail')`
           - Core:
             - Uses:
               - `infra/endpoints.assetPath`
@@ -42682,7 +42680,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/git/private-index` (1 debt)
               - `infra/git/remotes` (2 debt)
               - `infra/host-fs` (16 debt)
-              - `infra/host-fs/image` (1 debt)
               - `infra/host-fs/zip` (1 debt)
               - `infra/host/contention` (1 debt)
               - `infra/host/duress/latch` (1 debt)
@@ -48791,14 +48788,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `plugin-meta/token-usage` (0 debt)
               - `reports/engine` (0 debt)
               - `reports/outbox` (0 debt)
-        - **`image`** — Images on the host filesystem: the daily host-fs-image.sweep keeps the resized-copy cache (machine/'s GET resized) within 30 days unused and 1 GB.
+        - **`image`** — Host images' desktop half: file-systems' GET /api/files/computer/image/resized (a copy with a long edge from a closed set, EXIF-rotated, never enlarged — JPEG, or WebP with transparency — made with sharp, cached host-wide and served immutable for the file version the URL names; 415 when undecodable), and file-systems' files.computer.image-sizes live value — the upright pixel size of each resizable image in a folder, key-range-paged by name, only the read pages' headers measured, pushed from a watch of the folder while read.
           - Server:
             - Contributes: `resource.declare` "files.computer.image-sizes"
-            - Uses:
-              - `infra/host-fs.openHostFile`
-              - `infra/jobs.defineJob`
-              - `primitives/log-channels.Log`
-            - Register: `defineJob('host-fs-image.sweep')`
             - Resources: `files.computer.image-sizes` (keyed, window, notified)
           - Machine:
             - Uses:
@@ -48812,8 +48804,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `resizeImageBytes`
           - Cross-plugin:
             - Imported by: `media/image-gen/images`
-          - Exemptions:
-            - Exempts itself from: `boundaries/no-platform-api` — `server/internal/sweep.ts` (debt)
         - **`user-path`** — Which host paths a synchronous fs call may touch: AppPath (a path the app owns — its data dirs, its checkout; the only kind a sync fs call in runtime code may take) and UserPath (one the user or their config chose), with the type-aware lint that refuses a sync fs call on any path not proven app-owned — so a macOS Files & Folders prompt can never freeze a backend's JS thread, whether or not anyone marked the user's path.
           - Cross-plugin:
             - Imported by: 125 plugins — full list in [`plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md`](../plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md)
@@ -50181,6 +50171,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/spawn.getMainRepoRoot`
         - Exports (types):
           - `AppIdentity`
+          - `CacheSweep`
           - `CheckoutDeploy`
           - `CheckoutDeployResolution`
           - `CheckoutMinterRead`
@@ -50193,6 +50184,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataDirSpec`
           - `DataRootView`
           - `DataRootWriteViolation`
+          - `InProgressEntries`
           - `LegacyMove`
           - `LogBound`
           - `LogClaim`
@@ -50275,8 +50267,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 173 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
-          - `infra` ×42
+        - Imported by: 174 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+          - `infra` ×43
           - `framework` ×29
           - `apps` ×26
           - `debug` ×15
@@ -50313,12 +50305,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Server:
         - Exports (types):
           - `AppIdentity`
+          - `CacheSweep`
           - `DataDir`
           - `DataDirArea`
           - `DataDirInput`
           - `DataDirKind`
           - `DataDirRef`
           - `DataDirSpec`
+          - `InProgressEntries`
           - `MovedFrom`
           - `ReclaimPolicy`
           - `ReleaseIdentity`
@@ -50346,6 +50340,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `isRelease`
           - `listWorktreeDirsAsync`
           - `listWorktreeDirsSync`
+          - `loadDeclaredDataDirs`
           - `LSAPPINFO`
           - `LSOF`
           - `MACOS_TRASH`
@@ -50379,6 +50374,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Plugins:
+        - **`cache-sweep`** — The one cache-dir sweep: the daily main-only paths.cache-sweep job bounds every cache data dir that declares `sweep` — files unused past its age, then the least recently used past its size cap, and in-progress entries once their writer is dead.
+          - Machine:
+            - Register: `defineJob('paths.cache-sweep')`
         - **`data-files`** — Data files: the files app-owned data dirs hold, on whatever host runs — the DataFiles host service (the computer's disk on the desktop, memory in a browser host) behind defineFileRoot, a root declared by the plugin owning the data dir: list / stat / read / write (atomic) / remove / rename (never replacing) / withLock / watch over validated relative paths, every miss a typed result and every mutation naming its writer. Each root's folder is a location in this host's file system (DataFilesImpl.location: the data dir on the computer's disk, or the same dir in the browser storage's hidden data folder), where file-systems' reads read its files. A person browses a root's files as a folder of that file system (Files), never through the root.
           - Server:
             - Contributes: `host-service:data-files.store` "data-files.store"
@@ -55886,8 +55884,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 118 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
-          - `infra` ×28
+        - Imported by: 119 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+          - `infra` ×29
           - `apps` ×21
           - `debug` ×15
           - `framework` ×14
@@ -57005,8 +57003,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withChangedFilesWork`
           - `withFsCallTally`
       - Cross-plugin:
-        - Imported by: 215 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
-          - `infra` ×61
+        - Imported by: 216 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
+          - `infra` ×62
           - `framework` ×34
           - `apps` ×24
           - `debug` ×17
@@ -68535,9 +68533,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/spawn/confined.confinement`
               - `infra/spawn/confined.spawnConfined`
               - `network/live.serveValue`
-            - Register:
-              - `defineJob('file-viewer-office.convert-pdf')`
-              - `defineJob('file-viewer-office.sweep')`
+            - Register: `defineJob('file-viewer-office.convert-pdf')`
             - Routes:
               - `POST /api/file-viewer/office/:key`
               - `POST /api/file-viewer/office/:key/retry`

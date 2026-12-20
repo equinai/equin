@@ -5,18 +5,11 @@ import { requestDep } from "@plugins/infra/plugins/deps/server";
 import { chromium } from "@plugins/infra/plugins/safe-fetch/plugins/browser-fetch/deps";
 import { prototypesDir } from "@plugins/apps/plugins/prototypes/data-dirs";
 import { readPrototypeMeta } from "@plugins/apps/plugins/prototypes/plugins/files/server";
-import {
-  hasThumbnail,
-  sweepThumbnails,
-  writeThumbnail,
-} from "../../server/internal/cache";
+import { hasThumbnail, writeThumbnail } from "../../server/internal/cache";
 import { fingerprintPrototype } from "../../server/internal/fingerprint";
 import { ThumbnailRenderError } from "../../server/internal/errors";
 import { setThumbnailState } from "../../server/internal/state";
 import { renderThumbnail } from "./render";
-
-/** How long an unused thumbnail is kept. A swept one is simply re-rendered. */
-const THUMBNAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * Render one prototype's thumbnail.
@@ -137,24 +130,5 @@ export const renderThumbnailJob = defineJob({
       });
       console.error(`[prototype-thumbnails] ${meta.name}: ${err.message}`);
     }
-  },
-});
-
-/**
- * Nightly cache sweep. Main-only (`perWorktree` unset), which is right for a
- * host-global cache: one machine, one sweeper.
- */
-export const sweepThumbnailsJob = defineJob({
-  name: "prototypes.sweep-thumbnails",
-  description:
-    "Deletes prototype preview pictures that have gone unused so the cache stays small.",
-  hold: "instant",
-  // Cron payloads are built from `input.parse({})`, so this must parse `{}`.
-  input: z.object({}),
-  event: z.never(),
-  dedup: "singleton",
-  schedule: { cron: "20 4 * * *" },
-  run: async () => {
-    await sweepThumbnails(THUMBNAIL_TTL_MS);
   },
 });

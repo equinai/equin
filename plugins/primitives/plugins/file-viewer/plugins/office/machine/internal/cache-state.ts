@@ -5,15 +5,7 @@ import {
   type OfficeExtension,
   type OfficePdfState,
 } from "../../core";
-
-/**
- * A source waiting this long is no longer anyone's: past the `minutes` job
- * hold deadline (60 min) no run can still be converting it, so its job row was
- * lost — the backend that queued it is gone with its database (the cache is
- * host-wide, the queue per worktree). It reads `missing`, and the next page
- * that opens the file sends it again.
- */
-export const SOURCE_ORPHAN_MS = 2 * 60 * 60 * 1000;
+import { SOURCE_ORPHAN_MS } from "../../data-dirs";
 
 /** What `<key>.failed.json` records. */
 export const FailureRecordSchema = z.object({

@@ -5608,6 +5608,10 @@
     "plugins/infra/plugins/paths": {
       "name": "@equin/plugin-infra-paths",
     },
+    "plugins/infra/plugins/paths/plugins/cache-sweep": {
+      "name": "@equin/plugin-infra-paths-cache-sweep",
+      "version": "0.0.1",
+    },
     "plugins/infra/plugins/paths/plugins/data-files": {
       "name": "@equin/plugin-infra-paths-data-files",
       "version": "0.0.1",
@@ -12028,6 +12032,8 @@
     "@equin/plugin-infra-ndjson-stream": ["@equin/plugin-infra-ndjson-stream@workspace:plugins/infra/plugins/ndjson-stream"],
 
     "@equin/plugin-infra-paths": ["@equin/plugin-infra-paths@workspace:plugins/infra/plugins/paths"],
+
+    "@equin/plugin-infra-paths-cache-sweep": ["@equin/plugin-infra-paths-cache-sweep@workspace:plugins/infra/plugins/paths/plugins/cache-sweep"],
 
     "@equin/plugin-infra-paths-data-files": ["@equin/plugin-infra-paths-data-files@workspace:plugins/infra/plugins/paths/plugins/data-files"],
 

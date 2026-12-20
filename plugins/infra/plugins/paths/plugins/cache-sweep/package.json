@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-infra-paths-cache-sweep",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The one cache-dir sweep: every `cache` data dir that declares `sweep` (defineDataDir) is bounded by one daily main-only job — files unused past its age go, then the least recently used past its size cap, and in-progress entries (temp files, work folders) once their writer is known dead."
+}

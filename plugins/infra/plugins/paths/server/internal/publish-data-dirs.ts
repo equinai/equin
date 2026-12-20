@@ -1,12 +1,11 @@
-import { loadCollectedDir } from "@plugins/framework/plugins/tooling/plugins/collected-dir/core";
-import { getDataDirs, isDataDir } from "../../core/internal/data-dir";
-import type { DataDir } from "../../core/internal/data-dir";
+import { getDataDirs } from "../../core/internal/data-dir";
 import {
   declaredSets,
   writeDataDirsManifest,
 } from "../../core/internal/data-dirs-manifest";
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
 import { isRelease } from "../../core/internal/paths";
+import { loadDeclaredDataDirs } from "./declared-data-dirs";
 
 /**
  * Publish what THIS namespace declares under the shared data root, so an audit
@@ -33,13 +32,6 @@ export async function publishDataDirsManifest(): Promise<void> {
   // worktree at all. It has no siblings to attribute anything to.
   if (isRelease()) return;
 
-  // Read at the call, never at module load: a CLI process that regenerates the
-  // registry loads this module first (`cli:codegen-manifests-not-frozen`).
-  const { dataDirsEntries } = await import("../../core/data-dirs.generated");
-  await loadCollectedDir<DataDir>(dataDirsEntries, {
-    isItem: isDataDir,
-    dedupeKey: (d) => `${d.spec.kind}/${d.spec.name}`,
-    label: "data-dir",
-  });
+  await loadDeclaredDataDirs({ strict: false });
   await writeDataDirsManifest(runtimeNamespace(), declaredSets(getDataDirs()));
 }

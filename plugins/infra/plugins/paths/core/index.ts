@@ -117,12 +117,14 @@ export {
 export { settleDeclaredDataDirMoves } from "./internal/settle-declared-moves";
 export type {
   AppIdentity,
+  CacheSweep,
   DataDir,
   DataDirArea,
   DataDirInput,
   DataDirKind,
   DataDirRef,
   DataDirSpec,
+  InProgressEntries,
   MovedFrom,
   ReclaimPolicy,
 } from "./internal/data-dir";

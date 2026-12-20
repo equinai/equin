@@ -14,7 +14,7 @@ import {
   isResizableName,
   type FolderImageSize,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
-import { sizeOf } from "../../server/internal/sizes";
+import { sizeOf } from "./size-of";
 import { asUserPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 
 /**

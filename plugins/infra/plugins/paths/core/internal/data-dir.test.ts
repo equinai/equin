@@ -87,6 +87,35 @@ test("the same name under a DIFFERENT kind is a different directory", () => {
   expect(cache.path).not.toBe(locks.path);
 });
 
+test("a sweep is for a cache dir only, with positive bounds and a stateless match", () => {
+  const sweep = { unusedForDays: 30 };
+  expect(() =>
+    // @ts-expect-error — the input type allows `sweep` only on a cache dir
+    defineDataDir({ ...spec("sweep-on-state"), kind: "state", sweep }),
+  ).toThrow(/only for a cache dir/);
+  expect(() =>
+    defineDataDir({ ...spec("sweep-zero-age"), sweep: { unusedForDays: 0 } }),
+  ).toThrow(/unusedForDays/);
+  expect(() =>
+    defineDataDir({
+      ...spec("sweep-zero-cap"),
+      sweep: { unusedForDays: 1, maxBytes: 0 },
+    }),
+  ).toThrow(/maxBytes/);
+  expect(() =>
+    defineDataDir({
+      ...spec("sweep-global-re"),
+      sweep: {
+        unusedForDays: 1,
+        inProgress: [{ match: /^\.tmp-/g, abandonedAfterMs: 1, label: "t" }],
+      },
+    }),
+  ).toThrow(/no g or y flag/);
+  expect(defineDataDir({ ...spec("sweep-ok"), sweep }).spec.sweep).toEqual(
+    sweep,
+  );
+});
+
 test("an invalid name throws", () => {
   for (const bad of [
     "Caps",

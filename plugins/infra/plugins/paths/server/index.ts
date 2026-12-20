@@ -42,12 +42,14 @@ export {
 } from "../core/internal/data-dir";
 export type {
   AppIdentity,
+  CacheSweep,
   DataDir,
   DataDirArea,
   DataDirInput,
   DataDirKind,
   DataDirRef,
   DataDirSpec,
+  InProgressEntries,
   MovedFrom,
   ReclaimPolicy,
 } from "../core/internal/data-dir";
@@ -114,6 +116,8 @@ import {
 } from "./internal/orphaned-dirs";
 
 export { publishDataDirsManifest } from "./internal/publish-data-dirs";
+// Every data dir this checkout declares, each owner's declaration loaded.
+export { loadDeclaredDataDirs } from "./internal/declared-data-dirs";
 
 export default {
   description:

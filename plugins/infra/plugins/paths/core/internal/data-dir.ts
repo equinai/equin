@@ -156,6 +156,52 @@ export interface DataDirSpec {
    * entries deep: a scan of them is the check's cost, not its question.
    */
   notLogs?: readonly NotLogs[];
+  /**
+   * How this cache stays small: the shared daily sweep (`infra/paths/cache-sweep`)
+   * bounds every dir that declares one. Only a `cache` dir may (the input type
+   * says so): its entries are rebuilt on demand, so the sweep never deletes the
+   * only copy of anything.
+   */
+  sweep?: CacheSweep;
+}
+
+/**
+ * The bound a `cache` dir declares; one shared job enforces it, so a new cache
+ * folder declares this instead of writing its own sweep.
+ *
+ * The sweep looks only at the dir's top level. Each file is weighed by its
+ * size and its mtime is when it was last used — so a reader that wants a hit
+ * counted touches the file (at most daily is enough). A sub-folder is left
+ * alone unless an {@link InProgressEntries} rule takes folders.
+ */
+export interface CacheSweep {
+  /** A file whose mtime is older than this is removed. */
+  readonly unusedForDays: number;
+  /**
+   * Then the least recently used files go until the dir holds at most this
+   * many bytes (in-progress entries count toward it, and are never chosen).
+   * Absent: no size bound.
+   */
+  readonly maxBytes?: number;
+  /** Entries a write leaves while it is under way, by name; first match wins. */
+  readonly inProgress?: readonly InProgressEntries[];
+}
+
+/**
+ * Entries of a write (or a run) under way — a temp file renamed into place, a
+ * work folder, a source waiting for its job. Never removed by the age or size
+ * pass: only once older than `abandonedAfterMs`, when the writer that made
+ * them is known to be dead.
+ */
+export interface InProgressEntries {
+  /** The names this rule covers (`/^\.tmp-/`). */
+  readonly match: RegExp;
+  /** Older than this, the write died: the entry is removed. */
+  readonly abandonedAfterMs: number;
+  /** Folders match too (removed whole, weighed as 0 bytes). Default: files only. */
+  readonly folders?: boolean;
+  /** What the sweep calls a removal by this rule, in its log (`stale-tmp`). */
+  readonly label: string;
 }
 
 /**
@@ -227,9 +273,13 @@ export interface MovedFrom {
  * error rather than a review comment. The stored {@link DataDirSpec} keeps the
  * full kind, so the registry, the manifest and the audit read one shape.
  */
-export type DataDirInput = Omit<DataDirSpec, "kind"> & {
-  kind: Exclude<DataDirKind, "apps">;
-};
+export type DataDirInput =
+  | (Omit<DataDirSpec, "kind" | "sweep"> & {
+      kind: Exclude<DataDirKind, "apps" | "cache">;
+      /** Only a `cache` dir is swept. */
+      sweep?: never;
+    })
+  | (Omit<DataDirSpec, "kind"> & { kind: "cache" });
 
 /**
  * An area INSIDE a declared directory, from `DataDir.subdir(name)`.
@@ -916,7 +966,33 @@ export function defineDataDir(spec: DataDirInput): DataDir {
         `A data-dir name is ONE lowercase path segment — nest by declaring a second dir, not by embedding a separator.`,
     );
   }
+  if (spec.sweep !== undefined) assertSweepWellFormed(spec);
   return register(spec);
+}
+
+function assertSweepWellFormed(spec: DataDirInput): void {
+  const sweep = spec.sweep;
+  if (sweep === undefined) return;
+  const where = `[data-dir] ${spec.kind}/${spec.name} (owner ${spec.owner}): sweep`;
+  // No flaw: the type already limits `sweep` to `cache`; this is the same rule
+  // for a caller past the type (a cast), plus value ranges a type cannot state.
+  if ((spec.kind as DataDirKind) !== "cache")
+    throw new Error(`${where} is only for a cache dir.`);
+  if (!(sweep.unusedForDays > 0))
+    throw new Error(`${where}.unusedForDays must be > 0.`);
+  if (sweep.maxBytes !== undefined && !(sweep.maxBytes > 0))
+    throw new Error(`${where}.maxBytes must be > 0.`);
+  for (const rule of sweep.inProgress ?? []) {
+    // A global or sticky regex keeps state across `test()` calls.
+    if (rule.match.global || rule.match.sticky)
+      throw new Error(
+        `${where}.inProgress ${String(rule.match)}: match takes no g or y flag.`,
+      );
+    if (!(rule.abandonedAfterMs > 0))
+      throw new Error(
+        `${where}.inProgress ${String(rule.match)}: abandonedAfterMs must be > 0.`,
+      );
+  }
 }
 
 /** `file-explorer` → `fileExplorerDir`: the conventional name of an app's dir constant, for messages. */

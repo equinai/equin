@@ -1,4 +1,3 @@
-import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import {
   relPath,
   type ReadResult,
@@ -46,28 +45,4 @@ export async function writeThumbnail(
   bytes: Uint8Array,
 ): Promise<void> {
   await thumbnailCache.write(thumbnailPath(key), bytes, { writer });
-}
-
-/**
- * Drop thumbnails untouched for `maxAgeMs`. Age, not reachability: a prototype
- * that is deleted and restored, or an old fingerprint that becomes current
- * again, is simply re-rendered — so the cheap sweep can never delete something
- * unrecoverable. Returns how many files were removed.
- */
-export async function sweepThumbnails(maxAgeMs: number): Promise<number> {
-  const cutoff = wallNow("retention") - maxAgeMs;
-  const listed = await thumbnailCache.list(relPath());
-  // Nothing rendered yet on this host.
-  if (listed.kind === "missing") return 0;
-
-  let removed = 0;
-  for (const entry of listed.entries) {
-    if (entry.kind !== "file" || entry.mtimeMs >= cutoff) continue;
-    await thumbnailCache.remove(relPath(entry.name), {
-      writer,
-      recursive: false,
-    });
-    removed++;
-  }
-  return removed;
 }

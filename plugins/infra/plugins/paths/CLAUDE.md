@@ -444,6 +444,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `infra/spawn.getMainRepoRoot`
   - Exports (types):
     - `AppIdentity`
+    - `CacheSweep`
     - `CheckoutDeploy`
     - `CheckoutDeployResolution`
     - `CheckoutMinterRead`
@@ -456,6 +457,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `DataDirSpec`
     - `DataRootView`
     - `DataRootWriteViolation`
+    - `InProgressEntries`
     - `LegacyMove`
     - `LogBound`
     - `LogClaim`
@@ -538,8 +540,8 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `worktreeDataDir`
     - `worktreesDir`
 - Cross-plugin:
-  - Imported by: 173 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `infra` ×42
+  - Imported by: 174 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra` ×43
     - `framework` ×29
     - `apps` ×26
     - `debug` ×15
@@ -576,12 +578,14 @@ reaped namespaces' gateway logs were each found by accident, months in.
 - Server:
   - Exports (types):
     - `AppIdentity`
+    - `CacheSweep`
     - `DataDir`
     - `DataDirArea`
     - `DataDirInput`
     - `DataDirKind`
     - `DataDirRef`
     - `DataDirSpec`
+    - `InProgressEntries`
     - `MovedFrom`
     - `ReclaimPolicy`
     - `ReleaseIdentity`
@@ -609,6 +613,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `isRelease`
     - `listWorktreeDirsAsync`
     - `listWorktreeDirsSync`
+    - `loadDeclaredDataDirs`
     - `LSAPPINFO`
     - `LSOF`
     - `MACOS_TRASH`
@@ -642,6 +647,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `worktreeDataDir`
     - `worktreesDir`
 - Sub-plugins:
+  - **`cache-sweep`** — The one cache-dir sweep: the daily main-only paths.cache-sweep job bounds every cache data dir that declares `sweep` — files unused past its age, then the least recently used past its size cap, and…
   - **`data-files`** [test helpers] [exempt] [1 sub-plugin] — Data files: the files app-owned data dirs hold, on whatever host runs — the DataFiles host service (the computer's disk on the desktop, memory in a browser host) behind defineFileRoot, a root…
   - **`data-root-layout`** [exempt] — The user's home (HOME_DIR) and where the data root sits in it: dataRootLayout() — named by the environment (custom), an install not yet migrated (legacy) or ~/.equin — declared once per process tree…
   - **`display`** [exempt] — The human-facing spelling of the data dirs (the `~/…` form a message, an empty state, or an agent prompt writes). Web-safe by construction: string literals only, no node:* and no homedir() — so the…
