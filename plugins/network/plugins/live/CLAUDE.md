@@ -888,6 +888,21 @@ pages.refresh(); // re-measure
     `resetKey`: a query change under the same key keeps previous rows until the
     new head settles; any other change starts over. A `null` source/query
     reads nothing (hook order stays fixed).
+  - **Growing back — `{ viewport, reach }`.** How far a read has grown is
+    its mount's (the plan); a reader that keeps its place hands the rows
+    the read stood for (`span`: its rows plus its placeholders') back as
+    `reach` when it mounts again. The read then pages on by itself until it
+    stands for that many rows (one page of up to `maxLimit` at a time, cut
+    the render the last one settles in — before the viewport releases it),
+    whatever is on screen, and `stopGrowing()` does nothing meanwhile.
+    `reachPending` is the rows still to come: the surface holds their room.
+    Read once, for the query the read mounts with; it ends early at the
+    read's end, or at a growth page whose read failed (the footer's Retry).
+    data-view's server sections keep it per section. Cost: a read left N
+    rows deep re-reads them on every mount, about N / `maxLimit` reads one
+    after the other, on screen or not — the price of an offset meaning the
+    same list (a plan kept whole, its far pages mounted as placeholders,
+    would read only what is on screen; not built).
   - **Logs** — channel `live-pages`: plan shape, collapses, and the follow-up
     signals `overflow-split gap Nms`, `cross-page gap: row X …`
     (`web/internal/cross-page-gaps.ts`), `seed refused: …`.

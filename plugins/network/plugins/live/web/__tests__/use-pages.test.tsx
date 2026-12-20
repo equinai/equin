@@ -117,6 +117,7 @@ interface Props {
   query: Query | null;
   resetKey?: string;
   viewport?: VisibleRange;
+  reach?: number;
 }
 
 function mount(live: LiveStateHarness, c: C, initial: Props) {
@@ -126,6 +127,7 @@ function mount(live: LiveStateHarness, c: C, initial: Props) {
       useLive(c, p.query, {
         viewport: p.viewport ?? MEASURING,
         ...(p.resetKey === undefined ? {} : { resetKey: p.resetKey }),
+        ...(p.reach === undefined ? {} : { reach: p.reach }),
       }),
     { wrapper: live.Wrapper, initialProps: initial },
   );
@@ -471,6 +473,91 @@ describe("useLive — a collection's pages, with a viewport", () => {
     });
     await waitFor(() => expect(settled(result.current).canGrow).toBe(true));
     expect(settled(result.current).rows).toEqual(rows(0, 12));
+  });
+
+  it("a read mounted with a reach grows back to it with none of its rows on screen, saying what is still to come", async () => {
+    const c = collection();
+    const live = createLiveStateHarness();
+    const NONE = mintVisibleRange({ kind: "none" });
+    const { result } = mount(live, c, {
+      query: {},
+      viewport: NONE,
+      reach: 6,
+    });
+    expect(result.current.status).toBe("loading");
+    act(() => {
+      live.queryClient.setQueryData(tuple(c, 2), wire(0, 2));
+    });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    // The head settled: the growth is cut at once (4 rows asked in one page),
+    // though no row is on screen and nothing called `loadMore`.
+    const mid = settled(result.current);
+    expect(mid.rows).toEqual(rows(0, 2));
+    expect(mid.span).toBe(2);
+    expect(mid.reachPending).toBe(4);
+    expect(mid.growing).toBe(true);
+    const grown = tuple(c, 4, { after: keyOf(1) });
+    await waitFor(() =>
+      expect(
+        live.queryClient
+          .getQueryCache()
+          .find({ queryKey: grown, exact: true })
+          ?.getObserversCount(),
+      ).toBe(1),
+    );
+    // The end leaving the screen does not stop it.
+    act(() => settled(result.current).stopGrowing());
+    expect(
+      live.queryClient
+        .getQueryCache()
+        .find({ queryKey: grown, exact: true })
+        ?.getObserversCount(),
+    ).toBe(1);
+    act(() => {
+      live.queryClient.setQueryData(
+        tuple(c, 4, { until: keyOf(1) }),
+        wire(0, 2),
+      );
+      live.queryClient.setQueryData(grown, wire(2, 6));
+    });
+    await waitFor(() =>
+      expect(settled(result.current).rows).toEqual(rows(0, 6)),
+    );
+    const r = settled(result.current);
+    expect(r.span).toBe(6);
+    expect(r.reachPending).toBe(0);
+    // Reached: off screen, its pages are released like any other's.
+    await waitFor(() =>
+      expect(
+        live.queryClient.getQueryCache().find({ queryKey: grown, exact: true }),
+      ).toBeUndefined(),
+    );
+    expect(settled(result.current).rows).toEqual(rows(0, 6));
+  });
+
+  it("a reach the rows no longer fill ends at the read's end", async () => {
+    const c = collection();
+    const live = createLiveStateHarness();
+    const { result } = mount(live, c, { query: {}, reach: 6 });
+    act(() => {
+      live.queryClient.setQueryData(tuple(c, 2), wire(0, 2));
+    });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => {
+      live.queryClient.setQueryData(
+        tuple(c, 4, { until: keyOf(1) }),
+        wire(0, 2),
+      );
+      live.queryClient.setQueryData(
+        tuple(c, 4, { after: keyOf(1) }),
+        wire(2, 3),
+      );
+    });
+    await waitFor(() =>
+      expect(settled(result.current).rows).toEqual(rows(0, 3)),
+    );
+    await waitFor(() => expect(settled(result.current).reachPending).toBe(0));
+    expect(settled(result.current).exhausted).toBe(true);
   });
 
   it("another collection whose query encodes alike starts over: a plan is one collection's", async () => {

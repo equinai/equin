@@ -66,6 +66,9 @@ export type LivePagesPaging = Omit<DataViewPaging<unknown>, "isPaged">;
  *   that whole filter); the collection must be declared `count: true`. Not
  *   read when the narrowing names a contributed column, which a count cannot
  *   read — the counts stay lower bounds.
+ * - `reach` — the rows the read stood for when its reader last left
+ *   (`pages.span`, kept with the place): it grows back to them on mount
+ *   (`useLive`'s `LivePagesOptions.reach`).
  */
 export function useLivePagesPaging<Row, F, S extends string, Cols = never>(
   collection: LiveCollection<Row, F, S> | null,
@@ -78,7 +81,12 @@ export function useLivePagesPaging<Row, F, S extends string, Cols = never>(
         LiveQueryWhere<NoInfer<F>, Cols>
       > & { readonly columns?: Cols })
     | null,
-  options?: { resetKey?: string; narrowBy?: ViewState; total?: true },
+  options?: {
+    resetKey?: string;
+    narrowBy?: ViewState;
+    total?: true;
+    reach?: number;
+  },
 ): { pages: LivePagesResult<Row>; paging: LivePagesPaging | null } {
   const { viewport, sink } = usePagesViewport();
   const narrowing = usePagesNarrowing(collection, options?.narrowBy);
@@ -105,11 +113,11 @@ export function useLivePagesPaging<Row, F, S extends string, Cols = never>(
     narrowing.kind === "none"
       ? options?.resetKey
       : JSON.stringify([options?.resetKey ?? null, narrowing.where]);
-  const pages = useLive(
-    collection,
-    narrowed,
-    resetKey === undefined ? { viewport } : { viewport, resetKey },
-  );
+  const pages = useLive(collection, narrowed, {
+    viewport,
+    ...(resetKey === undefined ? {} : { resetKey }),
+    ...(options?.reach === undefined ? {} : { reach: options.reach }),
+  });
   const counting =
     options?.total === true &&
     narrowed !== null &&

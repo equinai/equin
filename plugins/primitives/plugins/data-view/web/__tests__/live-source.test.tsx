@@ -59,6 +59,7 @@ import {
   liveCollection,
   type LiveQuery,
   type LiveWhere,
+  type LiveWindowBounds,
 } from "@plugins/network/plugins/live/core";
 import {
   and,
@@ -1126,6 +1127,71 @@ describe("useLiveSource — server sections", () => {
         .filter((q) => q.getObserversCount() > 0),
     ).toEqual([]);
     expect(again.view().sections.every((s) => !s.paging.growing)).toBe(true);
+  });
+
+  it("how far a section had grown is the place's: mounted again it holds that room and grows back to it", async () => {
+    const c = threads();
+    const live = createLiveStateHarness();
+    const client = live.queryClient;
+    act(() => {
+      client.setQueryData(groupsKey(c, "unread"), [{ value: true, count: 6 }]);
+    });
+    const where = clause("unread", "eq", true) as LiveWhere<C["filterable"]>;
+    const page = (limit: number, bounds: LiveWindowBounds = {}) =>
+      queryKeyFor(c.key, c.window.window.encode({ where, limit }, bounds));
+    const cut = JSON.stringify(["2", "t2"]);
+    const head = page(2);
+    const known = page(4, { until: cut });
+    const rest = page(2, { after: cut });
+
+    const first = mountSectioned(live, c, { state: byUnread, keep: "grown" });
+    await waitFor(() => expect(first.view().sections).toHaveLength(1));
+    act(() => first.view().sections[0]!.paging.loadMore());
+    await waitFor(() => expect(observers(client, head)).toBe(1));
+    act(() => {
+      client.setQueryData(head, wire([1, 2]));
+    });
+    await waitFor(() => expect(first.view().sections[0]!.rows).toHaveLength(2));
+    // The reader pages it once: four rows.
+    act(() => first.view().sections[0]!.paging.loadMore());
+    await waitFor(() => expect(observers(client, rest)).toBe(1));
+    act(() => {
+      client.setQueryData(known, wire([1, 2]));
+      client.setQueryData(rest, wire([3, 4]));
+    });
+    await waitFor(() => expect(first.view().sections[0]!.rows).toHaveLength(4));
+    first.unmount();
+    await waitFor(() => expect(observers(client, rest)).toBe(0));
+    act(() => client.clear());
+    act(() => {
+      client.setQueryData(groupsKey(c, "unread"), [{ value: true, count: 6 }]);
+    });
+
+    // The place shown again: its first page on its way, all four rows' room.
+    const again = mountSectioned(live, c, { state: byUnread, keep: "grown" });
+    await waitFor(() => expect(observers(client, head)).toBe(1));
+    const roomOf = () =>
+      again
+        .view()
+        .sections[0]!.paging.placeholders.after.reduce(
+          (rows, p) => rows + p.rows,
+          0,
+        );
+    expect(again.view().sections[0]!.rows).toEqual([]);
+    expect(roomOf()).toBe(4);
+    // Its head lands: it grows on with nothing sighted, the rest's room held.
+    act(() => {
+      client.setQueryData(head, wire([1, 2]));
+    });
+    await waitFor(() => expect(observers(client, rest)).toBe(1));
+    expect(again.view().sections[0]!.rows).toHaveLength(2);
+    expect(roomOf()).toBe(2);
+    act(() => {
+      client.setQueryData(known, wire([1, 2]));
+      client.setQueryData(rest, wire([3, 4]));
+    });
+    await waitFor(() => expect(again.view().sections[0]!.rows).toHaveLength(4));
+    expect(roomOf()).toBe(0);
   });
 
   it("a blank text value is the one None; the grouping full at its max says so", async () => {

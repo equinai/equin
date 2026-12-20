@@ -14,7 +14,10 @@
  * groups also holds their rows' room: a group the reader had read is read
  * again from the list's first render (data-view keeps which were read with
  * the place), so the list is never drawn as bare headers — shorter than the
- * saved offset, with the groups above it left unread.
+ * saved offset, with the groups above it left unread. A group paged past its
+ * first page holds that room too (how far it grew is kept with the place), so
+ * `--by` may land deep in a large group; the rows shown after such a return
+ * are checked by data-view's `e2e/grown-section-return.ts`.
  *
  * The offset is kept by auto-scroll's `useScrollAcrossReload` (a kept scroller
  * restores whenever it mounts with a saved entry); nothing in the Library or

@@ -901,9 +901,9 @@ function useSectionedReads<TRow>(args: {
   const activate = useCallback(
     (key: string) =>
       setActivated((prev) => {
-        const base = prev.query === queryHash ? prev.keys : NO_KEY_LIST;
-        if (prev.query === queryHash && base.includes(key)) return prev;
-        return { query: queryHash, keys: [...base, key] };
+        if (prev.query !== queryHash) return { query: queryHash, keys: [key] };
+        if (prev.keys.includes(key)) return prev;
+        return { ...prev, keys: [...prev.keys, key] };
       }),
     [queryHash, setActivated],
   );
@@ -914,6 +914,11 @@ function useSectionedReads<TRow>(args: {
         : NO_KEYS,
     [activated, queryHash],
   );
+  // How far each section had grown, under this query (`sectionsRead`).
+  const grownRows: Readonly<Record<string, number>> =
+    activated.query === queryHash && queryHash !== null
+      ? (activated.rows ?? NO_GROWTH)
+      : NO_GROWTH;
 
   const [reports, setReports] = useState<
     ReadonlyMap<string, { resetKey: string; report: SectionReport<unknown> }>
@@ -929,6 +934,29 @@ function useSectionedReads<TRow>(args: {
       }),
     [],
   );
+
+  // Keep how far each section's read has grown (`sectionsRead`): past its
+  // first page only, so a list nobody paged keeps nothing.
+  const firstPage = source?.collection.window.window.defaultLimit ?? null;
+  useEffect(() => {
+    if (queryHash === null || resetKey === null || firstPage === null) return;
+    setActivated((prev) => {
+      if (prev.query !== queryHash) return prev;
+      let rows = prev.rows;
+      for (const [key, held] of reports) {
+        if (held.resetKey !== resetKey || held.report.grown === null) continue;
+        if (!prev.keys.includes(key)) continue;
+        const grown = held.report.grown;
+        const kept = rows?.[key];
+        if (grown > firstPage ? kept === grown : kept === undefined) continue;
+        const next = { ...rows };
+        if (grown > firstPage) next[key] = grown;
+        else delete next[key];
+        rows = next;
+      }
+      return rows === prev.rows ? prev : { ...prev, rows };
+    });
+  }, [reports, resetKey, queryHash, firstPage, setActivated]);
 
   // The groups this render shows: the current read's answer once it has one
   // (a failure included), else — while a search-only change re-reads them —
@@ -1003,17 +1031,21 @@ function useSectionedReads<TRow>(args: {
           ? unreadPaging(() => activate(section.key))
           : report === null || report.paging === "loading"
             ? // Its first page on its way (or its read not reported yet).
+              // A section that had grown holds all the room it had.
               sectionLoadingPaging(
                 section.key,
-                sectionFirstPageRows(
-                  source as LiveDataSource<unknown>,
-                  section.count,
+                Math.max(
+                  sectionFirstPageRows(
+                    source as LiveDataSource<unknown>,
+                    section.count,
+                  ),
+                  Math.min(section.count, grownRows[section.key] ?? 0),
                 ),
               )
             : report.paging) as DataViewPaging<TRow>,
       };
     });
-  }, [declared, active, reports, resetKey, activate, source]);
+  }, [declared, active, reports, resetKey, activate, source, grownRows]);
 
   const rows = useMemo(() => sections.flatMap((s) => s.rows), [sections]);
   const full =
@@ -1053,12 +1085,22 @@ function useSectionedReads<TRow>(args: {
               sectionKey={key}
               query={queries.get(key)!}
               resetKey={lowering.resetKey}
+              reach={grownRows[key]}
               onResult={onSection}
             />
           ))}
         </>
       ),
-    [lowering, source, groupsKey, onGroups, active, queries, onSection],
+    [
+      lowering,
+      source,
+      groupsKey,
+      onGroups,
+      active,
+      queries,
+      onSection,
+      grownRows,
+    ],
   );
   const view = useMemo(
     (): SectionedSourceView<TRow> => ({
@@ -1107,6 +1149,12 @@ type GroupsReady = Extract<GroupsResult, { status: "ready" }>;
  * the mount's, a restore could start before a section above it had been
  * sighted, and that section then stayed unread until scrolled up to
  * (task-1797769253-jhr2wi).
+ *
+ * `rows` is how far each read section had GROWN (`SectionReport.grown`, only
+ * past its first page), for the same reason: a section mounted again at its
+ * first page is shorter than the one the offset was saved over, so the same
+ * offset showed rows further on (task-1797771756-5ceb38). Its read grows
+ * back to it on mount (`SectionRead`'s `reach`), its room held meanwhile.
  */
 const sectionsRead = defineKept({
   owner: "data-view.sections-read",
@@ -1114,10 +1162,15 @@ const sectionsRead = defineKept({
   schema: z.object({
     query: z.number().nullable(),
     keys: z.array(z.string()),
+    rows: z.record(z.string(), z.number()).optional(),
   }),
 });
-const NO_KEY_LIST: readonly string[] = [];
-const NONE_READ: { query: number | null; keys: string[] } = {
+const NO_GROWTH: Readonly<Record<string, number>> = {};
+const NONE_READ: {
+  query: number | null;
+  keys: string[];
+  rows?: Record<string, number>;
+} = {
   query: null,
   keys: [],
 };

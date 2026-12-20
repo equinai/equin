@@ -45,6 +45,7 @@ import {
   reconcile,
   startPages,
   TRUNCATION_DETAIL,
+  type Assembly,
   type Page,
   type PageEntry,
   type PageLimits,
@@ -100,6 +101,16 @@ export interface LivePagesOptions {
    * change starts over, loading. Absent: every change starts over.
    */
   resetKey?: string;
+  /**
+   * How many rows the read stood for when its reader last left (the result's
+   * `span`, kept by the reader with its place): a read mounted again grows
+   * back to it by itself, whatever is on screen — `reachPending` says how
+   * many of those rows are still to come, so the surface holds their room.
+   * Read once, by the query the read mounts with: a new query starts at its
+   * first page. A list is only the list an offset was saved in once it is
+   * as long as it was (data-view's sections, task-1797771756-5ceb38).
+   */
+  reach?: number;
 }
 
 /**
@@ -178,6 +189,14 @@ export type LivePagesResult<Row, C extends string = string> =
        * it. A no-op once that page has answered.
        */
       stopGrowing: () => void;
+      /**
+       * The rows the read stands for: those in `rows` and those its
+       * placeholders stand in for — what a reader keeps to hand back as
+       * `reach` when it mounts again.
+       */
+      span: number;
+      /** Rows of the `reach` asked still to come (0: none asked, or reached). */
+      reachPending: number;
       /** See `ResourcePaging.loadRows`. */
       loadRows: (rows: number) => void;
       /** The last page is full and cannot be paged past (an over-long sort key). */
@@ -235,6 +254,11 @@ interface HookState<Q> {
   current: Plan<Q> | null;
   /** The previous query's rows, kept while the current one's head loads (a keep-previous handoff). */
   previous: Plan<Q> | null;
+  /**
+   * The rows `current` is still growing back to (`LivePagesOptions.reach`) —
+   * `null`: none asked, reached, or the read ended short of it.
+   */
+  reach: number | null;
   /** The last full page that could not split — reported once, from an effect. */
   collapse: { seq: number; reason: string; at: number } | null;
   /**
@@ -291,6 +315,7 @@ export function useViewportPages<Row, F, S extends string, Meta, Q, QIn>(
     viewport: options.viewport,
     resetKey: options.resetKey,
     step: undefined,
+    reach: options.reach,
   });
   return useMemo(
     () =>
@@ -364,6 +389,7 @@ export function useTreeViewportPages<Row, F, S extends string>(
     viewport: options.viewport,
     resetKey: options.resetKey,
     step: undefined,
+    reach: options.reach,
   });
   // Not asked: no segments, so no `:ancestors` tuple is read.
   const ancestors = useSegmentAncestors(
@@ -541,6 +567,8 @@ interface PagesReadOptions {
   resetKey: string | undefined;
   /** Page 0's limit and the step a page grows by; absent: the source's. */
   step: number | undefined;
+  /** `LivePagesOptions.reach` — a viewport read's alone. */
+  reach?: number | undefined;
 }
 
 /** The paged read over any page source; a `null` query reads nothing. */
@@ -581,6 +609,10 @@ function usePages<Row, Q, P extends Record<string, string>>(
             state: startPages<RowEntry>(limits),
           },
     previous: null,
+    reach:
+      query !== null && options.reach !== undefined && options.reach > step
+        ? options.reach
+        : null,
     collapse: null,
     overflowed: null,
   }));
@@ -611,6 +643,8 @@ function usePages<Row, Q, P extends Record<string, string>>(
             }),
       previous:
         keep && restored === null ? (state.previous ?? state.current) : null,
+      // The reach was the mounted query's.
+      reach: null,
       collapse: state.collapse,
       overflowed: state.overflowed,
     };
@@ -635,6 +669,7 @@ function usePages<Row, Q, P extends Record<string, string>>(
   // sub may be answered from rows this tab holds (live-state's derivation —
   // `loadMore` then reads only the new page's rows, a merge reads nothing).
   const { current: readCurrent, previous: readPrevious } = readState;
+  const readReach = readState.reach;
   const reads = useMemo(() => {
     const plans = [readCurrent, readPrevious].filter(
       (p): p is Plan<Q> => p !== null,
@@ -738,6 +773,22 @@ function usePages<Row, Q, P extends Record<string, string>>(
         read(plan, page)?.obs ?? PENDING,
     [read],
   );
+
+  // Grow back to the reach asked, BEFORE the viewport's live set applies: a
+  // growth page far from the screen (a section above the reader) is released
+  // the moment its read answers, and a released page never pages — so the
+  // next growth is cut in the very render the last one settles in.
+  if (state.current !== null && state.reach !== null) {
+    const plan = state.current;
+    const grown = growToReach(plan.state, observeIn(plan), limits, state.reach);
+    if (grown.plan !== plan.state || grown.reach !== state.reach) {
+      state = {
+        ...state,
+        reach: grown.reach,
+        current: { ...plan, state: grown.plan },
+      };
+    }
+  }
 
   // Advance the plan (structural steps, then the viewport's live set), and
   // retire the previous rows once the current head has an answer.
@@ -933,6 +984,9 @@ function usePages<Row, Q, P extends Record<string, string>>(
   );
   const stopGrowing = useCallback(() => {
     setHook((prev) => {
+      // A growth back to the reach is not the list's end being looked for:
+      // it runs whatever is on screen.
+      if (prev.reach !== null) return prev;
       if (prev.current === null || prev.current !== readCurrent) return prev;
       const plan = prev.current;
       const next = stopGrowingPages(plan.state, observeIn(plan));
@@ -1035,6 +1089,11 @@ function usePages<Row, Q, P extends Record<string, string>>(
         ...(growWait === undefined ? {} : { growWait }),
         loadMore,
         stopGrowing,
+        span: spanOf(a),
+        reachPending:
+          handoff || readReach === null
+            ? 0
+            : Math.max(0, readReach - spanOf(a)),
         loadRows,
         truncated:
           !handoff && a.truncated !== null ? { reason: a.truncated } : false,
@@ -1051,6 +1110,7 @@ function usePages<Row, Q, P extends Record<string, string>>(
     observeIn,
     loadMore,
     stopGrowing,
+    readReach,
     loadRows,
     capped,
     limits,
@@ -1096,6 +1156,47 @@ function usePages<Row, Q, P extends Record<string, string>>(
     () => ({ pages: result, refetch, segments }),
     [result, refetch, segments],
   );
+}
+
+/** The rows an assembly stands for: its rows, and those its placeholders stand in for. */
+function spanOf(a: Assembly<RowEntry, ResourceError>): number {
+  let n = a.entries.length;
+  for (const p of a.before) n += p.size;
+  for (const p of a.after) n += p.size;
+  return n;
+}
+
+/**
+ * One step of a read growing back to `reach` rows: the plan with its next
+ * growth cut (once its last page is live, settled and full), and the reach
+ * still asked — `null` once reached, or once the read ends short of it (rows
+ * left since; its last page's read failed; a last page something else
+ * released is not ours to resume).
+ */
+function growToReach(
+  plan: PagePlan<RowEntry>,
+  observe: (page: Page) => Observation,
+  limits: PageLimits,
+  reach: number,
+): { plan: PagePlan<RowEntry>; reach: number | null } {
+  const a = assemble(plan, observe);
+  if (!a.loaded) return { plan, reach };
+  const left = reach - spanOf(a);
+  const last = plan.pages[plan.pages.length - 1]!;
+  // A growth whose read failed ends the reach too: the failure is the
+  // footer's to retry, and the rows past it are no longer promised (their
+  // room would stand as "loading" for good).
+  const failed = a.failures.some((f) => f.index === plan.pages.length - 1);
+  if (
+    left <= 0 ||
+    a.exhausted ||
+    a.truncated !== null ||
+    !last.live ||
+    failed
+  ) {
+    return { plan, reach: null };
+  }
+  return { plan: loadMorePages(plan, observe, limits, left), reach };
 }
 
 /** A capped read may page once more: the new page's step still fits under `maxLimit`. */

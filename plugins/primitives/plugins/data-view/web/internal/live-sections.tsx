@@ -200,6 +200,13 @@ export function GroupsRead(props: {
 export interface SectionReport<TRow> {
   rows: readonly TRow[];
   paging: DataViewPaging<TRow> | "loading";
+  /**
+   * How far the section's read has grown, in rows — the rows it stands for
+   * (drawn, or under a placeholder), or while it is growing back to where
+   * its reader left it, that many: what the place keeps (`sectionsRead`) and
+   * hands the next mount as `reach`. `null` while not known (loading, failed).
+   */
+  grown: number | null;
 }
 
 /** The section's query: everything but its `where` is the view's. */
@@ -221,13 +228,19 @@ export function SectionRead(props: {
   sectionKey: string;
   query: SectionQuery;
   resetKey: string;
+  /**
+   * How far the section had grown when its reader last left (the kept
+   * `SectionReport.grown`): the read grows back to it from its first render,
+   * its paging holding the room of the rows still to come. Read on mount.
+   */
+  reach: number | undefined;
   onResult: (
     sectionKey: string,
     resetKey: string,
     report: SectionReport<unknown>,
   ) => void;
 }): ReactNode {
-  const { source, sectionKey, query, resetKey, onResult } = props;
+  const { source, sectionKey, query, resetKey, reach, onResult } = props;
   const pagesQuery = useMemo(
     () => ({
       where: query.where,
@@ -239,7 +252,7 @@ export function SectionRead(props: {
   const { pages: read, paging } = useLivePagesPaging(
     source.collection,
     pagesQuery,
-    { resetKey },
+    reach === undefined ? { resetKey } : { resetKey, reach },
   );
   const report = useMemo((): SectionReport<unknown> => {
     switch (read.status) {
@@ -255,9 +268,35 @@ export function SectionRead(props: {
             growing: false,
             stalled: { retry: () => void read.refetch() },
           },
+          grown: null,
         };
-      case "ready":
-        return { rows: read.rows, paging: paging! };
+      case "ready": {
+        const pending = read.reachPending;
+        return {
+          rows: read.rows,
+          grown: read.span + pending,
+          paging:
+            pending === 0
+              ? paging!
+              : // Growing back to where the reader left it: the rows still
+                // to come hold their room, so the sections below are drawn
+                // where they were left.
+                {
+                  ...paging!,
+                  placeholders: {
+                    before: paging!.placeholders.before,
+                    after: [
+                      ...paging!.placeholders.after,
+                      {
+                        key: `${SECTION_REACH_KEY}${sectionKey}`,
+                        rows: pending,
+                        loading: true,
+                      },
+                    ],
+                  },
+                },
+        };
+      }
     }
   }, [read, paging, sectionKey]);
   useEffect(
@@ -319,6 +358,9 @@ export function sectionLoadingPaging(
   };
 }
 
+/** The prefix of the key of the placeholder for rows a section is growing back to. */
+const SECTION_REACH_KEY = "dv-section-reach:";
+
 /** The prefix of a loading section's placeholder key (never a row key's). */
 const SECTION_LOADING_KEY = "dv-section-loading:";
 
@@ -326,4 +368,5 @@ const NO_ROWS: readonly unknown[] = [];
 const LOADING_REPORT: SectionReport<unknown> = {
   rows: NO_ROWS,
   paging: "loading",
+  grown: null,
 };
