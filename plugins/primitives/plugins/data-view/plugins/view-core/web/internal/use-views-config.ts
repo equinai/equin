@@ -26,6 +26,21 @@ import { usableTypes } from "./usable-types";
 /** Trailing-edge debounce for config writes — `setConfig` POSTs the whole doc. */
 const WRITE_DEBOUNCE_MS = 400;
 
+/** A write of a view's `view` value: the value itself, or a function of the
+ *  latest one (`ViewsConfigHandle.updateView`). */
+export type ViewWrite = VariantValue | ((prev: VariantValue) => VariantValue);
+
+/** The view value `write` makes over `prev`: a function applied to it, else
+ *  a shallow merge under `{ merge: true }`, else the value itself. */
+export function nextViewValue(
+  prev: VariantValue,
+  write: ViewWrite,
+  opts?: { merge?: boolean },
+): VariantValue {
+  if (typeof write === "function") return write(prev);
+  return opts?.merge ? { ...prev, ...write } : write;
+}
+
 /** What the config engine exposes to the host. Opaque about the per-instance
  *  `options` blob — it never names `sort`/`filter`; the host layers those on. */
 export interface ViewsConfigHandle {
@@ -61,12 +76,11 @@ export interface ViewsConfigHandle {
   committedViewFor: ((id: string) => VariantValue | undefined) | null;
   /** Write a new `view` value for one instance. `{ merge: true }` shallow-merges
    *  over the existing raw view (`{ ...prev, ...view }`), preserving any
-   *  host-injected keys the caller didn't carry; default replaces wholesale. */
-  updateView: (
-    id: string,
-    view: VariantValue,
-    opts?: { merge?: boolean },
-  ) => void;
+   *  host-injected keys the caller didn't carry; default replaces wholesale.
+   *  A function is handed the LATEST raw view and returns the next one — for
+   *  a write that rebuilds a nested key from what is there (`opts` unused), so
+   *  two writes in one tick compose like two top-level merges do. */
+  updateView: (id: string, view: ViewWrite, opts?: { merge?: boolean }) => void;
   /**
    * Append a new instance and return its id. With no arguments it is the
    * surface's DEFAULT view: the default source (the implicit entry — the sole
@@ -383,13 +397,13 @@ export function useViewsConfig<T extends ViewTypeMeta>(
   );
 
   const updateView = useCallback(
-    (id: string, view: VariantValue, opts?: { merge?: boolean }) => {
+    (id: string, view: ViewWrite, opts?: { merge?: boolean }) => {
       // merge → shallow-merge over the existing raw view, preserving any
       // host-injected keys (sort/filter/future) the caller didn't carry. The
       // incoming `view` always carries `type`, so a type change overwrites
       // `type` + its options; stale old-type keys linger inert (same as before).
       // Default → replace wholesale.
-      mergeView(id, (prev) => (opts?.merge ? { ...prev, ...view } : view));
+      mergeView(id, (prev) => nextViewValue(prev, view, opts));
     },
     [mergeView],
   );

@@ -103,6 +103,7 @@ type DataViewSurfaceBundle<TRow> = DistributiveOmit<
   | "title"
   | "actions"
   | "defaultView"
+  | "schemaKey"
   | "views"
   | "density"
   | "toolbar"

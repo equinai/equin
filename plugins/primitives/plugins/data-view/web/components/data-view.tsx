@@ -116,6 +116,9 @@ function DataViewWithTypes<TRow>(props: {
     props.props.defaultView,
     props.props.pinnedView,
     viewEditsOptions(props.props.viewEdits),
+    undefined,
+    undefined,
+    props.props.schemaKey,
   );
   return <DataViewHost props={props.props} viewModel={viewModel} />;
 }

@@ -15,7 +15,12 @@ import {
   buildLockedInstance,
   type ResolvedViewInstance,
 } from "./resolve-instances";
-import { useViewsConfig, type ViewsConfigHandle } from "./use-views-config";
+import {
+  nextViewValue,
+  useViewsConfig,
+  type ViewsConfigHandle,
+  type ViewWrite,
+} from "./use-views-config";
 import { cleanView, sameView, withDraft } from "./draft-values";
 import { NO_DRAFTS, useDraftMap, useSurfaceDrafts } from "./view-drafts";
 import { encodeViewAddress, parseViewAddress } from "./view-address";
@@ -128,12 +133,10 @@ export interface ViewModelCore<T extends ViewTypeMeta = ViewTypeMeta> {
    *  saved row). Always `false` without drafts. */
   dirtyFor: ViewGetter<boolean>;
   /** Write a view's `view` value — into its working copy while drafts are on
-   *  (a write equal to the saved value drops the copy), else to the config. */
-  updateView: (
-    id: string,
-    view: VariantValue,
-    opts?: { merge?: boolean },
-  ) => void;
+   *  (a write equal to the saved value drops the copy), else to the config.
+   *  A function is handed the latest value (the working copy, else the saved
+   *  row's) — see `ViewsConfigHandle.updateView`. */
+  updateView: (id: string, view: ViewWrite, opts?: { merge?: boolean }) => void;
   /** The working-copy actions, or `null` when the surface did not opt into
    *  drafts (`useViewModel(…, { drafts: true })`). */
   drafts: ViewDrafts | null;
@@ -415,7 +418,7 @@ export function useViewModel<T extends ViewTypeMeta>(
   // when it lands back on the saved value. Without drafts, the config's own.
   const { updateView: saveView } = cfg;
   const updateView = useCallback(
-    (id: string, view: VariantValue, o?: { merge?: boolean }) => {
+    (id: string, view: ViewWrite, o?: { merge?: boolean }) => {
       if (!draftsOn) {
         saveView(id, view, o);
         return;
@@ -423,7 +426,7 @@ export function useViewModel<T extends ViewTypeMeta>(
       const saved = savedViewFor(id);
       if (saved === undefined) return;
       const base = surfaceDrafts.read()[id] ?? saved;
-      const next = cleanView(o?.merge ? { ...base, ...view } : view);
+      const next = cleanView(nextViewValue(base, view, o));
       setDraft(id, sameView(next, saved, canonical) ? null : next);
     },
     [draftsOn, saveView, savedViewFor, surfaceDrafts, setDraft, canonical],

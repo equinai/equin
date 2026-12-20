@@ -3048,6 +3048,20 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
   views?: string[];
   defaultView?: string;
   /**
+   * The schema the surface's fields are, when they depend on the RECORD it is
+   * opened on (one deck's cards: each deck has its own fields). A write of a
+   * view's field-bound keys — sort, filter, grouping, fold and Properties — is
+   * then kept for this key alone, as an override under the row's `schemas`
+   * (`{ [schemaKey]: { … } }`): an explicit Properties list made on one deck
+   * never hides another deck's fields, and a filter on a field another deck
+   * lacks is never a rule error there. A key this schema never changed reads
+   * the row's own (the view's authored default). Everything else in the row
+   * (type, name, the view type's options) stays shared. Absent (every surface
+   * whose schema is the surface's own): the row's own keys, read and written
+   * as they always were.
+   */
+  schemaKey?: string;
+  /**
    * Show exactly this view instance, and hide the switcher.
    *
    * The active instance is otherwise device-local **per `storageKey`**, so every

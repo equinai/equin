@@ -45,6 +45,7 @@ import { IDENTITY_GROUPING } from "./identity-grouping";
 import { useViewEphemeral } from "./use-view-ephemeral";
 import { canonicalViewValue } from "./canonical-view";
 import { keepLockedRules } from "./locked-rules";
+import { schemaWrite, viewForSchema } from "./schema-scope";
 
 /** Instance actions for the editable view-switcher (every DataView has these). */
 export interface ViewActions {
@@ -413,6 +414,11 @@ function deriveCollapsedSet(keys: readonly string[]): ReadonlySet<string> {
  * shell builds one implicit entry from its own props; `DataViewSwitcher` builds
  * one entry per contributed source (static metadata only — no `viewOptions`).
  * Pass a referentially-stable (memoized) array.
+ *
+ * `schemaKey` (`DataViewBaseProps.schemaKey`): the schema the surface's fields
+ * are, when they depend on the record it is opened on. The view's field-bound
+ * keys (sort, filter, grouping, fold, Properties) are then read and written
+ * per key (`schema-scope.ts`); absent, they are the row's own, as before.
  */
 export function useDataViewModel(
   storageKey: string,
@@ -422,6 +428,7 @@ export function useDataViewModel(
   edits?: ViewEditsOptions,
   rememberView?: boolean,
   boundViewParam?: PaneViewParam,
+  schemaKey?: string,
 ): ViewModel {
   // The active view lives in the enclosing pane's URL, under this surface's
   // own key (`;view.<storageKey>`) — so any number of DataViews in one pane
@@ -449,19 +456,31 @@ export function useDataViewModel(
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const ephemeral = useViewEphemeral(storageKey);
 
+  // The one write of a field-bound key (sort, filter, groupBy, fold,
+  // properties). Without a schemaKey: merged over the row, as always. With
+  // one: an override of that schema, applied to the latest row.
+  const writeBound = useCallback(
+    (id: string, patch: Record<string, unknown>) => {
+      if (schemaKey === undefined) {
+        core.updateView(id, patch as unknown as VariantValue, { merge: true });
+      } else {
+        core.updateView(id, schemaWrite(schemaKey, patch));
+      }
+    },
+    [core, schemaKey],
+  );
+
   const setSortRules = useCallback(
     (id: string, rules: SortRule[]) => {
       // An empty rule list is semantically "no sort" — omit the key rather than
       // persist `sort: []`, so the config row stays terse (mergeView drops
       // undefined keys). Normalized so pinned rules stay a prefix on disk.
       const next = normalizeSortRules(rules);
-      core.updateView(
-        id,
-        { sort: next.length ? next : undefined } as unknown as VariantValue,
-        { merge: true },
-      );
+      writeBound(id, {
+        sort: next.length ? next : undefined,
+      });
     },
-    [core],
+    [writeBound],
   );
 
   const setSort = useCallback(
@@ -470,30 +489,27 @@ export function useDataViewModel(
       // Cycling can empty the rule list (primary desc + no secondary) — omit the
       // key in that case instead of persisting `sort: []`.
       const next = normalizeSortRules(
-        cyclePrimarySort(readSortRules(core.viewFor(id)), fieldId),
+        cyclePrimarySort(
+          readSortRules(viewForSchema(core.viewFor(id), schemaKey)),
+          fieldId,
+        ),
       );
-      core.updateView(
-        id,
-        { sort: next.length ? next : undefined } as unknown as VariantValue,
-        { merge: true },
-      );
+      writeBound(id, {
+        sort: next.length ? next : undefined,
+      });
     },
-    [core],
+    [core, schemaKey, writeBound],
   );
 
   const setProperties = useCallback(
     (id: string, entries: PropertyEntry[] | null) => {
       // A reset passes `null` (and an empty array is likewise "no explicit
       // list") — omit the key so the row falls back to the schema default.
-      core.updateView(
-        id,
-        {
+      writeBound(id, {
           properties: entries && entries.length ? entries : undefined,
-        } as unknown as VariantValue,
-        { merge: true },
-      );
+      });
     },
-    [core],
+    [writeBound],
   );
 
   const setFilter = useCallback(
@@ -505,7 +521,7 @@ export function useDataViewModel(
       // The one write path of a view's filter: its locked rules stay, whatever
       // the edit (`keepLockedRules`).
       const filter = keepLockedRules(
-        readFilter(core.viewFor(id)),
+        readFilter(viewForSchema(core.viewFor(id), schemaKey)),
         next,
         opts?.dropLocked,
       );
@@ -514,30 +530,22 @@ export function useDataViewModel(
       const isEmptyFilter =
         filter == null ||
         (isFilterGroup(filter) && filter.children.length === 0);
-      core.updateView(
-        id,
-        {
+      writeBound(id, {
           filter: isEmptyFilter ? undefined : filter,
-        } as unknown as VariantValue,
-        { merge: true },
-      );
+      });
     },
-    [core],
+    [core, schemaKey, writeBound],
   );
 
   const setGroupBy = useCallback(
     (id: string, rule: GroupByRule | null) => {
       // "Ungrouped" omits the key rather than persisting `groupBy: null`
       // (mergeView drops undefined keys), exactly like an empty sort/filter.
-      core.updateView(
-        id,
-        { groupBy: rule ?? undefined } as unknown as VariantValue,
-        {
-          merge: true,
-        },
-      );
+      writeBound(id, {
+        groupBy: rule ?? undefined,
+      });
     },
-    [core],
+    [writeBound],
   );
 
   const setFold = useCallback(
@@ -548,11 +556,9 @@ export function useDataViewModel(
       const next = fold
         ? (foldRuleOf(fold.keep, fold.limit) ?? undefined)
         : undefined;
-      core.updateView(id, { fold: next } as unknown as VariantValue, {
-        merge: true,
-      });
+      writeBound(id, { fold: next });
     },
-    [core],
+    [writeBound],
   );
 
   // The getters read only STORED slots — the config row's raw `view` value and
@@ -562,11 +568,11 @@ export function useDataViewModel(
     useCallback(
       (id: string) =>
         [
-          core.viewFor(id),
+          viewForSchema(core.viewFor(id), schemaKey),
           ephemeral.expandedFor(id),
           ephemeral.queryFor(id),
         ] as const,
-      [core, ephemeral],
+      [core, ephemeral, schemaKey],
     ),
     deriveViewState,
   );
@@ -575,10 +581,12 @@ export function useDataViewModel(
     useCallback(
       (id: string) =>
         [
-          core.viewFor(id),
-          presetViewFor === null ? PRESET_NOT_KNOWN : presetViewFor(id),
+          viewForSchema(core.viewFor(id), schemaKey),
+          presetViewFor === null
+            ? PRESET_NOT_KNOWN
+            : viewForSchema(presetViewFor(id), schemaKey),
         ] as const,
-      [core, presetViewFor],
+      [core, presetViewFor, schemaKey],
     ),
     deriveFilterAsPreset,
   );
@@ -589,9 +597,9 @@ export function useDataViewModel(
           `DataView(${storageKey}): resetFilter("${id}") before the view's preset is known`,
         );
       }
-      setFilter(id, readFilter(presetViewFor(id)));
+      setFilter(id, readFilter(viewForSchema(presetViewFor(id), schemaKey)));
     },
-    [presetViewFor, setFilter, storageKey],
+    [presetViewFor, setFilter, storageKey, schemaKey],
   );
   const searchScopeFor = useViewGetter(
     useCallback(

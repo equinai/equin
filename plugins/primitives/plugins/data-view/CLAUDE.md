@@ -129,6 +129,21 @@ Authored terse (`{ name, view }`); view-core's `normalizeRows` derives `id`;
 **Authored-only** (read by the `sections` chrome): `hideWhenEmpty`,
 `description`.
 
+**Per record schema (`schemaKey`).** A surface whose fields depend on the
+record it is opened on (one deck's cards, each deck its own fields) passes
+`schemaKey` (`DataViewBaseProps`; `DataView` only). A write of a field-bound
+key — `sort`, `filter`, `groupBy`, `fold`, `properties` — is then an
+OVERRIDE of that schema, under `view.schemas[schemaKey]`
+(`web/internal/schema-scope.ts`, the model's one seam): an explicit Properties
+list made on deck A never hides deck B's fields, a filter on A's field is
+never a rule error on B. A key a schema never changed reads the row's own
+(the authored default, still reaching it when the default changes); `null`
+is a key cleared on that schema; an override equal to the row's own is
+dropped (a drafted view edited back is clean). The write is a function of the
+latest row (view-core's `ViewWrite`), so two writes in one tick compose.
+Type, name and view-type options — the table's `columnWidths` and
+`frozenUpTo` among them — stay shared. Without `schemaKey` nothing changes.
+
 **Legacy shapes** (single `{ fieldId, direction }` sort, bare `"<fieldId>"`
 groupBy) migrate **on read**; the file is rewritten only when the user next edits
 that key.

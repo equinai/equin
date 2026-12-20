@@ -321,6 +321,7 @@ contributions each surface passes in, and per-entry plugin id
     - `ViewModelCore`
     - `ViewModelOptions`
     - `ViewsConfigHandle`
+    - `ViewWrite`
   - Exports (values):
     - `buildViewConfigContributions`
     - `buildViewDescriptors`

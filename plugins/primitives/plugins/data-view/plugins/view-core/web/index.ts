@@ -4,7 +4,7 @@ import { viewIdKind } from "../core";
 
 export type { ResolvedViewInstance } from "./internal/resolve-instances";
 export { useViewsConfig } from "./internal/use-views-config";
-export type { ViewsConfigHandle } from "./internal/use-views-config";
+export type { ViewsConfigHandle, ViewWrite } from "./internal/use-views-config";
 export { useViewModel } from "./internal/use-view-model";
 export type {
   ViewModelCore,
