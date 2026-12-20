@@ -12,7 +12,12 @@ import { FxViewSection } from "./components/fx-view-section";
 // The FX extension point: effect sub-plugins import these from this barrel
 // (the only legal cross-plugin path) and contribute headless effects.
 export { PianoRollFx } from "./slots";
-export type { FxToggleConfig, FxNoteEvent, FxContext } from "./slots";
+export type {
+  FxToggleConfig,
+  FxNoteEvent,
+  FxSoundingNote,
+  FxContext,
+} from "./slots";
 // The particle-pool types effects build on. `createEmitter` itself is NOT
 // re-exported here: it is pixi-bearing, and a static value re-export would drag
 // pixi.js into the eager plugin-boot wave. Effects call `fx.createEmitter(...)`

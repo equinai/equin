@@ -55,6 +55,19 @@ export interface FxNoteEvent {
 }
 
 /**
+ * A drawn note sounding at the playback cursor, as seen by FX plugins: the
+ * note (place it with the projection's `noteToRect`), its resolved track
+ * color and its wall-clock duration.
+ */
+export interface FxSoundingNote {
+  note: Note;
+  /** Resolved track color (0xRRGGBB — undarkened, even for black keys). */
+  color: number;
+  /** Wall-clock duration at the CURRENT tempo (authored / tempoScale). */
+  durationSeconds: number;
+}
+
+/**
  * Everything an effect needs to paint: mount points, event streams, geometry
  * accessors, the per-frame updater hook/renderer, and a quality budget.
  *
@@ -92,6 +105,19 @@ export interface FxContext {
    * no note to track; freezing those on pause would suspend particles mid-air.
    */
   getPlaybackBeats(): number;
+  /**
+   * The drawn notes sounding at the playback cursor, read from the score drawn
+   * NOW (latest — re-read per tick): none inside an A–B loop's rest, none on a
+   * hidden track.
+   *
+   * What a NOTE-ANCHORED effect draws from. Never keep the notes of `onNoteOn`
+   * events to follow them: a remembered note outlives the score it came from
+   * (a seek, another song, the loop switched off re-drawing the axis) and is
+   * then placed by a projection it does not belong to. Read each frame, there
+   * is nothing to go stale, and a cursor dropped into the middle of a held
+   * note shows it too.
+   */
+  getSoundingNotes(): FxSoundingNote[];
   /**
    * Register a per-frame update; returns the unregister (call it on unmount).
    *

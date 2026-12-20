@@ -35,13 +35,17 @@
  * should not spark FX.
  */
 import { Container, type Application } from "pixi.js";
-import type { Note } from "@plugins/apps/plugins/sonata/plugins/score/core";
+import {
+  buildActiveNoteIndex,
+  type ActiveNoteIndex,
+  type Note,
+} from "@plugins/apps/plugins/sonata/plugins/score/core";
 import {
   SONATA_LOOK_STYLES,
   type SonataLook,
 } from "@plugins/apps/plugins/sonata/plugins/look/core";
 import type { PitchGuide } from "@plugins/apps/plugins/sonata/plugins/score/core";
-import type { FxNoteEvent } from "../../slots";
+import type { FxNoteEvent, FxSoundingNote } from "../../slots";
 import {
   PX_PER_SECOND,
   snapToDevicePixel,
@@ -78,7 +82,8 @@ export interface PianoRollScene {
    *  (notes are stored in authored seconds), so this is a cheap O(1)+O(bars)
    *  animatable knob. Re-applies the scroll so the cursor stays glued. */
   setSpread(spread: number): void;
-  /** Seek/jump: re-anchor the onset tracker and tell FX to drop in-flight state. */
+  /** Seek/jump: re-anchor the onset tracker and tell FX to drop in-flight state.
+   *  `setScore` with other notes tells FX the same. */
   reset(): void;
   setShowLabels(on: boolean): void;
   /**
@@ -101,6 +106,9 @@ export interface PianoRollScene {
   fxLayers: { belowNotes: Container; aboveNotes: Container };
   onNoteOn(cb: (e: FxNoteEvent) => void): () => void;
   onReset(cb: () => void): () => void;
+  /** The drawn notes sounding at `beat` on the current score (hidden tracks
+   *  have no visual and are left out) — see `FxContext.getSoundingNotes`. */
+  soundingAt(beat: number): FxSoundingNote[];
   /**
    * Render-on-demand (see render-scheduler.ts). Every mutator above already
    * requests a frame; `onFrame` registers an FX per-frame updater that returns
@@ -141,6 +149,9 @@ export function createPianoRollScene(
   let visuals: NoteVisual[] = [];
   let visualById = new Map<string, NoteVisual>();
   let tracker: OnsetTracker | null = null;
+  /** The notes FX events were made from — see `setScore`. */
+  let scoreNotes: Note[] | null = null;
+  let sounding: ActiveNoteIndex = buildActiveNoteIndex([]);
   /** Defer the tracker re-anchor to the next setScroll, which carries the
    *  post-seek cursor — `reset()` itself has no beat to anchor at. */
   let pendingTrackerReset = true;
@@ -193,6 +204,15 @@ export function createPianoRollScene(
       tempoScale = input.tempoScale;
       tracker = createOnsetTracker(input.scoreNotes);
       pendingTrackerReset = true;
+      // Other notes (another song, or the loop-ahead axis re-unrolled when the
+      // loop is switched on or off): what FX hold in flight was struck on the
+      // score just replaced, so it is dropped as on a seek. Same notes (a
+      // recolour, a hidden track, a tempo change) keep their effects.
+      if (input.scoreNotes !== scoreNotes) {
+        scoreNotes = input.scoreNotes;
+        sounding = buildActiveNoteIndex(scoreNotes);
+        for (const cb of resetSubs) cb();
+      }
 
       mesh.setNotes(visuals, resolveColor);
       grid.setBars(input.bars);
@@ -310,6 +330,20 @@ export function createPianoRollScene(
     onReset(cb) {
       resetSubs.add(cb);
       return () => resetSubs.delete(cb);
+    },
+
+    soundingAt(beat) {
+      const out: FxSoundingNote[] = [];
+      for (const note of sounding.at(beat)) {
+        const v = visualById.get(note.id);
+        if (!v) continue; // hidden track — no visual, no FX
+        out.push({
+          note,
+          color: resolveColor(v.colorExpr),
+          durationSeconds: (v.y1Sec - v.y0Sec) / tempoScale,
+        });
+      }
+      return out;
     },
 
     onFrame: (update) => scheduler.onFrame(update),

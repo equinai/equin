@@ -11,7 +11,11 @@
  *     now-line, shrinking as the bar scrolls past it.
  *
  * BRIGHTEN GEOMETRY — the brighten is welded to its note because it is a PURE
- * FUNCTION of the playback cursor, not an integrated wall-clock timer. The bar
+ * FUNCTION of the playback cursor and the drawn score: each frame it draws one
+ * quad per note `fx.getSoundingNotes()` returns, and remembers none. A note
+ * kept from its note-on outlives the score it was struck on (the loop switched
+ * off re-draws the axis) and is then placed by a projection it does not belong
+ * to: a highlight left at the keyboard under no note. The bar
  * spans beats [start, start+duration]; the now-line is the cursor, so the part
  * still above the line is `beatToY(cursor) − beatToY(start + duration)` pixels
  * — measured through the SAME projection that places the note, never as a
@@ -25,8 +29,8 @@
  * playback isn't advancing at real time: PAUSED ⇒ frozen cursor ⇒ frozen
  * highlight on the frozen bar; SCRUB ⇒ it tracks the bar both ways. It is also
  * tempo-exact by construction (beats, not seconds), so a tempo-map or live
- * tempo-scale change mid-note no longer drifts. Every seek still clears
- * in-flight bars via onReset (navigation must not leave a stale highlight).
+ * tempo-scale change mid-note no longer drifts. A seek needs no clearing: the
+ * cursor's new place decides what is lit, a held note it lands inside included.
  *
  * Headless: renders nothing; all painting is imperative Pixi wired in one
  * effect with full teardown (unsubscribe, unregister the frame updater, destroy containers
@@ -37,7 +41,6 @@ import { Container, Graphics, Sprite, Texture, type Renderer } from "pixi.js";
 import {
   easeOutCubic,
   type FxContext,
-  type FxNoteEvent,
 } from "@plugins/apps/plugins/sonata/plugins/piano-roll/web";
 
 /** Brighten quad base alpha (additive, so it reads as a gentle lift). */
@@ -76,13 +79,6 @@ function makeSparkTexture(renderer: Renderer): Texture {
   return tex;
 }
 
-interface LiveBar {
-  note: FxNoteEvent["note"];
-  /** Wall-clock duration at onset — only sizes the end-of-note release fade. */
-  dur: number;
-  sprite: Sprite;
-}
-
 export function NoteGlowSparksFx({ fx }: { fx: FxContext }) {
   useEffect(() => {
     const glowTex = makeGlowTexture(fx.renderer);
@@ -105,20 +101,18 @@ export function NoteGlowSparksFx({ fx }: { fx: FxContext }) {
     // --- brighten quads: a visible/invisible sprite pool over Texture.WHITE --
     const brightenLayer = new Container();
     fx.layers.aboveNotes.addChild(brightenLayer);
-    const freeSprites: Sprite[] = [];
-    const liveBars: LiveBar[] = [];
-    const acquireSprite = (): Sprite => {
-      const s = freeSprites.pop() ?? new Sprite(Texture.WHITE);
-      if (!s.parent) {
+    // Grown on demand up to BRIGHTEN_MAX_LIVE; each frame the first `shown`
+    // are placed and the rest hidden.
+    const brightenSprites: Sprite[] = [];
+    const spriteAt = (i: number): Sprite => {
+      let s = brightenSprites[i];
+      if (!s) {
+        s = new Sprite(Texture.WHITE);
         s.blendMode = "add";
         brightenLayer.addChild(s);
+        brightenSprites[i] = s;
       }
-      s.visible = true;
       return s;
-    };
-    const releaseSprite = (s: Sprite): void => {
-      s.visible = false;
-      freeSprites.push(s);
     };
 
     const offNoteOn = fx.onNoteOn((e) => {
@@ -151,23 +145,11 @@ export function NoteGlowSparksFx({ fx }: { fx: FxContext }) {
         alphaTo: 0,
         tint: e.color,
       }));
-
-      // 3. Brighten: track the sounding bar (see header for the geometry).
-      if (
-        e.durationSeconds > BRIGHTEN_MIN_SEC &&
-        liveBars.length < BRIGHTEN_MAX_LIVE
-      ) {
-        const sprite = acquireSprite();
-        sprite.tint = e.color;
-        sprite.alpha = BRIGHTEN_ALPHA;
-        liveBars.push({ note: e.note, dur: e.durationSeconds, sprite });
-      }
     });
 
     const offReset = fx.onReset(() => {
-      // Seek/score-change: every in-flight visual is stale — drop it all.
-      for (const bar of liveBars) releaseSprite(bar.sprite);
-      liveBars.length = 0;
+      // Seek/score-change: every in-flight burst is stale — drop it. (The
+      // brighten holds nothing in flight; see the header.)
       glow.clear();
       sparks.clear();
     });
@@ -175,53 +157,56 @@ export function NoteGlowSparksFx({ fx }: { fx: FxContext }) {
     const tick = (dt: number): boolean => {
       glow.update(dt);
       sparks.update(dt);
-      // Only the emitters animate on their own. The brighten bars are a pure
-      // function of the cursor (re-evaluated on every cursor change, which
-      // wakes a frame), so a paused cursor with live bars must NOT hold the
-      // loop open.
+      // Only the emitters animate on their own. The brighten is a pure
+      // function of the cursor and the score (each change of either wakes a
+      // frame), so a paused cursor on a held note must NOT hold the loop open.
       const animating = glow.liveCount() > 0 || sparks.liveCount() > 0;
-      if (liveBars.length === 0) return animating;
-      const proj = fx.getProjection();
-      // `noteToRect` / `beatToY` are optional on Projection (capability-
-      // dependent), but the piano roll always publishes a time-axis +
-      // pitch-plane projection — fail loudly if that invariant ever breaks
-      // rather than silently skipping the effect.
-      const { noteToRect, beatToY } = proj;
-      if (!noteToRect || !beatToY) {
-        throw new Error(
-          "fx-core: projection lacks noteToRect/beatToY (time-axis + pitch-plane capabilities expected)",
-        );
-      }
-      const laneY = fx.getLaneSize().height;
-      // The playback cursor drives the brighten (NOT integrated wall-clock), so
-      // the highlight is glued to the bar on pause/scrub — see header geometry.
-      const nowY = beatToY(fx.getPlaybackBeats());
-      for (let i = liveBars.length - 1; i >= 0; i--) {
-        const bar = liveBars[i]!;
-        // Fresh rect per tick → resize/zoom-proof.
-        const rect = noteToRect(bar.note);
-        // The pitch is not on this axis (a layout may not carry it) — there is
-        // nowhere honest to paint, so skip this bar rather than invent a box.
-        if (!rect) continue;
-        // Pixels of the bar still above the now-line: content-space distance
-        // from the cursor up to the note's top edge (rect.y = its end). Same
-        // mapping as the note itself, so it is exact under any tempo map.
-        const remainingPx = nowY - rect.y;
-        if (remainingPx <= 0 || rect.h <= 0) {
-          releaseSprite(bar.sprite);
-          liveBars.splice(i, 1);
-          continue;
+      const sounding = fx.getSoundingNotes();
+      let shown = 0;
+      if (sounding.length > 0) {
+        const proj = fx.getProjection();
+        // `noteToRect` / `beatToY` are optional on Projection (capability-
+        // dependent), but the piano roll always publishes a time-axis +
+        // pitch-plane projection — fail loudly if that invariant ever breaks
+        // rather than silently skipping the effect.
+        const { noteToRect, beatToY } = proj;
+        if (!noteToRect || !beatToY) {
+          throw new Error(
+            "fx-core: projection lacks noteToRect/beatToY (time-axis + pitch-plane capabilities expected)",
+          );
         }
-        const h = Math.min(rect.h, remainingPx);
-        const s = bar.sprite;
-        s.position.set(rect.x, laneY - h);
-        s.width = rect.w;
-        s.height = h;
-        // Release fade over the note's final BRIGHTEN_RELEASE_SEC of wall-clock,
-        // derived from the same cursor-driven remaining fraction.
-        const remainingSec = (h / rect.h) * bar.dur;
-        s.alpha =
-          BRIGHTEN_ALPHA * Math.min(1, remainingSec / BRIGHTEN_RELEASE_SEC);
+        const laneY = fx.getLaneSize().height;
+        // The playback cursor drives the brighten (NOT integrated wall-clock),
+        // so the highlight is glued to the bar on pause/scrub — see header.
+        const nowY = beatToY(fx.getPlaybackBeats());
+        for (const { note, color, durationSeconds } of sounding) {
+          if (shown >= BRIGHTEN_MAX_LIVE) break;
+          if (durationSeconds <= BRIGHTEN_MIN_SEC) continue;
+          // Fresh rect per tick → resize/zoom-proof.
+          const rect = noteToRect(note);
+          // The pitch is not on this axis (a layout may not carry it) — there
+          // is nowhere honest to paint, so skip it rather than invent a box.
+          if (!rect || rect.h <= 0) continue;
+          // Pixels of the bar still above the now-line: content-space distance
+          // from the cursor up to the note's top edge (rect.y = its end). Same
+          // mapping as the note itself, so it is exact under any tempo map.
+          const h = Math.min(rect.h, nowY - rect.y);
+          if (h <= 0) continue;
+          const s = spriteAt(shown++);
+          s.visible = true;
+          s.tint = color;
+          s.position.set(rect.x, laneY - h);
+          s.width = rect.w;
+          s.height = h;
+          // Release fade over the note's final BRIGHTEN_RELEASE_SEC of
+          // wall-clock, derived from the same cursor-driven remaining fraction.
+          const remainingSec = (h / rect.h) * durationSeconds;
+          s.alpha =
+            BRIGHTEN_ALPHA * Math.min(1, remainingSec / BRIGHTEN_RELEASE_SEC);
+        }
+      }
+      for (let i = shown; i < brightenSprites.length; i++) {
+        brightenSprites[i]!.visible = false;
       }
       return animating;
     };

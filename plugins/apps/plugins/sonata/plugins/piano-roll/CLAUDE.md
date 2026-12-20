@@ -91,6 +91,7 @@ frames at all. The contract lives in `web/internal/pixi/render-scheduler.ts`:
     - `EmitterOptions`
     - `FxContext`
     - `FxNoteEvent`
+    - `FxSoundingNote`
     - `FxToggleConfig`
     - `ParticleEmitter`
     - `SpawnSpec`

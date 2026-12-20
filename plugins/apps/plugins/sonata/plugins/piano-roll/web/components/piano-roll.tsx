@@ -486,6 +486,7 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
       // integrating wall-clock.
       getPlaybackBeats: () =>
         timelineRef.current.axisBeat(cursor.getPosition()),
+      isResting: () => cursor.getPosition().rest > 0,
     }),
     [cursor],
   );

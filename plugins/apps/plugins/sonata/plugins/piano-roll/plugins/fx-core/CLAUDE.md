@@ -12,7 +12,6 @@
   - Uses:
     - `apps/sonata/piano-roll.easeOutCubic`
     - `apps/sonata/piano-roll.FxContext`
-    - `apps/sonata/piano-roll.FxNoteEvent`
     - `apps/sonata/piano-roll.PianoRollFx`
     - `config_v2.ConfigV2`
     - `primitives/lazy-component.lazyComponent`

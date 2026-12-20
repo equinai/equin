@@ -38,8 +38,17 @@ export function createFxContext(input: {
   getProjection: () => Projection;
   getLaneSize: () => { width: number; height: number };
   getPlaybackBeats: () => number;
+  /** Whether the cursor sits in an A–B loop's rest, where nothing sounds. */
+  isResting: () => boolean;
 }): FxContext {
-  const { scene, app, getProjection, getLaneSize, getPlaybackBeats } = input;
+  const {
+    scene,
+    app,
+    getProjection,
+    getLaneSize,
+    getPlaybackBeats,
+    isResting,
+  } = input;
   return {
     layers: scene.fxLayers,
     // Wrapped (not passed bare) so the context never depends on the scene
@@ -49,6 +58,8 @@ export function createFxContext(input: {
     getProjection,
     getLaneSize,
     getPlaybackBeats,
+    getSoundingNotes: () =>
+      isResting() ? [] : scene.soundingAt(getPlaybackBeats()),
     onFrame: (update) => scene.onFrame(update),
     renderer: app.renderer,
     createEmitter,

@@ -16100,6 +16100,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `EmitterOptions`
               - `FxContext`
               - `FxNoteEvent`
+              - `FxSoundingNote`
               - `FxToggleConfig`
               - `ParticleEmitter`
               - `SpawnSpec`
@@ -16144,7 +16145,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `apps/sonata/piano-roll.easeOutCubic`
                   - `apps/sonata/piano-roll.FxContext`
-                  - `apps/sonata/piano-roll.FxNoteEvent`
                   - `apps/sonata/piano-roll.PianoRollFx`
                   - `config_v2.ConfigV2`
                   - `primitives/lazy-component.lazyComponent`
