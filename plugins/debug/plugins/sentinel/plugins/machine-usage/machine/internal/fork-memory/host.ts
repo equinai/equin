@@ -4,6 +4,7 @@ import {
   defineDaemon,
   type WorkerDaemonInstance,
 } from "@plugins/infra/plugins/spawn/plugins/daemon/server";
+import { forkMemoryWalksDir } from "../../../data-dirs";
 import type { ForkTree } from "./fork-tree-meter";
 import type { MainToWorkerFrame, WorkerToMainFrame } from "./protocol";
 
@@ -11,7 +12,8 @@ import type { MainToWorkerFrame, WorkerToMainFrame } from "./protocol";
 // first reading that needs it, kept for the backend's life (its change cache
 // is what keeps a reading near O(what changed)), asked one request per
 // reading. A worker that dies fails every request it held, loudly; the next
-// spawn starts with an empty cache.
+// spawn starts from the walks file (`forkMemoryWalksDir`) the last reading
+// left, as a restarted backend's does.
 
 export const forkMemoryDaemon = defineDaemon({
   name: "machine-usage.fork-memory",
@@ -76,22 +78,28 @@ function ensureWorker(): WorkerDaemonInstance {
  * Each fork-tree process's memory, bytes, with the tree's shared memory
  * charged once to its root; a process gone before it was read is absent.
  */
-export function measureForkTrees(
+export async function measureForkTrees(
   trees: ForkTree[],
 ): Promise<Map<number, number>> {
-  if (trees.length === 0) return Promise.resolve(new Map());
+  if (trees.length === 0) return new Map();
+  const walksDir = await forkMemoryWalksDir.ensure();
   const worker = ensureWorker();
   // Between incarnations postMessage drops the frame: fail now, not never.
   if (worker.state !== "running") {
-    return Promise.reject(
-      new Error("[machine-usage] fork-memory worker: respawning after a death"),
+    throw new Error(
+      "[machine-usage] fork-memory worker: respawning after a death",
     );
   }
   const id = nextId++;
   return worker.awaitReply(
     new Promise<Map<number, number>>((resolve, reject) => {
       pending.set(id, { resolve, reject });
-      const frame: MainToWorkerFrame = { type: "measure", id, trees };
+      const frame: MainToWorkerFrame = {
+        type: "measure",
+        id,
+        trees,
+        walksDir,
+      };
       worker.postMessage(frame);
     }),
   );

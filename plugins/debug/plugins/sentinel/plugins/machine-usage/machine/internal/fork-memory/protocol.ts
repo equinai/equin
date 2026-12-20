@@ -1,3 +1,4 @@
+import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import type { ForkTree } from "./fork-tree-meter";
 
 // The frames between a backend and its fork-memory worker: one request per
@@ -8,6 +9,12 @@ export type MainToWorkerFrame = {
   type: "measure";
   id: number;
   trees: ForkTree[];
+  /**
+   * Where the walks are kept across workers (`forkMemoryWalksDir`, created):
+   * its walks file is read when the worker's meter starts, rewritten after
+   * every reading.
+   */
+  walksDir: AppPath;
 };
 
 export type WorkerToMainFrame =

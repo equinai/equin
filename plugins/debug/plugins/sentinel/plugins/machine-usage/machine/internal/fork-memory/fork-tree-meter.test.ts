@@ -124,6 +124,42 @@ describe("createForkTreeMeter", () => {
     expect(walks()).toBe(3);
   });
 
+  it("re-walks after a restart only what moved since the earlier meter's walks", () => {
+    const heap = (priv: number) =>
+      region(1100, 100, { privateResidentPages: priv });
+    const before = fakeKernel({ 10: [TEXT], 11: [heap(3)], 12: [heap(4)] });
+    const tree = [{ root: 10, members: [11, 12] }];
+    before.meter.measure(tree);
+    // A new meter (a restarted backend's worker), on the same kernel, seeded
+    // with the walks; 12 allocated since.
+    const reads: number[] = [];
+    const stamps = new Map(before.stamps);
+    stamps.set(12, { startedAt: 1, footprintBytes: 300 });
+    const after = createForkTreeMeter({
+      readRegion: (pid, address) => {
+        reads.push(pid);
+        const maps: Record<number, Region[]> = {
+          10: [TEXT],
+          11: [heap(3)],
+          12: [heap(9)],
+        };
+        return maps[pid]?.find((r) => r.end > address) ?? null;
+      },
+      readStamp: (pid) => stamps.get(pid) ?? null,
+      pageBytes: PAGE,
+      known: JSON.parse(JSON.stringify(before.meter.walks())),
+    });
+    const out = after.measure(tree);
+    expect(reads).not.toContain(11);
+    expect(reads).toContain(12);
+    expect(out.get(11)).toBe(3 * PAGE);
+    expect(out.get(12)).toBe(9 * PAGE);
+    // A process gone since is not handed on.
+    stamps.delete(12);
+    after.measure([{ root: 10, members: [11] }]);
+    expect(after.walks().map((w) => w.pid)).toEqual([11]);
+  });
+
   it("leaves out a process gone before it was read", () => {
     const { meter } = fakeKernel({ 10: [TEXT] });
     const out = meter.measure([{ root: 10, members: [99] }]);

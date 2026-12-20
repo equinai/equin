@@ -43,6 +43,7 @@ export const dataDirsEntries: CollectedEntry[] = [
   { pluginPath: "debug/plugins/boot-events", id: "debug.boot-events", loader: () => import("@plugins/debug/plugins/boot-events/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "debug/plugins/browser-recordings", id: "debug.browser-recordings", loader: () => import("@plugins/debug/plugins/browser-recordings/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "debug/plugins/profiling/plugins/op-log", id: "debug.profiling.op-log", loader: () => import("@plugins/debug/plugins/profiling/plugins/op-log/data-dirs"), dependsOn: ["infra/plugins/paths"] },
+  { pluginPath: "debug/plugins/sentinel/plugins/machine-usage", id: "debug.sentinel.machine-usage", loader: () => import("@plugins/debug/plugins/sentinel/plugins/machine-usage/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "debug/plugins/sentinel/plugins/status-file", id: "debug.sentinel.status-file", loader: () => import("@plugins/debug/plugins/sentinel/plugins/status-file/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "debug/plugins/tests", id: "debug.tests", loader: () => import("@plugins/debug/plugins/tests/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "framework/plugins/cli", id: "framework.cli", loader: () => import("@plugins/framework/plugins/cli/data-dirs"), dependsOn: ["infra/plugins/paths"] },

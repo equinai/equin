@@ -81,6 +81,15 @@ so Postgres is the only owner measured this way:
   footprint and start time did not move is not walked again (about half
   change in 30 s). Measured: 1.3 s cold, 0.7 s warm for ~250–330 processes,
   off the event loop.
+- **The walks outlive the worker.** After every reading the worker writes its
+  walks (pid, start, footprint → private pages and shared objects) to
+  `cache/fork-memory-walks/walks.json` (`data-dirs/`), and a new worker — a
+  restarted backend's — starts its meter from them, so it re-walks only the
+  processes whose stamp moved — not every backend after each of main's
+  restarts. Every backend's worker shares the one file: a walk is a fact
+  about a process incarnation, true whoever wrote it.
+- The sampler tick's own CPU on the backend's thread is ~30 ms; the rest of
+  its time is the awaited `ps` and worker.
 - A process gone mid-walk is left out (its footprint reader answers for it, or
   its `ps` resident size); a dead worker fails the reading loudly.
 

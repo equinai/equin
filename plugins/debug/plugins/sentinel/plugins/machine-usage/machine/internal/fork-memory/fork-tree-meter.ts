@@ -26,6 +26,13 @@
 //   footprint is private + mapped shared, so a backend that allocated, freed or
 //   touched anything moved it. Measured: about half the backends change in
 //   30 s (7–102 new, 39–81 changed of ~210–310).
+// - **What was walked outlives the meter** (`known` / `walks()`): the walks
+//   are facts about a process incarnation (pid + start + footprint), true
+//   whoever read them, so a meter seeded with a previous one's walks re-walks
+//   only what changed since — a restarted backend's first reading included
+//   (cold, ~14,000 region reads: 1.5–1.9 s on a loaded host).
+
+import { hashHex } from "@plugins/packages/plugins/string-hash/core";
 
 /** proc_regioninfo's share modes (mach/vm_region.h SM_*). */
 const SM_COW = 1;
@@ -81,6 +88,14 @@ interface Measured {
   walk: Walk;
 }
 
+/** One process's walk as plain data: what a meter hands the next one. */
+export interface KnownWalk {
+  pid: number;
+  stamp: ProcessStamp;
+  privatePages: number;
+  sharedObjects: [objectId: number, pages: number][];
+}
+
 /**
  * A range a fork inherits at the same address and cannot hold private pages
  * in: the parent's shared-inherited segment (counted once, from the parent),
@@ -100,6 +115,8 @@ export interface ForkTreeMeter {
    * its root; a process gone (or refused) before it was read is absent.
    */
   measure(trees: readonly ForkTree[]): Map<number, number>;
+  /** Every live process's last walk, for a later meter's `known`. */
+  walks(): KnownWalk[];
 }
 
 export function createForkTreeMeter(opts: {
@@ -107,9 +124,25 @@ export function createForkTreeMeter(opts: {
   /** The process's stamp, or null when gone or refused. */
   readStamp: (pid: number) => ProcessStamp | null;
   pageBytes: number;
+  /**
+   * Walks an earlier meter made (`walks()`): each is reused only while its
+   * process's stamp has not moved, like this meter's own.
+   */
+  known?: readonly KnownWalk[];
 }): ForkTreeMeter {
   const { readRegion, readStamp, pageBytes } = opts;
-  const measured = new Map<number, Measured>();
+  const measured = new Map<number, Measured>(
+    (opts.known ?? []).map((k) => [
+      k.pid,
+      {
+        stamp: k.stamp,
+        walk: {
+          privatePages: k.privatePages,
+          sharedObjects: new Map(k.sharedObjects),
+        },
+      },
+    ]),
+  );
 
   /**
    * Every region of `pid` but the `skip` ranges (start → end); into
@@ -203,5 +236,34 @@ export function createForkTreeMeter(opts: {
       }
       return out;
     },
+    walks() {
+      return [...measured].map(([pid, { stamp, walk }]) => ({
+        pid,
+        stamp,
+        privatePages: walk.privatePages,
+        sharedObjects: [...walk.sharedObjects],
+      }));
+    },
   };
 }
+
+/**
+ * Which meter made a walk: a digest of the code that decides what a walk
+ * counts. A walk handed on (`walks()` → `known`) is reused only by a meter of
+ * the same code, so a changed rule — another checkout's, or main's next
+ * commit — never reads walks counted the old way; no version to remember to
+ * bump. (A bundled release spells the code differently: its own digest, one
+ * full walk.)
+ */
+export const FORK_TREE_METER_CODE: string = hashHex(
+  [
+    String(createForkTreeMeter),
+    String(inheritedUnwritable),
+    JSON.stringify([
+      [...PRIVATE_MODES],
+      [...SHARED_MODES],
+      INHERIT_SHARE,
+      VM_PROT_WRITE,
+    ]),
+  ].join("\n"),
+);
