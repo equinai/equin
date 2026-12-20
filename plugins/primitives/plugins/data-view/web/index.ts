@@ -5,7 +5,10 @@ import {
   describeGroupBy,
   GroupByControl,
 } from "./components/settings/group-by-control";
-import { PropertiesControl } from "./components/settings/properties-control";
+import {
+  describeProperties,
+  PropertiesControl,
+} from "./components/settings/properties-control";
 import { FoldControl } from "./components/settings/fold-control";
 import {
   ExpandAllSetting,
@@ -360,11 +363,19 @@ export default {
     // DataViewSettingsContext and declares its own `isApplicable` so the menu
     // gates visibility generically (never naming a specific setting).
     // Properties: which fields render in the body + their order (Notion-style).
+    // Promotable: `promotedSettings={["data-view.properties"]}` draws it as a
+    // toolbar control of its own ("Properties │ 4 of 9 shown" in the labelled
+    // form), for a surface whose fields are worth reaching in one click.
     DataViewSlots.Setting({
       id: "data-view.properties",
       scope: "view",
       isApplicable: (ctx) => ctx.fields.length > 1,
       component: PropertiesControl,
+      promote: {
+        label: "Properties",
+        icon: symbol("view-column"),
+        describe: describeProperties,
+      },
     }),
     // Group-by: sections the rows by a groupable field.
     // Promotable: `promotedSettings={["data-view.group-by"]}` draws it as a

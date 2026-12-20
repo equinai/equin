@@ -2083,7 +2083,8 @@ order). The commit pane's Group by, beside Filter and Sort.
 - The setting declares how it reads as a control:
   `promote: { label, icon, describe?(ctx) }` (`DataViewSettingPromotion`;
   `describe` is pure, the trigger's words — "Group by: Plugin" — `null` at its
-  default). Group-by declares one; a promoted id naming no setting, or a setting
+  default). Group-by ("Plugin") and Properties ("4 of 9 shown", `null` while the
+  view shows the schema's default set) declare one; a promoted id naming no setting, or a setting
   without `promote`, throws in `useToolbarControls`.
 - `useToolbarControls` resolves it into the same `ToolbarControl` panel arm
   (`ToolbarPanel`: `label`, `icon`, precomputed `summary`, `narrows`,

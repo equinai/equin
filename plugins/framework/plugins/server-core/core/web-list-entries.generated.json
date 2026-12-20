@@ -1690,7 +1690,7 @@
   {"list":"primitives.data-view.grouping","plugin":"fields.enum.data-view-group","fact":{"companion":true,"groupings":[{"id":"value","label":"Value","oneBucketPerValue":true,"plan":{"$code":true}}],"label":"Group by","match":"enum"}},
   {"list":"primitives.data-view.grouping","plugin":"fields.tag.data-view-group","fact":{"companion":true,"groupings":[{"id":"tree","label":"Nested","oneBucketPerValue":true,"plan":{"$code":true}}],"label":"Group by","match":"tag"}},
   {"list":"primitives.data-view.row-order","plugin":"primitives.data-view.view-order","fact":{"component":{"$code":true},"id":"view-order"}},
-  {"list":"primitives.data-view.setting","plugin":"primitives.data-view","fact":{"component":{"$code":true},"id":"data-view.properties","isApplicable":{"$code":true},"scope":"view"}},
+  {"list":"primitives.data-view.setting","plugin":"primitives.data-view","fact":{"component":{"$code":true},"id":"data-view.properties","isApplicable":{"$code":true},"promote":{"describe":{"$code":true},"icon":{"kind":"symbol","name":"view-column"},"label":"Properties"},"scope":"view"}},
   {"list":"primitives.data-view.setting","plugin":"primitives.data-view","fact":{"component":{"$code":true},"id":"data-view.group-by","isApplicable":{"$code":true},"promote":{"describe":{"$code":true},"icon":{"kind":"symbol","name":"stacks"},"label":"Group by"},"scope":"view"}},
   {"list":"primitives.data-view.setting","plugin":"primitives.data-view","fact":{"component":{"$code":true},"id":"data-view.fold","isApplicable":{"$code":true},"scope":"view"}},
   {"list":"primitives.data-view.setting","plugin":"primitives.data-view","fact":{"component":{"$code":true},"id":"data-view.expand-all","isApplicable":{"$code":true},"scope":"view"}},

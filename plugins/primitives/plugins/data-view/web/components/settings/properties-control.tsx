@@ -23,7 +23,10 @@ import {
 } from "../../internal/use-properties-controller";
 import { usePlacement, usePropertyBands } from "../../internal/use-placement";
 import { FieldSections } from "../../internal/field-sections";
-import { useDataViewControls } from "../controls/controls-context";
+import {
+  useDataViewControls,
+  type DataViewControlsContextValue,
+} from "../controls/controls-context";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 
@@ -46,6 +49,30 @@ const SLOT_LABELS: Record<Slot, string> = {
 
 /** A view placing no fields by slot: the editor shows one band per source. */
 const NO_SLOTS: ViewSlots = {};
+
+/**
+ * Which fields the active view's Properties list switches on, in words — the
+ * promoted Properties trigger's tooltip and labelled value ("4 of 9 shown");
+ * `null` while the view has no list of its own (the schema's default set).
+ * Counts the list's unhidden entries the schema still declares, each id once
+ * — a field the list does not name is hidden (`ViewState.properties`). A
+ * slotted view may still leave a switched-on field undrawn (no slot takes
+ * it: `resolvePlacement`), which needs field kinds this pure read has not.
+ * Pure: a closed trigger mounts no panel.
+ */
+export function describeProperties(
+  ctx: DataViewControlsContextValue,
+): string | null {
+  const list = ctx.activeState.properties;
+  if (list == null) return null;
+  const declared = new Set(ctx.fields.map((f) => f.id));
+  const shown = new Set(
+    list
+      .filter((e) => e.hidden !== true && declared.has(e.id))
+      .map((e) => e.id),
+  );
+  return `${shown.size} of ${declared.size} shown`;
+}
 
 /**
  * Properties setting (a `view`-scope settings contribution): a per-view-instance

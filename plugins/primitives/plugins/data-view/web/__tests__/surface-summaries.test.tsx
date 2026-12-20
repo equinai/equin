@@ -23,6 +23,7 @@ import {
 } from "../components/controls/controls-context";
 import { SettingsControlPanel } from "../components/settings/settings-control-panel";
 import { describeGroupBy } from "../components/settings/group-by-control";
+import { describeProperties } from "../components/settings/properties-control";
 import { GroupedSections } from "../internal/grouped-sections";
 import { HiddenRowsFooter } from "../components/hidden-rows-footer";
 import { DataViewSlots } from "../slots";
@@ -67,8 +68,9 @@ const plugin = {
         describe: describeGroupBy,
       },
     }),
+    // A setting that declares no `promote`.
     DataViewSlots.Setting({
-      id: "data-view.properties",
+      id: "test.unpromotable",
       scope: "view",
       component: PropertiesPanel,
     }),
@@ -138,7 +140,7 @@ describe("promotedSettings", () => {
       renderToolbar({ promotedSettings: ["data-view.nope"] }),
     ).toThrow(/no DataViewSlots\.Setting contributes/);
     expect(() =>
-      renderToolbar({ promotedSettings: ["data-view.properties"] }),
+      renderToolbar({ promotedSettings: ["test.unpromotable"] }),
     ).toThrow(/declares no `promote`/);
   });
 
@@ -154,6 +156,32 @@ describe("promotedSettings", () => {
     );
     expect(screen.queryByText("group-by panel")).toBeNull();
     expect(screen.getByText("properties panel")).toBeTruthy();
+  });
+});
+
+describe("describeProperties (the promoted Properties trigger's words)", () => {
+  const fields = ["a", "b", "c"].map((id) => ({ id, label: id }));
+  const at = (properties: ViewState["properties"]) =>
+    ctx({ fields, activeState: { properties } } as never);
+
+  it("says nothing while the view shows the schema's default set", () => {
+    expect(describeProperties(at(null))).toBeNull();
+    expect(describeProperties(at(undefined))).toBeNull();
+  });
+
+  it("counts the listed, unhidden fields the schema still declares", () => {
+    // `a` listed twice counts once, `b` hidden, `c` unlisted (hidden),
+    // `gone` no longer in the schema.
+    expect(
+      describeProperties(
+        at([
+          { id: "a" },
+          { id: "a" },
+          { id: "b", hidden: true },
+          { id: "gone" },
+        ]),
+      ),
+    ).toBe("1 of 3 shown");
   });
 });
 

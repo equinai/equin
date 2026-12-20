@@ -3136,8 +3136,8 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    * opening that setting alone, ahead of the other controls, in this order.
    * The settings panel then leaves them out. A setting must declare
    * `promote` (its trigger's glyph, name and what it is set to); an id naming
-   * no setting, or one without `promote`, throws. Group-by stays in View
-   * settings unless promoted.
+   * no setting, or one without `promote`, throws. Group-by, Properties and
+   * the masonry zoom declare one, and stay in View settings unless promoted.
    */
   promotedSettings?: readonly string[];
   /**
