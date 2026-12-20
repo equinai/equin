@@ -2,6 +2,7 @@ import {
   hostCpuCeiling,
   cpuBudget,
   E2E_CALL_SLOTS,
+  HOST_POOLS,
   hostPoolsFor,
   type HostFacts,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
@@ -19,7 +20,7 @@ type Check = { id: string; description: string; run(): Promise<CheckResult> };
  * agent sessions, editors, one Postgres — so pretending to schedule cores here
  * would be false precision dressed as rigour. What the bar is FOR is catching a
  * pool declared at an implausible size: at 2× the core count today's declarations
- * sit at 33 of 32 + 1 (`ALLOWANCES`) on the reference host, and a `size: 50`
+ * sit at 34 of 32 + 2 (`ALLOWANCES`) on the reference host, and a `size: 50`
  * pool trips it loudly.
  */
 const MAX_OVERSUBSCRIPTION = 2;
@@ -35,8 +36,16 @@ const MAX_OVERSUBSCRIPTION = 2;
  *   runs (two agent calls waited ≥ 110 s and ≥ 226 s); carved out of the
  *   script slots instead, script waits would go from 37 to 461 min over
  *   2026-12-06 → 12-08 (op-log replay, host-admission's CLAUDE.md).
+ * - the `dep-store-copy` slot: a pool that bounds DOWN work that ran
+ *   unadmitted — seed copies of the dependency-store pool (`cp -cR`, metadata
+ *   load, ~1 s of CPU per 10 s), 2–4 at once on 2026-12-20 while main's reads
+ *   took 0.7–1.4 s. It admits nothing that did not already run; counting it
+ *   against the bar would make bounding work cost room.
  */
-const ALLOWANCES = { "e2e call slots": E2E_CALL_SLOTS } as const;
+const ALLOWANCES = {
+  "e2e call slots": E2E_CALL_SLOTS,
+  "dep-store copy": HOST_POOLS["dep-store-copy"].size,
+} as const;
 const allowed = Object.values(ALLOWANCES).reduce((sum, n) => sum + n, 0);
 
 /**

@@ -6,7 +6,6 @@ import {
 import { mkdir, rename, rm } from "node:fs/promises";
 import { lstat, readdir, stat } from "@plugins/packages/plugins/timed-fs/core";
 import { basename, join } from "node:path";
-import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import type { CheckoutTier } from "@plugins/infra/plugins/git/plugins/index-refresh/server";
 import {
   holdSeed,
@@ -19,6 +18,7 @@ import {
   type TakenEntry,
   takeOldest,
 } from "./rename-pool";
+import type { CopySpawn, SeedCopyGate } from "./seed-copy-gate";
 
 // A removed checkout's installed dependency store, handed to the next checkout
 // instead of being deleted while that checkout installs one from scratch.
@@ -85,6 +85,17 @@ import {
 //
 // THE POOL'S NAMES and how an entry is taken: `rename-pool.ts`, shared with
 // the tree pool (`tree-pool.ts`).
+//
+// ONE COPY AT A TIME, HOST-WIDE. A copy is ~140k per-file clones (30–75 s in
+// the foreground) and its load is filesystem metadata, which slows every
+// other process's lstat and rename: 2026-12-20 12:57–13:29, 2–4 copies ran at
+// once and main's reads took 0.7–1.4 s (task-1797773143-ytvy0p). So a copy
+// holds the host's `dep-store-copy` slot (seed-copy-gate.ts) — a launch's at
+// `normal` priority, a spare refill's at `low` — and, once admitted, looks for
+// a published entry again first: a store reaped while it waited is a rename,
+// not a copy. Not a directory `clonefile` of the whole store either: measured
+// 2026-12-20, it was 2.6 s, and a rename elsewhere on the volume waited all
+// 2.6 s (the rename lock, above).
 
 const STORE_REL = join("node_modules", ".bun");
 const NODE_MODULES = "node_modules";
@@ -261,8 +272,11 @@ async function harvest(
 
 export type AdoptResult =
   | { kind: "adopted"; entry: string; ageMs: number }
-  /** The pool's seed, copied file by file; it stays in the pool. */
-  | { kind: "cloned"; entry: string; ageMs: number }
+  /**
+   * The pool's seed, copied file by file; it stays in the pool. `queuedMs`:
+   * the wait for the host's one copy slot.
+   */
+  | { kind: "cloned"; entry: string; ageMs: number; queuedMs: number }
   /** The checkout already has a `node_modules`: its own tree is newer than anything waiting. */
   | { kind: "present" }
   /** Nothing waiting (or every entry was taken first): the install is a cold one. */
@@ -286,8 +300,11 @@ export async function adoptDepStore(
   repoRoot: AppPath,
   checkout: string,
   now: number,
-  // The seed copy's tier: whoever waits on the checkout (checkout-tier.ts).
+  // Whoever waits on the checkout (checkout-tier.ts): a launch's copy goes
+  // before a spare refill's in the copy slot's line.
   tier: CheckoutTier,
+  copyGate: SeedCopyGate,
+  signal?: AbortSignal,
 ): Promise<AdoptResult> {
   if (await exists(join(checkout, NODE_MODULES))) return { kind: "present" };
   const pool = depStorePool(repoRoot);
@@ -296,7 +313,20 @@ export async function adoptDepStore(
   // No lock-free copy (off macOS): the pool keeps no seed, and the last
   // store is handed away like any other.
   if (FILE_CLONE_ARGV === null) return { kind: "none" };
-  return cloneSeed(pool, FILE_CLONE_ARGV, checkout, now, tier);
+  const argv = FILE_CLONE_ARGV;
+  const t0 = performance.now();
+  return copyGate(
+    tier === "foreground" ? "normal" : "low",
+    async (spawn) => {
+      const queuedMs = Math.round(performance.now() - t0);
+      // Harvested while this waited: a rename instead of a copy. Its age is
+      // judged by the caller's clock plus the wait.
+      const late = await takeOldest(pool, now + queuedMs);
+      if (late !== null) return moveIn(pool, late, checkout);
+      return cloneSeed(pool, argv, spawn, checkout, now, queuedMs);
+    },
+    signal,
+  );
 }
 
 async function moveIn(
@@ -328,9 +358,10 @@ async function moveIn(
 async function cloneSeed(
   pool: RenamePool,
   argv: readonly string[],
+  spawn: CopySpawn,
   checkout: string,
   now: number,
-  tier: CheckoutTier,
+  queuedMs: number,
 ): Promise<AdoptResult> {
   const seed = await holdSeed(pool);
   if (seed === null) return { kind: "none" };
@@ -345,8 +376,7 @@ async function cloneSeed(
   try {
     let r;
     try {
-      r = await spawnCaptured([...argv, join(seed.path, STORE_DIR), copied], {
-        tier,
+      r = await spawn([...argv, join(seed.path, STORE_DIR), copied], {
         timeoutMs: CLONE_TIMEOUT_MS,
       });
     } finally {
@@ -372,6 +402,7 @@ async function cloneSeed(
     kind: "cloned",
     entry: seed.entry,
     ageMs: now - seed.madeAt,
+    queuedMs,
   };
 }
 
@@ -393,7 +424,7 @@ export function describeAdoption(r: AdoptResult): string {
     case "adopted":
       return `dependency store adopted from ${r.entry} (harvested ${Math.round(r.ageMs / 60_000)} min ago)`;
     case "cloned":
-      return `dependency store cloned file by file from ${r.entry} (harvested ${Math.round(r.ageMs / 60_000)} min ago; kept as the pool's seed)`;
+      return `dependency store cloned file by file from ${r.entry} (harvested ${Math.round(r.ageMs / 60_000)} min ago; kept as the pool's seed; waited ${(r.queuedMs / 1000).toFixed(1)} s for the copy slot)`;
     case "present":
       return "dependency store already in place";
     case "none":

@@ -4,6 +4,7 @@ import { CLI_NAME } from "@plugins/framework/plugins/cli/plugins/cli-name/core";
 import { envEntries } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { type AdoptResult, adoptDepStore } from "./dep-store-pool";
+import { seedCopyGate } from "./seed-copy-gate";
 import { type OnSetupStep, timeStep } from "./setup-steps";
 import type { CheckoutTier } from "@plugins/infra/plugins/git/plugins/index-refresh/server";
 
@@ -48,7 +49,7 @@ export async function installCheckout(
   signal?: AbortSignal,
 ): Promise<AdoptResult> {
   const depStore = await timeStep(opts.onStep, "dep-store", () =>
-    adoptDepStore(repoRoot, path, Date.now(), opts.tier),
+    adoptDepStore(repoRoot, path, Date.now(), opts.tier, seedCopyGate, signal),
   );
   const argv = [join(path, CLI_NAME), "install"];
   // At the tier of whoever waits on the checkout (checkout-tier.ts).

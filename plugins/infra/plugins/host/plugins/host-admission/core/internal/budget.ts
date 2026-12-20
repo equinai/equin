@@ -298,6 +298,15 @@ export function hostPoolsFor(host: HostFacts) {
     // CONSTANT: a child's cost is the same on every box, and the size names
     // the slot files.
     "worktree-prepare": { size: 4 },
+    // One copy of the dependency-store pool's seed (`cp -cR`: an APFS clone
+    // per FILE, ~140k entries, `infra/worktree`'s dep-store-pool.ts). The
+    // load is filesystem METADATA, which no CPU or memory window sees: on
+    // 2026-12-20 12:57–13:29 two to four ran at once, and main's reads went
+    // 0.7–1.4 s (task-1797773143-ytvy0p: lstat ×3,000 max 155 ms with none
+    // running, 1,077 ms with two). One at a time: a copy is 30–75 s held in
+    // the foreground, and copies are rare once the pool has stock. A
+    // CONSTANT: the size names the slot files.
+    "dep-store-copy": { size: 1 },
   } as const satisfies Record<string, HostPoolEntry>;
 }
 

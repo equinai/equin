@@ -37,6 +37,7 @@ pool says can move any other pool's capacity:
 | `type-check-worker` | 2 | foreground | live repo-program type-check workers (7–14 GB each); laned by its owner (`type-check/server`): background may hold 1 |
 | `type-check-light` | 3 | foreground | live SMALL type-check workers (every program ≤ 100 sources, ≤ 3.4 GB physical footprint measured; the worker refuses a larger one and is re-admitted above); laned: background may hold 2 |
 | `worktree-prepare` | 4 | inherit | booted `worktree.prepare` children (an agent checkout being made) — the job's `admission` pool, taken by the child BEFORE it boots and held until it exits, so a launch storm's queued checkouts hold no database connection (2026-10-28: twenty children at once ran pgbouncer out of `max_client_conn`) |
+| `dep-store-copy` | 1 | foreground | copies of the dependency-store pool's seed (`cp -cR`, an APFS clone per file, ~140k entries; `infra/worktree`) — filesystem metadata load no CPU or memory window sees: 2–4 at once slowed main's reads to 0.7–1.4 s (2026-12-20). A launch's copy is `normal`, a spare refill's `low` |
 
 The `holder` column is declared at each `defineHostPool` call (see *A scarce
 slot's holder runs in the foreground* below), not in `HOST_POOLS`. The

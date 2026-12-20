@@ -255,6 +255,15 @@ install, at any tier. It ran per launch, and the reap then deleted the same
   7-day boundary disagreed on which entry it was, and a harvest stamped
   before its walk could publish an entry older than it. Entry names are
   stamped at the publishing rename (`publishEntry`'s clock).
+- **One copy at a time, host-wide** (`seed-copy-gate.ts`, host-admission's
+  `dep-store-copy` pool, size 1, foreground holder). A copy is ~140k per-file
+  clones; its load is filesystem metadata, which no CPU/memory window counts:
+  2–4 at once slowed main's reads to 0.7–1.4 s (2026-12-20). A launch's copy
+  queues `normal`, a spare refill's `low`. Once admitted it tries `takeOldest`
+  again — a store reaped meanwhile is a rename. The gate is a required
+  parameter of `adoptDepStore`, so tests never take the host slot. A
+  directory `clonefile` of the whole store is no alternative: 2.6 s, and every
+  rename on the volume waits it out.
 - **A copy is moved in only whole**: it is written under an owned transient
   dir (`holdTransient`: its writer holds a flock on `.owner`, which the sweep
   must take before it deletes the dir — the 1 h grace is wall time, the copy's

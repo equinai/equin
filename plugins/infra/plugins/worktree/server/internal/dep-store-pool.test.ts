@@ -29,6 +29,13 @@ import {
   harvestDepStore,
 } from "./dep-store-pool";
 import { holdSeed, holdTransient, type RenamePool } from "./rename-pool";
+import type { SeedCopyGate } from "./seed-copy-gate";
+import { createSemaphore } from "@plugins/packages/plugins/semaphore/core";
+import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
+
+/** No bound, no wait: the copy runs as it is asked to (never the host's slot). */
+const gate: SeedCopyGate = (_priority, fn) =>
+  fn((argv, opts) => spawnCaptured(argv, { ...opts, tier: "background" }));
 
 const DAY = 24 * 60 * 60_000;
 let base: AppPath;
@@ -190,7 +197,7 @@ describe("adoptDepStore", () => {
     await harvestAt(installedCheckout("att-2", "b@1.0.0"), 2000);
     await harvestAt(installedCheckout("att-3", "c@1.0.0"), 3000);
     const fresh = emptyCheckout("fresh");
-    expect(await adoptDepStore(repo, fresh, 3500, "background")).toEqual({
+    expect(await adoptDepStore(repo, fresh, 3500, "background", gate)).toEqual({
       kind: "adopted",
       entry: "2000-att-2",
       ageMs: 1500,
@@ -221,6 +228,7 @@ describe("adoptDepStore", () => {
         emptyCheckout(`fresh-${d}`),
         d * day,
         "background",
+        gate,
       );
       if (r.kind !== "adopted") throw new Error(`day ${d}: ${r.kind}`);
       taken.push(r.entry);
@@ -239,6 +247,7 @@ describe("adoptDepStore", () => {
       emptyCheckout("fresh"),
       9 * day,
       "background",
+      gate,
     );
     expect(r).toEqual({
       kind: "adopted",
@@ -253,7 +262,9 @@ describe("adoptDepStore", () => {
     await harvestAt(installedCheckout("att-1"), 1000);
     const claimed = emptyCheckout("claimed");
     mkdirSync(join(claimed, "node_modules"));
-    expect(await adoptDepStore(repo, claimed, 2000, "background")).toEqual({
+    expect(
+      await adoptDepStore(repo, claimed, 2000, "background", gate),
+    ).toEqual({
       kind: "present",
     });
     expect(poolNames()).toEqual(["seed"]);
@@ -262,10 +273,11 @@ describe("adoptDepStore", () => {
   test("with no entry left, the checkout gets a file-by-file copy of the seed", async () => {
     await harvestAt(installedCheckout("att-1", "a@1.0.0"), 1000);
     const fresh = emptyCheckout("fresh");
-    expect(await adoptDepStore(repo, fresh, 2000, "background")).toEqual({
+    expect(await adoptDepStore(repo, fresh, 2000, "background", gate)).toEqual({
       kind: "cloned",
       entry: "1000-att-1",
       ageMs: 1000,
+      queuedMs: 0,
     });
     const file = join(fresh, "node_modules", ".bun", "a@1.0.0", "index.js");
     expect(readFileSync(file, "utf8")).toBe("// a@1.0.0\n");
@@ -275,9 +287,9 @@ describe("adoptDepStore", () => {
     // A copy, not a link: editing it leaves the seed as it was.
     writeFileSync(file, "// edited\n");
     const second = emptyCheckout("second");
-    expect((await adoptDepStore(repo, second, 3000, "background")).kind).toBe(
-      "cloned",
-    );
+    expect(
+      (await adoptDepStore(repo, second, 3000, "background", gate)).kind,
+    ).toBe("cloned");
     expect(
       readFileSync(
         join(second, "node_modules", ".bun", "a@1.0.0", "index.js"),
@@ -294,7 +306,7 @@ describe("adoptDepStore", () => {
     );
     await harvestAt(checkout, 1000);
     const fresh = emptyCheckout("fresh");
-    await adoptDepStore(repo, fresh, 2000, "background");
+    await adoptDepStore(repo, fresh, 2000, "background", gate);
     expect(readlinkSync(join(fresh, "node_modules", ".bun", "link-to-a"))).toBe(
       "../a@1.0.0",
     );
@@ -304,7 +316,7 @@ describe("adoptDepStore", () => {
     await harvestAt(installedCheckout("att-1"), 1000);
     const checkouts = ["a", "b", "c", "d"].map(emptyCheckout);
     const results = await Promise.all(
-      checkouts.map((c) => adoptDepStore(repo, c, 2000, "background")),
+      checkouts.map((c) => adoptDepStore(repo, c, 2000, "background", gate)),
     );
     for (const [i, r] of results.entries()) {
       expect(r.kind).toBe("cloned");
@@ -329,7 +341,7 @@ describe("adoptDepStore", () => {
     // One takes the entry, the others copy the seed.
     await Promise.all(
       ["x", "y", "z"].map((c) =>
-        adoptDepStore(repo, emptyCheckout(c), 2500, "background"),
+        adoptDepStore(repo, emptyCheckout(c), 2500, "background", gate),
       ),
     );
     await Bun.sleep(50);
@@ -346,8 +358,8 @@ describe("adoptDepStore", () => {
     await harvestAt(installedCheckout("att-2", "b@1.0.0"), 2000);
     const late = 1000 + 7 * DAY + 500; // the seed is past the bound by this clock
     const [x, y] = await Promise.all([
-      adoptDepStore(repo, emptyCheckout("x"), late, "background"),
-      adoptDepStore(repo, emptyCheckout("y"), 2500, "background"),
+      adoptDepStore(repo, emptyCheckout("x"), late, "background", gate),
+      adoptDepStore(repo, emptyCheckout("y"), 2500, "background", gate),
     ]);
     const byKind = Object.fromEntries([x, y].map((r) => [r.kind, r]));
     expect(Object.keys(byKind).sort()).toEqual(["adopted", "cloned"]);
@@ -361,6 +373,7 @@ describe("adoptDepStore", () => {
         emptyCheckout("z"),
         2000 + 8 * DAY,
         "background",
+        gate,
       ),
     ).toMatchObject({ kind: "cloned", entry: "1000-att-1" });
     expect(poolNames()).toEqual(["seed"]);
@@ -373,13 +386,13 @@ describe("adoptDepStore", () => {
     await harvestAt(installedCheckout("att-1", "a@1.0.0"), 1000); // the seed
     await harvestAt(installedCheckout("att-2", "b@1.0.0"), 500);
     expect(
-      await adoptDepStore(repo, emptyCheckout("x"), 2000, "background"),
+      await adoptDepStore(repo, emptyCheckout("x"), 2000, "background", gate),
     ).toMatchObject({
       kind: "adopted",
       entry: "500-att-2",
     });
     expect(
-      await adoptDepStore(repo, emptyCheckout("y"), 2000, "background"),
+      await adoptDepStore(repo, emptyCheckout("y"), 2000, "background", gate),
     ).toMatchObject({
       kind: "cloned",
       entry: "1000-att-1",
@@ -396,11 +409,18 @@ describe("adoptDepStore", () => {
       join(pool, ".claimed-2500-2000-att-2-x"),
     );
     expect(
-      await adoptDepStore(repo, emptyCheckout("fresh"), 3000, "background"),
+      await adoptDepStore(
+        repo,
+        emptyCheckout("fresh"),
+        3000,
+        "background",
+        gate,
+      ),
     ).toEqual({
       kind: "cloned",
       entry: "1000-att-1",
       ageMs: 2000,
+      queuedMs: 0,
     });
   });
 
@@ -408,7 +428,7 @@ describe("adoptDepStore", () => {
     await harvestAt(installedCheckout("att-1"), 1000); // the seed
     await harvestAt(installedCheckout("att-2"), 2000);
     const gone = join(base, "gone"); // never created: mkdir of its node_modules fails
-    expect(adoptDepStore(repo, gone, 2500, "background")).rejects.toThrow(
+    expect(adoptDepStore(repo, gone, 2500, "background", gate)).rejects.toThrow(
       "ENOENT",
     );
     await Bun.sleep(50);
@@ -427,9 +447,9 @@ describe("adoptDepStore", () => {
     );
     chmodSync(file, 0o000);
     const fresh = emptyCheckout("fresh");
-    expect(adoptDepStore(repo, fresh, 2000, "background")).rejects.toThrow(
-      "copying the pool's seed",
-    );
+    expect(
+      adoptDepStore(repo, fresh, 2000, "background", gate),
+    ).rejects.toThrow("copying the pool's seed");
     await Bun.sleep(200);
     chmodSync(file, 0o644);
     expect(existsSync(join(fresh, "node_modules", ".bun"))).toBe(false);
@@ -440,14 +460,26 @@ describe("adoptDepStore", () => {
     await harvestAt(installedCheckout("att-1"), 8 * DAY); // the seed
     await harvestAt(installedCheckout("att-2"), 1000);
     expect(
-      await adoptDepStore(repo, emptyCheckout("fresh"), 9 * DAY, "background"),
+      await adoptDepStore(
+        repo,
+        emptyCheckout("fresh"),
+        9 * DAY,
+        "background",
+        gate,
+      ),
     ).toMatchObject({ kind: "cloned", entry: `${8 * DAY}-att-1` });
     expect(poolNames()).toEqual(["1000-att-2", "seed"]);
   });
 
   test("an empty pool is a cold install", async () => {
     expect(
-      await adoptDepStore(repo, emptyCheckout("fresh"), 1000, "background"),
+      await adoptDepStore(
+        repo,
+        emptyCheckout("fresh"),
+        1000,
+        "background",
+        gate,
+      ),
     ).toEqual({
       kind: "none",
     });
@@ -544,5 +576,68 @@ describe("emptyDepStorePool", () => {
 
   test("an absent pool is empty", async () => {
     expect(await emptyDepStorePool(repo, 1000)).toBe(0);
+  });
+});
+
+describe("adoptDepStore's copy slot", () => {
+  /** A one-slot gate that records the priorities asked and the copies' overlap. */
+  function oneSlotGate() {
+    const priorities: string[] = [];
+    let running = 0;
+    let maxRunning = 0;
+    const sem = createSemaphore(1);
+    const g: SeedCopyGate = (priority, fn) => {
+      priorities.push(priority);
+      return sem.run(async () => {
+        running++;
+        maxRunning = Math.max(maxRunning, running);
+        try {
+          return await gate(priority, fn);
+        } finally {
+          running--;
+        }
+      });
+    };
+    return { g, priorities, maxRunning: () => maxRunning };
+  }
+
+  test("a launch's copy asks normal priority, a spare refill's low", async () => {
+    await harvestAt(installedCheckout("att-1"), 1000);
+    const slot = oneSlotGate();
+    await adoptDepStore(repo, emptyCheckout("x"), 2000, "foreground", slot.g);
+    await adoptDepStore(repo, emptyCheckout("y"), 2000, "background", slot.g);
+    expect(slot.priorities).toEqual(["normal", "low"]);
+  });
+
+  test("copies never overlap through a one-slot gate, and all complete", async () => {
+    await harvestAt(installedCheckout("att-1"), 1000);
+    const slot = oneSlotGate();
+    const checkouts = ["a", "b", "c"].map(emptyCheckout);
+    const results = await Promise.all(
+      checkouts.map((c) => adoptDepStore(repo, c, 2000, "foreground", slot.g)),
+    );
+    expect(results.map((r) => r.kind)).toEqual(["cloned", "cloned", "cloned"]);
+    expect(slot.maxRunning()).toBe(1);
+    for (const c of checkouts) {
+      expect(existsSync(join(c, "node_modules", ".bun"))).toBe(true);
+    }
+  });
+
+  test("a store harvested while the copy waited is adopted instead of copied", async () => {
+    await harvestAt(installedCheckout("att-1", "a@1.0.0"), 1000); // the seed
+    const late = installedCheckout("att-2", "b@1.0.0");
+    // The slot frees only after att-2's store is published.
+    const g: SeedCopyGate = async (priority, fn) => {
+      await harvestAt(late, 1500);
+      return gate(priority, fn);
+    };
+    const fresh = emptyCheckout("fresh");
+    expect(
+      await adoptDepStore(repo, fresh, 2000, "foreground", g),
+    ).toMatchObject({ kind: "adopted", entry: "1500-att-2" });
+    expect(
+      existsSync(join(fresh, "node_modules", ".bun", "b@1.0.0", "index.js")),
+    ).toBe(true);
+    expect(poolNames()).toEqual(["seed"]);
   });
 });
