@@ -1,9 +1,13 @@
+import type { RowDetailOptions } from "@plugins/primitives/plugins/data-view/core";
+
 /**
  * Per-view options for the gallery view, threaded through
  * `DataViewProps.viewOptions.gallery` and surfaced as the opaque
  * `DataViewRenderProps.options`.
  */
-export interface GalleryViewOptions {
+export interface GalleryViewOptions<
+  TRow = unknown,
+> extends RowDetailOptions<TRow> {
   /**
    * The card's shape — a closed set, never a body override, so every shape
    * still draws every affordance the surface declared (fields, item actions,
@@ -34,4 +38,13 @@ export interface GalleryViewOptions {
    *   ringed). Meant for a short set: it is never windowed.
    */
   layout?: "grid" | "strip";
+  // Opening a card in place (`detail`, `detailOnActivate`, `detailExclusive`,
+  // `openRowId`) is the shared `RowDetailOptions` the list takes too: an open
+  // card is drawn as ONE tile across the grid's full width, in its place in
+  // the flow — a one-line summary of the record (the card's own fields,
+  // actions and selection) over `detail(row)` — the other cards flowing
+  // around it. A card has no glyph place for a disclosure, so `detail` needs
+  // `detailOnActivate` (activating the card opens it; the summary line
+  // closes it). The grid layout only: a strip (one row scrolling sideways)
+  // has no full width to open into, so `detail` beside it throws.
 }

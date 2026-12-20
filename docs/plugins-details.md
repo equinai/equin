@@ -62746,6 +62746,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/collapsible` (0 debt)
           - `primitives/css/row` (0 debt)
           - `primitives/data-view` (0 debt)
+          - `primitives/data-view/gallery` (0 debt)
           - `primitives/data-view/list` (0 debt)
           - `primitives/data-view/table` (0 debt)
           - `primitives/overlay/floating-action` (0 debt)
@@ -63417,11 +63418,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FitRow`
           - Cross-plugin:
             - Imported by: `apps/mail/threads`
-        - **`grid`** — Responsive/uniform grid layout primitive: <Grid minCellWidth> lays out a wrapping, equal-width card grid via a closed prop surface — not a raw grid-template passthrough.
+        - **`grid`** — Responsive/uniform grid layout primitive: <Grid minCellWidth> lays out a wrapping, equal-width card grid via a closed prop surface — not a raw grid-template passthrough. gridFullRowClass(): a cell spanning every column, breaking the flow.
           - Web:
             - Uses: `primitives/css/ui-kit.cn`
             - Exports (types): `GridProps`
-            - Exports (values): `Grid`
+            - Exports (values):
+              - `Grid`
+              - `gridFullRowClass`
           - Cross-plugin:
             - Imported by: 50 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
               - `apps` ×22
@@ -65331,8 +65334,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 162 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×151
+        - Contributes: 163 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×152
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -65683,8 +65686,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wearsTimeInk`
           - `withRowReadCells`
       - Server:
-        - Contributes: 153 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×151
+        - Contributes: 154 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×152
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -65837,6 +65840,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `QuickFilterOption`
           - `Recipe`
           - `RecipeRule`
+          - `RowDetailControls`
+          - `RowDetailOptions`
           - `RowDragConfig`
           - `RowDropConfig`
           - `RowDropContext`
@@ -65898,6 +65903,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `isSectionsToolbar`
           - `listedEntries`
           - `membersRead`
+          - `nextDetailEntry`
           - `nextLinkedHover`
           - `optionDescendants`
           - `optionsWindow`
@@ -66122,17 +66128,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`gallery`** — Gallery view child for the data-view primitive: a responsive grid of cover cards — the cover is the card, its fields three fixed lines under it, its actions on the cover.
           - Web:
             - Contributes: `DataViewSlots.View` "Gallery" → `GalleryView`
-            - Uses: 55 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
+            - Uses: 61 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
               - `primitives/data-view` ×32
+              - `primitives/css/grid` ×2
               - `primitives/css/spacing` ×2
               - `primitives/css/ui-kit` ×2
+              - `primitives/dom/focus-group` ×2
+              - `primitives/kept-state` ×2
               - `primitives/row-actions` ×2
               - `network/live.LiveRowScope`
               - `primitives/avatar.Avatar`
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
               - `primitives/css/fill.Fill`
-              - `primitives/css/grid.Grid`
               - `primitives/css/inline.Inline`
               - `primitives/css/layer.Layer`
               - `primitives/css/pin.Pin`
@@ -66141,8 +66149,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/surface.Surface`
               - `primitives/css/text.Text`
               - `primitives/dom/element-size.useResizeObserver`
-              - `primitives/dom/focus-group.FocusGroup`
+              - `primitives/dom/scroll-reveal.revealElement`
               - `primitives/icon-button.PrimaryActionLook`
+              - `primitives/latest-ref.useEventCallback`
               - `primitives/virtual-rows.VirtualRows`
             - Exports (types):
               - `DataCardActions`
@@ -66155,6 +66164,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×9
               - `ui/tokens/color-palette` ×4
               - `ui/tokens/shape --radius-cover`
+          - Exemptions:
+            - Exempts itself from: `collapsible/no-adhoc-disclosure-trigger` — `web/components/data-card.tsx`, `web/components/panel-card.tsx`, `web/components/open-card.tsx` (sanctioned)
         - **`icons`** — Icons view child for the data-view primitive: a centred launcher grid of fixed-size tiles (the row's leading avatar filling a squircle) with the name underneath, drag-to-reorder in manual order.
           - Web:
             - Contributes: `DataViewSlots.View` "Icons" → `IconsView`
@@ -67667,9 +67678,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `revealElement`
               - `useRevealOnActive`
           - Cross-plugin:
-            - Imported by: 68 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
+            - Imported by: 69 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
               - `apps` ×30
-              - `primitives` ×18
+              - `primitives` ×19
               - `page` ×7
               - `conversations` ×4
               - `apps-core` ×2
@@ -68892,9 +68903,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `writeDraft`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --input`
-        - Imported by: 159 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
+        - Imported by: 160 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
           - `apps` ×48
-          - `primitives` ×31
+          - `primitives` ×32
           - `conversations` ×14
           - `fields` ×11
           - `auth` ×9
@@ -68975,8 +68986,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `seekPredicate`
     - **`latest-ref`** — Latest-value ref idiom as a primitive: useLatestRef(value) mirrors the latest value into a ref written in render (read only in callbacks/effects), useEventCallback(fn) is the stable-identity callback built on it, and useLatestStore(value) / useLatestSelector(store, select) hand a per-render value down to many memoized readers, each re-rendering only when its own selected answer changes. The single sanctioned home + exemption for the idiom, so react-hooks/refs can be enforced at error.
       - Cross-plugin:
-        - Imported by: 112 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
-          - `primitives` ×45
+        - Imported by: 113 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
+          - `primitives` ×46
           - `apps` ×28
           - `page` ×6
           - `conversations` ×4

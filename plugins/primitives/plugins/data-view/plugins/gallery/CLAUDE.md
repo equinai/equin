@@ -75,7 +75,8 @@ One card shape, everywhere — `DataCard`, built at ONE site in `GalleryView`:
   that has nowhere to go. The hairline is `coverRing` / `coverRingHover`, an
   inset ring over the picture; the shadow group refuses a ring layer in
   `shadow-cover*` (a line outside the box has no such room).
-- **Parts** (`dataPart`): `dv.card`, `dv.cover` (the card-sized frame only),
+- **Parts** (`dataPart`): `dv.card`, `dv.card-open` (+ `-summary`, `-detail`:
+  an opened card, below), `dv.cover` (the card-sized frame only),
   `dv.cover-actions` (the top-right pin), `dv.cover-primary`, `dv.card-meta`,
   `dv.card-title`, `dv.card-subtitle`, `dv.card-tokens`, `dv.card-token`,
   `dv.card-token-icon`.
@@ -123,6 +124,73 @@ A second option, `layout`, picks how the cards are LAID OUT (closed set too):
   band. The same `DataCard` (selection ring, activation, actions). Never
   windowed and draws no paging phase: it is for a short set. Pinned by
   `web/__tests__/strip-layout.test.tsx`.
+
+The last options open a card in place — `detail` and its companions, shared
+with the list (below).
+
+## Opening a card in place (`detail`)
+
+The list's `detail` and the gallery's are ONE option set — data-view core's
+`RowDetailOptions<TRow>` (`detail(row, controls)`, `detailOnActivate`,
+`detailExclusive`, `openRowId`), which `ListViewOptions` and
+`GalleryViewOptions` both extend — so a surface showing the same records as
+rows and as cards hands the same object to `viewOptions.list` and
+`viewOptions.gallery`, and each view opens a record where it draws it:
+
+```tsx
+const opening: RowDetailOptions<Card> = {
+  detailOnActivate: true,
+  detailExclusive: true,
+  detail: (card, controls) => <CardDetail card={card} onNext={controls.openNext} />,
+};
+<DataView viewOptions={{ list: opening, gallery: opening }} … />
+```
+
+- **The open card is ONE tile across the grid's full width, in its place in
+  the flow** (`OpenCard`, parts `dv.card-open` / `dv.card-open-summary` /
+  `dv.card-open-detail`): a raised `Surface` spanning every column
+  (`gridFullRowClass`, grid primitive). The cards before it keep their row,
+  it takes the next row whole, the cards after it restart at column 0 —
+  the plain grid's row auto-flow. On top, a one-line **summary** of the
+  record — the lead's cell (else the cover as a thumbnail; never on a panel
+  card), the card's title + marks + subtitle (`<CardMeta omitTokens>`), its
+  tokens line, every item-action arm in one cluster (the primary included:
+  an open tile has no cover to hold it), the selected ring and the row tone;
+  under a hairline, the surface's `detail(row, controls)`, outside the cards'
+  focus walk (`OutsideFocusGroup`). The surface supplies only the detail —
+  the record is drawn from the card's own fields, actions and selection, so
+  opening keeps the gallery rule: a surface never replaces the card.
+- **Activation**: a card has no glyph place for a disclosure, so `detail`
+  needs `detailOnActivate` (thrown otherwise): activating a card (click,
+  Enter, Space) opens it — the card carries `aria-expanded="false"` — and the
+  summary is the same focus stop, `aria-expanded="true"`, closing it. Beside
+  a surface's own row activation it throws (one click, one answer), as the
+  list does.
+- **Open state is the list's**: under `detailExclusive` ONE open card,
+  kept view state of the place under the view's `keep` (owner
+  `data-view.gallery.opened`: a reload or remount gives it back, a fresh
+  visit opens with every card closed) — opening another closes it; else each
+  card's entry of the view's expand map (`expanded` / `setExpanded`).
+- **`controls.openNext(rank?)`** closes this card and opens the next one as
+  drawn (a collapsed section's cards skipped; with `rank`, the list's
+  tiered pick — data-view core's `nextDetailEntry`, shared), revealing it;
+  **`openRowId`** opens and reveals a card once drawn, once per id.
+- **Grouped**: each section's grid opens its own card in place.
+- **Windowed** (above 60 cards): the section's lines come from
+  `useGridPhase().lines(cells, columns, breaks)` with the open card as a
+  break — it is a line of its own (`GridLine.full`, keyed `full:<i>`), the
+  cards after it restart at column 0 in lines keyed `after:<i>:<n>@<cols>`,
+  the lines before it keep their keys. The reveal goes through
+  `VirtualRows.revealKey` (the full line names its card in `focusKeys`).
+  Paged: the band's start phase still holds; the cards after an open card
+  are laid out from column 0 (a reflow, as in the plain grid).
+- **The grid layout only**: a strip has no full width to open into (throws).
+
+Pinned by `web/__tests__/open-in-place.test.tsx` (the tile in place, close
+by the summary and by another card, `openNext`, kept on remount, the expand
+map, the refusals) and data-view's `grid-phase.test.ts` (the break lines).
+Exhibit: `gallery/open-in-place` (120 cards, windowed; grouped; the same
+options on the rows view).
 
 ## Grouping + windowing
 
@@ -213,17 +281,19 @@ taking `{song, onOpen}` never trips it.
 - Description: Gallery view child for the data-view primitive: a responsive grid of cover cards — the cover is the card, its fields three fixed lines under it, its actions on the cover.
 - Web:
   - Contributes: `DataViewSlots.View` "Gallery" → `GalleryView`
-  - Uses: 55 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 61 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×32
+    - `primitives/css/grid` ×2
     - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2
+    - `primitives/dom/focus-group` ×2
+    - `primitives/kept-state` ×2
     - `primitives/row-actions` ×2
     - `network/live.LiveRowScope`
     - `primitives/avatar.Avatar`
     - `primitives/css/badge.Badge`
     - `primitives/css/center.Center`
     - `primitives/css/fill.Fill`
-    - `primitives/css/grid.Grid`
     - `primitives/css/inline.Inline`
     - `primitives/css/layer.Layer`
     - `primitives/css/pin.Pin`
@@ -232,8 +302,9 @@ taking `{song, onOpen}` never trips it.
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/dom/element-size.useResizeObserver`
-    - `primitives/dom/focus-group.FocusGroup`
+    - `primitives/dom/scroll-reveal.revealElement`
     - `primitives/icon-button.PrimaryActionLook`
+    - `primitives/latest-ref.useEventCallback`
     - `primitives/virtual-rows.VirtualRows`
   - Exports (types):
     - `DataCardActions`
@@ -246,5 +317,7 @@ taking `{song, onOpen}` never trips it.
     - `ui/tokens/density` ×9
     - `ui/tokens/color-palette` ×4
     - `ui/tokens/shape --radius-cover`
+- Exemptions:
+  - Exempts itself from: `collapsible/no-adhoc-disclosure-trigger` — `web/components/data-card.tsx`, `web/components/panel-card.tsx`, `web/components/open-card.tsx` (sanctioned)
 
 <!-- AUTOGENERATED:END -->

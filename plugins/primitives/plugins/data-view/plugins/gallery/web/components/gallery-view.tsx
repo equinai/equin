@@ -1,5 +1,14 @@
 import { LiveRowScope } from "@plugins/network/plugins/live/web";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { z } from "zod";
+import {
+  defineKept,
+  useKept,
+} from "@plugins/primitives/plugins/kept-state/web";
+import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
+import { revealElement } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
+import type { Activation } from "@plugins/primitives/plugins/link-gesture/core";
+import type { StopActivation } from "@plugins/primitives/plugins/dom/plugins/focus-group/core";
 import {
   cn,
   ControlSizeProvider,
@@ -24,6 +33,7 @@ import type { LinkedHover } from "@plugins/primitives/plugins/data-view/core";
 import {
   CardMeta,
   CardTokens,
+  CoverFrame,
   GroupedSections,
   SectionBody,
   cardFieldsOf,
@@ -48,13 +58,17 @@ import {
   type ItemActionsDescriptor,
 } from "@plugins/primitives/plugins/data-view/web";
 import {
+  nextDetailEntry,
+  visibleSections,
   windowsSurface,
   type CoverContent,
+  type RowDetailControls,
   type DataViewPagePlaceholders,
   type ViewSlots,
 } from "@plugins/primitives/plugins/data-view/core";
 import { DataCard } from "./data-card";
 import { PanelCard } from "./panel-card";
+import { OpenCard } from "./open-card";
 import type { GalleryViewOptions } from "../internal/options";
 import { useGridColumns } from "./use-grid-columns";
 
@@ -112,7 +126,23 @@ interface GalleryCell {
   row: unknown;
   key: string;
   aggregateCount?: number;
+  /** The card is opened in place (`GalleryViewOptions.detail`): drawn as
+   *  one tile across the grid's full width. */
+  open: boolean;
 }
+
+/** The ONE card open under `detailExclusive` — where the user was looking,
+ *  kept per view instance (`props.keep`): a reload or a remount gives it
+ *  back, closing the place drops it. */
+const galleryOpened = defineKept({
+  owner: "data-view.gallery.opened",
+  tier: "view",
+  schema: z.object({ detail: z.string().nullable() }),
+});
+const NOTHING_OPENED = { detail: null } as const;
+
+/** A full-width line's cell breaks the flow (`GridPhase.lines`' `breaks`). */
+const isOpenCell = (cell: GalleryCell): boolean => cell.open;
 
 /**
  * Gallery view: a responsive grid of cover cards. Renders against
@@ -178,6 +208,82 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
   // Documented cast boundary: creators arrives type-erased via render props.
   const creators = props.creators as CreateOption[] | undefined;
   const hover = props.rowHover;
+  // Documented cast boundary: `options` is `viewOptions.gallery`, opaque to
+  // the host.
+  const options = props.options as GalleryViewOptions | undefined;
+
+  // Opening a card in place (`detail`, the list's shared `RowDetailOptions`).
+  const detail = options?.detail;
+  assertDetailOptions(options);
+  const detailExclusive = options?.detailExclusive === true;
+  // Under `detailExclusive` the ONE open card is kept view state of this
+  // place; else each card's open state is its entry of the view's expand map
+  // (the list's `detail` reads the same two homes).
+  const [opened, setOpened] = useKept(galleryOpened, NOTHING_OPENED, {
+    key: props.keep,
+  });
+  const expanded = props.expanded;
+  const detailOpen = (key: string): boolean =>
+    detail !== undefined &&
+    (detailExclusive ? opened.detail === key : expanded?.[key] === true);
+  const setExpanded = props.setExpanded;
+  const toggleDetail = useEventCallback((key: string, open: boolean) => {
+    if (detailExclusive) setOpened({ detail: open ? null : key });
+    else setExpanded([{ id: key, expanded: !open }]);
+  });
+  // The card a move asked to show (`openNext`, `openRowId`): revealed — a
+  // windowed section through `VirtualRows.revealKey`, a mounted card once
+  // laid out.
+  const root = useRef<HTMLDivElement | null>(null);
+  const [revealKey, setRevealKey] = useState<string | null>(null);
+  const showCard = useEventCallback((key: string, also?: string) => {
+    if (detailExclusive) setOpened({ detail: key });
+    else
+      setExpanded([
+        ...(also === undefined ? [] : [{ id: also, expanded: false }]),
+        { id: key, expanded: true },
+      ]);
+    setRevealKey(key);
+    requestAnimationFrame(() => {
+      revealElement(
+        root.current?.querySelector(`[data-row-key="${CSS.escape(key)}"]`),
+        { block: "nearest", scope: "nearest" },
+      );
+    });
+  });
+  const collapsedSections = props.collapsedSections;
+  const openNextDetail = useEventCallback(
+    (
+      key: string,
+      rank: ((row: unknown) => number | null) | undefined,
+    ): string | null => {
+      const order = visibleSections(sections, collapsedSections).flatMap((s) =>
+        s.key !== null && collapsedSections?.has(s.key) === true
+          ? []
+          : s.entries,
+      );
+      const next = nextDetailEntry(order, key, rank);
+      if (next === undefined) return null;
+      showCard(next.key, key);
+      return next.key;
+    },
+  );
+  // `openRowId`: opened and revealed once drawn, again each time the id
+  // changes (never twice for one id, so closing it keeps it closed).
+  const openRowId = options?.openRowId;
+  const openRowDrawn =
+    openRowId !== undefined &&
+    sections.some((s) => s.entries.some((e) => e.key === openRowId));
+  const openRowShown = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (openRowId === undefined) {
+      openRowShown.current = undefined;
+      return;
+    }
+    if (!openRowDrawn || openRowShown.current === openRowId) return;
+    openRowShown.current = openRowId;
+    showCard(openRowId);
+  }, [openRowId, openRowDrawn, showCard]);
 
   const totalCount = sections.reduce((sum, s) => sum + s.count.n, 0);
   if (totalCount === 0) {
@@ -199,9 +305,6 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     cardFields.lead !== undefined &&
     placement.kinds.get(cardFields.lead.id) === "visual";
   const cardMin = CARD_MIN[props.density ?? "comfortable"];
-  // Documented cast boundary: `options` is `viewOptions.gallery`, opaque to
-  // the host.
-  const options = props.options as GalleryViewOptions | undefined;
   const panel = options?.card === "panel";
   const poster = options?.card === "poster";
   const strip = options?.layout === "strip";
@@ -221,7 +324,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     </HoveredCell>
   );
   const renderCard = (
-    { row, key, aggregateCount }: GalleryCell,
+    { row, key, aggregateCount, open }: GalleryCell,
     hovered: boolean,
   ): ReactNode => {
     const target = { row, hasChildren: props.hasChildren?.(key) ?? false };
@@ -232,6 +335,72 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
         : {
             onHoverChange: (inside: boolean) => hover.report(key, inside),
           };
+    const activation = cardActivation(
+      detail !== undefined,
+      props.rowActivation?.(row),
+      () => toggleDetail(key, open),
+    );
+    if (open && detail !== undefined) {
+      // The card opened in place: ONE full-width tile — the record's summary
+      // (its mark, the card's text and tokens, every item action) over the
+      // surface's detail.
+      const controls: RowDetailControls<unknown> = {
+        openNext: (rank) => openNextDetail(key, rank),
+      };
+      const thumb = covers.coverOf(row);
+      return (
+        <OpenCard
+          rowKey={key}
+          onClose={() => toggleDetail(key, true)}
+          selected={key === props.selectedRowId}
+          dimmed={tone === "muted"}
+          hovered={hovered}
+          {...hoverChange}
+          leading={
+            cardFields.lead !== undefined ? (
+              leadingSlot({
+                field: cardFields.lead,
+                row,
+                resolveCell,
+                resolveEditor,
+                form: "cell",
+                own: undefined,
+              })
+            ) : thumb !== null && !panel ? (
+              <CoverFrame size="thumb" content={thumb} />
+            ) : undefined
+          }
+          head={
+            <CardMeta
+              fields={cardFields}
+              row={row}
+              resolveCell={resolveCell}
+              resolveEditor={resolveEditor}
+              titleClassName={cn(rowToneClass(tone))}
+              omitTokens
+            />
+          }
+          tokens={
+            cardFields.trail.length > 0 || cardFields.edge ? (
+              <CardTokens
+                fields={cardFields}
+                row={row}
+                resolveCell={resolveCell}
+                resolveEditor={resolveEditor}
+                spaced={false}
+              />
+            ) : undefined
+          }
+          actions={{
+            atRest: zones.cluster.atRest?.(target),
+            revealed: zones.cluster.revealed?.(target),
+            primaryAtRest: zones.primary?.atRest?.(target),
+            primaryRevealed: zones.primary?.revealed?.(target),
+          }}
+          detail={detail(row, controls)}
+        />
+      );
+    }
     if (panel) {
       // The panel's head mark is the lead slot drawn as its cell (a visual
       // or a state's own cell), beside the title — never a cover.
@@ -242,7 +411,8 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
           dimmed={tone === "muted"}
           hovered={hovered}
           {...hoverChange}
-          onActivate={props.rowActivation?.(row)}
+          onActivate={activation}
+          expanded={detail !== undefined ? false : undefined}
           leading={leadingSlot({
             field: cardFields.lead,
             row,
@@ -286,7 +456,8 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
         dimmed={tone === "muted"}
         hovered={hovered}
         {...hoverChange}
-        onActivate={props.rowActivation?.(row)}
+        onActivate={activation}
+        expanded={detail !== undefined ? false : undefined}
         cover={coverOf(
           covers.coverOf(row),
           visualLead
@@ -361,7 +532,9 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
   ): ReactNode => {
     // The cards that activate are the section's run of the focus walk.
     const stopKeys = cells.flatMap((c) =>
-      props.rowActivation?.(c.row) === undefined ? [] : [c.key],
+      detail === undefined && props.rowActivation?.(c.row) === undefined
+        ? []
+        : [c.key],
     );
     return (
     <SectionBody
@@ -390,6 +563,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
           cardMin={gridMin}
           renderCell={renderCell}
           windowed={windowed}
+            revealKey={revealKey}
         />
       )}
     </SectionBody>
@@ -401,14 +575,19 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
       row: e.row,
       key: e.key,
       aggregateCount: e.aggregateCount,
+      open: detailOpen(e.key),
     }));
 
   // One focus group for the cards, joining the DataView's: one Tab stop (the
   // selected card, else the one focused last), the arrows by the grid's
   // geometry, Home / End to the ends — cards a window has not mounted too.
+  // The root a move's reveal finds an opened card under (`display:
+  // contents`: no box of its own).
   const focusGroup = (node: ReactNode): ReactNode => (
     <FocusGroup movement={GRID_MOVEMENT} preferred={props.selectedRowId}>
-      {node}
+      <div ref={root} className="contents">
+        {node}
+      </div>
     </FocusGroup>
   );
 
@@ -523,6 +702,7 @@ function GalleryGrid({
   cardMin,
   renderCell,
   windowed,
+  revealKey,
 }: {
   section: DataViewSection<unknown>;
   /** The cards that are focus stops, in order: the section's run of the walk. */
@@ -533,6 +713,9 @@ function GalleryGrid({
   renderCell: (cell: GalleryCell) => ReactNode;
   /** Whether the SURFACE windows (its whole card count against the threshold). */
   windowed: boolean;
+  /** The card a move opened (`openNext`, `openRowId`), scrolled into view
+   *  when its line is not mounted. */
+  revealKey: string | null;
 }): ReactNode {
   useDataViewSectionStops(stopKeys);
   const phase = useGridPhase(
@@ -554,6 +737,9 @@ function GalleryGrid({
         className={cn("h-0", GRID_GAP)}
       />
     ) : null;
+  // An open card is a line of its own across the full width, the cards
+  // after it restarting at column 0 — as the plain grid's spanning cell does.
+  const lines = windowed ? phase.lines(cells, columns, isOpenCell) : [];
   if (!windowed) {
     const pad = phase.pad(columns);
     return (
@@ -577,14 +763,33 @@ function GalleryGrid({
       {probe}
       {columns > 0 ? (
         <VirtualRows<GridLine<GalleryCell>>
-          items={phase.lines(cells, columns)}
+          items={lines}
+          // The window's items are lines: a card to reveal is its line's.
+          revealKey={
+            revealKey === null
+              ? null
+              : (lines.find((l) => l.cells.some((c) => c?.key === revealKey))
+                  ?.key ?? null)
+          }
           estimateSize={LINE_ESTIMATE_PX}
           getKey={(line) => line.key}
           // A line draws its cards: the reveal and the focused card's pin find
           // the line by any of them.
           focusKeys={lineFocusKeys}
         >
-          {(line) => (
+          {(line) =>
+            line.full === true ? (
+              // The open card's line: the tile alone, the same row gap under it.
+              <div className="pb-gallery">
+                {line.cells.map((cell) =>
+                  cell === null ? null : (
+                    <div key={cell.key} className="contents">
+                      {renderCell(cell)}
+                    </div>
+                  ),
+                )}
+              </div>
+            ) : (
             // Each windowed line is its own one-row grid, so the row gap is
             // the line's bottom padding (`pb-gallery`, the same token).
             <Grid
@@ -602,7 +807,8 @@ function GalleryGrid({
                 ),
               )}
             </Grid>
-          )}
+            )
+          }
         </VirtualRows>
       ) : null}
     </>
@@ -659,4 +865,50 @@ function HoveredCell({
   children: (hovered: boolean) => ReactNode;
 }): ReactNode {
   return children(useIsHovered(hover, id));
+}
+
+/**
+ * The options' own consistency, checked where they are read: `detail` opens on
+ * activation in a gallery (a card has no glyph place for a disclosure), and
+ * only in the grid layout (a strip has no full width to open into).
+ */
+function assertDetailOptions(options: GalleryViewOptions | undefined): void {
+  if (options === undefined) return;
+  const opens = options.detail !== undefined;
+  for (const key of [
+    "detailOnActivate",
+    "detailExclusive",
+    "openRowId",
+  ] as const) {
+    if (options[key] !== undefined && options[key] !== false && !opens)
+      throw new Error(
+        `data-view gallery: \`${key}\` needs a \`detail\` to open`,
+      );
+  }
+  if (!opens) return;
+  if (options.detailOnActivate !== true)
+    throw new Error(
+      "data-view gallery: `detail` needs `detailOnActivate` — a card has no glyph place for a disclosure, so activating it is what opens it",
+    );
+  if (options.layout === "strip")
+    throw new Error(
+      "data-view gallery: `detail` needs the grid layout — a strip has no full width to open a card into",
+    );
+}
+
+/**
+ * The card's one activation: the surface's, or — with `detail` — the toggle
+ * of its own detail (never both: two answers to one click, as in the list).
+ */
+function cardActivation(
+  opens: boolean,
+  surface: StopActivation | undefined,
+  toggle: Activation,
+): StopActivation | Activation | undefined {
+  if (!opens) return surface;
+  if (surface !== undefined)
+    throw new Error(
+      "data-view gallery: `detailOnActivate` makes the card's activation its detail's toggle — the surface activates it too",
+    );
+  return toggle;
 }

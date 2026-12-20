@@ -248,3 +248,9 @@ export type {
 
 export { presetIdKind, filterNodeIdKind } from "./internal/id-kinds";
 export type { PresetId, FilterNodeId } from "./internal/id-kinds";
+
+export { nextDetailEntry } from "./internal/row-detail";
+export type {
+  RowDetailControls,
+  RowDetailOptions,
+} from "./internal/row-detail";

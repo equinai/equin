@@ -173,7 +173,7 @@ ignored by the read path until forked, silently dropping edits.
 | Active instance id | the pane URL `;view.<storageKey>` (see "Addressable views"), and localStorage `${storageKey}:active-view` (per device) |
 | Row expand map (tree nodes, row details, attached rows) | kept view state `data-view.expanded`, keyed by `storageKey` in the place it renders in (kept-state: a reload or remount gives it back, closing the place drops it) |
 | The sections a server-sectioned view has read (a live source grouped by a groupable column: each section reads once its footer came into view) | kept view state `data-view.sections-read`, keyed by `storageKey:viewId` in the place, with the query it was read under (a new query starts over). A section not read yet takes no room, so which are read decides the list's height above the reader: kept with the place, a list mounted again reads them from its first render and its kept scroll offset is restored into the same list |
-| A view's own view state beyond the map (the list's one open fold row and one exclusive detail) | kept view state under `DataViewRenderProps.keep` (`<storageKey>/<viewId>`) — never React state |
+| A view's own view state beyond the map (the list's one open fold row and one exclusive detail, the gallery's one exclusive open card) | kept view state under `DataViewRenderProps.keep` (`<storageKey>/<viewId>`) — never React state |
 | Collapsed group sections, collapsed view section (sections chrome) | localStorage `${storageKey}:view-state` (per device: a preference over the view's fixed group values, never a row's) |
 | Search query | **sessionStorage** `${storageKey}:view-query` (per tab) |
 | Search scope (`SearchScope`: `everywhere` / `view`) | **sessionStorage** owner `data-view.view-search-scopes` (per tab, per view; cleared with the query) |
@@ -3334,8 +3334,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ← `primitives.data-view`
     - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
     - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-  - Contributes: 162 contributions — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ConfigV2.WebRegister` ×151
+  - Contributes: 163 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ConfigV2.WebRegister` ×152
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
@@ -3686,8 +3686,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `wearsTimeInk`
     - `withRowReadCells`
 - Server:
-  - Contributes: 153 contributions — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ConfigV2.Register` ×151
+  - Contributes: 154 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ConfigV2.Register` ×152
     - `ids.kind` ×2
   - Uses:
     - `config_v2.getAllDescriptors`
@@ -3840,6 +3840,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `QuickFilterOption`
     - `Recipe`
     - `RecipeRule`
+    - `RowDetailControls`
+    - `RowDetailOptions`
     - `RowDragConfig`
     - `RowDropConfig`
     - `RowDropContext`
@@ -3901,6 +3903,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `isSectionsToolbar`
     - `listedEntries`
     - `membersRead`
+    - `nextDetailEntry`
     - `nextLinkedHover`
     - `optionDescendants`
     - `optionsWindow`
@@ -3981,7 +3984,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
   - **`capsule-toolbar`** — Capsule toolbar arrangement for the data-view primitive: the collapsed view chip, a borderless search field (focused by /), the control triggers as circles and a round filled create button, all in…
   - **`custom-columns`** [exempt] [1 sub-plugin] — User-defined custom columns for any DataView: the config-backed definition controller, the per-row values live hook + upsert mutation, and the toolbar settings (Fields) button. Custom-column…
   - **`floating-toolbar`** — Floating toolbar arrangement for the data-view primitive: the band floats over the view (a full-bleed map under it) — the view tabs as a floating card top-left, past the surface's aside, and search…
-  - **`gallery`** — Gallery view child for the data-view primitive: a responsive grid of cover cards — the cover is the card, its fields three fixed lines under it, its actions on the cover.
+  - **`gallery`** [exempt] — Gallery view child for the data-view primitive: a responsive grid of cover cards — the cover is the card, its fields three fixed lines under it, its actions on the cover.
   - **`icons`** [exempt] — Icons view child for the data-view primitive: a centred launcher grid of fixed-size tiles (the row's leading avatar filling a squircle) with the name underneath, drag-to-reorder in manual order.
   - **`list`** [exempt] — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step…
   - **`map`** — Map view child for the data-view primitive: every row with a location as a pin on a full-bleed map, clustered, with clicking a pin activating its row.

@@ -55,6 +55,14 @@ Shared (both paths):
 - **`align`** / **`justify`** — `StackAlign` / `StackJustify` (items / content).
 - **`as`** — host element. Default `div`. **`className`** composes last.
 
+## A cell across the whole grid: `gridFullRowClass()`
+
+A cell that breaks the flow (the data-view gallery's opened card) spans every
+column with `gridFullRowClass()` (`grid-column: 1 / -1`) on the cell itself:
+the cells before it keep their row, it takes the next one whole, and the
+cells after it restart at the first column (the auto-flow is never `dense`).
+A class, not a wrapper: a wrapper would be the grid item instead.
+
 ## Tests
 
 - `web/internal/grid-template.test.ts` (`bun:test`, pure) — asserts the exact
@@ -67,11 +75,13 @@ Shared (both paths):
 
 ## Plugin reference
 
-- Description: Responsive/uniform grid layout primitive: <Grid minCellWidth> lays out a wrapping, equal-width card grid via a closed prop surface — not a raw grid-template passthrough.
+- Description: Responsive/uniform grid layout primitive: <Grid minCellWidth> lays out a wrapping, equal-width card grid via a closed prop surface — not a raw grid-template passthrough. gridFullRowClass(): a cell spanning every column, breaking the flow.
 - Web:
   - Uses: `primitives/css/ui-kit.cn`
   - Exports (types): `GridProps`
-  - Exports (values): `Grid`
+  - Exports (values):
+    - `Grid`
+    - `gridFullRowClass`
 - Cross-plugin:
   - Imported by: 50 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×22

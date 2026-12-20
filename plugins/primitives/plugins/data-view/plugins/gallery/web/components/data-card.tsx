@@ -112,6 +112,10 @@ export interface DataCardProps {
    * Absent: the cover carries no words.
    */
   caption?: ReactNode;
+  /** The card opens in place on activation (`GalleryViewOptions.detail`):
+   *  it carries `aria-expanded` (`false` — an open card is drawn as
+   *  `OpenCard`). Absent: the card opens nothing. */
+  expanded?: boolean;
   actions?: DataCardActions;
   /** The text under the cover — the gallery's `<CardMeta>`. */
   children: ReactNode;
@@ -150,6 +154,7 @@ export function DataCard({
   badge,
   caption,
   actions,
+  expanded,
   children,
 }: DataCardProps): ReactNode {
   // A card with no `onActivate` is not a button: no role, no stop, no key
@@ -167,6 +172,7 @@ export function DataCard({
       data-row-key={rowKey}
       {...dataPart("dv.card")}
       {...rowStopElementProps(rowStop)}
+      aria-expanded={expanded}
       {...{ [coverHeldAttr]: hovered === true ? "true" : undefined }}
       {...(onHoverChange === undefined
         ? {}

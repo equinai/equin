@@ -568,6 +568,7 @@ the scroll plugin's CLAUDE.md and the `css:no-unanchored-has` check).
     - `primitives/collapsible` (0 debt)
     - `primitives/css/row` (0 debt)
     - `primitives/data-view` (0 debt)
+    - `primitives/data-view/gallery` (0 debt)
     - `primitives/data-view/list` (0 debt)
     - `primitives/data-view/table` (0 debt)
     - `primitives/overlay/floating-action` (0 debt)

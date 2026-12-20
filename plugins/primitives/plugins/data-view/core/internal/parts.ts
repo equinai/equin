@@ -40,6 +40,10 @@ export const DATA_VIEW_PARTS = [
   "dv.card-token",
   "dv.card-token-icon",
   "dv.card-edge",
+  // Gallery card opened in place (`GalleryViewOptions.detail`)
+  "dv.card-open",
+  "dv.card-open-summary",
+  "dv.card-open-detail",
   // Group headers
   "dv.group",
   "dv.group-header",

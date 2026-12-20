@@ -38,4 +38,23 @@ describe("grid phase", () => {
     // Another column count is another set of lines.
     expect(gridLines(keys(0, 3), 3, 0)[0]!.key).toBe("line:0@3");
   });
+
+  it("draws a breaking cell as a full-width line, the cells after it from column 0", () => {
+    const lines = gridLines(keys(0, 7), 3, 0, (k) => k === "k4");
+    expect(lines.map((l) => [l.key, l.cells, l.full ?? false])).toEqual([
+      ["line:0@3", ["k0", "k1", "k2"], false],
+      ["line:1@3", ["k3"], false],
+      ["full:4", ["k4"], true],
+      ["after:4:0@3", ["k5", "k6"], false],
+    ]);
+    // The lines before the break keep their keys when it opens.
+    expect(gridLines(keys(0, 7), 3, 0)[0]!.key).toBe("line:0@3");
+    // A break first in a padded band: the spacers stand alone on their line.
+    const padded = gridLines(keys(5, 8), 4, 5, (k) => k === "k5");
+    expect(padded.map((l) => [l.key, l.cells])).toEqual([
+      ["line:1@4", [null]],
+      ["full:5", ["k5"]],
+      ["after:5:0@4", ["k6", "k7"]],
+    ]);
+  });
 });

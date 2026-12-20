@@ -10,6 +10,12 @@ import type { DataViewPagePlaceholders, DataViewSection } from "../../core";
 export interface GridLine<T> {
   key: string;
   cells: readonly (T | null)[];
+  /**
+   * The line is ONE cell drawn across the band's whole width — a cell the
+   * caller breaks the flow at (`GridPhase.lines`' `breaks`: the gallery's
+   * opened card). Absent on an ordinary line of `columns` cells.
+   */
+  full?: true;
 }
 
 /**
@@ -25,8 +31,18 @@ export interface GridPhase {
   paged: boolean;
   /** Spacer cells ahead of the first drawn cell at `columns` (0 until measured). */
   pad: (columns: number) => number;
-  /** `cells` cut into lines of `columns`, the pad's spacers first. */
-  lines: <T>(cells: readonly T[], columns: number) => GridLine<T>[];
+  /**
+   * `cells` cut into lines of `columns`, the pad's spacers first. A cell
+   * `breaks` says yes to is a line of its own across the full width
+   * (`GridLine.full`), and the cells after it start a new line at column 0 —
+   * what a CSS grid does with an item spanning every column (`1 / -1`) under
+   * the row auto-flow, so the windowed and the plain grid lay out alike.
+   */
+  lines: <T>(
+    cells: readonly T[],
+    columns: number,
+    breaks?: (cell: T) => boolean,
+  ) => GridLine<T>[];
 }
 
 interface PhaseState {
@@ -81,7 +97,7 @@ export function useGridPhase(
   return {
     paged: placeholders !== undefined,
     pad: (columns) => gridPad(base, columns),
-    lines: (cells, columns) => gridLines(cells, columns, base),
+    lines: (cells, columns, breaks) => gridLines(cells, columns, base, breaks),
   };
 }
 
@@ -107,23 +123,43 @@ export function gridPad(base: number, columns: number): number {
   return ((base % columns) + columns) % columns;
 }
 
-/** `cells` cut into lines of `columns` from absolute cell `base`, keyed by absolute line. */
+/**
+ * `cells` cut into lines of `columns` from absolute cell `base`, keyed by
+ * absolute line. A cell `breaks` says yes to is a full-width line of its own
+ * (keyed by its cell index, `full:<i>`), and the cells after it restart at
+ * column 0 in lines keyed after it (`after:<i>:<n>@<columns>`), so the lines
+ * before the break keep their keys when it opens.
+ */
 export function gridLines<T>(
   cells: readonly T[],
   columns: number,
   base: number,
+  breaks?: (cell: T) => boolean,
 ): GridLine<T>[] {
   if (columns <= 0) return [];
-  const pad = gridPad(base, columns);
-  const padded: (T | null)[] = [...Array<null>(pad).fill(null), ...cells];
-  const first = (base - pad) / columns;
   const out: GridLine<T>[] = [];
-  for (let i = 0; i < padded.length; i += columns) {
-    out.push({
-      key: `line:${first + i / columns}@${columns}`,
-      cells: padded.slice(i, i + columns),
-    });
-  }
+  const cut = (run: readonly (T | null)[], key: (n: number) => string) => {
+    for (let i = 0; i < run.length; i += columns) {
+      out.push({ key: key(i / columns), cells: run.slice(i, i + columns) });
+    }
+  };
+  const pad = gridPad(base, columns);
+  const first = (base - pad) / columns;
+  let run: (T | null)[] = Array<null>(pad).fill(null);
+  // The run's line keys: the band's absolute lines until the first break,
+  // then the lines after each break.
+  let key = (n: number): string => `line:${first + n}@${columns}`;
+  cells.forEach((cell, i) => {
+    if (breaks?.(cell) !== true) {
+      run.push(cell);
+      return;
+    }
+    cut(run, key);
+    out.push({ key: `full:${base + i}`, cells: [cell], full: true });
+    run = [];
+    key = (n) => `after:${base + i}:${n}@${columns}`;
+  });
+  cut(run, key);
   return out;
 }
 

@@ -41,6 +41,10 @@ export interface PanelCardProps {
   head: ReactNode;
   /** The footer — the gallery's `<CardTokens>`; absent = no footer. */
   footer?: ReactNode;
+  /** The card opens in place on activation (`GalleryViewOptions.detail`):
+   *  it carries `aria-expanded` (`false` — an open card is drawn as
+   *  `OpenCard`). Absent: the card opens nothing. */
+  expanded?: boolean;
   /** The cluster arms only: a panel has no primary slot. */
   actions?: Pick<DataCardActions, "atRest" | "revealed">;
 }
@@ -64,6 +68,7 @@ export function PanelCard({
   head,
   footer,
   actions,
+  expanded,
 }: PanelCardProps): ReactNode {
   const rowStop = useDataViewRowStop(rowKey, onActivate);
   const activates = rowStop !== null;
@@ -74,6 +79,7 @@ export function PanelCard({
       data-row-key={rowKey}
       {...dataPart("dv.card")}
       {...rowStopElementProps(rowStop)}
+      aria-expanded={expanded}
       {...(onHoverChange === undefined
         ? {}
         : {

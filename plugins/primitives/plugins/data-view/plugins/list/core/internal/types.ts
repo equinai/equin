@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import type { ClassName } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import type {
   DataViewMembersRead,
+  RowDetailControls,
+  RowDetailOptions,
   FieldDef,
   ItemActionsDescriptor,
 } from "@plugins/primitives/plugins/data-view/core";
@@ -44,22 +46,8 @@ export interface ListRowState<TRow> {
   cell: (field: FieldDef<TRow>) => ReactNode;
 }
 
-/** What a row's `detail` is handed (`ListViewOptions.detail`). */
-export interface ListDetailControls<TRow = unknown> {
-  /**
-   * Close this row's detail and open the next drawn row's, revealing it.
-   * Returns the key of the row opened, or `null` when there is none (nothing
-   * changes then).
-   *
-   * Without `rank`: the row drawn right after this one (`null` on the last).
-   * With `rank`: the row still waiting to be read — `rank(row)` is `null` for
-   * a row to skip, else its tier; the lowest tier wins, and within a tier the
-   * first row after this one, wrapping round to the rows above it. A list
-   * read one answer at a time (a task's decisions) moves on to the next row
-   * that needs the reader, not to the next row drawn.
-   */
-  openNext: (rank?: (row: TRow) => number | null) => string | null;
-}
+/** What a row's `detail` is handed — the shared {@link RowDetailControls}. */
+export type ListDetailControls<TRow = unknown> = RowDetailControls<TRow>;
 
 /** A stepping list's step, as `useListStepper` hands it out. */
 export interface ListStep {
@@ -139,7 +127,20 @@ export type ListMembersOf<TRow> = ListMembers<TRow, unknown> & {
  * `DataViewProps.viewOptions.list` and surfaced as the opaque
  * `DataViewRenderProps.options`.
  */
-export interface ListViewOptions<TRow> {
+/**
+ * The list's options. Opening a row in place is the shared
+ * {@link RowDetailOptions} (`detail`, `detailOnActivate`, `detailExclusive`,
+ * `openRowId` — the gallery takes the same): the list draws the detail in a
+ * band UNDER the row, a sibling of it (never inside, so the detail may hold
+ * its own controls), and without `detailOnActivate` every row leads with the
+ * tree's disclosure in its glyph's place (in the action cluster on a list
+ * that also has `attach`). `detail` needs the default `Row` chrome
+ * (`rowChrome: "tree"` throws). Under `detailExclusive` the open row is kept
+ * with the list's view state; `openRowId` under it replaces the open row,
+ * else it is written open in the expand map. `detail` and the other three
+ * open `members` as well.
+ */
+export interface ListViewOptions<TRow> extends RowDetailOptions<TRow> {
   /**
    * Full row-body override (escape hatch). Owns its own content; still wrapped
    * in the selectable/clickable <Row>. `open` says whether the row's `detail`
@@ -236,23 +237,6 @@ export interface ListViewOptions<TRow> {
    */
   labelClassName?: (row: TRow) => ClassName | undefined;
   /**
-   * Per-row detail, shown UNDER the row when it is expanded. Present ⇒ every
-   * row leads with the tree's disclosure in its glyph's place (the theme's
-   * `Tree.Disclosure` variant; in the action cluster instead on a list that
-   * also has `attach`, whose rows the lead folds), and an expanded row renders `detail(row)` in a band
-   * below it — a sibling of the row, never inside it, so the detail may hold
-   * its own controls whatever the row's activation is. Which rows are open is
-   * the view's expand map (per surface, view instance and row; per device),
-   * like a tree's — never domain data. The default `Row` chrome only:
-   * combining it with `rowChrome: "tree"` throws.
-   *
-   * `controls` lets the detail move on: `openNext()` closes this detail and
-   * opens the next row's, as drawn (a collapsed section's rows skipped),
-   * revealing it — a list read one opened row at a time (a task's decisions,
-   * moving on once one is answered).
-   */
-  detail?: (row: TRow, controls: ListDetailControls<TRow>) => ReactNode;
-  /**
    * Each row opens in place onto its members — rows of another collection
    * read live while it is open (`listMembers({ read, rowKey, renderRow,
    * … })`), drawn under it as real entries of the list: the `body` first,
@@ -267,33 +251,6 @@ export interface ListViewOptions<TRow> {
    * needs the default row chrome and no card / fold frame.
    */
   members?: ListMembersOf<TRow>;
-  /**
-   * The whole row is its detail's disclosure: activating the row (a click,
-   * Enter) opens or closes `detail(row)`, the row carries `aria-expanded`,
-   * and no disclosure glyph is drawn — for a list whose rows exist to be
-   * opened (a visit opening onto its timeline). Needs `detail`, and is the
-   * row's ONE activation: beside a surface's own row activation (or one a
-   * collection declares) it throws. Opens `members` the same way.
-   */
-  detailOnActivate?: boolean;
-  /**
-   * At most one row's detail is open: opening one closes the open one — for
-   * a list read one opened row at a time (a task's decisions, each answered
-   * in its own detail). The open row is ONE value the list holds for its
-   * life, not entries of the view's saved expand map: every detail is closed
-   * when the list mounts. Needs `detail`.
-   */
-  detailExclusive?: boolean;
-  /**
-   * The row whose detail a move into the list asked to show (Mail's "Whole
-   * trip" opening Trips on that trip): once a row of this key is drawn, its
-   * detail opens and the row is scrolled into view — on mount, and again
-   * each time the id changes (the same id again does nothing, so the user
-   * closing it keeps it closed). Under `detailExclusive` it replaces the
-   * open row; else it is written open in the view's expand map. Absent:
-   * nothing is opened. Needs `detail` (or `members`).
-   */
-  openRowId?: string;
   /**
    * An open entry — its row and its detail under it — wears the accent's
    * tint, so the opened record reads as one block (a parcel opened in

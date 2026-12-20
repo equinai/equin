@@ -10,4 +10,10 @@ export default [
     widths: [1280],
     load: () => import("./internal/many"),
   }),
+  appExhibit({
+    id: "gallery/open-in-place",
+    label: "Gallery: a card opened in place (and the same records as rows)",
+    widths: [1280],
+    load: () => import("./internal/open-in-place"),
+  }),
 ];

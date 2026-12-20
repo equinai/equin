@@ -443,7 +443,11 @@ conditional hook.
 - `disclosureVariant?` — the disclosure look this list pins (see "Attached
   rows").
 - `detail?(row, controls)` — the row's detail, drawn under it while open (the view's
-  expand map); every row then leads with the tree's disclosure.
+  expand map); every row then leads with the tree's disclosure. `detail`,
+  `detailOnActivate`, `detailExclusive` and `openRowId` are data-view core's
+  shared `RowDetailOptions` (the gallery takes the same object and opens a
+  card as a full-width tile — gallery CLAUDE.md, "Opening a card in place");
+  `ListDetailControls` is its `RowDetailControls`.
   `controls.openNext()` (`ListDetailControls`) closes it and opens the next
   drawn row's detail (exclusive: every other one closed in the same write),
   revealing it; it returns the key opened, `null` when there is none.

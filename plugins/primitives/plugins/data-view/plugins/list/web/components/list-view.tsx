@@ -158,6 +158,7 @@ import {
 import type { StopActivation } from "@plugins/primitives/plugins/dom/plugins/focus-group/core";
 import type { ClassName } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import {
+  nextDetailEntry,
   rowsQueryOf,
   windowsSurface,
   type ViewSlots,
@@ -2977,31 +2978,6 @@ function detailControls(
   key: string,
 ): ListDetailControls {
   return { openNext: (rank) => config.openNextDetail(key, rank) };
-}
-
-/**
- * The row `openNext` opens from `key` (`ListDetailControls.openNext`):
- * without `rank` the one drawn right after it; with `rank` the lowest-tier
- * row it does not skip, the first after `key` within that tier, wrapping
- * round to the rows above. Never `key` itself.
- */
-function nextDetailEntry<E extends { key: string; row: unknown }>(
-  order: readonly E[],
-  key: string,
-  rank: ((row: unknown) => number | null) | undefined,
-): E | undefined {
-  const at = order.findIndex((r) => r.key === key);
-  if (at === -1) return undefined;
-  if (rank === undefined) return order[at + 1];
-  let best: { entry: E; tier: number } | undefined;
-  // After this row first, then wrapping round: the first of a tier wins it.
-  for (let i = 1; i < order.length; i++) {
-    const entry = order[(at + i) % order.length]!;
-    const tier = rank(entry.row);
-    if (tier === null) continue;
-    if (best === undefined || tier < best.tier) best = { entry, tier };
-  }
-  return best?.entry;
 }
 
 /**
