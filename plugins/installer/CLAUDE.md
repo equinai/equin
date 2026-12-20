@@ -97,7 +97,8 @@ own (next section): fix wording in the step engine, and every view changes.
   the script's own with `step: null`), `pause` (a diagnosis: kind, title,
   text, evidence, blocking, optional, manual), `resolved` (how a pause
   ended), `fixing` (Fix with Claude opened: where), `notice` (a part left
-  out, and where it stands), `done` (`url`) and `exit` (`code`, always the
+  out, and where it stands), `done` (`url`, and `starts`: when equin comes
+  back by itself, as the done screen says it) and `exit` (`code`, always the
   last line; `cause` when the install did not end itself — its terminal view
   ended under it, or the stream lost its reader).
 - **Step ids are a closed set** (`InstallStepId`: tools, mise, clone,
@@ -487,6 +488,34 @@ translation layer).
   `/etc/wsl.conf` — appended, or set by hand when the file already has a
   `[boot]` section — then `wsl --shutdown`). Root (before stage 0) says how to
   make an account and open the distribution as it (`[user]` `default=`).
+- **Keeping equin running** (`wsl_keep_running`, in the start step after
+  `./equin start`; the dry run writes what the file would become into its run
+  dir only): WSL stops a Linux ~15–30 s after no Windows program is attached
+  (no terminal, no `wsl.exe`), systemd's lingering user services with it.
+  `instanceIdleTimeout=-1` under `[general]` in the Windows user's
+  `.wslconfig` turns that off (measured on WSL 3.0.5; `[wsl2]
+  vmIdleTimeout` not needed). The file is found through interop
+  (`cmd.exe /d /c echo %USERPROFILE%`, `wslpath -u`), never a guessed
+  `/mnt/c`; an existing file keeps everything else, its `\r\n` ends and a
+  UTF-8 BOM (the key set under its `[general]` — a header with a trailing
+  comment counts — else a section appended), the old file kept in the run dir
+  as `wslconfig.before`; a UTF-16 file is left alone. Windows reads it when it
+  starts a Linux, never into one already running (measured: written
+  mid-session, the first close still stopped it; the next start, no `wsl
+  --shutdown`, kept it). So the outcome (the run dir's `keep-running`, read by
+  the done event) is `in-effect` only when the file was set before this
+  Linux's init started (`/proc/stat` btime + `/proc/1/stat` start time; a
+  Retry or a re-run in the same session is `written`), else `written`: the
+  done screen says close every window of the Linux, wait a minute, open it
+  again once, and that the setting is the whole Windows account's. After a
+  Windows restart, open it once (no logon task: the user's decision). When
+  Windows can't be asked (interop off; a non-ASCII user folder comes back in
+  the console's code page and fails here too), the file can't be written or
+  is UTF-16, the install goes on and the done screen says why and how to set
+  it by hand (`manual <why>`).
+- **The done screen's "comes back by itself"** is the `done` event's
+  `starts`, written by install.sh (`starts_text`) and drawn as written by
+  every view: the plan's `platform` can't tell WSL from Linux.
 - **The system** reads `Windows (WSL2) <arch>` (`SYS_DESC`: the views'
   header, the report, the Fix prompt); estimates are `linux`'s (no desktop
   session, § Estimates).
@@ -502,9 +531,14 @@ translation layer).
   `open_url` and the menu-bar helper's `open_in_browser` do the same.
 - **Tested** by faking the probed files under `EQUIN_INSTALL_SYS_ROOT` (a
   stand-in root for `/proc`, `/run`, `/etc/wsl.conf`, `/mnt`):
-  `dry-run-stream.test.ts` (WSL 1, systemd off, `/mnt`, a passing WSL 2) and
-  `stage0.test.ts` (root, with a faked `id -u`). Never run on a real WSL 2
-  machine.
+  `dry-run-stream.test.ts` (WSL 1, systemd off, `/mnt`, a passing WSL 2, and
+  `.wslconfig` — none, CRLF with `[general]`, `[general]` without the key, no
+  section, a BOM / commented header / duplicate key, UTF-16, set before or
+  since this Linux started, no interop — through stand-in `cmd.exe` / `wslpath`
+  on PATH) and `stage0.test.ts` (root, with a faked `id -u`). The keep-alive
+  was measured on a real WSL 2 VM (2026-12-20,
+  [research F6](../../research/2026-12-14-installer-wsl2-support.md)); the
+  rest never ran on one.
 
 ## `./equin` as an install step (`cli/`, `bin/`)
 

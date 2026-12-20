@@ -598,6 +598,12 @@ EOF
     echo "  The app then comes back by itself at every login, after a reboot too."
     echo "  Nothing else on your Mac is changed: no Homebrew, and no database"
     echo "  server for the whole machine."
+  elif [ -n "$(wsl_version)" ]; then
+    echo "  On Windows, it also sets WSL to keep this Linux running once you close"
+    echo "  its window (a setting of your Windows account, in .wslconfig). After"
+    echo "  Windows restarts, open this Linux once and equin starts by itself."
+    echo "  Nothing else on your system is changed: no database server for the"
+    echo "  whole machine."
   else
     echo "  The app then comes back by itself at every boot."
     echo "  Nothing else on your system is changed: no database server for the"
@@ -941,6 +947,8 @@ start_services() {
     fi
   done <<<"$setups"
   ./equin start
+  # On Windows: what keeps it running once this terminal closes.
+  [ -z "$(wsl_version)" ] || wsl_keep_running
   # The address, asked in the step (the port is chosen by the start just
   # above; never spelled here): its run is the step's output, timed with it,
   # never a bare command between two steps writing over the view.
@@ -1421,10 +1429,48 @@ ev_step() {
 }
 
 ev_done() {
-  ev done "\"url\":\"$APP_URL\",\"ms\":$((SECONDS * 1000))"
+  starts_text
+  json_str "$STARTS"
+  ev done "\"url\":\"$APP_URL\",\"ms\":$((SECONDS * 1000)),\"starts\":$JSON_STR"
   DONE_SENT=1
   # Attached: tells the install that started this one that it finished.
   [ -z "$ATTACH" ] || : >"$RUN_DIR/attached-done"
+}
+
+# starts_text: STARTS = when equin comes back by itself, for the done screen
+# (the done event's `starts`; every view draws it as written): macOS at login
+# (a LaunchAgent), Linux at boot (a lingering systemd user unit), Windows
+# once its Linux is opened (wsl_keep_running's outcome, left in the run dir).
+starts_text() {
+  if [ -n "$(wsl_version)" ]; then
+    # Windows reads the setting when it starts a Linux, never into one
+    # already running (measured on WSL 3.0.5: written mid-session, the Linux
+    # still stopped ~20 s after its window closed; the next start, with no
+    # wsl --shutdown, kept running). So the first close still stops equin,
+    # and opening it again within those seconds reaches the same instance.
+    local linux=${WSL_DISTRO_NAME:-your Linux} did=""
+    [ ! -f "$RUN_DIR/keep-running" ] || did="$(cat "$RUN_DIR/keep-running")"
+    case "$did" in
+      in-effect)
+        STARTS="equin keeps running after you close the windows of $linux. After Windows restarts, open $linux once (you can close it right away): equin then starts by itself and keeps running."
+        ;;
+      written)
+        STARTS="Close every window of $linux (this terminal and any other), wait a minute, then open $linux again once: from then on equin keeps running after you close it. After Windows restarts, open $linux once again (you can close it right away): equin then starts by itself. For this, the installer changed one Windows setting for your account: WSL now keeps a Linux you opened running until Windows restarts, instead of stopping it when its last window closes. Your other Linux installs on this PC keep running too."
+        ;;
+      *)
+        local why="the installer could not find your Windows user folder"
+        case "$did" in
+          "manual write") why="the installer could not write the file that holds it" ;;
+          "manual utf16") why="the file that holds it is saved in an encoding (UTF-16) the installer does not change" ;;
+        esac
+        STARTS="equin runs while a window of $linux is open: Windows stops it, equin included, when the last one closes. The installer could not change the Windows setting that keeps it running: $why. To set it yourself, add instanceIdleTimeout=-1 under [general] in the .wslconfig file of your Windows user folder (create it if there is none), then close every window of $linux, wait a minute and open it again."
+        ;;
+    esac
+  elif [ "$OS" = "Darwin" ]; then
+    STARTS="equin opens by itself whenever you log in."
+  else
+    STARTS="equin starts by itself whenever this computer starts."
+  fi
 }
 
 # step_ev <fields, without braces>: an event from inside a step, written the
@@ -2001,6 +2047,156 @@ wsl_conf_step() {
   else
     printf '%s' "printf '[$1]\\n$2\\n' | ${3}tee -a /etc/wsl.conf"
   fi
+}
+
+# ── Windows (WSL): keeping equin running ────────────────────────────────────
+# WSL stops a Linux about 15 s after no Windows program is attached to it any
+# more (no terminal of it open, no wsl.exe running) — every service in it with
+# it, systemd's lingering user services included. instanceIdleTimeout=-1 under
+# [general] in the Windows user's .wslconfig turns that off: once opened, a
+# Linux keeps running until Windows restarts (measured on WSL 3.0.5:
+# research/2026-12-14-installer-wsl2-support.md, F6). It is a setting of the
+# Windows account, so it applies to every Linux of that account — the done
+# screen says so. Nothing starts a Linux when Windows starts (the user's
+# decision: no logon task): after a restart, opening it once brings equin up.
+
+# wslconfig_path: the Windows user's .wslconfig as a Linux path, asked of
+# Windows through interop (cmd.exe, wslpath) — never a guessed /mnt/c, which
+# a custom automount root or another system drive moves. Nothing when Windows
+# can't be asked (interop off, Windows' folders left off PATH).
+wslconfig_path() {
+  local win dir
+  command -v cmd.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1 || return 0
+  # Started from a Linux folder, cmd.exe warns on stderr that it falls back
+  # to the Windows folder; the answer is on stdout, ended by \r\n.
+  win="$(cmd.exe /d /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')"
+  case "$win" in "" | *%*) return 0 ;; esac
+  dir="$(wslpath -u "$win" 2>/dev/null)" || return 0
+  [ -n "$dir" ] && [ -d "$dir" ] || return 0
+  printf '%s\n' "$dir/.wslconfig"
+}
+
+# wslconfig_keep_running <file> <into>: writes to <into> what <file> becomes
+# with instanceIdleTimeout=-1 under [general], everything else kept as it is
+# (Windows' \r\n line ends and a UTF-8 BOM too), and prints what that
+# changes: `set` (it has it already: <into> is the same), `new` (no file),
+# `added` (into its [general] section), `section` (a [general] section
+# appended), `replaced <value>` (it had another value there) or `utf16` (a
+# file saved as UTF-16, which this edit would mangle: nothing written).
+wslconfig_keep_running() {
+  if [ ! -f "$1" ]; then
+    printf '[general]\ninstanceIdleTimeout=-1\n' >"$2"
+    echo new
+    return 0
+  fi
+  # UTF-16 (what PowerShell 5's > writes) has a NUL in every ASCII character.
+  if ! LC_ALL=C tr -d '\000' <"$1" | cmp -s - "$1"; then
+    echo utf16
+    return 0
+  fi
+  local cr=""
+  ! grep -q $'\r' "$1" || cr=$'\r'
+  # Two passes over the file: the first finds whether [general] has the key,
+  # and whether any value of it there is not -1. Bytes, not characters
+  # (LC_ALL=C): the BOM is matched as its three bytes.
+  LC_ALL=C awk -v cr="$cr" -v out="$2" -v bom=$'\xef\xbb\xbf' '
+    function emit(s) { printf "%s%s\n", s, cr > out }
+    function key(l) { return l ~ /^[ \t]*instanceidletimeout[ \t]*=/ }
+    function val(l) { sub(/^[^=]*=[ \t]*/, "", l); sub(/[ \t]*$/, "", l); return l }
+    FNR == 1 { gen = 0 }
+    {
+      sub(/\r$/, ""); low = tolower($0)
+      if (FNR == 1 && index(low, bom) == 1) low = substr(low, 4)
+    }
+    low ~ /^[ \t]*\[/ { gen = (low ~ /^[ \t]*\[general\][ \t]*([#;].*)?$/) }
+    NR == FNR {
+      if (gen && low ~ /^[ \t]*\[/) hasgen = 1
+      if (gen && key(low)) { has = 1; if (val($0) != "-1" && !bad) { bad = 1; old = val($0) } }
+      next
+    }
+    gen && key(low) {
+      if (val($0) == "-1") emit($0); else emit("instanceIdleTimeout=-1")
+      next
+    }
+    { emit($0); last = low }
+    gen && low ~ /^[ \t]*\[/ && !has && !put { emit("instanceIdleTimeout=-1"); put = 1 }
+    END {
+      if (!hasgen) {
+        if (last != "") emit("")
+        emit("[general]"); emit("instanceIdleTimeout=-1")
+        print "section"
+      } else if (!has) print "added"
+      else if (!bad) print "set"
+      else print "replaced " old
+    }' "$1" "$1"
+}
+
+# linux_started_at: when this Linux (its init, pid 1 of its namespace)
+# started, in epoch seconds: the kernel's boot time plus init's start in clock
+# ticks. Nothing when /proc can't say.
+linux_started_at() {
+  local btime="" line rest ticks hz
+  btime="$(sed -n 's/^btime //p' "$SYS_ROOT/proc/stat" 2>/dev/null)"
+  [ -n "$btime" ] && [ -r "$SYS_ROOT/proc/1/stat" ] || return 0
+  IFS= read -r line <"$SYS_ROOT/proc/1/stat" || return 0
+  # The fields after the command's closing parenthesis; start time is the
+  # 22nd field of the line, the 20th of these.
+  rest=${line##*) }
+  ticks="$(printf '%s\n' "$rest" | awk '{ print $20 }')"
+  hz="$(getconf CLK_TCK 2>/dev/null || echo 100)"
+  case "$btime$ticks$hz" in *[!0-9]*) return 0 ;; esac
+  echo $((btime + ticks / hz))
+}
+
+# wsl_keep_running: the start step's part on Windows — instanceIdleTimeout=-1
+# in .wslconfig (the dry run writes what it would become into its run dir
+# only), its old contents kept in the run dir. Windows reads the setting when
+# it starts a Linux, never into one already running, so what the done screen
+# says depends on whether THIS Linux started with it. Leaves that in the run
+# dir's keep-running file: `in-effect` (set before this Linux started),
+# `written` (set now, or by an earlier attempt since this Linux started — a
+# Retry, a re-run in the same window: this Linux must start again), or
+# `manual <why>` (ask: Windows could not be asked where the file is; write:
+# it could not be written; utf16: saved in an encoding this edit would
+# mangle) — the done screen says how to set it by hand.
+wsl_keep_running() {
+  local file status started at
+  file="$(wslconfig_path)"
+  if [ -z "$file" ]; then
+    echo "Windows could not be asked for your user folder (cmd.exe and wslpath, through WSL interop), so .wslconfig was not changed."
+    echo "manual ask" >"$RUN_DIR/keep-running"
+    return 0
+  fi
+  status="$(wslconfig_keep_running "$file" "$RUN_DIR/wslconfig")"
+  case "$status" in
+    utf16)
+      echo "$file is saved as UTF-16, which this edit would mangle, so it was not changed."
+      echo "manual utf16" >"$RUN_DIR/keep-running"
+      return 0 ;;
+    set)
+      started="$(linux_started_at)"
+      at="$(date -r "$file" +%s 2>/dev/null || true)"
+      if [ -n "$started" ] && [ -n "$at" ] && [ "$at" -lt "$started" ]; then
+        echo "$file already has instanceIdleTimeout=-1 under [general], from before this Linux started: nothing to change."
+        echo in-effect >"$RUN_DIR/keep-running"
+      else
+        echo "$file already has instanceIdleTimeout=-1 under [general], written since this Linux started (or when is unknown: started ${started:-?}, written ${at:-?}): it applies from the next time it starts."
+        echo written >"$RUN_DIR/keep-running"
+      fi
+      return 0 ;;
+  esac
+  [ ! -f "$file" ] || cp "$file" "$RUN_DIR/wslconfig.before"
+  if [ "$DRY_RUN" = "1" ]; then
+    echo "dry run: $file is not changed. It would get instanceIdleTimeout=-1 under [general] ($status); what it would become: $RUN_DIR/wslconfig"
+  elif ! cat "$RUN_DIR/wslconfig" >"$file"; then
+    echo "$file could not be written, so it was not changed."
+    echo "manual write" >"$RUN_DIR/keep-running"
+    return 0
+  else
+    echo "Set instanceIdleTimeout=-1 under [general] in $file ($status), so Windows keeps this Linux running once its last window closes — from the next time it starts: Windows reads it when it starts a Linux, never into one already running."
+  fi
+  [ ! -f "$RUN_DIR/wslconfig.before" ] || echo "Its contents before: $RUN_DIR/wslconfig.before"
+  echo written >"$RUN_DIR/keep-running"
 }
 
 # wsl_check: before any step, what equin needs from Windows' WSL, each
@@ -2809,7 +3005,7 @@ r_init() {
   G_N=${#G_ID[@]}
   R_LOGS=(); R_LOGN=0; R_STEP_LOG0=0
   R_LAST_DRAW=-1; R_FORCE=0; R_H=0; R_TICK=0; R_PAUSED=0; R_STARTED=0
-  R_DONE_URL=""; R_DONE_MS=""; R_EXIT=""; R_ENDED=0
+  R_DONE_URL=""; R_DONE_MS=""; R_DONE_STARTS=""; R_EXIT=""; R_ENDED=0
   R_P_OPEN=0; R_N_STATE=""; R_SKIPPING=0; R_LO=(); R_LOT=()
   # What the person runs to act on a stop: the checkout's script, or the curl.
   if [ -n "${SELF_DIR:-}" ]; then R_AGAIN="./install.sh"
@@ -2863,8 +3059,10 @@ r_event() {
     doing) r_on_doing "$l" ;;
     done)
       r_num ms "$l"; R_DONE_MS=$F; r_str url "$l"; R_DONE_URL=$F; R_FORCE=1
+      r_jstr starts "$l"; R_DONE_STARTS=$JS
       if [ "$MODE" = "plain" ]; then
         r_fmt $((R_DONE_MS / 1000)); r_plain "equin is ready · installed in $FM · $R_DONE_URL"
+        r_plain "$R_DONE_STARTS"
         [ "$R_N_STATE" != "skipped" ] || r_plain "installed without $R_N_WITHOUT · once Terminal is allowed in App Management: ./equin start --only $R_N_ID"
       fi ;;
     exit) r_num code "$l"; R_EXIT=$F ;;
@@ -2922,8 +3120,11 @@ r_jarr() {
 # r_wrap <text> <width>: WR = the text in lines of at most width characters.
 r_wrap() {
   local w word line=""
+  local -a words=()
   WR=()
-  for word in $1; do
+  # Split on blanks, never globbed: a word like [general] stays itself.
+  read -r -a words <<<"$1" || true
+  for word in ${words[@]+"${words[@]}"}; do
     if [ -n "$line" ] && [ $((${#line} + 1 + ${#word})) -gt "$2" ]; then
       WR[${#WR[@]}]=$line; line=$word
     else
@@ -3537,9 +3738,10 @@ r_draw() {
     r_ln "    open      ${C_A}$R_DONE_URL${C_0}"
     r_ln "    code      $R_DIR"
     r_ln "    data      $R_DATA"
-    if [ "$OS" = "Darwin" ]; then r_ln "    starts    at every login"; else r_ln "    starts    at every boot"; fi
     r_ln ""
     local k
+    r_wrap "$R_DONE_STARTS" $((R_COLS - 6)); for k in ${WR[@]+"${WR[@]}"}; do r_ln "  $k"; done
+    r_ln ""
     for ((i = 0; i < ${#R_LO[@]}; i++)); do
       r_ln "  ${C_Y}!${C_0} $(r_cut "${R_LO[i]}" $((R_COLS - 6)))"
       r_wrap "${R_LOT[i]}" $((R_COLS - 6)); for k in ${WR[@]+"${WR[@]}"}; do r_ln "    $k"; done
@@ -3700,7 +3902,10 @@ dry_step() {
     clone) dry_clone ;;
     start) dry_count 312 crates
       # A phase of the step's own, as start_services names its system installs.
-      say "Installing the system libraries the Chromium browser runs on (dry run: nothing is installed)" ;;
+      say "Installing the system libraries the Chromium browser runs on (dry run: nothing is installed)"
+      # On Windows, the setting that keeps it running: what it would become
+      # is written into the run dir only.
+      [ -z "$(wsl_version)" ] || wsl_keep_running ;;
     build) dry_build ;;
   esac
   if [ "$1" = "toolchain" ]; then

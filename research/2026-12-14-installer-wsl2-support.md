@@ -13,7 +13,7 @@ Nothing in the repo mentions WSL today: under WSL2 every check takes the plain-L
 | F3 | Installing under `/mnt/c/...` (DrvFs) breaks or slows flock, inotify and git. | `INSTALL_DIR` / `--dir`, `install.sh:424` |
 | F4 | Default WSL user can be root (some distros) → the existing refusal doesn't say how to fix it on WSL. | `install.sh:~527` |
 | F5 | No browser inside the distro; `xdg-open` is usually missing. | `install.sh` `open_thing` (`:2234`), window `rust/src/main.rs:647` `open_url` |
-| F6 | **Does equin keep running?** WSL stops a distro shortly after its last Windows-side process exits; systemd services may not keep it alive, and nothing starts it at Windows login. Linger means nothing here. | unverified, **biggest risk** |
+| F6 | **Does equin keep running?** WSL stops a distro shortly after its last Windows-side process exits; systemd services may not keep it alive, and nothing starts it at Windows login. Linger means nothing here. | measured 2026-12-20, fixed by `.wslconfig` (§ 4) |
 | F7 | WSLg sets `DISPLAY`/`WAYLAND_DISPLAY`, so the menu-bar tray (`ksni`, needs a StatusNotifierWatcher WSLg doesn't have) is attempted. | `login-services/.../desktop.ts` `hostDesktop`, `companions/menu-bar` |
 | F8 | Does the Windows browser reach `http://equin.localhost:87xx`? The gateway binds `127.0.0.1` + `[::1]`, which WSL's localhost forwarding relays. Chrome/Edge/Firefox resolve `*.localhost` to loopback themselves; `gateway/proxy.go:125` already has a bare-`localhost` fallback. | expected OK, verify |
 
@@ -58,6 +58,35 @@ Depending on the result:
   - Register it with `schtasks.exe` through interop, run from `./equin start` so `stop` and uninstall can remove it. This is a login service, so it belongs in `login-services` as the host manager for WSL rather than an `install.sh` one-off.
   - Design it after the measurement, in its own task.
 
+**Measured (2026-12-20)** on a Windows 11 VM (build 26200, WSL 3.0.5, Ubuntu
+26.04, release v2026.12.15 installed with the README command):
+
+- **Dies with the terminal.** After a one-shot `wsl.exe -d Ubuntu --exec
+  /bin/true`, equin answered at t+15 s; at t+30 s the distribution was Stopped
+  and the address refused connections. systemd user services with linger on
+  stop with it.
+- **After a Windows reboot** (auto-logon) the distribution is Stopped, equin
+  down until Ubuntu is opened. Opening it once is enough: systemd starts equin
+  with nothing typed, and the terminal can be closed at once.
+- **`instanceIdleTimeout=-1` under `[general]`** in the Windows user's
+  `%UserProfile%\.wslconfig` keeps it running: after `wsl --shutdown` and a
+  one-shot start, Running and HTTP 200 at t+20, 60 and 150 s. `[wsl2]
+  vmIdleTimeout=-1` is not needed.
+- **Not into a running instance.** Written while the distribution ran (a
+  hidden attached `wsl.exe`), then detached: Stopped by t+20 s. The next start
+  after that natural stop, with no `wsl --shutdown`, read it: Running and 200 at
+  t+20, 60 and 150 s.
+
+**Decision (the user):** the `.wslconfig` setting only — no Windows logon
+task. After each Windows restart the user opens Ubuntu once.
+
+**Shipped:** the install's start step writes the setting (`wsl_keep_running`
+in `install.sh`: the file found through interop, an existing file and
+`[general]` respected, the old one kept in the run dir), and the done screen
+says what changed for the whole Windows account and what to do: close every
+window of it, wait a minute, open Ubuntu again once; after a Windows restart, open it
+once. Details: [`plugins/installer`](../plugins/installer/CLAUDE.md#windows-through-wsl-2-experimental).
+
 ### 5. Desktop features on WSLg (F7)
 
 - `hostDesktop` (`login-services/.../desktop.ts`) should not offer the tray when no tray host exists. Check what `ksni` does on WSLg first.
@@ -88,7 +117,7 @@ No WSL2 test machine is available. This Mac (Apple Silicon) can't run WSL2 in a 
 | C. Docs: an **experimental** Windows (WSL2) section in README + `docs/setup.md` | A | Step 6. Lists what is unverified (running after the terminal closes or after a reboot, the tray). Says how to report a problem (the installer's report link / a GitHub issue). |
 
 Not filed now, only when a Windows user reports back (tracked in Parking):
-- keep-alive / start at Windows login (step 4);
+- start at Windows login (step 4: keep-alive shipped as the `.wslconfig` setting; the user decided against a logon task);
 - tray on WSLg (step 5);
 - WSL2 in CI. GitHub's Windows runners have no nested virtualization; a cloud Windows VM could do it later.
 

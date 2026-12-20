@@ -510,12 +510,15 @@ function noticeBanner(body: HTMLElement, notice: Notice): void {
 }
 
 /**
- * When equin comes back by itself (the done screen): macOS starts it at login
- * (a LaunchAgent), Linux at every boot (a lingering systemd user unit) —
- * the terminal view's "starts at every login / boot".
+ * When equin comes back by itself (the done screen): the done event's
+ * `starts`, as install.sh wrote it (Windows' differs from Linux's, which the
+ * platform can't tell apart). A stream from an older install.sh has none:
+ * macOS starts equin at login (a LaunchAgent), Linux at every boot (a
+ * lingering systemd user unit).
  */
-function startsByItself(platform: string): string {
-  return platform.startsWith("darwin-")
+function startsByItself(view: InstallView): string {
+  if (view.doneStarts !== null) return view.doneStarts;
+  return view.platform.startsWith("darwin-")
     ? "equin opens by itself whenever you log in."
     : "equin starts by itself whenever this computer starts.";
 }
@@ -673,7 +676,7 @@ function renderBody(): void {
     case "done": {
       body.append(
         el("h2", "iw-title fadein", "You're all set"),
-        el("p", "iw-text fadein", startsByItself(view.platform)),
+        el("p", "iw-text fadein", startsByItself(view)),
       );
       const open = button("Open equin", "pill white big", () =>
         post("open-equin"),

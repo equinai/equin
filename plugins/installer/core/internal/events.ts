@@ -389,6 +389,13 @@ export const InstallEvent = z.discriminatedUnion("type", [
     type: z.literal("done"),
     url: z.url(),
     ms: z.number().int().nonnegative(),
+    /**
+     * When equin comes back by itself, as the done screen says it (macOS: at
+     * login; Linux: at boot; Windows: once its Linux is opened after a
+     * restart, and the WSL setting the install changed for it). Every view
+     * draws it as written. Absent from a stream an older install.sh wrote.
+     */
+    starts: z.string().min(1).optional(),
   }),
   /** Last event: the script's exit status. */
   z.strictObject({

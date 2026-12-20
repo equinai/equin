@@ -56,7 +56,7 @@ Report issue use. How it works: [`plugins/installer`](../plugins/installer/CLAUD
 
 equin has no native Windows install. It runs in Ubuntu under WSL 2 (Windows
 Subsystem for Linux), on the Linux install path. This is **experimental**: it
-has not been tried on a real Windows machine yet.
+has been tried on one Windows 11 machine so far.
 
 1. In PowerShell, run `wsl --install`, then restart if it asks. It installs
    Ubuntu on WSL 2, with systemd on.
@@ -75,16 +75,28 @@ has not been tried on a real Windows machine yet.
    file locks and change notifications don't work there.
 5. Open the address it prints, `http://equin.localhost:<port>`, in your Windows
    browser.
+6. Close every Ubuntu window, wait a minute, and open Ubuntu once more (you can
+   close it right away). From then on equin keeps running after its window
+   closes.
+
+**Keeping equin running.** Windows stops a Linux about 20 seconds after its
+last window closes, and equin with it. The installer turns that off for your
+Windows account: it sets `instanceIdleTimeout=-1` under `[general]` in
+`.wslconfig` in your Windows user folder (your other Linux installs keep
+running too, once opened). Windows reads that setting when it starts a Linux,
+which is why step 6 opens Ubuntu again. Nothing starts Ubuntu when Windows
+starts: **after each Windows restart, open Ubuntu once** (and close it), and
+equin starts by itself.
 
 Newer releases of the installer check these for you and stop with the fix
 (WSL 1 instead of 2, systemd off, a folder on a Windows drive, root). An older
 release skips those checks, so the steps above still matter.
 
+If the page no longer loads, open Ubuntu (equin starts by itself) or run
+`cd ~/equin && ./equin start`.
+
 **Not verified yet** on a real WSL 2 machine:
 
-- Whether equin keeps running once the Ubuntu window is closed, and after
-  Windows restarts. If the page no longer loads, open Ubuntu and run
-  `cd ~/equin && ./equin start`.
 - The menu-bar icon (it would show through WSLg, WSL's Linux desktop support).
 - Windows browsers reaching `*.localhost` addresses served from WSL.
 

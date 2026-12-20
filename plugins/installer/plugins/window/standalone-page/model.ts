@@ -124,6 +124,8 @@ export interface InstallView {
   /** Every finished wait, as [start, end) epoch ms — not work, never timed as such. */
   waited: Array<readonly [number, number]>;
   doneUrl: string | null;
+  /** The done event's `starts`: when equin comes back by itself, as written (null before the done, or from an older script). */
+  doneStarts: string | null;
   exitCode: number | null;
   protocolError: string | null;
   /** The pause open now, if any. */
@@ -155,6 +157,7 @@ export function emptyView(): InstallView {
     wait: null,
     waited: [],
     doneUrl: null,
+    doneStarts: null,
     exitCode: null,
     protocolError: null,
     pause: null,
@@ -365,6 +368,7 @@ export function applyEvent(view: InstallView, event: InstallEvent): void {
       return;
     case "done":
       view.doneUrl = event.url;
+      view.doneStarts = event.starts ?? null;
       view.phase = "done";
       view.wait = null;
       return;

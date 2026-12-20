@@ -772,8 +772,12 @@ describe.each(BASHES)("install.sh under %s", (_label, BASH) => {
       );
       if (Object.values(estimates).includes(null))
         expect(out).not.toContain("left");
-      expect(stamped.at(-1)).toMatch(
+      expect(stamped.at(-2)).toMatch(
         /^\d\d:\d\d:\d\d equin is ready · installed in \d+s · http:\/\/equin\.localhost:9000$/,
+      );
+      // Then when it comes back by itself (the done event's `starts`).
+      expect(stamped.at(-1)).toMatch(
+        /^\d\d:\d\d:\d\d equin (opens|starts) by itself whenever /,
       );
       // The same events were recorded.
       const recorded = parseAll(
@@ -913,6 +917,178 @@ describe.each(BASHES)("install.sh under %s", (_label, BASH) => {
       expect(code).toBe(0);
       expect(out).toMatch(/equin installer · Windows \(WSL2\) \S+ · /);
       expect(out).toContain("equin is ready");
+    });
+  });
+
+  describe("install.sh under Windows (WSL): keeps equin running once its window closes", () => {
+    /**
+     * A WSL 2 root whose Windows answers through stand-in interop commands
+     * on PATH: `cmd.exe` prints the user folder as Windows does (\r\n),
+     * `wslpath -u` maps it into the root's mnt/c. `wslconfig` is the
+     * folder's .wslconfig, when given.
+     */
+    function windows(wslconfig?: string): {
+      env: Partial<Record<EnvKey, string>>;
+      path: string;
+      root: string;
+    } {
+      const root = tempHome();
+      mkdirSync(join(root, "proc/sys/fs/binfmt_misc"), { recursive: true });
+      writeFileSync(
+        join(root, "proc/sys/fs/binfmt_misc/WSLInterop"),
+        "enabled\n",
+      );
+      writeFileSync(
+        join(root, "proc/version"),
+        "Linux version 6.6.36.6-microsoft-standard-WSL2 (root@x) #1 SMP\n",
+      );
+      mkdirSync(join(root, "run/systemd/system"), { recursive: true });
+      const user = join(root, "mnt", "c", "Users", "me");
+      mkdirSync(user, { recursive: true });
+      if (wslconfig !== undefined)
+        writeFileSync(join(user, ".wslconfig"), wslconfig);
+      const bin = join(root, "bin");
+      mkdirSync(bin);
+      writeFileSync(
+        join(bin, "cmd.exe"),
+        `#!/bin/sh\n[ "$*" = "/d /c echo %USERPROFILE%" ] || { echo "stand-in cmd.exe: not $*" >&2; exit 2; }\necho "UNC paths are not supported." >&2\nprintf 'C:\\\\Users\\\\me\\r\\n'\n`,
+        { mode: 0o755 },
+      );
+      writeFileSync(
+        join(bin, "wslpath"),
+        `#!/bin/sh\n[ "$1" = -u ] && [ "$2" = 'C:\\Users\\me' ] || { echo "stand-in wslpath: not $*" >&2; exit 2; }\necho "${user}"\n`,
+        { mode: 0o755 },
+      );
+      return {
+        env: { INSTALL_SYS_ROOT: root },
+        path: join(user, ".wslconfig"),
+        root,
+      };
+    }
+
+    /** The dry run with the stand-in interop commands first on PATH (read when it spawns, synchronously). */
+    function dryRunOn(win: ReturnType<typeof windows>) {
+      const prev = process.env.PATH;
+      process.env.PATH = `${join(win.root, "bin")}:${prev ?? ""}`;
+      const run = plainDryRun(win.env);
+      process.env.PATH = prev;
+      return run;
+    }
+
+    test("no .wslconfig: the setting it would get, said on the done screen, the file left alone", async () => {
+      const win = windows();
+      const { out, code, home } = await dryRunOn(win);
+      expect(code).toBe(0);
+      expect(out).toContain(
+        "Close every window of your Linux (this terminal and any other), wait a minute, then open your Linux again once: from then on equin keeps running after you close it. After Windows restarts, open your Linux once again",
+      );
+      expect(out).toContain(
+        "the installer changed one Windows setting for your account",
+      );
+      expect(readFileSync(join(runDir(home), "wslconfig"), "utf8")).toBe(
+        "[general]\ninstanceIdleTimeout=-1\n",
+      );
+      // A dry run: Windows' own file is not written.
+      expect(() => readFileSync(win.path)).toThrow();
+    });
+
+    test("a .wslconfig with [general] and Windows line ends: the key set there, the rest kept, the old one saved", async () => {
+      const before =
+        "[wsl2]\r\nmemory=8GB\r\n[general]\r\ninstanceIdleTimeout = 60000\r\nfoo=1\r\n";
+      const win = windows(before);
+      const { code, home } = await dryRunOn(win);
+      expect(code).toBe(0);
+      const run = runDir(home);
+      expect(readFileSync(join(run, "wslconfig"), "utf8")).toBe(
+        "[wsl2]\r\nmemory=8GB\r\n[general]\r\ninstanceIdleTimeout=-1\r\nfoo=1\r\n",
+      );
+      expect(readFileSync(join(run, "wslconfig.before"), "utf8")).toBe(before);
+      expect(readFileSync(win.path, "utf8")).toBe(before);
+    });
+
+    test("a [general] section without the key: added under its header; none at all: a section appended", async () => {
+      const added = windows("[general]\nfoo=1\n[wsl2]\nmemory=8GB\n");
+      const a = await dryRunOn(added);
+      expect(readFileSync(join(runDir(a.home), "wslconfig"), "utf8")).toBe(
+        "[general]\ninstanceIdleTimeout=-1\nfoo=1\n[wsl2]\nmemory=8GB\n",
+      );
+      const appended = windows("[wsl2]\nmemory=8GB");
+      const b = await dryRunOn(appended);
+      expect(readFileSync(join(runDir(b.home), "wslconfig"), "utf8")).toBe(
+        "[wsl2]\nmemory=8GB\n\n[general]\ninstanceIdleTimeout=-1\n",
+      );
+    });
+
+    /** Fakes when this Linux started: the kernel's boot time plus init's start (pid 1, in ticks of 1/100 s). */
+    function startedAt(root: string, epochS: number): void {
+      writeFileSync(
+        join(root, "proc/stat"),
+        `cpu  1 2 3\nbtime ${epochS - 50}\n`,
+      );
+      mkdirSync(join(root, "proc/1"), { recursive: true });
+      const fields = Array.from({ length: 19 }, (_, i) => String(i));
+      fields[19] = String(50 * 100);
+      writeFileSync(
+        join(root, "proc/1/stat"),
+        `1 (systemd (x)) S ${fields.slice(1).join(" ")}\n`,
+      );
+    }
+
+    test("set before this Linux started: in effect, and the done screen says nothing changed", async () => {
+      const win = windows("[General]\ninstanceIdleTimeout=-1\n");
+      startedAt(win.root, Math.floor(Date.now() / 1000) + 60);
+      const { out, code } = await dryRunOn(win);
+      expect(code).toBe(0);
+      expect(out).toContain(
+        "equin keeps running after you close the windows of your Linux",
+      );
+      expect(out).not.toContain("changed one Windows setting");
+      expect(out).not.toContain("open your Linux again once");
+    });
+
+    test("set since this Linux started (a retry, a re-run), or when is unknown: it must start again first", async () => {
+      const win = windows("[general]\ninstanceIdleTimeout=-1\n");
+      startedAt(win.root, Math.floor(Date.now() / 1000) - 3600);
+      const since = await dryRunOn(win);
+      expect(since.out).toContain("open your Linux again once");
+      // No /proc/stat to tell: the same, the safe words.
+      const unknown = await dryRunOn(
+        windows("[general]\ninstanceIdleTimeout=-1\n"),
+      );
+      expect(unknown.out).toContain("open your Linux again once");
+    });
+
+    test("a header with a comment, a BOM, a duplicate key: edited in place; UTF-16: left alone, said how to set it", async () => {
+      const bom = "\ufeff";
+      const a = await dryRunOn(
+        windows(
+          `${bom}[general] ; mine\ninstanceIdleTimeout=60000\ninstanceIdleTimeout=-1\n`,
+        ),
+      );
+      expect(readFileSync(join(runDir(a.home), "wslconfig"), "utf8")).toBe(
+        `${bom}[general] ; mine\ninstanceIdleTimeout=-1\ninstanceIdleTimeout=-1\n`,
+      );
+      const utf16 = windows();
+      writeFileSync(
+        utf16.path,
+        Buffer.from("\ufeff[wsl2]\r\nmemory=8GB\r\n", "utf16le"),
+      );
+      const b = await dryRunOn(utf16);
+      expect(b.code).toBe(0);
+      expect(b.out).toContain(
+        "saved in an encoding (UTF-16) the installer does not change",
+      );
+    });
+
+    test("Windows can't be asked (no interop): the done screen says how to set it by hand", async () => {
+      // The stand-ins left off PATH, as on a Linux with interop off.
+      const { out, code } = await plainDryRun(windows().env);
+      expect(code).toBe(0);
+      expect(out).toContain("equin runs while a window of your Linux is open");
+      expect(out).toContain("could not find your Windows user folder");
+      expect(out).toContain(
+        "add instanceIdleTimeout=-1 under [general] in the .wslconfig file",
+      );
     });
   });
 

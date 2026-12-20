@@ -139,8 +139,10 @@ binary through the curl stage 0 (`install.sh`), or directly.
   dialog sits in the middle of the screen, over this window's logo, status
   and bar (both are centred), so the page hides the log and moves the status
   to the window's lower half (`.iw.apple`).
-- **Done**: "equin opens by itself whenever you log in" on macOS, "starts by
-  itself whenever this computer starts" on Linux (the plan's `platform`); each
+- **Done**: the `done` event's `starts` as written (when equin comes back by
+  itself: at login on macOS, at boot on Linux, once opened on Windows' WSL,
+  which the plan's `platform` can't tell from Linux); a stream from an older
+  install.sh, without it, gets the macOS / Linux sentence by `platform`; each
   part the person skipped (`view.leftOut`: a notice answering a `resolved
   skip`) as "Installed without … " with what it means, no button.
 - **A 1 s display clock** redraws the running state in place (the data only
