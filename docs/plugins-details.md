@@ -65546,13 +65546,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 165 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×154
+        - Contributes: 166 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×155
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
           - `ThemeEngine.SubTheme` "DataView dense media row (example)"
-        - Uses: 210 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 212 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×31
           - `primitives/css/ui-kit` ×21
           - `primitives/data-view/view-core` ×12
@@ -65581,6 +65581,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/cursor-pagination` ×2
           - `primitives/dom/after-layout` ×2
           - `primitives/dom/auto-scroll` ×2
+          - `primitives/dom/in-view` ×2
           - `primitives/dom/input-mode` ×2
           - `primitives/hover-reveal` ×2
           - `primitives/icon-button` ×2
@@ -65612,7 +65613,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/surface.Surface`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/yield.yieldClass`
-          - `primitives/dom/in-view.createInViewWatcher`
+          - `primitives/dom/box-presence.generatesBox`
           - `primitives/dom/page-styles.usePageStylesApplied`
           - `primitives/dom/scroll-reveal.focusElement`
           - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
@@ -65898,8 +65899,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wearsTimeInk`
           - `withRowReadCells`
       - Server:
-        - Contributes: 156 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×154
+        - Contributes: 157 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×155
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -67230,6 +67231,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/collapsible`
               - `primitives/css/layout-harness`
               - `primitives/css/ui-kit`
+              - `primitives/data-view`
               - `primitives/dom/auto-scroll`
               - `primitives/dom/element-size/resize-loop-trace`
               - `primitives/dom/focus-group`

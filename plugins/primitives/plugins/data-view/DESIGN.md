@@ -950,8 +950,20 @@ all of them at once with zero chrome code.
 - **Why it self-discovers the scroller.** The DataView never owns its scroll, so
   windowing binds to the pane's one scroller, and the sticky toolbar's height
   folds into the measured `scrollMargin` automatically.
-- **Why windowing is always within a section.** Every header stays mounted, so
-  `StickyStack` can measure it.
+- **Why rows window within a section.** A section's header and body are
+  one block in `StickyStack`; a window spanning sections would have to place
+  sticky headers itself.
+- **Why sections window as whole units, from 40 up.** What a section costs is
+  its frame and body machinery (a window, a grid probe, resize observers),
+  ~4–5 ms each, not its rows — so a surface of hundreds of small groups paid
+  seconds whatever its row windowing (784 sections of a Flashcards deck).
+  A section away from the screen is one stand-in for its whole subtree (a
+  branch's `StickyStackBranch` is the containing block of its children's
+  sticky headers, so it is drawn or not as one). Only the current header is
+  ever pinned, so no undrawn header is needed. Below 40 sections the frames
+  cost little and estimates would buy nothing. Rejected: making each frame
+  cheaper — the cost is the body's own machinery, which a drawn section
+  needs.
 
 Background:
 [2026-06-18-data-view-row-virtualization](../../../../research/2026-06-18-data-view-row-virtualization.md).

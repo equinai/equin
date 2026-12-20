@@ -3328,7 +3328,8 @@ list, table and `primitives/tree` share it.
   `revealKey?`, `children(item, index)`.
 - It **self-discovers the scroll container** (`findScrollParent`) and measures
   `scrollMargin` — not a threaded ref, since the DataView never owns its scroll.
-- Windowing is always **within** a group section (headers stay mounted).
+- Rows window **within** a group section; the sections themselves window
+  too, once a surface draws many of them (below).
 - **Whether a view windows is decided for the whole surface** —
   `windowsSurface(sections, threshold)` (core): every entry of every section
   against the view's threshold; past it, every section's body windows. Never
@@ -3344,6 +3345,35 @@ list, table and `primitives/tree` share it.
 | **gallery** | 60 cards | Lane-aware: a windowed row is one line of `columns` cards. |
 | **icons** | 120 tiles | Lane-aware; lanes from the probe grid's track count. |
 | **table** | 40 rows | Grid-flow spacers, not absolute positioning (subgrid tracks stay aligned). Nested: windows visible lines, keeps drag source and selected row mounted, `revealKey` for reveal (once per selected key, never on an index shift). |
+
+**Sections window too (`web/internal/section-window.ts`).** A grouped
+surface drawing at least `SECTION_WINDOW_MIN` (40) sections (after
+`visibleSections`) draws a section's frame — spacer, sticky header,
+collapsible, body and the body's own window — only while it is near the
+scroller's visible box (drawn within one scroller height either way, a
+stand-in again past one and a half, so a section never flips at the edge;
+IntersectionObservers rooted at the scroller). Every other
+section, with everything under it, is ONE stand-in (`data-section-stand-in`,
+`aria-hidden`) of the room it took when last drawn, else estimated from the
+drawn ones (a header per depth, a body per entry count). A 784-section deck
+mounted 784 frames and bodies: ~4–5 ms each, seconds per mount.
+
+- Drawn whatever the scroll: the section holding the selected row, the
+  dragged row's, their ancestors, and the one holding focus. Off under
+  `groupEdit` (a section drag needs every block mounted).
+- Collapse state, the fold over sections (`useRowFold`) and the pinned
+  header are unchanged: a stand-in carries the section's fold props, and
+  only the current section's header is ever pinned.
+- A wrong estimate moves nothing on screen: the scroll owner keeps the
+  reader's row.
+- A surface mounted hidden (a tab not on screen) places nothing until it
+  is drawn: the observer watches its host too.
+- **Limits**: ↑ / ↓ / Home / End walk the drawn sections only, and find in
+  page does not see an undrawn section's rows. A jump far past the near
+  band (a scrollbar drag) can paint a stand-in for one frame, until the
+  observer answers. The table does not window
+  its sections (its group headers are subgrid rows).
+- Check: `e2e/many-groups-mount.ts` on the `data-view/many-groups` exhibit.
 
 **Below the threshold, the browser skips what is off screen.** A surface
 under its threshold mounts every card, and every ancestor restyle (a theme or
@@ -3393,13 +3423,13 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ← `primitives.data-view`
     - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
     - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-  - Contributes: 165 contributions — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ConfigV2.WebRegister` ×154
+  - Contributes: 166 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ConfigV2.WebRegister` ×155
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
     - `ThemeEngine.SubTheme` "DataView dense media row (example)"
-  - Uses: 210 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 212 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×31
     - `primitives/css/ui-kit` ×21
     - `primitives/data-view/view-core` ×12
@@ -3428,6 +3458,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/cursor-pagination` ×2
     - `primitives/dom/after-layout` ×2
     - `primitives/dom/auto-scroll` ×2
+    - `primitives/dom/in-view` ×2
     - `primitives/dom/input-mode` ×2
     - `primitives/hover-reveal` ×2
     - `primitives/icon-button` ×2
@@ -3459,7 +3490,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/surface.Surface`
     - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/css/yield.yieldClass`
-    - `primitives/dom/in-view.createInViewWatcher`
+    - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/dom/viewport-insets.VIEWPORT_INSETS_CLASS`
@@ -3745,8 +3776,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `wearsTimeInk`
     - `withRowReadCells`
 - Server:
-  - Contributes: 156 contributions — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ConfigV2.Register` ×154
+  - Contributes: 157 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ConfigV2.Register` ×155
     - `ids.kind` ×2
   - Uses:
     - `config_v2.getAllDescriptors`

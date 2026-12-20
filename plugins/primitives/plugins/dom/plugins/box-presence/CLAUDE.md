@@ -37,6 +37,7 @@ suites went red. So the read has one home:
     - `primitives/collapsible`
     - `primitives/css/layout-harness`
     - `primitives/css/ui-kit`
+    - `primitives/data-view`
     - `primitives/dom/auto-scroll`
     - `primitives/dom/element-size/resize-loop-trace`
     - `primitives/dom/focus-group`

@@ -38,6 +38,11 @@ import { DataViewGroupHeader } from "./group-header";
 import { DROP_RING } from "./drop-ring";
 import { DROP_TARGET_WASH } from "./row-dnd";
 import { NestedSectionIndent } from "./nested-section-indent";
+import {
+  SECTION_WINDOW_MIN,
+  useSectionWindow,
+  type SectionWindowPart,
+} from "./section-window";
 
 export interface GroupedSectionsProps {
   /** The grouped sections — every `key` non-null. The ungrouped single implicit
@@ -201,6 +206,34 @@ export function GroupedSections({
   // section, below — no hook runs where there is no drag).
   const { canReseat } = useRankDragState();
   const shown = visibleSections(drawn, collapsedSections);
+  // Hundreds of sections (a deep tag tree) are windowed: a section draws its
+  // frame only near the screen, else one stand-in of its room for it and
+  // everything under it (`useSectionWindow`). Never sections that drag as
+  // blocks (`groupEdit`): a sortable block must be mounted to slide.
+  const keep = new Set(holdingSelection);
+  if (draggedSection !== null) {
+    const parentOf = new Map(
+      shown.map((s) => [s.key!, s.nesting?.parentKey ?? null] as const),
+    );
+    for (let at: string | null = draggedSection; at !== null;) {
+      keep.add(at);
+      at = parentOf.get(at) ?? null;
+    }
+  }
+  // Destructured so render never reads a member off the hook output (its
+  // ref callbacks would make react-hooks/refs read the whole object as a ref).
+  const {
+    on: windowed,
+    draws,
+    part: unitPart,
+    standInHeight,
+    attachHost,
+  } = useSectionWindow({
+    enabled: shown.length >= SECTION_WINDOW_MIN && groupEdit === undefined,
+    sections: shown,
+    collapsed: collapsedSections,
+    keep,
+  });
   // The sections under each parent, in tree order (a parent precedes its
   // descendants, so each branch draws after its own header and body).
   const childrenOf = new Map<string | null, DataViewSection<unknown>[]>();
@@ -217,6 +250,15 @@ export function GroupedSections({
   }
   const renderSection = (section: DataViewSection<unknown>): ReactNode => {
     const key = section.key!;
+    if (!draws(key))
+      return (
+        <SectionStandIn
+          key={key}
+          ref={unitPart(key, "standIn")}
+          height={standInHeight(section)}
+          foldProps={fold.rowProps(key)}
+        />
+      );
     const subSections = childrenOf.get(key);
     const collapsed = collapsedSections?.has(key) ?? false;
     const frame: SectionFrameProps = {
@@ -237,6 +279,9 @@ export function GroupedSections({
       holdsDrag: key === draggedSection,
       body: children,
       foldProps: fold.rowProps(key),
+      unit: windowed
+        ? (which: SectionWindowPart) => unitPart(key, which)
+        : undefined,
     };
     const own = groupEdit ? (
       <SortableSectionFrame
@@ -250,7 +295,11 @@ export function GroupedSections({
     // A section with sub-sections heads a branch: its header, its body, then
     // its sub-sections, so they pin below it and leave with it.
     return subSections ? (
-      <StickyStackBranch key={key} itemKey={key}>
+      <StickyStackBranch
+        key={key}
+        itemKey={key}
+        ref={windowed ? unitPart(key, "box") : undefined}
+      >
         {own}
         {subSections.map(renderSection)}
       </StickyStackBranch>
@@ -259,7 +308,7 @@ export function GroupedSections({
     );
   };
   return (
-    <Stack gap="none" {...fold.hostProps}>
+    <Stack gap="none" ref={attachHost} {...fold.hostProps}>
       <StickyStack
         keys={shown.map((section) => section.key!)}
         base={`var(${DATA_VIEW_HEADER_OFFSET_VAR}, 0px)`}
@@ -274,6 +323,33 @@ const sectionKey = (section: DataViewSection<unknown>): string => section.key!;
 
 /** The `groupGap` token as the margin above a non-first group's header. */
 const GROUP_GAP_STYLE: CSSProperties = { marginTop: "var(--group-gap)" };
+/** The same room as a windowed section's spacer. */
+const GROUP_GAP_HEIGHT_STYLE: CSSProperties = { height: "var(--group-gap)" };
+
+/**
+ * A section the window does not draw (`useSectionWindow`), with every
+ * section under it: its room, empty. It carries the section's place in the
+ * stack's fold, so a section leaving above it slides it like any row.
+ */
+function SectionStandIn({
+  ref,
+  height,
+  foldProps,
+}: {
+  ref: (el: HTMLElement | null) => void;
+  height: number;
+  foldProps: RowFoldProps;
+}): ReactNode {
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      data-section-stand-in=""
+      style={{ height }}
+      {...foldProps}
+    />
+  );
+}
 
 interface SectionFrameProps {
   section: DataViewSection<unknown>;
@@ -295,6 +371,15 @@ interface SectionFrameProps {
    * header and on its body box, so a section leaving folds out as one block.
    */
   foldProps: RowFoldProps;
+  /**
+   * Under a section window (`useSectionWindow`), the ref of each element the
+   * window reads: the section then opens with a spacer carrying the room
+   * above its header (its top, in the flow — the header is sticky), and its
+   * header and body register. Absent: no window, the room is the header's
+   * margin.
+   */
+  unit:
+    ((part: SectionWindowPart) => (el: HTMLElement | null) => void) | undefined;
 }
 
 /** A section whose block may drag (`groupEdit`): its sortable wiring, then
@@ -322,6 +407,7 @@ function SectionFrame({
   holdsDrag,
   body,
   foldProps,
+  unit,
   sort,
 }: SectionFrameProps & { sort: RankSortableGroupControls | null }): ReactNode {
   const key = section.key!;
@@ -398,6 +484,7 @@ function SectionFrame({
     // (lifting the body would raise every one of its rows over the card).
     // Nothing else in it opens a layer mid-drag: row actions are hidden.
     <CollapsibleContent
+      ref={unit?.("body")}
       className={holdsDrag ? DRAG_UNSEAL : "isolate"}
       data-holds-drag={holdsDrag && !sort ? "" : undefined}
       style={sectionOffsetVar.style(below)}
@@ -421,13 +508,23 @@ function SectionFrame({
       open={!collapsed}
       onOpenChange={(open) => setSectionCollapsed?.(key, !open)}
     >
+      {unit ? (
+        // The section's top in the flow, holding the room above its header
+        // (`groupGap`) — what the section window observes and measures from.
+        <div
+          ref={unit("top")}
+          aria-hidden
+          style={first ? undefined : GROUP_GAP_HEIGHT_STYLE}
+          {...foldProps}
+        />
+      ) : null}
       <StickyStackItem
         itemKey={key}
         mask
         layer="raised"
         // A dragging section's header is the block's drag source and its
         // measured top (`useRankSortableGroup`); its body slides with it.
-        ref={blockRef}
+        ref={blockRef ?? unit?.("head")}
         {...blockListeners}
         {...foldProps}
         // The header pays the owed inset on its BAND and keeps the row's own
@@ -442,7 +539,10 @@ function SectionFrame({
         // every header but the first. A margin on the header, not a gap on
         // the Stack: header and body are both its children, and a gap would
         // also part each header from its own rows.
-        style={{ ...(first ? undefined : GROUP_GAP_STYLE), ...blockStyle }}
+        style={{
+          ...(first || unit ? undefined : GROUP_GAP_STYLE),
+          ...blockStyle,
+        }}
       >
         <NestedSectionIndent depth={depth}>
           {depth > 0 ? <div className="part-at-text">{target}</div> : target}

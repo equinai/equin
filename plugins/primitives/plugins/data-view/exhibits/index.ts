@@ -31,4 +31,11 @@ export default [
     widths: [520],
     load: () => import("./internal/drop-rings"),
   }),
+  appExhibit({
+    id: "data-view/many-groups",
+    label:
+      "A grouped surface of 784 small nested sections (2,990 cards): what a grouped view pays per group",
+    widths: [1280],
+    load: () => import("./internal/many-groups"),
+  }),
 ];

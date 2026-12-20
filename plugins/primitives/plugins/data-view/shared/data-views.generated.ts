@@ -122,6 +122,7 @@ export const dataViews: DataViewEntry[] = [
   { id: "primitives.data-view.exhibit.drop-rings.native", pluginId: "primitives.data-view" },
   { id: "primitives.data-view.exhibit.drop-rings.reseat", pluginId: "primitives.data-view" },
   { id: "primitives.data-view.exhibit.fold-by", pluginId: "primitives.data-view" },
+  { id: "primitives.data-view.exhibit.many-groups", pluginId: "primitives.data-view" },
   { id: "primitives.data-view.exhibit.owned-list", pluginId: "primitives.data-view" },
   { id: "primitives.data-view.exhibit.owned-table", pluginId: "primitives.data-view" },
   { id: "primitives.data-view.gallery.exhibit.many", pluginId: "primitives.data-view.gallery" },
