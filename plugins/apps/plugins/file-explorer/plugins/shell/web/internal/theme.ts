@@ -39,7 +39,7 @@ const DARK: typeof LIGHT = {
   surface: "#18181b",
   // A menu sits one step above the canvas: the same tone as the page left a
   // breadcrumb's menu indistinguishable from it. Its edge is the palette's
-  // default (the double stroke on dark).
+  // default `popoverBorder` hairline.
   popover: "#242428",
   line: "#2a2a2e",
   // A translucent hairline, not an opaque grey: the mockup's #222225 on the

@@ -236,8 +236,10 @@ popover, menu, sheet or dialog panel is the `overlay` surface level's own 1px
 `border border-popover-border` (`SURFACE_LEVELS.overlay`, `theme/surface.ts`),
 and floating chrome's is the `float` level's `border-float-border` — inside the
 box, so nothing it is portaled into, no sheet and no clip can cut it, and no
-panel writes one. A panel that wants another edge restyles that
-border (`border-[0.5px] border-input`, the desktop peek; `border-0`, a
+panel writes one. Nor does its shadow: `ui/tokens/shadow` refuses a literal
+ring layer in `shadow-popover` / `shadow-float`, since a portaled panel still
+lands flush against the window or the box it fills. A panel that wants
+another edge restyles that border (`border-[0.5px] border-input`, the desktop peek; `border-0`, a
 companion panel whose window is the edge), never adds a ring. Bespoke floating
 chrome that wears no surface level (the desktop dock, the tab-drag ghost, a
 content script's disc) draws a real `border` on its own box too; a desktop

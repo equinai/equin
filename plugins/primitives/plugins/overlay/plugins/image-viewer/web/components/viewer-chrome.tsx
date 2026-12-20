@@ -141,7 +141,13 @@ export function TopBar({
   const natural = ViewStore.useSelector((s) => s.natural, []);
   const status = ViewStore.useSelector((s) => s.status, []);
   return (
-    <Pin to="top" stretch offset="md" decorative className={CHROME_FADE}>
+    <Pin
+      to="top"
+      offset="md"
+      spanOffset="md"
+      decorative
+      className={CHROME_FADE}
+    >
       <Stack gap="sm" align="center">
         <Line className={cn("gap-sm", selfClass("stretch"))}>
           <Line

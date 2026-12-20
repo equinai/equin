@@ -46,20 +46,19 @@ const group = defineTokenGroup("shadow", {
   // step it always wore on light. On dark, a 10% black shadow does not show:
   // a theme whose popover is its canvas tone (shadcn's convention) drew menus
   // indistinguishable from the page and from each other. The dark default is
-  // the macOS menu edge: a dark 1px stroke outside the light `popoverBorder`
-  // hairline (the double stroke that parts a submenu from the menu it lands
-  // on), a soft halo on every side, and a deep drop below. Kept to macOS's
-  // weight (1px, ~55% black): a 2px 85% ring read as a thick black outline.
+  // a soft halo on every side and a deep drop below; the panel's edge is the
+  // overlay level's own border (`popoverBorder`, a firmer hairline on dark),
+  // inside the box — never a ring layer here (`INSIDE_LINE` below).
   "shadow-popover": {
     default: "var(--shadow-md)",
     darkDefault:
-      "0 0 0 1px oklch(0 0 0 / 0.55), 0 0 16px 0px oklch(0 0 0 / 0.3), 0 12px 32px -8px oklch(0 0 0 / 0.55)",
+      "0 0 16px 0px oklch(0 0 0 / 0.3), 0 12px 32px -8px oklch(0 0 0 / 0.55)",
     label: "Shadow popover",
   },
   // Floating chrome's shadow (`Surface level="float"`: a toolbar card or dock
   // over content). Default = the popover's, so the two float alike unless a
-  // theme sets them apart. On dark, the drop alone: the popover's double
-  // stroke parts stacked menus, and floating chrome draws its own real border.
+  // theme sets them apart. On dark, the drop alone, without the popover's
+  // halo: floating chrome sits over content, not over another menu.
   "shadow-float": {
     default: "var(--shadow-popover)",
     darkDefault:
@@ -70,7 +69,7 @@ const group = defineTokenGroup("shadow", {
   // pointer (`shadow-cover` / `hover:shadow-cover-hover`). Defaults = the `sm`
   // and `xl` tiers: a cover sits on the page and lifts when hovered. A DROP
   // only — the cover's hairline is the data-view group's `coverRing` /
-  // `coverRingHover`, drawn inside the frame (`COVER_HAIRLINE` below).
+  // `coverRingHover`, drawn inside the frame (`INSIDE_LINE` below).
   "shadow-cover": { default: "var(--shadow-sm)", label: "Shadow cover" },
   "shadow-cover-hover": {
     default: "var(--shadow-xl)",
@@ -95,48 +94,68 @@ const group = defineTokenGroup("shadow", {
 });
 
 /**
- * The cover's two shadows, each with the data-view token that draws the
- * hairline a ring layer here would be standing in for. A cover sits in flow —
- * under a sticky group header, inside a strip's scroller — and lifts on hover,
- * so a line painted outside its box is cut (the Prototypes gallery's hover
- * ring, 2026-12-04). A floating panel's edge stroke (`shadow-popover`) is not
- * in this list: it is portaled above the page, where nothing cuts it.
+ * The shadows that may hold no ring layer, each with the token that draws the
+ * line a ring layer here would be standing in for, inside the box. A cover
+ * sits in flow — under a sticky group header, inside a strip's scroller — and
+ * lifts on hover, so a line painted outside its box is cut (the Prototypes
+ * gallery's hover ring, 2026-12-04). A floating panel is portaled, but it
+ * still lands flush against the window or the box it fills (the image
+ * viewer's top bar, a bottom sheet, a companion panel), where the window cuts
+ * a line outside it (report-1797622451-7hspnp): its edge is its surface
+ * level's border.
  */
-const COVER_HAIRLINE = {
-  "shadow-cover": "coverRing",
-  "shadow-cover-hover": "coverRingHover",
+const INSIDE_LINE = {
+  "shadow-cover": "the data-view group's coverRing token",
+  "shadow-cover-hover": "the data-view group's coverRingHover token",
+  "shadow-popover":
+    "the overlay level's border (the color-palette group's popoverBorder token)",
+  "shadow-float":
+    "the float level's border (the material group's floatBorder token)",
 } as const;
 
-function assertCoverDrops(values: TokenValues<typeof group.schema>): void {
-  for (const token of Object.keys(COVER_HAIRLINE) as Array<
-    keyof typeof COVER_HAIRLINE
+/** The ring layer `token`'s value holds, refused with where its line goes. */
+function assertNoRing(token: keyof typeof INSIDE_LINE, value: string): void {
+  const ring = ringLayerOf(value);
+  if (ring === undefined) return;
+  // No flaw: a shadow token is a CSS string, so the type cannot tell a drop
+  // from a ring; the line's own token is the API.
+  throw new Error(
+    `shadow token "${token}" holds a ring layer ("${ring}"): a zero-blur ` +
+      `spread shadow is a line painted outside the box, cut by whatever the ` +
+      `box lands flush against (a sticky header, a scroller, the window). ` +
+      `Draw the line with ${INSIDE_LINE[token]} instead, inside the box, and ` +
+      `keep only the drop here.`,
+  );
+}
+
+function assertDrops(values: TokenValues<typeof group.schema>): void {
+  for (const token of Object.keys(INSIDE_LINE) as Array<
+    keyof typeof INSIDE_LINE
   >) {
     const value = values[token];
-    if (value === undefined) continue;
-    const ring = ringLayerOf(value);
-    if (ring === undefined) continue;
-    // No flaw: a shadow token is a CSS string, so the type cannot tell a drop
-    // from a ring; the hairline's own token is the API.
-    throw new Error(
-      `shadow token "${token}" holds a ring layer ("${ring}"): a zero-blur ` +
-        `spread shadow is a line painted outside the cover, cut by a sticky ` +
-        `header or a scroller. Set the data-view group's ` +
-        `${COVER_HAIRLINE[token]} token to its colour instead (the cover's ` +
-        `hairline, drawn inside the frame) and keep only the drop here.`,
-    );
+    if (value !== undefined) assertNoRing(token, value);
   }
 }
 
+// The group's own defaults are held to the same rule as a theme's values.
+for (const token of Object.keys(INSIDE_LINE) as Array<
+  keyof typeof INSIDE_LINE
+>) {
+  const entry: { default: string; darkDefault?: string } = group.schema[token];
+  assertNoRing(token, entry.default);
+  if (entry.darkDefault !== undefined) assertNoRing(token, entry.darkDefault);
+}
+
 /**
- * The shadow token group. Its `fragment` refuses a ring layer in a cover
- * shadow (`assertCoverDrops`) — at module evaluation, so a code theme that
- * writes one fails where it is defined.
+ * The shadow token group. Its `fragment` refuses a ring layer in a cover or a
+ * floating panel's shadow (`assertDrops`) — at module evaluation, so a code
+ * theme that writes one fails where it is defined.
  */
 export const shadowGroup: typeof group = {
   ...group,
   fragment: (values) => {
-    assertCoverDrops(values.light);
-    assertCoverDrops(values.dark);
+    assertDrops(values.light);
+    assertDrops(values.dark);
     return group.fragment(values);
   },
 };

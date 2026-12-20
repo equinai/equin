@@ -11,11 +11,29 @@ describe("shadowGroup.fragment", () => {
     ).toThrow(/coverRingHover/);
   });
 
-  test("keeps a floating panel's edge stroke and a cover's drop", () => {
+  test("refuses a ring in a floating panel's shadow, naming its border", () => {
+    expect(() =>
+      shadowGroup.fragment(
+        both({
+          "shadow-popover":
+            "0 0 0 1px oklch(0 0 0 / 0.55), 0 12px 32px -8px #000",
+        }),
+      ),
+    ).toThrow(/popoverBorder/);
+    expect(() =>
+      shadowGroup.fragment(
+        both({
+          "shadow-float": "0 0 0 0.5px rgba(0,0,0,0.12), 0 8px 24px #000",
+        }),
+      ),
+    ).toThrow(/floatBorder/);
+  });
+
+  test("keeps a floating panel's and a cover's drops", () => {
     const fragment = shadowGroup.fragment(
       both({
         "shadow-popover":
-          "0 0 0 1px oklch(0 0 0 / 0.55), 0 12px 32px -8px #000",
+          "0 0 16px 0px oklch(0 0 0 / 0.3), 0 12px 32px -8px #000",
         "shadow-cover": "0 24px 60px -28px rgba(0, 0, 0, 0.85)",
       }),
     );

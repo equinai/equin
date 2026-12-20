@@ -71,8 +71,9 @@ const shape = shapeGroup.fragment(
 /** The mockup's lifted-panel shadow (dock, popovers, launcher). */
 const shadow = shadowGroup.fragment(
   both({
-    "shadow-popover":
-      "0 0 0 0.5px rgba(0,0,0,0.12), 0 12px 32px -8px rgba(10,15,30,0.32)",
+    // The mockup's 0.5px outer line is the panel's own border (the overlay
+    // level's), never a ring layer here: the shadow group refuses one.
+    "shadow-popover": "0 12px 32px -8px rgba(10,15,30,0.32)",
     "shadow-xl":
       "0 0 0 0.5px rgba(0,0,0,0.12), 0 24px 64px -16px rgba(10,15,30,0.45)",
   }),
