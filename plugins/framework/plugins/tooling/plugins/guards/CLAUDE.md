@@ -332,6 +332,21 @@ entries (`zz-probe/`, `tcc-spike/`, `cache/gw-spike/`, `state/config-archive/`, 
   script is outside what a hook sees; browsers are muted where they launch
   (`infra/deps/playwright-browser`).
 
+- **No guard bounds where Bash writes; the Agent Bash sandbox does.** A
+  command-reading guard cannot see what a script or a test writes (two of
+  three stray home folders were made that way), so there is no `home-writes`
+  guard. With Settings → Config → Agent Bash sandbox on
+  (`infra/launcher/agent-sandbox`, off by default, macOS only), a worktree
+  agent's Bash, and everything it starts, writes only to the launch's write
+  list — the same `EQUIN_WRITE_PLACES` value `main-edits` reads for
+  Write/Edit (its `files` places; the sandbox allows `tools` places too). A
+  refused call is answered by the agent process, not a guard: it adds where
+  the file should go and records an `agent-sandbox-refusal` report. Inside
+  the sandbox the hooks themselves run unsandboxed; what an agent must know:
+  `./equin push -m "…"` runs outside only as the whole Bash call (no `cd … &&`,
+  `$(…)`, redirection or full path), and `ps`, `pgrep`, signals to outside
+  processes and a browser launch do not work.
+
 ## A block is a claim about the world, so check it
 
 `poll-loop` blocks on the grounds that *something else will wake you* — true
@@ -433,7 +448,12 @@ into every call running a `build` / `push` / `check` / `test`, foreground or
 background, and raises a foreground one's timeout to the 600 s ceiling: the op
 runs off the call, out of reach of the harness's kill, and hands itself off at
 that instant (`cli/plugins/call-handoff`) — so neither the 600 s limit nor the
-2 h one, which a sleeping Mac reaches on wake, can end it. `background-ops`
+2 h one, which a sleeping Mac reaches on wake, can end it. A call that is one
+bare `./equin push …` gets it as the push's first argument instead
+(`--call-deadline=<ms>`, which the CLI turns back into the variable before it
+parses): Claude Code runs a push outside the Agent Bash sandbox only when the
+call's text is exactly a push, and an `export …;` in front made every push run
+inside. `background-ops`
 lets `check` / `test` through in the foreground (`FOREGROUND_OPS`) and holds
 `build` / `push` / `release` to the background. `background-timeout` raises a
 backgrounded `./equin` call to the 2 h ceiling — before `call-deadline`, which
@@ -510,13 +530,13 @@ can blind or deafen all of them at once.
 
 - Description: Claude Code PreToolUse guards: safety checks that intercept tool calls before execution
 - Core:
-  - Uses: 49 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 50 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra/paths` ×6
     - `packages/timed-fs` ×5
+    - `framework/cli/call-handoff` ×4
     - `framework/cli/cli-name` ×4
     - `framework/tooling/guards/bypass` ×4
     - `reports/guard-crashed` ×4
-    - `framework/cli/call-handoff` ×3
     - `infra/host-fs/user-path` ×3
     - `framework/tooling/collected-dir` ×2
     - `framework/tooling/guards/refusal-format` ×2

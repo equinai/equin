@@ -3,7 +3,10 @@
 // may run in the foreground, and how the deadline is derived from the call's
 // time limit (the CLI hands the op off at it).
 export {
+  CALL_DEADLINE_FLAG,
   callDeadline,
+  callDeadlineArg,
+  callDeadlineOfArg,
   FOREGROUND_OPS,
   HANDOFF_COMMANDS,
   HANDOFF_OPS,

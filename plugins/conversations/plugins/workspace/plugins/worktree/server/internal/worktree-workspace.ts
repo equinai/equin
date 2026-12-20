@@ -109,7 +109,11 @@ export const worktreeWorkspace: WorkspaceImpl<"worktree"> = {
   // spells: those name the backend's scripts, which a checkout branched
   // earlier may not have.
   launch() {
-    return { guards: { from: "checkout" }, settings: {} };
+    return {
+      guards: { from: "checkout" },
+      settings: {},
+      bashSandboxBySwitch: true,
+    };
   },
 
   // A conversation's checkout can be reclaimed underneath it while its branch

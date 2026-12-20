@@ -519,6 +519,25 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   Measured 2026-12-20 with `./equin build` and `./equin test` run inside the
   sandbox (task-1797771379-mliv6b).
 
+- **The Agent Bash sandbox is decided at every start** (`bashSandboxOf`,
+  `machine/internal/agent-process.ts`): when the switch
+  (`infra/launcher/agent-sandbox`, this backend's setting) is on, the launch's
+  workspace lets it decide (`bashSandboxBySwitch`: a worktree) and the launch
+  carries no `sandbox` of its own, launch.json gets `bashSandbox` — the CLI's
+  `sandbox` settings built from the write list the session's environment
+  delivers (decoded back from `EQUIN_WRITE_PLACES`: the value the Write/Edit
+  guard reads), and the scratch, output and home folders. A per-start field,
+  never carried over: the switch off unsandboxes an agent at its next start
+  (a running CLI never re-reads its sandbox). On another system than macOS
+  the launch is refused with the reason. `bin/agent.ts` merges it into the
+  settings and adds one in-process hook on `PostToolUse` and
+  `PostToolUseFailure` (a refused write shows only the tool's "Operation not
+  permitted"; a call like `mkdir ~/x; echo ok` succeeds, so both are read):
+  the agent gets where the file should go (`sandboxRefusalHint`), and a
+  `sandbox_refused` line (at most 50 per process) the consumer records as an
+  `agent-sandbox-refusal` report, one row per folder aimed at. Not seen: a
+  refusal whose output the command discarded.
+
 Gotchas the spike hit:
 
 - The socket cannot sit next to `events.jsonl`: a kqueue watch of that
@@ -588,6 +607,7 @@ Gotchas the spike hit:
     - `trigger` "runtime-sdk.auto-resume"
     - `Workspace.Reclaimed` "runtime-sdk.agent-dirs"
     - `conversations.stop-waiver` "background-work"
+    - `report-kind` "agent-sandbox-refusal"
     - `report-kind` "sdk-agent-display-name"
     - `report-kind` "sdk-agent-unresponsive"
     - `report-kind` "sdk-catch-up-overdue"
@@ -696,6 +716,7 @@ Gotchas the spike hit:
     - `PartialFrame`
     - `PartialMessage`
     - `ResumeStoppedResult`
+    - `SandboxRefused`
     - `UsageLevel`
     - `UsageWindowId`
     - `UsageWindowView`

@@ -17,7 +17,54 @@ function deadlineOf(p: ReturnType<typeof patch>): number {
   return Number(m![1]);
 }
 
+const ARG_RE = /^\.\/equin push --call-deadline=(\d+)(?= |$)/;
+
+function argDeadlineOf(p: ReturnType<typeof patch>): number {
+  const m = String(p?.command).match(ARG_RE);
+  expect(m).not.toBeNull();
+  return Number(m![1]);
+}
+
 describe("call-deadline guard", () => {
+  // The Agent Bash sandbox runs `./equin push …` outside itself only when it
+  // is the whole call: an export in front would put it back inside.
+  test("a call that is only a push gets the deadline as its first argument", () => {
+    for (const command of [
+      "./equin push",
+      './equin push -m "fix(x): a; b && c"',
+      "./equin push --fixes-report report-1 --fix-level one-off -m 'x'",
+    ]) {
+      const p = patch({ command, run_in_background: true, timeout: 7_200_000 });
+      argDeadlineOf(p);
+      expect(String(p?.command)).toBe(
+        command.replace(
+          "./equin push",
+          `./equin push --call-deadline=${String(argDeadlineOf(p))}`,
+        ),
+      );
+    }
+  });
+
+  test("any other shape of a push keeps the export", () => {
+    for (const command of [
+      "cd . && ./equin push -m x",
+      './equin push -m "$(cat msg.txt)"',
+      "./equin push -m x 2>&1 | tail -5",
+      "./equin push -m x; git status",
+    ]) {
+      const p = patch({ command, run_in_background: true });
+      expect(String(p?.command)).toMatch(EXPORT_RE);
+    }
+    // Not the repo's own push: never the argument form.
+    for (const command of ["/abs/equin push -m x", "./equin pushx"]) {
+      const p = patch({ command, run_in_background: true });
+      expect(String(p?.command ?? command)).not.toContain("--call-deadline=");
+    }
+    expect(
+      String(patch({ command: "cd . && ./equin push -m x" })?.command),
+    ).toMatch(EXPORT_RE);
+  });
+
   test("a foreground check gets the deadline exported and the full limit", () => {
     const before = Date.now();
     const p = patch({ command: "./equin check type-check", timeout: 120_000 });
@@ -45,7 +92,7 @@ describe("call-deadline guard", () => {
   test("a background push with no timeout named is held to the harness default", () => {
     const before = Date.now();
     const p = patch({ command: "./equin push -m x", run_in_background: true });
-    const deadline = deadlineOf(p);
+    const deadline = argDeadlineOf(p);
     expect(deadline).toBeLessThan(before + 1_800_000);
     expect(deadline).toBeGreaterThan(before + 1_600_000);
   });

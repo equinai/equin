@@ -33,6 +33,15 @@ export interface LaunchFragment {
   permissions?: LaunchPermissions;
   guards: LaunchGuards;
   settings: Record<string, unknown>;
+  /**
+   * The Agent Bash sandbox switch (launcher/agent-sandbox) decides whether
+   * this agent's Bash runs sandboxed, with the launch's write list — read at
+   * every start of the agent, so it is no part of `settings`. For a workspace
+   * whose commands are known to work inside (a worktree: build, test, check,
+   * commit and rebase were measured there). Absent: the switch does not
+   * apply.
+   */
+  bashSandboxBySwitch?: true;
 }
 
 /**

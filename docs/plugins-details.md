@@ -23745,8 +23745,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 127 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×127
+    - Slot contributors: 128 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×128
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -24028,15 +24028,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withValueAtMergePath`
       - `withValueRestoredAtMergePath`
   - Cross-plugin:
-    - Imported by: 192 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+    - Imported by: 193 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
       - `apps` ×57
       - `conversations` ×20
       - `debug` ×18
       - `tasks` ×15
       - `backup` ×12
       - `ui` ×11
+      - `infra` ×10
       - `config_v2` ×9
-      - `infra` ×9
       - `auth` ×6
       - `framework` ×5
       - `primitives` ×4
@@ -31271,6 +31271,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `trigger` "runtime-sdk.auto-resume"
           - `Workspace.Reclaimed` "runtime-sdk.agent-dirs"
           - `conversations.stop-waiver` "background-work"
+          - `report-kind` "agent-sandbox-refusal"
           - `report-kind` "sdk-agent-display-name"
           - `report-kind` "sdk-agent-unresponsive"
           - `report-kind` "sdk-catch-up-overdue"
@@ -31379,6 +31380,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PartialFrame`
           - `PartialMessage`
           - `ResumeStoppedResult`
+          - `SandboxRefused`
           - `UsageLevel`
           - `UsageWindowId`
           - `UsageWindowView`
@@ -38646,13 +38648,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 102 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+            - Imported by: 103 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
               - `apps` ×38
               - `debug` ×14
               - `backup` ×11
               - `conversations` ×7
               - `tasks` ×7
-              - `infra` ×4
+              - `infra` ×5
               - `shell` ×3
               - `integrations` ×2
               - `page` ×2
@@ -41521,7 +41523,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Core:
             - Exports (types): `HandoffOp`
             - Exports (values):
+              - `CALL_DEADLINE_FLAG`
               - `callDeadline`
+              - `callDeadlineArg`
+              - `callDeadlineOfArg`
               - `FOREGROUND_OPS`
               - `HANDOFF_COMMANDS`
               - `HANDOFF_OPS`
@@ -41530,6 +41535,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isForegroundOp`
           - Cli:
             - Exports (values):
+              - `adoptCallDeadlineArg`
               - `runHandedOff`
               - `takeCallDeadline`
         - **`check`** — `./equin check` — run the repo validation checks (all, a named subset, or one scope). The only in-process caller of runChecks(): `build` and `push` each spawn it as a subprocess, so their `checks ✓` is one claim.
@@ -43759,13 +43765,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isGeneratedArtifactPath`
         - **`guards`** — Claude Code PreToolUse guards: safety checks that intercept tool calls before execution
           - Core:
-            - Uses: 49 symbols — full list in [`plugins/framework/plugins/tooling/plugins/guards/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/guards/REFERENCE.md)
+            - Uses: 50 symbols — full list in [`plugins/framework/plugins/tooling/plugins/guards/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/guards/REFERENCE.md)
               - `infra/paths` ×6
               - `packages/timed-fs` ×5
+              - `framework/cli/call-handoff` ×4
               - `framework/cli/cli-name` ×4
               - `framework/tooling/guards/bypass` ×4
               - `reports/guard-crashed` ×4
-              - `framework/cli/call-handoff` ×3
               - `infra/host-fs/user-path` ×3
               - `framework/tooling/collected-dir` ×2
               - `framework/tooling/guards/refusal-format` ×2
@@ -49659,6 +49665,34 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `conversations/runtime-sdk`
               - Machine:
                 - Exports (values): `agentOutputDir`
+        - **`agent-sandbox`** — Registers the Agent Bash sandbox switch for Settings → Config. Registers the Agent Bash sandbox switch (Settings → Config): run every worktree agent's Bash inside Claude Code's OS sandbox, writing only to the launch's declared write list. Off by default.
+          - Web:
+            - Contributes: `ConfigV2.WebRegister` "agent-sandbox"
+            - Uses: `config_v2.ConfigV2`
+          - Server:
+            - Contributes: `ConfigV2.Register` "agent-sandbox"
+            - Uses: `config_v2.ConfigV2`
+          - Core:
+            - Uses:
+              - `config_v2.defineConfig`
+              - `fields/bool/config.boolField`
+              - `infra/launcher/env-names.envName`
+            - Exports (types):
+              - `AgentSandboxDecision`
+              - `AgentSandboxSupport`
+              - `SandboxRefusal`
+            - Exports (values):
+              - `agentSandboxConfig`
+              - `agentSandboxDecision`
+              - `agentSandboxSettings`
+              - `agentSandboxSupport`
+              - `refusalPlaceOf`
+              - `refusedWrites`
+              - `SANDBOX_EXCLUDED_COMMANDS`
+              - `sandboxRefusalHint`
+              - `sandboxRefusalOf`
+          - Cross-plugin:
+            - Imported by: `conversations/runtime-sdk`
         - **`agent-scratch`** — Where an agent session keeps its scratch files: agentScratchDir(owner) — one private directory per session (/tmp/equin-scratch/<conversation or Claude session id>), delivered to an app-launched agent's shell as EQUIN_SCRATCH — and foreignTempPath(path), which says whether an absolute path names a fixed file in a temp directory every session shares (/tmp, /var/tmp) outside that session's own. A leaf with no imports, so the guard (before anything is installed) and the agent launcher read the same rule.
           - Cross-plugin:
             - Imported by:
@@ -49674,7 +49708,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SHARED_TEMP_ROOTS`
         - **`agent-write-places`** — Where an app-launched agent may write, declared once: agentWritePlaces(launch) — each place tagged `files` (the agent's own: the workspace, its scratch directory and /tmp, the agent output folder) or `tools` (state its commands keep: the data root, the repository's git dir, the tool caches and the CLI's settings under the home directory) — computed by the launch and delivered to the agent's process as EQUIN_WRITE_PLACES (encodeWritePlaces / decodeWritePlaces), so the Write/Edit guard (the `files` places), its refusal message and the Bash sandbox (all of them) read one value. A leaf with no imports.
           - Cross-plugin:
-            - Imported by: `conversations/agent-launch`
+            - Imported by:
+              - `conversations/agent-launch`
+              - `conversations/runtime-sdk`
           - Core:
             - Exports (types):
               - `AgentLaunchPlaces`
@@ -49707,13 +49743,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `setEnvDefault`
               - `unsetEnv`
           - Cross-plugin:
-            - Imported by: 63 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
+            - Imported by: 65 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
               - `framework` ×21
-              - `infra` ×16
+              - `infra` ×17
               - `packages` ×7
               - `debug` ×5
               - `database` ×4
-              - `conversations` ×2
+              - `conversations` ×3
               - `installer` ×2
               - `auth`
               - `build`

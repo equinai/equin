@@ -9,6 +9,7 @@ import { isCliCommand, isCliEntryPresent, type CliCommand } from "../core";
 import { cliEntries } from "../core/cli.generated";
 import { registerCommands } from "./register-commands";
 import { runCli } from "./run-cli";
+import { adoptCallDeadlineArg } from "@plugins/framework/plugins/cli/plugins/call-handoff/cli";
 
 /**
  * The CLI proper: the commander program, the plugin-contributed command
@@ -68,6 +69,10 @@ registerCommands(
   program,
   [...contributed].sort((a, b) => a.name.localeCompare(b.name)),
 );
+
+// A call deadline handed as an argument becomes the exported one, before the
+// parse (which would refuse it as an unknown option).
+adoptCallDeadlineArg(process.argv);
 
 await runCli(program);
 

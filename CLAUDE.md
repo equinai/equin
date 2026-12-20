@@ -33,6 +33,7 @@ How the vision unfolds: [`docs/vision.md`](docs/vision.md).
 4. Your build is served at `http://<worktree>.localhost:<port>` (`./equin url` prints the real port). Always write the `http://` so it's clickable.
 5. `./equin push -m "…"` once the user approves.
    - `push` first runs the tests your change affects and refuses a change that newly breaks one.
+   - Type `./equin push -m "…"` as the whole Bash call: no `cd … &&`, no `$(…)`, no redirection, no full path. In the Agent Bash sandbox only that exact shape runs outside it; any other fails.
    - A push fixing a report: `--fixes-report <report-id>` (repeatable) plus one `--fix-level`: when the next occurrence of that kind of bug is stopped — `designed-away` (the API has no way to write it), `refused-before-landing` (type error, lint, check), `caught-at-runtime` (loud assert), `documented`, or `one-off`. The "Fix the cause" ladder below; take the highest rung the fix actually reaches. A report already fixed by a landed commit: `./equin push --report-fixed-by <report-id>@<full-sha> -m "…"`.
 
 Without write access to the remote, `push` lands on local `main`. Main's auto-build watches it ([`git/remotes`](plugins/infra/plugins/git/plugins/remotes/CLAUDE.md)).
@@ -131,6 +132,7 @@ Take the **highest rung** that can express the constraint, even if it churns cal
 
 - **Search:** never unbounded `find` (has crashed macOS) — `rg --files -g`, `fd`, or `find -maxdepth`. `rg` is recursive; never pass `-r` (it means `--replace`).
 - **Where files go.** Your worktree for repo changes. `$EQUIN_SCRATCH` for anything only this session needs (logs, probes, screenshots, test fixtures), never a fixed `/tmp/<name>`. `$EQUIN_OUTPUT/<topic>/` for anything meant to last (films, exports, generated documents) — reuse the topic's folder if it exists. Nowhere else in `~`: the write is refused.
+  - **In the Agent Bash sandbox** (when a refused command says so): Bash and everything it starts write only to those places, a folder outside them needs the user, and `ps`, `pgrep`, signalling a process the command did not start and launching a browser do not work (drive one with `browser_attach` + `--attach`).
 - **Scripts:** `./equin run <file>.ts`, never bare `bun <file>.ts`.
 - **Subagents:** pass `model: "opus"` for real work; `model: "sonnet"` only for lookups and mechanical refactors.
 - **On breakage**, rebase first (`git fetch origin main && git rebase origin/main`; uncommitted work goes in a temporary commit first, never `git stash`) — it may be fixed.

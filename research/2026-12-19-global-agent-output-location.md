@@ -89,32 +89,40 @@ sandbox (it wraps Bash only), so `main-edits` stays as their boundary, reading t
 - **A folder outside the list, when a task really needs it:** a grant the user approves
   (Part 4). No agent can grant itself access.
 
-## Part 0: the trial (first; it decides the rest)
+## Part 0: the trial (done, task-1797771379-mliv6b, fixes in `a9020c356f`)
 
-No agent has ever run repo commands under the sandbox: only the Ask equin and decision
-side-chat profiles are sandboxed today, and neither runs `./equin`
-(`conversations/plugins/workspace/plugins/scratch/server/internal/launch-fragment.ts`).
+Measured on macOS with Claude Code 2.1.345, a child `claude -p --settings <file>` in a
+worktree. Full report: the last message of conv-1797771381-jtpql0.
 
-Launch one worktree agent from this build with the sandbox on and the list above, and settle:
-
-- **The settings keys.** Read Claude Code's settings docs for the write list
-  (`sandbox.filesystem.allowWrite`, from memory), Unix sockets, localhost and outbound network,
-  and `excludedCommands`. Nothing below is final until this is read.
-- **`taskpolicy -b`.** `infra/spawn` demotes child processes
-  (`packages/spawn-priority/core/internal/background.ts`), and the sandbox forbids
-  `setpriority`; it already broke every Bash command once for sandboxed agents
-  (`runtime-sdk/bin/agent.ts:133-142`). Expected fix: spawn-priority skips demotion when the
-  process is sandboxed, as the agent prefix already does.
-- **Postgres and PgBouncer sockets** in `~/.equin/postgres/socket`: a write entry is probably
-  not enough; connecting needs the Unix-socket allowance.
-- **Localhost TCP** to the gateway, and **outbound network** for `bun install` (npm registry).
-- **`./equin build`, `test`, `check`** each run to green inside the sandbox.
-- **Whether a changed write list needs a restart** of the agent to apply (Part 4 depends on it).
-- **Linux:** bubblewrap and `socat` must be installed; the installer would provide them. Not
-  checked on a Linux box in this task; filed as a follow-up if the trial cannot cover it.
-
-If build or test cannot be made to work inside, stop and bring the finding back: the fallback
-(exempting them) reopens the `~/films` case and is the user's call.
+- **A worktree agent can work inside the sandbox, with one exception: Chromium cannot start
+  there** (`bootstrap_check_in …MachPortRendezvousServer: Permission denied`; no setting opens
+  it). So the `layout-geometry` check (hence `./equin build` and `./equin check` end red on
+  that one check) and e2e scripts that launch their own browser fail inside. A script attached
+  to a browser started outside (`--attach`) works. What to do about it is the user's decision
+  (dec-1797779527-ox93hi); nothing is exempted.
+- **Settings keys that worked:** `sandbox.enabled`, `failIfUnavailable`,
+  `autoAllowBashIfSandboxed`, `allowUnsandboxedCommands: false`, `excludedCommands`,
+  `filesystem.allowWrite`, `network.allowLocalBinding`, `network.allowUnixSockets` (a folder
+  entry covers the sockets in it: the data root for Postgres and PgBouncer, the main `.git`
+  for git's fsmonitor, `/var/folders` for the agent browser's socket).
+- **Two fixes were needed and pushed:** `taskpolicy -b` (a `setpriority`) is refused inside,
+  so a sandboxed session gets no shell prefix and `EQUIN_NO_SPAWN_PRIORITY=1`; the boot id
+  sysctl is refused, so the agent process reads it outside and delivers `EQUIN_BOOT_SESSION`.
+- **Works inside:** writes to every place of the list and refusals elsewhere; the gateway on
+  localhost; outbound network through the sandbox proxy (bypass permission mode); `git commit`
+  and a rebase; `./equin test` on a DB-backed suite; `./equin build` up to its verdict.
+- **The excluded command is matched on the exact call.** `./equin push -m "…"` as the whole
+  Bash call runs outside; behind `cd . &&`, with `$(…)`, a redirection or a full path it stays
+  inside and fails.
+- **A refusal shows only the tool's own error** (`Operation not permitted`), no sandbox note.
+- **A changed list does not reach a running agent;** it applies on resume. A settings file in
+  the worktree is ignored under `allowUnsandboxedCommands: false`, so an agent cannot widen
+  its own list.
+- **Other limits inside:** `ps`, `pgrep` and signals to outside processes are refused; the
+  sleep clock's wake and sleep times are unreadable; the tests `./equin push` runs are outside.
+- **Linux (docs only):** `allowLocalBinding` has no effect (each command gets its own
+  loopback), so the gateway is unreachable inside; `allowUnixSockets` is ignored. The sandbox
+  is treated as macOS-only until a real Linux trial.
 
 ## Part 1: the output folder and the list
 
@@ -162,24 +170,102 @@ The "Scratch files" bullet under "Tools & environment" becomes:
 > anything meant to last (films, exports, generated documents) — reuse the topic's folder if it
 > exists. Nowhere else in `~`: the sandbox refuses the write.
 
-## Part 2: the sandbox on worktree launches
+## Part 2: the sandbox on worktree launches (built, task-1797779549-ql6y39)
 
-- The launch adds the sandbox settings with the list from `agentWritePlaces`, the socket and
-  network allowances Part 0 found, `allowUnsandboxedCommands: false`, and `./equin push` as the
-  one excluded command. Same shape as the scratch profile's `SANDBOX`, now with a write list.
-- **Behind a switch, off by default:** "Agent Bash sandbox", a boolean in a config of its own
-  (`agent-sandbox`), which is also the kill switch.
-- **A refusal the agent can act on.** A sandbox refusal reads "Operation not permitted". A
-  hook on the failed Bash result adds where the file should go (scratch or output) and how to
-  ask for a folder (Part 4). Its exact form comes from Part 0.
-- **Every refusal is recorded** as a report (path, command, conversation), so a wrong refusal
-  shows up and the list is corrected from data.
-- **No `home-writes` Bash guard.** The first version's guard is dropped: it would miss
-  script writes and refuse reads.
+- **The switch:** `agent-sandbox` config, "Agent Bash sandbox", off by default, also the kill
+  switch (`infra/launcher/plugins/agent-sandbox`). The launching backend reads its own value
+  at every agent START (`runtime-sdk` `bashSandboxOf`), so it applies to agents started or
+  resumed afterwards; a worktree's build reads its own setting, which is how it is verified
+  without touching main's agents.
+- **Which launches:** a workspace opts in (`LaunchFragment.bashSandboxBySwitch`); only the
+  worktree kind does. Scratch launches keep their profile's own `sandbox`; a registered
+  external repository (`repo` kind) is not sandboxed yet (its toolchains were not measured).
+- **A per-start field, not a setting of the launch:** a relaunch reuses the launch's settings
+  object, so the sandbox lives in launch.json's `bashSandbox`, rebuilt at each start and
+  merged into the settings by the agent process.
+- **One list:** `agentSandboxSettings` is fed the list decoded back from the session
+  environment's `EQUIN_WRITE_PLACES`, the value the Write/Edit guard reads. `/tmp` is also
+  spelled `/private/tmp`; Unix sockets are allowed in the same places plus `/var/folders`.
+- **Only `./equin push *` is excluded.** Measured on the call's text after the hooks rewrote
+  it: `./equin push -m "…"` runs outside, also with a message of several lines, a `;`, `&&`
+  or `$HOME` inside the quotes, and with `run_in_background`. It stays INSIDE with anything
+  in front (`cd . &&`, `X=1`, `export X=…;`), a pipe, a redirection, a full path, or a
+  backtick or `$(` anywhere in the message (even in single quotes). No pattern covers a
+  compound call. Two consequences, both fixed here:
+  - the `call-deadline` guard prefixed every push with `export EQUIN_CALL_DEADLINE=…;`, so
+    every push ran inside. A call that is one bare push now gets the instant as the push's
+    first argument (`--call-deadline=<ms>`, adopted by `bin/cli.ts` before parsing);
+  - a push inside can reach the remote (the network is open) but not the main checkout, so
+    it would fail late. `push` now asks the kernel first (`access(W_OK)` on the main
+    checkout, which the profile answers without a write) and refuses before its commit,
+    rebase, checks and lock, printing the call to type.
+- **File events:** `network.allowMachLookup: ["com.apple.FSEvents"]`. Without it no FSEvents
+  stream starts inside and every `./equin test` fails at its temp-dir watch (measured both
+  ways). A lookup only: it opens no write.
+- **Linux:** a launch with the switch on is refused with the reason (`agentSandboxSupport`).
+- **A refusal the agent can act on:** the agent process (not a guard: it is outside the
+  sandbox and in-process) hooks `PostToolUse` and `PostToolUseFailure` on Bash. Measured: a
+  failed call arrives on `PostToolUseFailure` with the output in `error`; `mkdir ~/x; echo ok`
+  succeeds and arrives on `PostToolUse`; `additionalContext` reaches the agent from both. The
+  hint names the refused path, `$EQUIN_SCRATCH`, `$EQUIN_OUTPUT/<topic>/`, and says a folder
+  outside the list needs the user. A refusal naming no write (`ps`, a signal) gets the list of
+  what the sandbox forbids and the push call shape. Not seen: output the command discarded
+  (`2>/dev/null`).
+- **Every refusal is recorded** as an `agent-sandbox-refusal` report (path, command,
+  conversation), category `harness`, one row per folder aimed at (`~/Downloads`), at most 50
+  events per agent process.
+- **No `home-writes` Bash guard.**
+- **Docs:** root `CLAUDE.md` (push call shape; what does not work inside), the guards,
+  agent-launch, runtime-sdk and agent-sandbox docs.
 - **Rollout:** one agent, then a few, then the default flips. Review the refusal reports for
-  the first week.
-- **Not covered:** a human's `claude`, and Claude desktop sessions (91 Bash calls in 30 days
-  ran from `~/Library/Application Support`). They are not app launches.
+  the first week. Before the flip: the Chromium decision (D2), the suites listed below, the
+  `repo` workspace kind, and a Linux trial or a permanent macOS-only rule.
+- **Not covered:** a human's `claude`, and Claude desktop sessions. They are not app launches.
+
+### Part 2 verification (2026-12-20, two child agents launched through the app with the switch on)
+
+- launch.json carried `bashSandboxBySwitch: true` and the whole `bashSandbox`; the agent ran in
+  the foreground tier.
+- Refused, each with the hint: `mkdir ~/x`, a Python `open` in `~`, `mkdir ~/x; echo continued`
+  (exit 0, through `PostToolUse`), `ps -p 1` (the other hint). Each made an
+  `agent-sandbox-refusal` report with the path, the command and the conversation; entries
+  directly in `~` share one row.
+- Allowed: a write, read and delete under `$EQUIN_OUTPUT/<topic>` and under scratch; a commit,
+  `git fetch origin main` and a rebase; `./equin test plugins/tag-tree` (DB-backed: 5 bun
+  files and 26 vitest tests pass, once the FSEvents lookup was allowed).
+- Push, with the launcher swapped for a stand-in that prints where it runs, in a checkout
+  holding this change: `./equin push -m "…"` and a message of several lines ran OUTSIDE (with
+  `--call-deadline=<ms>` as first argument); `cd . && …` and `… 2>&1 | tail -5` ran INSIDE.
+  Inside, `canWriteMainCheckout` answered false for the main checkout and true for the
+  worktree, which is what makes the real push refuse at its start.
+- Switch off, the agent's process ended, next turn: launch.json `bashSandbox: null`, and
+  `ps -p 1` printed launchd.
+
+**Suites failing inside** (sample: 515 files of `plugins/database`, `infra/spawn`,
+`infra/file-watcher`, `infra/jobs`, `infra/git`, `infra/paths`, `tooling/guards`,
+`framework/cli`, `runtime-sdk`, `agent-launch`, `infra/launcher`, `plugins/packages`):
+
+| Suite | Why |
+|---|---|
+| **the runner itself** (`infra/spawn` `process-group.ts` `listGroup`) | spawns `ps -g` to list what a test file left behind: EPERM, the run ends without a verdict (3 of 7 runs) |
+| `infra/spawn/core/process-group.test.ts`; `jobs/supervised-job` `supervisor`, `terminal`, `observe` tests; `git/fsmonitor` `lifecycle.test.ts`; `packages/pid-file-holder` (2 tests) | spawn `ps` |
+| `packages/spawn-disclaim` `disclaim-exec.test.ts` (2 tests) | read a child's argv with `ps` |
+| `packages/proc-table` `proc-table.test.ts` (1 test) | expects a demotion to darwinbg, refused inside |
+| `packages/process-name` `shared-bun.test.ts` | `mkdtemp` in `/var/tmp` |
+| `cli/deploy` `converge-script.test.ts` (most tests) | its shell script's `mktemp` lands in `/var/folders/…/T`, not writable inside |
+| `cli/doctor` `doctor.test.ts` (1 test), `tooling/guards` `runner.test.ts` (3 tests) | not diagnosed |
+| `database/embedded/major-upgrade` `upgrade.test.ts` | also fails on main (report-1797275133-k0t453) |
+| `layout-geometry`, e2e scripts that start a browser | Chromium cannot start inside (Part 0) |
+
+A sandboxed run of a clean checkout records these as failing runs of main's code ("already
+failing at the merge base"), which main's test runner then has to verify.
+
+**Before the default flips:** the Chromium decision (D2); the runner's `ps` (list the group
+from `packages/proc-table`, which needs no spawn) and the suites above; the `repo` workspace
+kind; Linux; whether a `sandbox` block in the user's own `~/.claude/settings.json` (writable
+inside) widens the list at the next start (not measured); a checkout older than this change
+cannot push while sandboxed (its guard still exports in front of the push) until rebased;
+the asking tool of Part 4.
 
 ## Part 3: repo code stops writing into `~`
 

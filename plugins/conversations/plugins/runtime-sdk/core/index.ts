@@ -23,6 +23,7 @@ export type {
   AgentLifecycle,
   CommandReply,
   DisplayNameUnset,
+  SandboxRefused,
   HelloReply,
   OpenRequest,
 } from "./protocol";

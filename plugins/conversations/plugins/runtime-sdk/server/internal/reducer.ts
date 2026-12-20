@@ -13,6 +13,7 @@ import {
   type AgentEvent,
   type AgentLifecycle,
   type DisplayNameUnset,
+  type SandboxRefused,
   type OpenRequest,
 } from "../../core";
 
@@ -159,6 +160,8 @@ export type AgentEffect =
       DisplayNameUnset,
       "event"
     >)
+  /** A sandboxed Bash call of the agent was refused something: recorded. */
+  | ({ kind: "sandbox-refused"; seq: number } & Omit<SandboxRefused, "event">)
   /**
    * The process `pid` reached a launch phase at `at` (its own clocks — the
    * line's wall time and sleep stamp): marked on the conversation's launch
@@ -411,6 +414,11 @@ export function reduceEvents(
           case "display_name_unset": {
             const { event: _event, ...unset } = p;
             effects.push({ kind: "display-name-unset", seq: e.seq, ...unset });
+            break;
+          }
+          case "sandbox_refused": {
+            const { event: _event, ...refused } = p;
+            effects.push({ kind: "sandbox-refused", seq: e.seq, ...refused });
             break;
           }
           case "exit_stalled":

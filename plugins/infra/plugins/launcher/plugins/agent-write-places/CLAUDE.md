@@ -6,7 +6,9 @@
 
 - Description: Where an app-launched agent may write, declared once: agentWritePlaces(launch) — each place tagged `files` (the agent's own: the workspace, its scratch directory and /tmp, the agent output folder) or `tools` (state its commands keep: the data root, the repository's git dir, the tool caches and the CLI's settings under the home directory) — computed by the launch and delivered to the agent's process as EQUIN_WRITE_PLACES (encodeWritePlaces / decodeWritePlaces), so the Write/Edit guard (the `files` places), its refusal message and the Bash sandbox (all of them) read one value. A leaf with no imports.
 - Cross-plugin:
-  - Imported by: `conversations/agent-launch`
+  - Imported by:
+    - `conversations/agent-launch`
+    - `conversations/runtime-sdk`
 - Core:
   - Exports (types):
     - `AgentLaunchPlaces`

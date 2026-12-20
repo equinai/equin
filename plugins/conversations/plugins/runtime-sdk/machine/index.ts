@@ -15,6 +15,7 @@ import { claudeUsageServed } from "./internal/claude-usage";
 import { sdkEventsWatcher } from "./internal/consumer";
 import {
   sdkAgentDisplayNameKind,
+  agentSandboxRefusalKind,
   sdkAgentUnresponsiveKind,
   sdkCatchUpOverdueKind,
   sdkConsumerStalledKind,
@@ -80,6 +81,7 @@ export default {
     sdkCatchUpOverdueKind,
     sdkAgentUnresponsiveKind,
     sdkAgentDisplayNameKind,
+    agentSandboxRefusalKind,
     turnWithoutIdKind,
     turnUnknownIdKind,
   ],

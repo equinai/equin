@@ -60,6 +60,7 @@ import {
   runAllowFail,
 } from "./git";
 import { fixClaimCarrier } from "./fix-claim";
+import { canWriteMainCheckout, mainNotWritableMessage } from "./main-writable";
 import { landAsOneCommit, readBranchCommits } from "./one-commit";
 import { runLandPhase, takeLandPayload } from "./handoff";
 import { resolveFixedReports } from "@plugins/reports/plugins/engine/cli";
@@ -459,6 +460,14 @@ const pushAction: CliAction<
     console.error(
       `--from-main requires being on main (currently on ${branch}).`,
     );
+    process.exit(1);
+  }
+
+  // A push that cannot write main cannot land: refused here, before the
+  // commit, the rebase, the checks and the push lock (./main-writable.ts).
+  const mainCheckout = opts.fromMain ? root0 : await getMainWorktree(root0);
+  if (!(await canWriteMainCheckout(mainCheckout))) {
+    console.error(mainNotWritableMessage(mainCheckout));
     process.exit(1);
   }
 

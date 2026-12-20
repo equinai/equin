@@ -29,4 +29,27 @@ describe("AgentLaunchOptionsSchema", () => {
         .guardsRoot,
     ).toBe("/repo");
   });
+
+  test("a file written before the sandbox switch: decided by it only when its guards root is its own cwd", () => {
+    // Older than guardsRoot: cannot say, so not by the switch.
+    expect(AgentLaunchOptionsSchema.parse(file).bashSandboxBySwitch).toBe(
+      false,
+    );
+    expect(
+      AgentLaunchOptionsSchema.parse({ ...file, guardsRoot: "/w" })
+        .bashSandboxBySwitch,
+    ).toBe(true);
+    expect(
+      AgentLaunchOptionsSchema.parse({ ...file, guardsRoot: "/repo" })
+        .bashSandboxBySwitch,
+    ).toBe(false);
+    expect(
+      AgentLaunchOptionsSchema.parse({
+        ...file,
+        guardsRoot: "/w",
+        bashSandboxBySwitch: false,
+      }).bashSandboxBySwitch,
+    ).toBe(false);
+    expect(AgentLaunchOptionsSchema.parse(file).bashSandbox).toBeNull();
+  });
 });

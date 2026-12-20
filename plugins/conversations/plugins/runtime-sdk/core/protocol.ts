@@ -198,6 +198,27 @@ export const DisplayNameUnsetSchema = z.object({
 });
 export type DisplayNameUnset = z.infer<typeof DisplayNameUnsetSchema>;
 
+/**
+ * `sandbox_refused`: a Bash call of a session in the Agent Bash sandbox
+ * (`bashSandbox` below) came back with a refusal in its output — a write
+ * outside the launch's write list, or something else the sandbox forbids (a
+ * `ps`, a signal). Written by the agent's tool-result hook, which also tells
+ * the agent where the file should go; at most a fixed number per process
+ * (bin/agent.ts), so a loop cannot flood the file.
+ */
+export const SandboxRefusedSchema = z.object({
+  event: z.literal("sandbox_refused"),
+  /** The command, clipped. */
+  command: z.string(),
+  /** The absolute paths outside the write list the refusal lines name; empty when none (a `ps`, a signal, a path inside the list). */
+  paths: z.array(z.string()),
+  /** What the record is grouped by: the folder a refused write aimed at (`~/Downloads`), or `none`. */
+  place: z.string(),
+  /** The first refusal line of the output, clipped. */
+  line: z.string(),
+});
+export type SandboxRefused = z.infer<typeof SandboxRefusedSchema>;
+
 export const AgentLifecycleSchema = z.discriminatedUnion("event", [
   z.object({
     event: z.literal("started"),
@@ -228,6 +249,7 @@ export const AgentLifecycleSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("context_usage_failed"), error: z.string() }),
   z.object({ event: z.literal("exited"), reason: z.string() }),
   DisplayNameUnsetSchema,
+  SandboxRefusedSchema,
   // After `exited`: process.exit returned, did not end the process within the
   // grace period, or a SIGTERM came first. Written by the hard exit just
   // before it SIGKILLs the CLI and the agent; the backend reports it.
@@ -445,6 +467,37 @@ export const AgentLaunchOptionsSchema = z.preprocess(
      * file written before it existed) nudges nothing.
      */
     contextNudge: ContextNudgeThresholdsSchema.nullable().default(null),
+    /**
+     * The workspace lets the Agent Bash sandbox switch decide whether this
+     * agent's Bash is sandboxed (`LaunchFragment.bashSandboxBySwitch`: a
+     * worktree). A launch that is not asked (scratch, an external
+     * repository) is never sandboxed by the switch; a scratch profile's own
+     * `sandbox` rides `settings`. For an options file written before the
+     * field: see `defaultLegacyFields`.
+     */
+    bashSandboxBySwitch: z.boolean(),
+    /**
+     * The Agent Bash sandbox of THIS start, or null when the session's Bash
+     * is not sandboxed by the switch: the CLI's `sandbox` settings built
+     * from the launch's write list (launcher/agent-sandbox), and what the
+     * agent's refusal hook needs to say where a refused file should go — the
+     * same list (the one delivered as `EQUIN_WRITE_PLACES`), the scratch and
+     * output folders, the home. Decided from the switch at every process
+     * start, never carried over: turning the switch off unsandboxes an agent
+     * at its next start.
+     */
+    bashSandbox: z
+      .object({
+        settings: z.record(z.string(), z.unknown()),
+        writePlaces: z.array(
+          z.object({ path: z.string(), use: z.enum(["files", "tools"]) }),
+        ),
+        scratchDir: z.string(),
+        outputDir: z.string(),
+        home: z.string(),
+      })
+      .nullable()
+      .default(null),
   }),
 );
 export type AgentLaunchOptions = z.infer<typeof AgentLaunchOptionsSchema>;
@@ -457,7 +510,8 @@ export type AgentStartFields =
   | "namedBun"
   | "backgroundShell"
   | "seqFloor"
-  | "contextNudge";
+  | "contextNudge"
+  | "bashSandbox";
 
 /** What a launch asks for — everything but the per-start fields. */
 export type AgentLaunchIntent = Omit<AgentLaunchOptions, AgentStartFields>;
@@ -472,6 +526,17 @@ function defaultLegacyFields(raw: unknown): unknown {
   return {
     ...raw,
     ...("guardsRoot" in raw ? {} : { guardsRoot: legacy.cwd }),
+    // Written before launches said whether the switch decides their sandbox
+    // (Dec 2026): only a checkout's launch has its guards root at its own
+    // cwd (a scratch or repository launch names the backend's checkout), and
+    // a checkout was a worktree. A file older than `guardsRoot` cannot say:
+    // not sandboxed by the switch until its next launch from the app.
+    ...("bashSandboxBySwitch" in raw
+      ? {}
+      : {
+          bashSandboxBySwitch:
+            "guardsRoot" in raw && legacy.guardsRoot === legacy.cwd,
+        }),
     // A bare-string prompt is a file written before launch prompts carried
     // their turn id (Oct 2026). Its agent read it at its start, and every
     // later reader of the file relaunches without a prompt (rewind, account

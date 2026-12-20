@@ -487,6 +487,20 @@ async function runEffect(id: string, effect: AgentEffect): Promise<void> {
         },
       });
       return;
+    case "sandbox-refused":
+      await recordReport({
+        kind: "agent-sandbox-refusal",
+        source: "server-caught",
+        message: `SDK agent ${id}: the Agent Bash sandbox refused ${effect.paths.length > 0 ? `access to ${effect.paths.join(", ")} (a write outside the list; a read macOS privacy protects; a program it may not run)` : "a call"} (${effect.line})`,
+        data: {
+          conversationId: id,
+          command: effect.command,
+          paths: effect.paths,
+          place: effect.place,
+          line: effect.line,
+        },
+      });
+      return;
     case "launch-phase":
       await markAgentLaunchPhase(id, effect.pid, effect.phase, effect.at);
       return;

@@ -685,6 +685,33 @@ describe("reduceEvents", () => {
       error: "CLI gone",
     });
   });
+  test("a sandbox refusal is a reported effect", () => {
+    const { effects, malformed } = reduceEvents(EMPTY_PROJECTION, [
+      started(1),
+      {
+        seq: 2,
+        t: at(),
+        kind: "agent",
+        payload: {
+          event: "sandbox_refused",
+          command: "mkdir ~/x",
+          paths: ["/h/u/x"],
+          place: "~",
+          line: "mkdir: /h/u/x: Operation not permitted",
+        },
+      },
+    ]);
+    expect(malformed).toEqual([]);
+    expect(effects).toContainEqual({
+      kind: "sandbox-refused",
+      seq: 2,
+      command: "mkdir ~/x",
+      paths: ["/h/u/x"],
+      place: "~",
+      line: "mkdir: /h/u/x: Operation not permitted",
+    });
+  });
+
   test("a display name the launcher could not set is a reported effect", () => {
     const { effects, malformed } = reduceEvents(EMPTY_PROJECTION, [
       started(1),

@@ -343,3 +343,64 @@ export const sdkAgentDisplayNameKind = ReportKind({
     };
   },
 });
+
+const SandboxRefusalSchema = z.object({
+  conversationId: z.string(),
+  command: z.string(),
+  paths: z.array(z.string()),
+  place: z.string(),
+  line: z.string(),
+});
+type SandboxRefusalData = z.infer<typeof SandboxRefusalSchema>;
+
+/**
+ * `agent-sandbox-refusal`: **the Agent Bash sandbox refused a call of an
+ * agent** — a write outside the launch's write list (launcher/agent-sandbox,
+ * agent-write-places), or something else the sandbox forbids. The agent was
+ * told where the file should go. Not a bug in itself: the record is how a
+ * WRONG refusal (a place a real command needs, missing from the list) is
+ * noticed and the list corrected from data.
+ */
+export const agentSandboxRefusalKind = ReportKind({
+  kind: "agent-sandbox-refusal",
+  schema: SandboxRefusalSchema,
+  // By the folder aimed at, never by file or conversation: a loop writing a
+  // thousand files into ~/Downloads, in any number of agents, is one row
+  // (its count says how often; its data, the latest occurrence).
+  fingerprint: (d: SandboxRefusalData) => `agent-sandbox-refusal:${d.place}`,
+  meta: {
+    tag: "[agent-sandbox]",
+    notif: "The Agent Bash sandbox refused an agent's command",
+    variant: "info",
+    category: "harness",
+  },
+  renderTask: (row: ReportRow) => {
+    const d = SandboxRefusalSchema.parse(row.data);
+    return {
+      title: `[agent-sandbox] Refused ${d.place === "none" ? "a sandboxed call" : `writes to ${d.place}`}`,
+      description: [
+        `The Agent Bash sandbox refused a Bash call of conversation \`${d.conversationId}\` (the latest of this row's occurrences).`,
+        "",
+        `**Refused paths:** ${d.paths.length === 0 ? "none named (a `ps` / `pgrep`, a signal to an outside process, a browser launch, or a path inside the write list)" : d.paths.map((p) => `\`${p}\``).join(", ")}`,
+        `**Output line:** \`${d.line}\``,
+        "**Command:**",
+        "```",
+        d.command,
+        "```",
+        "",
+        "**What to decide:** was the refusal right? An agent putting a " +
+          "deliverable in `~/Downloads` or a probe in `~` was refused as " +
+          "intended (it was told to use its scratch folder or the " +
+          "Agent output folder): nothing to do. A place a real tool " +
+          "needs (a cache, a toolchain's state folder) belongs on the " +
+          "write list: `agentWritePlaces` / `HOME_TOOL_PLACES` " +
+          "(`plugins/infra/plugins/launcher/plugins/agent-write-places`), " +
+          "the one list the sandbox and the Write/Edit guard both read. " +
+          "Repo code writing into the home directory should write " +
+          "elsewhere. The switch is Settings → Config → Agent Bash sandbox.",
+        "",
+        ...occurrences(row),
+      ].join("\n"),
+    };
+  },
+});

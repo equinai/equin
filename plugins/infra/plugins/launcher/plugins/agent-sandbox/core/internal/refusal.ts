@@ -1,0 +1,146 @@
+import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import type { WritePlace } from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
+
+// What a sandboxed Bash call's output says when the sandbox refused
+// something. The CLI adds no note of its own: the agent sees only the tool's
+// error ("mkdir: /Users/x/y: Operation not permitted", measured 2026-12-20),
+// so the agent process reads the output here and adds where the file should
+// go. A refusal whose output the command threw away (`2>/dev/null`) is not
+// seen.
+
+const PHRASE = /operation not permitted/i;
+
+/**
+ * The line shapes a SUCCESSFUL call's output is read for (`mkdir ~/x; echo
+ * done` exits 0): a tool's own error line, Python's, Node's and the shell's. Narrower than
+ * the phrase alone, since a successful call's output can quote anything (a
+ * search for the phrase, this file).
+ */
+const SUCCESS_SHAPES: readonly RegExp[] = [
+  /^[\w./()-]+: .*operation not permitted\b/i,
+  /\[Errno 1\] Operation not permitted/,
+  /\bEPERM: operation not permitted/,
+  // zsh's own refusal, of a redirection (`echo x > ~/f`) or a command (`ps`).
+  /^(?:\(eval\)|zsh):\d+: operation not permitted: /i,
+];
+
+/** One refused call. */
+export interface SandboxRefusal {
+  /** The absolute paths its refusal lines name (at most {@link MAX_PATHS}), none when a line names none (`ps`, a signal). */
+  paths: string[];
+  /** Its first refusal line, clipped. */
+  line: string;
+}
+
+const MAX_PATHS = 5;
+const MAX_LINE = 300;
+
+function pathIn(line: string): string | null {
+  const quoted = /['"](\/[^'"]+)['"]/.exec(line);
+  if (quoted) return quoted[1]!;
+  const bare = /(?:^|[\s:])(\/[^\s:'"]+)/.exec(line);
+  return bare ? bare[1]! : null;
+}
+
+/**
+ * The refusal in `output`, the text of one Bash result, or `null` when it
+ * holds none. `failed`: the call itself failed (its output is its error).
+ */
+export function sandboxRefusalOf(
+  output: string,
+  failed: boolean,
+): SandboxRefusal | null {
+  const lines = output
+    .split("\n")
+    .filter(
+      (l) =>
+        PHRASE.test(l) && (failed || SUCCESS_SHAPES.some((s) => s.test(l))),
+    );
+  if (lines.length === 0) return null;
+  const paths: string[] = [];
+  for (const l of lines) {
+    const path = pathIn(l);
+    if (path !== null && !paths.includes(path) && paths.length < MAX_PATHS)
+      paths.push(path);
+  }
+  return { paths, line: lines[0]!.trim().slice(0, MAX_LINE) };
+}
+
+function within(path: string, dir: string): boolean {
+  return path === dir || path.startsWith(`${dir}/`);
+}
+
+/** `path` as the write list spells it (`/private/tmp` is `/tmp`). */
+function listSpelling(path: string): string {
+  return within(path, "/private/tmp") ? path.slice("/private".length) : path;
+}
+
+/** The paths of `refusal` that no place of `places` holds: the refused writes. */
+export function refusedWrites(
+  refusal: SandboxRefusal,
+  places: readonly WritePlace[],
+): string[] {
+  return refusal.paths.filter((path) => {
+    const spelled = listSpelling(path);
+    return !places.some((p) => within(spelled, listSpelling(p.path)));
+  });
+}
+
+/**
+ * What the agent is told after a refused call: where the file should go, and
+ * that a folder outside the list is the user's to give. With no refused
+ * write named (a path inside the list, or none), the other things the
+ * sandbox refuses.
+ */
+export function sandboxRefusalHint(at: {
+  refusal: SandboxRefusal;
+  /** The refused call's command, as typed. */
+  command: string;
+  places: readonly WritePlace[];
+  scratchDir: string;
+  outputDir: string;
+}): string {
+  const writes = refusedWrites(at.refusal, at.places);
+  const where =
+    `Put a file only this session needs in $${envName("SCRATCH")} (${at.scratchDir}) and a file meant to last in $${envName("OUTPUT")}/<topic>/ (${at.outputDir}/<topic>/, made with mkdir -p; reuse the topic's folder if it exists). ` +
+    "A folder outside the list needs the user: say which folder and why, and stop there. Nothing you can run widens the list (dangerouslyDisableSandbox is ignored, and so is a settings file).";
+  const list = `Writable: ${at.places.map((p) => p.path).join(", ")}.`;
+  const push =
+    '`./equin push -m "…"` runs outside only when it is the whole Bash call (no `cd … &&`, no pipe, no redirection, no full path, no backtick or `$(…)` in the message). ';
+  if (writes.length > 0)
+    return (
+      `Agent Bash sandbox: this session's Bash commands, and everything they start, can write only to the session's write list, and ${writes.join(", ")} is outside it (if the command only read it: a folder macOS privacy protects). ` +
+      (/\bequin push\b/.test(at.command) ? push : "") +
+      `${where} ${list}`
+    );
+  return (
+    "Agent Bash sandbox: this session's Bash commands run sandboxed, and \"Operation not permitted\" usually comes from it. Inside, a command cannot: write outside the session's write list; run ps or pgrep, or signal a process it did not start; start its own browser (use a script's --attach with browser_attach). " +
+    push +
+    `${where} ${list}`
+  );
+}
+
+/**
+ * What a refusal's record is grouped by: the folder a refused write aimed at
+ * (`~/Downloads` for anything below it, `~` for an entry directly in the
+ * home, `/usr/local`), so a loop writing a thousand files there is one row —
+ * or `none` for a refusal naming no write.
+ */
+export function refusalPlaceOf(
+  refusal: SandboxRefusal,
+  places: readonly WritePlace[],
+  home: string,
+): string {
+  const [first] = refusedWrites(refusal, places);
+  if (first === undefined) return "none";
+  if (within(first, home)) {
+    const below = first
+      .slice(home.length + 1)
+      .split("/")
+      .filter(Boolean);
+    // The last segment is the entry itself; the folder is what holds it.
+    return below.length <= 1 ? "~" : `~/${below[0]!}`;
+  }
+  const folders = first.split("/").filter(Boolean).slice(0, -1);
+  return `/${folders.slice(0, 2).join("/")}`;
+}

@@ -1,7 +1,27 @@
 import {
   readEnv,
+  setEnv,
   unsetEnv,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import { callDeadlineOfArg } from "../core";
+
+/**
+ * The call deadline handed as an argument (`./equin push
+ * --call-deadline=<ms> …`, the guard's spelling for a call that is one bare
+ * push — `callDeadlineArg`): removed from `argv` in place, right after `push`
+ * and nowhere else (the guard writes it for no other command), and put where the exported one would be,
+ * so everything after — commander's parse, `takeCallDeadline`, the hand-off's
+ * re-run of this argv — sees an ordinary call. Call before the program parses.
+ */
+export function adoptCallDeadlineArg(argv: string[]): void {
+  // argv: [runtime, script, <command>, <first argument>, …]
+  const arg = argv[3];
+  if (argv[2] !== "push" || arg === undefined) return;
+  const deadline = callDeadlineOfArg(arg);
+  if (deadline === null) return;
+  argv.splice(3, 1);
+  setEnv("CALL_DEADLINE", String(deadline));
+}
 
 /**
  * The call deadline the agent's `call-deadline` guard exported into this call,

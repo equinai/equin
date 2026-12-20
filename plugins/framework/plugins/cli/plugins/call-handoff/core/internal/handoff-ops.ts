@@ -96,6 +96,30 @@ export function callDeadline(nowMs: number, timeoutMs: number): number {
 }
 
 /**
+ * The call's deadline as an ARGUMENT of the op, for the one call shape where
+ * an `export` in front of the command would change what the call is: a call
+ * that is nothing but one `./equin push …`. The Agent Bash sandbox
+ * (launcher/agent-sandbox) runs exactly that call outside itself, matched by
+ * Claude Code on the whole command text — with `export …;` in front it no
+ * longer matches, and the push runs inside, where it cannot reach main
+ * (measured 2026-12-20). The CLI takes the argument out of its argv before
+ * anything parses it (`adoptCallDeadlineArg`), so it is the same deadline the
+ * environment would have carried.
+ */
+export const CALL_DEADLINE_FLAG = "--call-deadline";
+
+/** `--call-deadline=<epoch ms>`. */
+export function callDeadlineArg(deadlineMs: number): string {
+  return `${CALL_DEADLINE_FLAG}=${String(deadlineMs)}`;
+}
+
+/** The deadline `arg` carries, or null when it is not that argument. */
+export function callDeadlineOfArg(arg: string): number | null {
+  const m = /^--call-deadline=(\d+)$/.exec(arg);
+  return m ? Number(m[1]) : null;
+}
+
+/**
  * Whether a signal that reached the launcher at `nowMs` is the harness ending
  * the call at its limit, rather than someone stopping it.
  *

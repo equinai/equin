@@ -69,7 +69,7 @@ function denial(path: string, how: string, ctx: GuardContext): Denial {
       `Use ${where}: ${spelled}. No other session writes there. ` +
       "An `rm` of an old fixed name there is refused too — it may be another session's file; leave it, the OS clears /tmp. " +
       "Or a name that is unique by construction: `f=$(mktemp)` / `d=$(mktemp -d)`. " +
-      "For a commit message you need no file at all: `./equin push -m \"$(cat <<'EOF'\n…\nEOF\n)\"`.",
+      'For a commit message you need no file at all: type it in the call, `./equin push -m "…"` (several lines are fine).',
     skipEpilogue: true,
   };
 }

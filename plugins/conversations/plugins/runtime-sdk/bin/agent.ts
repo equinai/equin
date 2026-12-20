@@ -26,6 +26,7 @@ import {
 import type {
   CanUseTool,
   HookCallback,
+  HookInput,
   PermissionResult,
   SDKMessage,
   SDKUserMessage,
@@ -68,6 +69,12 @@ import {
   claudeCodeBlockMessage,
   statusOfInitialize,
 } from "@plugins/infra/plugins/claude-cli/plugins/availability/core";
+import {
+  refusalPlaceOf,
+  refusedWrites,
+  sandboxRefusalHint,
+  sandboxRefusalOf,
+} from "@plugins/infra/plugins/launcher/plugins/agent-sandbox/core";
 import { leaveDarwinBackground } from "@plugins/packages/plugins/spawn-priority/core";
 import {
   AGENT_EVENTS_FILE,
@@ -134,14 +141,20 @@ const usagePath = args["usage-file"];
 const options = AgentLaunchOptionsSchema.parse(
   JSON.parse(readFileSync(join(dir, AGENT_OPTIONS_FILE), "utf8")),
 );
-// A sandboxed session (a scratch profile's `sandbox: true`) gets no shell
+// The launch's one settings object, with this start's Agent Bash sandbox
+// (`options.bashSandbox`, decided by the switch at every start) when the
+// launch carries none of its own (a scratch profile's `sandbox: true`).
+const settings: Record<string, unknown> =
+  options.bashSandbox !== null && !("sandbox" in options.settings)
+    ? { ...options.settings, sandbox: options.bashSandbox.settings }
+    : options.settings;
+// A sandboxed session gets no shell
 // prefix: its commands run inside Claude Code's sandbox, which forbids the
 // setpriority call `taskpolicy -b` makes, so every command would fail with
 // "setpriority(): Operation not permitted". The sandbox already confines them;
 // the darwinbg demotion is only a scheduling courtesy.
 const sandboxed =
-  (options.settings.sandbox as { enabled?: boolean } | undefined)?.enabled ===
-  true;
+  (settings.sandbox as { enabled?: boolean } | undefined)?.enabled === true;
 // The backend's copy of `bin/background-shell` in this agent's own dir
 // (`options.backgroundShell`), never the script in the checkout the backend
 // runs from: the CLI runs it for every command, long after this process is
@@ -287,6 +300,76 @@ const contextNudgeHook: HookCallback = (input) => {
     hookSpecificOutput: {
       hookEventName: "PostToolUse" as const,
       additionalContext: text,
+    },
+  });
+};
+
+// ── Agent Bash sandbox: a refusal the agent can act on ──────────────────────
+// A sandboxed command refused a write shows only its own error ("Operation
+// not permitted"), with no note from the CLI. On a Bash result carrying one —
+// failed (`PostToolUseFailure`, the output in `error`) or not (`mkdir ~/x;
+// echo done` exits 0: `PostToolUse`, in `tool_response`) — the agent is told
+// where the file should go, and the refusal is written as a `sandbox_refused`
+// line the backend records as a report. Subagents' calls too: they write
+// through the same sandbox. Bounded per process, so a loop cannot flood the
+// events file; the hint is still given past the bound.
+const MAX_SANDBOX_REFUSAL_EVENTS = 50;
+let sandboxRefusalEvents = 0;
+function bashOutputOf(input: HookInput): { text: string; failed: boolean } {
+  if (input.hook_event_name === "PostToolUseFailure")
+    return { text: input.error, failed: true };
+  if (input.hook_event_name !== "PostToolUse")
+    return { text: "", failed: false };
+  const r = input.tool_response as { stdout?: unknown; stderr?: unknown };
+  return {
+    text: [r.stdout, r.stderr]
+      .filter((x): x is string => typeof x === "string")
+      .join("\n"),
+    failed: false,
+  };
+}
+const sandboxRefusalHook: HookCallback = (input) => {
+  const box = options.bashSandbox;
+  if (
+    box === null ||
+    (input.hook_event_name !== "PostToolUse" &&
+      input.hook_event_name !== "PostToolUseFailure") ||
+    input.tool_name !== "Bash"
+  )
+    return Promise.resolve({});
+  const { text, failed } = bashOutputOf(input);
+  const refusal = sandboxRefusalOf(text, failed);
+  if (refusal === null) return Promise.resolve({});
+  const command = clip(
+    String((input.tool_input as { command?: unknown }).command ?? ""),
+    500,
+  );
+  log(`● sandbox refusal: ${refusal.line}`);
+  if (sandboxRefusalEvents < MAX_SANDBOX_REFUSAL_EVENTS && !closed) {
+    sandboxRefusalEvents++;
+    emit({
+      kind: "agent",
+      payload: {
+        event: "sandbox_refused",
+        command,
+        paths: refusedWrites(refusal, box.writePlaces),
+        place: refusalPlaceOf(refusal, box.writePlaces, box.home),
+        line: refusal.line,
+      },
+    });
+    if (sandboxRefusalEvents === MAX_SANDBOX_REFUSAL_EVENTS)
+      log("● sandbox refusals: no more are recorded for this process");
+  }
+  return Promise.resolve({
+    hookSpecificOutput: {
+      hookEventName: input.hook_event_name,
+      additionalContext: sandboxRefusalHint({
+        refusal,
+        command,
+        places: box.writePlaces,
+        scratchDir: box.scratchDir,
+        outputDir: box.outputDir,
+      }),
     },
   });
 };
@@ -570,13 +653,16 @@ const session = claudeQuery({
         : {}),
     },
     settingSources: options.settingSources,
-    settings: options.settings,
+    settings,
     ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
     ...(options.strictMcpConfig ? { strictMcpConfig: true } : {}),
     permissionMode: "bypassPermissions",
     allowDangerouslySkipPermissions: true,
     canUseTool,
-    hooks: { PostToolUse: [{ hooks: [contextNudgeHook] }] },
+    hooks: {
+      PostToolUse: [{ hooks: [contextNudgeHook, sandboxRefusalHook] }],
+      PostToolUseFailure: [{ hooks: [sandboxRefusalHook] }],
+    },
     // Stream events carry the text as the model writes it (the partial
     // message); they are folded here and never written to events.jsonl.
     includePartialMessages: true,

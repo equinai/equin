@@ -9,12 +9,20 @@ import {
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { userInfo } from "node:os";
 import { agentScratchDir } from "@plugins/infra/plugins/launcher/plugins/agent-scratch/core";
+import {
+  agentSandboxConfig,
+  agentSandboxSettings,
+  agentSandboxDecision,
+} from "@plugins/infra/plugins/launcher/plugins/agent-sandbox/core";
+import { decodeWritePlaces } from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
+import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { agentOutputDir } from "@plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve/machine";
 import { dataRoot } from "@plugins/infra/plugins/paths/core";
 import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import {
   agentSessionEnv,
   agentSessionLaunch,
+  type AgentSessionEnv,
 } from "@plugins/conversations/plugins/agent-launch/server";
 import {
   defineDaemon,
@@ -220,12 +228,26 @@ export async function startAgentProcess(
       data: { errorType: "SdkAgentBunLink", label: "runtime-sdk.process-name" },
     });
   const namedBun = bun.kind === "cloned" ? bun.path : null;
+  const guardsRoot = await durableCheckoutRoot(intent.guardsRoot);
+  // The session's environment, built before the options: its write list is
+  // the one value the Write/Edit guard reads, and the sandbox below is built
+  // from that same value.
+  const sessionEnv = agentSessionEnv(id, {
+    workspaceRoot: intent.cwd,
+    guardsRoot,
+    // The main instance's setting, whichever backend launches. Not created
+    // here: whoever keeps a file there makes its topic subfolder.
+    outputDir,
+    dataRoot: dataRoot(),
+    home: HOME_DIR,
+    repoGitDir: await repoGitDirOf(intent.cwd),
+  });
   const options: AgentLaunchOptions = {
     ...intent,
     // A main slot becomes main's `current` link (main-slots
     // `durableCheckoutRoot`): the agent may outlive the slot. Resolved at
     // every start, so a relaunch of an older options file gets it too.
-    guardsRoot: await durableCheckoutRoot(intent.guardsRoot),
+    guardsRoot,
     claudeBin,
     disclaimExec,
     namedLauncher: launcher,
@@ -233,6 +255,7 @@ export async function startAgentProcess(
     backgroundShell: await agentBackgroundShell(agentBinDir(id)),
     seqFloor: await appliedSeq(id),
     contextNudge: getConfig(contextNudgeConfig),
+    bashSandbox: bashSandboxOf(id, intent, sessionEnv, outputDir),
   };
   // Whole or not at all: the daily reclaim reads a running agent's file, and
   // a torn one would fail its pass.
@@ -267,16 +290,7 @@ export async function startAgentProcess(
     .map(shellWord)
     .join(" ");
   const launch = agentSessionLaunch({
-    env: agentSessionEnv(id, {
-      workspaceRoot: options.cwd,
-      guardsRoot: options.guardsRoot,
-      // The main instance's setting, whichever backend launches. Not created
-      // here: whoever keeps a file there makes its topic subfolder.
-      outputDir,
-      dataRoot: dataRoot(),
-      home: HOME_DIR,
-      repoGitDir: await repoGitDirOf(options.cwd),
-    }),
+    env: sessionEnv,
     accountShell: userInfo().shell ?? "/bin/sh",
     claudeBin: options.claudeBin,
     command,
@@ -318,6 +332,46 @@ export async function startAgentProcess(
         ? `…${text.slice(-MAX_OUTPUT_CHARS)}`
         : text;
     },
+  };
+}
+
+/**
+ * This start's Agent Bash sandbox, or null: on when the switch is (this
+ * backend's setting, read now — so it is the kill switch for the agent's next
+ * start), for a launch whose workspace lets the switch decide and that
+ * carries no sandbox of its own (a scratch profile's). Its write list is the
+ * value the session's environment delivers (`EQUIN_WRITE_PLACES`), decoded
+ * back: no second list. Where the sandbox cannot run, the launch is refused
+ * with the reason rather than started unsandboxed behind a switch that says
+ * on.
+ */
+function bashSandboxOf(
+  id: string,
+  intent: AgentLaunchIntent,
+  sessionEnv: AgentSessionEnv,
+  outputDir: string,
+): AgentLaunchOptions["bashSandbox"] {
+  const decision = agentSandboxDecision({
+    bySwitch: intent.bashSandboxBySwitch,
+    ownSandbox: "sandbox" in intent.settings,
+    enabled: getConfig(agentSandboxConfig).enabled,
+    platform: process.platform,
+  });
+  if (decision.kind === "off") return null;
+  if (decision.kind === "refused")
+    throw new Error(`SDK agent ${id} not started: ${decision.reason}`);
+  const delivered = sessionEnv[envName("WRITE_PLACES")];
+  if (delivered === undefined)
+    throw new Error(
+      `SDK agent ${id}: its session environment delivers no write list, so its sandbox has nothing to allow`,
+    );
+  const writePlaces = decodeWritePlaces(delivered);
+  return {
+    settings: agentSandboxSettings(writePlaces),
+    writePlaces,
+    scratchDir: agentScratchDir(id),
+    outputDir,
+    home: HOME_DIR,
   };
 }
 

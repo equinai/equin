@@ -32,6 +32,15 @@ re-parented to launchd (its parent gone) survived.
    op's command paths — `deps upgrade npm` runs `upgrade`), raises a foreground call's timeout to 600 s (a background
    one is at 2 h already, `background-timeout`) and exports
    `EQUIN_CALL_DEADLINE` = now + timeout − `HANDOFF_MARGIN_MS` (60 s).
+   A call that is one bare `./equin push …` gets the same instant as the
+   push's first argument (`callDeadlineArg`: `--call-deadline=<ms>`), which
+   `bin/cli.ts` turns back into the variable before commander parses
+   (`adoptCallDeadlineArg`), because an `export` in front of a push makes it
+   run inside the Agent Bash sandbox (launcher/agent-sandbox). This is a
+   contract across versions: the guard that judges a checkout is that
+   checkout's own, or main's while it installs, so a checkout whose CLI is
+   older than the argument (before 2026-12-20) can get it from main's guard
+   and refuse it as an unknown option. Rebase the checkout.
 2. The CLI mapper (`cli/bin/register-commands.ts`) **takes** the deadline in
    every command (`takeCallDeadline`: read, then removed from `process.env`),
    and on a hand-off op's command — its exact path, `handoffOpOf(path,
@@ -108,7 +117,10 @@ transition: a checkout not yet rebased uses the old name on both sides.
 - Core:
   - Exports (types): `HandoffOp`
   - Exports (values):
+    - `CALL_DEADLINE_FLAG`
     - `callDeadline`
+    - `callDeadlineArg`
+    - `callDeadlineOfArg`
     - `FOREGROUND_OPS`
     - `HANDOFF_COMMANDS`
     - `HANDOFF_OPS`
@@ -117,6 +129,7 @@ transition: a checkout not yet rebased uses the old name on both sides.
     - `isForegroundOp`
 - Cli:
   - Exports (values):
+    - `adoptCallDeadlineArg`
     - `runHandedOff`
     - `takeCallDeadline`
 
