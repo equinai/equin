@@ -42,6 +42,13 @@ states, and a 200-entry window with More. `FilepathBreadcrumb` takes the same
 `PathPlaces` as a required `places` prop, which is `null` where the path's
 folders cannot be listed.
 
+## Drops on the crumbs
+
+`dropFor(path)` gives the crumb of `path` a `CrumbDrop` (`primitives/breadcrumb`),
+or `undefined` for none; the current place's crumb never takes one. The bar
+knows nothing of what is dropped — the file explorer answers with a move into
+that folder.
+
 ## Behaviour
 
 - **Crumbs** compose `primitives/breadcrumb` (overflow folds into its menu). A
@@ -94,6 +101,7 @@ primitive when a second consumer appears.
   - Uses:
     - `primitives/breadcrumb.Breadcrumb`
     - `primitives/breadcrumb.BreadcrumbProps`
+    - `primitives/breadcrumb.CrumbDrop`
     - `primitives/copy-to-clipboard.CopyButton`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`

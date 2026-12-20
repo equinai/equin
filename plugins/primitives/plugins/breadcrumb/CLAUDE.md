@@ -31,6 +31,15 @@ A folded crumb keeps its menu: the `…` overflow crumb opens on hover too, a
 click on one of its rows still goes to that ancestor, and resting on a row
 opens its siblings as a submenu.
 
+## Drop targets (`drop`)
+
+A segment may take native drags: `drop: { accepts(types), onDrop(dt), effect? }`
+(`CrumbDrop`). The crumb lights up (a thin primary ring and wash) while a drag
+it accepts is over it; a drag it does not accept passes through. The leaf
+ignores `drop`, as it ignores `activation` — it is where you already are. The
+file explorer's path bar uses it: files dragged onto an ancestor's crumb move
+into that folder (through `path-bar`'s `dropFor`).
+
 ## Motion (`motion="wipe"`)
 
 A trail that is its surface's navigation, moved one level at a time, opts
@@ -76,7 +85,7 @@ path showed `… › leaf` with hundreds of pixels standing empty.)
 
 ## Plugin reference
 
-- Description: Generic breadcrumb: muted ancestor crumbs, a themed separator between them, and the current page as the one leaf that never gives up its letters — the oldest ancestors fold one by one into an overflow menu instead, keeping as many crumbs nearest the page as fit. A crumb given its siblings lists them in a menu while the pointer rests on it (a click still goes to the crumb), each with what is inside it as a submenu. Every crumb states its siblings (null where it has none), and motion wipe animates a drill: the crumbs gone into wipe in, the ones come back out of wipe out.
+- Description: Generic breadcrumb: muted ancestor crumbs, a themed separator between them, and the current page as the one leaf that never gives up its letters — the oldest ancestors fold one by one into an overflow menu instead, keeping as many crumbs nearest the page as fit. A crumb given a drop takes native drags onto it (lit while an accepted one is over it). A crumb given its siblings lists them in a menu while the pointer rests on it (a click still goes to the crumb), each with what is inside it as a submenu. Every crumb states its siblings (null where it has none), and motion wipe animates a drill: the crumbs gone into wipe in, the ones come back out of wipe out.
 - Web:
   - Slots: `BreadcrumbSlots.Separator`
   - Slot contributors: `BreadcrumbSlots.Separator` ← `ui.breadcrumb-separator`
@@ -100,6 +109,7 @@ path showed `… › leaf` with hundreds of pixels standing empty.)
     - `BreadcrumbProps`
     - `BreadcrumbSegment`
     - `BreadcrumbSeparatorContribution`
+    - `CrumbDrop`
   - Exports (values):
     - `Breadcrumb`
     - `BreadcrumbPlaces`
@@ -108,8 +118,10 @@ path showed `… › leaf` with hundreds of pixels standing empty.)
   - Uses tokens:
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/color-palette --primary`
     - `ui/tokens/color-palette --strong-foreground`
     - `ui/tokens/density --space-2xs`
+    - `ui/tokens/shape --radius`
     - `ui/tokens/type-scale --font-scale`
     - `ui/tokens/type-scale --font-size-body`
     - `ui/tokens/type-scale --font-weight-medium`

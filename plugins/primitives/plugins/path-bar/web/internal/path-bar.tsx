@@ -22,6 +22,7 @@ import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import {
   Breadcrumb,
   type BreadcrumbProps,
+  type CrumbDrop,
 } from "@plugins/primitives/plugins/breadcrumb/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { CopyButton } from "@plugins/primitives/plugins/copy-to-clipboard/web";
@@ -75,6 +76,12 @@ export interface PathBarProps {
    */
   activationFor: (target: PathTarget) => Activation;
   /**
+   * What a drag dropped on the crumb of `path` does (`Breadcrumb`'s `drop`),
+   * `undefined` for a crumb that takes none. Absent → no crumb takes a drop.
+   * The current place's crumb never does: the surface below is where it is.
+   */
+  dropFor?: (path: string) => CrumbDrop | undefined;
+  /**
    * Register ⌘L / Ctrl+L to start editing, scoped to the surface the bar is
    * rendered in. Default `true`; a surface with two path bars turns it off on
    * one of them.
@@ -115,6 +122,7 @@ export function PathBar({
   path,
   source,
   activationFor,
+  dropFor,
   shortcut = true,
   text: trailText,
   leafWeight,
@@ -145,9 +153,10 @@ export function PathBar({
         // Resting on a crumb lists the places beside it — its parent's.
         // The first crumb has no parent on the trail: no level to list.
         siblings: parent === undefined ? null : source.places(parent.path, at),
+        drop: dropFor?.(seg.path),
       };
     });
-  }, [segments, source, activationFor]);
+  }, [segments, source, activationFor, dropFor]);
 
   const start = useEventCallback(() => {
     session.current += 1;

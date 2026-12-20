@@ -62430,7 +62430,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/pane`
       - Exemptions:
         - Exempts itself from: `pane/no-adhoc-pane-toolbar` — `web/internal/bar.tsx` (sanctioned)
-    - **`breadcrumb`** — Generic breadcrumb: muted ancestor crumbs, a themed separator between them, and the current page as the one leaf that never gives up its letters — the oldest ancestors fold one by one into an overflow menu instead, keeping as many crumbs nearest the page as fit. A crumb given its siblings lists them in a menu while the pointer rests on it (a click still goes to the crumb), each with what is inside it as a submenu. Every crumb states its siblings (null where it has none), and motion wipe animates a drill: the crumbs gone into wipe in, the ones come back out of wipe out.
+    - **`breadcrumb`** — Generic breadcrumb: muted ancestor crumbs, a themed separator between them, and the current page as the one leaf that never gives up its letters — the oldest ancestors fold one by one into an overflow menu instead, keeping as many crumbs nearest the page as fit. A crumb given a drop takes native drags onto it (lit while an accepted one is over it). A crumb given its siblings lists them in a menu while the pointer rests on it (a click still goes to the crumb), each with what is inside it as a submenu. Every crumb states its siblings (null where it has none), and motion wipe animates a drill: the crumbs gone into wipe in, the ones come back out of wipe out.
       - Web:
         - Slots: `BreadcrumbSlots.Separator`
         - Slot contributors: `BreadcrumbSlots.Separator` ← `ui.breadcrumb-separator`
@@ -62454,6 +62454,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `BreadcrumbProps`
           - `BreadcrumbSegment`
           - `BreadcrumbSeparatorContribution`
+          - `CrumbDrop`
         - Exports (values):
           - `Breadcrumb`
           - `BreadcrumbPlaces`
@@ -62462,8 +62463,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --foreground`
           - `ui/tokens/color-palette --muted-foreground`
+          - `ui/tokens/color-palette --primary`
           - `ui/tokens/color-palette --strong-foreground`
           - `ui/tokens/density --space-2xs`
+          - `ui/tokens/shape --radius`
           - `ui/tokens/type-scale --font-scale`
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-medium`
@@ -70876,6 +70879,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `primitives/breadcrumb.Breadcrumb`
           - `primitives/breadcrumb.BreadcrumbProps`
+          - `primitives/breadcrumb.CrumbDrop`
           - `primitives/copy-to-clipboard.CopyButton`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/spacing.Stack`
@@ -83531,10 +83535,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 453 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 454 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `apps` ×98
               - `conversations` ×96
-              - `primitives` ×66
+              - `primitives` ×67
               - `page` ×36
               - `debug` ×28
               - `ui` ×27

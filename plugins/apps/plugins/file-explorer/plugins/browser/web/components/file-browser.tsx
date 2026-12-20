@@ -45,7 +45,6 @@ import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
 import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
 import {
   hasFileLocations,
-  readFileLocations,
   type FileEntry,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
@@ -411,43 +410,10 @@ function Listing({ browser }: { browser: FileBrowserReady }): ReactNode {
     }
   };
 
-  // Files dropped on a folder (`target`, display form) move into it — files
-  // of this browser's system only: moving between two file systems is not
-  // offered yet (it says so). The drop's data is read here, before anything
-  // is awaited.
-  const dropInto = (target: string, dt: DataTransfer) => {
-    const read = readFileLocations(dt);
-    if (read.kind === "absent") return;
-    if (read.kind === "malformed") {
-      throw new Error(
-        `file-explorer: malformed file-locations drop: ${read.error}`,
-      );
-    }
-    if (read.fs !== system.fs) {
-      toast({
-        type: "file-explorer-cross-system-move",
-        variant: "error",
-        title: "Moving files between two file systems is not supported yet",
-        description: "",
-        category: "other",
-      });
-      return;
-    }
-    void moveInto(
-      read.entries.map((e) => e.path),
-      absolutePath(target, home),
-    ).then((moved) => {
-      if (moved.length === 0) return;
-      const gone = new Set(moved.map((p) => displayPath(p, home)));
-      setSelection((s) => ({
-        selected: new Set([...s.selected].filter((p) => !gone.has(p))),
-        anchor: s.anchor !== null && gone.has(s.anchor) ? null : s.anchor,
-      }));
-      if (open !== null && gone.has(open)) {
-        runActivation(nav.fileTo(null), PLAIN_GESTURE);
-      }
-    });
-  };
+  // Files dropped on a folder move into it, through the browser — the
+  // path bar's crumbs take drops too; whatever surface took one, the entries
+  // it moved away are forgotten here (`forgetRemoved`, below).
+  const { dropInto } = browser;
   // The listing's own empty space — below the rows too — is this folder.
   const background = useBackgroundDrop({
     accepts: (types) =>
@@ -516,6 +482,10 @@ function Listing({ browser }: { browser: FileBrowserReady }): ReactNode {
       }
     });
   };
+
+  const forgetMovedAway = useEventCallback(forgetRemoved);
+  const { onMovedAway } = browser;
+  useEffect(() => onMovedAway(forgetMovedAway), [onMovedAway, forgetMovedAway]);
 
   const removeEntries = (paths: readonly string[], mode: RemoveMode) => {
     if (edits === null) return;

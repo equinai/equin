@@ -1,9 +1,14 @@
-import { HOME, absolutePath } from "@plugins/infra/plugins/host-account/core";
+import {
+  HOME,
+  absolutePath,
+  displayPath,
+} from "@plugins/infra/plugins/host-account/core";
 import {
   createContext,
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -13,6 +18,7 @@ import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { SearchInput } from "@plugins/primitives/plugins/search/web";
+import type { CrumbDrop } from "@plugins/primitives/plugins/breadcrumb/web";
 import {
   PathBar,
   type PathBarSource,
@@ -30,7 +36,13 @@ import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
 import { z } from "zod";
 import { symbol } from "@plugins/ui/plugins/icons/core";
-import type { BrowsableFileSystem } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
+import {
+  hasFileLocations,
+  readFileLocations,
+  type BrowsableFileSystem,
+} from "@plugins/infra/plugins/paths/plugins/file-systems/core";
+import { useToast } from "@plugins/shell/plugins/notifications/web";
+import { useMoveInto } from "../internal/move-into";
 import { parentPath, type LensHideRule } from "../../core";
 import { useFolderPathSource } from "../internal/host-path-source";
 import {
@@ -155,6 +167,20 @@ export interface FileBrowserReady {
   upTarget: Activation | undefined;
   pathSource: PathBarSource;
   pathTarget: (target: PathTarget) => Activation;
+  /**
+   * Files dropped on a folder (`target`, display form) move into it — files
+   * of this browser's system only: moving between two file systems is not
+   * offered yet (it says so). The drop's data is read at once, before
+   * anything is awaited. The listing's rows and empty space and the path
+   * bar's crumbs all drop through here.
+   */
+  dropInto: (target: string, dt: DataTransfer) => void;
+  /**
+   * Hear of the entries a drop moved away (display form, as moved — a
+   * folder stands for what is inside it), whichever surface took the drop,
+   * so the body forgets them. Returns the unsubscribe.
+   */
+  onMovedAway: (listener: (gone: readonly string[]) => void) => () => void;
 }
 
 /**
@@ -355,6 +381,50 @@ function PublishReady({
   const query = filter.dir === dir ? filter.query : "";
   const pathSource = useFolderPathSource(system, root);
 
+  const moveInto = useMoveInto(system.fs);
+  const toast = useToast();
+  const movedAway = useRef(new Set<(gone: readonly string[]) => void>());
+  const onMovedAway = useCallback(
+    (listener: (gone: readonly string[]) => void) => {
+      const listeners = movedAway.current;
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    [],
+  );
+  const dropInto = useCallback(
+    (target: string, dt: DataTransfer) => {
+      const read = readFileLocations(dt);
+      if (read.kind === "absent") return;
+      if (read.kind === "malformed") {
+        throw new Error(
+          `file-explorer: malformed file-locations drop: ${read.error}`,
+        );
+      }
+      if (read.fs !== system.fs) {
+        toast({
+          type: "file-explorer-cross-system-move",
+          variant: "error",
+          title: "Moving files between two file systems is not supported yet",
+          description: "",
+          category: "other",
+        });
+        return;
+      }
+      void moveInto(
+        read.entries.map((e) => e.path),
+        absolutePath(target, home),
+      ).then((moved) => {
+        if (moved.length === 0) return;
+        const gone = moved.map((p) => displayPath(p, home));
+        for (const listener of movedAway.current) listener(gone);
+      });
+    },
+    [system.fs, home, moveInto, toast],
+  );
+
   const value = useMemo<FileBrowserReady>(() => {
     const atRoot =
       root !== undefined &&
@@ -383,8 +453,12 @@ function PublishReady({
         target.kind === "dir"
           ? nav.to(target.path, open)
           : nav.to(parentPath(target.path, home) ?? "/", target.path),
+      dropInto,
+      onMovedAway,
     };
   }, [
+    dropInto,
+    onMovedAway,
     system,
     nav,
     root,
@@ -458,7 +532,16 @@ export function FileBrowserNav(): ReactNode {
 export function FileBrowserPath(): ReactNode {
   const browser = useReadyHeader();
   if (browser === null) return null;
-  const { nav, pathSource, pathTarget } = browser;
+  const { nav, pathSource, pathTarget, system, dropInto } = browser;
+  // Files dragged onto an ancestor's crumb move up into it — the current
+  // folder's own crumb takes none (the listing below is that folder).
+  const dropFor = (path: string): CrumbDrop | undefined =>
+    system.capabilities.move
+      ? {
+          accepts: hasFileLocations,
+          onDrop: (dt) => dropInto(path, dt),
+        }
+      : undefined;
   return (
     // The mockup sets the first crumb's text 18px past Up: the crumbs' own
     // insets (border + 2px + 2px) plus this 8px lead.
@@ -467,6 +550,7 @@ export function FileBrowserPath(): ReactNode {
         path={nav.location.dir}
         source={pathSource}
         activationFor={pathTarget}
+        dropFor={dropFor}
         leafWeight="semibold"
       />
     </Fill>

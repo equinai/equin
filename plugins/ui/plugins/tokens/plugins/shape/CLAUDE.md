@@ -36,10 +36,10 @@ default the `rounded-md` step), so pill menu rows set that.
   - Exports (values): `shapeGroup`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/density --radius-chip-compact`
-  - Tokens used by: 453 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Tokens used by: 454 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×98
     - `conversations` ×96
-    - `primitives` ×66
+    - `primitives` ×67
     - `page` ×36
     - `debug` ×28
     - `ui` ×27

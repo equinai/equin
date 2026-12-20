@@ -1,6 +1,8 @@
 import {
   Fragment,
   useRef,
+  useState,
+  type DragEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -67,6 +69,73 @@ export interface BreadcrumbSegment {
    * read here) — and the line that passes it says why.
    */
   siblings: ReactElement | null;
+  /**
+   * What dropping a drag onto this crumb does — omit it and the crumb takes
+   * no drop. The crumb lights up while a drag it accepts is over it. Like
+   * `activation`, the leaf ignores it: it is where you already are, and the
+   * surface below the trail is the place to drop there.
+   */
+  drop?: CrumbDrop;
+}
+
+/**
+ * A crumb as a native drop target (a file browser's ancestors, which take
+ * files dragged onto them as a move into that folder).
+ */
+export interface CrumbDrop {
+  /** Whether a drag carrying these `dataTransfer.types` may drop here. */
+  accepts: (types: readonly string[]) => boolean;
+  /** The drop landed: read `dt` now, before anything is awaited. */
+  onDrop: (dt: DataTransfer) => void;
+  /** The cursor the drag shows over the crumb. Default `move`. */
+  effect?: "move" | "copy" | "link";
+}
+
+/** Lights a drag over the crumb that accepts it. */
+const DROP_OVER = "state-ring-thin outline-primary/40 bg-primary/10";
+
+/**
+ * The native drag handlers that make `drop` of an element, and whether an
+ * accepted drag is over it now. No `drop` → no handlers: the crumb is no
+ * target and the drag passes on to whatever is under it.
+ */
+function useCrumbDrop(drop: CrumbDrop | undefined): {
+  over: boolean;
+  props: {
+    onDragOver?: (e: DragEvent<HTMLElement>) => void;
+    onDragLeave?: (e: DragEvent<HTMLElement>) => void;
+    onDrop?: (e: DragEvent<HTMLElement>) => void;
+  };
+} {
+  const [over, setOver] = useState(false);
+  if (drop === undefined) return { over: false, props: {} };
+  const accepts = (e: DragEvent<HTMLElement>) =>
+    drop.accepts(Array.from(e.dataTransfer.types));
+  return {
+    over,
+    props: {
+      onDragOver: (e) => {
+        if (!accepts(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = drop.effect ?? "move";
+        setOver(true);
+      },
+      onDragLeave: (e) => {
+        // A leave onto the crumb's own label is no leave (no `relatedTarget`
+        // in Chromium: what is under the pointer says where it went).
+        const to =
+          e.relatedTarget ?? document.elementFromPoint(e.clientX, e.clientY);
+        if (to instanceof Node && e.currentTarget.contains(to)) return;
+        setOver(false);
+      },
+      onDrop: (e) => {
+        setOver(false);
+        if (!accepts(e)) return;
+        e.preventDefault();
+        drop.onDrop(e.dataTransfer);
+      },
+    },
+  };
 }
 
 export interface BreadcrumbProps {
@@ -156,6 +225,7 @@ function Crumb({
   label,
   activation,
   siblings,
+  drop,
   textClass,
   index,
   motion,
@@ -163,6 +233,7 @@ function Crumb({
   label: ReactNode;
   activation?: Activation;
   siblings: ReactElement | null;
+  drop?: CrumbDrop;
   textClass: string;
   /** Its place in the trail, which the fold measures it by. */
   index: number;
@@ -173,11 +244,17 @@ function Crumb({
   };
 }) {
   const marker = { [CRUMB_INDEX_ATTR]: index };
+  const dropTarget = useCrumbDrop(drop);
   if (!activation) {
     return (
       <span
         {...marker}
-        className={cn("font-normal text-muted-foreground", motion?.className)}
+        {...dropTarget.props}
+        className={cn(
+          "rounded-sm font-normal text-muted-foreground",
+          motion?.className,
+          dropTarget.over && DROP_OVER,
+        )}
         onAnimationEnd={motion?.onAnimationEnd}
       >
         {label}
@@ -190,11 +267,13 @@ function Crumb({
       variant="ghost"
       aspect="inline"
       {...activationProps(activation)}
+      {...dropTarget.props}
       onAnimationEnd={motion?.onAnimationEnd}
       className={cn(
         "px-2xs font-normal text-muted-foreground hover:text-strong-foreground",
         textClass,
         motion?.className,
+        dropTarget.over && cn(DROP_OVER, "text-strong-foreground"),
       )}
     >
       {label}
@@ -391,6 +470,7 @@ export function Breadcrumb({
                   label={seg.label}
                   activation={seg.activation}
                   siblings={seg.siblings}
+                  drop={seg.drop}
                   textClass={textClass}
                   index={hidden + i}
                   motion={
