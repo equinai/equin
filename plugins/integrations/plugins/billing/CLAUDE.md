@@ -582,9 +582,9 @@ report for the period; the next crossing line, or a refusal, still files.
     - `unconfirmedAt`
     - `WARN_FRACTION`
 - Cross-plugin:
-  - Imported by: 31 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 33 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×10
     - `integrations` ×10
-    - `apps` ×8
     - `infra` ×6
     - `auth` ×2
     - `media` ×2

@@ -15489,7 +15489,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/sonata/audio/sample-loader.sharedSampleLoader`
                   - `framework/browser-server.ExternalHosts`
               - Server:
-                - Uses: `infra/asset-mirror.defineAssetMirror`
+                - Contributes: `external-services` "splendid-grand-piano"
+                - Uses:
+                  - `infra/asset-mirror.defineAssetMirror`
+                  - `integrations/billing.defineExternalService`
+                  - `integrations/billing.ExternalService`
             - **`sample-loader`** — Sonata audio sample loader: the SampleLoader every smplr instrument built against an AudioContext is given, over one refcounted cache of decoded samples per context and source — shared per sample by every instrument holding it, so N copies of an instrument cost one download and one decode, and dropped once no live instrument holds it (each holds through a lifetime signal aborted on dispose), so a tab keeps only what its current tracks play. notesToLoad: a voice range as smplr's notesToLoad.
               - Cross-plugin:
                 - Imported by:
@@ -15516,7 +15520,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/sonata/audio/sample-loader.sharedSampleLoader`
                   - `framework/browser-server.ExternalHosts`
               - Server:
-                - Uses: `infra/asset-mirror.defineAssetMirror`
+                - Contributes: `external-services` "gm-soundfont"
+                - Uses:
+                  - `infra/asset-mirror.defineAssetMirror`
+                  - `integrations/billing.defineExternalService`
+                  - `integrations/billing.ExternalService`
         - **`background-music`** — Sonata in the background music service (music/background): a song still playing when the Sonata page went away (Keep playing across apps on) is the service's Sonata source — listed only while there is one, titled with the song and linked to its player page (both published by a Sonata.PlaybackEffect), paused, resumed and stopped from the music button, at the player's own volume.
           - Web:
             - Contributes:
@@ -52444,9 +52452,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unconfirmedAt`
           - `WARN_FRACTION`
       - Cross-plugin:
-        - Imported by: 31 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
+        - Imported by: 33 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
+          - `apps` ×10
           - `integrations` ×10
-          - `apps` ×8
           - `infra` ×6
           - `auth` ×2
           - `media` ×2
