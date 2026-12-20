@@ -17,6 +17,7 @@ import { flockTry } from "@plugins/packages/plugins/flock/core";
 import { openOwnedFdSync } from "@plugins/packages/plugins/owned-fd/core";
 import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { STAMP_REL } from "@plugins/framework/plugins/cli/plugins/bootstrap/cli";
+import { INSTALL_LOCK_REL as ENSURE_DEPS_LOCK_REL } from "@plugins/framework/plugins/cli/plugins/bootstrap/cli/testing";
 import {
   INSTALL_GATE_FILE as WORKTREE_GATE_FILE,
   INSTALL_STAMP_REL as WORKTREE_STAMP_REL,
@@ -27,6 +28,7 @@ import {
   awaitCheckoutInstall,
   CheckoutNotInstalledError,
   INSTALL_GATE_FILE,
+  INSTALL_LOCK_REL,
   GIT_LOCK_DIR,
   holdGuardLease,
   noteGuardDrain,
@@ -188,7 +190,7 @@ describe("assertCheckoutInstalled", () => {
     const context = JSON.parse(result.stdout).hookSpecificOutput
       .additionalContext as string;
     expect(context).toContain(
-      `this checkout is not installed (no ${STAMP_REL} in ${root})`,
+      `this checkout is not installed (no ${STAMP_REL} in ${root}:`,
     );
     expect(context).not.toContain("at assertCheckoutInstalled");
   });
@@ -208,7 +210,7 @@ describe("the install gate", () => {
   });
 
   // A linked-worktree-shaped checkout whose git dir exists, and its gate path.
-  function checkout(): { script: string; gate: string } {
+  function checkout(): { script: string; gate: string; installLock: string } {
     base = realpathSync(mkdtempSync(join(tmpdir(), "guard-gate-")));
     const root = join(base, "wt");
     const gitDir = join(base, "gitdir");
@@ -218,6 +220,7 @@ describe("the install gate", () => {
     return {
       script: join(root, "bin", "guard.ts"),
       gate: join(gitDir, GIT_LOCK_DIR, INSTALL_GATE_FILE),
+      installLock: join(root, INSTALL_LOCK_REL),
     };
   }
 
@@ -225,14 +228,26 @@ describe("the install gate", () => {
     expect(INSTALL_GATE_FILE).toBe(WORKTREE_GATE_FILE);
   });
 
+  test("its install lock is the one ensureDeps holds while it installs", () => {
+    expect(INSTALL_LOCK_REL).toBe(ENSURE_DEPS_LOCK_REL);
+  });
+
   test("a gate nobody ever took is no wait", () => {
     const { script } = checkout();
     expect(() => awaitCheckoutInstall(script)).not.toThrow();
   });
 
-  test("a guard judged while the checkout installs waits for the install, then goes on", async () => {
-    const { script, gate } = checkout();
-    const held = openOwnedFdSync(asAppPath(gate), "w");
+  // The gate: a launch's setupWorktree. The install lock: any `./equin`
+  // command's ensureDeps re-installing, which removes the stamp first.
+  for (const held of ["gate", "installLock"] as const)
+    test(`a guard judged while the checkout installs (${held} held) waits for the install, then goes on`, async () => {
+      await waitsWhileHeld(held);
+    });
+
+  async function waitsWhileHeld(which: "gate" | "installLock"): Promise<void> {
+    const paths = checkout();
+    const { script } = paths;
+    const held = openOwnedFdSync(asAppPath(paths[which]), "w");
     expect(flockTry(held.fd)).toBe(true);
     // In a child: the wait blocks its thread, as it does in the hook.
     const waiter = spawn(
@@ -251,7 +266,7 @@ describe("the install gate", () => {
     held.close(); // the install settled: the gate is free
     expect(await exited).toBe(0);
     expect(out.trim()).toBe("through");
-  });
+  }
 });
 
 describe("the main-slot lease", () => {

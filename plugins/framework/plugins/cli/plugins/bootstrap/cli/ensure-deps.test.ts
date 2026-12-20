@@ -336,6 +336,40 @@ test("a failed install throws, naming the dependency-install phase", async () =>
   expect(lockHeld(dir)).toBe(false);
 });
 
+/**
+ * A checkout installed before (a claimed spare whose switch moved `bun.lock`, a
+ * resumed checkout) re-installs over its old stamp. That stamp must be gone
+ * while the install writes `node_modules`, and stay gone when it fails:
+ * the guard and worktree's `checkoutInstall` judge by the stamp's presence, and
+ * would read the old one as "installed" against the old inputs.
+ */
+test("a failed re-install leaves no stamp, and none is present while it runs", async () => {
+  const dir = await seeded();
+  const stampPath = join(dir, STAMP_REL);
+  expect(lstatSync(stampPath, { throwIfNoEntry: false })).toBeDefined();
+  touch(join(dir, "bun.lock"), "moved by a branch switch");
+
+  let stampDuringInstall: boolean | undefined;
+  const message = await messageOf(
+    ensureDeps({
+      root: dir,
+      log: silent,
+      installer: () => {
+        stampDuringInstall =
+          lstatSync(stampPath, { throwIfNoEntry: false }) !== undefined;
+        return Promise.resolve({ exitCode: 1 });
+      },
+    }),
+  );
+
+  expect(message).toContain("dependency install FAILED");
+  expect(stampDuringInstall).toBe(false);
+  expect(lstatSync(stampPath, { throwIfNoEntry: false })).toBeUndefined();
+  expect(lockHeld(dir)).toBe(false);
+  // The next call installs again rather than trusting the half-written tree.
+  await expectInstalls(dir);
+});
+
 test("an install killed by a signal names the signal, not a bare exit code", async () => {
   const dir = makeFixture();
   const rec = recordingInstaller({ exitCode: 143, signalCode: "SIGTERM" });

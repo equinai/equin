@@ -213,15 +213,19 @@ async function bunInstall(
   root: AppPath,
   log: (line: string) => void,
 ): Promise<void> {
-  log("  bun install");
-  const result = await spawnCaptured(["bun", "install"], {
+  // Through `./equin install`, never a bare `bun install`: its `ensureDeps`
+  // takes the checkout's install lock and removes the install stamp before it
+  // installs, so a failed install here leaves no stamp a guard or
+  // infra/worktree would read as installed (task-1797778260-ju1p5y).
+  log(`  ${CLI_NAME} install`);
+  const result = await spawnCaptured([join(root, CLI_NAME), "install"], {
     cwd: root,
     timeoutMs: 20 * MINUTE,
     mergeStderr: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(
-      `bun install failed (${result.ended}):\n${result.stdout.trim().split("\n").slice(-30).join("\n")}`,
+      `${CLI_NAME} install failed (${result.ended}):\n${result.stdout.trim().split("\n").slice(-30).join("\n")}`,
     );
   }
 }

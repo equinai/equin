@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import {
   assertCheckoutInstalled,
+  awaitCheckoutInstall,
   CheckoutNotInstalledError,
   holdGuardLease,
 } from "./bootstrap";
@@ -31,6 +32,9 @@ for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
 const raw = Buffer.concat(chunks).toString("utf8");
 
 try {
+  // A re-install under way (a launch's, or an `./equin` command's) has removed
+  // the stamp: wait for it, rather than skip the guard for its length.
+  awaitCheckoutInstall(import.meta.path);
   assertCheckoutInstalled(import.meta.path);
 } catch (err) {
   if (!(err instanceof CheckoutNotInstalledError)) throw err;

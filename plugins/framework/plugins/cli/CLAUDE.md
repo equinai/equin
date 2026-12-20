@@ -158,7 +158,11 @@ left a checkout with no PgBouncer binary), so
 `plugins/bootstrap/cli/host-platform-packages.ts` then checks that every
 `optionalDependencies` entry whose `os` / `cpu` / `libc` (as `bun.lock`
 records them) match this host was installed, and throws naming the missing ones
-before the stamp is written. Every install
+before the stamp is written. The stamp is removed before `bun install` starts,
+so its presence alone means a complete install: a failed re-install of a
+checkout installed before (a claimed spare, a resume) leaves none, where the
+presence readers (the guard bootstrap, infra/worktree's `checkoutInstall`, the
+dep-store pool's harvest) used to read the old one as installed. Every install
 site routes through it: the `bin/index.ts` bootstrap, `mise.toml`'s setup task,
 `app-artifacts.ts` stage 1, and `push`'s post-rebase install (`frozenLockfile:
 true`, so a mid-push tree is never re-resolved). The bootstrap's own call is
@@ -503,7 +507,7 @@ ui-kit's `theme/app.css` (JS-sets / CSS-styles split, as with `.dark`).
     - `blocking-fs/sync-named` — `core/internal/git-dir.ts`, `core/internal/merge-markers.ts`, `core/internal/registry-entry.ts` (sanctioned)
 - Sub-plugins:
   - **`await`** — `./equin await` — block until this checkout's running op writes its verdict, and print it. Starts nothing; the wake-up becomes a tool result instead of a notification that may never arrive.
-  - **`bootstrap`** [exempt] — CLI bootstrap — the npm-free half that must run with node_modules absent: ensureDeps, the post-install re-exec, the orphan guard, the build lock.
+  - **`bootstrap`** [test helpers] [exempt] — CLI bootstrap — the npm-free half that must run with node_modules absent: ensureDeps, the post-install re-exec, the orphan guard, the build lock.
   - **`box`** — `./equin box run|sql|enroll` — investigate a deployed site's box, or with --server a machine that hosts no site, as the agents' read-only account (equin-inspect, apps/deploy/box-access): any shell…
   - **`build`** [exempt] [2 sub-plugins] — `./equin build` — the deploy command: codegen, migrations, web dist and backend restart for this checkout, or a composition's hermetic artifact set.
   - **`build-progress`** — The durable per-build progress log (build-progress.jsonl): the writer `./equin build` opens (run, span enter/leave, heartbeat, done — synchronous lines, so a wedged or killed build still names its…

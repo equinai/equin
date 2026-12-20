@@ -41304,6 +41304,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `repo-walk-safety/no-adhoc-repo-walk` — `cli/ensure-deps.ts` (sanctioned)
           - Core:
             - Exports (values): `INSTALL_VERB`
+          - Test helpers:
+            - Cli: `@plugins/framework/plugins/cli/plugins/bootstrap/cli/testing`
+              - `INSTALL_LOCK_REL` — The install lock, a sibling of the build's `.build.lock` and deliberately NOT the same file: sharing them would make a `./equin check` block for an entire concurrent build.
         - **`box`** — `./equin box run|sql|enroll` — investigate a deployed site's box, or with --server a machine that hosts no site, as the agents' read-only account (equin-inspect, apps/deploy/box-access): any shell command, or SQL as the read-only database role; every command audited on the box. --tier 2|3 inside a window the user signed. `box enroll` installs the site-free box base on a machine the user owns, through the user's own ssh and sudo. Never the deploy key.
           - Cli:
             - Exports (types):

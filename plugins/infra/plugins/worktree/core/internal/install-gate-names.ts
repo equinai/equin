@@ -10,7 +10,8 @@ export const INSTALL_GATE_FILE = "install-gate.lock";
 
 /**
  * `ensureDeps`' install stamp (the CLI bootstrap's `STAMP_REL`), relative to a
- * checkout's root: written once an install fully succeeded. A copy, because
+ * checkout's root: removed before every install, written once one fully
+ * succeeded — so its presence means a complete install. A copy, because
  * `server` may not import `cli`; `guards/bin/bootstrap.test.ts` pins the two.
  */
 export const INSTALL_STAMP_REL = "node_modules/.equin-deps";

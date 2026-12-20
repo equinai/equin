@@ -28,7 +28,7 @@ self-publishing wrappers and the `awaiting` arm:
   is newest at that moment. The lock is then verified to hold `to` in every
   declaring workspace, and `./equin regen-generated` runs so generated
   files derived through a moved package (prettier) match.
-- **`sync`** (after the runner puts the files back) is `bun install` +
+- **`sync`** (after the runner puts the files back) is `./equin install` +
   `regen-generated` again, so `node_modules` and the generated files leave the
   candidate releases too. A group's moves share a `unit` (its first member), so
   the runner's narrowing never splits a group.

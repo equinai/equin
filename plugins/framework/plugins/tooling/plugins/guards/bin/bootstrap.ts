@@ -50,7 +50,8 @@ export const INSTALL_STAMP_REL = join("node_modules", ".equin-deps");
 export class CheckoutNotInstalledError extends Error {
   constructor(root: string) {
     super(
-      `this checkout is not installed (no ${INSTALL_STAMP_REL} in ${root}) — run any ./equin command`,
+      `this checkout is not installed (no ${INSTALL_STAMP_REL} in ${root}: never installed, ` +
+        `its last install failed, or one is running now) — run any ./equin command (it waits for a running install)`,
     );
     this.name = "CheckoutNotInstalledError";
   }
@@ -71,7 +72,9 @@ export function checkoutRootOf(script: string): string {
 
 /**
  * Throws {@link CheckoutNotInstalledError} when the checkout holding `script`
- * has no install stamp. Presence only, not freshness: a stale install is still
+ * has no install stamp. `ensureDeps` removes the stamp before every install
+ * and writes it only once one succeeded, so presence means a complete install.
+ * Presence only, not freshness: a stale install is still
  * the checkout's own, while an absent one makes Bun walk up out of the checkout
  * into main's `node_modules` — a cryptic `Cannot find package` at best, a guard
  * running on main's copy of a package at worst.
@@ -86,26 +89,38 @@ export function assertCheckoutInstalled(script: string): void {
 //
 // A launch's agent gets its first prompt while its checkout still installs
 // (infra/worktree's install gate): `setupWorktree` holds the gate exclusive
-// from before it announces the files until the install settled. A call
-// judged meanwhile would find no stamp and run main's guard instead, so the
-// bootstrap first waits for the gate — for exactly the install.
+// from before it announces the files until the install settled. And any
+// `./equin` command in the checkout may re-install it (`ensureDeps`, under
+// `.install.lock`), which removes the stamp first. A call judged meanwhile
+// would find no stamp and run main's guard instead (the stop guard: skip), so
+// the bootstrap first waits for both — for exactly the install.
 
 /** infra/worktree's `INSTALL_GATE_FILE`, in the checkout's admin dir; `bootstrap.test.ts` pins the copy. */
 export const INSTALL_GATE_FILE = "install-gate.lock";
 
+/** `ensureDeps`' `INSTALL_LOCK_REL`, in the checkout's root; `bootstrap.test.ts` pins the copy. */
+export const INSTALL_LOCK_REL = ".install.lock";
+
 /**
  * Wait until nobody installs the checkout holding `script`: a blocking shared
- * flock of its install gate, released at once. A gate nobody ever took (no
- * file — main's checkout, a checkout made before the gate) is no wait.
- * Unbounded here: a hook still waiting at Claude Code's hook timeout is
- * blocked (`onFailure: "block"`), never run unguarded.
+ * flock of its install gate, then of its `.install.lock`, each released at
+ * once. A lock file nobody ever took (no file — main's checkout, a checkout
+ * made before the gate) is no wait. Unbounded here: a hook still waiting at
+ * Claude Code's hook timeout is blocked (`onFailure: "block"`), never run
+ * unguarded.
  */
 export function awaitCheckoutInstall(script: string): void {
-  const admin = adminDirOf(checkoutRootOf(script));
-  if (admin === null) return;
+  const root = checkoutRootOf(script);
+  const admin = adminDirOf(root);
+  if (admin !== null) awaitUnlocked(join(admin, INSTALL_GATE_FILE));
+  awaitUnlocked(join(root, INSTALL_LOCK_REL));
+}
+
+/** A blocking shared flock of `path`, released at once; no file is no wait. */
+function awaitUnlocked(path: string): void {
   let fd: number;
   try {
-    fd = openSync(join(admin, INSTALL_GATE_FILE), constants.O_RDONLY);
+    fd = openSync(path, constants.O_RDONLY);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
     throw err;

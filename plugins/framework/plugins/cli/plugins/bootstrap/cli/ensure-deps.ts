@@ -42,7 +42,7 @@
  * context, where the alias does *not* resolve.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import {
   readFileSync,
   statSync,
@@ -61,7 +61,9 @@ import { walkFilesWithListing } from "./dir-listing";
 /**
  * The freshness stamp, INSIDE `node_modules` on purpose: the stamp can never
  * outlive the thing it describes, so `rm -rf node_modules` always forces a real
- * install. (Already gitignored, being under `node_modules/`.)
+ * install. (Already gitignored, being under `node_modules/`.) Removed before
+ * every install and written only once one succeeded, so its presence alone
+ * means "a complete install": an install that fails leaves none.
  */
 export const STAMP_REL = join("node_modules", ".equin-deps");
 
@@ -75,8 +77,10 @@ const STAMP_VERSION = 1;
  * The install lock, a sibling of the build's `.build.lock` and deliberately NOT
  * the same file: sharing them would make a `./equin check` block for an
  * entire concurrent build. Its span is equally load-bearing — see `ensureDeps`.
+ * The guard bootstrap waits on it (its copy, pinned by its test), so a tool
+ * call is not judged while an install has removed the stamp.
  */
-const INSTALL_LOCK_REL = ".install.lock";
+export const INSTALL_LOCK_REL = ".install.lock";
 
 /**
  * The provision registry, a dep input because provisions run as the root
@@ -570,6 +574,16 @@ export async function ensureDeps(
     if (state.fresh) return { kind: "installed-by-other" };
 
     log(`Installing dependencies — ${state.reason}...`);
+    // The stamp goes BEFORE `bun install` touches `node_modules`, so it is
+    // never there for an install it does not describe: from here, the tree is
+    // the one this install is writing, and only `writeStamp` below — reached
+    // on success alone — says that is complete. Readers that judge by the
+    // stamp's PRESENCE (the guard bootstrap, worktree's `checkoutInstall`, the
+    // dep-store pool's "this store is complete") would otherwise read a failed
+    // re-install of a checkout installed before (a claimed spare whose lock
+    // moved, a resumed checkout) as installed against its OLD inputs, with
+    // nothing saying so (task-1797778260-ju1p5y).
+    rmSync(stampPath, { force: true });
     const result = await install(root, opts.frozenLockfile === true);
     if (result.exitCode !== 0) throw new Error(installFailureMessage(result));
 

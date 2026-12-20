@@ -165,8 +165,8 @@ interface PrepareRequest {
  * prompt. The run's own end (install, fsmonitor, index refresh) is not waited
  * for then — a run that fails after that point dead-letters on its own, and
  * the agent's guard, finding no install, says so on every call (a spare's or
- * a resume's older stamp survives a failed re-install: the agent then works
- * on that older install of its own). Each wait is on the attempt's
+ * a resume's too: `ensureDeps` removes the older stamp before it re-installs,
+ * so a failed re-install leaves none). Each wait is on the attempt's
  * `checkoutProgress` (its files written under the gate, or its run ended).
  *
  * - Files written, install gated → done. Before that:

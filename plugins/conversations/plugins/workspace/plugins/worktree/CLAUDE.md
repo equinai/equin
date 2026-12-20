@@ -65,9 +65,11 @@ deploy. So `prepare` never makes it:
   dep-store, install, fsmonitor and index refresh go on behind the agent's
   first thinking; a run failing after that point dead-letters on its own, and
   the agent's guard, finding no install, says so on every call (main's guard
-  judges meanwhile) — except where an older stamp survives a failed
-  re-install (a spare, a resume): the agent then works on that older install
-  of its own, and only the dead-lettered run says so. Before 2026-12-20 the prompt waited for the run's end:
+  judges meanwhile). A failed re-install (a spare, a resume) is no exception:
+  `ensureDeps` removes the stamp before every install and writes it only on
+  success, so no older stamp survives it (until 2026-12-20 one did, and the
+  agent worked on the older install with only the dead-lettered run saying
+  so). Before 2026-12-20 the prompt waited for the run's end:
   conv-1797771984-pjjmhv sat 105 s with its CLI ready (fsmonitor 48 s,
   dep-store 52 s). Plan: `research/2026-12-20-conversations-prompt-at-files-written.md`.
 - **Nothing is installed in the spawn — a resume included.** A resume's
