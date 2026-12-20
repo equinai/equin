@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { useReloadHold } from "@plugins/primitives/plugins/dom/plugins/reload-readiness/web";
+import { useScreenWakeLock } from "@plugins/primitives/plugins/dom/plugins/screen-wake-lock/web";
 import { createSmoothClockModel } from "@plugins/packages/plugins/smooth-clock/core";
 import {
   openAudioContext,
@@ -131,6 +132,9 @@ export function AudioEngine() {
   const { score, isPlaying, timeline, registerClock } = useSession();
   // Playback stops with the page: hold a reload while the transport plays.
   useReloadHold(isPlaying, { label: "Playback" });
+  // Nobody touches the computer while listening: keep the screen (and so the
+  // machine) from sleeping while the transport plays.
+  useScreenWakeLock(isPlaying);
 
   // The latest (tempo-scaled) score, read by the scheduling effect for its
   // pedal lane without listing `score` (which changes on every tempo frame).

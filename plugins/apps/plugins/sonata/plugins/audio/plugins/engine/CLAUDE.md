@@ -158,7 +158,7 @@ notes through the same scheduler against the same store.
     - `SonataSession.Effect` "audio-engine" → `AudioEngine`
     - `sonataPlayerPane.Actions` "volume" → `VolumeControl`
     - `songPeekPane.Actions` "volume" → `VolumeControl`
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/sonata/audio/instruments` ×4
     - `apps/sonata/track-mixer` ×3
     - `apps/sonata/library` ×2
@@ -168,6 +168,7 @@ notes through the same scheduler against the same store.
     - `primitives/dom/audio-context` ×2
     - `primitives/css/slider.Slider`
     - `primitives/dom/reload-readiness.useReloadHold`
+    - `primitives/dom/screen-wake-lock.useScreenWakeLock`
     - `primitives/icon-button.IconButton`
     - `primitives/latest-ref.useLatestRef`
     - `primitives/scope/scoped-store.defineScopedStore`

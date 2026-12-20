@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-primitives-dom-screen-wake-lock",
+  "description": "Keep the screen (and so the computer) awake while something runs: useScreenWakeLock(active).",
+  "private": true,
+  "version": "0.0.1"
+}

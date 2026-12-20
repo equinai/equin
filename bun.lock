@@ -7441,6 +7441,10 @@
       "name": "@equin/plugin-primitives-dom-render-mode",
       "version": "0.0.1",
     },
+    "plugins/primitives/plugins/dom/plugins/screen-wake-lock": {
+      "name": "@equin/plugin-primitives-dom-screen-wake-lock",
+      "version": "0.0.1",
+    },
     "plugins/primitives/plugins/dom/plugins/scroll-reveal": {
       "name": "@equin/plugin-primitives-dom-scroll-reveal",
       "version": "0.0.1",
@@ -12850,6 +12854,8 @@
     "@equin/plugin-primitives-dom-reload-readiness": ["@equin/plugin-primitives-dom-reload-readiness@workspace:plugins/primitives/plugins/dom/plugins/reload-readiness"],
 
     "@equin/plugin-primitives-dom-render-mode": ["@equin/plugin-primitives-dom-render-mode@workspace:plugins/primitives/plugins/dom/plugins/render-mode"],
+
+    "@equin/plugin-primitives-dom-screen-wake-lock": ["@equin/plugin-primitives-dom-screen-wake-lock@workspace:plugins/primitives/plugins/dom/plugins/screen-wake-lock"],
 
     "@equin/plugin-primitives-dom-scroll-reveal": ["@equin/plugin-primitives-dom-scroll-reveal@workspace:plugins/primitives/plugins/dom/plugins/scroll-reveal"],
 

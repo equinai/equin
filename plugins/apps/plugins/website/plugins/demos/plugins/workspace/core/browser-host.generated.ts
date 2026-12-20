@@ -772,6 +772,7 @@ export const browserHost = {
     "primitives.dom.page-styles",
     "primitives.dom.reload-readiness",
     "primitives.dom.render-mode",
+    "primitives.dom.screen-wake-lock",
     "primitives.dom.scroll-reveal",
     "primitives.dom.speech-synthesis",
     "primitives.dom.tree-focus",

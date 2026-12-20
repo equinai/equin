@@ -15257,7 +15257,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `SonataSession.Effect` "audio-engine" → `AudioEngine`
                   - `sonataPlayerPane.Actions` "volume" → `VolumeControl`
                   - `songPeekPane.Actions` "volume" → `VolumeControl`
-                - Uses: 22 symbols — full list in [`plugins/apps/plugins/sonata/plugins/audio/plugins/engine/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/audio/plugins/engine/REFERENCE.md)
+                - Uses: 23 symbols — full list in [`plugins/apps/plugins/sonata/plugins/audio/plugins/engine/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/audio/plugins/engine/REFERENCE.md)
                   - `apps/sonata/audio/instruments` ×4
                   - `apps/sonata/track-mixer` ×3
                   - `apps/sonata/library` ×2
@@ -15267,6 +15267,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/dom/audio-context` ×2
                   - `primitives/css/slider.Slider`
                   - `primitives/dom/reload-readiness.useReloadHold`
+                  - `primitives/dom/screen-wake-lock.useScreenWakeLock`
                   - `primitives/icon-button.IconButton`
                   - `primitives/latest-ref.useLatestRef`
                   - `primitives/scope/scoped-store.defineScopedStore`
@@ -67494,6 +67495,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Test helpers:
             - Core: `@plugins/primitives/plugins/dom/plugins/render-mode/core/testing`
               - `declareRenderMode` — Declare this process a static render.
+        - **`screen-wake-lock`** — Keep the screen — and so the computer — from sleeping while something the user is watching or listening to runs (playback): useScreenWakeLock(active) holds the Screen Wake Lock (navigator.wakeLock 'screen') while `active` and the page is visible, takes it again each time the page is shown (the browser drops it on hide), and releases it when `active` goes false or the component unmounts; holdScreenAwake() is the same outside React, answering its release. Where the browser has no wake lock (an insecure context, an older browser) it holds nothing; a request the browser refuses (NotAllowedError: battery saver, a permissions policy) is a refusal, not an error.
+          - Cross-plugin:
+            - Imported by: `apps/sonata/audio/engine`
+          - Web:
+            - Exports (values):
+              - `holdScreenAwake`
+              - `useScreenWakeLock`
         - **`scroll-reveal`** — Reveal-on-activation primitive: useRevealOnActive() scrolls an element into view only when it TRANSITIONS active (or on explicit revealOnMount intent), never because it remounted already-active — so background data churn can't move the user's scroll. revealElement() is the imperative funnel for event handlers. focusElement(el, { reveal }) is the one spelling of element.focus(): focus never scrolls (preventScroll), and a reveal is stated at every call (true / RevealOptions when focus follows the user's navigation, false when focus is moved for them).
           - Web:
             - Uses:
