@@ -10,6 +10,15 @@ import {
   updateMoment,
 } from "../internal/update-policy";
 import { quietUpdate, updateArrival } from "../internal/update-state";
+import {
+  giveBackHiddenTurn,
+  releaseHiddenTurnWhenLive,
+  takeHiddenTurn,
+} from "../internal/hidden-turn";
+import {
+  createCancellation,
+  isCancelledByCaller,
+} from "@plugins/packages/plugins/cancellation/core";
 
 /** The channel the policy narrates its decisions on (`~/.equin/worktrees/<wt>/logs`). */
 const LOG = "tab-update";
@@ -44,6 +53,12 @@ export function UpdatePolicyRoot() {
       `loaded by an update reload toward ${arrival.target ?? "(graph unknown)"} (${arrival.visible ? "visible" : "hidden"})`,
     );
   }, [arrival]);
+  // A page a hidden update loaded holds the origin's turn: it gives it back
+  // once its live reads have answered, so the next hidden tab boots then.
+  useEffect(() => {
+    if (arrival === null || arrival.visible) return;
+    return releaseHiddenTurnWhenLive();
+  }, [arrival]);
 
   useEffect(() => {
     if (!blocked) return;
@@ -72,13 +87,32 @@ export function UpdatePolicyRoot() {
       );
       quietUpdate(target, visible);
     };
-    if (moment === "reload-now") {
+    if (moment === "reload-now" && (visible || update.kind !== "available")) {
       go();
       return;
     }
+    if (moment === "reload-now") {
+      // A hidden tab's available update: nobody waits on it, so it takes the
+      // origin's turn (internal/hidden-turn.ts) — one hidden page boots at a
+      // time, never a restart's every hidden tab at once beside the tab a
+      // person reads.
+      const turn = createCancellation("waiting for the hidden-update turn");
+      void takeHiddenTurn(turn.signal).then(
+        () => {
+          // Called off while the turn was being taken: not used, given back.
+          if (turn.signal.aborted) giveBackHiddenTurn();
+          else go();
+        },
+        (err: unknown) => {
+          // Our own abort may surface as the lock's plain AbortError.
+          if (!turn.signal.aborted && !isCancelledByCaller(err)) throw err;
+        },
+      );
+      return () => turn.cancel();
+    }
     const timer = setTimeout(go, IDLE_BEFORE_UPDATE_MS);
     return () => clearTimeout(timer);
-  }, [moment, target, why, visible]);
+  }, [moment, target, why, visible, update.kind]);
 
   // ── after a visible update: say so, once the page is known to have landed ──
   const toasted = useRef(false);

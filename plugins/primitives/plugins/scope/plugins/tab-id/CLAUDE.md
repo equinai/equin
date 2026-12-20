@@ -20,6 +20,7 @@ and falls back to `"no-tab-id"` if storage is unavailable.
 - Cross-plugin:
   - Imported by:
     - `apps-core/tab-origin`
+    - `build`
     - `debug/latency-ledger`
     - `debug/profiling/tab-memory`
     - `network/live/live-state`

@@ -22078,8 +22078,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Pane.Register` "build-detail"
       - `DebugApp.Sidebar` "Builds"
       - `ConfigV2.WebRegister` "config"
-    - Uses: 49 symbols — full list in [`plugins/build/REFERENCE.md`](../plugins/build/REFERENCE.md)
-      - `network/live/live-state` ×4
+    - Uses: 52 symbols — full list in [`plugins/build/REFERENCE.md`](../plugins/build/REFERENCE.md)
+      - `network/live/live-state` ×6
       - `primitives/css/ui-kit` ×4
       - `infra/endpoints` ×3
       - `primitives/action-presentation/action-form` ×2
@@ -22111,6 +22111,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives/loading.Loading`
       - `primitives/overlay/popover.InlinePopover`
       - `primitives/relative-time.ElapsedTime`
+      - `primitives/scope/tab-id.getTabId`
       - `runs.RunsDataView`
       - `shell/action-bar.ActionBar`
       - `shell/health-report.HealthReport`
@@ -55825,6 +55826,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/sonata/audio/piano`
           - `apps/sonata/audio/soundfont`
+          - `build`
           - `framework/browser-server`
           - `framework/browser-server/host-storage`
           - `framework/server-core`
@@ -67787,6 +67789,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`web-locks`** — The Web Locks API, only where it exists: webLocks() answers unsupported (iOS Lockdown Mode, some in-app webviews, an insecure context, some worker kinds — navigator.locks is simply absent) or supported with the LockManager, in a page and a worker alike — so a caller must branch before it can lock, and decides what it does without cross-context coordination. locksRefused(err) tells a browser that has them but refuses this page (a SecurityError: site data blocked). Its lint rule (no-raw-navigator-locks) sends every other navigator.locks read here.
           - Cross-plugin:
             - Imported by:
+              - `build`
               - `framework/browser-server`
               - `framework/browser-server/demo/scope`
               - `framework/browser-server/host-storage`
@@ -71801,6 +71804,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `apps-core/tab-origin`
+              - `build`
               - `debug/latency-ledger`
               - `debug/profiling/tab-memory`
               - `network/live/live-state`

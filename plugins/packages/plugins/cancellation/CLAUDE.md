@@ -49,6 +49,7 @@ must run after a cancelled await belongs in a `finally`.
   - Imported by:
     - `apps/sonata/audio/piano`
     - `apps/sonata/audio/soundfont`
+    - `build`
     - `framework/browser-server`
     - `framework/browser-server/host-storage`
     - `framework/server-core`

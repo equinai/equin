@@ -350,6 +350,14 @@ flushed), so no branch loses what the user made. A visible update leaves a quiet
 "Updated to the latest version" toast on the page it loads. This is also the
 menu-bar panel's update (it used to carry its own hidden-reload).
 
+**Hidden tabs take turns** (`internal/hidden-turn.ts`) — a restart makes every
+hidden tab's `available` update due at once, and a herd of booting pages delays
+the visible tab's live updates. So a hidden `available` update first takes the
+origin's turn: a Web Lock held until the page unloads (≤30 s), plus a
+localStorage record the loaded page gives back once its deferred tier settled
+and its live reads answered (lapses at 30 s). Visible tabs and `required`
+updates never wait.
+
 **The loop guard** — an update reload records its target graph in session
 storage (`internal/update-state.ts`); a page that loads from it and is still
 behind on the SAME target is `blocked` (logged on the `tab-update` channel):
@@ -407,8 +415,8 @@ the common case.
     - `Pane.Register` "build-detail"
     - `DebugApp.Sidebar` "Builds"
     - `ConfigV2.WebRegister` "config"
-  - Uses: 49 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `network/live/live-state` ×4
+  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `network/live/live-state` ×6
     - `primitives/css/ui-kit` ×4
     - `infra/endpoints` ×3
     - `primitives/action-presentation/action-form` ×2
@@ -440,6 +448,7 @@ the common case.
     - `primitives/loading.Loading`
     - `primitives/overlay/popover.InlinePopover`
     - `primitives/relative-time.ElapsedTime`
+    - `primitives/scope/tab-id.getTabId`
     - `runs.RunsDataView`
     - `shell/action-bar.ActionBar`
     - `shell/health-report.HealthReport`
