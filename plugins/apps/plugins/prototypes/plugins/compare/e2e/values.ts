@@ -178,6 +178,12 @@ export interface MetricRow extends Compared {
   key: string;
   prop: string;
   /**
+   * For an entry's own `x` / `y`: the mapped part it is read inside (the
+   * inset from that part's edge, ./positions.ts), or absent when nothing
+   * holds it on both sides and it is read from the frame.
+   */
+  relativeTo?: string;
+  /**
    * Neither side could be read the way this property needs (an icon drawn as
    * an unnamed svg): printed, never counted off, and listed under what the run
    * did not measure.

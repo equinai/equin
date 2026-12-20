@@ -389,11 +389,64 @@ they are the layout of several elements, not one declaration.
 
 Colours go through relative colour syntax to sRGB and compare as the
 harness's `deltaE`, the worse of the two composites over black and white (so
-alpha counts). It prints part · prop · mock · app · Δ · ok and writes
-`<out>-metrics.json`. A selector that matches nothing (or fewer than `nth`)
+alpha counts). A selector that matches nothing (or fewer than `nth`)
 on either side fails the run; the other entries are still measured and
 printed, so one missing part does not hide the rest. `--metrics-only` skips the pixel and colour
 diff; `--fail-on-metrics` turns any value outside tolerance into a FAIL.
+
+#### The report: causes, areas, since last run (`e2e/report.ts`)
+
+The full table (part · prop · mock · app · Δ · ok, the `↳ app` source under
+each off row) runs to hundreds of rows, where one caption grey repeats dozens
+of times and a real difference is one line among 188 — so it is written to
+`<out>-metrics.txt`, and the transcript prints per state:
+
+```
+values off:   436 of 1084 (raw) — 212 differences once rows sharing one cause are one line; the full table: <out>-explore-metrics.txt
+since last run (2026-12-20T14:30:20.230Z): 436 still off
+by area:
+  sidebar     46 differences (47 values off)
+  main        147 differences (362 values off)
+  bottom bar  24 differences (27 values off)
+differences (most repeated first in each area):
+  across areas:
+    ×39  color  #6b6b76 → #a3a3ad (ΔE 21.7)  — stat tile › 2 text "songs", stat label, … +35 more  [main, sidebar, bottom bar]
+  main:
+    ×12  padding (all sides)  18 → 12 (-6)  — heatmap panel, artists panel, housekeeping panel
+      ↳ app padding: var(--pad-card) (.p-card) → token --pad-card (group "density", …)
+  sidebar:
+    ×2  height  15 → 18 (+3)  — sidebar › 7 box span.badge, inbox count
+```
+
+- **One cause, one line.** Off rows sharing a property, a mock value and an
+  app value are one difference, counted (`×37`), naming the parts it touches;
+  the `↳ app` source is printed when every row of it names the same one.
+- **Positions are insets.** An entry's `x` / `y` are read from the content
+  edge (inside border and padding — a padding difference is its own row) of
+  the smallest other mapped part holding it on both sides (`e2e/positions.ts`;
+  of two entries on one box the earlier holds the later; a hover entry holds
+  none; a parent on the very same box is read from its edge), printed
+  `y in <part>`, in the table too: a header 3px taller moves its own row, not
+  every part below or inside it. A part nothing holds on both sides is read
+  from the frame. A row's `relativeTo` in the JSON names the part.
+- **Areas** are read off the mock's layout (`e2e/areas.ts`): from the body,
+  children that tile their box edge to edge (no gap, no padding — chrome, not
+  content) split it into bands — a narrow first column is the `sidebar`, a
+  short first / last row the `top strip` / `bottom bar`, the largest band
+  `main`, which splits again; a fixed panel (or an absolute one casting a
+  shadow) is a floating area of its own (`floating panel`, or a full-width
+  fixed `bottom bar`). Each row is placed by its part's centre on the mock.
+  A cause in several areas is listed once, under `across areas`.
+- **Since last run**: the previous `<out>-metrics.json` on the same `--out`
+  is read before it is overwritten; when it measured the same prototype,
+  state, picks, size and tolerance under this report's row meaning, rows are
+  matched by part, property and (for a position) the part it is read in —
+  fixed (named by the values they had), newly off, off and not
+  measured before, off before and not measured now, still off. Iterate on one
+  `--out` to see progress.
+- **The raw count is always printed**: per state, and closing the run
+  (`values off (raw): 704 of 2033 — start 175 of 630, …`, also a verdict
+  note). The `--fail-on-metrics` FAIL line names the top causes.
 
 #### What the run did not measure: coverage
 

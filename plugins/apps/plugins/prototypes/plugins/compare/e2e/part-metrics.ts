@@ -42,6 +42,7 @@ import { z } from "zod";
 import { usage } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { waitForNetworkIdle } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
 import { compareChildren, type ChildReading } from "./children";
+import { positionParents, type Box, type Placed } from "./positions";
 import {
   coverageInPage,
   installPageKit,
@@ -1681,12 +1682,64 @@ export function compareMetrics(
   tol: Tolerance,
 ): MetricRow[] {
   const rows: MetricRow[] = [];
+  const boxOf = (v: RawValues): Box => ({
+    x: Number(v.x),
+    y: Number(v.y),
+    width: Number(v.width),
+    height: Number(v.height),
+  });
+  const placed: Placed[] = [];
+  for (const t of targets) {
+    const mm = mock.get(t.key);
+    const am = app.get(t.key);
+    if (mm && am) {
+      placed.push({
+        key: t.key,
+        hover: t.hover,
+        mock: boxOf(mm.values),
+        app: boxOf(am.values),
+      });
+    }
+  }
+  const parents = positionParents(placed);
+  const sameBox = (p: Box, q: Box): boolean =>
+    Math.abs(p.x - q.x) <= 0.5 &&
+    Math.abs(p.y - q.y) <= 0.5 &&
+    Math.abs(p.width - q.width) <= 0.5 &&
+    Math.abs(p.height - q.height) <= 0.5;
+  const inset = (n: number): number => Math.round(n * 100) / 100;
   for (const t of targets) {
     const mm = mock.get(t.key);
     const am = app.get(t.key);
     if (!mm || !am) continue;
-    const m = mm.values;
-    const a = am.values;
+    let m = mm.values;
+    let a = am.values;
+    // x / y as the inset from the enclosing mapped part's content box (inside
+    // its border and padding), so a part shifted by something above it — or
+    // by its parent's own padding, a row of its own — is not a row per part
+    // inside it.
+    const parent = parents.get(t.key) ?? null;
+    const pm = parent === null ? undefined : mock.get(parent);
+    const pa = parent === null ? undefined : app.get(parent);
+    const contentOrigin = (v: RawValues): { x: number; y: number } => ({
+      x:
+        Number(v.x) +
+        Number(v["border-left-width"]) +
+        Number(v["padding-left"]),
+      y: Number(v.y) + Number(v["border-top-width"]) + Number(v["padding-top"]),
+    });
+    if (pm && pa) {
+      // A parent on the very box (two entries on one element, a child
+      // laid at inset 0 over a padded parent) is read from its edge: its
+      // padding would otherwise come back as a position row.
+      const same =
+        sameBox(boxOf(pm.values), boxOf(mm.values)) &&
+        sameBox(boxOf(pa.values), boxOf(am.values));
+      const om = same ? boxOf(pm.values) : contentOrigin(pm.values);
+      const oa = same ? boxOf(pa.values) : contentOrigin(pa.values);
+      m = { ...m, x: inset(Number(m.x) - om.x), y: inset(Number(m.y) - om.y) };
+      a = { ...a, x: inset(Number(a.x) - oa.x), y: inset(Number(a.y) - oa.y) };
+    }
     for (const prop of t.props) {
       if (
         (prop === "border-color" || prop === "border-style") &&
@@ -1712,6 +1765,9 @@ export function compareMetrics(
         key: t.key,
         prop,
         ...compared,
+        ...((prop === "x" || prop === "y") && pm && pa && parent !== null
+          ? { relativeTo: parent }
+          : {}),
         ...(am.sources?.[prop]
           ? { appSource: describeSource(prop, am.sources[prop]) }
           : {}),
@@ -1904,9 +1960,14 @@ const COVERAGE_JSON_HINT = "every one in <out>-coverage.json";
 
 /** The transcript table: part · prop · mock · app · Δ · ok, a part's name once per block. */
 export function metricsTableText(rows: readonly MetricRow[]): string {
+  // A position names the part it is read inside (./positions.ts).
+  const propOf = (r: MetricRow): string =>
+    r.relativeTo === undefined
+      ? r.prop
+      : `${r.prop} in ${clip(r.relativeTo, 32)}`;
   const cols = {
     part: Math.min(52, Math.max(4, ...rows.map((r) => r.key.length))),
-    prop: Math.max(4, ...rows.map((r) => r.prop.length)),
+    prop: Math.max(4, ...rows.map((r) => propOf(r).length)),
     mock: Math.min(28, Math.max(4, ...rows.map((r) => r.mock.length))),
     app: Math.min(28, Math.max(3, ...rows.map((r) => r.app.length))),
     delta: Math.max(1, ...rows.map((r) => r.delta.length)),
@@ -1935,7 +1996,7 @@ export function metricsTableText(rows: readonly MetricRow[]): string {
     out.push(
       line(
         r.key === last ? "" : r.key,
-        r.prop,
+        propOf(r),
         r.mock,
         r.app,
         r.delta,

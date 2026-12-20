@@ -85,7 +85,7 @@
 //     --name proto-1786877040-3k6f --out /tmp/mist-panes
 
 import { DEVICE_SIZES } from "@plugins/primitives/plugins/dom/plugins/device-sizes/core";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { type Frame, type Locator, type Page } from "playwright";
 import {
   agentFetch,
@@ -150,6 +150,15 @@ import {
   type MetricsScope,
 } from "./part-metrics";
 import { parseTolerance } from "./values";
+import { areaOf, readAreasInPage } from "./areas";
+import {
+  causesSummary,
+  deltaSinceLast,
+  metricsReportText,
+  REPORT_VERSION,
+  type PlacedRow,
+  type PreviousRun,
+} from "./report";
 import type { UnmappedPart } from "./page-kit";
 import {
   groupsAtDefaults,
@@ -626,6 +635,9 @@ async function runSetup(
   return "done";
 }
 
+/** Each measured state's raw count of values off, for the closing line. */
+const rawCounts: { state: string; off: number; total: number }[] = [];
+
 /**
  * What each measured state leaves off the mock — its unmapped parts and its
  * declared leftOff parts — gathered for the run's closing "account for"
@@ -701,6 +713,10 @@ async function runMetrics(
   const mockScope: MetricsScope = { frame: mockFrame, root: null };
   const appScope = await appMetricsScope(page);
 
+  // The mock's areas, read before the hover pass scrolls a hovered part into
+  // view: the resting parts are placed in them at the scroll they were
+  // measured at.
+  const areas = await mockFrame.evaluate(readAreasInPage);
   const mock = await measureSide(page, mockScope, "mock", metricTargets);
   const app = await measureSide(page, appScope, "app", metricTargets);
   const missing = [...mock.missing, ...app.missing];
@@ -721,49 +737,94 @@ async function runMetrics(
     app.values,
     metricsTolerance,
   );
-  const off = rows.filter((row) => !row.ok);
   const unread = rows.filter((row) => row.unread);
+  // Each row placed in the mock's area its part sits in (its own box; a
+  // drawn child's, its part's).
+  const placed: PlacedRow[] = rows.map((row) => {
+    // A drawn child's row (`<key> › <n> <child>`) is placed by its part.
+    const part = metricTargets.find(
+      (t) => row.key === t.key || row.key.startsWith(`${t.key} › `),
+    );
+    const v =
+      part === undefined ? undefined : mock.values.get(part.key)?.values;
+    const box =
+      v === undefined
+        ? null
+        : {
+            x: Number(v.x),
+            y: Number(v.y),
+            width: Number(v.width),
+            height: Number(v.height),
+          };
+    return { ...row, area: areaOf(box, areas) };
+  });
+  const off = placed.filter((row) => !row.ok && !row.unread);
   const tol = Object.entries(metricsTolerance)
     .map(([k, v]) => `${k}=${v}`)
     .join(",");
-  console.log(
-    `part metrics (${metricTargets.length} parts, ${rows.length} values, tolerance ${tol}):`,
-  );
-  console.log(metricsTableText(rows));
-  console.log(
-    `metrics:      ${off.length} of ${rows.length} values off${
-      unread.length > 0
-        ? `, ${unread.length} not readable on one side (the ? rows)`
-        : ""
-    }`,
-  );
   const path = `${out}-metrics.json`;
+  const tablePath = `${out}-metrics.txt`;
+  const previous: PreviousRun | null = existsSync(path)
+    ? (JSON.parse(readFileSync(path, "utf8")) as PreviousRun)
+    : null;
+  const sceneName = st.scene?.name ?? null;
+  const delta = deltaSinceLast(previous, {
+    proto: name,
+    tolerance: { ...metricsTolerance },
+    scene: sceneName,
+    picks,
+    size,
+    rows,
+  });
+  // The full table is a file: printed, the one real difference drowned
+  // among hundreds of rows sharing a few causes.
+  writeFileSync(
+    tablePath,
+    `part metrics (${metricTargets.length} parts, ${rows.length} values, tolerance ${tol}):\n${metricsTableText(rows)}\n`,
+  );
+  console.log(
+    `part metrics (${metricTargets.length} parts, ${rows.length} values, tolerance ${tol}${
+      unread.length > 0
+        ? `, ${unread.length} not readable on one side — the ? rows of the table`
+        : ""
+    }):`,
+  );
+  console.log(
+    metricsReportText({
+      rows: placed,
+      total: rows.length,
+      delta,
+      areaOrder: [...new Set(areas.map((a) => a.name))],
+      tableFile: tablePath,
+    }),
+  );
+  rawCounts.push({ state: st.name, off: off.length, total: rows.length });
   writeFileSync(
     path,
     JSON.stringify(
       {
+        reportVersion: REPORT_VERSION,
+        at: new Date().toISOString(),
         proto: name,
-        scene: st.scene?.name ?? null,
+        scene: sceneName,
         size,
         picks,
         tolerance: metricsTolerance,
         off: off.length,
         unread: unread.length,
-        rows,
+        areas,
+        rows: placed,
       },
       null,
       2,
     ) + "\n",
   );
-  console.log(`wrote ${path}`);
+  console.log(`wrote ${path}, ${tablePath}`);
   if (failOnMetrics) {
     r.ok(
       tag(st, "every part metric is within tolerance"),
       off.length === 0,
-      `${off.length} off: ${off
-        .slice(0, 12)
-        .map((row) => `${row.key} ${row.prop} ${row.mock}→${row.app}`)
-        .join("; ")}${off.length > 12 ? " …" : ""}`,
+      `${off.length} values off: ${causesSummary(placed)}`,
     );
   } else if (off.length > 0) {
     r.note(
@@ -1373,6 +1434,21 @@ await withBrowser(async (h) => {
   }
   const left = accountForText();
   if (left !== null) console.log(left);
+  // The raw count, always: collapsed causes can read short while many
+  // values are still off.
+  if (rawCounts.length > 0) {
+    const off = rawCounts.reduce((n, c) => n + c.off, 0);
+    const total = rawCounts.reduce((n, c) => n + c.total, 0);
+    const per = rawCounts
+      .map((c) => `${c.state} ${c.off} of ${c.total}`)
+      .join(", ");
+    console.log(
+      `values off (raw): ${off} of ${total}${rawCounts.length > 1 ? ` — ${per}` : ""}`,
+    );
+    r.note(
+      `values off (raw): ${off} of ${total}${rawCounts.length > 1 ? ` (${per})` : ""}`,
+    );
+  }
   // A variant nobody picked was photographed at its default — say so beside
   // the verdict, where a reader of the number will see it.
   const unpicked = meta.options.filter((o) => !(o.name in picks));
