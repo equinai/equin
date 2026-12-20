@@ -83030,13 +83030,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `colorPaletteGroup`
               - `DEFAULT_DARK_PRIMARY_TEXT`
           - Cross-plugin:
-            - Tokens used by: 626 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 627 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×154
               - `conversations` ×97
               - `primitives` ×93
               - `debug` ×45
               - `page` ×34
-              - `ui` ×30
+              - `ui` ×31
               - `plugin-meta` ×27
               - `tasks` ×20
               - `reports` ×19
@@ -83595,6 +83595,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ScrollbarTokenValues`
             - Exports (values): `scrollbarGroup`
           - Cross-plugin:
+            - Uses tokens: `ui/tokens/color-palette --foreground`
             - Tokens used by: `primitives/css/ui-kit`
             - Imported by:
               - `apps/agent-manager/shell`

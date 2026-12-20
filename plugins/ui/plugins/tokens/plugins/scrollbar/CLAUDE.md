@@ -1,9 +1,16 @@
 # scrollbar
 
 The colours of a theme's scrollbars. One token, `scrollbarColor`, a CSS
-`scrollbar-color` value: `auto` (the default, the platform's colours) or
-`<thumb> <track>`. The ui-kit's `app.css` applies it at every theme-scope root
+`scrollbar-color` value: `<thumb> <track>`, or `auto` (the platform's colours).
+The ui-kit's `app.css` applies it at every theme-scope root
 (`:root, [data-theme-scope]`), since `scrollbar-color` is inherited.
+
+The default is derived from the theme's own palette, so no theme has to set
+it: `color-mix(in oklab, var(--foreground) 35%, transparent) transparent` — the
+theme's text colour at 35% alpha over a transparent track. Translucent, so the
+thumb keeps one contrast over every surface it crosses (about 2.3:1 against
+the page in the Default and Mist palettes, light and dark). A theme may set its
+own pair: Mist keeps its mockup's softer solid tones.
 
 Only the colour is themed, never the bar. Chromium keeps its native scrollbar
 under `scrollbar-color` — on macOS the overlay bar: no reserved space, shown
@@ -26,6 +33,7 @@ the overlay bar draws behind its thumb while hovered.
   - Exports (types): `ScrollbarTokenValues`
   - Exports (values): `scrollbarGroup`
 - Cross-plugin:
+  - Uses tokens: `ui/tokens/color-palette --foreground`
   - Tokens used by: `primitives/css/ui-kit`
   - Imported by:
     - `apps/agent-manager/shell`

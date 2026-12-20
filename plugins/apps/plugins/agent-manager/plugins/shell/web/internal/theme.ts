@@ -400,7 +400,9 @@ const typeScale = typeScaleGroup.fragment(
 /**
  * The mockup's scrollbar thumb (a tone one step past the hover fill) on
  * Chromium's native overlay bar, over a transparent track — so no rail
- * appears behind the thumb while it is hovered.
+ * appears behind the thumb while it is hovered. Kept over the scrollbar
+ * group's derived default (the text colour at 35% alpha): the mockup asks for
+ * this softer tone, about 1.4:1 against the page where the default is 2.3:1.
  */
 const scrollbar = scrollbarGroup.fragment({
   dark: { scrollbarColor: "oklch(0.305 0.017 242) transparent" },
