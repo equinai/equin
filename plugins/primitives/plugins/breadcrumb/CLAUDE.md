@@ -79,9 +79,11 @@ path showed `… › leaf` with hundreds of pixels standing empty.)
   the trail's own transform scale, so an open width cached at one zoom is not
   compared against free space measured at another (a scaled canvas frame).
 - **Inside a pane title** (an adaptive bar's yield cell) it reports its
-  narrowest form through `useYieldGive` — the trail folded all the way: the
-  overflow crumb (once seen), separators, gaps and trailing actions, plus the
-  leaf — so the bar relocates header actions before the leaf drops below 8em.
+  narrowest form through `useYieldGive`: its nearest ancestors up to
+  `CONTEXT_EM` (12em of the leaf's font — separators included —, `contextCrumbs`), the overflow crumb
+  for the rest (once seen), separators, gaps, trailing actions and the leaf —
+  so the bar relocates header actions (a Filter) before the leaf drops below
+  8em or its nearest context folds.
 - Pinned by `web/__tests__/ancestor-collapse.test.tsx` against a scripted
   layout and a hand-fired `ResizeObserver`.
 

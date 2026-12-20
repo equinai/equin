@@ -69,3 +69,36 @@ export function planFold({
   }
   return next;
 }
+
+/**
+ * How much of the trail's nearest context a pane title keeps before its
+ * header's other occupants: the nearest ancestors, nearest first, while their
+ * widths together stay within this many ems of the leaf's font. 12em, not the
+ * leaf's 8em: an ancestor's width carries its separator and crumb padding
+ * (~20px each at 13px), so 8em kept one short folder (`Library`) and folded
+ * the next (`epot`) while a Filter field stayed inline; 12em keeps about
+ * sixteen characters of names over two or three crumbs.
+ */
+export const CONTEXT_EM = 12;
+
+/**
+ * The nearest ancestors kept in the trail's narrowest form, and their width:
+ * nearest first, while each one's last seen width still fits `budgetPx`.
+ * Stops at an ancestor never seen on this trail (its width is not known yet;
+ * the pass that shows it measures it, and the next report counts it).
+ */
+export function contextCrumbs(
+  count: number,
+  widths: readonly (number | undefined)[],
+  budgetPx: number,
+): { kept: number; px: number } {
+  let kept = 0;
+  let px = 0;
+  while (kept < count) {
+    const width = widths[count - 1 - kept];
+    if (width === undefined || px + width > budgetPx) break;
+    px += width;
+    kept += 1;
+  }
+  return { kept, px };
+}

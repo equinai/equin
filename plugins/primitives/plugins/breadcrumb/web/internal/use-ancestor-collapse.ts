@@ -4,7 +4,12 @@ import {
   useResizeObserver,
 } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useYieldGive } from "@plugins/primitives/plugins/adaptive-bar/web";
-import { planFold } from "./fold-plan";
+import {
+  CONTEXT_EM,
+  EXPAND_MARGIN_PX,
+  contextCrumbs,
+  planFold,
+} from "./fold-plan";
 
 /** Marks a visible ancestor crumb with its index in the trail. */
 export const CRUMB_INDEX_ATTR = "data-crumb-index";
@@ -77,8 +82,10 @@ export interface AncestorCollapseInput {
  *
  * **It tells an enclosing yielding cell how far the trail can give**
  * (`useYieldGive`, when the trail is a pane title in an adaptive bar): at its
- * narrowest every ancestor is folded, so the trail is its rigid parts (the
- * overflow crumb once seen, separators, gaps, trailing actions) plus the leaf.
+ * narrowest the trail keeps its nearest ancestors (up to `CONTEXT_EM` of the
+ * leaf's font) and folds the rest, so it is those ancestors, its rigid parts
+ * (the overflow crumb once seen, separators, gaps, trailing actions) and the
+ * leaf.
  * The bar then holds back room for the LEAF's legible width rather than a
  * flat floor the rigid parts would spend — otherwise a header's other
  * occupants stay inline while the page's name is cut to one letter.
@@ -153,9 +160,23 @@ export function useAncestorCollapse({
           leftOf(crumbs.length > 0 ? crumbs[0]! : leaf) - leftOf(fold);
       }
 
-      // Folded all the way, the ancestor run is the overflow crumb alone —
-      // until it is first seen, nothing (the fold that follows measures it,
-      // and this report grows to include it).
+      // At its narrowest a title still keeps its nearest ancestors, up to
+      // CONTEXT_EM of the leaf's font — the context that tells one folder
+      // from another of the same name — and the overflow crumb for the rest
+      // (counted once seen: the fold that shows it measures it, and this
+      // report grows to include it).
+      const leafFontPx = Number.parseFloat(getComputedStyle(leaf).fontSize);
+      const context = contextCrumbs(
+        count,
+        record.widths,
+        // jsdom answers "medium" for an unset font size: the CSS initial 16px.
+        CONTEXT_EM * (Number.isFinite(leafFontPx) ? leafFontPx : 16),
+      );
+      const foldPx = context.kept < count ? (record.foldUnit ?? 0) : 0;
+      // A folded ancestor comes back only past EXPAND_MARGIN_PX of slack, so
+      // the floor holds that margin too, or a kept ancestor folded on the way
+      // down would stay folded at exactly the floor.
+      const marginPx = context.kept > 0 ? EXPAND_MARGIN_PX : 0;
       reportGive?.({
         element: root,
         rigidPx: rigidWidth(
@@ -164,7 +185,7 @@ export function useAncestorCollapse({
           free,
           widthOf,
           leaf,
-          (record.foldUnit ?? 0) - widthOf(prefix),
+          foldPx + context.px + marginPx - widthOf(prefix),
         ),
         text: leaf,
       });

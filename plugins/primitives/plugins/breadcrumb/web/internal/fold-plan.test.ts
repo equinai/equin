@@ -1,5 +1,10 @@
 import { describe, it, expect } from "bun:test";
-import { EXPAND_MARGIN_PX, SUBPIXEL_PX, planFold } from "./fold-plan";
+import {
+  EXPAND_MARGIN_PX,
+  SUBPIXEL_PX,
+  contextCrumbs,
+  planFold,
+} from "./fold-plan";
 
 const W = 60;
 const FOLD = 30;
@@ -179,5 +184,27 @@ describe("planFold", () => {
         foldUnit: undefined,
       }),
     ).toBe(1);
+  });
+});
+
+describe("contextCrumbs", () => {
+  it("keeps the nearest ancestors while they fit the budget", () => {
+    // Users › epot › Library › (leaf): nearest first.
+    expect(contextCrumbs(3, [50, 40, 60], 112)).toEqual({ kept: 2, px: 100 });
+  });
+
+  it("keeps none when the nearest alone is wider than the budget", () => {
+    expect(contextCrumbs(2, [40, 200], 112)).toEqual({ kept: 0, px: 0 });
+  });
+
+  it("stops at an ancestor never seen on this trail", () => {
+    expect(contextCrumbs(3, [10, undefined, 20], 112)).toEqual({
+      kept: 1,
+      px: 20,
+    });
+  });
+
+  it("keeps them all when the whole run fits", () => {
+    expect(contextCrumbs(2, [30, 30], 112)).toEqual({ kept: 2, px: 60 });
   });
 });
