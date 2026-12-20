@@ -3,8 +3,10 @@ import {
   awakeSpanStart as historyAwakeSpanStart,
   currentSleepReading as historyCurrentReading,
   darkWakeDuring as historyDarkWakeDuring,
+  inDarkWake as historyInDarkWake,
   installSleepClock,
   onSleepReadingChanged as historyOnChanged,
+  onWakeTurnedFull as historyOnWakeTurnedFull,
   publishSleepReading as historyPublish,
   sleptDuring as historySleptDuring,
   stampOfWallInstant as historyStampOfWallInstant,
@@ -40,6 +42,25 @@ export function currentSleepReading(): SleepNow {
 /** Run `fn` whenever {@link publishSleepReading} finds a changed reading. Returns the unsubscribe. */
 export function onSleepReadingChanged(fn: () => void): () => void {
   return historyOnChanged(fn);
+}
+
+/**
+ * Whether the machine is in a DARK wake now, read and published — so leaving
+ * it tells {@link onWakeTurnedFull} even when no periodic tick fell inside the
+ * dark stretch. `null` where it cannot tell.
+ */
+export function inDarkWake(): boolean | null {
+  return historyInDarkWake();
+}
+
+/**
+ * Run `fn` whenever {@link publishSleepReading} finds the machine fully awake
+ * in a wake it last saw dark (a lid opened during a maintenance wake), which
+ * moves no clock. Work held for a person's wake listens to both. Returns the
+ * unsubscribe.
+ */
+export function onWakeTurnedFull(fn: () => void): () => void {
+  return historyOnWakeTurnedFull(fn);
 }
 
 /**

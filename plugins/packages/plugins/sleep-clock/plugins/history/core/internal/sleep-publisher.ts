@@ -219,6 +219,13 @@ export interface SleepPublisher {
    */
   darkWakeDuring(startMs: number, endMs: number): number | null;
   /**
+   * Whether the machine is in a dark wake now — read and noted like a
+   * `publish` (so leaving it, a lid opened, tells `subscribeWakeTurnedFull`
+   * even if no periodic tick fell inside the dark stretch); `null` where it
+   * cannot tell.
+   */
+  darkWakeNow(): boolean | null;
+  /**
    * The wall-clock instant (epoch ms) `awakeMs` of AWAKE time before `endMs`,
    * stepping over the sleeps this process has seen — reading the clock first,
    * so a wake moments ago counts. `null` where the platform cannot tell.
@@ -232,6 +239,13 @@ export interface SleepPublisher {
   wakeBefore(atMs: number, withinMs: number): WakeBefore;
   /** Run `fn` on every changed reading `publish` finds. Returns the unsubscribe. */
   subscribe(fn: () => void): () => void;
+  /**
+   * Run `fn` whenever a reading finds the machine fully awake in the same wake
+   * an earlier reading saw dark — a lid opened during a maintenance wake. No
+   * clock moves then, so `subscribe` hears nothing; this is the only sign a
+   * person is now there. Returns the unsubscribe.
+   */
+  subscribeWakeTurnedFull(fn: () => void): () => void;
 }
 
 /**
@@ -249,6 +263,7 @@ export function createSleepPublisher(
 ): SleepPublisher {
   let last: { value: SleepNow } | null = null;
   const listeners = new Set<() => void>();
+  const fullWakeListeners = new Set<() => void>();
   const sleeps: SleepInterval[] = [];
   // Dark-wake stretches, each from where a reading first saw it dark to the
   // last reading that still did (or to the sleep that ended it). `openDark`
@@ -262,6 +277,8 @@ export function createSleepPublisher(
   let seen: { wakeAtMs: number | null; atMs: number } | null = null;
   // Whether any reading could tell a dark wake from a full one.
   let darkKnown = false;
+  // The latest reading's dark state; null where it could not tell.
+  let lastDark: boolean | null = null;
   const place = (s: SleepInterval | null): void => {
     if (s === null) return;
     sleeps.push(s);
@@ -275,6 +292,7 @@ export function createSleepPublisher(
     }
   };
   const noteWake = (reading: SleepClockReading): void => {
+    lastDark = reading.supported ? reading.darkWake : null;
     if (!reading.supported || reading.darkWake === null) return;
     darkKnown = true;
     const { wakeAtMs, atMs } = reading;
@@ -321,7 +339,11 @@ export function createSleepPublisher(
     else {
       const next = toSleepNow(reading);
       if (!sleepNowChanged(last.value, next)) {
+        // The same wake: it turned full if a reading of it saw it dark.
+        const wasDark = openDark !== null;
         noteWake(reading);
+        if (wasDark && reading.supported && reading.darkWake === false)
+          for (const fn of fullWakeListeners) fn();
         return;
       }
       place(sleepBetween(last.value, next));
@@ -339,6 +361,10 @@ export function createSleepPublisher(
       refresh();
       if (last?.value === null) return null;
       return overlapMs(sleeps, startMs, endMs);
+    },
+    darkWakeNow() {
+      publish();
+      return lastDark;
     },
     darkWakeDuring(startMs, endMs) {
       refresh();
@@ -359,6 +385,12 @@ export function createSleepPublisher(
       listeners.add(fn);
       return () => {
         listeners.delete(fn);
+      };
+    },
+    subscribeWakeTurnedFull(fn) {
+      fullWakeListeners.add(fn);
+      return () => {
+        fullWakeListeners.delete(fn);
       };
     },
   };

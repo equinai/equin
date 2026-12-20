@@ -110,6 +110,80 @@ describe("createSleepPublisher", () => {
     expect(other).toBe(1);
     expect(h.notified()).toBe(2);
   });
+
+  test("a dark wake turning full with no sleep tells the full-wake listeners, once", () => {
+    const at = (atMs: number, darkWake: boolean | null, asleepMs = 900_000) =>
+      ({
+        supported: true,
+        boot: BOOT,
+        asleepMs,
+        wakeAtMs: 1_000,
+        sleepAtMs: 500,
+        atMs,
+        darkWake,
+      }) as const;
+    const h = harness(at(1_200, true));
+    let full = 0;
+    h.p.subscribeWakeTurnedFull(() => full++);
+    h.p.publish(); // the first reading: a dark wake
+    h.set(at(1_500, true));
+    h.p.publish(); // still dark
+    expect(full).toBe(0);
+    h.set(at(9_000, false));
+    h.p.publish(); // a lid opened: no clock moved
+    expect(full).toBe(1);
+    expect(h.notified()).toBe(1);
+    h.set(at(19_000, false));
+    h.p.publish(); // still full: nothing new
+    expect(full).toBe(1);
+    // A wake straight into full after a sleep is a changed reading, not this.
+    h.set({ ...at(40_000, false, 950_000), wakeAtMs: 30_000 });
+    h.p.publish();
+    expect(full).toBe(1);
+    expect(h.notified()).toBe(2);
+  });
+
+  test("darkWakeNow notes a dark stretch no tick saw, so its end is heard", () => {
+    const at = (atMs: number, darkWake: boolean) =>
+      ({
+        supported: true,
+        boot: BOOT,
+        asleepMs: 900_000,
+        wakeAtMs: 1_000,
+        sleepAtMs: 500,
+        atMs,
+        darkWake,
+      }) as const;
+    const h = harness(at(1_200, false));
+    let full = 0;
+    h.p.subscribeWakeTurnedFull(() => full++);
+    h.p.publish(); // full
+    h.set(at(1_500, true)); // a sleep entry's graphics-off step
+    expect(h.p.darkWakeNow()).toBe(true);
+    h.set(at(3_000, false)); // the entry aborted: full again, no clock moved
+    expect(h.p.darkWakeNow()).toBe(false);
+    expect(full).toBe(1);
+  });
+
+  test("a wake that cannot be told dark never tells the full-wake listeners", () => {
+    const at = (atMs: number) =>
+      ({
+        supported: true,
+        boot: BOOT,
+        asleepMs: 0,
+        wakeAtMs: 1,
+        sleepAtMs: null,
+        atMs,
+        darkWake: null,
+      }) as const;
+    const h = harness(at(0));
+    let full = 0;
+    h.p.subscribeWakeTurnedFull(() => full++);
+    h.p.publish();
+    h.set(at(5));
+    h.p.publish();
+    expect(full).toBe(0);
+  });
 });
 
 describe("sleepNowChanged", () => {

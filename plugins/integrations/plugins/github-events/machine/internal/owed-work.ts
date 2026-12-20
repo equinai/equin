@@ -15,6 +15,12 @@ export interface OwedWorkDeps {
   run(repo: string): Promise<void>;
   /** The machine's sleep clock now; `null` where the platform cannot read it. */
   sleepStamp(): SleepStamp | null;
+  /**
+   * Why the work must wait for the next wake signal now, or `null` when it may
+   * run: asked before each attempt, and again when one fails — a failure met
+   * while held is the hold's doing, logged, never reported.
+   */
+  held(): string | null;
   /** A failure no sleep explains: the loud path. */
   report(repo: string, err: unknown): void;
   /**
@@ -62,6 +68,12 @@ export interface OwedWork {
  * failure — one GitHub answered, one an awake machine met, or one where the
  * sleep clock cannot be read — is reported, and stays owed.
  *
+ * Work that cannot hold while the machine is in a DARK wake (`held`: a hook
+ * made or checked there is lost to the sleep the wake ends in, seconds later)
+ * is not attempted then: it stays owed for the next wake signal, which for
+ * that work includes the dark wake turning full. A failure met as the machine
+ * turned dark (the graphics-off step of a sleep entry) is logged, not reported.
+ *
  * One attempt per repo at a time (a keyed coalescer): an owe or wake landing
  * mid-attempt folds into one more attempt after it.
  */
@@ -78,12 +90,24 @@ export function createOwedWork(deps: OwedWorkDeps): OwedWork {
   async function attempt(repo: string): Promise<void> {
     const owedAt = owed.get(repo);
     if (owedAt === undefined) return;
+    const holding = deps.held();
+    if (holding !== null) {
+      deps.log(`${deps.what(repo)} waits for the next wake: ${holding}`);
+      return;
+    }
     const from = deps.sleepStamp();
     try {
       await deps.run(repo);
     } catch (err) {
       // Settled or forgotten meanwhile: nothing to pay off.
       if (!owed.has(repo)) return;
+      const heldNow = deps.held();
+      if (heldNow !== null) {
+        deps.log(
+          `${deps.what(repo)} failed as ${heldNow} (${errorText(err)}); owed until the next wake`,
+        );
+        return;
+      }
       const slept = sleptBetween(from, deps.sleepStamp());
       if (slept !== null && slept >= 1) {
         deps.log(

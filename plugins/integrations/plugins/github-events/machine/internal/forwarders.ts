@@ -18,6 +18,7 @@ import { FORWARDED_EVENTS } from "./events";
 import { reportServerError } from "@plugins/framework/plugins/server-core/core";
 import { crashFieldsOf } from "@plugins/packages/plugins/error-subject/core";
 import { clockStampNow } from "@plugins/packages/plugins/sleep-clock/core";
+import { inDarkWake } from "@plugins/infra/plugins/host/plugins/machine-sleep/server";
 import {
   FORWARDER_READY_LINE,
   forwardArgv,
@@ -96,12 +97,14 @@ interface Forwarder {
    */
   lostHook: string | null;
   /**
-   * Starts replaced for a lost hook since GitHub last reached this repo's
-   * forwarder or the machine last woke: a fresh start that finds no hook of
-   * its own right after a replacement, with no sleep between, is not a
-   * sleep's doing, so it is reported, not replaced again (no replace loop).
+   * The sleep clock when the current start began as the replacement of a lost
+   * hook; `null` for any other start (the first, a respawn after a death) and
+   * once GitHub reached it. A replacement that finds no usable hook of its own
+   * with no sleep since it began is not a sleep's doing, so it is reported,
+   * not replaced again (no replace loop) — judged from the replacement itself,
+   * so no later respawn or wake has to remember to reset a count.
    */
-  replacedSinceConnect: number;
+  replacedAt: SleepStamp | null;
   /** The replacement of this start under way, joined by a second finder. */
   replacement: Promise<void> | null;
 }
@@ -187,6 +190,26 @@ function dialFailure(words: string | null): UnreachableFailure | null {
 }
 
 /**
+ * Why a forwarder's GitHub work waits now: the machine is in a DARK wake (a
+ * lid-shut Mac's ~2 s maintenance wake, every ~15 min all night), or `null`.
+ * GitHub's relay drops a forwarder's socket as the machine sleeps again, so a
+ * start made there has its hook deactivated within seconds, before any sleep
+ * is measurable: the no-replace-loop guard read that as "something other than
+ * a sleep" and filed a crash at every dark wake (report-1797732519-qui1in,
+ * report-1797738255-qsaxgd, report-1797746555-z474zb). Pings, hook checks,
+ * replacements and catch-ups wait for the next full wake instead
+ * (`onWakeTurnedFull` covers a lid opened mid dark wake). A dark wake that
+ * cannot be told (`null`) holds nothing.
+ */
+export function heldByDarkWake(): string | null {
+  // Read through the published history, so the dark stretch is noted and its
+  // end (`onWakeTurnedFull`) heard even when no periodic tick fell inside it.
+  return inDarkWake() === true
+    ? "the machine is in a dark wake (GitHub drops a forwarder's relay socket as it sleeps again)"
+    : null;
+}
+
+/**
  * The pings the running forwarders owe (`./owed-work`): a forwarder whose
  * socket is open owes a ping until GitHub accepts one, or until it is
  * connected some other way. While owed it stays `connecting` — not confirmed
@@ -197,6 +220,7 @@ function dialFailure(words: string | null): UnreachableFailure | null {
  */
 export const forwarderPings = createOwedWork({
   name: "github-events.ping",
+  held: heldByDarkWake,
   what: (repo) => `asking GitHub to ping ${repo}'s forwarder hook`,
   run: pingCurrentStart,
   // Only the sleep half: the ledger compares two sleep readings, no wall instant.
@@ -246,6 +270,7 @@ async function pingCurrentStart(repo: string): Promise<void> {
  */
 export const forwarderHookChecks = createOwedWork({
   name: "github-events.hook-check",
+  held: heldByDarkWake,
   what: (repo) => `checking ${repo}'s forwarder hook is still on GitHub`,
   run: checkHookHeld,
   // Only the sleep half: the ledger compares two sleep readings, no wall instant.
@@ -277,9 +302,6 @@ export function checkHooksAfterWake(): void {
   const now = clockStampNow().sleep;
   for (const [repo, f] of forwarders) {
     if (!sleptEnoughToLoseHook(f.heldAt, now)) continue;
-    // A sleep long enough to explain a new loss: the no-loop rule holds per
-    // awake stretch.
-    f.replacedSinceConnect = 0;
     // Any start whose hook is known — `connecting` too: its ping was accepted
     // but GitHub's ping delivery may never have reached it.
     if (f.hookId !== null) forwarderHookChecks.owe(repo);
@@ -326,11 +348,20 @@ async function replaceLostHook(
   if (instance === undefined || forwarders.get(repo) !== f) return;
   // A ping and a wake check can both find this start's hook gone: one replace.
   if (f.replacement !== null) return f.replacement;
-  if (f.replacedSinceConnect > 0)
+  // A start made in a dark wake loses its hook to the sleep that ends it:
+  // owed (the ledger logs this) until the next full wake replaces it.
+  const held = heldByDarkWake();
+  if (held !== null)
+    throw new Error(
+      `${repo}'s forwarder has no usable hook (${why}), and ${held}: replaced at the next full wake`,
+    );
+  if (
+    f.replacedAt !== null &&
+    !sleptEnoughToLoseHook(f.replacedAt, clockStampNow().sleep)
+  )
     throw new Error(
       `[github-events] ${repo}'s forwarder was just started again for a lost hook, and its new start has no usable hook either: ${why}. Something other than a sleep removes it (another \`gh webhook forward\` on this repo, a person, an admin policy); not replaced again until a delivery arrives or the machine wakes from a sleep`,
     );
-  f.replacedSinceConnect += 1;
   f.lostHook = why;
   githubEventsLog.publish(`${repo}'s forwarder: ${why}; starting it again`);
   f.replacement = instance.replaceNow(why);
@@ -342,7 +373,7 @@ export function markConnected(repo: string): void {
   forwarderPings.settle(repo);
   const f = forwarders.get(repo);
   if (f !== undefined) {
-    f.replacedSinceConnect = 0;
+    f.replacedAt = null;
     markHeld(f);
   }
   setState(repo, "connected", null);
@@ -430,7 +461,7 @@ export function startForwarders(
       hookId: null,
       heldAt: null,
       lostHook: null,
-      replacedSinceConnect: 0,
+      replacedAt: null,
       replacement: null,
     };
     forwarders.set(repo, forwarder);
@@ -445,6 +476,9 @@ export function startForwarders(
         forwarder.hookId = null;
         // Its hook is created at this start.
         markHeld(forwarder);
+        // A start for a lost hook (`replaceLostHook` sets `lostHook` first).
+        forwarder.replacedAt =
+          forwarder.lostHook !== null ? clockStampNow().sleep : null;
         forwarder.lostHook = null;
         forwarder.replacement = null;
         return forwardArgv({

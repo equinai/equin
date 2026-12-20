@@ -90,6 +90,27 @@ export function onSleepReadingChanged(fn: () => void): () => void {
 }
 
 /**
+ * Whether the machine is in a DARK wake now (awake for maintenance, not for a
+ * person), read and published — so the dark stretch is noted and its end
+ * tells {@link onWakeTurnedFull} even when no periodic tick fell inside it.
+ * `null` where it cannot tell (no clock installed, or unreadable).
+ */
+export function inDarkWake(): boolean | null {
+  return publisher === null ? null : publisher.darkWakeNow();
+}
+
+/**
+ * Run `fn` whenever {@link publishSleepReading} finds the machine fully awake
+ * in a wake it last saw dark (a lid opened during a maintenance wake): no
+ * clock moves then, so {@link onSleepReadingChanged} stays silent. Work held
+ * for a person's wake listens to both. Returns the unsubscribe.
+ */
+export function onWakeTurnedFull(fn: () => void): () => void {
+  if (publisher === null) return () => {};
+  return publisher.subscribeWakeTurnedFull(fn);
+}
+
+/**
  * ms the machine slept inside `[startMs, endMs]` (epoch ms), from the sleeps
  * this process saw (plus the one before its first reading). Reads the clock
  * first, so a wake moments ago counts. `null` where it cannot tell.

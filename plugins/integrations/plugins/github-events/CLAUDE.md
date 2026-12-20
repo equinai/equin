@@ -65,6 +65,19 @@ through `githubWatches()` / `watchedRepos()` / `watchFor()` /
   `reconnecting` with why. A fresh start that finds no hook again right
   after a replacement, with no sleep between, is reported rather than
   replaced again (something else removes the hook; no replace loop).
+- **No forwarder work runs in a dark wake.** A lid-shut Mac dark-wakes for
+  ~2 s every ~15 min; a start made there has its hook deactivated as the
+  machine sleeps again, before any sleep is measurable, so the guard above
+  filed a crash at every dark wake (report-1797732519-qui1in,
+  report-1797738255-qsaxgd, report-1797746555-z474zb). Pings, hook checks,
+  replacements and catch-ups are held while the sleep clock reads a dark wake
+  (`heldByDarkWake`, the ledger's `held`): they stay owed and run at the next
+  full wake — a wake from sleep, or a dark wake turning full with no sleep
+  (machine-sleep's `onWakeTurnedFull`: a lid opened mid dark wake; the hold
+  reads `inDarkWake`, which notes the dark stretch so its end is heard). A
+  forwarder that dies there is still respawned by its daemon; the no-loop
+  guard judges only a replacement, by the sleep since it began (`replacedAt`),
+  so such a respawn's loss is replaced at the next full wake, not reported.
 - **Not set up** (no `gh` on the PATH, or no `cli/gh-webhook` extension under
   `~/.local/share/gh/extensions/`) is a state the health row shows with its
   fix (`gh extension install cli/gh-webhook`), not an error. The extension is

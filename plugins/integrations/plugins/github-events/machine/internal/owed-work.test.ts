@@ -9,6 +9,7 @@ const REPO = "equinai/equin";
 /** A ledger over fakes: each catch-up runs the next scripted step. */
 function harness(opts: { clock?: "readable" | "unreadable" } = {}) {
   let asleepMs = 0;
+  let dark = false;
   const steps: (() => Promise<void>)[] = [];
   const calls: string[] = [];
   const reports: { repo: string; message: string }[] = [];
@@ -21,6 +22,7 @@ function harness(opts: { clock?: "readable" | "unreadable" } = {}) {
       const step = steps.shift();
       return step === undefined ? Promise.resolve() : step();
     },
+    held: () => (dark ? "the machine is in a dark wake" : null),
     sleepStamp: (): SleepStamp | null =>
       opts.clock === "unreadable" ? null : { boot: "b1", asleepMs },
     report: (repo, err) =>
@@ -30,6 +32,17 @@ function harness(opts: { clock?: "readable" | "unreadable" } = {}) {
   return {
     ledger,
     calls,
+    /** The machine is (or is no longer) in a dark wake. */
+    setDark(value: boolean) {
+      dark = value;
+    },
+    /** The next attempt fails as the machine turns dark (a sleep's entry). */
+    failTurningDarkNext(message: string) {
+      steps.push(() => {
+        dark = true;
+        return Promise.reject(new Error(message));
+      });
+    },
     reports,
     logs,
     /** The next catch-up fails; with `sleepMs`, the machine sleeps through it first. */
@@ -131,6 +144,39 @@ describe("owed work", () => {
     expect(h.calls).toEqual([REPO, REPO]);
     expect(h.ledger.owed()).toEqual([]);
     expect(h.reports).toEqual([]);
+  });
+
+  test("in a dark wake nothing runs: owed, logged, run at the next full wake (report-1797746555-z474zb)", async () => {
+    const h = harness();
+    h.setDark(true);
+    h.ledger.owe(REPO);
+    await h.ledger.idle(REPO);
+    expect(h.calls).toEqual([]);
+    expect(h.ledger.owed()).toEqual([REPO]);
+    expect(h.logs[0]).toContain("waits for the next wake");
+
+    // The next dark wake: still held.
+    h.ledger.retryOwed();
+    await h.ledger.idle(REPO);
+    expect(h.calls).toEqual([]);
+
+    h.setDark(false);
+    h.ledger.retryOwed();
+    await h.ledger.idle(REPO);
+    expect(h.calls).toEqual([REPO]);
+    expect(h.ledger.owed()).toEqual([]);
+    expect(h.reports).toEqual([]);
+  });
+
+  test("a failure met as the machine turned dark is logged, not reported, and stays owed", async () => {
+    const h = harness();
+    h.failTurningDarkNext("no usable hook");
+    h.ledger.owe(REPO);
+    await h.ledger.idle(REPO);
+    expect(h.reports).toEqual([]);
+    expect(h.calls).toEqual([REPO]);
+    expect(h.ledger.owed()).toEqual([REPO]);
+    expect(h.logs[0]).toContain("owed until the next wake");
   });
 
   test("GitHub answering an error (4xx / 5xx) is still reported", async () => {

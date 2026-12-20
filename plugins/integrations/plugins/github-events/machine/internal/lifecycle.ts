@@ -5,6 +5,7 @@ import { watchedRepos } from "../../server";
 import {
   checkHooksAfterWake,
   forwarderPings,
+  heldByDarkWake,
   markForwardersOff,
   markNotSetUp,
   startForwarders,
@@ -12,7 +13,10 @@ import {
 } from "./forwarders";
 import { resolveGhTools } from "./gh";
 import { reportServerError } from "@plugins/framework/plugins/server-core/core";
-import { onSleepReadingChanged } from "@plugins/infra/plugins/host/plugins/machine-sleep/server";
+import {
+  onSleepReadingChanged,
+  onWakeTurnedFull,
+} from "@plugins/infra/plugins/host/plugins/machine-sleep/server";
 import { crashFieldsOf } from "@plugins/packages/plugins/error-subject/core";
 import { clockStampNow } from "@plugins/packages/plugins/sleep-clock/core";
 import { catchUp } from "./catch-up";
@@ -25,6 +29,7 @@ import { createOwedWork } from "./owed-work";
  */
 export const catchUps = createOwedWork({
   name: "github-events.catch-up",
+  held: heldByDarkWake,
   what: (repo) => `catching up ${repo}`,
   run: (repo) => catchUp(runningGh(), repo),
   // Only the sleep half: the ledger compares two sleep readings, no wall instant.
@@ -65,12 +70,20 @@ export async function startGitHubEvents(): Promise<void> {
   const tools = await resolveGhTools();
   if (tools.kind === "not-set-up") return markNotSetUp(tools.reason, tools.fix);
   ghBin = tools.tools.gh;
-  stopWakeRetry = onSleepReadingChanged(() => {
-    // First: it resets the no-loop count a retried ping may read.
+  const onWake = (): void => {
+    // First: it owes the hook checks this wake makes due.
     checkHooksAfterWake();
     forwarderPings.retryOwed();
     catchUps.retryOwed();
-  });
+  };
+  // A wake moves the sleep clock; a dark wake turning full (a lid opened
+  // during one) moves nothing, yet is when the work held through it runs.
+  const stopSleep = onSleepReadingChanged(onWake);
+  const stopFull = onWakeTurnedFull(onWake);
+  stopWakeRetry = () => {
+    stopSleep();
+    stopFull();
+  };
   startForwarders(tools.tools, watchedRepos());
 }
 

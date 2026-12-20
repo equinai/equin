@@ -59,8 +59,10 @@ Which tool for an age (a stamp, an awake timer, this history):
     - `awakeSpanStart`
     - `currentSleepReading`
     - `darkWakeDuring`
+    - `inDarkWake`
     - `installSleepClock`
     - `onSleepReadingChanged`
+    - `onWakeTurnedFull`
     - `publishSleepReading`
     - `readInstalledSleepClock`
     - `sleptDuring`
