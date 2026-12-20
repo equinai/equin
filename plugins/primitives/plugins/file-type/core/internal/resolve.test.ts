@@ -21,6 +21,51 @@ describe("fileTypeOf", () => {
     expect(fileTypeOf("report.pdf").preview).toBe("pdf");
   });
 
+  it("knows a file no Seti row names by its MIME kind", () => {
+    expect(fileTypeOf("Présentation1.pptx")).toEqual({
+      icon: { kind: "symbol", name: "slideshow" },
+      tone: "orange",
+      label: "Presentation",
+    });
+    const kinds: Record<string, string> = {
+      "old.ppt": "Presentation",
+      "talk.odp": "Presentation",
+      "sheet.ods": "Spreadsheet",
+      "letter.rtf": "Document",
+      "book.epub": "Ebook",
+      "invite.ics": "Calendar",
+      "me.vcf": "Contact card",
+      "note.eml": "Email",
+      "run.gpx": "Map data",
+      "film.srt": "Subtitles",
+      "app.dmg": "Disk image",
+      "setup.exe": "Installer",
+      "linux.torrent": "Torrent",
+      "photo.CR2": "Image",
+      "photo.dng": "Image",
+      "scene.glb": "3D model",
+      "song.aiff": "Audio",
+      "clip.wmv": "Video",
+    };
+    for (const [name, label] of Object.entries(kinds)) {
+      expect([name, fileTypeOf(name).label]).toEqual([name, label]);
+    }
+  });
+
+  it("keeps the Seti row over the MIME kind", () => {
+    // `.key` is a certificate or key file first; `.ts` is TypeScript, not MPEG-TS video.
+    expect(fileTypeOf("server.key").label).toBe("Certificate or key");
+    expect(fileTypeOf("index.ts").label).toBe("TypeScript");
+  });
+
+  it("falls back to the generic glyph for a type neither tier knows", () => {
+    expect(fileTypeOf("thing.zzqx")).toMatchObject({
+      label: "ZZQX file",
+      tone: "neutral",
+    });
+    expect(fileTypeOf("blob.bin").label).toBe("BIN file");
+  });
+
   it("prefers the longest compound extension", () => {
     expect(fileTypeOf("icon.test.ts")).toMatchObject({
       icon: { name: "typescript" },

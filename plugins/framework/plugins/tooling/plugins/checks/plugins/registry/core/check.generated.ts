@@ -152,6 +152,7 @@ export const checkEntries: CollectedEntry[] = [
   { pluginPath: "primitives/plugins/css/plugins/ui-kit", id: "primitives.css.ui-kit", loader: () => import("@plugins/primitives/plugins/css/plugins/ui-kit/check"), dependsOn: ["framework/plugins/tooling/plugins/exempt", "plugin-meta/plugins/plugin-records"] },
   { pluginPath: "primitives/plugins/dom/plugins/auto-scroll", id: "primitives.dom.auto-scroll", loader: () => import("@plugins/primitives/plugins/dom/plugins/auto-scroll/check"), dependsOn: [] },
   { pluginPath: "primitives/plugins/dom/plugins/web-storage", id: "primitives.dom.web-storage", loader: () => import("@plugins/primitives/plugins/dom/plugins/web-storage/check"), dependsOn: [] },
+  { pluginPath: "primitives/plugins/file-type", id: "primitives.file-type", loader: () => import("@plugins/primitives/plugins/file-type/check"), dependsOn: ["framework/plugins/tooling/plugins/codegen"] },
   { pluginPath: "primitives/plugins/icon-picker", id: "primitives.icon-picker", loader: () => import("@plugins/primitives/plugins/icon-picker/check"), dependsOn: [] },
   { pluginPath: "primitives/plugins/kept-state", id: "primitives.kept-state", loader: () => import("@plugins/primitives/plugins/kept-state/check"), dependsOn: ["primitives/plugins/dom/plugins/web-storage"] },
   { pluginPath: "primitives/plugins/launch/plugins/investigate", id: "primitives.launch.investigate", loader: () => import("@plugins/primitives/plugins/launch/plugins/investigate/check"), dependsOn: [] },

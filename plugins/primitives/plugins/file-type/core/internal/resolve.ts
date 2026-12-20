@@ -1,3 +1,4 @@
+import { byMimeKind } from "./by-mime";
 import {
   BY_EXTENSION,
   BY_NAME,
@@ -63,8 +64,9 @@ function withPreviewFrom(row: FileType, lower: string): FileType {
  * What a file is, from its name (a bare name or a path; case-insensitive):
  * a special file name (`package.json`, `Dockerfile`, `.gitignore`,
  * `CLAUDE.md`) beats a name family (`LICENSE-MIT`, `vite.config.ts`), which
- * beats the extension, longest first (`foo.test.ts` before `.ts`). A name with
- * no row draws the generic page glyph and is called `<EXT> file`, or `File`
+ * beats the extension, longest first (`foo.test.ts` before `.ts`), which beats
+ * the extension's MIME kind (`by-mime.ts`: `.pptx` → presentation). A name with
+ * neither draws the generic page glyph and is called `<EXT> file`, or `File`
  * without an extension.
  */
 export function fileTypeOf(name: string): FileType {
@@ -79,6 +81,10 @@ export function fileTypeOf(name: string): FileType {
   const byExt = byExtension(lower);
   if (byExt) return byExt;
   const exts = extensionsOf(lower);
+  for (const ext of exts) {
+    const kind = byMimeKind(ext);
+    if (kind) return kind;
+  }
   const last = exts[exts.length - 1];
   return {
     icon: GENERIC_ICON,

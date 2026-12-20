@@ -1,4 +1,8 @@
-import { seti, type SetiRef } from "@plugins/ui/plugins/icons/core";
+import {
+  seti,
+  type SetiRef,
+  type SymbolRef,
+} from "@plugins/ui/plugins/icons/core";
 import type { FileTone } from "./tones";
 
 /**
@@ -10,15 +14,16 @@ export type FilePreview =
 
 /** What a file is: the glyph it draws, the tone it is tinted in, what to call it. */
 export interface FileType {
-  readonly icon: SetiRef;
+  /** A Seti glyph, or a Material symbol for a kind Seti draws none of (`by-mime.ts`). */
+  readonly icon: SetiRef | SymbolRef;
   readonly tone: FileTone;
   /** A human name for the type: `TypeScript`, `PNG image`, `Dockerfile`. */
   readonly label: string;
   readonly preview?: FilePreview;
 }
 
-function type(
-  icon: SetiRef,
+export function type(
+  icon: SetiRef | SymbolRef,
   tone: FileTone,
   label: string,
   preview?: FilePreview,

@@ -19,13 +19,29 @@ fileTypeOf("src/index.ts");
   `CLAUDE.md`, …) → a name family (`BY_NAME_PREFIX`: `Dockerfile.dev`,
   `LICENSE-MIT`, `vite.config.ts`; a `docOnly` family only matches a name with
   no extension or a text one, so `todo.ts` stays TypeScript) → the extension,
-  longest compound first (`foo.test.ts` before `.ts`) → the generic page glyph,
-  labelled `<EXT> file` (or `File`). A special-name row without a `preview`
+  longest compound first (`foo.test.ts` before `.ts`) → the extension's **MIME
+  kind** → the generic page glyph, labelled `<EXT> file` (or `File`). A special-name row without a `preview`
   takes its extension's (`README.md` previews as Markdown).
 - **Glyphs** are Seti's (`seti("…")` from `ui/icons`, the vendored VS Code file
   icons). The rows follow Seti's own mapping, extended with common types it has
   no row for. Only glyphs some row names ship — the icon manifest scan reads the
   `seti("…")` literals in `core/internal/table.ts` — so a new glyph is a new row.
+- **Two tiers.** The Seti rows above are hand-written, for code and the types
+  an editor tells apart. Every other file is known by its MIME type
+  (`core/internal/by-mime.ts`), the freedesktop way: extension → MIME from
+  `mime-db` (`core/internal/mime-by-extension.json`, ~1,200
+  extensions), then MIME → one of a few KINDS (`MIME_KINDS`: presentation,
+  spreadsheet, document, ebook, calendar, contact, email, map, subtitles, disk
+  image, installer, image, video, audio, …), each one glyph — Seti's where it
+  has a fitting one, a Material symbol where it has none (`FileType.icon` is
+  `SetiRef | SymbolRef`). So a new format draws its kind with no row of its
+  own; add a kind, never a per-extension row, for a non-code type. `MIME_GAPS`
+  lists only extensions `mime-db` does not know (camera RAW, …).
+- **The MIME table is vendored** from the installed `mime-types` package (this
+  plugin's dependency, over `mime-db`) by `scripts/gen-mime-table.ts` — not
+  imported, since the database is ~200 KB every file-icon page would ship.
+  `file-type:mime-table-in-sync` fails when an npm update moved it; rerun the
+  script.
 - **Tones** are a closed set (`FILE_TONES`), each a theme token `--file-<tone>`
   declared by `ui/tokens/file-type-palette` (Seti's palette on dark, darkened on
   light). The token group's keys are tsc-checked against `FileToneTokenKey`, so
@@ -50,6 +66,8 @@ fileTypeOf("src/index.ts");
   - Uses:
     - `ui/icons.seti`
     - `ui/icons.SetiRef`
+    - `ui/icons.symbol`
+    - `ui/icons.SymbolRef`
   - Exports (types):
     - `FilePreview`
     - `FileTone`

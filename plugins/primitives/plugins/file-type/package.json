@@ -2,5 +2,11 @@
   "name": "@equin/plugin-primitives-file-type",
   "private": true,
   "version": "0.0.1",
-  "description": "What a file is: the file-name/extension → Seti glyph, colour tone and label table, and the <FileTypeIcon> that draws it."
+  "description": "What a file is: the file-name/extension \u2192 Seti glyph, colour tone and label table, and the <FileTypeIcon> that draws it.",
+  "dependencies": {
+    "mime-types": "^3.0.2"
+  },
+  "devDependencies": {
+    "@types/mime-types": "^3.0.1"
+  }
 }

@@ -68048,6 +68048,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `ui/icons.seti`
           - `ui/icons.SetiRef`
+          - `ui/icons.symbol`
+          - `ui/icons.SymbolRef`
         - Exports (types):
           - `FilePreview`
           - `FileTone`
