@@ -100,6 +100,7 @@ export {
   entryRowKey,
   placedEntryKey,
   placementKey,
+  recordKeyOf,
 } from "./internal/entry-placement";
 export type { DataViewEntryPlacement } from "./internal/entry-placement";
 export type { ListedEntries } from "./internal/listed-entries";

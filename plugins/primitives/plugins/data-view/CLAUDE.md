@@ -4005,6 +4005,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `placementKey`
     - `presetIdKind`
     - `RECIPES`
+    - `recordKeyOf`
     - `rowsQueryOf`
     - `scopeFilterRows`
     - `sectionsHoldingRow`

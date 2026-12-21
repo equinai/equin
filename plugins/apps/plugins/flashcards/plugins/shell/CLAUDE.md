@@ -28,11 +28,19 @@
     - `flashcardsHomeRoute`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --border`
+    - `ui/tokens/color-palette --card`
     - `ui/tokens/color-palette --foreground`
+    - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/color-palette --popover`
     - `ui/tokens/color-palette --primary`
     - `ui/tokens/density --chrome-pane-h`
     - `ui/tokens/shadow --shadow`
+    - `ui/tokens/shadow --shadow-cover`
     - `ui/tokens/shadow --shadow-lg`
+    - `ui/tokens/shadow --shadow-popover`
+    - `ui/tokens/type-scale --font-weight-normal`
+    - `ui/tokens/type-scale --font-weight-semibold`
   - Imported by:
     - `apps/flashcards/cards`
     - `apps/flashcards/home`

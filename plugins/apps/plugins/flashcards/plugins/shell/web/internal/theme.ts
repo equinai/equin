@@ -1,9 +1,11 @@
 import { both, defineTheme } from "@plugins/ui/plugins/theme-engine/core";
 import { colorPaletteGroup } from "@plugins/ui/plugins/tokens/plugins/color-palette/core";
+import { dataViewGroup } from "@plugins/ui/plugins/tokens/plugins/data-view/core";
 import { densityGroup } from "@plugins/ui/plugins/tokens/plugins/density/core";
 import { fontFamilyGroup } from "@plugins/ui/plugins/tokens/plugins/font-family/core";
 import { iconsGroup } from "@plugins/ui/plugins/tokens/plugins/icons/core";
 import { shadowGroup } from "@plugins/ui/plugins/tokens/plugins/shadow/core";
+import { shapeGroup } from "@plugins/ui/plugins/tokens/plugins/shape/core";
 import { surfacePartsGroup } from "@plugins/ui/plugins/tokens/plugins/surface-parts/core";
 import { typeScaleGroup } from "@plugins/ui/plugins/tokens/plugins/type-scale/core";
 
@@ -91,6 +93,16 @@ function palette(c: typeof LIGHT) {
     ring: c.muted,
     meterFill: c.fill,
     meterTrack: c.sunk,
+    // A menu's hairline (`.menu`: 1px `--line`).
+    popoverBorder: c.line,
+    // A pane header's icon buttons (`.icon-btn`: Back) rest in the muted ink.
+    toolbarForeground: c.muted,
+    // The Rows / Gallery toggle (`.seg`): a sunk track with no outline, the
+    // pick on the surface, lifted by a shadow rather than a ring.
+    segmentTrackFill: c.sunk,
+    segmentTrackBorder: "transparent",
+    segmentOnFill: c.surface,
+    segmentOnRing: "transparent",
   };
 }
 
@@ -122,7 +134,16 @@ const fontFamily = fontFamilyGroup.fragment(
  * gets the mock's line without restating it. A role (a `Button`'s control
  * words, a `ToggleChip`'s tag) keeps its own line height.
  */
-const typeScale = typeScaleGroup.fragment(both({ lineHeightBase: "1.45" }));
+const typeScale = typeScaleGroup.fragment(
+  both({
+    lineHeightBase: "1.45",
+    // The mock writes in two weights, 400 and 600: a chip's and a button's
+    // words are semibold (`.chip`, `.btn`), plain words regular.
+    fontWeightControl: "var(--font-weight-semibold)",
+    fontWeightTag: "var(--font-weight-semibold)",
+    fontWeightLabel: "var(--font-weight-normal)",
+  }),
+);
 
 /**
  * The home column (`.home`): at most 620px wide with its 20px insets
@@ -153,13 +174,104 @@ const density = densityGroup.fragment(
     // The decks are one ungrouped DataView section: no band above its rows
     // (the mock's list starts at the column's top inset).
     sectionBodyPadTop: "0px",
+    // A chip (`.chip`): 34px tall — 6px above and below its 13px words
+    // (18.85px line, the 1.5px border inside the 34).
+    padChipY: "0.375rem",
+    padChipX: "0.75rem",
+    // A card's row in All cards (`.cr`): 18px in from the panel's edges, a
+    // 16px gap between its fields.
+    padRowX: "1.125rem",
+    rowGap: "1rem",
+    // All cards' gallery (`.gal`): tiles at least 140px wide, 10px apart.
+    galleryCardMin: "8.75rem",
+    galleryGapX: "0.625rem",
+    galleryGapY: "0.625rem",
   }),
 );
 
-/** A raised surface (a deck, a card) wears the mockup's `--shadow`. */
+/**
+ * Corners: a raised card (a deck, a gallery card, the rows' panel —
+ * `.deck`, `.gt`, `.rows`) at 16px, a menu (`.menu`) at 14px.
+ */
+const shape = shapeGroup.fragment(
+  both({
+    radiusCard: "1rem",
+    radiusCover: "1rem",
+    radiusPopover: "0.875rem",
+  }),
+);
+
+/**
+ * All cards' DataView (`.cards`): the toolbar band (`.cards-head`: 14px
+ * above, 12px under, 12px between its lines), the search field (`.find`: a
+ * 38px surface well with a 1px line at 12px corners, its words at 14px), the
+ * controls in the muted ink (the layout toggle, `.seg`, is coloured by the
+ * palette's segment tokens), the section
+ * headers (`.grp-h`: 13px semibold, 4px in, no block padding) and the
+ * gallery card's words (`.gt`: the word 16px medium, its English 13px muted).
+ * Picks are measured off the mock, so literal: never stepped down.
+ */
+const dataView = dataViewGroup.fragment(
+  both({
+    pickStep: "base",
+    toolbarPadTop: "0.875rem",
+    toolbarPadBottom: "0.75rem",
+    toolbarGap: "0.75rem",
+    toolbarControlH: "2.125rem",
+    toolbarControlInk: "var(--muted-foreground)",
+    searchRole: "body",
+    searchEmphasis: "normal",
+    searchFamily: "sans",
+    searchHeight: "2.375rem",
+    searchRadius: "0.75rem",
+    searchWidth: "15rem",
+    searchBorder: "var(--border)",
+    searchFill: "var(--card)",
+    searchPlaceholderInk: "var(--muted-foreground)",
+    searchIconInk: "var(--muted-foreground)",
+    groupLabelRole: "label",
+    groupLabelEmphasis: "semibold",
+    groupCountRole: "caption",
+    groupCountEmphasis: "normal",
+    groupHeaderPadTop: "0px",
+    groupHeaderPadBottom: "0px",
+    groupHeaderPadX: "0.25rem",
+    listTitleRole: "subheading",
+    listTitleEmphasis: "medium",
+    cardTitleRole: "subheading",
+    cardTitleEmphasis: "medium",
+    cardTokenRole: "label",
+    cardTokenEmphasis: "normal",
+    cardTokenInk: "var(--muted-foreground)",
+    // A tile's mark (`.gt .sp`: the deck's glyph at 46px, regular weight) —
+    // the display rung (48px), not bold.
+    cardMarkRole: "display",
+    cardMarkEmphasis: "normal",
+    // The toolbar's panel triggers as labelled pickers (`.tools .chip`:
+    // "Fields", the section chip), never a bare glyph.
+    toolbarControlForm: "labelled",
+    // A gallery card's frame is the surface on its shadow, no hairline
+    // (`.gt`).
+    coverFill: "var(--card)",
+    coverRing: "transparent",
+  }),
+);
+
+/**
+ * A raised surface (a deck, a card, a gallery card's frame, a menu) wears
+ * the mockup's `--shadow`.
+ */
 const shadow = shadowGroup.fragment({
-  light: { "shadow-lg": LIGHT.shadow },
-  dark: { "shadow-lg": DARK.shadow },
+  light: {
+    "shadow-lg": LIGHT.shadow,
+    "shadow-cover": LIGHT.shadow,
+    "shadow-popover": LIGHT.shadow,
+  },
+  dark: {
+    "shadow-lg": DARK.shadow,
+    "shadow-cover": DARK.shadow,
+    "shadow-popover": DARK.shadow,
+  },
 });
 
 /**
@@ -179,10 +291,12 @@ export const flashcardsTheme = defineTheme({
   label: "Flashcards",
   fragments: [
     colorPalette,
+    dataView,
     density,
     fontFamily,
     icons,
     shadow,
+    shape,
     surfaceParts,
     typeScale,
   ],

@@ -71,8 +71,8 @@ default the `rounded-md` step), so pill menu rows set that.
     - `tag-tree/picker`
     - `upstream`
     - `wish`
-  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×16
+  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×17
     - `apps-core/chrome-theme`
     - `companions/panel`
     - `hints`

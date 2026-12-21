@@ -27,11 +27,12 @@ import {
   mapResource,
   type ResourceResult,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
-import type {
-  FieldCollectionRowRead,
-  FieldDef,
-  FieldRowRead,
-  FieldValueRowRead,
+import {
+  recordKeyOf,
+  type FieldCollectionRowRead,
+  type FieldDef,
+  type FieldRowRead,
+  type FieldValueRowRead,
 } from "../../core";
 import type { NearRows } from "./use-visible-row-keys";
 
@@ -201,11 +202,20 @@ export function RowReadsHost(props: {
   children: ReactNode;
 }): ReactNode {
   const { fields, rows, rowKey, onReaders, children } = props;
-  const onScreen = useSyncExternalStore(
+  const drawn = useSyncExternalStore(
     props.onScreen.subscribe,
     props.onScreen.get,
     props.onScreen.get,
   );
+  // The RECORDS on screen: a row placed in several sections (a multi-valued
+  // group-by) is drawn under placement keys, and read — and scoped
+  // (`LiveRowScope`, keyed by the record) — once.
+  const onScreen = useMemo(() => {
+    if (drawn === null) return null;
+    let placed = false;
+    for (const key of drawn) if (recordKeyOf(key) !== key) placed = true;
+    return placed ? new Set([...drawn].map(recordKeyOf)) : drawn;
+  }, [drawn]);
   const reading = useMemo(
     () => fields.filter((f) => f.rowRead !== undefined),
     [fields],

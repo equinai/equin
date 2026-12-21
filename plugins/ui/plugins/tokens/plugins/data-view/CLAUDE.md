@@ -156,6 +156,7 @@ The pane's shared content inset is not here: it is density's `contentInset`
     - `primitives/data-view/table`
     - `primitives/data-view/view-core`
   - Imported by:
+    - `apps/flashcards/shell`
     - `apps/image-studio/shell`
     - `apps/mail/shell`
     - `apps/mail/threads`

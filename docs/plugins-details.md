@@ -7588,10 +7588,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/pane` ×5
               - `apps/flashcards/selector` ×3
               - `network/live/live-state` ×3
-              - `primitives/data-view` ×2
+              - `primitives/data-view` ×3
               - `tag-tree/picker` ×2
               - `network/live.useLive`
-              - `primitives/css/center.Center`
               - `primitives/css/spacing.Stack`
               - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
@@ -8369,11 +8368,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `flashcardsHomeRoute`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/color-palette --border`
+              - `ui/tokens/color-palette --card`
               - `ui/tokens/color-palette --foreground`
+              - `ui/tokens/color-palette --muted-foreground`
+              - `ui/tokens/color-palette --popover`
               - `ui/tokens/color-palette --primary`
               - `ui/tokens/density --chrome-pane-h`
               - `ui/tokens/shadow --shadow`
+              - `ui/tokens/shadow --shadow-cover`
               - `ui/tokens/shadow --shadow-lg`
+              - `ui/tokens/shadow --shadow-popover`
+              - `ui/tokens/type-scale --font-weight-normal`
+              - `ui/tokens/type-scale --font-weight-semibold`
             - Imported by:
               - `apps/flashcards/cards`
               - `apps/flashcards/home`
@@ -63310,8 +63317,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 170 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
-              - `apps` ×61
+            - Imported by: 169 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+              - `apps` ×60
               - `primitives` ×34
               - `page` ×18
               - `conversations` ×13
@@ -66148,6 +66155,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `placementKey`
           - `presetIdKind`
           - `RECIPES`
+          - `recordKeyOf`
           - `rowsQueryOf`
           - `scopeFilterRows`
           - `sectionsHoldingRow`
@@ -83513,6 +83521,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/data-view/table`
               - `primitives/data-view/view-core`
             - Imported by:
+              - `apps/flashcards/shell`
               - `apps/image-studio/shell`
               - `apps/mail/shell`
               - `apps/mail/threads`
@@ -84128,8 +84137,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker`
               - `upstream`
               - `wish`
-            - Imported by: 21 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
-              - `apps` ×16
+            - Imported by: 22 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+              - `apps` ×17
               - `apps-core/chrome-theme`
               - `companions/panel`
               - `hints`
@@ -84411,8 +84420,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 260 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
-              - `apps` ×76
+            - Tokens used by: 261 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+              - `apps` ×77
               - `conversations` ×41
               - `primitives` ×40
               - `debug` ×15

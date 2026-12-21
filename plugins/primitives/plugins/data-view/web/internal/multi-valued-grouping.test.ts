@@ -7,6 +7,7 @@ import {
   entryRowKey,
   formatSectionCount,
   placementKey,
+  recordKeyOf,
   sectionsHoldingRow,
   type DataViewSection,
   type FieldDef,
@@ -287,5 +288,14 @@ describe("multi-valued group-by: the selection names the record", () => {
       "nouns",
       "verbs",
     ]);
+  });
+});
+
+describe("recordKeyOf: the record a drawn key names", () => {
+  test("a placement key names its row; a row key and a fold key name themselves", () => {
+    expect(recordKeyOf(placementKey("c1", "nouns"))).toBe("c1");
+    expect(recordKeyOf("c1")).toBe("c1");
+    const fold = "\u0000fold:sections:nouns";
+    expect(recordKeyOf(fold)).toBe(fold);
   });
 });

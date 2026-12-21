@@ -21,14 +21,15 @@ export interface Placement {
 }
 
 /**
- * One line of the All cards list: a card IN one section. A card placed in
- * two sections is two lines (one under each), the same card — one memory.
+ * One card of the All cards list. A card placed in several shown sections is
+ * ONE row whose `nodeIds` name each of them: the list groups by that
+ * multi-valued field, so it shows under each — one record, one selection,
+ * one memory.
  */
 export interface CardRow {
-  /** `<card>@<section>`: unique per line. */
-  readonly key: string;
   readonly cardId: CardId;
-  readonly nodeId: NodeId;
+  /** The shown sections holding it, in deck order (never empty). */
+  readonly nodeIds: readonly NodeId[];
   /** The card in words (the deck's summary fields): what a search reads. */
   readonly summary: string;
   /** What is remembered of it in the deck's direction; null: never asked. */
@@ -61,10 +62,12 @@ export function sectionsInOrder(nodes: readonly SectionNode[]): SectionNode[] {
 }
 
 /**
- * The lines of the shown sections, in deck order (sections depth first, a
- * section's cards by their rank in it). A placement of a card the summaries
- * do not hold yet (a write landing between the two reads) is left out until
- * they do.
+ * The cards of the shown sections, each once, in deck order: sections depth
+ * first, a section's cards by their rank in it; a card in two sections sits
+ * where its first one puts it (the list keeps this order inside every section,
+ * so under its second section it follows that order, not its rank there). A
+ * placement of a card the summaries do not hold yet (a write landing between
+ * the two reads) is left out until they do.
  */
 export function cardRows(input: {
   nodes: readonly SectionNode[];
@@ -82,22 +85,24 @@ export function cardRows(input: {
     list.push(p);
     placed.set(p.nodeId, list);
   }
-  const rows: CardRow[] = [];
+  const rows = new Map<CardId, { summary: string; nodeIds: NodeId[] }>();
   for (const node of sectionsInOrder(input.nodes)) {
     if (!input.shown.has(node.id)) continue;
     for (const p of [...(placed.get(node.id) ?? [])].sort(byRank)) {
       const text = summary.get(p.cardId);
       if (text === undefined) continue;
-      rows.push({
-        key: `${p.cardId}@${node.id}`,
-        cardId: p.cardId,
-        nodeId: node.id,
-        summary: text,
-        record: record.get(p.cardId) ?? null,
-      });
+      const row = rows.get(p.cardId);
+      if (row === undefined)
+        rows.set(p.cardId, { summary: text, nodeIds: [node.id] });
+      else if (!row.nodeIds.includes(node.id)) row.nodeIds.push(node.id);
     }
   }
-  return rows;
+  return [...rows].map(([cardId, row]) => ({
+    cardId,
+    nodeIds: row.nodeIds,
+    summary: row.summary,
+    record: record.get(cardId) ?? null,
+  }));
 }
 
 /** How many distinct cards the sections hold (a card in two counts once). */

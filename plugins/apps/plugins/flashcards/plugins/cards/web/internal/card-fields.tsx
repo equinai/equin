@@ -27,8 +27,6 @@ import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/we
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
-import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
-import "./card-fields.css";
 import type { CardRow, SectionNode } from "./card-rows";
 
 /** The memory states as the list names them. */
@@ -48,10 +46,12 @@ type CardRead = ResourceResult<CardOf | null> | undefined;
  *   question, answer, figure…), drawn by its field type from the card, read
  *   for the cards on screen only. Shown by default: the deck's `chip` and
  *   `summary` fields — what names a card; the others are a tick away in
- *   the view's Properties. The first summary field is the card's title.
+ *   the view's Properties. The first summary field is the card's title; the
+ *   deck's glyph (`ask.glyph`) is a gallery tile's mark and a row's lead.
  * - Memory (New / Ready / resting for how long), Times asked and Last answer,
  *   from the deck's memory in its direction (`flashcards.deck-memory`).
- * - Section, the card's section as a tree (the list's grouping; not shown).
+ * - Section, the card's shown sections as a tree (the list's grouping, a
+ *   card under each of them; not shown).
  *
  * Field ids are the deck's own field ids, so one saved view serves every
  * deck: a field a deck does not have is simply not in its list.
@@ -77,8 +77,6 @@ export function cardFields({
       label: f.label,
       type: "text",
       primary: f.id === title ? true : undefined,
-      // The deck's glyph (sitelen pona) is the gallery card's picture.
-      cover: f.id === fields.ask?.glyph ? true : undefined,
       visible: named.has(f.id),
       sortable: false,
       filterable: false,
@@ -92,7 +90,6 @@ export function cardFields({
             field={f}
             read={read}
             size={f.id === fields.ask?.glyph ? "glyph" : "inline"}
-            cover={f.id === fields.ask?.glyph}
           />
         ),
       }),
@@ -123,16 +120,20 @@ export function cardFields({
       value: (r) => r.record?.lastAnswer ?? null,
     },
     {
+      // Multi-valued: a card in two shown sections groups under each.
       id: "section",
       label: "Section",
       type: "tag",
       visible: false,
+      groupable: true,
+      sortable: false,
+      filterable: false,
       options: sections.map((s) => ({
         value: s.id,
         label: s.title,
         ...(s.parentId === null ? {} : { parent: s.parentId }),
       })),
-      value: (r) => r.nodeId,
+      values: (r) => [...r.nodeIds],
     },
   ];
 }
@@ -143,14 +144,11 @@ function CardFieldCell({
   field,
   read,
   size,
-  cover,
 }: {
   model: DeckModel;
   field: DeckField;
   read: CardRead;
   size: FieldSize;
-  /** Drawn as the card's picture: centred, scaled to the frame it fills. */
-  cover: boolean;
 }): ReactNode {
   // Off screen: no read is made, nothing to draw.
   if (read === undefined) return null;
@@ -167,10 +165,7 @@ function CardFieldCell({
   const card = read.data;
   if (card === null) return null;
   if (!model.fills(card.payload, card.derived).has(field.id)) return null;
-  const view = (
-    <FieldView model={model} field={field} card={card} size={size} />
-  );
-  return cover ? <Center className="fc-cards-cover">{view}</Center> : view;
+  return <FieldView model={model} field={field} card={card} size={size} />;
 }
 
 /**

@@ -12,13 +12,29 @@ export interface DataViewEntryPlacement {
   sectionKey: string;
 }
 
+/** Between a placement key's row key and its section key. */
+const PLACEMENT_SEPARATOR = "\u0000";
+
 /**
  * The entry key of one placement of a row: unique across the surface, so a
  * row drawn in two sections is two React keys, two focus stops and two
  * windowed items — never one key drawn twice.
  */
 export function placementKey(rowKey: string, sectionKey: string): string {
-  return `${rowKey}\u0000${sectionKey}`;
+  return `${rowKey}${PLACEMENT_SEPARATOR}${sectionKey}`;
+}
+
+/**
+ * The record an entry key names: a placement key's row key
+ * ({@link placementKey}'s inverse), else the key itself. For what reads
+ * entries by their drawn key (`data-row-key`, the rows on screen) and must
+ * name records — a row read is one per record, however many places it is
+ * drawn in. A key starting with the separator (a fold row's) is not a
+ * placement.
+ */
+export function recordKeyOf(entryKey: string): string {
+  const at = entryKey.indexOf(PLACEMENT_SEPARATOR);
+  return at > 0 ? entryKey.slice(0, at) : entryKey;
 }
 
 /**

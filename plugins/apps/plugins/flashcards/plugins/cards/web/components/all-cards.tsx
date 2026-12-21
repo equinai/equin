@@ -22,7 +22,10 @@ import {
   type QuickFilter,
   type RowDetailOptions,
 } from "@plugins/primitives/plugins/data-view/core";
-import { DataView } from "@plugins/primitives/plugins/data-view/web";
+import {
+  DataView,
+  DataViewTypeToggle,
+} from "@plugins/primitives/plugins/data-view/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { useNow } from "@plugins/primitives/plugins/relative-time/web";
 import { closeChecked } from "@plugins/primitives/plugins/tree/core";
@@ -39,9 +42,10 @@ import { CardDetail } from "./card-detail";
 import { SectionFilter, type SectionChoice } from "./section-filter";
 
 /**
- * The All cards list's surface: one for every deck (its views — Rows and
- * Gallery — its Properties, sort and filter are shared; a field id a deck
- * does not have is simply not in its list).
+ * The All cards list's surface: one for every deck. Its one view is drawn as
+ * Rows or a Gallery (the toolbar's layout toggle); its Properties, sort,
+ * filter and grouping are kept per deck (`schemaKey`: each deck has its own
+ * fields), its layout for every deck.
  */
 export const CARDS_VIEW = defineDataView("flashcards.cards");
 
@@ -52,6 +56,8 @@ const QUICK_FILTERS: readonly QuickFilter[] = [
     id: "memory",
     fieldId: "memory",
     label: "Memory",
+    // "All 198 · New 66 · Ready 20 · Resting 112" (the mock's chips).
+    counts: true,
     options: [
       { id: "all", label: "All", rule: null },
       { id: "new", label: "New", rule: { operatorId: "is", value: "new" } },
@@ -104,12 +110,17 @@ export function AllCards({ deck }: { deck: DeckRow }): ReactElement {
     return (
       <DataView<CardRow>
         storageKey={CARDS_VIEW}
+        schemaKey={deck.id}
         rows={NO_ROWS}
         readiness={all}
         fields={cardFields({ model, sections: NO_SECTIONS, nowMs })}
-        rowKey={(r) => r.key}
-        views={["list", "gallery"]}
+        rowKey={(r) => r.cardId}
+        views={VIEW_TYPES}
         measure={MEASURE}
+        // The loaded list's toolbar, so it keeps its shape when rows land.
+        promotedSettings={PROMOTED}
+        switcherForm="none"
+        actions={<DataViewTypeToggle label="View" options={LAYOUTS} />}
       />
     );
   return <CardsList deck={deck} data={all.data} model={model} nowMs={nowMs} />;
@@ -118,8 +129,16 @@ export function AllCards({ deck }: { deck: DeckRow }): ReactElement {
 /** The reading column: about the mock's gallery, six cards across. */
 const MEASURE = "62.5rem";
 
+/** The layouts the one view takes (the toggle's two segments). */
+const VIEW_TYPES = ["list", "gallery"];
+const LAYOUTS = [
+  { type: "list", label: "Rows" },
+  { type: "gallery", label: "Gallery" },
+] as const;
+
 const NO_ROWS: readonly CardRow[] = [];
 const NO_SECTIONS: readonly SectionNode[] = [];
+const PROMOTED = ["data-view.properties"] as const;
 
 interface DeckCards {
   readonly nodes: readonly SectionNode[];
@@ -187,20 +206,36 @@ function CardsList({
     [model, nowMs],
   );
   const glyph = model.fields.ask?.glyph;
+  // The glyph leads (a tile's mark, a row's lead) and Memory sits in the
+  // tile's centred foot (`trail`); without a glyph, Memory closes the
+  // panel's foot at its far end (`edge`), the mock's `.gt.q`.
+  const place = useMemo(
+    () =>
+      glyph === undefined
+        ? { memory: "edge" as const }
+        : { [glyph]: "lead" as const, memory: "trail" as const },
+    [glyph],
+  );
 
   return (
     <DataView<CardRow>
       storageKey={CARDS_VIEW}
+      schemaKey={deck.id}
       rows={rows}
       fields={fields}
-      rowKey={(r) => r.key}
+      rowKey={(r) => r.cardId}
       searchAccessor={(r) => r.summary}
       searchPlaceholder="Find a card"
-      views={["list", "gallery"]}
+      views={VIEW_TYPES}
       quickFilters={QUICK_FILTERS}
+      // The mock's Fields button: which fields show, beside Filter and Sort.
+      promotedSettings={PROMOTED}
       viewOptions={{
-        list: opening,
-        gallery: { ...opening, card: glyph === undefined ? "panel" : "cover" },
+        // Each section's cards on one raised panel (the mock's `.rows`).
+        list: { ...opening, frame: "section" },
+        // A deck with a glyph draws tiles (the glyph large on top, the
+        // mock's `.gt`); one without, panels (the question first, `.gt.q`).
+        gallery: { ...opening, card: glyph === undefined ? "panel" : "tile" },
       }}
       sectionSummary={(section) => {
         const tally = section.key === null ? undefined : known.get(section.key);
@@ -211,24 +246,27 @@ function CardsList({
           </Text>
         );
       }}
-      place={{ memory: "edge" }}
+      place={place}
       // The card's other words (English) never give way first.
       emphasis={model.fields.summary.slice(1)}
       measure={MEASURE}
-      switcherForm="strip"
+      switcherForm="none"
       title={
         <Text tone="muted" data-part="fc.cards-count">
           {`${cardsIn(data.placements, shown)} of ${data.summaries.length} cards`}
         </Text>
       }
       actions={
-        <SectionFilter
-          sections={sections}
-          choice={effective}
-          shown={shown}
-          counts={counts}
-          onChange={setChoice}
-        />
+        <>
+          <SectionFilter
+            sections={sections}
+            choice={effective}
+            shown={shown}
+            counts={counts}
+            onChange={setChoice}
+          />
+          <DataViewTypeToggle label="View" options={LAYOUTS} />
+        </>
       }
       emptyState={
         <Text tone="muted">

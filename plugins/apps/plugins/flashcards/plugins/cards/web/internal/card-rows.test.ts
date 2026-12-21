@@ -38,7 +38,7 @@ describe("sectionsInOrder", () => {
 });
 
 describe("cardRows", () => {
-  test("the shown sections' cards in deck order, a card once per section holding it", () => {
+  test("the shown sections' cards in deck order, a card once, naming every shown section holding it", () => {
     const rows = cardRows({
       nodes,
       placements,
@@ -46,7 +46,10 @@ describe("cardRows", () => {
       records: [],
       shown: new Set(["a1", "b"]),
     });
-    expect(rows.map((r) => r.key)).toEqual(["mi@a1", "pona@a1", "mi@b"]);
+    expect(rows.map((r) => ({ card: r.cardId, sections: r.nodeIds }))).toEqual([
+      { card: c("mi"), sections: [n("a1"), n("b")] },
+      { card: c("pona"), sections: [n("a1")] },
+    ]);
     expect(rows.every((r) => r.record === null)).toBe(true);
   });
 
@@ -70,9 +73,8 @@ describe("cardRows", () => {
     });
     expect(rows).toEqual([
       {
-        key: "telo@a2",
         cardId: c("telo"),
-        nodeId: n("a2"),
+        nodeIds: [n("a2")],
         summary: "telo",
         record,
       },

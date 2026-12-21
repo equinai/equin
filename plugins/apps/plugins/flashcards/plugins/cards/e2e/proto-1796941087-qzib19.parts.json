@@ -3,33 +3,63 @@
   "appSetup": [
     {
       "scene": "cards",
-      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=rows",
-      "note": "the Toki Pona deck's All cards, as rows (the view named in the path, whatever this device picked last)"
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards, as rows (the layout the run's fresh session opens on)"
+    },
+    {
+      "scene": "cards",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
     },
     {
       "scene": "cards-sections",
-      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=rows",
-      "note": "the Toki Pona deck's All cards, as rows (the view named in the path, whatever this device picked last)"
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards, as rows (the layout the run's fresh session opens on)"
+    },
+    {
+      "scene": "cards-sections",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
     },
     {
       "scene": "cards-fields",
-      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=rows",
-      "note": "the Toki Pona deck's All cards, as rows (the view named in the path, whatever this device picked last)"
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards, as rows (the layout the run's fresh session opens on)"
+    },
+    {
+      "scene": "cards-fields",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
     },
     {
       "scene": "cards-open",
-      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=rows",
-      "note": "the Toki Pona deck's All cards, as rows (the view named in the path, whatever this device picked last)"
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards, as rows (the layout the run's fresh session opens on)"
+    },
+    {
+      "scene": "cards-open",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
     },
     {
       "scene": "cards-gallery",
-      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=gallery",
-      "note": "the Toki Pona deck's All cards, as a gallery"
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards"
+    },
+    {
+      "scene": "cards-gallery",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:last-child",
+      "note": "the layout toggle's Gallery (the layout is the view's, saved: picked every run)"
     },
     {
       "scene": "cards-gallery-open",
-      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh;view.flashcards.cards=gallery",
-      "note": "the Toki Pona deck's All cards, as a gallery"
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards"
+    },
+    {
+      "scene": "cards-gallery-open",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:last-child",
+      "note": "the layout toggle's Gallery (the layout is the view's, saved: picked every run)"
     },
     {
       "scene": "cards-sections",
@@ -38,17 +68,17 @@
     },
     {
       "scene": "cards-fields",
-      "click": "[data-part=\"dv.control\"][aria-label=\"View settings\"]",
-      "note": "the mock's Fields menu is the DataView's Properties (View settings)"
+      "click": "[data-part~=\"dv.control\"][aria-label=\"Properties\"]",
+      "note": "the mock's Fields menu is the DataView's Properties, promoted to its own toolbar button"
     },
     {
       "scene": "cards-open",
-      "click": "button[data-row-key^=\"fccard-1796956422-2z2tyt@\"]",
+      "click": "button[data-row-key^=\"fccard-1796956422-2z2tyt\"]",
       "note": "opens telo in the rows, as the mock does"
     },
     {
       "scene": "cards-gallery-open",
-      "click": "[data-part=\"dv.card\"][data-row-key^=\"fccard-1796956422-hu55fr@\"]",
+      "click": "[data-part=\"dv.card\"][data-row-key^=\"fccard-1796956422-hu55fr\"]",
       "note": "opens mi: the mock opens telo, which the windowed gallery has not drawn at the frame's height (it sits below the first screen), so the run opens a card on the first screen"
     },
     {
@@ -67,6 +97,11 @@
       "note": "All cards, beside History"
     },
     {
+      "scene": "cards-ml",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
+    },
+    {
       "scene": "cards-ml-gallery",
       "goto": "/flashcards",
       "note": "the decks"
@@ -83,8 +118,8 @@
     },
     {
       "scene": "cards-ml-gallery",
-      "click": "[data-part=\"dv.views-pill\"] [data-part=\"dv.view-chip\"]",
-      "note": "the view switcher's other chip, Gallery (it opens on Rows, the first view): the seeded deck's id is the build's own, so the view is picked by hand, not by the path"
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:last-child",
+      "note": "the layout toggle's Gallery (the layout is the view's, saved: picked every run)"
     }
   ],
   "decisions": [
@@ -239,17 +274,17 @@
     },
     {
       "mock": ".tools .seg",
-      "part": "dv.views-pill",
       "label": "view switcher",
       "props": [
         "box",
         "border",
         "background-color"
-      ]
+      ],
+      "app": "[data-slot=\"segmented-control\"][aria-label=\"View\"]"
     },
     {
       "mock": ".tools .seg button.on",
-      "app": "[data-part=\"dv.views-pill\"] [data-part=\"dv.view-chip-active\"]",
+      "app": "[data-slot=\"segmented-control\"][aria-label=\"View\"] [data-slot=\"segmented-control-item\"][aria-checked=\"true\"]",
       "label": "view switcher active",
       "props": [
         "box",
@@ -726,7 +761,7 @@
     },
     {
       "mock": ".gt .sp",
-      "app": "[data-part=\"dv.card\"] [data-part=\"dv.cover\"] .fc-tp-glyph",
+      "app": "[data-part=\"dv.card\"] [data-part=\"dv.card-mark\"] .fc-tp-glyph",
       "label": "gallery card glyph (cards-gallery)",
       "scene": "cards-gallery",
       "props": [
@@ -736,7 +771,7 @@
     },
     {
       "mock": ".gt .sp",
-      "app": "[data-part=\"dv.card\"] [data-part=\"dv.cover\"] .fc-tp-glyph",
+      "app": "[data-part=\"dv.card\"] [data-part=\"dv.card-mark\"] .fc-tp-glyph",
       "label": "gallery card glyph (cards-gallery-open)",
       "scene": "cards-gallery-open",
       "props": [
@@ -766,45 +801,45 @@
     },
     {
       "mock": ".gt .en",
-      "part": "dv.card-token",
       "label": "gallery card English (cards-gallery)",
       "scene": "cards-gallery",
       "props": [
         "type",
         "color"
-      ]
+      ],
+      "app": "[data-part~=\"dv.card-token\"]:not(:has([data-ui-owner^=\"MemoryCell\"]))"
     },
     {
       "mock": ".gt .en",
-      "part": "dv.card-token",
       "label": "gallery card English (cards-gallery-open)",
       "scene": "cards-gallery-open",
       "props": [
         "type",
         "color"
-      ]
+      ],
+      "app": "[data-part~=\"dv.card-token\"]:not(:has([data-ui-owner^=\"MemoryCell\"]))"
     },
     {
       "mock": ".gt .st",
-      "part": "dv.card-edge",
       "label": "gallery card memory (cards-gallery)",
       "scene": "cards-gallery",
       "props": [
         "type",
         "color",
         "children"
-      ]
+      ],
+      "app": "[data-part~=\"dv.card-token\"]:has([data-ui-owner^=\"MemoryCell\"])"
     },
     {
       "mock": ".gt .st",
-      "part": "dv.card-edge",
       "label": "gallery card memory (cards-gallery-open)",
       "scene": "cards-gallery-open",
       "props": [
         "type",
         "color",
         "children"
-      ]
+      ],
+      "app": "[data-part~=\"dv.card-token\"]:has([data-ui-owner^=\"MemoryCell\"])"
     },
     {
       "mock": ".gt .st",
