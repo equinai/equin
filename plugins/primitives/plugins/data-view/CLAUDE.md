@@ -1606,7 +1606,8 @@ new plugin (`capsule-toolbar`, `floating-toolbar`).
   band draws none: its pills float over the view); the search well's height, hairline
   and inks are `searchHeight`, `searchBorder`, `searchInk`,
   `searchPlaceholderInk` (data-view token group).
-- **Parts** (`dataPart`, core `DATA_VIEW_PARTS`): `dv.toolbar`, `dv.views-pill`,
+- **Parts** (`dataPart`, core `DATA_VIEW_PARTS`): `dv.toolbar`, `dv.toolbar-rows`
+  (its rows: the box `toolbarSpan: column` centres), `dv.views-pill`,
   `dv.view-chip` / `dv.view-chip-active`, `dv.view-add`, `dv.quick-filters`,
   `dv.tools-pill`,
   `dv.search`, `dv.control`, `dv.tally`, `dv.pill-divider`, `dv.create` — compare-tool selectors.

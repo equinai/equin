@@ -309,6 +309,7 @@ export function PillsRow(
     <Line
       className={cn("gap-toolbar", quick == null && className)}
       style={quick == null ? { ...toolbarControlSize, ...style } : undefined}
+      {...(quick == null ? dataPart("dv.toolbar-rows") : {})}
     >
       {/* Over a click-through band there is no band surface for a bare
           title to sit on (a map shows through), so it rides the views
@@ -361,6 +362,7 @@ export function PillsRow(
           gap="xsm"
           className={className}
           style={{ ...toolbarControlSize, ...style }}
+          {...dataPart("dv.toolbar-rows")}
         >
           {row}
           <Line className="gap-toolbar">

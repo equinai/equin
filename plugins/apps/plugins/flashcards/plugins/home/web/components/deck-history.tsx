@@ -42,7 +42,7 @@ export function DeckHistoryButton({
   return (
     <>
       <Button
-        variant="ghost"
+        variant="frame"
         tooltip="Every change made to this deck, each one restorable"
         onClick={() => setOpen(true)}
       >

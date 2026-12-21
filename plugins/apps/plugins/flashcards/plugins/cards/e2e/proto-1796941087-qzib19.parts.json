@@ -232,13 +232,12 @@
     },
     {
       "mock": ".cards-head",
-      "part": "dv.toolbar",
+      "part": "dv.toolbar-rows",
       "label": "toolbar band",
       "props": [
         "height",
         "padding",
-        "gap",
-        "background-color"
+        "gap"
       ]
     },
     {

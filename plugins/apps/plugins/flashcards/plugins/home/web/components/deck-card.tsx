@@ -29,7 +29,10 @@ import {
   type UseCollapsibleReturn,
 } from "@plugins/primitives/plugins/collapsible/web";
 import { Meter } from "@plugins/primitives/plugins/css/plugins/meter/web";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Button,
+  ControlSizeProvider,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { closeChecked } from "@plugins/primitives/plugins/tree/core";
@@ -167,14 +170,17 @@ export function DeckCard({
             All cards while open, Play while closed (open, Play is in the
             foot). */}
         {open ? (
-          <Stack direction="row" gap="xs" data-part="fc.deck-acts">
-            <DeckHistoryButton
-              deckId={deck.id}
-              nodes={nodes}
-              placements={placements}
-            />
-            <AllCardsButton deckId={deck.id} />
-          </Stack>
+          // The mock's small buttons (`.btn.sm`): the 36px `lg` controls.
+          <ControlSizeProvider size="lg">
+            <Stack direction="row" gap="sm" data-part="fc.deck-acts">
+              <DeckHistoryButton
+                deckId={deck.id}
+                nodes={nodes}
+                placements={placements}
+              />
+              <AllCardsButton deckId={deck.id} />
+            </Stack>
+          </ControlSizeProvider>
         ) : (
           play
         )}
@@ -221,7 +227,7 @@ function AllCardsButton({ deckId }: { deckId: DeckId }): ReactElement {
   const openPane = useOpenPane();
   return (
     <Button
-      variant="ghost"
+      variant="frame"
       {...activationProps(openPane.to(cardsPane, { deckId }, { mode: "push" }))}
     >
       <Icon icon={cardsIcon} />

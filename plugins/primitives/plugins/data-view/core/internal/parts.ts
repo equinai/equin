@@ -9,6 +9,8 @@
 export const DATA_VIEW_PARTS = [
   // Toolbar
   "dv.toolbar",
+  // The band's rows: the box \`toolbarSpan\` centres on the reading column
+  "dv.toolbar-rows",
   "dv.views-pill",
   "dv.view-chip",
   "dv.view-chip-active",

@@ -195,6 +195,11 @@ const density = densityGroup.fragment(
     // 3px in.
     segmentTrackEdge: "0px",
     segmentTrackPad: "3px",
+    // The mock's small button (`.btn.sm`: a deck's History / All cards) is
+    // the 36px `lg` control (the default height), 14px in, its glyph 8px
+    // from its words.
+    controlPadLg: "0.875rem",
+    controlGapLg: "0.5rem",
   }),
 );
 
@@ -236,17 +241,23 @@ const dataView = dataViewGroup.fragment(
     searchFamily: "sans",
     searchHeight: "2.375rem",
     searchRadius: "0.75rem",
-    searchWidth: "15rem",
+    // The mock's search is 240px and the first to yield (`.find`: flex 0 100
+    // 240px, 110px at least); the DataView's is a fixed lane, so on the
+    // 680px column it is set narrower, leaving the card count room beside
+    // the section menu. Compensates for: the search lane cannot yield
+    // before the title (task-1797871830-4zsm3m).
+    searchWidth: "10.5rem",
     searchBorder: "var(--border)",
     searchFill: "var(--card)",
     searchPlaceholderInk: "var(--muted-foreground)",
     searchIconInk: "var(--muted-foreground)",
     // The glyph (`FIND`: 15px).
     searchIconSize: "0.9375rem",
-    // `toolbarSpan` stays `pane`: on the 680px reading column (`.cards-head`
-    // inside `.cards`) the row's controls — Filter, Sort and View settings
-    // kept beside the mock's (D46, task-1796404986-17trqs) — leave no room
-    // for the card count, which the bar then drops.
+    // The toolbar runs on the cards' reading column (`.cards-head` inside
+    // `.cards`): its count, search, chips and view controls share the
+    // cards' edges. The panel triggers drawn as glyphs (below) leave the
+    // card count room on the 680px column.
+    toolbarSpan: "column",
     // A filter chip's box (`.chip`: 34px tall, 12px in, a 1.5px line).
     quickFilterChipHeight: "2.125rem",
     quickFilterChipPadX: "0.75rem",
@@ -284,14 +295,10 @@ const dataView = dataViewGroup.fragment(
     // the display rung (48px), not bold.
     cardMarkRole: "display",
     cardMarkEmphasis: "normal",
-    // The toolbar's panel triggers as labelled pickers (`.tools .chip`:
-    // "Fields", the section chip), never a bare glyph.
-    toolbarControlForm: "labelled",
-    // …drawn as the mock's chip: its glyph before the words (`COLS`), no
-    // chevron, 12px in (`.chip`).
-    toolbarPickerGlyph: "shown",
-    toolbarPickerChevron: "hidden",
-    toolbarPickerPadX: "0.75rem",
+    // The toolbar's panel triggers (Properties, Filter, Sort, View
+    // settings) are glyphs, their names in the tooltip — the user's call
+    // over the mock's labelled Fields chip (task-1797871403-psb5wc).
+    toolbarControlForm: "icon",
     // A gallery card's frame is the surface on its shadow, no hairline
     // (`.gt`).
     coverFill: "var(--card)",
