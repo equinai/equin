@@ -22,6 +22,10 @@
 /* A card named in a list (All cards, the finish screen): in the type of
    where it sits — the list's title pick, the missed chip's words. */
 .fc-text-inline { letter-spacing: normal; }
+/* A card's title in All cards (a row's, a tile's): the list's title type,
+   in the field's own look — a word in italics (the mock's `.cr i`, `.gt i`). */
+.fc-text-title { letter-spacing: normal; }
+.fc-text-title[data-look="word"] { font-style: italic; }
 /* A list in a fold: its label, then its items. */
 .fc-list-extra span { color: var(--foreground); font-weight: 600; margin-right: 6px; }
 

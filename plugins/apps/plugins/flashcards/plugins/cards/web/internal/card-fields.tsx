@@ -47,8 +47,9 @@ type CardRead = ResourceResult<CardOf | null> | undefined;
  *   question, answer, figure…), drawn by its field type from the card, read
  *   for the cards on screen only. Shown by default: the deck's `chip` and
  *   `summary` fields — what names a card; the others are a tick away in
- *   the view's Properties. The first summary field is the card's title; the
- *   deck's glyph (`ask.glyph`) is a gallery tile's mark and a row's lead.
+ *   the view's Properties. The first summary field is the card's title
+ *   (drawn at the `title` size: its own look in the list's title type — a
+ *   word in italics); the deck's glyph (`ask.glyph`) is a gallery tile's mark and a row's lead.
  * - Memory (New / Ready / resting for how long), Times asked and Last answer,
  *   from the deck's memory in its direction (`flashcards.deck-memory`).
  * - Section, the card's shown sections as a tree (the list's grouping, a
@@ -90,7 +91,13 @@ export function cardFields({
             model={model}
             field={f}
             read={read}
-            size={f.id === fields.ask?.glyph ? "glyph" : "inline"}
+            size={
+              f.id === fields.ask?.glyph
+                ? "glyph"
+                : f.id === title
+                  ? "title"
+                  : "inline"
+            }
           />
         ),
       }),
@@ -192,7 +199,8 @@ export function MemoryCell({
 }): ReactNode {
   const state = cardState(row.record, nowMs);
   return (
-    <Stack direction="row" gap="xs" align="center">
+    // `data-memory`: the state, for the prototype mapping (`.st.new`, `.st.ready`).
+    <Stack direction="row" gap="xs" align="center" data-memory={state}>
       <StatusDot
         tone={
           state === "new"

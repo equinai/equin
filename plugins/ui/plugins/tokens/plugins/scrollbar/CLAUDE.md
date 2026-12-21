@@ -37,6 +37,7 @@ the overlay bar draws behind its thumb while hovered.
   - Tokens used by: `primitives/css/ui-kit`
   - Imported by:
     - `apps/agent-manager/shell`
+    - `apps/flashcards/shell`
     - `ui/tokens/scrollbar/customizer`
 - Sub-plugins:
   - **`customizer`** — Customizer section for the scrollbar token group.

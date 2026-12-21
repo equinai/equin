@@ -4,6 +4,7 @@ import { dataViewGroup } from "@plugins/ui/plugins/tokens/plugins/data-view/core
 import { densityGroup } from "@plugins/ui/plugins/tokens/plugins/density/core";
 import { fontFamilyGroup } from "@plugins/ui/plugins/tokens/plugins/font-family/core";
 import { iconsGroup } from "@plugins/ui/plugins/tokens/plugins/icons/core";
+import { scrollbarGroup } from "@plugins/ui/plugins/tokens/plugins/scrollbar/core";
 import { shadowGroup } from "@plugins/ui/plugins/tokens/plugins/shadow/core";
 import { shapeGroup } from "@plugins/ui/plugins/tokens/plugins/shape/core";
 import { surfacePartsGroup } from "@plugins/ui/plugins/tokens/plugins/surface-parts/core";
@@ -190,6 +191,10 @@ const density = densityGroup.fragment(
     galleryGapY: "0.625rem",
     // A chip's count (`.chip small`): quiet words, no pill.
     segmentCount: "quiet",
+    // The layout toggle's track (`.seg`): no line around it, its segments
+    // 3px in.
+    segmentTrackEdge: "0px",
+    segmentTrackPad: "3px",
   }),
 );
 
@@ -236,6 +241,16 @@ const dataView = dataViewGroup.fragment(
     searchFill: "var(--card)",
     searchPlaceholderInk: "var(--muted-foreground)",
     searchIconInk: "var(--muted-foreground)",
+    // The glyph (`FIND`: 15px).
+    searchIconSize: "0.9375rem",
+    // `toolbarSpan` stays `pane`: on the 680px reading column (`.cards-head`
+    // inside `.cards`) the row's controls — Filter, Sort and View settings
+    // kept beside the mock's (D46, task-1796404986-17trqs) — leave no room
+    // for the card count, which the bar then drops.
+    // A filter chip's box (`.chip`: 34px tall, 12px in, a 1.5px line).
+    quickFilterChipHeight: "2.125rem",
+    quickFilterChipPadX: "0.75rem",
+    quickFilterChipEdge: "1.5px",
     groupLabelRole: "heading",
     groupLabelEmphasis: "semibold",
     groupLabelFamily: "serif",
@@ -272,12 +287,23 @@ const dataView = dataViewGroup.fragment(
     // The toolbar's panel triggers as labelled pickers (`.tools .chip`:
     // "Fields", the section chip), never a bare glyph.
     toolbarControlForm: "labelled",
+    // …drawn as the mock's chip: its glyph before the words (`COLS`), no
+    // chevron, 12px in (`.chip`).
+    toolbarPickerGlyph: "shown",
+    toolbarPickerChevron: "hidden",
+    toolbarPickerPadX: "0.75rem",
     // A gallery card's frame is the surface on its shadow, no hairline
     // (`.gt`).
     coverFill: "var(--card)",
     coverRing: "transparent",
   }),
 );
+
+/**
+ * The mock styles no scrollbar: the platform's own (`auto`), not the
+ * derived thumb.
+ */
+const scrollbar = scrollbarGroup.fragment(both({ scrollbarColor: "auto" }));
 
 /** The layout toggle's picked segment, lifted (`.seg button.on`). */
 const SEGMENT_ON_SHADOW = "0 1px 3px rgba(0,0,0,.12)";
@@ -322,6 +348,7 @@ export const flashcardsTheme = defineTheme({
     density,
     fontFamily,
     icons,
+    scrollbar,
     shadow,
     shape,
     surfaceParts,

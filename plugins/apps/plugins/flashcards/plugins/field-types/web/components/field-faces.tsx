@@ -61,6 +61,12 @@ function textAt(
       return inExtra();
     case "inline":
       return <span className="fc-text-inline">{drawn}</span>;
+    case "title":
+      return (
+        <span className="fc-text-title" data-look={textLookOf(field.options)}>
+          {drawn}
+        </span>
+      );
     case "glyph":
       return <>{drawn}</>;
     case "card":
@@ -136,7 +142,7 @@ function Marked({ text }: { text: string }): ReactNode {
  * from parsed runs, never as HTML.
  */
 export function MarkedFace({ value, size }: FieldFaceProps): ReactElement {
-  if (size === "inline" || size === "glyph")
+  if (size === "inline" || size === "title" || size === "glyph")
     return <span className="fc-text-inline">{markedType.text(value)}</span>;
   if (size === "extra") return <p>{markedType.text(value)}</p>;
   if (typeof value === "string")
@@ -163,7 +169,12 @@ export function MarkedFace({ value, size }: FieldFaceProps): ReactElement {
 /** `figure`: an allow-listed SVG of shapes and text, coloured by the theme. */
 export function FigureFace({ value, size }: FieldFaceProps): ReactElement {
   const figure = FigureValueSchema.parse(value);
-  if (size === "inline" || size === "glyph" || size === "extra")
+  if (
+    size === "inline" ||
+    size === "title" ||
+    size === "glyph" ||
+    size === "extra"
+  )
     return <>{figure.alt}</>;
   // Checked on write; checked again here because it is drawn as markup.
   const problem = figureProblem(figure.svg);

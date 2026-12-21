@@ -155,6 +155,7 @@ The pane's shared content inset is not here: it is density's `contentInset`
     - `ui/tokens/shape` ×3
     - `ui/tokens/shadow --shadow`
   - Tokens used by:
+    - `apps/flashcards/cards`
     - `conversations/before-after`
     - `primitives/css/row`
     - `primitives/css/ui-kit`

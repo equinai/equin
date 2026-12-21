@@ -232,7 +232,8 @@ function CardsList({
   );
   const glyph = model.fields.ask?.glyph;
   // The card's second words (English): under the word in a tile (`.gt
-  // .en`), their own column in a row (`.cr .en`).
+  // .en`); in a row, on the word's line after it, muted and cut short
+  // before Memory (`.cr .en`: the subtitle run, the row kept to one line).
   const second = model.fields.summary[1];
   // The glyph leads (a tile's mark, a row's lead). In the gallery, Memory
   // sits in the tile's centred foot (`trail`), or, without a glyph, closes
@@ -248,10 +249,11 @@ function CardsList({
       list: {
         ...opening,
         frame: "section",
+        lines: 1 as const,
         measure: ROWS_MEASURE,
         place: {
           memory: "edge" as const,
-          ...(second === undefined ? {} : { [second]: "trail" as const }),
+          ...(second === undefined ? {} : { [second]: "line2" as const }),
         },
       },
       // A deck with a glyph draws tiles (the glyph large on top, the

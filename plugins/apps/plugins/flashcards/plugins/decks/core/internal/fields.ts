@@ -19,11 +19,14 @@ export type FieldRole = (typeof FIELD_ROLES)[number];
 /**
  * Where a field's value is drawn: on the card (`card`), as the revealed
  * answer (`answer`), small among the card's other faces (`chip`), inside a
- * fold (`extra`), inline in a list of cards (`inline`), or as a card's mark
+ * fold (`extra`), inline in a list of cards (`inline`: the finish screen's
+ * chips, in the chip's own words), as a card's title in All cards (`title`:
+ * a row's or a tile's name, in the list's title type and the field's own
+ * look — a word in italics, as the prototype's `.cr i`), or as a card's mark
  * at the size its host gives (`glyph`).
  */
 export type FieldSize =
-  "card" | "answer" | "chip" | "extra" | "inline" | "glyph";
+  "card" | "answer" | "chip" | "extra" | "inline" | "title" | "glyph";
 
 /** The most fields one deck declares (a card's payload holds at most `CARD_JSON_KEYS_MAX` keys). */
 export const FIELDS_MAX = 24;

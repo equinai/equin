@@ -138,6 +138,44 @@
       "kind": "deferred-app-work",
       "task": "task-1797781773-3uyl26",
       "reason": "All cards states this mapping does not reach yet (every section, one section, every field, the glyph gallery, search, the Ready filter, no card, an ML card open): the pane's look is brought to the mock by that task, which adds them"
+    },
+    {
+      "on": "mock",
+      "mock": ".filters .sep",
+      "kind": "primitive-gap",
+      "task": "task-1797819168-x0napn",
+      "reason": "the rule between the section chip and the Memory chips: the app's section chip cannot stand at the start of the quick-filters row yet (a control there is that task), so there is nothing for a rule to divide"
+    },
+    {
+      "on": "value",
+      "parts": [
+        "rows surface (cards)",
+        "rows surface (cards-sections)",
+        "rows surface (cards-fields)",
+        "rows surface (cards-open)",
+        "rows surface (cards-ml)"
+      ],
+      "prop": "box-shadow",
+      "mockValue": "rgba(0, 0, 0, 0.3) 0px 1px 2px 0px, rgba(0, 0, 0, 0.35) 0px 10px 30px 0px",
+      "kind": "primitive-gap",
+      "task": "task-1797819165-2rn8bv",
+      "reason": "a section's card is painted piece by piece (each row its own raised Surface), so it wears the surface's own small shadow: the mock's one large --shadow per section needs one shadow per section card, which is that task",
+      "appValue": "oklch(0 0 0 / 0.1) 0px 1px 3px 0px, oklch(0 0 0 / 0.1) 0px 1px 2px -1px"
+    },
+    {
+      "on": "value",
+      "parts": [
+        "row English (cards)",
+        "row English (cards-sections)",
+        "row English (cards-fields)",
+        "row English (cards-open)"
+      ],
+      "prop": "x",
+      "mockValue": "152",
+      "kind": "primitive-gap",
+      "task": "task-1797819162-787qbi",
+      "reason": "the mock lines the words up in a fixed 92px column, so every row's English starts at one x; a list row's title takes its own width, so the English follows each word: a lined-up title column is that task",
+      "appValue": "55.91"
     }
   ],
   "measuredElsewhere": [
@@ -249,18 +287,9 @@
       ]
     },
     {
-      "mock": ".find input",
-      "part": "dv.search",
-      "label": "search text",
-      "props": [
-        "type",
-        "color"
-      ]
-    },
-    {
       "mock": ".tools .pick > .chip",
       "part": "dv.control",
-      "app": "[data-part=\"dv.control\"][aria-label=\"View settings\"]",
+      "app": "[data-part~=\"dv.control\"][aria-label=\"Properties\"]",
       "label": "Fields (Properties) trigger",
       "props": [
         "box",
@@ -292,6 +321,18 @@
         "background-color",
         "color",
         "type",
+        "children"
+      ]
+    },
+    {
+      "mock": ".tools .seg button:not(.on)",
+      "app": "[data-slot=\"segmented-control\"][aria-label=\"View\"] [data-slot=\"segmented-control-item\"][aria-checked=\"false\"]",
+      "label": "view switcher off (Gallery)",
+      "props": [
+        "box",
+        "border-radius",
+        "background-color",
+        "color",
         "children"
       ]
     },
@@ -349,14 +390,25 @@
       ]
     },
     {
-      "mock": ".par-h",
-      "part": "dv.group-header",
-      "label": "part heading",
+      "mock": ".filters > .chip.on small",
+      "app": "[data-part=\"dv.quick-filters\"] [data-slot=\"segmented-control-item\"][aria-checked=\"true\"] [data-slot=\"badge\"]",
+      "label": "memory chip on count",
       "props": [
-        "x",
-        "height",
         "type",
-        "color"
+        "color",
+        "x",
+        "y"
+      ]
+    },
+    {
+      "mock": ".filters > .chip:not(.on) small",
+      "app": "[data-part=\"dv.quick-filters\"] [data-slot=\"segmented-control-item\"][aria-checked=\"false\"] [data-slot=\"badge\"]",
+      "label": "memory chip off count",
+      "props": [
+        "type",
+        "color",
+        "x",
+        "y"
       ]
     },
     {
@@ -364,6 +416,7 @@
       "part": "dv.group-label",
       "label": "part heading words",
       "props": [
+        "x",
         "type",
         "color"
       ]
@@ -426,7 +479,7 @@
     },
     {
       "mock": ".rows",
-      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host] .rounded-card",
       "label": "rows surface (cards)",
       "scene": "cards",
       "props": [
@@ -439,7 +492,7 @@
     },
     {
       "mock": ".rows",
-      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host] .rounded-card",
       "label": "rows surface (cards-sections)",
       "scene": "cards-sections",
       "props": [
@@ -452,7 +505,7 @@
     },
     {
       "mock": ".rows",
-      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host] .rounded-card",
       "label": "rows surface (cards-fields)",
       "scene": "cards-fields",
       "props": [
@@ -465,7 +518,7 @@
     },
     {
       "mock": ".rows",
-      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host] .rounded-card",
       "label": "rows surface (cards-open)",
       "scene": "cards-open",
       "props": [
@@ -478,7 +531,7 @@
     },
     {
       "mock": ".rows",
-      "app": "[data-part=\"dv.group\"] [data-row-fold-host]",
+      "app": "[data-part=\"dv.group\"] [data-row-fold-host] .rounded-card",
       "label": "rows surface (cards-ml)",
       "scene": "cards-ml",
       "props": [
@@ -705,6 +758,75 @@
       ]
     },
     {
+      "mock": ".cr.w .en",
+      "app": "button[data-row-key] [data-list-body] + span",
+      "label": "row English (cards)",
+      "scene": "cards",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w .en",
+      "app": "button[data-row-key] [data-list-body] + span",
+      "label": "row English (cards-sections)",
+      "scene": "cards-sections",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w .en",
+      "app": "button[data-row-key] [data-list-body] + span",
+      "label": "row English (cards-fields)",
+      "scene": "cards-fields",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w .en",
+      "app": "button[data-row-key] [data-list-body] + span",
+      "label": "row English (cards-open)",
+      "scene": "cards-open",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ]
+    },
+    {
+      "mock": ".cr.w .st.new",
+      "app": "button[data-row-key] [data-memory=\"new\"]",
+      "label": "row memory New",
+      "scene": "cards",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".cr.s:not(.on)",
+      "app": "button[data-row-key][aria-expanded=\"false\"]:has([data-list-body] .fc-tp-title)",
+      "appNth": 13,
+      "label": "phrase row (cards)",
+      "scene": "cards",
+      "props": [
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color"
+      ]
+    },
+    {
       "mock": ".cr.q .qq",
       "app": "button[data-row-key] [data-list-body]",
       "label": "row question",
@@ -846,6 +968,17 @@
       "part": "dv.card-edge",
       "label": "gallery card memory (cards-ml-gallery)",
       "scene": "cards-ml-gallery",
+      "props": [
+        "type",
+        "color",
+        "children"
+      ]
+    },
+    {
+      "mock": ".gt .st.ready",
+      "app": "[data-part~=\"dv.card\"] [data-memory=\"ready\"]",
+      "label": "gallery card memory Ready",
+      "scene": "cards-gallery",
       "props": [
         "type",
         "color",
@@ -1069,7 +1202,7 @@
     },
     {
       "mock": ".menu .mi.kid",
-      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron)",
+      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron):not(:has(> button))",
       "label": "menu section row",
       "scene": "cards-sections",
       "props": [
@@ -1083,7 +1216,7 @@
     },
     {
       "mock": ".menu .mi.kid.on .cb",
-      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron) [data-mark=\"picked\"]",
+      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron):not(:has(> button)) [data-mark=\"picked\"]",
       "label": "menu box ticked",
       "scene": "cards-sections",
       "props": [
@@ -1095,7 +1228,7 @@
     },
     {
       "mock": ".menu .mi.kid:not(.on) .cb",
-      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron) [data-mark=\"off\"]",
+      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron):not(:has(> button)) [data-mark=\"off\"]",
       "label": "menu box off",
       "scene": "cards-sections",
       "props": [
@@ -1106,7 +1239,7 @@
     },
     {
       "mock": ".menu .mi.kid small",
-      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron) .tabular-nums",
+      "app": "[data-slot=\"popover-content\"] [data-tree-row]:has(> .w-tree-chevron):not(:has(> button)) .tabular-nums",
       "label": "menu count",
       "scene": "cards-sections",
       "props": [

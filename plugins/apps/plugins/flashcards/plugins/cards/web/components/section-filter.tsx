@@ -1,7 +1,9 @@
 import { useMemo, type ReactElement } from "react";
 import type { NodeId } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
-import { SegmentedControl } from "@plugins/primitives/plugins/css/plugins/toggle-chip/web";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  SegmentedControl,
+  ToggleChip,
+} from "@plugins/primitives/plugins/css/plugins/toggle-chip/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import { toggleChecked } from "@plugins/primitives/plugins/tree/core";
 import {
@@ -28,7 +30,10 @@ export type SectionChoice =
 /**
  * The section chip of the list's toolbar (the mock's `Selected sections ▾`):
  * a menu with Selected for rounds / All sections, and the deck's sections as
- * a tree of tick boxes, each with how many cards it holds.
+ * a tree of tick boxes, each with how many cards it holds. The chip is a
+ * filter chip (the mock's `.filters .pick > .chip`): on — filled as the
+ * list's picked Memory chip is (`quick-filter-chips`) — while it narrows the
+ * list, off on All sections.
  */
 export function SectionFilter({
   sections,
@@ -86,10 +91,17 @@ export function SectionFilter({
         />
       }
       trigger={
-        <Button variant="outline" data-part="fc.cards-sections">
+        <ToggleChip
+          active={choice.kind !== "all"}
+          className="quick-filter-chips"
+          trailing={<Icon icon={chevronIcon} />}
+          // A menu's trigger (aria-expanded), not a toggle: "on" is only
+          // its look.
+          aria-pressed={undefined}
+          data-part="fc.cards-sections"
+        >
           {label}
-          <Icon icon={chevronIcon} />
-        </Button>
+        </ToggleChip>
       }
     >
       <TagPickerPanel

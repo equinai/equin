@@ -7577,20 +7577,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/flashcards/selector` ×3
               - `network/live/live-state` ×3
               - `primitives/data-view` ×3
+              - `primitives/css/toggle-chip` ×2
               - `tag-tree/picker` ×2
               - `network/live.useLive`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/spacing.Stack`
               - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
-              - `primitives/css/toggle-chip.SegmentedControl`
-              - `primitives/css/ui-kit.Button`
               - `primitives/loading.Loading`
               - `primitives/overlay/popover.InlinePopover`
               - `primitives/relative-time.useNow`
               - `ui/icons.Icon`
             - Exports (values): `cardsPane`
           - Cross-plugin:
+            - Uses tokens:
+              - `ui/tokens/data-view --quick-filter-active-border`
+              - `ui/tokens/data-view --quick-filter-active-fill`
+              - `ui/tokens/data-view --quick-filter-active-ink`
+              - `ui/tokens/data-view --quick-filter-chip-edge`
+              - `ui/tokens/data-view --quick-filter-chip-height`
+              - `ui/tokens/data-view --quick-filter-chip-pad-x`
             - Imported by: `apps/flashcards/home`
         - **`decks`** — Flashcards decks, web half: registers the fcdeck / fcnode / fccard id kinds and owns Flashcards.FieldType — every field type's renderer, dispatched on the type id (with its picker sample, section example and ask rows beside it) — and the one card composition every view draws a card with: CardFace (a face, its attachments above it), CardExtras (the card's extras folded, one fold open at a time, drawn after every face the answer shows), FieldView and CardChip. useDeckModel compiles a deck's fields against the field types here. Flashcards decks, the record: the flashcards_decks / flashcards_nodes / flashcards_cards / flashcards_placements tables (a card belongs to its deck and sits in one or more of its sections — one card, one memory, however many sections hold it), served live (flashcards.decks, .nodes and .placements per deck, .cards as a window and by id); the field-type registries — FlashcardsServer.FieldType (portable: a deck's cards and faces are checked on every host), FieldDerive (a write-computed field's maker, partial), Generator (“10 more”, partial), Template (a ready-made deck's fields) and SourceFormat; the flashcards_read_deck and flashcards_write_deck MCP tools (ops in order, one transaction, every payload checked and derived before any row is written); the deck history source (every tool write a version, restorable); and the deck settings endpoint (picked sections, shown / recalled faces — the deck's direction — round size); and the Flashcards task category, the one a new deck asked of an agent is filed under.
           - Web:
@@ -65384,8 +65390,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×5
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 548 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×151
+            - Imported by: 547 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×150
               - `primitives` ×124
               - `conversations` ×55
               - `page` ×27
@@ -83668,6 +83674,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape` ×3
               - `ui/tokens/shadow --shadow`
             - Tokens used by:
+              - `apps/flashcards/cards`
               - `conversations/before-after`
               - `primitives/css/row`
               - `primitives/css/ui-kit`
@@ -84154,6 +84161,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Tokens used by: `primitives/css/ui-kit`
             - Imported by:
               - `apps/agent-manager/shell`
+              - `apps/flashcards/shell`
               - `ui/tokens/scrollbar/customizer`
           - Plugins:
             - **`customizer`** — Customizer section for the scrollbar token group.

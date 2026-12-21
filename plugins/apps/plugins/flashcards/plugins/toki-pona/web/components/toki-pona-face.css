@@ -75,3 +75,5 @@ symbol[id^="tp-"] [fill="#FFF"] { fill: var(--card); }
 
 /* A card named in a list (the prototype's .missed .sp). */
 .fc-tp-chip-glyph { font-family: "nasin-nanpa", system-ui; font-weight: 400; line-height: 1; letter-spacing: normal; font-size: 18px; }
+/* The word as a card's title in All cards: the list's title type, in italics (`.cr i`). */
+.fc-tp-title { font-style: italic; letter-spacing: normal; }

@@ -13,7 +13,9 @@ const tokiOf = (v: unknown) => TokiTextSchema.parse(v);
 
 /**
  * `toki-pona-text`: the word itself, in the serif's italics (the
- * prototype's `.f-word`); in a list of cards, plain.
+ * prototype's `.f-word`); as a card's title in All cards, in the list's
+ * title type, still in italics (`.cr i`, `.gt i`); in the finish screen's
+ * list of cards, plain.
  */
 export function TokiPonaTextFace({
   value,
@@ -21,6 +23,7 @@ export function TokiPonaTextFace({
 }: FieldFaceProps): ReactElement {
   const toki = tokiOf(value);
   if (size === "inline" || size === "glyph") return <>{toki}</>;
+  if (size === "title") return <span className="fc-tp-title">{toki}</span>;
   if (size === "extra") return <p>{toki}</p>;
   return (
     <div
@@ -47,6 +50,7 @@ export function SitelenPonaFace({
   const glyphs = sitelenPonaText(toki);
   switch (size) {
     case "inline":
+    case "title":
       return <span className="fc-tp-chip-glyph">{glyphs}</span>;
     case "glyph":
       return <span className="fc-tp-glyph">{glyphs}</span>;

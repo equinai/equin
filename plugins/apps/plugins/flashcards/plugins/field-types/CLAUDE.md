@@ -35,7 +35,9 @@ has its own (a flag). The box clips what it paints.
 
 A face draws one size (`FieldSize`): `card` and `answer` (the round's two
 sides), `chip` (a revealed card's other faces), `extra` (inside a fold),
-`inline` (a card named in a list) and `glyph` (the ask thread's head). The
+`inline` (a card named in a list: the finish screen's chips), `title` (a
+card's title in All cards: the list's title type, in the field's own look — a
+word in italics) and `glyph` (the ask thread's head). The
 composition around them — attachments, folds — is the decks plugin's
 `CardFace`; a type draws its value alone.
 
