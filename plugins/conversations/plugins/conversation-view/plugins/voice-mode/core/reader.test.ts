@@ -171,4 +171,50 @@ describe("voice mode reader", () => {
     ]);
     expect(said).toEqual(["Sure, I will look at the build now,"]);
   });
+
+  test("away (no new messages): the reply being read is finished, a later one is passed", () => {
+    let state = startReading(null);
+    const said: string[] = [];
+    const feed = (value: PartialMessage | null, newMessages = true): void => {
+      const step = readStep(state, value, { newMessages });
+      state = step.state;
+      said.push(...step.say.map((u) => u.text));
+    };
+    feed(msg("m20", text(0, "I looked at the build. It fa")));
+    // The user leaves: the rest of m20 is still said, as it is written.
+    feed(
+      msg("m20", text(0, "I looked at the build. It failed. The fix")),
+      false,
+    );
+    feed(
+      msg(
+        "m20",
+        text(0, "I looked at the build. It failed. The fix is one line.", true),
+        tool(1),
+      ),
+      false,
+    );
+    // The next message of the same turn: never said, even after coming back.
+    feed(msg("m21", text(0, "Pushed it. All green.")), false);
+    feed(msg("m21", text(0, "Pushed it. All green. Done.", true)));
+    expect(said).toEqual([
+      "I looked at the build.",
+      "It failed.",
+      "The fix is one line.",
+    ]);
+    // Back: a message after it is read again.
+    feed(msg("m22", text(0, "Next reply.", true)));
+    expect(said.at(-1)).toBe("Next reply.");
+  });
+
+  test("away with nothing being read: a message starting is passed", () => {
+    let state = startReading(null);
+    let step = readStep(state, msg("m30", text(0, "Not for me.")), {
+      newMessages: false,
+    });
+    expect(step.say).toEqual([]);
+    state = step.state;
+    step = readStep(state, msg("m30", text(0, "Not for me. Still not.", true)));
+    expect(step.say).toEqual([]);
+  });
 });

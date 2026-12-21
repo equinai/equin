@@ -37,6 +37,8 @@ export function turnOnVoiceMode(conversationId: string): void {
 /** Voice mode off: the prompt back, the voice silenced. */
 export function turnOffVoiceMode(conversationId: string): void {
   releasePrompt(conversationId, VOICE_TAKEOVER);
+  // Turned on again later, a question still open is said again.
+  saidQuestions.get(conversationId)?.clear();
   if (!on.delete(conversationId)) return;
   emit();
 }
@@ -61,6 +63,22 @@ export function registerVoiceBegin(
     if (beginners.get(conversationId) === begin)
       beginners.delete(conversationId);
   };
+}
+
+/**
+ * The open questions already said, per conversation (tool-use ids): page
+ * state, so a session mounted again — the user came back — never says one
+ * twice.
+ */
+const saidQuestions = new Map<string, Set<string>>();
+
+export function saidQuestionsOf(conversationId: string): Set<string> {
+  let said = saidQuestions.get(conversationId);
+  if (!said) {
+    said = new Set();
+    saidQuestions.set(conversationId, said);
+  }
+  return said;
 }
 
 function subscribe(listener: () => void): () => void {

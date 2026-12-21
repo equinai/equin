@@ -346,19 +346,19 @@ same browser tab from finding the blob. Both call sites are marked for removal.
     - `useSurfaceShowsAppsSideBySide`
     - `useTabs`
 - Cross-plugin:
-  - Imported by: 54 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 55 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×22
     - `apps-core` ×9
     - `debug` ×5
     - `shell` ×3
     - `tasks` ×3
+    - `conversations` ×2
     - `hints` ×2
     - `primitives` ×2
     - `backup`
     - `build`
     - `companions/menu-bar/app-grid`
     - `config_v2/config-link`
-    - `conversations/runtime-sdk`
     - `music/background`
     - `ui/theme-engine/quick-theme`
     - `upstream`

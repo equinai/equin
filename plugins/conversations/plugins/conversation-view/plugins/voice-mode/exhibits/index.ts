@@ -27,5 +27,12 @@ export default [
     widths: [720],
     load: () => import("./internal/read-aloud"),
   }),
+  // Leaving a conversation while its reply is said: `e2e/switch-away.ts`.
+  appExhibit({
+    id: "voice-mode/switch",
+    label: "Voice mode (switching conversation)",
+    widths: [720],
+    load: () => import("./internal/switch"),
+  }),
   ...longLineExhibits,
 ];

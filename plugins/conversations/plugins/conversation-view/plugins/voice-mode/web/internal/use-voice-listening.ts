@@ -131,6 +131,7 @@ const ECHO_TAIL_MS = 300;
 
 export function useVoiceListening({
   on,
+  away = false,
   deferred = false,
   voicing,
   audible,
@@ -141,6 +142,13 @@ export function useVoiceListening({
   onDuck,
 }: {
   on: boolean;
+  /**
+   * The user left the conversation: the microphone closes (what was heard of
+   * an unsent turn is dropped, and anything the engine still hands back is
+   * ignored) and opens again, with no press, when they come back. The mute
+   * is kept.
+   */
+  away?: boolean;
   /**
    * Another ear still hears the user for this conversation (a conversation
    * started by voice, `voice-start-store.ts`): the microphone opens — so it
@@ -258,7 +266,11 @@ export function useVoiceListening({
   // counts.
   const deferredRef = useLatestRef(deferred);
   const discardingRef = useRef(false);
-  const deaf = (): boolean => deferredRef.current || discardingRef.current;
+  // Open: voice mode on, and the user sees the conversation.
+  const hears = on && !away;
+  const hearsRef = useLatestRef(hears);
+  const deaf = (): boolean =>
+    !hearsRef.current || deferredRef.current || discardingRef.current;
   // Words heard over the voice, not judged away yet, and since when (a
   // word is the user's only if voice was captured after that).
   const bargeRef = useRef<BargeState>(NO_BARGE);
@@ -672,27 +684,33 @@ export function useVoiceListening({
     startSession();
   };
 
-  // Open once set up, if the press came before (sticky activation by then).
+  // Open once set up, if the press came before (sticky activation by then),
+  // and again when the user comes back to the conversation.
   useEffect(() => {
-    if (on && ready && session.state.kind === "idle") startSession();
-  }, [on, ready, session.state.kind, startSession]);
+    if (hears && ready && session.state.kind === "idle") startSession();
+  }, [hears, ready, session.state.kind, startSession]);
 
-  // Off: what was heard of an unsent turn dropped, the mute lifted…
+  // Off or left: what was heard of an unsent turn dropped (off: the mute
+  // lifted too)…
+  const [wasHearing, setWasHearing] = useState(hears);
+  if (wasHearing !== hears) {
+    setWasHearing(hears);
+    if (!hears) setState(QUIET);
+  }
   const [wasOn, setWasOn] = useState(on);
   if (wasOn !== on) {
     setWasOn(on);
-    if (!on) {
-      setState(QUIET);
-      setMuted(false);
-    }
+    if (!on) setMuted(false);
   }
   // …and the microphone closed.
   useEffect(() => {
-    if (on) return;
+    if (hears) return;
+    // A verdict still owed is about a turn that is gone.
+    judgeAskRef.current += 1;
     stateRef.current = QUIET;
-    bargeRef.current = NO_BARGE;
+    resetBarge();
     sessionRef.current.stop();
-  }, [on, sessionRef]);
+  }, [hears, sessionRef, resetBarge]);
 
   return {
     setup,

@@ -79,10 +79,17 @@ function openBlocks(reading: ReadingMessage): readonly ReadBlock[] {
   return reading.blocks.filter((b) => !b.closed);
 }
 
-/** The next value: what is new to say, and whether a tail was lost. */
+/**
+ * The next value: what is new to say, and whether a tail was lost.
+ *
+ * `newMessages: false` (the user left the conversation): the message being
+ * read goes on to its end, but a message that starts after it is passed,
+ * never said — the voice finishes the reply it was saying, and no other.
+ */
 export function readStep(
   state: ReaderState,
   value: PartialMessage | null,
+  { newMessages = true }: { newMessages?: boolean } = {},
 ): ReaderStep {
   let { reading, passed } = state;
   let lost: LostTail | null = null;
@@ -96,6 +103,12 @@ export function readStep(
   }
   if (value === null || (reading === null && passed.includes(value.messageId)))
     return { state: { reading, passed }, say: [], lost };
+  if (reading === null && !newMessages)
+    return {
+      state: { reading, passed: pass(passed, value.messageId) },
+      say: [],
+      lost,
+    };
 
   const say: Utterance[] = [];
   const before = reading?.blocks ?? [];

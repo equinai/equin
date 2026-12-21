@@ -104,7 +104,7 @@ its voices, dictation and playback are `media/speech`'s.
   it", or its last words). The transcript marks the point with a "heard to
   here" chip (`assistant-text`'s cut mark), the rest faint.
 - **When it reaches the agent** (`core/spoken-intent.ts`, decided by the
-  takeover): while the agent writes, the turn interrupts it
+  session): while the agent writes, the turn interrupts it
   (`postTurnWhileWritingDelivery`: only if the computer still holds that
   same message being written when the turn lands — a race with a tool
   starting interrupts nothing); while a tool runs, it waits for it like a typed
@@ -115,10 +115,16 @@ its voices, dictation and playback are `media/speech`'s.
 
 - Entry: a `PromptEditorSlots.FloatingAction` (the wave, beside the mic).
   The press turns voice mode on and opens the voice and the microphone in
-  the same gesture (`registerVoiceBegin` → the takeover's `begin`).
+  the same gesture (`registerVoiceBegin` → the session's `begin`).
+- Sessions: `VoiceModeSessions` (`Core.Root`, `scope: "each"`; the first
+  host mounted over a transport runs, `voice-sessions-store.ts`, one store
+  per transport) holds one `VoiceModeSession` per conversation — the voice,
+  the microphone, the reader, the sends — above every conversation view.
+  One session per conversation, however many panes show it.
 - Surface: a `Conversation.PromptTakeover` — always mounted under the
-  prompt (it holds the sessions), drawn only while it holds the prompt's
-  place. It is the user's side only: their words as heard and where their
+  prompt, it **views** its conversation (`useViewVoiceSession`: the session
+  lives, its microphone open) and draws what the session publishes
+  (`useVoiceSessionView`), only while it holds the prompt's place. It is the user's side only: their words as heard and where their
   turn is (You, Go on, Sending — first, whatever the voice does), else a
   state with no words (Speaking, Catching up, Working with what runs,
   Listening). The agent's words are never drawn in it — the transcript
@@ -126,10 +132,50 @@ its voices, dictation and playback are `media/speech`'s.
   should only be for input"). The keyboard gives the prompt back (voice mode stays on, the wave
   lit); the wave brings the surface back. The prompt stays mounted, hidden,
   so a `<go>` pick or a template still sends.
-- State is page state (`voice-mode-store.ts`): a reload or leaving the
-  conversation turns it off.
+- State is page state (`voice-mode-store.ts`): a reload turns it off;
+  leaving the conversation does not (below).
 - A runtime that does not stream (`runtimeStreamsReplies`), or no computer
   behind the page, says "Not read aloud" instead of staying quiet.
+
+## Leaving the conversation
+
+Design: `research/2026-12-21-conversations-voice-mode-switch.md`. Asked by
+the user (dec-1797876926-eyiekd): the voice finishes the reply after a
+switch; the microphone stops until they come back.
+
+- **Away** = no takeover of the conversation mounted (`useVoiceMode({
+  viewed: false })`). The microphone closes (`useVoiceListening({ away })`):
+  an unsent turn is dropped, anything the engine hands back after is
+  ignored, the mute is kept. Nothing said meanwhile reaches the
+  conversation.
+- **The reply** is the agent message being read at the switch, sentences
+  not yet written included: the reader goes on with `readStep(…, {
+  newMessages: false })`, which passes any message starting after it — a
+  later message of the same turn too. An open question is not said while
+  away. A message read on demand (Read aloud) is finished the same way.
+- Once nothing is left to hear (`busy` false: nothing plays or waits, the
+  reply read is closed, nothing waits to be read) the host unmounts the
+  session. Voice mode stays on: coming back mounts a session that opens the
+  voice and the microphone with no press; replies written meanwhile are on
+  screen, not read.
+- **One voice at a time** (`voice-floor.ts`, page-wide): a session holds
+  the floor while it is `busy` — a viewed one as soon as its reply starts
+  streaming, before any whole sentence. A viewed one always takes it and
+  silences a holder the user left (`yieldFloor`: queue dropped, its reply
+  passed), never yields to one; a left one only takes a free floor and
+  yields to anyone. Two panes showing two conversations with voice mode on:
+  the newest to have something to say wins. Open questions already said
+  are remembered per conversation (`saidQuestionsOf`), so coming back never
+  says one twice.
+- **Which one speaks**: while a left conversation still speaks, the action
+  bar shows the wave (`VoiceAwayButton`): its popover names the
+  conversation, Open goes back to it, Stop silences it.
+- Logged: `<conv> left: microphone closed, the voice finishes the reply…`
+  and `<conv> voice silenced: …`.
+- Not built: the whole voice conversation at page level (a voice start
+  from the Wish popover or the menu bar, which have no takeover) — it needs
+  a session viewed headless, a surface outside the prompt, and the
+  microphone kept open while no view shows it.
 
 ## When the backend restarts
 
@@ -151,7 +197,7 @@ reconnect`). A part that cannot come back fails as below.
 The voice, the microphone or the reply's stream can fail while voice mode is
 on (a reconnect that fails, a host error, a microphone lost). The surface turns
 yellow ("Voice stopped", "Not listening", "Not read aloud") with Restart
-voice, and the takeover files a `voice-mode-failed` report
+voice, and the session files a `voice-mode-failed` report
 (`useVoiceFailureReport`: once per part and message until it clears, with a
 `<conv> failed: …` line in the voice-mode log), so a failure is never only a
 colour on screen. Before (conv-1797622140-4h44ec, 2026-12-18) nothing
@@ -161,7 +207,7 @@ recorded which part failed or why.
 
 - **Read aloud** (`JsonlRowActions.Item` `read-aloud`, `read-aloud-action.tsx`)
   is on every agent text row with words a voice says. It reads that row's
-  text from its start through the conversation's one voice — the takeover's
+  text from its start through the conversation's one voice — the session's
   speak session (`useVoiceMode().play`), reached through page state
   (`read-aloud-store.ts`), so a message played and a reply never talk over
   each other. While it reads, the same action is Stop.
@@ -208,7 +254,7 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
   and no voice for `QUIET_EAR_MS` — `useVoiceListening`'s `voiced`:
   the engine's words trail the voice by a second or two, so a user who just
   started talking has none yet), so no turn is cut between two microphones. The queued turns are sent by
-  the takeover, in order, once.
+  the session, in order, once.
 - The conversation's ear opens **deferred** (`useVoiceListening({ deferred
 })`): listening, so there is no start-up gap at the hand-over, but deaf;
   at the hand-over it settles its draft and drops it (the start's ear has
@@ -256,6 +302,11 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
   wave: the task created with the spoken words, a turn said while it
   launches sent once, the deferred ear's words never sent, the reply said;
   `--wav` runs it on the real engines.
+- `e2e/switch-away.ts` (manual: the real speech host, a recording made
+  with `say -o`, nothing played) — the `voice-mode/switch` exhibit: leaving
+  A mid-reply, every sentence still heard with the gaps measured from what
+  the player played, no turn from the talk while away, listening again on
+  return, and B taking the voice from A with no overlap.
 - `e2e/read-aloud.ts` (manual: the real speech host, nothing played on a
   speaker) — the `voice-mode/read-aloud` exhibit: Read aloud from the first
   sentence, a click moving the voice forward and back with the highlight
@@ -269,17 +320,19 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
 
 ## Plugin reference
 
-- Description: Voice mode on a conversation: talk with the agent and hear it. A wave button beside the dictation mic turns it on (per conversation, page state only — first use downloads dictation and the voice), and the prompt box becomes the voice surface (the keyboard gives the prompt back while voice mode keeps going). The microphone stays open: what the user says shows live and is sent as their turn once they pause and an on-device turn model (Smart Turn v3.2) judges from the audio that they sound finished — the engine's draft settled first so the ending is intact; a turn that sounds unfinished (the model's verdict, or an ending on a filler: 'uh', 'and so', 'euh') keeps the floor ('Go on', still listening) and is sent as it is after 3 s of silence — carrying a <voice-mode> token (the Voice mode instructions from Settings → Config, filled with the voice's language and gender), drawn as a Spoken chip and dropped when Stop hands the turn back to the draft. The microphone stays open while the voice speaks: words said over it stop the voice at once and become the user's turn (sent at once while the agent writes, after its running tool otherwise), carrying how far the reply was heard, marked 'heard to here' in the transcript; 'stop' alone stops the agent's turn; the voice's own echo, a cough or an 'mm-hmm' never cut it (judged by the words, not the level). The agent thinks at low effort while voice mode is on (set live), back to its launch level after. Each reply the main agent writes from then on is said sentence by sentence as it streams, never the reply already on screen and never twice, and an open question is said with its options; the reply in the transcript is bright up to the word being said; a reply that cannot be said says so. Microphone mute, the voice picker and End on the surface. Any agent message can be read aloud on demand (Read aloud, a row action; voice mode on or off — off, no microphone): from its start, a new reply taking the voice from it while voice mode is on; while a message is read, a click on a sentence of it moves the voice there, the heard part following. A conversation can be started by voice from a new-task composer (VoiceStartButton, the wave beside its mic; VoiceStartSurface in its place while it runs): a page-level ear (Core.Root) hears the first turn and launches the task with it as a spoken turn, keeps hearing while the task and its agent are made, and hands the microphone to the conversation — opened with voice mode on — at a quiet moment, with the turns said meanwhile sent once, in order. A failure while voice mode is on — the voice, the microphone or the reply's stream lost — files a voice-mode-failed report and a voice-mode log line, beside the yellow surface. Voice mode, server half: registers the Voice mode config — the instructions every spoken turn carries to the agent (an editable prompt with its declared variables: the reply's language and the voice's gender). Registers the voice-mode-failed report kind: the voice, the microphone or the reply's stream lost while voice mode was on, filed by the page.
+- Description: Voice mode on a conversation: talk with the agent and hear it. A wave button beside the dictation mic turns it on (per conversation, page state only — first use downloads dictation and the voice), and the prompt box becomes the voice surface (the keyboard gives the prompt back while voice mode keeps going). The microphone stays open: what the user says shows live and is sent as their turn once they pause and an on-device turn model (Smart Turn v3.2) judges from the audio that they sound finished — the engine's draft settled first so the ending is intact; a turn that sounds unfinished (the model's verdict, or an ending on a filler: 'uh', 'and so', 'euh') keeps the floor ('Go on', still listening) and is sent as it is after 3 s of silence — carrying a <voice-mode> token (the Voice mode instructions from Settings → Config, filled with the voice's language and gender), drawn as a Spoken chip and dropped when Stop hands the turn back to the draft. The microphone stays open while the voice speaks: words said over it stop the voice at once and become the user's turn (sent at once while the agent writes, after its running tool otherwise), carrying how far the reply was heard, marked 'heard to here' in the transcript; 'stop' alone stops the agent's turn; the voice's own echo, a cough or an 'mm-hmm' never cut it (judged by the words, not the level). The agent thinks at low effort while voice mode is on (set live), back to its launch level after. Each reply the main agent writes from then on is said sentence by sentence as it streams, never the reply already on screen and never twice, and an open question is said with its options; the reply in the transcript is bright up to the word being said; a reply that cannot be said says so. Microphone mute, the voice picker and End on the surface. The sessions live above the conversation views (a root host per transport scope, one session per conversation): leaving a conversation closes its microphone (nothing said meanwhile is sent to it) while its voice finishes the reply it was saying — sentences not written yet included, never a later reply — and coming back listens again with no press; one voice speaks at a time in the page (the conversation switched to, speaking, silences the one left), and while a left conversation still speaks, an action-bar wave names it, with Open and Stop. Any agent message can be read aloud on demand (Read aloud, a row action; voice mode on or off — off, no microphone): from its start, a new reply taking the voice from it while voice mode is on; while a message is read, a click on a sentence of it moves the voice there, the heard part following. A conversation can be started by voice from a new-task composer (VoiceStartButton, the wave beside its mic; VoiceStartSurface in its place while it runs): a page-level ear (Core.Root) hears the first turn and launches the task with it as a spoken turn, keeps hearing while the task and its agent are made, and hands the microphone to the conversation — opened with voice mode on — at a quiet moment, with the turns said meanwhile sent once, in order. A failure while voice mode is on — the voice, the microphone or the reply's stream lost — files a voice-mode-failed report and a voice-mode log line, beside the yellow surface. Voice mode, server half: registers the Voice mode config — the instructions every spoken turn carries to the agent (an editable prompt with its declared variables: the reply's language and the voice's gender). Registers the voice-mode-failed report kind: the voice, the microphone or the reply's stream lost while voice mode was on, filed by the page.
 - Web:
   - Contributes:
     - `Core.Root` → `VoiceStartHost`
+    - `Core.Root` → `VoiceModeSessions`
+    - `ActionBar.Item` → `VoiceAwayButton`
     - `PromptEditorSlots.FloatingAction` → `VoiceModeEntry`
     - `Conversation.PromptTakeover` → `VoiceModeTakeover`
     - `InlineChip.Tag` "voice-mode-spoken" → `SpokenChip`
     - `ConfigV2.WebRegister` "config"
     - `Reports.KindView` → `VoiceModeFailedKindView`
     - `JsonlRowActions.Item` "read-aloud" → `ReadAloudAction`
-  - Uses: 58 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 65 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `media/speech` ×9
     - `primitives/css/ui-kit` ×5
     - `primitives/text-editor` ×5
@@ -289,9 +342,12 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
     - `config_v2` ×2
     - `conversations/conversation-view/jsonl-viewer/row-actions` ×2
     - `conversations/conversation-view/pending-turn` ×2
+    - `primitives/css/control-panel` ×2
     - `primitives/css/toggle-chip` ×2
     - `primitives/latest-ref` ×2
+    - `primitives/networking` ×2
     - `reports` ×2
+    - `apps-core/tabs.useAppLinkProps`
     - `conversations/conversation-view/prompt-input.useSetConversationPromptDraft`
     - `conversations.useLiveConversation`
     - `infra/endpoints.useEndpointMutation`
@@ -302,11 +358,13 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
     - `primitives/css/grid.Grid`
     - `primitives/css/inline.Inline`
     - `primitives/css/rigid.rigidClass`
+    - `primitives/css/row.Row`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
     - `primitives/log-channels.clientLog`
     - `primitives/prompt-editor.PromptEditorSlots`
+    - `shell/action-bar.ActionBar`
     - `shell/notifications.useToast`
     - `ui/icons.Icon`
   - Exports (types):

@@ -31,8 +31,8 @@ inherit whichever the host chose, so every item in a host shares one height.
     - `ActionBar.Lead`
     - `ActionBar.Activity`
     - `ActionBar.Glance`
-  - Slot contributors: 21 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ActionBar.Item` ×10
+  - Slot contributors: 22 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ActionBar.Item` ×11
     - `ActionBar.ViewOption` ×8
     - `ActionBar.Activity` ← `build`
     - `ActionBar.Glance` ← `build`
@@ -52,6 +52,7 @@ inherit whichever the host chose, so every item in a host shares one height.
     - `build`
     - `companions/menu-bar/open-in-window`
     - `config_v2/git-defaults-preview`
+    - `conversations/conversation-view/voice-mode`
     - `framework/cli/build/experimental-marks`
     - `fullscreen`
     - `hints/help-menu`

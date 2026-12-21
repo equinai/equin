@@ -42,6 +42,12 @@ import {
   type HeardTurn,
   type VoiceListening,
 } from "./use-voice-listening";
+import { saidQuestionsOf } from "./voice-mode-store";
+import {
+  releaseVoiceFloor,
+  takeVoiceFloor,
+  useFloorTakenFrom,
+} from "./voice-floor";
 
 /**
  * The streamed reply as voice mode sees it: not known yet, a value (null when
@@ -129,6 +135,14 @@ export interface VoiceMode {
    * the voice to be set up.
    */
   playing: { messageId: string; text: string; waiting: boolean } | null;
+  /**
+   * Something is still to be heard: a sentence plays or waits, the reply
+   * read still streams, or a message waits to be read. A session the user
+   * left lives while this holds (`VoiceModeSessions`).
+   */
+  busy: boolean;
+  /** Silence the voice and drop what it had left to say (the away voice's Stop). */
+  silence: () => void;
 }
 
 /** Log channel for voice mode's timings (`~/.equin/worktrees/<wt>/logs/voice-mode.jsonl`). */
@@ -155,6 +169,7 @@ const OPEN = new Set<SpeakSessionState["kind"]>([
 export function useVoiceMode({
   conversationId,
   on,
+  viewed = true,
   deferred = false,
   feed,
   questions,
@@ -162,6 +177,14 @@ export function useVoiceMode({
 }: {
   conversationId: string;
   on: boolean;
+  /**
+   * The user sees the conversation. Left (false): the microphone is closed,
+   * the voice finishes the reply it is saying — sentences not written yet
+   * included — and says nothing else (`readStep`'s `newMessages: false`); a
+   * message read on demand is finished too. It never takes the voice from
+   * another conversation (`voice-floor.ts`).
+   */
+  viewed?: boolean;
   /** Another ear still hears the user (a conversation started by voice): see `useVoiceListening`. */
   deferred?: boolean;
   feed: VoiceFeed;
@@ -281,6 +304,7 @@ export function useVoiceMode({
   const saidRef = useLatestRef(said);
   const listening = useVoiceListening({
     on,
+    away: !viewed,
     deferred,
     voicing,
     audible,
@@ -336,13 +360,13 @@ export function useVoiceMode({
   // introduces itself, so the pick is heard at once.
   const introRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!(on && ready && speak.state.kind === "idle")) return;
+    if (!(on && viewed && ready && speak.state.kind === "idle")) return;
     speakRef.current.start();
     if (introRef.current === voice.id) {
       introRef.current = null;
       speakRef.current.say(`Hi, I'm ${voice.label}.`);
     }
-  }, [on, ready, speak.state.kind, speakRef, voice]);
+  }, [on, viewed, ready, speak.state.kind, speakRef, voice]);
 
   // Off: silence at once, then close the session.
   useEffect(() => {
@@ -402,6 +426,26 @@ export function useVoiceMode({
   const readingIdRef = useLatestRef(reading?.messageId ?? null);
   const cutRef = useLatestRef(cut);
   const reads = on && open;
+  const viewedRef = useLatestRef(viewed);
+
+  /**
+   * Another conversation took the voice (`voice-floor.ts`), or this one,
+   * left, may not take it: silenced, and nothing more of what it was saying
+   * is said — the reply read and a message read on demand alike.
+   */
+  const yieldFloor = (why: string): void => {
+    dropQueued();
+    if (readerRef.current) readerRef.current = passReading(readerRef.current);
+    setSaid([]);
+    setReading(null);
+    setCut(null);
+    setOnDemand(null);
+    setPendingPlay(null);
+    clientLog(LOG, `${conversationId} voice silenced: ${why}`);
+  };
+  const yieldFloorRef = useLatestRef(() =>
+    yieldFloor("another conversation is speaking (this one was left)"),
+  );
   useEffect(() => {
     if (!reads) {
       readerRef.current = null;
@@ -415,7 +459,9 @@ export function useVoiceMode({
       if (onDemandRef.current === null) setReading(null);
       return;
     }
-    const step = readStep(readerRef.current, value);
+    const step = readStep(readerRef.current, value, {
+      newMessages: viewedRef.current,
+    });
     readerRef.current = step.state;
     const sentAt = sentAtRef.current;
     if (
@@ -463,6 +509,10 @@ export function useVoiceMode({
       );
     }
     if (step.say.length === 0) return;
+    if (!takeVoiceFloor(conversationId, { away: !viewedRef.current })) {
+      yieldFloorRef.current();
+      return;
+    }
     const next: SaidSentence[] = [];
     for (const u of step.say) {
       const id = speakRef.current.say(u.text);
@@ -484,14 +534,19 @@ export function useVoiceMode({
     cutRef,
     onDemandRef,
     dropQueuedRef,
+    viewedRef,
+    yieldFloorRef,
   ]);
 
   // ── The agent's questions ──────────────────────────────────────────────
   // Each open question said once while the voice reads: the question, then
   // its options. A spoken answer is a turn like any other.
-  const saidQuestionsRef = useRef(new Set<string>());
+  // Page state per conversation: a session let go and mounted again (the
+  // user came back) never says a question twice.
+  const saidQuestionsRef = useRef(saidQuestionsOf(conversationId));
   useEffect(() => {
-    if (!reads || questions === null) return;
+    // Left: not said now (said on coming back if it is still open).
+    if (!reads || !viewed || questions === null) return;
     for (const q of questions) {
       if (saidQuestionsRef.current.has(q.toolUseId)) continue;
       saidQuestionsRef.current.add(q.toolUseId);
@@ -501,7 +556,7 @@ export function useVoiceMode({
       }
       clientLog(LOG, `${conversationId} said the question ${q.toolUseId}`);
     }
-  }, [reads, questions, conversationId, speakRef]);
+  }, [reads, viewed, questions, conversationId, speakRef]);
 
   // Leaving voice mode forgets what was read (adjusted while rendering, the
   // render that sees `on` turn false).
@@ -788,6 +843,30 @@ export function useVoiceMode({
     };
   }, [conversationId, lost]);
 
+  // ── One voice in the page ──────────────────────────────────────────────
+  // Something is still to be heard — only while the voice can say it: a
+  // session that failed (or a reply stream that did) is not busy forever.
+  const busy =
+    audible ||
+    (open && said.some((x) => x.fate === "queued")) ||
+    (open && readingOpen && feed.kind === "ready") ||
+    (pendingPlay !== null &&
+      voiceSetup.setup.kind !== "failed" &&
+      voiceSetup.setup.kind !== "unavailable");
+  // Busy: hold the floor (viewed: always; left: only a free one). Quiet:
+  // let it go.
+  useEffect(() => {
+    if (!busy) releaseVoiceFloor(conversationId);
+    else takeVoiceFloor(conversationId, { away: !viewed });
+  }, [busy, viewed, conversationId]);
+  const floorTaken = useFloorTakenFrom(conversationId, { away: !viewed });
+  const yieldRef = useLatestRef(yieldFloor);
+  useEffect(() => {
+    if (floorTaken && busy)
+      yieldRef.current("another conversation's voice took the floor");
+  }, [floorTaken, busy, yieldRef]);
+  useEffect(() => () => releaseVoiceFloor(conversationId), [conversationId]);
+
   return {
     voice,
     pickVoice,
@@ -816,6 +895,8 @@ export function useVoiceMode({
               waiting: false,
             }
           : null,
+    busy,
+    silence: () => yieldFloor("stopped by the user"),
   };
 }
 

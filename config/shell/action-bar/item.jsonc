@@ -1,4 +1,4 @@
-// @hash ba6efbb3f40e
+// @hash db86ffc66248
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -37,6 +37,7 @@
     "ui.theme-engine.quick-theme:quick-theme",
     "hints.help-menu:help",
     "music.background:music",
+    "conversations.conversation-view.voice-mode:voice-away",
     "build:build",
     { "item": "screenshot:screenshot", "hidden": true },
     { "item": "screenshot.draw-on-app:draw-on-app", "hidden": true },

@@ -1,4 +1,4 @@
-// @hash ba6efbb3f40e
+// @hash db86ffc66248
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -9,6 +9,7 @@
   "items": [
     "build:build",
     "config_v2.git-defaults-preview:git-defaults-preview",
+    "conversations.conversation-view.voice-mode:voice-away",
     "hints.help-menu:help",
     "music.background:music",
     "screenshot:screenshot",

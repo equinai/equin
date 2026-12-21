@@ -740,8 +740,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --pad-chip-x`
               - `ui/tokens/density --pad-chip-y`
               - `ui/tokens/shape --radius`
-            - Imported by: 43 plugins — full list in [`plugins/apps/plugins/agent-manager/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/agent-manager/plugins/shell/REFERENCE.md)
-              - `conversations` ×18
+            - Imported by: 44 plugins — full list in [`plugins/apps/plugins/agent-manager/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/agent-manager/plugins/shell/REFERENCE.md)
+              - `conversations` ×19
               - `tasks` ×10
               - `apps` ×5
               - `stats` ×2
@@ -20762,19 +20762,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useSurfaceShowsAppsSideBySide`
           - `useTabs`
       - Cross-plugin:
-        - Imported by: 54 plugins — full list in [`plugins/apps-core/plugins/tabs/REFERENCE.md`](../plugins/apps-core/plugins/tabs/REFERENCE.md)
+        - Imported by: 55 plugins — full list in [`plugins/apps-core/plugins/tabs/REFERENCE.md`](../plugins/apps-core/plugins/tabs/REFERENCE.md)
           - `apps` ×22
           - `apps-core` ×9
           - `debug` ×5
           - `shell` ×3
           - `tasks` ×3
+          - `conversations` ×2
           - `hints` ×2
           - `primitives` ×2
           - `backup`
           - `build`
           - `companions/menu-bar/app-grid`
           - `config_v2/config-link`
-          - `conversations/runtime-sdk`
           - `music/background`
           - `ui/theme-engine/quick-theme`
           - `upstream`
@@ -30360,17 +30360,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/pending-turn`
               - `tasks/decisions`
               - `tasks/decisions/answer-echo`
-        - **`voice-mode`** — Voice mode on a conversation: talk with the agent and hear it. A wave button beside the dictation mic turns it on (per conversation, page state only — first use downloads dictation and the voice), and the prompt box becomes the voice surface (the keyboard gives the prompt back while voice mode keeps going). The microphone stays open: what the user says shows live and is sent as their turn once they pause and an on-device turn model (Smart Turn v3.2) judges from the audio that they sound finished — the engine's draft settled first so the ending is intact; a turn that sounds unfinished (the model's verdict, or an ending on a filler: 'uh', 'and so', 'euh') keeps the floor ('Go on', still listening) and is sent as it is after 3 s of silence — carrying a <voice-mode> token (the Voice mode instructions from Settings → Config, filled with the voice's language and gender), drawn as a Spoken chip and dropped when Stop hands the turn back to the draft. The microphone stays open while the voice speaks: words said over it stop the voice at once and become the user's turn (sent at once while the agent writes, after its running tool otherwise), carrying how far the reply was heard, marked 'heard to here' in the transcript; 'stop' alone stops the agent's turn; the voice's own echo, a cough or an 'mm-hmm' never cut it (judged by the words, not the level). The agent thinks at low effort while voice mode is on (set live), back to its launch level after. Each reply the main agent writes from then on is said sentence by sentence as it streams, never the reply already on screen and never twice, and an open question is said with its options; the reply in the transcript is bright up to the word being said; a reply that cannot be said says so. Microphone mute, the voice picker and End on the surface. Any agent message can be read aloud on demand (Read aloud, a row action; voice mode on or off — off, no microphone): from its start, a new reply taking the voice from it while voice mode is on; while a message is read, a click on a sentence of it moves the voice there, the heard part following. A conversation can be started by voice from a new-task composer (VoiceStartButton, the wave beside its mic; VoiceStartSurface in its place while it runs): a page-level ear (Core.Root) hears the first turn and launches the task with it as a spoken turn, keeps hearing while the task and its agent are made, and hands the microphone to the conversation — opened with voice mode on — at a quiet moment, with the turns said meanwhile sent once, in order. A failure while voice mode is on — the voice, the microphone or the reply's stream lost — files a voice-mode-failed report and a voice-mode log line, beside the yellow surface. Voice mode, server half: registers the Voice mode config — the instructions every spoken turn carries to the agent (an editable prompt with its declared variables: the reply's language and the voice's gender). Registers the voice-mode-failed report kind: the voice, the microphone or the reply's stream lost while voice mode was on, filed by the page.
+        - **`voice-mode`** — Voice mode on a conversation: talk with the agent and hear it. A wave button beside the dictation mic turns it on (per conversation, page state only — first use downloads dictation and the voice), and the prompt box becomes the voice surface (the keyboard gives the prompt back while voice mode keeps going). The microphone stays open: what the user says shows live and is sent as their turn once they pause and an on-device turn model (Smart Turn v3.2) judges from the audio that they sound finished — the engine's draft settled first so the ending is intact; a turn that sounds unfinished (the model's verdict, or an ending on a filler: 'uh', 'and so', 'euh') keeps the floor ('Go on', still listening) and is sent as it is after 3 s of silence — carrying a <voice-mode> token (the Voice mode instructions from Settings → Config, filled with the voice's language and gender), drawn as a Spoken chip and dropped when Stop hands the turn back to the draft. The microphone stays open while the voice speaks: words said over it stop the voice at once and become the user's turn (sent at once while the agent writes, after its running tool otherwise), carrying how far the reply was heard, marked 'heard to here' in the transcript; 'stop' alone stops the agent's turn; the voice's own echo, a cough or an 'mm-hmm' never cut it (judged by the words, not the level). The agent thinks at low effort while voice mode is on (set live), back to its launch level after. Each reply the main agent writes from then on is said sentence by sentence as it streams, never the reply already on screen and never twice, and an open question is said with its options; the reply in the transcript is bright up to the word being said; a reply that cannot be said says so. Microphone mute, the voice picker and End on the surface. The sessions live above the conversation views (a root host per transport scope, one session per conversation): leaving a conversation closes its microphone (nothing said meanwhile is sent to it) while its voice finishes the reply it was saying — sentences not written yet included, never a later reply — and coming back listens again with no press; one voice speaks at a time in the page (the conversation switched to, speaking, silences the one left), and while a left conversation still speaks, an action-bar wave names it, with Open and Stop. Any agent message can be read aloud on demand (Read aloud, a row action; voice mode on or off — off, no microphone): from its start, a new reply taking the voice from it while voice mode is on; while a message is read, a click on a sentence of it moves the voice there, the heard part following. A conversation can be started by voice from a new-task composer (VoiceStartButton, the wave beside its mic; VoiceStartSurface in its place while it runs): a page-level ear (Core.Root) hears the first turn and launches the task with it as a spoken turn, keeps hearing while the task and its agent are made, and hands the microphone to the conversation — opened with voice mode on — at a quiet moment, with the turns said meanwhile sent once, in order. A failure while voice mode is on — the voice, the microphone or the reply's stream lost — files a voice-mode-failed report and a voice-mode log line, beside the yellow surface. Voice mode, server half: registers the Voice mode config — the instructions every spoken turn carries to the agent (an editable prompt with its declared variables: the reply's language and the voice's gender). Registers the voice-mode-failed report kind: the voice, the microphone or the reply's stream lost while voice mode was on, filed by the page.
           - Web:
             - Contributes:
               - `Core.Root` → `VoiceStartHost`
+              - `Core.Root` → `VoiceModeSessions`
+              - `ActionBar.Item` → `VoiceAwayButton`
               - `PromptEditorSlots.FloatingAction` → `VoiceModeEntry`
               - `Conversation.PromptTakeover` → `VoiceModeTakeover`
               - `InlineChip.Tag` "voice-mode-spoken" → `SpokenChip`
               - `ConfigV2.WebRegister` "config"
               - `Reports.KindView` → `VoiceModeFailedKindView`
               - `JsonlRowActions.Item` "read-aloud" → `ReadAloudAction`
-            - Uses: 58 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/voice-mode/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/voice-mode/REFERENCE.md)
+            - Uses: 65 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/voice-mode/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/voice-mode/REFERENCE.md)
               - `media/speech` ×9
               - `primitives/css/ui-kit` ×5
               - `primitives/text-editor` ×5
@@ -30380,9 +30382,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `config_v2` ×2
               - `conversations/conversation-view/jsonl-viewer/row-actions` ×2
               - `conversations/conversation-view/pending-turn` ×2
+              - `primitives/css/control-panel` ×2
               - `primitives/css/toggle-chip` ×2
               - `primitives/latest-ref` ×2
+              - `primitives/networking` ×2
               - `reports` ×2
+              - `apps-core/tabs.useAppLinkProps`
               - `conversations/conversation-view/prompt-input.useSetConversationPromptDraft`
               - `conversations.useLiveConversation`
               - `infra/endpoints.useEndpointMutation`
@@ -30393,11 +30398,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/grid.Grid`
               - `primitives/css/inline.Inline`
               - `primitives/css/rigid.rigidClass`
+              - `primitives/css/row.Row`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
               - `primitives/log-channels.clientLog`
               - `primitives/prompt-editor.PromptEditorSlots`
+              - `shell/action-bar.ActionBar`
               - `shell/notifications.useToast`
               - `ui/icons.Icon`
             - Exports (types):
@@ -63860,14 +63867,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×10
               - `ui/tokens/type-scale` ×8
               - `ui/tokens/shape` ×3
-            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
+            - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
               - `apps` ×14
               - `primitives` ×7
               - `fields` ×6
               - `page` ×6
               - `config_v2` ×3
+              - `conversations` ×3
               - `audience` ×2
-              - `conversations` ×2
               - `hints` ×2
               - `tasks` ×2
               - `ui` ×2
@@ -64593,12 +64600,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×4
               - `ui/tokens/sidebar-metrics` ×4
               - `ui/tokens/shape` ×2
-            - Imported by: 89 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
+            - Imported by: 90 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
               - `apps` ×21
               - `ui` ×16
               - `page` ×11
               - `primitives` ×10
-              - `conversations` ×7
+              - `conversations` ×8
               - `tasks` ×7
               - `companions` ×5
               - `plugin-meta` ×3
@@ -70504,10 +70511,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useTransport`
           - `useTransportScoped`
       - Cross-plugin:
-        - Imported by: 46 plugins — full list in [`plugins/primitives/plugins/networking/REFERENCE.md`](../plugins/primitives/plugins/networking/REFERENCE.md)
+        - Imported by: 47 plugins — full list in [`plugins/primitives/plugins/networking/REFERENCE.md`](../plugins/primitives/plugins/networking/REFERENCE.md)
           - `apps` ×11
           - `primitives` ×7
-          - `conversations` ×5
+          - `conversations` ×6
           - `network` ×5
           - `debug` ×3
           - `framework` ×3
@@ -76611,8 +76618,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionBar.Lead`
           - `ActionBar.Activity`
           - `ActionBar.Glance`
-        - Slot contributors: 21 contributors — full list in [`plugins/shell/plugins/action-bar/REFERENCE.md`](../plugins/shell/plugins/action-bar/REFERENCE.md)
-          - `ActionBar.Item` ×10
+        - Slot contributors: 22 contributors — full list in [`plugins/shell/plugins/action-bar/REFERENCE.md`](../plugins/shell/plugins/action-bar/REFERENCE.md)
+          - `ActionBar.Item` ×11
           - `ActionBar.ViewOption` ×8
           - `ActionBar.Activity` ← `build`
           - `ActionBar.Glance` ← `build`
@@ -76632,6 +76639,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `build`
           - `companions/menu-bar/open-in-window`
           - `config_v2/git-defaults-preview`
+          - `conversations/conversation-view/voice-mode`
           - `framework/cli/build/experimental-marks`
           - `fullscreen`
           - `hints/help-menu`
