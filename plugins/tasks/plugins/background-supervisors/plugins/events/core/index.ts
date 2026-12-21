@@ -51,3 +51,11 @@ export {
   renderEventLine,
   renderEventMessage,
 } from "./internal/message";
+export {
+  formatEventMessageAnswer,
+  readEventMessageAnswer,
+} from "./internal/read-answer";
+export type {
+  EventMessageAnswer,
+  ReadEventMessageAnswer,
+} from "./internal/read-answer";

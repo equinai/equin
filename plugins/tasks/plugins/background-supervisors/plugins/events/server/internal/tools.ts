@@ -8,6 +8,7 @@ import { roleOfConversation } from "@plugins/tasks/plugins/background-supervisor
 import {
   MESSAGES_KEPT_PER_ROLE,
   eventMessageIdKind,
+  formatEventMessageAnswer,
   renderEventLine,
 } from "../../core";
 import { _supervisorEventMessages } from "./tables";
@@ -36,7 +37,9 @@ export const readEventMessageTool = Mcp.tool({
       );
     const messageId = input.message_id.trim();
     if (!eventMessageIdKind.is(messageId))
-      return text(`"${messageId}" is not an event message id (sevmsg-…).`);
+      return text(
+        formatEventMessageAnswer({ kind: "not-an-id", id: messageId }),
+      );
     const m = _supervisorEventMessages;
     const [row] = await db
       .select()
@@ -44,9 +47,12 @@ export const readEventMessageTool = Mcp.tool({
       .where(and(eq(m.id, messageId), eq(m.roleId, role.roleId)));
     if (!row)
       return text(
-        `No event message "${input.message_id}" for your background supervisor (only the last ${MESSAGES_KEPT_PER_ROLE} are kept).`,
+        formatEventMessageAnswer({
+          kind: "not-found",
+          id: input.message_id,
+          kept: MESSAGES_KEPT_PER_ROLE,
+        }),
       );
-    const head = `${row.id} · ${row.events} events · ${row.lines.length} lines · sent ${row.sentAt.toISOString()} (${row.outcome})`;
     const byStream = new Map<string, string[]>();
     for (const l of row.lines) {
       const label = streamLabel(l.streamId);
@@ -56,10 +62,17 @@ export const readEventMessageTool = Mcp.tool({
       ]);
     }
     return text(
-      [
-        head,
-        ...[...byStream].flatMap(([s, ls]) => ["", `## ${s}`, ...ls]),
-      ].join("\n"),
+      formatEventMessageAnswer({
+        kind: "message",
+        id: row.id,
+        events: row.events,
+        lines: row.lines.length,
+        sentAt: row.sentAt.toISOString(),
+        outcome: row.outcome,
+        body: [...byStream]
+          .flatMap(([s, ls]) => ["", `## ${s}`, ...ls])
+          .join("\n"),
+      }),
     );
   },
 });

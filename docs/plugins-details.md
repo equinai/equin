@@ -28626,7 +28626,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallCard`
                       - `primitives/css/cluster.Cluster`
                       - `primitives/css/text.Text`
-                - **`orchestration-tools`** — Renders the task-orchestration MCP tool calls an agent manages its task tree with: edit_task (the task's chip and the edit in words — renamed, track, prerequisites added or removed, armed or disarmed, handed to a background supervisor; inside, one line per field the call set, from an exhaustive per-field table, so no edit is ever hidden; the schema is strict, so a field this view does not know falls back to the generic card with the raw input), drop_task (the dropped task's chip), task_tree (the tree as the agent read it — status icon, title, track and start words, indented, each row opening the task), list_agents (each agent's standing dot, task title and standing, each row opening its conversation), backlog (a background supervisor's waiting tasks as it read them — status icon, title, held or blocked and the track when not main, each row opening the task; the counts by standing in the row), message_agent (the recipient's chip, the message's first line, then the message and how it was delivered), close_task (the task's chip and its result: closed, nothing to close or refused), open_decision (the decision's chip, its label and question in the row; inside, its state pill, question, options with the recommended one marked, and its body), update_decision (the decision's chip and what the update did — closed, noted, replied…; inside, the new state, outcome, reply, note and any rewritten text), list_decisions (the count and hidden closed ones in the row; inside, one line per decision: its state pill, its chip opening it, where it stands and what the user last sent), read_decision (the decision's chip and state pill, where it stands; inside, the question, lineage, outcome, options, body and thread), turn_for (one line: handed back to the supervisor, or waiting on the user and what for; not recorded when `user` named nothing), become_supervisor (a Supervisor pill and the agent's reason, switched or refused; inside, the reason in full), adopt_task (the task's chip and how it was adopted — after which tasks, armed with which model or not armed) and route_task (the task's chip → the background supervisor it went to). A refusal turns the card to its error tone and shows the tool's reason.
+                - **`orchestration-tools`** — Renders the task-orchestration MCP tool calls an agent manages its task tree with: edit_task (the task's chip and the edit in words — renamed, track, prerequisites added or removed, armed or disarmed, handed to a background supervisor; inside, one line per field the call set, from an exhaustive per-field table, so no edit is ever hidden; the schema is strict, so a field this view does not know falls back to the generic card with the raw input), drop_task (the dropped task's chip), task_tree (the tree as the agent read it — status icon, title, track and start words, indented, each row opening the task), list_agents (each agent's standing dot, task title and standing, each row opening its conversation), backlog (a background supervisor's waiting tasks as it read them — status icon, title, held or blocked and the track when not main, each row opening the task; the counts by standing in the row), message_agent (the recipient's chip, the message's first line, then the message and how it was delivered), close_task (the task's chip and its result: closed, nothing to close or refused), open_decision (the decision's chip, its label and question in the row; inside, its state pill, question, options with the recommended one marked, and its body), update_decision (the decision's chip and what the update did — closed, noted, replied…; inside, the new state, outcome, reply, note and any rewritten text), list_decisions (the count and hidden closed ones in the row; inside, one line per decision: its state pill, its chip opening it, where it stands and what the user last sent), read_decision (the decision's chip and state pill, where it stands; inside, the question, lineage, outcome, options, body and thread), turn_for (one line: handed back to the supervisor, or waiting on the user and what for; not recorded when `user` named nothing), become_supervisor (a Supervisor pill and the agent's reason, switched or refused; inside, the reason in full), adopt_task (the task's chip and how it was adopted — after which tasks, armed with which model or not armed) route_task (the task's chip → the background supervisor it went to), read_event_message (the event message's chip, its event and line counts; inside, its lines by stream as markdown; an unknown or no longer kept id in the error tone) and the retired submit_outcome_report (old transcripts: the report's headline and where the work stood — pushed, waiting for its push, nothing to push; inside, the report as markdown and its question). A refusal turns the card to its error tone and shows the tool's reason.
                   - Web:
                     - Contributes:
                       - `renderer` "edit_task$" → `ParsedToolView`
@@ -28644,6 +28644,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `renderer` "__become_supervisor$" → `ParsedToolView`
                       - `renderer` "__adopt_task$" → `ParsedToolView`
                       - `renderer` "__route_task$" → `ParsedToolView`
+                      - `renderer` "__read_event_message$" → `ParsedToolView`
+                      - `renderer` "__submit_outcome_report$" → `ParsedToolView`
                     - Uses:
                       - `active-data/id-chip.IdChip`
                       - `conversations/conversation-view.useConversationOpener`
@@ -78741,6 +78743,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/icons/saved-names.SavedSymbolNameSchema`
             - Exports (types):
               - `EventLine`
+              - `EventMessageAnswer`
               - `EventMessageId`
               - `EventRoute`
               - `EventSettings`
@@ -78748,6 +78751,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `IdlePolicy`
               - `MessageOutcome`
               - `PendingEventId`
+              - `ReadEventMessageAnswer`
               - `RouteEventStreamBody`
               - `UpdateEventSettingsBody`
             - Exports (values):
@@ -78769,6 +78773,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `EventStreamInfoSchema`
               - `eventStreams`
               - `flushRoleEvents`
+              - `formatEventMessageAnswer`
               - `GAP_MINUTES_MAX`
               - `IDLE_POLICIES`
               - `MESSAGE_LINES_SHOWN`
@@ -78777,6 +78782,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `nextMessageAt`
               - `PENDING_PER_ROLE_MAX`
               - `pendingEventIdKind`
+              - `readEventMessageAnswer`
               - `renderEventLine`
               - `renderEventMessage`
               - `ROUTE_KINDS_MAX`
@@ -78787,6 +78793,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `conversations/conversation-view/jsonl-viewer/missing-renderers`
+              - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
               - `conversations/workspace/repo/project-runs`
               - `tasks/background-supervisors/events/report-streams`
               - `tasks/background-supervisors/pane`
@@ -80225,12 +80232,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Core:
             - Uses: `tasks/orchestration/mandate/policy.defineCapability`
             - Exports (types):
+              - `ReadSubmitOutcomeReportAnswer`
               - `ReadTurnForAnswer`
+              - `SubmittedReportStanding`
               - `TurnForAnswer`
             - Exports (values):
               - `formatTurnForAnswer`
+              - `readSubmitOutcomeReportAnswer`
               - `readTurnForAnswer`
               - `reportRequired`
+              - `SUBMITTED_REPORT_STANDINGS`
           - Cross-plugin:
             - Imported by:
               - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
