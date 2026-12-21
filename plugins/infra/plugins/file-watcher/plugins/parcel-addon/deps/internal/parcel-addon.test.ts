@@ -1234,3 +1234,155 @@ describe.skipIf(process.platform !== "darwin")(
     );
   },
 );
+
+/**
+ * A libc interposer (DYLD_INSERT_LIBRARIES) for the two EINTRs an open meets.
+ * TCCSIM: waits 1.1 s, then fails EINTR — as macOS fails the open of a
+ * privacy-protected folder (~/Desktop, ~/Documents, ~/.Trash…) whose consent
+ * check tccd did not answer (after ~5 s; no signal involved, and a retry
+ * waits and fails the same). ONCESIG: the first open fails EINTR at once, as
+ * a signal interrupting it does; later ones go through. ALWAYSSIG: every open
+ * fails EINTR at once.
+ */
+const OPEN_EINTR_C = `
+#include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <string.h>
+#include <unistd.h>
+#define INTERPOSE(r, f) __attribute__((used)) static struct { const void *r; const void *f; } interpose_##f \\
+  __attribute__((section("__DATA,__interpose"))) = { (const void *)&r, (const void *)&f };
+static int interrupted_once = 0;
+static int eintr_open(const char *p, int flags, ...) {
+  int mode = 0;
+  if (flags & O_CREAT) { va_list a; va_start(a, flags); mode = va_arg(a, int); va_end(a); }
+  if (p && strstr(p, "TCCSIM")) { usleep(1100000); errno = EINTR; return -1; }
+  if (p && strstr(p, "ALWAYSSIG")) { errno = EINTR; return -1; }
+  if (p && strstr(p, "ONCESIG") && !interrupted_once) { interrupted_once = 1; errno = EINTR; return -1; }
+  return open(p, flags, mode);
+}
+INTERPOSE(eintr_open, open)
+`;
+
+describe.skipIf(process.platform !== "darwin")(
+  "parcel-watcher-addon (kqueue): an open interrupted (EINTR)",
+  () => {
+    test(
+      "after a consent wait is a protected entry, listed unwatched; a signal's is retried, then a failure",
+      async () => {
+        // crash-1778578729737-j7mmbv: the children watch of `~` opens each of
+        // its entries, and while tccd did not answer, ~/Desktop's open failed
+        // EINTR — "error watching /Users/<me>: Interrupted system call" —
+        // and the whole watch with it. In a child whose libc fails opens as
+        // OPEN_EINTR_C does: a watch of the folder holding a protected entry
+        // opens, hears its other entries and the protected one coming and
+        // going; an entry whose open a signal interrupted once is watched (a
+        // write to it heard); a watch of the protected folder itself fails,
+        // naming privacy protection; one meeting a signal on every try fails,
+        // naming no privacy protection.
+        const ready = await ensureDep(
+          parcelWatcherAddon,
+          execContextForTests(),
+        );
+        const build = tempDir("eintr-lib");
+        writeFileSync(join(build, "eintr.c"), OPEN_EINTR_C);
+        execFileSync("cc", [
+          "-dynamiclib",
+          "-o",
+          join(build, "eintr.dylib"),
+          join(build, "eintr.c"),
+        ]);
+        const home = tempDir("eintr-home");
+        mkdirSync(join(home, "TCCSIM-Desktop"));
+        writeFileSync(join(home, "plain.txt"), "x");
+        writeFileSync(join(home, "ONCESIG.log"), "x");
+        const noisy = tempDir("eintr-noisy");
+        writeFileSync(join(noisy, "ALWAYSSIG.log"), "x");
+        const script = `
+          const [wrapperPath, addonPath, home, noisy] = process.argv.slice(-4);
+          const { appendFileSync, mkdirSync, rmSync, writeFileSync } = require("node:fs");
+          const { join } = require("node:path");
+          const addon = require(wrapperPath).createWrapper(require(addonPath));
+          const errors = [];
+          const events = [];
+          const until = async (seen) => {
+            for (let i = 0; i < 500 && !seen(); i++) await new Promise((r) => setTimeout(r, 10));
+            return seen();
+          };
+          const opts = { backend: "kqueue", depth: 1 };
+          const failureOf = async (dir) => {
+            try {
+              const own = await addon.subscribe(dir, () => {}, opts);
+              await own.unsubscribe();
+              return null;
+            } catch (err) {
+              return err.message;
+            }
+          };
+          const sub = await addon.subscribe(home, (err, batch) => {
+            if (err) errors.push(err.message);
+            events.push(...batch);
+          }, opts);
+          const named = (name, type) => events.some((e) => e.path === join(home, name) && e.type === type);
+          writeFileSync(join(home, "plain.txt"), "y");
+          const heardWrite = await until(() => named("plain.txt", "update"));
+          appendFileSync(join(home, "ONCESIG.log"), "y");
+          const heardInterruptedOnce = await until(() => named("ONCESIG.log", "update"));
+          mkdirSync(join(home, "TCCSIM-Documents"));
+          const heardNew = await until(() => named("TCCSIM-Documents", "create"));
+          rmSync(join(home, "TCCSIM-Desktop"), { recursive: true });
+          const heardGone = await until(() => named("TCCSIM-Desktop", "delete"));
+          await sub.unsubscribe();
+          const rootFailure = await failureOf(join(home, "TCCSIM-Documents"));
+          const signalFailure = await failureOf(noisy);
+          console.log(JSON.stringify({ heardWrite, heardInterruptedOnce, heardNew, heardGone, errors, rootFailure, signalFailure }));
+          process.exit(0);`;
+        const child = spawn(
+          process.execPath,
+          [
+            "-e",
+            script,
+            createRequire(import.meta.url).resolve("@parcel/watcher/wrapper"),
+            builtFile(ready),
+            home,
+            noisy,
+          ],
+          {
+            stdio: ["ignore", "pipe", "pipe"],
+            env: {
+              ...process.env,
+              DYLD_INSERT_LIBRARIES: join(build, "eintr.dylib"),
+            },
+          },
+        );
+        let out = "";
+        let err = "";
+        child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
+        child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
+        const code = await new Promise<number | null>((resolve) =>
+          child.on("exit", (c) => resolve(c)),
+        );
+        expect({ code, err }).toEqual({ code: 0, err: "" });
+        const result = JSON.parse(out) as {
+          rootFailure: string | null;
+          signalFailure: string | null;
+        };
+        // Before: the subscribe of home threw "error watching <home>:
+        // Interrupted system call" (the protected entry, and the signal).
+        expect(result).toMatchObject({
+          heardWrite: true,
+          heardInterruptedOnce: true,
+          heardNew: true,
+          heardGone: true,
+          errors: [],
+        });
+        expect(result.rootFailure).toContain(
+          "Interrupted system call (macOS privacy protection",
+        );
+        expect(result.signalFailure).toContain("Interrupted system call");
+        expect(result.signalFailure).not.toContain("privacy protection");
+      },
+      15 * 60_000,
+    );
+  },
+);

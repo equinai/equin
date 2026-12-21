@@ -139,6 +139,23 @@ plugin ships the fixed build.
     diff: heard coming and going by its folder's diff, never written.
     Upstream failed the whole subscription, so no kqueue watch of `~` (the
     engine's `children` depth) could open;
+    - **EINTR after a wait is privacy protection too**
+      (`src/unix/consent.hh`, shared by `openEntry` and `readTree`): an open
+      of a TCC-protected folder (`~/Desktop`, `~/Documents`, `~/Downloads`,
+      `~/Movies`, `~/Music`, `~/.Trash`) waits for tccd's consent answer and
+      fails EINTR when none comes within ~5 s (tccd busy around sleep /
+      DarkWake, or no app it can ask). Measured on macOS 26: a process
+      catching every signal saw none, and a second open waited 5 s and
+      failed the same. Read as a failure, it failed the children watch of
+      `~` and everything riding it (crash-1778578729737-j7mmbv, ~700 since
+      2026-05). A signal's EINTR comes at once (an open on a network mount or
+      FUSE): an EINTR after at least `CONSENT_WAIT_FLOOR` (1 s) is the
+      consent check — listed, never retried — and a faster one a signal: the
+      entry's open is retried (4 tries), then fails like any other error;
+      fts's listing cannot be retried, so a fast EINTR there fails the
+      subscription as before. Each protected entry still costs its 5 s wait,
+      serially, at a subscribe of its folder. A watch ROOTED at such a folder
+      fails, its message naming privacy protection (`failureText`);
   - only an entry kqueue's vnode filter can watch is opened, decided by its
     kind before any `open(2)` (`watchableKind`): a regular file, a folder or
     a symlink. A socket (its open fails EOPNOTSUPP — "error

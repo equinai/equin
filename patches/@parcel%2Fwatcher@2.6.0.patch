@@ -506,7 +506,7 @@ index 057b61b83385793a2f13c7adc8c2e983bef67538..9f3f89517fcfcba15e1c36ad127b61ab
    return runner->queue();
  }
 diff --git a/src/kqueue/KqueueBackend.cc b/src/kqueue/KqueueBackend.cc
-index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7fb6d68e34 100644
+index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a11687238e65 100644
 --- a/src/kqueue/KqueueBackend.cc
 +++ b/src/kqueue/KqueueBackend.cc
 @@ -1,4 +1,5 @@
@@ -515,7 +515,15 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
  #include <poll.h>
  #include <unistd.h>
  #include <libgen.h>
-@@ -15,8 +16,22 @@
+@@ -6,6 +7,7 @@
+ #include <fcntl.h>
+ #include <sys/stat.h>
+ #include "KqueueBackend.hh"
++#include "../unix/consent.hh"
+ 
+ #if __APPLE__
+ #define st_mtim st_mtimespec
+@@ -15,8 +17,22 @@
  #define O_EVTONLY O_RDONLY
  #endif
  
@@ -538,7 +546,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
  void KqueueBackend::start() {
    if ((mKqueue = kqueue()) < 0) {
      throw std::runtime_error(std::string("Unable to open kqueue: ") + strerror(errno));
-@@ -46,6 +61,43 @@ void KqueueBackend::start() {
+@@ -46,6 +62,43 @@ void KqueueBackend::start() {
      throw std::runtime_error(std::string("Unable to watch pipe: ") + strerror(errno));
    }
  
@@ -582,7 +590,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
    notifyStarted();
  
    struct kevent events[128];
-@@ -58,13 +110,73 @@ void KqueueBackend::start() {
+@@ -58,13 +111,73 @@ void KqueueBackend::start() {
  
      // Track all of the watchers that are touched so we can notify them at the end of the events.
      std::unordered_set<WatcherRef> watchers;
@@ -657,7 +665,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
        }
  
        auto it = mFdToEntry.find(fd);
-@@ -75,41 +187,344 @@ void KqueueBackend::start() {
+@@ -75,41 +188,345 @@ void KqueueBackend::start() {
  
        DirEntry *entry = it->second;
  
@@ -971,7 +979,8 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
 +}
 +
 +// equin: an entry open(2) refuses for its permissions (EACCES) or macOS
-+// privacy protection (EPERM) — listed, never watched.
++// privacy protection (EPERM, or a consent check unanswered — `consent.hh`) —
++// listed, never watched.
 +static bool unopenable(int err) {
 +  return err == EACCES || err == EPERM;
 +}
@@ -1023,7 +1032,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
  }
  
  KqueueBackend::~KqueueBackend() {
-@@ -117,141 +532,622 @@ KqueueBackend::~KqueueBackend() {
+@@ -117,141 +534,643 @@ KqueueBackend::~KqueueBackend() {
    mEndedSignal.wait();
  }
  
@@ -1055,7 +1064,28 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
 +  // equin: O_NONBLOCK — an entry replaced by a FIFO between its kind's
 +  // check and this open would otherwise wait for a writer, holding a diff
 +  // worker (and the backend's ending, which joins it) indefinitely.
-+  int fd = open(path.c_str(), O_EVTONLY | O_NONBLOCK | (isRoot ? 0 : O_SYMLINK));
++  //
++  // EINTR: a consent check unanswered (`consent.hh`) is the entry being
++  // privacy-protected — listed, never watched, never retried (each try waits
++  // ~5 s). A signal's is retried, up to OPEN_SIGNAL_TRIES opens, then a
++  // failure like any other.
++  static const int OPEN_SIGNAL_TRIES = 4;
++  int fd = -1;
++  for (int tries = 1;; tries++) {
++    auto started = std::chrono::steady_clock::now();
++    fd = open(path.c_str(), O_EVTONLY | O_NONBLOCK | (isRoot ? 0 : O_SYMLINK));
++    if (fd > 0 || errno != EINTR) {
++      break;
++    }
++    int err = errno;
++    if (consentUnanswered(err, std::chrono::steady_clock::now() - started)) {
++      return { WatchResult::Unwatched, -1, err, true };
++    }
++    if (tries == OPEN_SIGNAL_TRIES) {
++      errno = err;
++      break;
++    }
++  }
 +  if (fd <= 0) {
 +    int err = errno;
 +    if (vanished(err)) {
@@ -1173,10 +1203,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
 +  // closed.
 +  closeAll(closing);
 +}
- 
--    if (kevent(mKqueue, &event, 1, NULL, 0, 0)) {
--      close(fd);
--      return false;
++
 +// equin: the backend is dropped once nothing is subscribed — never while a
 +// subscription is being read off the lock: it would be made in a backend no
 +// longer shared, whose thread ends when its last holder lets go.
@@ -1193,7 +1220,10 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
 +void KqueueBackend::subscribe(WatcherRef watcher) {
 +  throw std::logic_error("KqueueBackend subscribes through watch()");
 +}
-+
+ 
+-    if (kevent(mKqueue, &event, 1, NULL, 0, 0)) {
+-      close(fd);
+-      return false;
 +void KqueueBackend::unsubscribe(WatcherRef watcher) {
 +  std::vector<int> closing;
 +  forget(watcher, closing);
@@ -1238,14 +1268,14 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
 +      // Gone since the listing: not in the tree, so a re-creation is a create.
 +      gone.push_back(path);
 +      continue;
-+    }
+     }
 +    // Nothing of a failed subscription stays behind. Upstream left the
 +    // entries it had watched so far in the backend — their descriptors held,
 +    // their tree alive and diffed for the life of the process.
 +    for (auto open = prepared.opened.begin(); open != prepared.opened.end(); open++) {
 +      close(open->second);
-     }
-+    throw WatcherError(std::string("error watching " + watcher->mDir + ": " + (opening.err != 0 ? strerror(opening.err) : "unknown error")), watcher);
++    }
++    throw WatcherError(std::string("error watching " + watcher->mDir + ": " + failureText(opening.err, opening.consent)), watcher);
 +  }
 +  for (auto it = gone.begin(); it != gone.end(); it++) {
 +    // A directory takes its entries with it, and some may be opened already
@@ -1291,7 +1321,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
 +  EV_SET(&event, fd, EVFILT_VNODE, EV_ENABLE, VNODE_NOTES, 0, 0);
 +  return kevent(mKqueue, &event, 1, NULL, 0, 0) == 0;
 +}
- 
++
 +// equin: open one entry and register it, disabled (`registerFd`). Off the lock.
 +Opening KqueueBackend::openAndRegister(const std::string &path, bool isRoot) {
 +  Opening opening = openEntry(path, isRoot);
@@ -1302,7 +1332,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
 +  }
 +  return opening;
 +}
-+
+ 
 +// equin: under the backend's lock — registration and the tables only, no
 +// file-system call. A registration that fails undoes the rest (`closing`:
 +// closed by the caller once off the lock).
@@ -1729,7 +1759,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
      for (auto entry = tree->entries.begin(); entry != tree->entries.end();) {
  
        if (
-@@ -270,31 +1166,105 @@ bool KqueueBackend::compareDir(int fd, std::string &path, std::unordered_set<Wat
+@@ -270,31 +1189,105 @@ bool KqueueBackend::compareDir(int fd, std::string &path, std::unordered_set<Wat
            }
          }
  
@@ -1848,7 +1878,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..6d8490169b2dcb8ac96619191eb41b7f
        }
  
 diff --git a/src/kqueue/KqueueBackend.hh b/src/kqueue/KqueueBackend.hh
-index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..ba5a4bca50aa69b08a5ad45ff43a1c5ee8572016 100644
+index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..f163c823494891318d42d2b98f5566f10d0b7803 100644
 --- a/src/kqueue/KqueueBackend.hh
 +++ b/src/kqueue/KqueueBackend.hh
 @@ -2,6 +2,13 @@
@@ -1865,7 +1895,7 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..ba5a4bca50aa69b08a5ad45ff43a1c5e
  #include <sys/event.h>
  #include "../shared/BruteForceBackend.hh"
  #include "../DirTree.hh"
-@@ -12,12 +19,97 @@ struct KqueueSubscription {
+@@ -12,12 +19,100 @@ struct KqueueSubscription {
    std::string path;
    std::shared_ptr<DirTree> tree;
    int fd;
@@ -1887,6 +1917,9 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..ba5a4bca50aa69b08a5ad45ff43a1c5e
 +  WatchResult result;
 +  int fd;  // Watched: the descriptor (registered disabled, once opened by the backend)
 +  int err;
++  // Unwatched for a consent check unanswered (EINTR after the wait,
++  // `consent.hh`), not a signal's.
++  bool consent = false;
 +};
 +
 +// equin: a subscription's tree, read and its entries opened off the backend's
@@ -1963,7 +1996,7 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..ba5a4bca50aa69b08a5ad45ff43a1c5e
    void subscribe(WatcherRef watcher) override;
    void unsubscribe(WatcherRef watcher) override;
  private:
-@@ -26,10 +118,62 @@ private:
+@@ -26,10 +121,62 @@ private:
    std::unordered_multimap<std::string, KqueueSubscription> mSubscriptions;
    std::unordered_map<int, DirEntry *> mFdToEntry;
    Signal mEndedSignal;
@@ -2205,11 +2238,59 @@ index de7a73d1e9549300408fbb56dec837720eed80d1..46e7462bcdc77891eec59ad80d9fa59d
    void readTree(WatcherRef watcher, std::shared_ptr<DirTree> tree);
  };
  
+diff --git a/src/unix/consent.hh b/src/unix/consent.hh
+new file mode 100644
+index 0000000000000000000000000000000000000000..65a258c195545af0c2a8db598fa11850ed7952c2
+--- /dev/null
++++ b/src/unix/consent.hh
+@@ -0,0 +1,34 @@
++#pragma once
++
++#include <cerrno>
++#include <chrono>
++#include <cstring>
++#include <string>
++
++// equin: macOS privacy protection, as an open(2) of a protected folder meets
++// it. An open of a TCC-protected folder (~/Desktop, ~/Documents, ~/Downloads,
++// ~/Movies, ~/Music, ~/.Trash) waits for tccd's consent answer and, when none
++// comes within ~5 s (tccd busy around sleep / DarkWake, or no app it can ask
++// on the process's behalf), fails EINTR — with no signal sent. Measured on
++// macOS 26: a process catching every signal saw none, every open waited 5.0 s,
++// and a second open waited 5 s and failed the same, so retrying it is another
++// 5 s. Read as a failure, it failed every kqueue watch of `~` ("error watching
++// /Users/<me>: Interrupted system call", crash-1778578729737-j7mmbv, ~700
++// since 2026-05). A signal interrupts at once instead (an open on a network
++// mount or FUSE, whose handler lacks SA_RESTART): EINTR after a wait of at
++// least CONSENT_WAIT_FLOOR is the consent check, and anything faster a signal,
++// which the caller retries or reports. No flaw in our API: the kernel spells
++// both the same, and only the wait tells them apart.
++static const std::chrono::milliseconds CONSENT_WAIT_FLOOR(1000);
++
++inline bool consentUnanswered(int err, std::chrono::steady_clock::duration waited) {
++  return err == EINTR && waited >= CONSENT_WAIT_FLOOR;
++}
++
++// Why a call failed, in words: strerror, and what a consent wait means.
++inline std::string failureText(int err, bool consent) {
++  if (consent) {
++    return std::string(strerror(err)) + " (macOS privacy protection: its consent check got no answer)";
++  }
++  return err != 0 ? std::string(strerror(err)) : std::string("unknown error");
++}
 diff --git a/src/unix/fts.cc b/src/unix/fts.cc
-index d50c3e4931eb29a408ea29c1394a3fc977349455..ea679c91ea864be7b93b3d3a675679596428d1b9 100644
+index d50c3e4931eb29a408ea29c1394a3fc977349455..7b24bdb721a7805988c03df6051ee619a9f62574 100644
 --- a/src/unix/fts.cc
 +++ b/src/unix/fts.cc
-@@ -18,7 +18,18 @@
+@@ -10,6 +10,7 @@
+ #include <sys/stat.h>
+ #include "../DirTree.hh"
+ #include "../shared/BruteForceBackend.hh"
++#include "consent.hh"
+ 
+ #define CONVERT_TIME(ts) ((uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec)
+ #if __APPLE__
+@@ -18,7 +19,18 @@
  
  void BruteForceBackend::readTree(WatcherRef watcher, std::shared_ptr<DirTree> tree) {
    char *paths[2] {(char *)watcher->mDir.c_str(), NULL};
@@ -2229,29 +2310,47 @@ index d50c3e4931eb29a408ea29c1394a3fc977349455..ea679c91ea864be7b93b3d3a67567959
    if (!fts) {
      throw WatcherError(strerror(errno), watcher);
    }
-@@ -28,6 +39,21 @@ void BruteForceBackend::readTree(WatcherRef watcher, std::shared_ptr<DirTree> tr
+@@ -26,10 +38,38 @@ void BruteForceBackend::readTree(WatcherRef watcher, std::shared_ptr<DirTree> tr
+   FTSENT *node;
+   bool isRoot = true;
  
++  // equin: each fts_read timed: the one handing out a folder it could not
++  // list waited on that listing's open, so a consent check unanswered shows as
++  // EINTR after the wait (`consent.hh`).
++  auto reading = std::chrono::steady_clock::now();
    while ((node = fts_read(fts)) != NULL) {
++    auto waited = std::chrono::steady_clock::now() - reading;
++    struct Restart { std::chrono::steady_clock::time_point &at; ~Restart() { at = std::chrono::steady_clock::now(); } } restart { reading };
++    bool consent = node->fts_errno != 0 && consentUnanswered(node->fts_errno, waited);
      if (node->fts_errno) {
-+      // equin: an entry below the root that went between the directory's
++      // equin: by fts's level, not `isRoot` (false from the root's first
++      // visit, so the root's own listing failing read as an entry's).
++      // An entry below the root that went between the directory's
 +      // listing and its stat (another process pruning it), or that this watcher
 +      // ignores, is simply not part of the tree — upstream failed the whole
 +      // subscription on it ("No such file or directory").
-+      if (!isRoot && (node->fts_errno == ENOENT || watcher->isIgnored(std::string(node->fts_path)))) {
++      if (node->fts_level != FTS_ROOTLEVEL && (node->fts_errno == ENOENT || watcher->isIgnored(std::string(node->fts_path)))) {
 +        continue;
 +      }
 +      // equin: a folder below the root this account may not list (macOS
 +      // privacy protection: ~/.Trash without Full Disk Access) is still an
 +      // entry — added at its preorder visit — with no entries of its own
 +      // known. Upstream failed the whole subscription on it ("Operation not
-+      // permitted"), so no watch of `~` could open.
-+      if (!isRoot && (node->fts_errno == EACCES || node->fts_errno == EPERM)) {
++      // permitted"), so no watch of `~` could open. A consent check
++      // unanswered (`consent.hh`) is the same protection.
++      if (node->fts_level != FTS_ROOTLEVEL && (node->fts_errno == EACCES || node->fts_errno == EPERM || consent)) {
 +        continue;
 +      }
++      // Read before fts_close, which frees the node (upstream read it after:
++      // "Undefined error: 0").
++      int err = node->fts_errno;
        fts_close(fts);
-       throw WatcherError(strerror(node->fts_errno), watcher);
+-      throw WatcherError(strerror(node->fts_errno), watcher);
++      throw WatcherError(failureText(err, consent), watcher);
      }
-@@ -42,8 +68,39 @@ void BruteForceBackend::readTree(WatcherRef watcher, std::shared_ptr<DirTree> tr
+ 
+     if (isRoot && !(node->fts_info & FTS_D)) {
+@@ -42,8 +82,39 @@ void BruteForceBackend::readTree(WatcherRef watcher, std::shared_ptr<DirTree> tr
        continue;
      }
  

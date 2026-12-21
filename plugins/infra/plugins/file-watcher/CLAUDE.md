@@ -421,7 +421,8 @@ right after `start` / `acquire` is heard, so "arm, then read" is correct.
   delivered, which the FSEvents stream (started "since now") never reports.
   A change around the move may be heard twice, never lost. The dir going is its own descriptor firing,
   checked against the inode, reported once. An entry this account may not
-  open (macOS privacy protection: `~/.Trash` without Full Disk Access), or
+  open (macOS privacy protection: `~/.Trash` without Full Disk Access, or
+  a protected folder whose consent check tccd did not answer — EINTR), or
   whose kind kqueue cannot watch (a socket, a FIFO, a device), is listed
   with no descriptor (the patched addon, `parcel-addon`): heard coming and
   going, not written. A symlink entry is watched as the link (`O_SYMLINK`):
