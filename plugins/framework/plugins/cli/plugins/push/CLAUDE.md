@@ -90,14 +90,13 @@ writes: it is printed when each ends (spawn has no streaming form).
 replay onto), so the commit carries the push trailer itself
 instead of receiving it from the rebase's `--exec`.
 
-## The test gate (before the mutex)
+## No test gate
 
-After the commit step and before the mutex, a worktree push runs every test
-file whose test digest moved since the merge base with `main` (a proving pass
-already recorded at the same digest counts) and refuses the push when one
-newly fails — told apart from a test already failing on main, and from one
-that fails only in the batch. Not run for `--from-main`. See
-[`plugins/test-gate/CLAUDE.md`](plugins/test-gate/CLAUDE.md).
+A push no longer runs the affected-tests gate (`plugins/test-gate`): disabled
+at the user's request (task-1797887316-f92tyr) after a `bun.lock` change made
+every push run the whole suite before the mutex (2026-12-21). The plugin is
+kept, uncalled; main's test runner still reports a test that a landed change
+breaks (`debug/tests/failing-report`).
 
 ## The critical section
 
@@ -338,7 +337,6 @@ queues behind the mutex it was holding.
     - `framework/cli/op-runtime.reportInterruptedPredecessorSync`
     - `framework/cli/op-runtime.runCheckSubprocess`
     - `framework/cli/op-runtime.signalOriginTap`
-    - `framework/cli/push/test-gate.runTestGate`
     - `reports/engine.resolveFixedReports`
 - Sub-plugins:
   - **`test-gate`** — The push's test gate: before the push mutex, run every test file whose test digest moved since the merge base (a pass already recorded at the same digest counts), and refuse the push when one newly…

@@ -1,5 +1,9 @@
 # test-gate
 
+**Disabled: `./equin push` does not call it** (task-1797887316-f92tyr, at the
+user's request: a `bun.lock` change made every push run the whole suite).
+What follows describes the gate as it ran.
+
 The push's test gate: `./equin push` (worktree mode) runs the tests its change
 affects and refuses a change that newly breaks one. Design and measurements:
 [`research/2026-11-23-framework-push-affected-tests-gate.md`](../../../../../../../../research/2026-11-23-framework-push-affected-tests-gate.md).
@@ -227,8 +231,6 @@ a cap would let exactly the wide changes through untested.
     - `plugin-meta/plugin-records.OpenRecordStore`
   - Exports (types): `TestGateResult`
   - Exports (values): `runTestGate`
-- Cross-plugin:
-  - Imported by: `framework/cli/push`
 - Core:
   - Exports (types):
     - `CaseSuspicion`

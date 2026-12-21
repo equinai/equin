@@ -41992,7 +41992,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/op-runtime.reportInterruptedPredecessorSync`
               - `framework/cli/op-runtime.runCheckSubprocess`
               - `framework/cli/op-runtime.signalOriginTap`
-              - `framework/cli/push/test-gate.runTestGate`
               - `reports/engine.resolveFixedReports`
           - Plugins:
             - **`test-gate`** — The push's test gate: before the push mutex, run every test file whose test digest moved since the merge base (a pass already recorded at the same digest counts), and refuse the push when one newly fails — telling a test that already fails on main (its verdict at the merge base, established by running it there in a scratch checkout when none is recorded) from one this change broke, and a batch-only failure (passes when run again alone) from a real one.
@@ -42009,8 +42008,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `plugin-meta/plugin-records.OpenRecordStore`
                 - Exports (types): `TestGateResult`
                 - Exports (values): `runTestGate`
-              - Cross-plugin:
-                - Imported by: `framework/cli/push`
               - Core:
                 - Exports (types):
                   - `CaseSuspicion`

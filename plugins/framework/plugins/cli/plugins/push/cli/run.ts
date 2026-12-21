@@ -67,7 +67,6 @@ import { resolveFixedReports } from "@plugins/reports/plugins/engine/cli";
 import { attemptOfBranch } from "@plugins/tasks/plugins/tasks-core/core";
 import { resolveCitedIds } from "./cited-ids";
 import { landPush } from "./land";
-import { runTestGate } from "@plugins/framework/plugins/cli/plugins/push/plugins/test-gate/cli";
 import { loadRepoFiles } from "@plugins/framework/plugins/tooling/core";
 import { removeDeadCompositionOutputs } from "@plugins/framework/plugins/tooling/plugins/codegen/plugins/composition-registries/core";
 
@@ -779,15 +778,12 @@ const pushAction: CliAction<
     return;
   }
 
-  // 1c. The test gate (`plugins/test-gate`): every test the change affects —
-  //     its digest moved since the merge base with main — must not newly
-  //     fail. BEFORE the mutex: it is the slowest step (minutes for a wide
-  //     change), and every queued push would wait on it. It tests the
-  //     committed HEAD, not the rebased tree that lands — a conflict with what
-  //     main gained since the merge base is main's idle runner's to catch.
-  //     Not run for `--from-main` (handled above): a user-driven emergency path.
-  const gate = await runTestGate(root0);
-  if (!gate.ok) process.exit(1);
+  // 1c. No test gate. The affected-tests gate (`plugins/test-gate`) is
+  //     disabled at the user's request (task-1797887316-f92tyr): on
+  //     2026-12-21 a `bun.lock` change moved every test digest, so each such
+  //     push ran the whole suite (4,002 files, 73 min under memory pressure)
+  //     before the mutex, beside every other push doing the same. Main's own
+  //     test runner still files a `test-failing` report for a break that lands.
 
   // Steps 2–7 touch the shared main worktree and must be serialized
   // across all concurrent agents. The flock is held for the entire
