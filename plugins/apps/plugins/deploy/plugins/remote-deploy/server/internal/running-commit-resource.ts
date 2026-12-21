@@ -1,7 +1,11 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@plugins/database/server";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
-import { refHeadServed } from "@plugins/infra/plugins/git/plugins/git-watcher/server";
+import {
+  lastKnownMainSha,
+  refHeadServed,
+} from "@plugins/infra/plugins/git/plugins/git-watcher/server";
+import { createGitStateMemo } from "@plugins/infra/plugins/git/plugins/git-read-cache/server";
 import { serveValue } from "@plugins/network/plugins/live/server";
 import {
   countCommitsBehind,
@@ -53,21 +57,65 @@ async function latestShip(deploymentId: string): Promise<LatestShip> {
     : { kind: "none" };
 }
 
+/*
+ * The git half, read only when what it reads moved. Its answer is fixed by
+ * the newest ship and `main`'s sha: a commit's subject and the count between
+ * two shas never change. Yet `deploy.site-health` folds it into every
+ * recompute — a link changing state, a public-path probe, each main
+ * restart's subscribe and its links coming up — and each re-ran four serial
+ * git spawns: 1.9–2.6 s per restart on a loaded host, ~85% of it spawn:git
+ * (report-1797639600-y6josc). So it is memoized per deployment on exactly
+ * those facts, `main`'s sha as git-watcher holds it in memory (no
+ * subprocess), and that sha is the one counted against. Until the watcher
+ * has read it once (not seeded), the signature never matches and `main` is
+ * read from git. A `not known` answer is never kept: `cat-file` says it for
+ * any failure (a timeout on a loaded host included), and a commit can become
+ * known without `main` moving (a fetch) — the next read retries it, as
+ * before.
+ */
+const runningCommitMemo = createGitStateMemo<RunningCommit>({
+  name: "deploy.running-commit",
+});
+
+/** A signature no entry carries while `main`'s sha is unknown. */
+function shipSignature(latest: LatestShip, mainSha: string | null): string {
+  if (mainSha === null) return `unknown:${crypto.randomUUID()}`;
+  return JSON.stringify([latest, mainSha]);
+}
+
 /**
  * What one deployment is running, against `main` — the `deploy.running-commit`
  * answer, for a server-side reader (the site-health fold). Reads
- * `deploy_runs` and git; its change signals are the same as the value's:
+ * `deploy_runs` (one indexed row) every time, and git only when the newest
+ * ship or `main` moved; its change signals are the same as the value's:
  * a run row landing, `main` moving (`refHeadServed`).
  */
 export async function readRunningCommit(
   deploymentId: string,
 ): Promise<RunningCommit> {
-  return computeRunningCommit(await latestShip(deploymentId), {
-    subject: (sha) => readCommitSubject(sha, REPO_ROOT),
-    mainSha: () => readRefSha(MAIN_REF, REPO_ROOT),
-    behind: (sha, ref) => countCommitsBehind(sha, ref, REPO_ROOT),
-  });
+  const latest = await latestShip(deploymentId);
+  if (latest.kind === "none" || latest.commitSha === null)
+    return computeRunningCommit(latest, GIT);
+  // Read once for the compute: the signature re-probes it after.
+  const watched = lastKnownMainSha();
+  const answer = await runningCommitMemo.get(
+    deploymentId,
+    async () => shipSignature(latest, lastKnownMainSha()),
+    () =>
+      computeRunningCommit(latest, {
+        ...GIT,
+        mainSha: async () => watched ?? (await GIT.mainSha()),
+      }),
+  );
+  if (answer.kind === "unknown") runningCommitMemo.evict(deploymentId);
+  return answer;
 }
+
+const GIT = {
+  subject: (sha: string) => readCommitSubject(sha, REPO_ROOT),
+  mainSha: () => readRefSha(MAIN_REF, REPO_ROOT),
+  behind: (sha: string, ref: string) => countCommitsBehind(sha, ref, REPO_ROOT),
+};
 
 /**
  * Server half of `deploy.running-commit`.

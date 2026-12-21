@@ -177,6 +177,8 @@ remote health gate.
   - Uses:
     - `apps/deploy/deployments._deployRuns`
     - `database.db`
+    - `infra/git/git-read-cache.createGitStateMemo`
+    - `infra/git/git-watcher.lastKnownMainSha`
     - `infra/git/git-watcher.refHeadServed`
     - `network/live.serveValue`
     - `release/bundles.countCommitsBehind`
