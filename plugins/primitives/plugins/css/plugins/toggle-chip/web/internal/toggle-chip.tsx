@@ -474,10 +474,14 @@ export function SegmentedControl<T extends SegmentedValue>({
           icon={opt.icon}
           tooltip={opt.tooltip}
           aria-label={iconOnlyName(opt)}
+          suffix={
+            opt.count === undefined ? undefined : (
+              <CountBadge count={opt.count} />
+            )
+          }
           onClick={() => onChange(opt.id)}
         >
           {opt.label ?? null}
-          {opt.count !== undefined && <CountBadge count={opt.count} />}
         </ToggleChip>
       ))}
     </div>

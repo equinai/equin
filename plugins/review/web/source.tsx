@@ -81,13 +81,15 @@ export function SourceTabs({
               active={source.kind === "push" && source.pushId === g.pushId}
               onClick={() => onChange({ kind: "push", pushId: g.pushId })}
               tooltip={`${g.message} · ${fmt.dateTime(g.createdAt, { year: "never" })}`}
+              suffix={
+                g.count > 1 ? (
+                  <span className="text-muted-foreground tabular-nums">
+                    ×{g.count}
+                  </span>
+                ) : undefined
+              }
             >
               <span className="max-w-[24ch] truncate">{g.message}</span>
-              {g.count > 1 && (
-                <span className="text-muted-foreground tabular-nums">
-                  ×{g.count}
-                </span>
-              )}
             </ToggleChip>
           ))
         )}
