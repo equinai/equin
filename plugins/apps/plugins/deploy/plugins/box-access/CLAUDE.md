@@ -116,7 +116,7 @@ needs a composition name of at most 21 (converge refuses a longer one).
 
 **Opening one.** The agent calls `request_permission` for `box.window` (MCP, main only; one box
 window per conversation; 60 min default, 12 h cap). The grant's card (in the
-transcript, the bell, Settings → Privileged access) shows it; **Approve** signs
+transcript, the bell, Settings → Permissions) shows it; **Approve** signs
 the `box.window` statement (`scope: { server, site, tier, taskId, notAfter }`;
 no `site` for a server-addressed root window)
 with a primary passkey — never a click, even before main has a passkey (the

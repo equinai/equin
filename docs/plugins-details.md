@@ -492,7 +492,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/icons.Icon`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
-    - **`privileged-grant`** — Renders a bare `pgr-<id>` as the generic id chip (Main write, or Tier N on <site>) that opens the grant's card in Settings → Privileged access, and presents the privileged-grant id kind to the id registry. The privileged-grant id chip's server half (idChipServer): resolves a `pgr-<id>` to Main write / Tier N on <site> for the id registry and for model-read text.
+    - **`privileged-grant`** — Renders a bare `pgr-<id>` as the generic id chip (Write to main, or Root on <server>) that opens the grant's card in Settings → Permissions, and presents the privileged-grant id kind to the id registry. The privileged-grant id chip's server half (idChipServer): resolves a `pgr-<id>` to Write to main / Root on <server> for the id registry and for model-read text.
       - Web:
         - Contributes:
           - `IdKinds.Presenter` "pgr"
@@ -2781,7 +2781,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `paths:no-hardcoded-paths` — `core/internal/window-gate.ts`, `core/internal/window-scripts.ts` (sanctioned)
               - `python/no-system-python` — `core/internal/window-gate.ts` (sanctioned)
           - Plugins:
-            - **`audit`** — Agent access tab of a site's page, and the same record as an Agent access section of a server's page (shut by default; how a server that hosts no site, enrolled with ./equin box enroll, is read): every command agents ran on the server's box — as the read-only account equin-inspect (tier 1) and inside the tier-2 / tier-3 windows the user opened with a passkey (equin-window: each command, its end, its site-sql queries, the gate's refusals) — read back from the box's own journal with the inspect key when the tab opens and on Refresh (no local copy) — a DataView newest first: started, command, tier, window (the grant's pgr- chip, opening its card in Settings → Privileged access), conversation (a chip; this tab's own reads, no conversation and raw ssh named in words), outcome, written by, duration, output size; a By window view groups tier-2/3 commands by grant — under the server's name and when it was read; a typed sentence when the audit cannot be read (no pinned host key, no inspect key yet, SSH failing). Serves deploy.box-access.audit: a server's box audit (keyed by server — a site's tab passes its deployment's server; a server that hosts no site is read the same way) read from the box's own journal (journalctl -t equin-inspect -t equin-window, the newest 1000 entries) over SSH as equin-inspect with the server's inspect key, when a reader asks (a snapshot value: on mount and on Refresh) — each start entry paired with its run's end and queries, every entry's writer checked against the account its scripts write as (flagged, never dropped); every state the user fixes elsewhere (no pinned host key, no inspect key yet, SSH failing, an unreadable answer) a typed unreadable answer.
+            - **`audit`** — Agent access tab of a site's page, and the same record as an Agent access section of a server's page (shut by default; how a server that hosts no site, enrolled with ./equin box enroll, is read): every command agents ran on the server's box — as the read-only account equin-inspect (tier 1) and inside the tier-2 / tier-3 windows the user opened with a passkey (equin-window: each command, its end, its site-sql queries, the gate's refusals) — read back from the box's own journal with the inspect key when the tab opens and on Refresh (no local copy) — a DataView newest first: started, command, tier, window (the grant's pgr- chip, opening its card in Settings → Permissions), conversation (a chip; this tab's own reads, no conversation and raw ssh named in words), outcome, written by, duration, output size; a By window view groups tier-2/3 commands by grant — under the server's name and when it was read; a typed sentence when the audit cannot be read (no pinned host key, no inspect key yet, SSH failing). Serves deploy.box-access.audit: a server's box audit (keyed by server — a site's tab passes its deployment's server; a server that hosts no site is read the same way) read from the box's own journal (journalctl -t equin-inspect -t equin-window, the newest 1000 entries) over SSH as equin-inspect with the server's inspect key, when a reader asks (a snapshot value: on mount and on Refresh) — each start entry paired with its run's end and queries, every entry's writer checked against the account its scripts write as (flagged, never dropped); every state the user fixes elsewhere (no pinned host key, no inspect key yet, SSH failing, an unreadable answer) a typed unreadable answer.
               - Web:
                 - Contributes:
                   - `SiteTabs.View` "Agent access" → `AgentAccessTab`
@@ -21467,7 +21467,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/health-report.HealthReport`
           - `shell/health-report.HealthStatus`
           - `shell/health-report.ownFailure`
-    - **`privileged-access`** — Settings → Privileged access: main's write gate — the enforce switch (off by default: watch mode), agents' requests to change main and their windows (each a GrantCard: Approve with Touch ID — the first Approve makes the passkey — or Deny, then the window's writes and Close now), the approver passkeys (add a recovery or another approving passkey, remove one: each signed by an existing one), the audit, and the watch list of writes main would refuse; one grant's card as its own pane (privilegedGrantPane, grant/:grantId), what a pgr-… id opens. GrantCard is also what the transcript draws for a request_permission call. On an agent checkout, a banner over the whole page while the user let it write to one of their real accounts (privileged-access.account-windows): the account, until when, and how many writes went through. The health report's privileged windows: one row per grant an agent is waiting on (attention, a request: drawn first in the report's requests card, its one-line reason and length on the row with Deny / Approve — one Touch ID each — and Deny all once several wait) or holds open (info, with a shield mark on the dot: a box window, a main write window, live account writes, its one-line reason and time left on the row); expanded, who asked, what it grants and where it is recorded, an open one with its time bar and Close now; nothing while none is asked for or open. The permission registry: a permission (something an agent cannot do by default) is declared once by the plugin that enforces it (definePermission: its level — noted, approved or signed — its scope schema, the line the user reads, its lifetime, what it signs) and contributed (Permissions.Permission); the two MCP tools request_permission / release_permission ask for and hand back any of them, and a grant (privileged_grants: permission, scope, level, one waiting or open per conversation and permission) closes on hand-back, the conversation closing, its time running out or the user's Close now. Approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey) sign each signed grant's statement, and the audit (privileged_audit) records every step, each served live; the switch and approver endpoints answer only the user's own browser. Declares and enforces two permissions itself. main.write, main's write gate's authority: every owner-only write on main no browser of the user's sent is allowed with an open grant's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. account.write, live writes to one of the user's real accounts from one agent checkout: each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value.
+    - **`privileged-access`** — Settings → Permissions: what agents may ask the user for. Main's write gate — the enforce switch (off by default: watch mode); every request and grant (each a GrantCard: Approve — a click, or Touch ID for a signed one, whose first Approve makes the passkey — or Deny, then where it is recorded, each write main counts and Close now); the declared permissions with their level, which the user may raise to Touch ID, never lower; the approver passkeys (add a recovery or another approving passkey, remove one: each signed by an existing one), the audit, and the watch list of writes main would refuse; one grant's card as its own pane (privilegedGrantPane, grant/:grantId), what a pgr-… id opens. GrantCard is also what the transcript draws for a request_permission call. No surface names a permission: its words are the grant's own, the rest is the registry's (privileged-access.permissions). On an agent checkout, a banner over the whole page while the user let it write to one of their real accounts (privileged-access.account-windows): the account, until when, and how many writes went through. The health report's agent permissions: one row per grant an agent is waiting on (attention, a request: drawn first in the report's requests card, its one-line reason and length on the row with Deny / Approve — a plain click, or a fingerprint for one Touch ID — and Deny all once several wait) or holds open (info, with a shield mark on the dot: its one-line reason and time left on the row); expanded, who asked, what it grants and where it is recorded, an open one with its time bar and Close now; nothing while none is asked for or open. The permission registry: a permission (something an agent cannot do by default) is declared once by the plugin that enforces it (definePermission: its level — noted, approved by a click or signed with Touch ID, which the user may raise to Touch ID in Settings, never lower — its scope schema, the line the user reads, its lifetime, what it signs) and contributed (Permissions.Permission); the two MCP tools request_permission / release_permission ask for and hand back any of them, and a grant (privileged_grants: permission, scope, level, one waiting or open per conversation and permission) closes on hand-back, the conversation closing, its time running out or the user's Close now. Approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey) sign each signed grant's statement, and the audit (privileged_audit) records every step, each served live; the switch, approver and level endpoints answer only the user's own browser. Declares and enforces two permissions itself. main.write, main's write gate's authority: every owner-only write on main no browser of the user's sent is allowed with an open grant's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. account.write, live writes to one of the user's real accounts from one agent checkout: each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value.
       - Web:
         - Slots:
           - `privileged-access-pane.actions`
@@ -21481,12 +21481,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `IdKinds.Kind` "pau"
           - `IdKinds.Kind` "pgr"
           - `Core.Root` → `LiveWritesBanner`
-          - `HealthReport.Row` "Privileged windows" → `OpenWindowDetail`
-          - `Settings.Sidebar` "Privileged access"
-        - Uses: 42 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+          - `HealthReport.Row` "Agent permissions" → `OpenWindowDetail`
+          - `Settings.Sidebar` "Permissions"
+        - Uses: 43 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+          - `primitives/data-view` ×5
           - `primitives/pane` ×5
           - `shell/health-report` ×5
-          - `primitives/data-view` ×4
           - `primitives/css/ui-kit` ×3
           - `network/live` ×2
           - `primitives/relative-time` ×2
@@ -21515,9 +21515,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GrantCard`
           - `privilegedGrantPane`
       - Server:
-        - Contributes: 27 contributions — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
-          - `resource.declare` ×16
-          - `fork-data-exclusion` ×6
+        - Contributes: 29 contributions — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+          - `resource.declare` ×17
+          - `fork-data-exclusion` ×7
           - `ids.kind` ×2
           - `privileged-access.permission` ×2
           - `trigger` "privileged-access.session-ended"
@@ -21535,6 +21535,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/mcp.Mcp`
           - `infra/retention.defineRetention`
           - `network/live.serveCollection`
+          - `network/live.serveValue`
           - `shell/notifications.recordNotification`
           - `tasks/tasks-core.conversationStatusChanged`
           - `tasks/tasks-core.getAttempt`
@@ -21553,12 +21554,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `OpenedWindow`
           - `Permission`
           - `PermissionAsker`
+          - `PermissionDecision`
           - `PermissionDeclaration`
           - `PermissionLifetime`
-          - `RequestOutcome`
           - `ResolvedScope`
         - Exports (values):
-          - `ApprovalRefused`
           - `approveGrant`
           - `approversChanged`
           - `closeConversationGrants`
@@ -21578,7 +21578,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `readLiveGrant`
           - `refusedAs409`
           - `releaseCall`
-          - `requestGrant`
           - `requireUserBrowser`
         - Register:
           - `defineTriggerEvent('privilegedAccess.grantClosed')`
@@ -21607,10 +21606,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `privileged-access.main-write-watch` (keyed, window)
           - `privileged-access.main-write-watch:groups` (push)
           - `privileged-access.main-write-watch:rows` (keyed, point)
+          - `privileged-access.permissions` (push, whole: one entry per permission the code declares)
         - Routes:
           - `POST /api/privileged-access/approvers/bootstrap`
           - `POST /api/privileged-access/approvers/change`
           - `POST /api/privileged-access/enforce`
+          - `POST /api/privileged-access/permissions/:permission/level`
           - `POST /api/privileged-access/account-writes`
           - `GET /api/privileged-access/account-windows/:checkout`
       - Machine:
@@ -21623,13 +21624,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `POST /api/privileged-access/grants/:grantId/close`
           - `POST /api/privileged-access/account-windows/changed`
       - Core:
-        - Uses: 22 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+        - Uses: 23 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
           - `ids` ×3
           - `network/live` ×3
+          - `packages/list-bound` ×3
           - `fields/text/config` ×2
           - `fields` ×2
           - `infra/namespace` ×2
-          - `packages/list-bound` ×2
           - `tasks/task-ids` ×2
           - `fields/bool/config.boolField`
           - `fields/date/config.dateField`
@@ -21655,10 +21656,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `MainWriteWatchEvent`
           - `MainWriteWatchRow`
           - `PasskeyProof`
+          - `PermissionInfo`
           - `PermissionLevel`
           - `PrivilegedApproverRow`
           - `PrivilegedGrantId`
           - `PrivilegedGrantRow`
+          - `RaisedLevel`
           - `ReadReleaseGrantAnswer`
           - `ReleaseGrantAnswer`
           - `SignedScope`
@@ -21710,6 +21713,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PasskeyProofSchema`
           - `PERMISSION_ID_RE`
           - `PERMISSION_LEVELS`
+          - `PermissionInfoSchema`
+          - `permissionLevelFields`
           - `privilegedApproverChangesEntityRef`
           - `privilegedApprovers`
           - `privilegedApproversEntityRef`
@@ -21719,11 +21724,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `privilegedGrantIdKind`
           - `privilegedGrants`
           - `privilegedGrantsEntityRef`
+          - `privilegedPermissionLevelsEntityRef`
+          - `privilegedPermissions`
           - `PROVIDER_ID_RE`
+          - `RAISED_LEVELS`
           - `readAccountWindows`
           - `readReleaseGrantAnswer`
           - `recordAccountWrite`
           - `setMainWriteEnforce`
+          - `setPermissionLevel`
           - `SignedScopeSchema`
           - `statementTime`
           - `USER_AGENT_MAX`
@@ -21752,8 +21761,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
           - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
+      - Test helpers:
+        - Server: `@plugins/auth/plugins/privileged-access/server/testing`
+          - `clickApprove` — Ask for `permission` and click Approve on it, through the engine's real request and approval (inside the caller's rolled-back transaction): for a plugin to prove its own permission does, or does not, open on a click.
+          - Types: `ClickOutcome`
       - Plugins:
-        - **`noted`** — The Noted log's list in Settings → Privileged access (NotedView): every guard bypass an agent used — the guard, the call, the agent's reason, the conversation and when — as a bounded live DataView grouped by guard with counts. The Noted log (step 1 of the one permission system): every guard bypass an agent used, as the guard hook wrote it into the report outbox (kind permission.noted), kept by main's drain in privileged_noted (permission guard.<guard>, the call's bypass id, the call in one line, the agent's reason, conversation, session, subagent, checkout) and served live (privileged-access.noted). Never a report. Kept 90 days and at most 100,000 rows.
+        - **`noted`** — The Noted log's list in Settings → Permissions (NotedView): every guard bypass an agent used — the guard, the call, the agent's reason, the conversation and when — as a bounded live DataView grouped by guard with counts. The Noted log (step 1 of the one permission system): every guard bypass an agent used, as the guard hook wrote it into the report outbox (kind permission.noted), kept by main's drain in privileged_noted (permission guard.<guard>, the call's bypass id, the call in one line, the agent's reason, conversation, session, subagent, checkout) and served live (privileged-access.noted). Never a report. Kept 90 days and at most 100,000 rows.
           - Web:
             - Contributes: `IdKinds.Kind` "pno"
             - Uses:
@@ -65996,8 +66009,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 167 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×156
+        - Contributes: 168 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×157
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -66349,8 +66362,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wearsTimeInk`
           - `withRowReadCells`
       - Server:
-        - Contributes: 158 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×156
+        - Contributes: 159 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×157
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`

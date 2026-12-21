@@ -1329,6 +1329,7 @@ export const hostReads: readonly {
   { key: "privileged-access.grants", needsMachine: false },
   { key: "privileged-access.main-write-watch", needsMachine: false },
   { key: "privileged-access.noted", needsMachine: false },
+  { key: "privileged-access.permissions", needsMachine: false },
   { key: "prompt-block-tasks", needsMachine: false },
   { key: "proposals.list", needsMachine: false },
   { key: "prototypes.history", needsMachine: false },

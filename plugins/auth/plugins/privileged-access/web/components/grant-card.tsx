@@ -1,5 +1,5 @@
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
@@ -23,12 +23,17 @@ import {
   privilegedGrants,
   type PrivilegedGrantRow,
 } from "../../core";
-import { useGrantAnswer } from "../internal/grant-answer";
 import {
-  cardSubject,
-  listsWrites,
-  openNote,
-} from "../internal/permission-words";
+  approveLabel,
+  useGrantAnswer,
+  type GrantAnswer,
+} from "../internal/grant-answer";
+import {
+  recordedLine,
+  recordsWrites,
+  usePermission,
+  type PermissionRead,
+} from "../internal/registry";
 
 const STATE_BADGE = {
   requested: { label: "Waiting for you", variant: "attention" },
@@ -46,12 +51,12 @@ const CLOSE_REASON = {
 } as const;
 
 /**
- * One request for privileged access — to change main, or for live writes to
- * one of the user's real accounts from an agent's worktree — live: who asks,
- * what for, why and for how long, with
- * Approve (Touch ID) / Deny while it waits, Close now and every write made
- * under it while it is open. Drawn in the transcript where the agent asked
- * and in Settings → Privileged access.
+ * One request for a permission, live: who asks, what for, why and for how
+ * long, with Approve (a click, or Touch ID for a signed one) / Deny while it
+ * waits, then where what happens under it is recorded, each write main counts,
+ * and Close now while it is open. The same card for every permission: its
+ * words are the grant's own, the rest is the registry's. Drawn in the
+ * transcript where the agent asked and in Settings → Permissions.
  */
 export function GrantCard({ grantId }: { grantId: string }): ReactElement {
   const read = useLive(privilegedGrants, { id: grantId });
@@ -65,23 +70,62 @@ export function GrantCard({ grantId }: { grantId: string }): ReactElement {
         Request {grantId} is not on this instance (requests live on main).
       </Placeholder>
     );
-  return <GrantBody grant={read.row} />;
+  return <LiveGrant grant={read.row} />;
 }
 
-function GrantBody({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
+function LiveGrant({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
+  const permission = usePermission(grant.permission);
+  const answer = useGrantAnswer(grant);
+  const close = useEndpointMutation(closeGrant);
+  return (
+    <GrantCardView
+      grant={grant}
+      permission={permission}
+      answer={answer}
+      onClose={
+        close.kind === "available"
+          ? () => close.mutateAsync({ params: { grantId: grant.id } })
+          : undefined
+      }
+      writes={<WriteList grantId={grant.id} />}
+    />
+  );
+}
+
+/** The card given its data: what the live card and its exhibit both draw. */
+export function GrantCardView({
+  grant,
+  permission,
+  answer,
+  onClose,
+  writes,
+}: {
+  grant: PrivilegedGrantRow;
+  permission: PermissionRead;
+  /** How the user answers it, while it waits. */
+  answer: GrantAnswer;
+  /** Close an open one now; absent on a host that cannot. */
+  onClose?: () => Promise<unknown>;
+  /** Each write made under it, drawn while it is open and main counts them. */
+  writes: ReactNode;
+}): ReactElement {
   const badge = STATE_BADGE[grant.state];
+  const counted = recordsWrites(permission);
   return (
     <Stack gap="sm" data-testid="main-write-grant" data-state={grant.state}>
       <Stack direction="row" gap="sm" align="center">
         <Badge variant={badge.variant}>{badge.label}</Badge>
         <Text as="span" variant="caption" tone="muted">
           <span className="font-mono">{grant.conversationId}</span> wants to{" "}
-          {cardSubject(grant)} for up to {grant.minutes} min
+          {grant.subject} for up to {grant.minutes} min
         </Text>
       </Stack>
       <Text as="p">{grant.reason}</Text>
-      {grant.state === "requested" && <Answer grant={grant} />}
-      {grant.state === "open" && <OpenWindow grant={grant} />}
+      {grant.state === "requested" && <Answer answer={answer} />}
+      {grant.state === "open" && (
+        <OpenGrant grant={grant} permission={permission} onClose={onClose} />
+      )}
+      {grant.state === "open" && counted && writes}
       {grant.state === "denied" && (
         <Text as="p" variant="caption" tone="muted">
           Denied <RelativeTime date={grant.decidedAt ?? grant.requestedAt} />
@@ -94,7 +138,7 @@ function GrantBody({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
           {grant.closeReason === null ? "" : CLOSE_REASON[grant.closeReason]}
           {grant.closedAt === null ? "" : " "}
           {grant.closedAt !== null && <RelativeTime date={grant.closedAt} />}
-          {listsWrites(grant) &&
+          {counted &&
             ` · ${grant.writes} write${grant.writes === 1 ? "" : "s"} made`}
         </Text>
       )}
@@ -102,8 +146,7 @@ function GrantBody({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
   );
 }
 
-function Answer({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
-  const answer = useGrantAnswer(grant);
+function Answer({ answer }: { answer: GrantAnswer }): ReactElement {
   const [note, setNote] = useState("");
   switch (answer.kind) {
     case "unavailable":
@@ -118,34 +161,30 @@ function Answer({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
       return <Placeholder tone="error">{answer.message}</Placeholder>;
     case "ready":
       return (
-        <Stack gap="sm">
-          <Stack direction="row" gap="sm" align="center">
-            <Button onClick={answer.approve} data-testid="main-write-approve">
-              {answer.firstPasskey
-                ? "Approve (sets up Touch ID)"
-                : "Approve with Touch ID"}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => answer.deny(note)}
-              data-testid="main-write-deny"
-            >
-              Deny
-            </Button>
-            <Input
-              keep={transient("a note to the agent: sent with Deny at once")}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Note for the agent (optional)"
-              aria-label="Note for the agent"
-            />
-          </Stack>
+        <Stack direction="row" gap="sm" align="center">
+          <Button onClick={answer.approve} data-testid="main-write-approve">
+            {approveLabel(answer.ceremony)}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => answer.deny(note)}
+            data-testid="main-write-deny"
+          >
+            Deny
+          </Button>
+          <Input
+            keep={transient("a note to the agent: sent with Deny at once")}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Note for the agent (optional)"
+            aria-label="Note for the agent"
+          />
         </Stack>
       );
   }
 }
 
-/** How long an open window has left, in whole minutes (it runs on the wall clock the user was shown). */
+/** How long an open grant has left, in whole minutes (it runs on the wall clock the user was shown). */
 function TimeLeft({ until }: { until: Date }): ReactElement {
   const now = useNow(30_000);
   const fmt = useDateFormatter();
@@ -159,14 +198,29 @@ function TimeLeft({ until }: { until: Date }): ReactElement {
   );
 }
 
-function OpenWindow({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
-  const close = useEndpointMutation(closeGrant);
-  const writes = useLive(privilegedAudit, {
-    where: { grantId: grant.id, event: "write.allowed" },
-    limit: 20,
-  });
+/** How a click-approved grant says so: a signed one was, only for want of a passkey. Null when a passkey approved it, or nobody yet. */
+export function clickNote(
+  grant: Pick<PrivilegedGrantRow, "approval" | "level">,
+): string | null {
+  if (grant.approval !== "click") return null;
+  return grant.level === "signed"
+    ? "by a click (no passkey yet)"
+    : "by a click";
+}
+
+function OpenGrant({
+  grant,
+  permission,
+  onClose,
+}: {
+  grant: PrivilegedGrantRow;
+  permission: PermissionRead;
+  onClose?: () => Promise<unknown>;
+}): ReactElement {
+  const clicked = clickNote(grant);
+  const recorded = recordedLine(grant, permission);
   return (
-    <Stack gap="sm">
+    <Stack gap="xs">
       <Stack direction="row" gap="sm" align="center">
         <Text as="span" variant="caption">
           {grant.expiresAt === null ? (
@@ -175,43 +229,55 @@ function OpenWindow({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
           ) : (
             <TimeLeft until={grant.expiresAt} />
           )}
-          {openNote(grant)}
-          {grant.approval === "click" ? " · approved by a click" : ""}
+          {clicked === null ? "" : ` · approved ${clicked}`}
         </Text>
-        {close.kind === "available" && (
+        {onClose !== undefined && (
           <Button
             variant="secondary"
-            onClick={() => close.mutateAsync({ params: { grantId: grant.id } })}
+            onClick={onClose}
             data-testid="main-write-close"
           >
             Close now
           </Button>
         )}
       </Stack>
-      {listsWrites(grant) &&
-        foldResource(writes, {
-          loading: () => <Loading variant="block" className="h-6 w-full" />,
-          error: (err) => <Placeholder tone="error">{err.message}</Placeholder>,
-          ready: (rows) =>
-            rows.length === 0 ? (
-              <Text as="p" variant="caption" tone="muted">
-                No write yet.
-              </Text>
-            ) : (
-              <Stack gap="2xs" as="ul">
-                {rows.map((w) => (
-                  <Text
-                    as="li"
-                    key={w.id}
-                    variant="caption"
-                    className="font-mono"
-                  >
-                    <RelativeTime date={w.at} /> {w.detail}
-                  </Text>
-                ))}
-              </Stack>
-            ),
-        })}
+      {recorded === null ? (
+        <Loading variant="block" className="h-4 w-40" />
+      ) : (
+        <Text as="p" variant="caption" tone="muted">
+          Recorded: {recorded}
+        </Text>
+      )}
     </Stack>
   );
+}
+
+/** The newest writes made under a grant, as the audit holds them. */
+function WriteList({
+  grantId,
+}: {
+  grantId: PrivilegedGrantRow["id"];
+}): ReactElement {
+  const writes = useLive(privilegedAudit, {
+    where: { grantId, event: "write.allowed" },
+    limit: 20,
+  });
+  return foldResource(writes, {
+    loading: () => <Loading variant="block" className="h-6 w-full" />,
+    error: (err) => <Placeholder tone="error">{err.message}</Placeholder>,
+    ready: (rows) =>
+      rows.length === 0 ? (
+        <Text as="p" variant="caption" tone="muted">
+          No write yet.
+        </Text>
+      ) : (
+        <Stack gap="2xs" as="ul">
+          {rows.map((w) => (
+            <Text as="li" key={w.id} variant="caption" className="font-mono">
+              <RelativeTime date={w.at} /> {w.detail}
+            </Text>
+          ))}
+        </Stack>
+      ),
+  });
 }

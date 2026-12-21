@@ -19,7 +19,7 @@ which guards.
 3. Main's outbox drain hands it to this plugin (`OutboxConsumer`,
    `server/internal/consumer.ts`), which inserts one `privileged_noted` row
    (`recordNoted`, idempotent on session, call and instant).
-4. Settings → Privileged access draws `NotedView`: a live DataView over
+4. Settings → Permissions draws `NotedView`: a live DataView over
    `privileged-access.noted`, grouped by permission with counts.
 
 ## The record
@@ -46,7 +46,7 @@ The rate is the thing being measured, so nothing assumes it:
 
 ## Reading the counts
 
-In the app: Settings → Privileged access → Guard bypasses, the "By guard"
+In the app: Settings → Permissions → Guard bypasses, the "By guard"
 view. In SQL, on main:
 
 ```sql
@@ -62,7 +62,7 @@ checkout branched before it does not record.
 
 ## Plugin reference
 
-- Description: The Noted log's list in Settings → Privileged access (NotedView): every guard bypass an agent used — the guard, the call, the agent's reason, the conversation and when — as a bounded live DataView grouped by guard with counts. The Noted log (step 1 of the one permission system): every guard bypass an agent used, as the guard hook wrote it into the report outbox (kind permission.noted), kept by main's drain in privileged_noted (permission guard.<guard>, the call's bypass id, the call in one line, the agent's reason, conversation, session, subagent, checkout) and served live (privileged-access.noted). Never a report. Kept 90 days and at most 100,000 rows.
+- Description: The Noted log's list in Settings → Permissions (NotedView): every guard bypass an agent used — the guard, the call, the agent's reason, the conversation and when — as a bounded live DataView grouped by guard with counts. The Noted log (step 1 of the one permission system): every guard bypass an agent used, as the guard hook wrote it into the report outbox (kind permission.noted), kept by main's drain in privileged_noted (permission guard.<guard>, the call's bypass id, the call in one line, the agent's reason, conversation, session, subagent, checkout) and served live (privileged-access.noted). Never a report. Kept 90 days and at most 100,000 rows.
 - Web:
   - Contributes: `IdKinds.Kind` "pno"
   - Uses:

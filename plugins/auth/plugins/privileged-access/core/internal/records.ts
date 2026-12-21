@@ -18,6 +18,7 @@ import {
 import {
   cappedList,
   cappedRecord,
+  wholeList,
 } from "@plugins/packages/plugins/list-bound/core";
 import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
 import { SignedScopeSchema } from "./statement";
@@ -88,6 +89,14 @@ export type PermissionLevel = (typeof PERMISSION_LEVELS)[number];
 export const GRANT_LEVELS = ["approved", "signed"] as const;
 export type GrantLevel = (typeof GRANT_LEVELS)[number];
 
+/**
+ * The levels the user may raise a permission to (Settings → Permissions):
+ * only Touch ID. Lowering has no spelling: taking the raise back leaves the
+ * permission's own level.
+ */
+export const RAISED_LEVELS = ["signed"] as const;
+export type RaisedLevel = (typeof RAISED_LEVELS)[number];
+
 /** How many keys a grant's scope may hold. */
 export const GRANT_SCOPE_KEYS_MAX = 16;
 
@@ -130,7 +139,7 @@ export const GRANT_CLOSE_REASONS = [
 ] as const;
 export type GrantCloseReason = (typeof GRANT_CLOSE_REASONS)[number];
 
-/** How an approval was made: a passkey's signature, or a plain click (no passkey yet on a browser without one). */
+/** How an approval was made: a passkey's signature, or a plain click (an `approved` grant; a signed one only where its permission allows a click while main has no passkey). */
 export const APPROVAL_METHODS = ["passkey", "click"] as const;
 
 export const grantFields = {
@@ -181,15 +190,6 @@ export const grantFields = {
   statement: nullable(textField({ label: "Statement" })),
   writes: intField({ label: "Writes", filterable: false }),
   lastWriteAt: nullable(dateField({ label: "Last write", filterable: false })),
-  /**
-   * Unused: the grant's kind before the permission registry (`permission`
-   * replaced it; the backfill copied every row). Kept one push as a nullable
-   * column, never read or written, because it was NOT NULL: dropping it
-   * outright would leave it required while the previous code drains, and
-   * every new request's insert would fail until then. Dropped by
-   * task-1797876698-ffhu8e.
-   */
-  kind: nullable(textField()),
   // Field order is column order: what the registry added comes last.
   /** The permission it grants: its declared id (`main.write`, `box.window`, …). */
   permission: textField({ label: "Permission" }),
@@ -198,7 +198,7 @@ export const grantFields = {
    * (validated when asked and on every typed read: `permission.scopeOf`).
    */
   scope: jsonField({ schema: GrantScopeSchema }),
-  /** The level it was asked at: the permission's, for this scope, fixed when asked. */
+  /** Who decides it: the permission's level for this scope, or the user's raise, fixed when asked (a raise moves the waiting ones up). */
   level: enumTextField(GRANT_LEVELS, {
     label: "Level",
     options: {
@@ -206,14 +206,14 @@ export const grantFields = {
       signed: { label: "Touch ID" },
     },
   }),
-  /** The grant in a few words, as its id chip reads it ("Main write"): the permission's `title` for this scope, written when asked. */
+  /** The grant in a few words, as its id chip reads it ("Write to main"): the permission's `title` for this scope, written when asked. */
   title: textField({ label: "What" }),
   /** What it lets the agent do, as a sentence's end ("change main"): the permission's `subject` for this scope, written when asked. */
   subject: textField({ label: "Lets the agent" }),
   /**
    * What its statement signs about the scope (the statement's `scope` minus
-   * `notAfter`), written when asked: the browser builds the statement from
-   * the row alone. Empty for a level that signs nothing.
+   * `notAfter`), written when asked at either level: the browser builds the
+   * statement from the row alone. A click records the statement unsigned.
    */
   signedScope: jsonField({ schema: SignedScopeSchema }),
 } satisfies FieldsRecord;
@@ -315,6 +315,7 @@ export const AUDIT_EVENTS = [
   "write.allowed",
   "write.refused",
   "enforce.changed",
+  "level.changed",
 ] as const;
 export type AuditEvent = (typeof AUDIT_EVENTS)[number];
 
@@ -399,6 +400,63 @@ export const mainWriteGate = liveCollection("privileged-access.gate", {
   maxLimit: 2,
 });
 
+// ── The registry, as the web reads it ──────────────────────────────────────
+
+/**
+ * The permissions whose level the user raised, by id. No row: the permission's
+ * own level. Main's own, like every record here.
+ */
+export const permissionLevelFields = {
+  permission: textField({ label: "Permission" }),
+  level: enumTextField(RAISED_LEVELS, { label: "Raised to" }),
+  changedAt: dateField({ label: "Changed", filterable: false }),
+} satisfies FieldsRecord;
+
+export const privilegedPermissionLevelsEntityRef = entityRef(
+  "privileged_permission_levels",
+  permissionLevelFields,
+);
+
+/** One declared permission, as Settings lists it and a grant's card reads it. */
+export const PermissionInfoSchema = z.object({
+  id: z.string(),
+  /** What it unlocks, in one line for the user. */
+  summary: z.string(),
+  /** Its declared level; `by-scope` when it depends on what is asked. */
+  declared: z.enum([...PERMISSION_LEVELS, "by-scope"]),
+  /** The user's raise, or null. */
+  raised: z.enum(RAISED_LEVELS).nullable(),
+  /** Whether the user may raise it: it is not always signed already, and never noted. */
+  raisable: z.boolean(),
+  /**
+   * Where what happens under a grant is kept: `writes` (main counts and audits
+   * each one), a sentence naming somewhere else, or null (only its request and
+   * its answer are recorded).
+   */
+  recorded: z
+    .union([z.literal("writes"), z.object({ elsewhere: z.string() })])
+    .nullable(),
+  /** A signed permission a click may still approve while main has no passkey (the server decides). */
+  clickWhileNoPasskey: z.boolean(),
+});
+export type PermissionInfo = z.infer<typeof PermissionInfoSchema>;
+
+/** Every permission this build declares, with the user's raise: the registry the card, the health report and Settings read. */
+export const privilegedPermissions = liveValue(
+  "privileged-access.permissions",
+  {
+    schema: wholeList(PermissionInfoSchema, {
+      reason: "one entry per permission the code declares",
+    }),
+  },
+);
+
+/** Raise a permission to Touch ID, or take the raise back (null). */
+export const setPermissionLevel = defineEndpoint({
+  route: "POST /api/privileged-access/permissions/:permission/level",
+  body: z.object({ level: z.enum(RAISED_LEVELS).nullable() }),
+});
+
 // ── Writes ─────────────────────────────────────────────────────────────────
 
 /** A WebAuthn assertion, each binary part base64url. */
@@ -436,20 +494,20 @@ export const approveGrant = defineEndpoint({
   route: "POST /api/privileged-access/grants/:grantId/approve",
   body: ApproveGrantBodySchema,
   response: ApproveGrantResponseSchema,
-  needsMachine: { feature: "Approving an agent's access to main" },
+  needsMachine: { feature: "Approving an agent's request" },
 });
 
 /** Deny a requested grant (with an optional note the agent reads). */
 export const denyGrant = defineEndpoint({
   route: "POST /api/privileged-access/grants/:grantId/deny",
   body: z.object({ note: z.string().max(GRANT_DENY_NOTE_MAX).optional() }),
-  needsMachine: { feature: "Answering an agent's request for access to main" },
+  needsMachine: { feature: "Answering an agent's request" },
 });
 
 /** Close an open window now (the user's Close now). The agent is told. */
 export const closeGrant = defineEndpoint({
   route: "POST /api/privileged-access/grants/:grantId/close",
-  needsMachine: { feature: "Closing an agent's access to main" },
+  needsMachine: { feature: "Closing an agent's permission" },
 });
 
 /**

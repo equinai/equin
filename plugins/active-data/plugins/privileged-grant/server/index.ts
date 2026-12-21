@@ -6,7 +6,7 @@ import { resolveGrantReferent } from "./internal/referent";
 
 export default {
   description:
-    "The privileged-grant id chip's server half (idChipServer): resolves a `pgr-<id>` to Main write / Tier N on <site> for the id registry and for model-read text.",
+    "The privileged-grant id chip's server half (idChipServer): resolves a `pgr-<id>` to Write to main / Root on <server> for the id registry and for model-read text.",
   contributions: [
     ...idChipServer({
       kind: privilegedGrantIdKind,

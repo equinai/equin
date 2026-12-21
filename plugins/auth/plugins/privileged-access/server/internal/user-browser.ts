@@ -5,7 +5,7 @@ import { originOf } from "@plugins/infra/plugins/request-origin/core";
 
 /**
  * Refuse anything but the user's own browser: what changes who may change
- * main (approving, denying, the approvers, the switch) is never a tool's — not
+ * main (approving, denying, the approvers, the switch, a permission's level) is never a tool's — not
  * even one holding an open window, which would otherwise approve its own next
  * one. On every backend, not only main's: the gate's own check runs on main
  * alone. A tool deliberately faking `Sec-Fetch-Site` passes here as at the
@@ -19,7 +19,7 @@ export function requireUserBrowser(req: Request): void {
   ) {
     throw new HttpError(
       403,
-      "Only the user's own browser answers a request for access to main.",
+      "Only the user's own browser answers an agent's request for a permission.",
     );
   }
 }

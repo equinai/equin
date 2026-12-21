@@ -6,6 +6,7 @@ import {
   _privilegedApprovers,
   _privilegedAudit,
   _privilegedGrants,
+  _privilegedPermissionLevels,
 } from "../../server/internal/tables";
 
 const mainOnly = (what: string) =>
@@ -23,6 +24,10 @@ export const forkExclusions = [
   ExcludeFromFork({
     table: _privilegedApproverChanges,
     reason: mainOnly("applied approver changes"),
+  }),
+  ExcludeFromFork({
+    table: _privilegedPermissionLevels,
+    reason: mainOnly("raised permission levels"),
   }),
   ExcludeFromFork({ table: _mainWriteGate, reason: mainOnly("gate switch") }),
 ];

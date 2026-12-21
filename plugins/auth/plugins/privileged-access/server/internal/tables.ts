@@ -11,6 +11,7 @@ import {
   privilegedApproversEntityRef,
   privilegedAuditEntityRef,
   privilegedGrantsEntityRef,
+  privilegedPermissionLevelsEntityRef,
 } from "../../core";
 
 // Main's write-gate watch list (phase 1 of
@@ -66,15 +67,15 @@ const grants = defineEntity(privilegedGrantsEntityRef, {
       "privileged_grants_close_reason_iff_closed",
       sql`(${t.state} = 'closed') = (${t.closeReason} IS NOT NULL)`,
     ),
-    // An open grant has its end and what proves it: the hash of its bearer
-    // token (a permission main's gate checks), or the assertion as signed.
-    // What its scope holds is its permission's schema's (permissions.ts), not
-    // a constraint here: a new permission adds no column. An open grant holds
-    // exactly one proof: its token's hash (a `credential: "token"`
-    // permission) or the signed assertion (every other).
+    // An open grant has its end and what proves it. Signed: exactly one of
+    // its bearer token's hash (a `credential: "token"` permission) and the
+    // assertion as signed (every other). Approved by a click: never an
+    // assertion, so no row says it was signed. What its scope holds is its
+    // permission's schema's (permissions.ts), not a constraint here: a new
+    // permission adds no column.
     check(
       "privileged_grants_open_has_proof",
-      sql`${t.state} <> 'open' OR (${t.expiresAt} IS NOT NULL AND num_nonnulls(${t.tokenSha256}, ${t.assertion}) = 1)`,
+      sql`${t.state} <> 'open' OR (${t.expiresAt} IS NOT NULL AND CASE WHEN ${t.level} = 'approved' THEN ${t.assertion} IS NULL ELSE num_nonnulls(${t.tokenSha256}, ${t.assertion}) = 1 END)`,
     ),
   ],
 });
@@ -115,3 +116,11 @@ const gate = defineEntity(mainWriteGateEntityRef, {
   indexes: (t) => [check("main_write_gate_one_row", sql`${t.gate} = 'main'`)],
 });
 export const _mainWriteGate = gate.table;
+
+// The permissions the user raised to Touch ID (Settings → Permissions): one
+// row each, keyed by the declared id.
+const permissionLevels = defineEntity(privilegedPermissionLevelsEntityRef, {
+  primaryKey: "permission",
+  columns: { changedAt: { default: defaultNow() } },
+});
+export const _privilegedPermissionLevels = permissionLevels.table;

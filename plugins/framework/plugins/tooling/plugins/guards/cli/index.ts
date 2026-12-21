@@ -25,7 +25,7 @@ export default defineCliCommand({
         {
           flags: "--reason <text>",
           description:
-            "Why this exact call is safe — recorded for the user (Settings → Privileged access)",
+            "Why this exact call is safe — recorded for the user (Settings → Permissions)",
         },
       ],
       run: () => import("./bypass"),

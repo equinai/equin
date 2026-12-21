@@ -154,6 +154,8 @@ async function resolveWindowPlace(args: {
  */
 export const boxWindow = definePermission({
   id: "box.window",
+  summary: "Run commands that change one of your servers",
+  recorded: { elsewhere: "Every command, in the box's journal" },
   level: "signed",
   scope: BoxWindowScopeSchema,
   ask: {
@@ -190,7 +192,8 @@ export const boxWindow = definePermission({
       };
     },
   },
-  title: (scope) => `Tier ${scope.tier} on ${boxWindowPlace(scope)}`,
+  title: (scope) =>
+    `${scope.tier === 3 ? "Root" : "Site user"} on ${boxWindowPlace(scope)}`,
   subject: (scope) =>
     scope.site === undefined
       ? `run commands as root on ${boxWindowPlace(scope)} (tier 3)`

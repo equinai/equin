@@ -30,12 +30,14 @@ const ASK =
  */
 export const mainWrite = definePermission({
   id: "main.write",
+  summary: "Change main, your own instance",
   level: "signed",
   // D11: on a Mac with no passkey and none possible, a click opens main.
   signedFallback: "click-while-no-passkey",
   credential: "token",
+  recorded: "writes",
   scope: z.strictObject({}),
-  title: () => "Main write",
+  title: () => "Write to main",
   subject: () => "change main",
   lifetime: {
     kind: "window",

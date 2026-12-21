@@ -40,7 +40,7 @@ const overrides = fieldOverrides(privilegedNoted, {
 });
 
 /**
- * Settings → Privileged access, the Noted log: every guard bypass an agent
+ * Settings → Permissions, the Noted log: every guard bypass an agent
  * used, grouped by guard with counts.
  */
 export function NotedView(): ReactElement {

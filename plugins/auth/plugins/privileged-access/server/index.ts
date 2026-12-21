@@ -15,6 +15,7 @@ import {
   privilegedAuditIdKind,
   privilegedGrantIdKind,
   setMainWriteEnforce,
+  setPermissionLevel,
 } from "../core";
 import { recordMainWriteDetached } from "./internal/record";
 import { decideMainWrite, mainWrite } from "./internal/main-write";
@@ -27,11 +28,13 @@ import {
   privilegedApproversServed,
   privilegedAuditServed,
   privilegedGrantsServed,
+  privilegedPermissionsServed,
 } from "./internal/resources";
 import {
   handleBootstrapApprover,
   handleChangeApprovers,
   handleSetEnforce,
+  handleSetPermissionLevel,
 } from "./internal/handlers";
 import {
   releasePermissionTool,
@@ -55,9 +58,7 @@ export {
   readLiveGrant,
   closeGrant,
   closeConversationGrants,
-  requestGrant,
   releaseCall,
-  type RequestOutcome,
 } from "./internal/grants";
 export {
   definePermission,
@@ -69,6 +70,7 @@ export {
   type OpenedGrant,
   type Permission,
   type PermissionAsker,
+  type PermissionDecision,
   type PermissionDeclaration,
   type PermissionLifetime,
   type ResolvedScope,
@@ -88,7 +90,6 @@ export {
 export {
   approveGrant,
   denyGrant,
-  ApprovalRefused,
   type ApprovePorts,
   type OpenedWindow,
 } from "./internal/approve";
@@ -98,13 +99,14 @@ export { expectedSite } from "./internal/site";
 
 export default {
   description:
-    "The permission registry: a permission (something an agent cannot do by default) is declared once by the plugin that enforces it (definePermission: its level — noted, approved or signed — its scope schema, the line the user reads, its lifetime, what it signs) and contributed (Permissions.Permission); the two MCP tools request_permission / release_permission ask for and hand back any of them, and a grant (privileged_grants: permission, scope, level, one waiting or open per conversation and permission) closes on hand-back, the conversation closing, its time running out or the user's Close now. Approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey) sign each signed grant's statement, and the audit (privileged_audit) records every step, each served live; the switch and approver endpoints answer only the user's own browser. Declares and enforces two permissions itself. main.write, main's write gate's authority: every owner-only write on main no browser of the user's sent is allowed with an open grant's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. account.write, live writes to one of the user's real accounts from one agent checkout: each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value.",
+    "The permission registry: a permission (something an agent cannot do by default) is declared once by the plugin that enforces it (definePermission: its level — noted, approved by a click or signed with Touch ID, which the user may raise to Touch ID in Settings, never lower — its scope schema, the line the user reads, its lifetime, what it signs) and contributed (Permissions.Permission); the two MCP tools request_permission / release_permission ask for and hand back any of them, and a grant (privileged_grants: permission, scope, level, one waiting or open per conversation and permission) closes on hand-back, the conversation closing, its time running out or the user's Close now. Approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey) sign each signed grant's statement, and the audit (privileged_audit) records every step, each served live; the switch, approver and level endpoints answer only the user's own browser. Declares and enforces two permissions itself. main.write, main's write gate's authority: every owner-only write on main no browser of the user's sent is allowed with an open grant's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. account.write, live writes to one of the user's real accounts from one agent checkout: each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value.",
   contributions: [
     ...mainWriteWatchServed.declare,
     ...privilegedGrantsServed.declare,
     ...privilegedApproversServed.declare,
     ...privilegedAuditServed.declare,
     ...mainWriteGateServed.declare,
+    ...privilegedPermissionsServed.declare,
     IdKinds.Kind({ kind: privilegedGrantIdKind }),
     IdKinds.Kind({ kind: privilegedAuditIdKind }),
     // The two permissions this plugin enforces itself (main's gate, central's
@@ -133,6 +135,7 @@ export default {
     [bootstrapApprover.route]: handleBootstrapApprover,
     [changeApprovers.route]: handleChangeApprovers,
     [setMainWriteEnforce.route]: handleSetEnforce,
+    [setPermissionLevel.route]: handleSetPermissionLevel,
     [recordAccountWrite.route]: handleRecordAccountWrite,
     [readAccountWindows.route]: handleReadAccountWindows,
   },

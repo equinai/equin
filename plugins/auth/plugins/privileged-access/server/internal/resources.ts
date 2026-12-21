@@ -1,17 +1,24 @@
-import { serveCollection } from "@plugins/network/plugins/live/server";
+import { db } from "@plugins/database/server";
+import {
+  serveCollection,
+  serveValue,
+} from "@plugins/network/plugins/live/server";
 import {
   mainWriteGate,
   mainWriteWatch,
   privilegedApprovers,
   privilegedAudit,
   privilegedGrants,
+  privilegedPermissions,
 } from "../../core";
+import { permissionInfos } from "./levels";
 import {
   _mainWriteGate,
   _mainWriteWatch,
   _privilegedApprovers,
   _privilegedAudit,
   _privilegedGrants,
+  _privilegedPermissionLevels,
 } from "./tables";
 
 export const mainWriteWatchServed = serveCollection(mainWriteWatch, {
@@ -28,4 +35,14 @@ export const privilegedAuditServed = serveCollection(privilegedAudit, {
 });
 export const mainWriteGateServed = serveCollection(mainWriteGate, {
   from: _mainWriteGate,
+});
+
+/** The declared permissions (code, so fixed for this process) with the user's raises (rows). */
+export const privilegedPermissionsServed = serveValue(privilegedPermissions, {
+  source: "db",
+  reads: {
+    tables: [_privilegedPermissionLevels],
+    reason: "each declared permission with the user's raise, if any",
+  },
+  loader: () => permissionInfos(db),
 });

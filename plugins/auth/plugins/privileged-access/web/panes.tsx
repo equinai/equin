@@ -16,12 +16,12 @@ const privilegedAccessRoute = defineRoute({
   segment: "privileged-access",
 });
 
-/** Settings → Privileged access: main's write gate, its requests, approvers, audit and watch list. */
+/** Settings → Permissions: requests and grants, the declared permissions, approvers, the audit and main's write gate. */
 export const privilegedAccessPane = Pane.define({
   route: privilegedAccessRoute,
   app: settingsApp,
   component: PrivilegedAccessBody,
-  title: "Privileged access",
+  title: "Permissions",
 });
 
 function PrivilegedAccessBody() {
@@ -39,7 +39,7 @@ const privilegedGrantRoute = defineRoute({
 });
 
 /**
- * One grant's card beside Privileged access: what a `pgr-…` id opens (its
+ * One grant's card beside Permissions: what a `pgr-…` id opens (its
  * chip, the box audit's window column).
  */
 export const privilegedGrantPane = Pane.define({
@@ -54,7 +54,7 @@ function useResolveGrant({ grantId }: { grantId: string }): ResolveResult {
   return resolveRow(useLive(privilegedGrants, { id: grantId }));
 }
 
-/** "Main write" / "Tier N on <site>" once the grant is read. */
+/** Its permission's title ("Write to main") once the grant is read. */
 function useGrantTitle({ grantId }: { grantId: string }): string | undefined {
   const grant = rowOrStale(useLive(privilegedGrants, { id: grantId }));
   return grant === undefined ? undefined : grant.title;

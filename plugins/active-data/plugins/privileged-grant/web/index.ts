@@ -7,7 +7,7 @@ import { useGrantPane, useGrantReferent } from "./internal/presenter";
 
 export default {
   description:
-    "Renders a bare `pgr-<id>` as the generic id chip (Main write, or Tier N on <site>) that opens the grant's card in Settings → Privileged access, and presents the privileged-grant id kind to the id registry.",
+    "Renders a bare `pgr-<id>` as the generic id chip (Write to main, or Root on <server>) that opens the grant's card in Settings → Permissions, and presents the privileged-grant id kind to the id registry.",
   contributions: [
     ...idChip({
       presenter: {

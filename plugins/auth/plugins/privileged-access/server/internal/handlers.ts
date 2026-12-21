@@ -4,13 +4,16 @@ import {
   bootstrapApprover,
   changeApprovers,
   setMainWriteEnforce,
+  setPermissionLevel,
 } from "../../core";
 import { ApprovalRefused } from "./approve";
 import {
   bootstrapApprover as bootstrap,
   changeApprovers as change,
 } from "./approvers";
+import { raisePermission } from "./levels";
 import { setEnforce } from "./main-write";
+import { findPermission } from "./permissions";
 import { expectedSite } from "./site";
 import { requireUserBrowser } from "./user-browser";
 
@@ -49,5 +52,19 @@ export const handleSetEnforce = implement(
   async ({ body, req }) => {
     requireUserBrowser(req);
     await db.transaction((tx) => setEnforce(tx, body.enforce));
+  },
+);
+
+export const handleSetPermissionLevel = implement(
+  setPermissionLevel,
+  async ({ params, body, req }) => {
+    requireUserBrowser(req);
+    const permission = findPermission(params.permission);
+    if (permission === null)
+      throw new HttpError(404, `No permission "${params.permission}".`);
+    const out = await db.transaction((tx) =>
+      raisePermission(tx, permission, body.level, new Date()),
+    );
+    if (out.kind === "refused") throw new HttpError(409, out.message);
   },
 );

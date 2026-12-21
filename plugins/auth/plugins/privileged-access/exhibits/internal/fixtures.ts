@@ -1,0 +1,129 @@
+import {
+  conversationIdKind,
+  taskIdKind,
+} from "@plugins/tasks/plugins/task-ids/core";
+import { privilegedGrantIdKind, type PrivilegedGrantRow } from "../../core";
+import type { PermissionRead } from "../../web/internal/registry";
+
+const MINUTE = 60_000;
+const NOW = Date.now();
+
+/** A fixture grant: a tier-3 box window unless `over` says otherwise. */
+function grant(
+  n: number,
+  over: Partial<Omit<PrivilegedGrantRow, "$columns">>,
+): PrivilegedGrantRow {
+  return {
+    $columns: {},
+    id: privilegedGrantIdKind.parse(`pgr-179767642${n}-phqah${n}`),
+    permission: "box.window",
+    level: "signed",
+    title: "Root on ms-a2",
+    subject: "run commands as root on ms-a2 (tier 3)",
+    scope: { server: "srv-ms-a2", serverName: "ms-a2", tier: 3 },
+    signedScope: {
+      server: "srv-ms-a2",
+      tier: 3,
+      taskId: "task-1797679894-ygpdz7",
+    },
+    conversationId: conversationIdKind.parse("conv-1797592350-knoy7t"),
+    taskId: taskIdKind.parse("task-1797679894-ygpdz7"),
+    reason: "Install pending updates, switch SSH to key-only",
+    minutes: 90,
+    state: "requested",
+    closeReason: null,
+    requestedAt: new Date(NOW - 2 * MINUTE),
+    decidedAt: null,
+    expiresAt: null,
+    closedAt: null,
+    approval: null,
+    denyNote: null,
+    writes: 0,
+    lastWriteAt: null,
+    statement: null,
+    approverCredentialId: null,
+    ...over,
+  };
+}
+
+export const BOX = grant(1, {});
+export const GMAIL = grant(2, {
+  permission: "account.write",
+  title: "Live writes to google",
+  subject:
+    "write live to the real google account from att-1797679894-xoblcn (every write that copy makes, background jobs' too, each logged)",
+  scope: { checkout: "att-1797679894-xoblcn", providerId: "google" },
+  signedScope: { checkout: "att-1797679894-xoblcn", providerId: "google" },
+  reason: "Archive 3 Inbox threads to check Done all reaches Gmail",
+  minutes: 15,
+});
+export const MAIN_OPEN = grant(4, {
+  permission: "main.write",
+  title: "Write to main",
+  subject: "change main",
+  scope: {},
+  signedScope: { conversationId: "conv-1797592350-knoy7t" },
+  reason: "Re-run the failed backup job to confirm the fix",
+  minutes: 10,
+  state: "open",
+  decidedAt: new Date(NOW - 4 * MINUTE),
+  expiresAt: new Date(NOW + 6 * MINUTE),
+  approval: "passkey",
+  writes: 2,
+});
+export const BOX_OPEN = grant(5, {
+  state: "open",
+  decidedAt: new Date(NOW - 10 * MINUTE),
+  expiresAt: new Date(NOW + 80 * MINUTE),
+  approval: "passkey",
+});
+/** An Approved permission: none is declared yet, so its words are made up here. */
+const COPY = {
+  permission: "exhibit.copy",
+  level: "approved",
+  title: "Copy to ~/Downloads",
+  subject: "copy 2 files to ~/Downloads",
+  scope: { path: "~/Downloads" },
+  signedScope: { path: "~/Downloads" },
+  reason: "Deliver the Q4 report and its spreadsheet",
+  minutes: 60,
+} as const;
+export const APPROVED = grant(7, COPY);
+export const APPROVED_OPEN = grant(8, {
+  ...COPY,
+  state: "open",
+  decidedAt: new Date(NOW - 5 * MINUTE),
+  expiresAt: new Date(NOW + 55 * MINUTE),
+  approval: "click",
+});
+/** Asked before the one-line cap: the line cuts it, the detail says it whole. */
+export const LEGACY = grant(6, {
+  state: "open",
+  decidedAt: new Date(NOW - 10 * MINUTE),
+  expiresAt: new Date(NOW + 80 * MINUTE),
+  approval: "passkey",
+  reason:
+    "Finish the MS-A2 setup as root: install the 138 pending system updates, switch SSH to key-only logins, check the firewall rules, show the Windows entry in the boot menu, and save a backup of the disk-encryption header to your Mac. No TPM or encryption-key changes in this window.",
+});
+
+/** What the registry answers for each fixture's permission. */
+export function permissionOf(g: PrivilegedGrantRow): PermissionRead {
+  const signed = g.permission !== COPY.permission;
+  return {
+    kind: "declared",
+    info: {
+      id: g.permission,
+      summary: g.title,
+      declared: signed ? "signed" : "approved",
+      raised: null,
+      raisable: !signed,
+      recorded:
+        g.permission === "box.window"
+          ? { elsewhere: "Every command, in the box's journal" }
+          : signed
+            ? "writes"
+            : null,
+      clickWhileNoPasskey: g.permission === "main.write",
+    },
+  };
+}

@@ -9,6 +9,7 @@ import {
   type PrivilegedGrantId,
 } from "../../core";
 import { audit } from "./audit";
+import { currentLevel, lockLevels } from "./levels";
 import { closeGrant, mintToken, readGrant, tokenHash } from "./grants";
 import type { AnyPermission, GrantRecord } from "./permissions";
 import { _privilegedApprovers, _privilegedGrants } from "./tables";
@@ -171,6 +172,24 @@ export async function verifyApproverProof(
   return { credentialId: approver.credentialId, label: approver.label };
 }
 
+/**
+ * Refuse a click on a request whose permission a click no longer approves:
+ * the user raised it, or a newer build declares it signed, since it was asked.
+ * Holds the levels still, so no raise lands between this and the opening.
+ */
+async function assertClickStillApproves(
+  tx: DbExecutor,
+  permission: AnyPermission,
+  grant: GrantRecord,
+): Promise<void> {
+  await lockLevels(tx);
+  const level = await currentLevel(tx, permission, permission.scopeOf(grant));
+  if (level !== "approved")
+    throw new ApprovalRefused(
+      `${grant.permission} is no longer approved by a click, and this request was asked when it was. Deny it; the agent can ask again.`,
+    );
+}
+
 export type ApproveOutcome =
   | { kind: "opened"; expiresAt: string }
   | { kind: "not-delivered"; message: string };
@@ -197,15 +216,18 @@ export async function approveGrant(
     throw new ApprovalRefused(
       `No plugin of this build declares the permission ${grant.permission}: nothing would enforce what this approves. Deny it.`,
     );
-  // The level was fixed when it was asked. Only signed grants exist yet: a
-  // click-approved level opens with task-1797876698-ffhu8e.
-  if (grant.level !== "signed")
-    throw new ApprovalRefused(
-      `${grant.permission} was asked at the ${grant.level} level, which cannot be approved yet.`,
-    );
+  // Checked at both levels: it fixes the end, and binds the click to the
+  // reason, scope and length the user was shown.
   const expiresAt = checkGrantStatement(grant, body.statement, site, now);
   let approver: { credentialId: string; label: string } | null = null;
-  if (body.proof.kind === "passkey") {
+  if (grant.level === "approved") {
+    // The user's click is the approval, while the permission is still one a
+    // click approves (checked as it opens, below).
+    if (body.proof.kind !== "click")
+      throw new ApprovalRefused(
+        `To ${grant.subject} is approved by a click, not a passkey.`,
+      );
+  } else if (body.proof.kind === "passkey") {
     approver = await verifyApproverProof(
       exec,
       body.statement,
@@ -227,43 +249,52 @@ export async function approveGrant(
     );
   }
   const token = permission.credential === "token" ? mintToken() : null;
-  const [opened] = await exec
-    .update(_privilegedGrants)
-    .set({
-      state: "open",
-      decidedAt: now,
-      expiresAt,
-      approval: body.proof.kind,
-      approverCredentialId: approver?.credentialId ?? null,
-      statement: body.statement,
-      tokenSha256: token === null ? null : tokenHash(token),
-      // A grant that hands no token keeps the assertion as signed: what a
-      // verifier elsewhere checks (box-access's window-gate), and the record
-      // of the signature.
-      assertion:
-        token === null && body.proof.kind === "passkey"
-          ? JSON.stringify({
-              credentialId: body.proof.credentialId,
-              clientDataJSON: body.proof.clientDataJSON,
-              authenticatorData: body.proof.authenticatorData,
-              signature: body.proof.signature,
-            })
-          : null,
-    })
-    .where(
-      and(
-        eq(_privilegedGrants.id, privilegedGrantIdKind.key(grantId)),
-        eq(_privilegedGrants.state, "requested"),
-      ),
-    )
-    .returning();
+  const opened = await exec.transaction(async (tx) => {
+    if (grant.level === "approved")
+      await assertClickStillApproves(tx, permission, grant);
+    const [row] = await tx
+      .update(_privilegedGrants)
+      .set({
+        state: "open",
+        decidedAt: now,
+        expiresAt,
+        approval: body.proof.kind,
+        approverCredentialId: approver?.credentialId ?? null,
+        statement: body.statement,
+        tokenSha256: token === null ? null : tokenHash(token),
+        // A grant that hands no token keeps the assertion as signed: what a
+        // verifier elsewhere checks (box-access's window-gate), and the record
+        // of the signature.
+        assertion:
+          token === null && body.proof.kind === "passkey"
+            ? JSON.stringify({
+                credentialId: body.proof.credentialId,
+                clientDataJSON: body.proof.clientDataJSON,
+                authenticatorData: body.proof.authenticatorData,
+                signature: body.proof.signature,
+              })
+            : null,
+      })
+      .where(
+        and(
+          eq(_privilegedGrants.id, privilegedGrantIdKind.key(grantId)),
+          eq(_privilegedGrants.state, "requested"),
+          // The level its proof was judged at.
+          eq(_privilegedGrants.level, grant.level),
+        ),
+      )
+      .returning();
+    return row;
+  });
   if (opened === undefined)
-    throw new ApprovalRefused("This request was answered meanwhile.");
+    throw new ApprovalRefused(
+      "This request was answered, or raised to Touch ID, meanwhile.",
+    );
   await audit(
     exec,
     "grant.approved",
     approver === null
-      ? `approved by a click (no passkey yet) until ${expiresAt.toISOString()}`
+      ? `approved by a click${grant.level === "signed" ? " (no passkey yet)" : ""} until ${expiresAt.toISOString()}`
       : `approved with the passkey "${approver.label}" until ${expiresAt.toISOString()}`,
     { grantId: opened.id as PrivilegedGrantId, at: now },
   );

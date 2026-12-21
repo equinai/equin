@@ -19,11 +19,36 @@ import {
   signStatement,
   type NewPasskey,
 } from "./webauthn";
-import { clickWhileNoPasskey } from "./permission-words";
+import { usePermission, type PermissionRead } from "./registry";
 
 /** The canonical statement approving `grant` now on this page's site. */
 function statementOf(grant: PrivilegedGrantRow): string {
   return canonicalJson(grantStatement(grant, new Date(), pageSite()));
+}
+
+/**
+ * What Approve does, once clicked:
+ * - `click` — an `approved` grant: the click is the approval;
+ * - `touch-id` — a signed one: one signature by any of these passkeys;
+ * - `first-passkey` — a signed one while main has none: make it, then sign.
+ *   `clickAllowed`: with no authenticator in this browser either, the plain
+ *   click its permission allows (D11; the server decides).
+ */
+export type Ceremony =
+  | { kind: "click" }
+  | { kind: "touch-id"; credentialIds: readonly string[] }
+  | { kind: "first-passkey"; clickAllowed: boolean };
+
+/** Approve's words for a ceremony, wherever it is offered. */
+export function approveLabel(ceremony: Ceremony["kind"]): string {
+  switch (ceremony) {
+    case "click":
+      return "Approve";
+    case "touch-id":
+      return "Approve with Touch ID";
+    case "first-passkey":
+      return "Approve (sets up Touch ID)";
+  }
 }
 
 /** What approving calls on the server. */
@@ -32,53 +57,93 @@ interface ApprovePorts {
   bootstrap(body: NewPasskey & { label: string }): Promise<unknown>;
 }
 
-/**
- * Approve `grant`: sign its statement with a primary passkey (the first
- * Approve makes one), or — for a permission that allows it (main's own), with
- * no passkey anywhere and none possible here — the plain click D11 allows.
- */
-async function approveFlow(
+/** Approve `grant` by its ceremony. The statement says the same at every level: what, who asked, why, until when. */
+export async function approveFlow(
   grant: PrivilegedGrantRow,
-  primaries: readonly string[],
+  ceremony: Ceremony,
   ports: ApprovePorts,
 ): Promise<void> {
-  const site = pageSite();
   const statement = statementOf(grant);
-  let credentialIds = primaries;
-  if (credentialIds.length === 0) {
-    const platform = await hasPlatformAuthenticator();
-    // Every other permission needs a signature (a box verifies it itself;
-    // live account writes are Touch ID by design).
-    if (!platform && clickWhileNoPasskey(grant)) {
-      await ports.approve({ statement, proof: { kind: "click" } });
+  const click = () => ports.approve({ statement, proof: { kind: "click" } });
+  const sign = async (credentialIds: readonly string[]) => {
+    const proof = await signStatement(statement, credentialIds);
+    await ports.approve({ statement, proof });
+  };
+  switch (ceremony.kind) {
+    case "click":
+      await click();
       return;
+    case "touch-id":
+      await sign(ceremony.credentialIds);
+      return;
+    case "first-passkey": {
+      const platform = await hasPlatformAuthenticator();
+      if (!platform && ceremony.clickAllowed) {
+        await click();
+        return;
+      }
+      // The first Approve makes the passkey (one touch), then signs. Without
+      // Touch ID, whichever passkey the browser offers (the Mac password, a
+      // password manager's).
+      const made = await createPasskey({
+        userName: `equin main (${pageSite().rpId})`,
+        displayName: "equin main approver",
+        ...(platform ? { attachment: "platform" as const } : {}),
+        excludeCredentialIds: [],
+      });
+      await ports.bootstrap({
+        ...made,
+        label: platform ? "This Mac (Touch ID)" : "First passkey",
+      });
+      await sign([made.credentialId]);
     }
-    // The first Approve makes the passkey (one touch), then signs. Without
-    // Touch ID, whichever passkey the browser offers (the Mac password, a
-    // password manager's).
-    const made = await createPasskey({
-      userName: `equin main (${site.rpId})`,
-      displayName: "equin main approver",
-      ...(platform ? { attachment: "platform" as const } : {}),
-      excludeCredentialIds: [],
-    });
-    await ports.bootstrap({
-      ...made,
-      label: platform ? "This Mac (Touch ID)" : "First passkey",
-    });
-    credentialIds = [made.credentialId];
   }
-  const proof = await signStatement(statement, credentialIds);
-  await ports.approve({ statement, proof });
 }
+
+/** A ceremony, or why it is not known yet. */
+type CeremonyRead =
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "ready"; ceremony: Ceremony };
+
+/**
+ * Which ceremony approves `grant`: its own level first. The approvers matter
+ * only to a signed one, and its permission's click fallback only while there
+ * is no approver.
+ */
+export function ceremonyFor(
+  grant: Pick<PrivilegedGrantRow, "level">,
+  approvers: { kind: "ready"; primaries: readonly string[] } | Unread,
+  permission: PermissionRead,
+): CeremonyRead {
+  if (grant.level === "approved")
+    return { kind: "ready", ceremony: { kind: "click" } };
+  if (approvers.kind !== "ready") return approvers;
+  if (approvers.primaries.length > 0)
+    return {
+      kind: "ready",
+      ceremony: { kind: "touch-id", credentialIds: approvers.primaries },
+    };
+  if (permission.kind === "loading" || permission.kind === "error")
+    return permission;
+  return {
+    kind: "ready",
+    ceremony: {
+      kind: "first-passkey",
+      clickAllowed:
+        permission.kind === "declared" && permission.info.clickWhileNoPasskey,
+    },
+  };
+}
+
+type Unread = { kind: "loading" } | { kind: "error"; message: string };
 
 /**
  * Answering one waiting request, as every surface that offers Approve / Deny
  * reads it (the request's card, the health report's row): not available on
- * this host, the approvers not known yet or unreadable, or ready — `approve`
- * runs the passkey ceremony (a failure is a toast, never a rejection), `deny`
- * tells the agent, with the user's note when there is one. `firstPasskey`:
- * no approver exists yet, so this Approve also makes the passkey.
+ * this host, what approving takes not known yet or unreadable, or ready —
+ * `approve` runs the ceremony (a failure is a toast, never a rejection),
+ * `deny` tells the agent, with the user's note when there is one.
  */
 export type GrantAnswer =
   | { kind: "unavailable"; message: string }
@@ -86,7 +151,7 @@ export type GrantAnswer =
   | { kind: "error"; message: string }
   | {
       kind: "ready";
-      firstPasskey: boolean;
+      ceremony: Ceremony["kind"];
       approve: () => Promise<void>;
       deny: (note?: string) => Promise<void>;
     };
@@ -100,45 +165,56 @@ export function useGrantAnswer(grant: PrivilegedGrantRow): GrantAnswer {
     meta: { suppressError: true },
   });
   const approvers = useLive(privilegedApprovers);
+  const permission = usePermission(grant.permission);
   const toast = useToast();
   if (approve.kind === "unavailable")
     return { kind: "unavailable", message: approve.message };
   if (deny.kind === "unavailable")
     return { kind: "unavailable", message: deny.message };
-  return foldResource<typeof approvers, GrantAnswer>(approvers, {
-    loading: () => ({ kind: "loading" }),
-    error: (err) => ({ kind: "error", message: err.message }),
-    ready: (rows) => {
-      const primaries = rows
-        .filter((a) => a.role === "primary")
-        .map((a) => a.credentialId);
-      return {
-        kind: "ready",
-        firstPasskey: primaries.length === 0,
-        approve: async () => {
-          try {
-            await approveFlow(grant, primaries, {
-              approve: (body) =>
-                approve.mutateAsync({ params: { grantId: grant.id }, body }),
-              bootstrap: (body) => bootstrap.mutateAsync({ body }),
-            });
-          } catch (err) {
-            toast({
-              type: "main-write-approval",
-              category: "confirmations",
-              variant: "error",
-              title: "Not approved",
-              description: err instanceof Error ? err.message : String(err),
-            });
-          }
-        },
-        deny: async (note) => {
-          await deny.mutateAsync({
-            params: { grantId: grant.id },
-            body: note === undefined || note.trim() === "" ? {} : { note },
-          });
-        },
-      };
+  const read = ceremonyFor(
+    grant,
+    foldResource<typeof approvers, Parameters<typeof ceremonyFor>[1]>(
+      approvers,
+      {
+        loading: () => ({ kind: "loading" }),
+        error: (err) => ({ kind: "error", message: err.message }),
+        ready: (rows) => ({
+          kind: "ready",
+          primaries: rows
+            .filter((a) => a.role === "primary")
+            .map((a) => a.credentialId),
+        }),
+      },
+    ),
+    permission,
+  );
+  if (read.kind !== "ready") return read;
+  const { ceremony } = read;
+  return {
+    kind: "ready",
+    ceremony: ceremony.kind,
+    approve: async () => {
+      try {
+        await approveFlow(grant, ceremony, {
+          approve: (body) =>
+            approve.mutateAsync({ params: { grantId: grant.id }, body }),
+          bootstrap: (body) => bootstrap.mutateAsync({ body }),
+        });
+      } catch (err) {
+        toast({
+          type: "main-write-approval",
+          category: "confirmations",
+          variant: "error",
+          title: "Not approved",
+          description: err instanceof Error ? err.message : String(err),
+        });
+      }
     },
-  });
+    deny: async (note) => {
+      await deny.mutateAsync({
+        params: { grantId: grant.id },
+        body: note === undefined || note.trim() === "" ? {} : { note },
+      });
+    },
+  };
 }

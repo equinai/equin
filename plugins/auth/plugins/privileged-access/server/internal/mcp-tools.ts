@@ -118,7 +118,7 @@ export const requestPermissionTool = Mcp.tool({
   name: REQUEST_PERMISSION_TOOL,
   description: `Ask the user for a permission: something an agent cannot do by default (change main, write live to a real account, change a server). One tool for every permission; the list below says what each unlocks, when to ask, and what its scope holds.
 
-A permission has a level, which is its own (you cannot ask for a lower one): a "signed" one the user approves with Touch ID, over the exact request (what, who asked, why, until when); a "noted" one is not asked through this tool at all (the answer says what to run instead).
+A permission has a level, which is its own (you cannot ask for a lower one): an "approved" one the user approves with a click; a "signed" one with Touch ID, over the exact request (what, who asked, why, until when); a "noted" one is not asked through this tool at all (the answer says what to run instead).
 
 After calling it, END YOUR TURN: you are woken when the user answers. One request per conversation and permission at a time; asking while one waits or is open answers that one (asking for another scope is refused until you hand the first back). Call ${RELEASE_PERMISSION_TOOL} as soon as you are done. A grant also closes when your session ends, when its time runs out, or when the user closes it.`,
   liveDescription: () =>

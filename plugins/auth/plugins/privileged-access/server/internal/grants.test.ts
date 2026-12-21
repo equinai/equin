@@ -18,6 +18,7 @@ import {
   taskIdKind,
   type ConversationId,
 } from "@plugins/tasks/plugins/task-ids/core";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
   canonicalJson,
@@ -43,12 +44,14 @@ import {
   listDeliverableApproverChanges,
 } from "./approvers";
 import { closeConversationGrants, readGrant, requestGrant } from "./grants";
+import { permissionInfos, raisePermission } from "./levels";
 import { decideMainWrite, mainWrite, setEnforce } from "./main-write";
 import {
   definePermission,
   type AnyPermission,
   type GrantRecord,
 } from "./permissions";
+import { _privilegedGrants } from "./tables";
 import { bytesToBase64url, statementChallenge } from "./webauthn";
 
 const SITE = { origin: "http://equin.localhost:8700", rpId: "equin.localhost" };
@@ -64,6 +67,7 @@ const TASK = taskIdKind.parse("task-1796000000-bbbbbb");
  */
 const elsewhere = definePermission({
   id: "test.elsewhere",
+  summary: "test",
   level: "signed",
   scope: z.strictObject({
     server: z.string(),
@@ -86,6 +90,7 @@ const elsewhere = definePermission({
 /** Noted: nobody is asked. */
 const noted = definePermission({
   id: "test.noted",
+  summary: "test",
   level: "noted",
   scope: z.strictObject({ call: z.string() }),
   title: () => "Noted",
@@ -99,6 +104,7 @@ const noted = definePermission({
 /** Its level depends on the scope: a click for most, a signature for the sensitive. */
 const byScope = definePermission({
   id: "test.by-scope",
+  summary: "test",
   level: (scope) => (scope.path.startsWith("~/.ssh") ? "signed" : "approved"),
   scope: z.strictObject({ path: z.string() }),
   title: (scope) => `Write ${scope.path}`,
@@ -109,12 +115,43 @@ const byScope = definePermission({
   opened: () => "write there",
   afterClose: () => "It is closed.",
 });
+/** Approved by a click, whatever its scope. */
+const copyTo = {
+  id: "test.approved",
+  summary: "test",
+  scope: z.strictObject({ path: z.string() }),
+  title: (scope: { path: string }) => `Copy to ${scope.path}`,
+  subject: (scope: { path: string }) => `copy a file to ${scope.path}`,
+  lifetime: { kind: "window", defaultMinutes: 60, maxMinutes: 720 },
+  guidance: "test",
+  signedScope: (scope: { path: string }) => ({ path: scope.path }),
+  opened: () => "copy it",
+  afterClose: () => "It is closed.",
+} as const;
+const approved = definePermission({ ...copyTo, level: "approved" });
+/** Noted for some scopes, asked for others. */
+const maybeNoted = definePermission({
+  id: "test.maybe-noted",
+  summary: "test",
+  level: (scope) => (scope.call === "safe" ? "noted" : "approved"),
+  scope: z.strictObject({ call: z.string() }),
+  title: () => "Call",
+  subject: (scope) => `run ${scope.call}`,
+  lifetime: { kind: "window", defaultMinutes: 60, maxMinutes: 720 },
+  guidance: "test",
+  signedScope: (scope) => ({ call: scope.call }),
+  noteWith: (scope) => `note ${scope.call}`,
+  opened: () => "",
+  afterClose: () => "",
+});
 const DECLARED: readonly AnyPermission[] = [
   mainWrite,
   accountWrite,
   elsewhere,
   noted,
   byScope,
+  approved,
+  maybeNoted,
 ];
 const permission: ApprovePorts["permission"] = (id) =>
   DECLARED.find((p) => p.id === id) ?? null;
@@ -646,29 +683,238 @@ describe("levels", () => {
     });
   });
 
-  test("the level is the permission's, computed from the scope: no click-approved grant exists yet, a signed one is asked", async () => {
+  const askFor = (tx: DbExecutor, p: AnyPermission, scope: object) =>
+    requestGrant(tx, {
+      permission: p,
+      scope: scope as Record<string, unknown>,
+      asker,
+      reason: "write the report",
+      minutes: undefined,
+      now: NOW,
+    });
+  const waiting = async (tx: DbExecutor, p: AnyPermission, scope: object) => {
+    const out = await askFor(tx, p, scope);
+    if (out.kind !== "requested") throw new Error(out.kind);
+    return out.grant;
+  };
+  const click = { kind: "click" as const };
+  type Proof = Parameters<typeof approveGrant>[2]["proof"];
+  /** The refusal's sentence, or null when it opened. */
+  const refusal = async (
+    tx: DbExecutor,
+    g: GrantRecord,
+    proof: Proof,
+    ports = delivered,
+  ): Promise<string | null> => {
+    const err: unknown = await approveGrant(
+      tx,
+      g.id,
+      { statement: statementFor(g), proof },
+      SITE,
+      NOW,
+      ports,
+    ).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    if (err === null) return null;
+    if (!(err instanceof ApprovalRefused)) throw err;
+    // A refusal opens nothing.
+    expect((await readGrant(tx, g.id))?.state).toBe("requested");
+    return err.message;
+  };
+  const reread = async (tx: DbExecutor, g: GrantRecord) => {
+    const row = await readGrant(tx, g.id);
+    if (row === null) throw new Error("gone");
+    return row;
+  };
+
+  test("the level is the permission's, computed from the scope", async () => {
     await worktreeDbScenario(async (tx) => {
-      const at = (path: string) =>
-        requestGrant(tx, {
-          permission: byScope,
-          scope: { path },
-          asker,
-          reason: "write the report",
-          minutes: undefined,
-          now: NOW,
-        });
-      const click = await at("~/Downloads/out");
-      expect(click.kind).toBe("refused");
-      expect(click.kind === "refused" && click.message).toContain(
-        "cannot be granted yet",
+      const plain = await waiting(tx, byScope, { path: "~/Downloads/out" });
+      expect(plain.level).toBe("approved");
+      await closeConversationGrants(tx, asker.conversationId, "released", NOW);
+      const sensitive = await waiting(tx, byScope, { path: "~/.ssh/config" });
+      expect(sensitive.level).toBe("signed");
+      expect(await refusal(tx, sensitive, click)).toContain(
+        "opens only with a passkey's signature",
       );
-      const signed = await at("~/.ssh/config");
-      expect(signed.kind === "requested" && signed.grant.level).toBe("signed");
     });
   });
 
-  test("a declaration that could not work is refused when it is declared", () => {
+  for (const withPasskey of [false, true])
+    test(`an approved request opens on a click, main holding ${withPasskey ? "a" : "no"} passkey`, async () => {
+      await worktreeDbScenario(async (tx) => {
+        if (withPasskey) await enrol(tx);
+        const g = await waiting(tx, approved, { path: "~/Downloads" });
+        const told: unknown[] = [];
+        expect(
+          await refusal(tx, g, click, {
+            ...delivered,
+            deliver: async (_g, o) => {
+              told.push(o);
+              return { kind: "delivered" };
+            },
+          }),
+        ).toBeNull();
+        expect(told).toMatchObject([{ token: null }]);
+        expect(await reread(tx, g)).toMatchObject({
+          state: "open",
+          level: "approved",
+          approval: "click",
+          assertion: null,
+          tokenSha256: null,
+          approverCredentialId: null,
+          statement: statementFor(g),
+        });
+      });
+    });
+
+  test("a passkey proof does not open an approved request, and a click binds what was shown", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const sign = await enrol(tx);
+      const g = await waiting(tx, approved, { path: "~/Downloads" });
+      expect(await refusal(tx, g, await sign(statementFor(g)))).toContain(
+        "approved by a click",
+      );
+      const other = await approveGrant(
+        tx,
+        g.id,
+        { statement: statementFor({ ...g, minutes: 600 }), proof: click },
+        SITE,
+        NOW,
+        delivered,
+      ).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(other).toBeInstanceOf(ApprovalRefused);
+    });
+  });
+
+  test("raised by the user: the waiting request and the next ones take Touch ID, until the raise is taken back", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const sign = await enrol(tx);
+      const g = await waiting(tx, approved, { path: "~/Downloads" });
+      expect(await raisePermission(tx, approved, "signed", NOW)).toEqual({
+        kind: "changed",
+      });
+      const moved = await reread(tx, g);
+      expect(moved.level).toBe("signed");
+      expect(await refusal(tx, moved, click)).toContain(
+        "opens only with a passkey's signature",
+      );
+      expect(
+        await refusal(tx, moved, await sign(statementFor(moved))),
+      ).toBeNull();
+      expect((await reread(tx, g)).assertion).not.toBeNull();
+      await closeConversationGrants(tx, asker.conversationId, "released", NOW);
+
+      const next = await waiting(tx, approved, { path: "~/Downloads" });
+      expect(next.level).toBe("signed");
+      await closeConversationGrants(tx, asker.conversationId, "released", NOW);
+
+      await raisePermission(tx, approved, null, NOW);
+      const back = await waiting(tx, approved, { path: "~/Downloads" });
+      expect(back.level).toBe("approved");
+    });
+  });
+
+  test("a request still marked approved is refused a click once its permission is signed", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const g = await waiting(tx, approved, { path: "~/Downloads" });
+      // A newer build declares it signed.
+      const now = definePermission({ ...copyTo, level: "signed" });
+      expect(
+        await refusal(tx, g, click, { ...delivered, permission: () => now }),
+      ).toContain("no longer approved by a click");
+      // Asked just as the user raised it: the raise did not see the row.
+      await raisePermission(tx, approved, "signed", NOW);
+      const raced = await tx
+        .update(_privilegedGrants)
+        .set({ level: "approved" })
+        .where(eq(_privilegedGrants.permission, approved.id))
+        .returning();
+      expect(await refusal(tx, raced[0]!, click)).toContain(
+        "no longer approved by a click",
+      );
+    });
+  });
+
+  test("no click opens the permissions main declares signed, whatever the row says", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const account = await requestedAccount(tx);
+      const box = await waiting(tx, elsewhere, { server: "srv-1", tier: 3 });
+      // With no passkey on main: only main.write's own fallback takes a click.
+      for (const g of [account, box])
+        expect(await refusal(tx, g, click)).toBe(
+          `To ${g.subject} opens only with a passkey's signature (Touch ID or the Mac password).`,
+        );
+      await enrol(tx);
+      const main = await requested(tx, asker.conversationId);
+      expect(await refusal(tx, main, click)).toBe(
+        "Main has an approver passkey: approve with it, not a click.",
+      );
+      for (const g of [account, box])
+        expect(await refusal(tx, g, click)).toContain(
+          "opens only with a passkey's signature",
+        );
+      // Even a row turned approved by hand.
+      await tx.update(_privilegedGrants).set({ level: "approved" });
+      for (const g of [account, box, main])
+        expect(await refusal(tx, g, click)).toContain(
+          "no longer approved by a click",
+        );
+    });
+  });
+
+  test("a raise still holds once a newer build may note the permission, and can be taken back", async () => {
+    await worktreeDbScenario(async (tx) => {
+      await raisePermission(tx, approved, "signed", NOW);
+      const later = definePermission({
+        ...copyTo,
+        level: (scope: { path: string }) =>
+          scope.path === "~/safe" ? "noted" : "approved",
+        noteWith: () => "note it",
+      });
+      expect((await waiting(tx, later, { path: "~/x" })).level).toBe("signed");
+      const [info] = await permissionInfos(tx, [later]);
+      expect(info).toMatchObject({ raised: "signed", raisable: false });
+      expect((await raisePermission(tx, later, null, NOW)).kind).toBe(
+        "changed",
+      );
+      expect((await permissionInfos(tx, [later]))[0]?.raised).toBeNull();
+    });
+  });
+
+  test("only a permission a click may approve can be raised", async () => {
+    await worktreeDbScenario(async (tx) => {
+      for (const p of [mainWrite, accountWrite, elsewhere, noted, maybeNoted])
+        expect((await raisePermission(tx, p, "signed", NOW)).kind).toBe(
+          "refused",
+        );
+      await raisePermission(tx, byScope, "signed", NOW);
+      const infos = await permissionInfos(tx, DECLARED);
+      expect(
+        infos.map((i) => [i.id, i.declared, i.raised, i.raisable]),
+      ).toEqual([
+        ["main.write", "signed", null, false],
+        ["account.write", "signed", null, false],
+        ["test.elsewhere", "signed", null, false],
+        ["test.noted", "noted", null, false],
+        ["test.by-scope", "by-scope", "signed", true],
+        ["test.approved", "approved", null, true],
+        ["test.maybe-noted", "by-scope", null, false],
+      ]);
+      expect(
+        infos.filter((i) => i.clickWhileNoPasskey).map((i) => i.id),
+      ).toEqual(["main.write"]);
+    });
+  });
+
+  test("a level's needs are checked by tsc, its id when it is declared", () => {
     const base = {
+      summary: "s",
       scope: z.strictObject({}),
       title: () => "t",
       subject: () => "s",
@@ -677,23 +923,32 @@ describe("levels", () => {
       opened: () => "",
       afterClose: () => "",
     };
-    expect(() =>
-      definePermission({ ...base, id: "NoDot", level: "approved" }),
-    ).toThrow(/not a permission id/);
-    expect(() =>
-      definePermission({ ...base, id: "a.signed", level: "signed" }),
-    ).toThrow(/signedScope/);
-    expect(() =>
-      definePermission({ ...base, id: "a.noted", level: "noted" }),
-    ).toThrow(/noteWith/);
+    const signedScope = () => ({});
+    const level = (): "noted" | "signed" => "signed";
     expect(() =>
       definePermission({
         ...base,
-        id: "a.click",
+        id: "NoDot",
         level: "approved",
-        signedFallback: "click-while-no-passkey",
+        signedScope,
       }),
-    ).toThrow(/signedFallback/);
+    ).toThrow(/not a permission id/);
+    // @ts-expect-error signed, and signs nothing
+    definePermission({ ...base, id: "a.signed", level: "signed" });
+    // @ts-expect-error approved, so the user may raise it: says what it would sign
+    definePermission({ ...base, id: "a.approved", level: "approved" });
+    // @ts-expect-error noted, with no command to note it with
+    definePermission({ ...base, id: "a.noted", level: "noted" });
+    // @ts-expect-error may answer noted, with no command to note it with
+    definePermission({ ...base, id: "a.maybe", level, signedScope });
+    definePermission({
+      ...base,
+      id: "a.click",
+      level: "approved",
+      signedScope,
+      // @ts-expect-error a click fallback only means something on a signed one
+      signedFallback: "click-while-no-passkey",
+    });
   });
 });
 

@@ -29,6 +29,8 @@ const ASK =
  */
 export const accountWrite = definePermission({
   id: "account.write",
+  summary: "Write live to one of your real accounts from an agent's worktree",
+  recorded: "writes",
   level: "signed",
   scope: z.strictObject({
     /** The agent checkout (its attempt id) whose backends may write. */
@@ -62,7 +64,7 @@ export const accountWrite = definePermission({
   },
   title: (scope) => `Live writes to ${scope.providerId}`,
   subject: (scope) =>
-    `write live to the user's ${scope.providerId} account from ${scope.checkout}`,
+    `write live to the real ${scope.providerId} account from ${scope.checkout} (every write that copy makes, background jobs' too, each logged)`,
   lifetime: {
     kind: "window",
     defaultMinutes: WINDOW_DEFAULT_MINUTES,

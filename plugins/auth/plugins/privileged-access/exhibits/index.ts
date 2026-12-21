@@ -6,10 +6,23 @@ import { appExhibit } from "@plugins/plugin-meta/plugins/exhibits/core";
 export default [
   appExhibit({
     id: "privileged-access/health-rows",
-    label:
-      "Health report: privileged windows (requests waiting, a window open)",
+    label: "Health report: agent permissions (requests waiting, one open)",
     home: "chrome",
     widths: [400],
     load: () => import("./internal/health-rows"),
+  }),
+  appExhibit({
+    id: "privileged-access/grant-card",
+    label: "A permission request's card, at each level",
+    home: "chrome",
+    widths: [720],
+    load: () => import("./internal/grant-card"),
+  }),
+  appExhibit({
+    id: "privileged-access/permissions",
+    label: "Settings: the declared permissions and the user's raise",
+    home: "chrome",
+    widths: [900],
+    load: () => import("./internal/permissions"),
   }),
 ];

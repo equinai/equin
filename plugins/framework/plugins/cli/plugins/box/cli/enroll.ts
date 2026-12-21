@@ -137,7 +137,7 @@ async function baseScriptFor(
   const state = await withMainDb(readApproverState);
   if (!state.approvers.some((a) => a.role === "primary"))
     throw new BoxRefusal(
-      "main holds no approving passkey yet, so the gate this installs could never open a window. Make one first: Settings → Privileged access on main (the first Approve of any request makes it).",
+      "main holds no approving passkey yet, so the gate this installs could never open a window. Make one first: Settings → Permissions on main (the first Approve of any request makes it).",
     );
   return boxBaseScript({
     serverId: server.id,

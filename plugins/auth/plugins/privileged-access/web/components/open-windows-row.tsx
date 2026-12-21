@@ -29,18 +29,21 @@ import {
   privilegedGrants,
   type PrivilegedGrantRow,
 } from "../../core";
-import { useGrantAnswer } from "../internal/grant-answer";
 import {
-  grantsLine,
+  approveLabel,
+  useGrantAnswer,
+  type Ceremony,
+} from "../internal/grant-answer";
+import {
   recordedLine,
-  rowTitle,
-} from "../internal/permission-words";
+  usePermission,
+  type PermissionRead,
+} from "../internal/registry";
+import { clickNote } from "./grant-card";
 
 const shieldIcon = symbol("shield");
 const fingerprintIcon = symbol("fingerprint");
-
-/** The row's title: what the grant unlocks, in the fewest words. */
-export const windowTitle = rowTitle;
+const clickIcon = symbol("touch-app");
 
 /**
  * The reason as the row's one line. A request is refused past
@@ -59,14 +62,15 @@ export function windowStatus(
   time: (d: Date) => string,
 ): HealthStatus {
   if (grant.state === "requested")
-    // The agent is blocked on the user's Touch ID: amber until approved or
+    // The agent is blocked on the user: amber until approved or
     // denied (not acknowledgeable — the request is the thing to answer).
     return {
       state: "attention",
       // Also the report's verdict while this is the one thing waiting.
-      title: `${windowTitle(grant)} · waiting for you`,
+      title: `${grant.title} · waiting for you`,
       summary: `${grant.minutes} min · ${reasonLine(grant.reason)}`,
-      icon: fingerprintIcon,
+      // How it is approved: Touch ID, or a click.
+      icon: grant.level === "signed" ? fingerprintIcon : clickIcon,
       causedBy: ownFailure,
     };
   const until =
@@ -77,19 +81,19 @@ export function windowStatus(
     state: "info",
     summary: reasonLine(grant.reason),
     icon: shieldIcon,
-    // Marked on the dot: an agent holds a privileged window right now.
+    // Marked on the dot: an agent holds a permission right now.
     marks: [
       {
         id: `privileged-window:${grant.id}`,
         icon: shieldIcon,
-        label: `${windowTitle(grant)} · ${until}`,
+        label: `${grant.title} · ${until}`,
       },
     ],
   };
 }
 
 /**
- * The health report's privileged windows: one row per grant an agent is
+ * The health report's agent permissions: one row per grant an agent is
  * waiting on (`attention` — a request, so the report draws it first, in its
  * requests card, with Deny / Approve on the row) or holds open (`info`, with a
  * shield mark on the dot and its time left on the row). Expanded, each says
@@ -112,16 +116,16 @@ export function useOpenWindowRows(): SetRows {
         kind: "ready",
         rows: read.data.map((grant) => ({
           key: grant.id,
-          title: windowTitle(grant),
+          title: grant.title,
           status: windowStatus(grant, (d) => fmt.time(d)),
         })),
       };
   }
 }
 
-/** The requests card's heading once several wait. */
+/** The requests card's heading once several wait, whatever each one takes. */
 export function requestsTitle(count: number): string {
-  return `${count} requests waiting for Touch ID`;
+  return `${count} requests waiting for you`;
 }
 
 /** Whole minutes an open window has left on the wall clock (0 once its time is up). */
@@ -131,13 +135,13 @@ function useMinutesLeft(until: Date | null): number | null {
   return Math.max(0, Math.ceil((new Date(until).getTime() - now) / 60_000));
 }
 
-/** A request's answer on its own line: Deny, and Approve (one Touch ID each). */
+/** A request's answer on its own line: Deny, and Approve — a plain one for a click, marked with a fingerprint when it takes Touch ID. */
 export function RequestButtons({
-  approveLabel,
+  ceremony,
   onApprove,
   onDeny,
 }: {
-  approveLabel: string;
+  ceremony: Ceremony["kind"];
   onApprove: () => Promise<void>;
   onDeny: () => Promise<void>;
 }): ReactElement {
@@ -148,10 +152,10 @@ export function RequestButtons({
       </Button>
       <Button
         onClick={onApprove}
-        tooltip={approveLabel}
+        tooltip={ceremony === "click" ? undefined : approveLabel(ceremony)}
         data-testid="main-write-approve"
       >
-        <Icon icon={fingerprintIcon} />
+        {ceremony !== "click" && <Icon icon={fingerprintIcon} />}
         Approve
       </Button>
     </>
@@ -171,11 +175,7 @@ function RequestAnswer({ grant }: { grant: PrivilegedGrantRow }): ReactNode {
     case "ready":
       return (
         <RequestButtons
-          approveLabel={
-            answer.firstPasskey
-              ? "Approve (sets up Touch ID)"
-              : "Approve with Touch ID"
-          }
+          ceremony={answer.ceremony}
           onApprove={answer.approve}
           onDeny={() => answer.deny()}
         />
@@ -262,15 +262,19 @@ function TimeBar({ from, until }: { from: Date; until: Date }) {
  */
 export function WindowDetailView({
   grant,
+  permission,
   unavailable,
   onClose,
 }: {
   grant: PrivilegedGrantRow;
+  permission: PermissionRead;
   /** Why this host cannot answer the request, when it cannot. */
   unavailable?: string;
   onClose?: () => Promise<unknown>;
 }): ReactElement {
   const open = grant.state === "open";
+  const clicked = clickNote(grant);
+  const recorded = recordedLine(grant, permission);
   return (
     <Stack gap="sm" data-testid="main-write-grant" data-state={grant.state}>
       {grant.reason.length > GRANT_REASON_MAX && (
@@ -285,16 +289,16 @@ export function WindowDetailView({
         <Fact label="Asked by">
           {renderInlineChip(grant.conversationId) ?? grant.conversationId}
         </Fact>
-        <Fact label="Grants">{grantsLine(grant)}</Fact>
+        <Fact label="Lets it">{grant.subject}</Fact>
         {!open && (
           <Fact label="For">
             Up to {grant.minutes} min, then it closes itself
           </Fact>
         )}
-        <Fact label="Recorded">{recordedLine(grant)}</Fact>
-        {grant.approval === "click" && (
-          <Fact label="Approved">By a click (no passkey yet)</Fact>
-        )}
+        <Fact label="Recorded">
+          {recorded ?? <Loading variant="block" className="h-4 w-40" />}
+        </Fact>
+        {clicked !== null && <Fact label="Approved">{clicked}</Fact>}
         {unavailable !== undefined && <Fact label="Answer">{unavailable}</Fact>}
       </Stack>
       {open && onClose !== undefined && (
@@ -314,9 +318,11 @@ export function WindowDetailView({
 
 function RequestedDetail({ grant }: { grant: PrivilegedGrantRow }) {
   const answer = useGrantAnswer(grant);
+  const permission = usePermission(grant.permission);
   return (
     <WindowDetailView
       grant={grant}
+      permission={permission}
       unavailable={answer.kind === "unavailable" ? answer.message : undefined}
     />
   );
@@ -324,9 +330,11 @@ function RequestedDetail({ grant }: { grant: PrivilegedGrantRow }) {
 
 function OpenDetail({ grant }: { grant: PrivilegedGrantRow }) {
   const close = useEndpointMutation(closeGrant);
+  const permission = usePermission(grant.permission);
   return (
     <WindowDetailView
       grant={grant}
+      permission={permission}
       onClose={
         close.kind === "available"
           ? () => close.mutateAsync({ params: { grantId: grant.id } })
@@ -356,7 +364,7 @@ export function OpenWindowDetail({ rowKey }: SetItemProps): ReactElement {
   );
 }
 
-/** Over every waiting request at once: tell each agent no. Approving stays one Touch ID per request. */
+/** Over every waiting request at once: tell each agent no. Approving stays one answer per request. */
 export function DenyAllRequests(): ReactNode {
   const read = useLive(privilegedGrants, {
     where: { state: { in: ["requested"] } },

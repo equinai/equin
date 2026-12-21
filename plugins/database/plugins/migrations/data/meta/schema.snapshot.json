@@ -1,6 +1,6 @@
 {
-  "id": "8f577f00-eeb0-4e5c-8024-77d196ccf1ee",
-  "prevId": "0a08e7d4-05a0-4167-b687-8eeda088d84b",
+  "id": "27f63af9-2ab6-40f5-9b4b-2e490b845f87",
+  "prevId": "8f577f00-eeb0-4e5c-8024-77d196ccf1ee",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11954,12 +11954,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "permission": {
           "name": "permission",
           "type": "text",
@@ -12084,9 +12078,41 @@
         },
         "privileged_grants_open_has_proof": {
           "name": "privileged_grants_open_has_proof",
-          "value": "\"privileged_grants\".\"state\" <> 'open' OR (\"privileged_grants\".\"expires_at\" IS NOT NULL AND num_nonnulls(\"privileged_grants\".\"token_sha256\", \"privileged_grants\".\"assertion\") = 1)"
+          "value": "\"privileged_grants\".\"state\" <> 'open' OR (\"privileged_grants\".\"expires_at\" IS NOT NULL AND CASE WHEN \"privileged_grants\".\"level\" = 'approved' THEN \"privileged_grants\".\"assertion\" IS NULL ELSE num_nonnulls(\"privileged_grants\".\"token_sha256\", \"privileged_grants\".\"assertion\") = 1 END)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.privileged_permission_levels": {
+      "name": "privileged_permission_levels",
+      "schema": "",
+      "columns": {
+        "permission": {
+          "name": "permission",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_at": {
+          "name": "changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.backup_runs": {

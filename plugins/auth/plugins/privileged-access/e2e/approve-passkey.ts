@@ -7,7 +7,7 @@
 //      with no agent, so the token can be delivered to nobody
 //   2. a virtual authenticator stands in for Touch ID (CDP WebAuthn: internal
 //      transport, user verification on)
-//   3. Settings → Privileged access: the request's card, "Approve (sets up
+//   3. Settings → Permissions: the request's card, "Approve (sets up
 //      Touch ID)": the first passkey is made and stored (trusted on first use),
 //      then the statement is signed and the server opens the window — and
 //      closes it at once, "Not delivered", since no agent can take the token
@@ -71,13 +71,13 @@ async function seedGrant(
         permission: "account.write",
         scope: { checkout, providerId: "google" },
         title: "Live writes to google",
-        subject: `write live to the user's google account from ${checkout}`,
+        subject: `write live to the real google account from ${checkout} (every write that copy makes, background jobs' too, each logged)`,
         signedScope: { checkout, providerId: "google" },
       }
     : {
         permission: "main.write",
         scope: {},
-        title: "Main write",
+        title: "Write to main",
         subject: "change main",
         signedScope: { conversationId },
       };
@@ -238,7 +238,7 @@ const passed = await withBrowser(async (h) => {
     .first()
     .click();
   await page
-    .getByText("write to your real google account", { exact: false })
+    .getByText("write live to the real google account", { exact: false })
     .first()
     .waitFor({ state: "visible", timeout: 20_000 });
   await snap(page, out, "3-account-request-waiting");

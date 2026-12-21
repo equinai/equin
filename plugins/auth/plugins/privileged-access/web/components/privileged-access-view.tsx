@@ -37,6 +37,7 @@ import { approversChangeStatement } from "../internal/approvers-change";
 import { createPasskey, pageSite, signStatement } from "../internal/webauthn";
 import { GrantCard } from "./grant-card";
 import { MainWriteWatchView } from "./main-write-watch-view";
+import { PermissionsView } from "./permissions-view";
 
 const GRANTS = defineDataView("settings.privileged-access.grants");
 const APPROVERS = defineDataView("settings.privileged-access.approvers");
@@ -93,14 +94,14 @@ function useFailureToast(): (title: string, err: unknown) => void {
     });
 }
 
-/** Settings → Privileged access: the gate's switch, requests and windows, approver passkeys, the audit and the watch list. */
+/** Settings → Permissions: the gate's switch, requests and grants, the declared permissions, approver passkeys, the audit, the Noted log and the watch list. */
 export function PrivilegedAccessView(): ReactElement {
   return (
     <Stack gap="lg">
       <GateSwitch />
-      <Section title="Requests and windows">
-        Each agent's request to change main. Open one to approve, deny, or close
-        its window and see every write made under it.
+      <Section title="Requests">
+        What agents asked you for, newest first. Open one to approve or deny it,
+        or to close it while it is open and see what was done under it.
       </Section>
       <DataView<PrivilegedGrantRow>
         source={grantsSource}
@@ -108,13 +109,20 @@ export function PrivilegedAccessView(): ReactElement {
         views={["list", "table"]}
         defaultView="list"
         viewOptions={GRANT_VIEW_OPTIONS}
-        emptyState="No agent has asked to change main"
+        emptyState="No agent has asked for a permission"
       />
+      <Section title="What agents may ask for">
+        Each permission this app declares, and what approving one takes. A click
+        stops an accident; one that always takes Touch ID also stops an agent
+        that would fake the click. You can ask for Touch ID on one that takes a
+        click, never the reverse.
+      </Section>
+      <PermissionsView />
       <Approvers />
       <Section title="Audit">
-        Approvers added and removed, requests answered, windows closed and every
-        write made under a window. It lives in main's database: complete, not
-        tamper-proof.
+        Approvers added and removed, requests answered, permissions closed or
+        raised, and every write main counted under one. It lives in main's
+        database: complete, not tamper-proof.
       </Section>
       <DataView
         source={auditSource}
@@ -281,9 +289,10 @@ function Approvers(): ReactElement {
   return (
     <Stack gap="sm">
       <Section title="Approvers">
-        The passkeys that approve a request. The first is made by your first
-        Approve (Touch ID). Adding or removing one takes an existing one's
-        signature; a recovery passkey (Proton Pass) can only do that.
+        The passkeys that approve a request that takes Touch ID. The first is
+        made by your first Approve (Touch ID). Adding or removing one takes an
+        existing one's signature; a recovery passkey (Proton Pass) can only do
+        that.
       </Section>
       {foldResource(read, {
         loading: () => <Loading variant="block" className="h-16 w-full" />,

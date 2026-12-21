@@ -144,6 +144,7 @@ export const dataViews: DataViewEntry[] = [
   { id: "settings.privileged-access.audit", pluginId: "auth.privileged-access" },
   { id: "settings.privileged-access.grants", pluginId: "auth.privileged-access" },
   { id: "settings.privileged-access.noted", pluginId: "auth.privileged-access.noted" },
+  { id: "settings.privileged-access.permissions", pluginId: "auth.privileged-access" },
   { id: "settings.privileged-access.watch", pluginId: "auth.privileged-access" },
   { id: "shell.notifications", pluginId: "shell.notifications.pane" },
   { id: "sonata.library", pluginId: "apps.sonata.library" },

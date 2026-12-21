@@ -10,8 +10,8 @@ import {
   type PrivilegedGrantId,
 } from "../../core";
 import { audit } from "./audit";
+import { currentLevel, lockLevels } from "./levels";
 import {
-  levelFor,
   type AnyPermission,
   type GrantRecord,
   type PermissionAsker,
@@ -146,14 +146,27 @@ export async function findGrantByToken(
  */
 export async function requestGrant(
   exec: DbExecutor,
-  args: {
-    permission: AnyPermission;
-    scope: GrantScope;
-    asker: Pick<PermissionAsker, "conversationId" | "taskId">;
-    reason: string;
-    minutes: number | undefined;
-    now: Date;
-  },
+  args: GrantRequest,
+): Promise<RequestOutcome> {
+  return exec.transaction(async (tx) => {
+    await lockLevels(tx);
+    return requestLocked(tx, args);
+  });
+}
+
+/** What is asked for, by whom, why and for how long. */
+interface GrantRequest {
+  permission: AnyPermission;
+  scope: GrantScope;
+  asker: Pick<PermissionAsker, "conversationId" | "taskId">;
+  reason: string;
+  minutes: number | undefined;
+  now: Date;
+}
+
+async function requestLocked(
+  exec: DbExecutor,
+  args: GrantRequest,
 ): Promise<RequestOutcome> {
   const { permission, asker } = args;
   const parsed = permission.scope.safeParse(args.scope);
@@ -163,7 +176,7 @@ export async function requestGrant(
       message: `that is not a ${permission.id} scope: ${parsed.error.issues.map((i) => (i.path.length > 0 ? `${i.path.join(".")}: ` : "") + i.message).join("; ")}`,
     };
   const scope = parsed.data as GrantScope;
-  const level = levelFor(permission, scope);
+  const level = await currentLevel(exec, permission, scope);
   if (level === "noted") {
     if (permission.noteWith === undefined)
       throw new Error(`${permission.id} is noted but declares no noteWith`);
@@ -172,13 +185,8 @@ export async function requestGrant(
       message: `${permission.id} is noted: nobody is asked. State your reason and proceed: ${permission.noteWith(scope)}`,
     };
   }
-  if (level === "approved")
-    return {
-      kind: "refused",
-      message: `${permission.id} is approved by a click, which cannot be granted yet (task-1797876698-ffhu8e).`,
-    };
   if (permission.signedScope === undefined)
-    throw new Error(`${permission.id} is signed but declares no signedScope`);
+    throw new Error(`${permission.id} is ${level} but declares no signedScope`);
   const signedScope = permission.signedScope(scope, asker);
   if ("notAfter" in signedScope)
     throw new Error(

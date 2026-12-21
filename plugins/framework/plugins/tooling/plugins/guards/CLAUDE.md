@@ -549,7 +549,7 @@ sink (`bin/bypass-sink.ts`) writes one Noted record into the report outbox —
 permission `guard.<guard>`, the bypass id, the call in one line, the reason,
 the conversation, session and subagent — which main's drain keeps in
 `privileged_noted` ([`privileged-access/noted`](../../../../../auth/plugins/privileged-access/plugins/noted/CLAUDE.md)),
-listed in Settings → Privileged access grouped by guard with counts. No server
+listed in Settings → Permissions grouped by guard with counts. No server
 is asked: with main down the entry waits in the outbox. Recording never holds
 the call: when the outbox refuses (it already holds 500 entries of any kind),
 the write fails or the sink cannot load, the bypass stands and the agent is

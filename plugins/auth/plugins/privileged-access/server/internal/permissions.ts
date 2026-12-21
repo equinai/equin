@@ -6,6 +6,7 @@ import type {
 } from "@plugins/tasks/plugins/task-ids/core";
 import {
   PERMISSION_ID_RE,
+  type GrantLevel,
   type GrantScope,
   type PermissionLevel,
   type SignedScope,
@@ -51,24 +52,71 @@ export interface OpenedGrant {
 }
 
 /**
- * A permission: one declared kind of thing an agent cannot do by default.
- * Declared ONCE, by the plugin that enforces it, and contributed
- * (`Permissions.Permission`): the request tool, the records, the approval and
- * what the agent is told all read the declaration and name no permission.
+ * Who decides, and what that level needs — so a permission that could not be
+ * asked for does not compile. The permission's, never the request's: an agent
+ * cannot ask for a lower one, and the user may raise it to Touch ID
+ * (Settings → Permissions). `level` is a function when it depends on the scope
+ * (a folder under `~/Downloads` approved, `~/.ssh` signed); it is fixed on the
+ * grant when it is asked.
  *
- * `S` is the scope a grant stores; `I` what the agent passes as `scope` to
- * `request_permission` (the same, unless `ask` resolves one into the other).
+ * - `noted` needs `noteWith`; a grant level needs `signedScope`, `approved`
+ *   too: the user may raise it, and it is then signed.
+ * - A function that may answer `noted` needs both.
  */
-export interface PermissionDeclaration<S extends GrantScope, I = S> {
+export type PermissionDecision<S extends GrantScope> =
+  | {
+      level: "signed";
+      signedScope: SignScope<S>;
+      /**
+       * A plain click approves while main has no approver passkey at all (and
+       * the browser cannot make one). Only for a permission main itself
+       * enforces: a verifier elsewhere checks a signature a click never makes.
+       */
+      signedFallback?: "click-while-no-passkey";
+      noteWith?: undefined;
+    }
+  | {
+      level: "approved" | ((scope: S) => GrantLevel);
+      signedScope: SignScope<S>;
+      signedFallback?: undefined;
+      noteWith?: undefined;
+    }
+  | {
+      level: "noted";
+      noteWith: NoteWith<S>;
+      signedScope?: undefined;
+      signedFallback?: undefined;
+    }
+  | {
+      level: (scope: S) => PermissionLevel;
+      signedScope: SignScope<S>;
+      noteWith: NoteWith<S>;
+      signedFallback?: undefined;
+    };
+
+/**
+ * What the statement signs about the scope (its `scope` minus `notAfter`).
+ * Whoever verifies the signature elsewhere reads these keys, so they are a
+ * wire format: changing them changes the signed bytes.
+ */
+type SignScope<S> = (
+  scope: S,
+  asker: { conversationId: string; taskId: string },
+) => SignedScope;
+
+/**
+ * What the agent runs instead of asking (a guard's bypass command).
+ * `request_permission` answers a noted permission with it: an agent never
+ * waits on the user for something it can note.
+ */
+type NoteWith<S> = (scope: S) => string;
+
+/** What every permission declares, whatever its level. */
+interface PermissionBase<S extends GrantScope, I> {
   /** `<area>.<name>` (`PERMISSION_ID_RE`). A signed permission's statement carries it as `kind`. */
   id: string;
-  /**
-   * Who decides (`PermissionLevel`). The permission's, never the request's: an
-   * agent cannot ask for a lower one. A function when it depends on the scope
-   * (a folder under `~/Downloads` approved, `~/.ssh` signed); the level is
-   * fixed on the grant when it is asked.
-   */
-  level: PermissionLevel | ((scope: S) => PermissionLevel);
+  /** What it unlocks, in one line for the user, as Settings → Permissions lists it: "Change main, your own instance". */
+  summary: string;
   /** What a grant is for. Validates a scope before it is stored, and every typed read (`scopeOf`). */
   scope: z.ZodType<S>;
   /**
@@ -81,7 +129,7 @@ export interface PermissionDeclaration<S extends GrantScope, I = S> {
     input: z.ZodType<I>;
     resolve(input: I, asker: PermissionAsker): Promise<ResolvedScope<S>>;
   };
-  /** The grant in a few words, as its id chip reads it: "Main write". */
+  /** The grant in a few words, as the health report's row and its id chip read it: "Write to main". */
   title(scope: S): string;
   /** The line the user reads, as the end of "An agent asks to …": "change main". */
   subject(scope: S): string;
@@ -92,34 +140,20 @@ export interface PermissionDeclaration<S extends GrantScope, I = S> {
    */
   guidance: string;
   /**
-   * `signed` only: what the statement signs about the scope (its `scope`
-   * minus `notAfter`). Whoever verifies the signature elsewhere reads these
-   * keys, so they are a wire format: changing them changes the signed bytes.
-   */
-  signedScope?(
-    scope: S,
-    asker: { conversationId: string; taskId: string },
-  ): SignedScope;
-  /**
-   * `signed` only: a plain click approves while main has no approver passkey
-   * at all (and the browser cannot make one). Only for a permission main
-   * itself enforces: a verifier elsewhere checks a signature a click never
-   * makes.
-   */
-  signedFallback?: "click-while-no-passkey";
-  /**
    * `token`: opening mints a bearer token (only its hash is stored) the agent
-   * is handed once and sends back; found by `findGrantByToken`. Absent: the
-   * grant keeps the signed assertion, and its enforcer asks main (or verifies
-   * the signature itself).
+   * is handed once and sends back; found by `findGrantByToken`. Absent: a
+   * signed grant keeps the signed assertion, and its enforcer asks main (or
+   * verifies the signature itself).
    */
   credential?: "token";
   /**
-   * `noted` only: what the agent runs instead of asking (a guard's bypass
-   * command). `request_permission` answers a noted permission with it: an
-   * agent never waits on the user for something it can note.
+   * Where what happens under a grant is kept, for the user to read on it:
+   * `writes` — main counts and audits each one (`countWrite`, the audit's
+   * `write.allowed`), and the card lists them; `{ elsewhere }` — a sentence:
+   * "Every command, in the box's journal". Absent: only its request and its
+   * answer are recorded.
    */
-  noteWith?(scope: S): string;
+  recorded?: "writes" | { elsewhere: string };
   /** How the agent uses the grant now it is open: the body of its wake-up turn (its header and the hand-back line are the engine's). */
   opened(grant: GrantRecord, scope: S, opened: OpenedGrant): string;
   /** What holds once it is closed, as one sentence: "Its token no longer writes to main." */
@@ -132,23 +166,38 @@ export interface PermissionDeclaration<S extends GrantScope, I = S> {
   onChange?(grant: GrantRecord): void;
 }
 
+/**
+ * A permission: one declared kind of thing an agent cannot do by default.
+ * Declared ONCE, by the plugin that enforces it, and contributed
+ * (`Permissions.Permission`): the request tool, the records, the approval,
+ * what the agent is told and what the user reads all follow the declaration
+ * and name no permission.
+ *
+ * `S` is the scope a grant stores; `I` what the agent passes as `scope` to
+ * `request_permission` (the same, unless `ask` resolves one into the other).
+ */
+export type PermissionDeclaration<S extends GrantScope, I = S> = PermissionBase<
+  S,
+  I
+> &
+  PermissionDecision<S>;
+
 /** A declared permission: its declaration, and the typed read of a grant's scope. */
-export interface Permission<
-  S extends GrantScope,
-  I = S,
-> extends PermissionDeclaration<S, I> {
+export type Permission<S extends GrantScope, I = S> = PermissionDeclaration<
+  S,
+  I
+> & {
   /** `grant`'s scope, parsed by this permission's schema. Throws when the grant is another permission's, or its stored scope does not parse (a broken row). */
   scopeOf(grant: Pick<GrantRecord, "id" | "permission" | "scope">): S;
-}
+};
 
 /** A permission whose scope types the caller does not know (the engine's view). */
 // `any`: the registry holds permissions of every scope type; each function is called only with what its own schema parsed.
 export type AnyPermission = Permission<any, any>;
 
 /**
- * Declare a permission. Refuses at declaration what would otherwise fail at
- * the first request: a malformed id, a signed permission that signs nothing,
- * a noted one with no command to note it with.
+ * Declare a permission. What its level needs is checked by tsc
+ * ({@link PermissionDecision}); a malformed id is refused here.
  */
 export function definePermission<S extends GrantScope, I = S>(
   decl: PermissionDeclaration<S, I>,
@@ -156,18 +205,6 @@ export function definePermission<S extends GrantScope, I = S>(
   if (!PERMISSION_ID_RE.test(decl.id))
     throw new Error(
       `definePermission: "${decl.id}" is not a permission id (<area>.<name>, lowercase)`,
-    );
-  if (decl.level === "signed" && decl.signedScope === undefined)
-    throw new Error(
-      `definePermission: ${decl.id} is signed but declares no signedScope`,
-    );
-  if (decl.level === "noted" && decl.noteWith === undefined)
-    throw new Error(
-      `definePermission: ${decl.id} is noted but declares no noteWith`,
-    );
-  if (decl.signedFallback !== undefined && decl.level !== "signed")
-    throw new Error(
-      `definePermission: ${decl.id} declares a signedFallback but is not always signed`,
     );
   return {
     ...decl,
@@ -213,8 +250,8 @@ export function findPermission(id: string): AnyPermission | null {
   return listPermissions().find((p) => p.id === id) ?? null;
 }
 
-/** The level `permission` asks for `scope`. */
-export function levelFor(
+/** The level `permission` declares for `scope` (the user's raise is `levels.ts`'s). */
+export function declaredLevel(
   permission: AnyPermission,
   scope: GrantScope,
 ): PermissionLevel {
