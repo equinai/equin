@@ -7,17 +7,25 @@ import {
   type AppPath,
   joinAppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import type { DownloadService } from "@plugins/integrations/plugins/billing/core";
 import type {
   DepSource,
   InstallContext,
   Ready,
 } from "@plugins/infra/plugins/deps/deps";
 
+/**
+ * A download URL on one of a download service's declared hosts:
+ * `https://<host>/<path>`. A host the service does not declare has no
+ * spelling (and is refused again at module eval, for a cast past the type).
+ */
+export type DownloadUrl<H extends string> = `https://${H}/${string}`;
+
 /** One pinned file: fetched from `url`, kept as `env/<name>` once its sha256 matches. */
-export interface DownloadFile {
+export interface DownloadFile<H extends string = string> {
   /** The file's name inside the install's `env/`. A plain name, no `/`. */
   readonly name: string;
-  readonly url: string;
+  readonly url: DownloadUrl<H>;
   /** Lowercase hex sha256 the downloaded bytes must match. */
   readonly sha256: string;
 }
@@ -44,6 +52,8 @@ export interface DownloadDerive {
 
 /** Pinned files, downloaded and sha256-checked, optionally post-processed. */
 export interface DownloadSource extends DepSource<"download"> {
+  /** The declared external service every file is downloaded from. */
+  readonly service: DownloadService;
   readonly files: readonly DownloadFile[];
   readonly derive?: DownloadDerive;
 }
@@ -62,6 +72,13 @@ async function sha256OfFile(path: string): Promise<string> {
 /**
  * The installer kind for pinned files.
  *
+ * - **Where from**: `service`, a download service declared in the external
+ *   service catalogue (`declareDownloadService`, integrations/billing core —
+ *   branded, so no look-alike object stands in for one). Every file's `url`
+ *   is typed against its hosts, so a download cannot name a host no service
+ *   declares; its owning plugin lists `ExternalService(service)` in a server
+ *   or machine barrel (`download:services-listed` holds it).
+ *
  * - **Identity**: every file's url and sha256, plus `derive.version`. Moving a
  *   pin (a new month of a dataset, a new commit) is a new identity, so a new
  *   install next to the old one.
@@ -73,15 +90,47 @@ async function sha256OfFile(path: string): Promise<string> {
  * - **Staying current**: this kind has no updater. A frozen dataset says
  *   `updates: { none: "<why>" }` on its declaration.
  */
-export function download(opts: {
-  files: readonly DownloadFile[];
+export function download<H extends string>(opts: {
+  service: DownloadService<H>;
+  files: readonly DownloadFile<NoInfer<H>>[];
   derive?: DownloadDerive;
   /** Longest one file's download may take. Default: 30 minutes. */
   timeoutMs?: number;
   /** See `DepSource.admission`: only for a download too small to be worth a host grant. */
   admission?: { readonly none: string };
 }): DownloadSource {
-  const { files, derive } = opts;
+  for (const f of opts.files) {
+    const url = URL.parse(f.url);
+    if (
+      url === null ||
+      url.protocol !== "https:" ||
+      url.port !== "" ||
+      url.username !== "" ||
+      !(opts.service.hosts as readonly string[]).includes(url.hostname)
+    ) {
+      throw new Error(
+        `download: ${f.name}'s url ${f.url} is not an https URL on a host service ${opts.service.id} declares (hosts: ${opts.service.hosts.join(", ")})`,
+      );
+    }
+  }
+  return pinnedFilesSource(opts);
+}
+
+/**
+ * The installer behind {@link download}, taking each file's URL as given — so
+ * its tests fetch `file://` URLs with no network. Not exported from the
+ * barrel: every declaration goes through `download`, which holds each URL to
+ * its service's hosts.
+ */
+export function pinnedFilesSource(opts: {
+  service: DownloadService;
+  files: readonly { name: string; url: string; sha256: string }[];
+  derive?: DownloadDerive;
+  timeoutMs?: number;
+  admission?: { readonly none: string };
+}): DownloadSource {
+  const { service, derive } = opts;
+  const files = opts.files as readonly DownloadFile[];
   const timeoutMs = opts.timeoutMs ?? 30 * MINUTE;
   validate(files, derive);
   const outputs = derive?.outputs ?? files.map((f) => f.name);
@@ -91,7 +140,8 @@ export function download(opts: {
     // For people: the names and where they come from (each full URL is in the identity).
     label: `${files.map((f) => f.name).join(", ")} from ${[
       ...new Set(files.map((f) => new URL(f.url).host || f.url)),
-    ].join(", ")}`,
+    ].join(", ")} (${service.id})`,
+    service,
     files,
     // Every input is the declaration itself (urls, pins), read at module eval.
     identityPaths: [],

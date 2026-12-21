@@ -4,6 +4,7 @@ import { catalogueHosts, undeclaredHosts } from "./hosts";
 const GENERATED = `export const serverListEntries = {
   "external-services": [
     { node: "a", entry: {"id":"x","hosts":["api.x.com","*.cdn.x.com"],"consoleUrl":"https://x.com/billing","transport":"http"} },
+    { node: "b", entry: {"id":"y","hosts":["files.y.org"],"consoleUrl":"https://y.org/","transport":"download"} },
   ],
   "other": [
   ],
@@ -28,6 +29,12 @@ describe("billing:no-undeclared-host", () => {
     expect(undeclaredHosts('"https://api.x.com/a"', known)).toEqual([]);
     expect(undeclaredHosts('"https://img.cdn.x.com/a.png"', known)).toEqual([]);
     expect(undeclaredHosts('"https://x.com/billing"', known)).toEqual([]);
+  });
+
+  test("a download service's hosts are no call a backend may make", () => {
+    expect(
+      undeclaredHosts('fetch("https://files.y.org/a.bin")', known),
+    ).toEqual(["files.y.org"]);
   });
 
   test("local and reserved hosts are never third parties", () => {

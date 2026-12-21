@@ -1,5 +1,6 @@
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
 import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { githubDownloadsService } from "@plugins/infra/plugins/deps/plugins/download/core";
 
 /**
  * olafjanssen/sitelen-sitelen-renderer (MIT), the wasm of its wasm-bindgen
@@ -22,6 +23,7 @@ export const sitelenSitelenRendererDep = defineDep({
     "sitelen sitelen renderer (wasm): draws a Toki Pona card's sitelen sitelen picture when the card is written",
   sizeHint: "≈4 MB",
   source: download({
+    service: githubDownloadsService,
     files: [
       {
         name: SITELEN_WASM_FILE,

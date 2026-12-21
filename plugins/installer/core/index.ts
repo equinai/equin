@@ -39,3 +39,5 @@ export {
 } from "./internal/estimates-block";
 export { installIssueUrl, redactPaths } from "./internal/report";
 export type { InstallReport } from "./internal/report";
+// Where this plugin's pinned downloads come from (infra/deps' `download`).
+export { gnuMirrorsService } from "./internal/download-service";

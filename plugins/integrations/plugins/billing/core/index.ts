@@ -124,3 +124,29 @@ export {
   setManualEntry,
   SetManualEntryBodySchema,
 } from "./internal/endpoints";
+export {
+  declareDownloadService,
+  declareExternalService,
+  serviceEntryOf,
+  type AnyExternalService,
+  type Cost,
+  type CostMeters,
+  type DeclaredService,
+  type DownloadService,
+  type FreeCallsOf,
+  type HostsOf,
+  type Limits,
+  type LimitMeters,
+  type MeteredEntry,
+  type MetersOf,
+  type NoClientLimitDecl,
+  type RuntimeHosts,
+  type ServiceEntry,
+  type ServiceSpec,
+  type ServiceTransport,
+} from "./internal/entry";
+export {
+  catalogueEntries,
+  LIST_ENTRIES_FILE,
+  type CatalogueEntry,
+} from "./internal/catalogue-file";

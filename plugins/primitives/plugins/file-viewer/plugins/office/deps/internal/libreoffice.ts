@@ -6,6 +6,7 @@ import {
   downloadedFile,
   type DownloadSource,
 } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { libreOfficeDownloadsService } from "../../core";
 import { LIBREOFFICE_DEP_ID, LIBREOFFICE_DOWNLOAD_HINT } from "../../core";
 
 const VERSION = "26.2.7";
@@ -25,6 +26,7 @@ export const libreoffice = defineDep({
     "LibreOffice (macOS, Apple silicon): converts presentations to PDF for the file viewer's Slides preview",
   sizeHint: LIBREOFFICE_DOWNLOAD_HINT,
   source: download({
+    service: libreOfficeDownloadsService,
     files: [
       {
         name: DMG,

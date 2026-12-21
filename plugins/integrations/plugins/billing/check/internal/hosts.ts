@@ -1,43 +1,16 @@
+import { catalogueEntries } from "../../core";
 import { hostMatches } from "../../server/internal/egress-scope";
 
-/** One catalogue entry as the build's list entries spell it — what the checks read of it. */
-interface CatalogueEntry {
-  id: string;
-  hosts: string[];
-  consoleUrl: string;
-}
-
 /**
- * Every entry of the external-service catalogue, read from the build's list
- * entries (`list-entries.generated.ts`: one `{ node, entry: <json> }` line per
- * entry). Throws when the list is missing or reads empty: a check that cannot
- * see the catalogue never passes.
- */
-export function catalogueEntries(generated: string): CatalogueEntry[] {
-  const start = generated.indexOf('"external-services": [');
-  if (start === -1)
-    throw new Error(
-      'the build\'s list entries have no "external-services" list: run ./equin build',
-    );
-  const end = generated.indexOf("\n  ],", start);
-  const entries: CatalogueEntry[] = [];
-  for (const line of generated.slice(start, end).split("\n")) {
-    const m = /entry: (\{.*\}) \},?\s*$/.exec(line);
-    if (m === null) continue;
-    entries.push(JSON.parse(m[1]!) as CatalogueEntry);
-  }
-  if (entries.length === 0)
-    throw new Error("the external-service catalogue read empty: a parse bug");
-  return entries;
-}
-
-/**
- * The hosts the catalogue accounts for: every `http` service's `hosts` (exact
+ * The hosts a backend module may call: every `http` service's `hosts` (exact
  * or `*.domain`) and every service's `consoleUrl` host (a link, never a call).
+ * A `download` service's hosts are left out: only the dependency installer's
+ * curl reaches them, so a backend `fetch` to one is undeclared — as the
+ * egress audit, which watches `http` services, files it at run time.
  */
 export function catalogueHosts(generated: string): string[] {
   return catalogueEntries(generated).flatMap((e) => [
-    ...e.hosts,
+    ...(e.transport === "http" ? e.hosts : []),
     new URL(e.consoleUrl).hostname,
   ]);
 }

@@ -6,6 +6,7 @@ import {
   download,
   downloadedFile,
 } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { kernelOrgMirrorsService } from "../../core";
 
 /** The git release the daemons run: the first with a bounded cookie wait is 2.55. */
 export const FSMONITOR_GIT_VERSION = "2.56.1";
@@ -41,6 +42,7 @@ export const fsmonitorGit = defineDep({
   description: `git ${FSMONITOR_GIT_VERSION}, built from source, run only as the checkouts' fsmonitor daemon: its cookie wait is bounded (git ≥ 2.55), so a backlogged fseventsd costs a read a full scan instead of blocking it`,
   sizeHint: "≈20 MB",
   source: download({
+    service: kernelOrgMirrorsService,
     files: [
       {
         name: TARBALL,

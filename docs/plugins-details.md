@@ -1806,6 +1806,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `infra/deps.defineDep`
               - `infra/deps/download.download`
+              - `infra/deps/download.DownloadFile`
             - Exports (values):
               - `SHEETSAGE_DUMP_FILES`
               - `sheetSageDumps`
@@ -46513,7 +46514,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `startDaemonOnDeclared`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/font-family --font-mono`
-        - **`download`** — The download installer kind of infra/deps: download({ files: [{ name, url, sha256 }], derive? }) (its deps barrel) declares a dependency on pinned files — identity = every url + sha256 plus derive.version — fetched with curl into env/<name>.part (progress in the install log), sha256-checked and renamed, then optionally post-processed in place by derive.run; downloadedFile(ready, name) is the path of one of them.
+        - **`download`** — The download installer kind of infra/deps: download({ service, files: [{ name, url, sha256 }], derive? }) (its deps barrel) declares a dependency on pinned files downloaded from a declared download service (declareDownloadService, integrations/billing — every url typed against its hosts) — identity = every url + sha256 plus derive.version — fetched with curl into env/<name>.part (progress in the install log), sha256-checked and renamed, then optionally post-processed in place by derive.run; downloadedFile(ready, name) is the path of one of them. Its server barrel lists the github-downloads download service (public GitHub repositories' release assets and raw files, which githubReleaseDownload and every download from GitHub fetch) in the external-service catalogue.
+          - Server:
+            - Contributes: `external-services` "github-downloads"
+            - Uses: `integrations/billing.ExternalService`
+          - Core:
+            - Uses: `integrations/billing.declareDownloadService`
+            - Exports (values): `githubDownloadsService`
           - Cross-plugin:
             - Imported by:
               - `apps/chord/song-index`
@@ -46533,6 +46540,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DownloadDerive`
               - `DownloadFile`
               - `DownloadSource`
+              - `DownloadUrl`
               - `GithubReleaseDownloadSource`
               - `GithubReleasePin`
             - Exports (values):
@@ -47744,6 +47752,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `upstream`
         - **`fsmonitor`** — The one owner of git's builtin fsmonitor daemons for checkouts: startCheckoutFsmonitor (core.fsmonitor in the checkout's own config.worktree — the main worktree's in its own file, included for its git dir only, since git worktree add copies config.worktree — then the daemon, in a process group of its own so a backend restart does not stop it), ensureCheckoutFsmonitor (the same, plus renewing the index's fsmonitor token when the running daemon did not issue it — a stale token makes every read a full scan, since no read of ours writes the index), stopCheckoutFsmonitor, and reconcileCheckoutFsmonitors (converge every checkout on on / off as its caller says, and signal daemons whose checkout is gone). A git read in a live checkout then costs what changed, not the checkout's ~25k files, however cold the machine's file cache is.
           - Server:
+            - Contributes: `external-services` "kernel-org-mirrors"
             - Uses:
               - `infra/git/index-refresh.CheckoutTier`
               - `infra/git/index-refresh.refreshCheckoutIndex`
@@ -47768,6 +47777,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `reconcileCheckoutFsmonitors`
               - `startCheckoutFsmonitor`
               - `stopCheckoutFsmonitor`
+          - Core:
+            - Uses: `integrations/billing.declareDownloadService`
+            - Exports (values): `kernelOrgMirrorsService`
           - Deps:
             - Uses:
               - `infra/deps.defineDep`
@@ -52107,10 +52119,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by: `conversations/workspace/worktree`
 
-- **`installer`** — The equin installer: install.sh's structured event stream (protocol v1 — plan, step, log, done and exit events, one zod schema in core) and the renderers that draw it. Its window sub-plugin is the native installer window.
+- **`installer`** — The equin installer: install.sh's structured event stream (protocol v1 — plan, step, log, done and exit events, one zod schema in core) and the renderers that draw it. Its window sub-plugin is the native installer window. Its server barrel lists the gnu-mirrors download service (the pinned bash releases install.sh's tests build) in the external-service catalogue.
+  - Server:
+    - Contributes: `external-services` "gnu-mirrors"
+    - Uses: `integrations/billing.ExternalService`
   - Core:
     - Uses:
       - `framework/product-name.SOURCE_REPO_URL`
+      - `integrations/billing.declareDownloadService`
       - `integrations/github-issues.buildIssueUrl`
     - Exports (types):
       - `InstallEventBody`
@@ -52124,6 +52140,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `estimatesFrom`
       - `findEstimatesBlock`
       - `FixTarget`
+      - `gnuMirrorsService`
       - `INSTALL_ESTIMATES`
       - `INSTALL_PROTOCOL_VERSION`
       - `INSTALL_STEP_IDS`
@@ -52156,6 +52173,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `infra/deps.ensureDepViaCli`
       - `infra/deps/download.download`
       - `infra/deps/download.downloadedFile`
+      - `infra/deps/download.DownloadFile`
   - Cross-plugin:
     - Imported by:
       - `framework/cli/bootstrap`
@@ -52377,15 +52395,25 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AdaptedQuotaDecl`
           - `AdaptedSpendDecl`
           - `AdaptedState`
+          - `AnyExternalService`
           - `BalanceReading`
           - `BillingMeterHistory`
+          - `CatalogueEntry`
+          - `Cost`
           - `CostKind`
           - `CostMeterDecl`
+          - `CostMeters`
           - `CountedQuotaDecl`
           - `CountState`
           - `Currency`
+          - `DeclaredService`
+          - `DownloadService`
+          - `FreeCallsOf`
+          - `HostsOf`
           - `LimitKind`
           - `LimitMeterDecl`
+          - `LimitMeters`
+          - `Limits`
           - `LiveMeterDecl`
           - `LiveSpec`
           - `LiveState`
@@ -52393,13 +52421,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ManualState`
           - `ManualValue`
           - `MeterDecl`
+          - `MeteredEntry`
           - `MeterKind`
           - `MeterLevel`
           - `MeterRow`
+          - `MetersOf`
           - `MeterSource`
           - `MeterState`
           - `MeterStatus`
           - `Money`
+          - `NoClientLimitDecl`
           - `OnLimit`
           - `Period`
           - `PlanCycle`
@@ -52413,6 +52444,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ReadFailure`
           - `Reading`
           - `ReadResult`
+          - `RuntimeHosts`
+          - `ServiceEntry`
+          - `ServiceSpec`
+          - `ServiceTransport`
           - `SpendReading`
         - Exports (values):
           - `AdaptedQuotaDeclSchema`
@@ -52425,6 +52460,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `billingMeterHistory`
           - `BillingMeterHistorySchema`
           - `billingMeters`
+          - `catalogueEntries`
           - `COST_KINDS`
           - `CountedQuotaDeclSchema`
           - `CountStateSchema`
@@ -52432,9 +52468,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CURRENCIES`
           - `CUSTOM_SERVICE`
           - `day`
+          - `declareDownloadService`
+          - `declareExternalService`
           - `deleteCustomItem`
           - `formatMoney`
           - `LIMIT_KINDS`
+          - `LIST_ENTRIES_FILE`
           - `live`
           - `LIVE_MIN_EVERY_MINUTES`
           - `LiveMeterDeclSchema`
@@ -52481,6 +52520,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ReadResultSchema`
           - `refreshMeter`
           - `RefreshMeterBodySchema`
+          - `serviceEntryOf`
           - `setLiveMeterHeld`
           - `SetLiveMeterHeldBodySchema`
           - `setManualEntry`
@@ -52490,15 +52530,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unconfirmedAt`
           - `WARN_FRACTION`
       - Cross-plugin:
-        - Imported by: 36 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
+        - Imported by: 43 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
           - `apps` ×11
           - `integrations` ×10
-          - `infra` ×7
+          - `infra` ×9
+          - `media` ×5
           - `auth` ×2
-          - `media` ×2
           - `ui` ×2
           - `conversations/usage`
           - `debug/billing`
+          - `installer`
+          - `primitives/file-viewer/office`
     - **`cloudflare`** — Stateless Cloudflare API client: listZones(token) (the zones a token can read), zoneOfHostname(zones, hostname) (the zone a hostname belongs to) and purgeCacheTags(token, zone, tags) (drop what the edge cached under a Cache-Tag) readEmailRouting(token, zone) (a zone's Email Routing settings, address rules and catch-all), and readCacheRules / writeCacheRules(token, zone, rules) (a zone's Cache Rules, read in order or replaced whole), every answer's v4 envelope zod-parsed and a refusal thrown in Cloudflare's own words. Takes the token per call. Declares Cloudflare's API (cloudflare) and its public DNS-over-HTTPS resolver (cloudflare-dns) in the external-service catalogue, both free.
       - Server:
         - Contributes:
@@ -53863,7 +53905,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`media`** — Umbrella for media in equin: the player every surface plays video and audio in, the film engine (frame-exact composited video from captured app stills) and the ffmpeg it encodes with.
   - Plugins:
-    - **`ffmpeg`** — transcodeToBudget(input, budgetBytes, { signal, outDir }): re-encode a video to an MP4 of at most budgetBytes — ffprobe for duration and sound, two-pass H.264 at budget·8·0.95/duration − 128k AAC, +faststart, size checked after — answering fits | too-long (the picture would get < 300 kbps, nothing encoded) | over-budget.
+    - **`ffmpeg`** — transcodeToBudget(input, budgetBytes, { signal, outDir }): re-encode a video to an MP4 of at most budgetBytes — ffprobe for duration and sound, two-pass H.264 at budget·8·0.95/duration − 128k AAC, +faststart, size checked after — answering fits | too-long (the picture would get < 300 kbps, nothing encoded) | over-budget. Lists the ffmpeg-builds download service (where the pinned ffmpeg comes from) in the external-service catalogue.
+      - Server:
+        - Contributes: `external-services` "ffmpeg-builds"
+      - Core:
+        - Uses: `integrations/billing.declareDownloadService`
+        - Exports (values): `ffmpegBuildsService`
       - Deps:
         - Uses:
           - `infra/deps.defineDep`
@@ -53893,7 +53940,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `MIN_VIDEO_KBPS`
           - `planBudget`
           - `transcodeToBudget`
-    - **`film`** — Film engine: a composition of layers over captured app stills, animated by keyframe tracks and a 3D camera, rendered frame by frame in a headless page (renderAt(t) is a pure function of film time), mixed with a music bed and synthesized SFX, encoded to MP4.
+    - **`film`** — Film engine: a composition of layers over captured app stills, animated by keyframe tracks and a 3D camera, rendered frame by frame in a headless page (renderAt(t) is a pure function of film time), mixed with a music bed and synthesized SFX, encoded to MP4. Its server barrel lists the opengameart download service (the CC0 sounds and music films are cut with) in the external-service catalogue.
+      - Server:
+        - Contributes: `external-services` "opengameart"
+        - Uses: `integrations/billing.ExternalService`
+      - Core:
+        - Uses: `integrations/billing.declareDownloadService`
+        - Exports (types): `FrameRange`
+        - Exports (values):
+          - `defaultWorkers`
+          - `frameCount`
+          - `frameTime`
+          - `openGameArtService`
+          - `splitFrames`
       - Deps:
         - Uses:
           - `infra/deps.defineDep`
@@ -53912,13 +53971,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/website/promo-film`
       - Exemptions:
         - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/internal/serve.ts` (sanctioned)
-      - Core:
-        - Exports (types): `FrameRange`
-        - Exports (values):
-          - `defaultWorkers`
-          - `frameCount`
-          - `frameTime`
-          - `splitFrames`
     - **`image-gen`** — Umbrella for image generation in equin: the provider contract every image model plugs into (providers), the image records with their live gallery, monthly budget and generate_image tool (images), and the providers themselves (providers/*).
       - Plugins:
         - **`fixtures`** — Image generation fixtures, server half: writeImageGenFixture writes an ImageGenFixture through the images plugin's record path (recordImageRequests) — each send's model, settings and fit checked, its references and conversation, the budget reservation and origin rule, the pending rows and expiry at the send's own time under the fixture's ids, then each request settled with its images as a provider's answer (attachments linked, rows ready, cost, the conversation's attachments) — the files read by the caller's readData; it answers, per request, the generate_image summary its agent call would have read (generateImageAnswerOf), for a transcript. Derives nothing else.
@@ -54362,7 +54414,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `surface-parts/no-spacing-in-feature` — `.` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
           - `css:no-hand-built-shape:hover-reveal` — `web/internal/media-player.css` (debt)
-    - **`speech`** — The local speech host, page half. useSpeechSetup(engine): whether the engine's dependencies are installed (pushed live from deps.states) and install() — the user's opt-in, which downloads them once per machine. useSpeechSession({ engine, onFinal }): one speech-to-text session — start() opens the microphone (an AudioWorklet, resampled to 16 kHz PCM) and the session's one-shot socket (a session lost before it listens is an error; one whose link drops later — a backend restart — opens one new session on the same microphone, its draft kept and what was said meanwhile held, the state saying reconnecting), settled text goes to onFinal, settle() makes everything said so far final while listening goes on, with a turn engine judge(from) answers whether the turn since that sample sounds finished (Smart Turn, on-device), stop() waits for the last words. useSpeakSession({ voice, onPlayed }): one text-to-speech session in a catalogue voice — start() (in the user's gesture) opens playback at the voice's rate and the one-shot socket (a link dropped after ready opens one new session on the same playback: whole sentences play on, the rest is said again from its start), say(text) queues one sentence and returns its id, each played as the voice makes it with a pause between sentences; the state says which sentence is playing, how far, what waits, and when the voice stalls (generating slower than it speaks); stop() silences at once and says what was heard; duck(on) turns it down while a caller decides whether the user is talking; end() says the rest, then closes. Nothing loads or connects before start(). usePreferredVoice(language): the user's voice for a language (the speechVoiceConfig setting, Settings → Config) and pick(id) to change it. usePreferredPace(): the pace replies are played at (the pace field of speechVoiceConfig), passed to useSpeakSession({ pace }) — speech time-stretched at its pitch, pauses shortened alike, heard from the next sentence on. Registers the preferred voice per language (speechVoiceConfig) and the speaking pace (the pace field of speechVoiceConfig) for Settings → Config.
+    - **`speech`** — The local speech host, page half. useSpeechSetup(engine): whether the engine's dependencies are installed (pushed live from deps.states) and install() — the user's opt-in, which downloads them once per machine. useSpeechSession({ engine, onFinal }): one speech-to-text session — start() opens the microphone (an AudioWorklet, resampled to 16 kHz PCM) and the session's one-shot socket (a session lost before it listens is an error; one whose link drops later — a backend restart — opens one new session on the same microphone, its draft kept and what was said meanwhile held, the state saying reconnecting), settled text goes to onFinal, settle() makes everything said so far final while listening goes on, with a turn engine judge(from) answers whether the turn since that sample sounds finished (Smart Turn, on-device), stop() waits for the last words. useSpeakSession({ voice, onPlayed }): one text-to-speech session in a catalogue voice — start() (in the user's gesture) opens playback at the voice's rate and the one-shot socket (a link dropped after ready opens one new session on the same playback: whole sentences play on, the rest is said again from its start), say(text) queues one sentence and returns its id, each played as the voice makes it with a pause between sentences; the state says which sentence is playing, how far, what waits, and when the voice stalls (generating slower than it speaks); stop() silences at once and says what was heard; duck(on) turns it down while a caller decides whether the user is talking; end() says the rest, then closes. Nothing loads or connects before start(). usePreferredVoice(language): the user's voice for a language (the speechVoiceConfig setting, Settings → Config) and pick(id) to change it. usePreferredPace(): the pace replies are played at (the pace field of speechVoiceConfig), passed to useSpeakSession({ pace }) — speech time-stretched at its pitch, pauses shortened alike, heard from the next sentence on. Registers the preferred voice per language (speechVoiceConfig) and the speaking pace (the pace field of speechVoiceConfig) for Settings → Config, and lists the huggingface-models download service (the speech engines' pinned models) in the external-service catalogue.
       - Web:
         - Contributes: `ConfigV2.WebRegister` "config"
         - Uses:
@@ -54393,13 +54445,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useSpeechSession`
           - `useSpeechSetup`
       - Server:
-        - Contributes: `ConfigV2.Register` "config"
-        - Uses: `config_v2.ConfigV2`
+        - Contributes:
+          - `ConfigV2.Register` "config"
+          - `external-services` "huggingface-models"
+        - Uses:
+          - `config_v2.ConfigV2`
+          - `integrations/billing.ExternalService`
       - Core:
         - Uses:
           - `config_v2.defineConfig`
           - `fields/enum/config.enumField`
           - `fields/enum/config.EnumFieldDef`
+          - `integrations/billing.declareDownloadService`
         - Exports (types):
           - `SpeakClientMessage`
           - `SpeakEngine`
@@ -54421,6 +54478,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FLOOR_RISE_DB_PER_S`
           - `frameRms`
           - `gateFrame`
+          - `huggingFaceModelsService`
           - `NEW_VOICE_GATE`
           - `PARAKEET_ENGINE`
           - `PARAKEET_MODEL_DEP_ID`
@@ -54463,6 +54521,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `infra/deps.defineDep`
           - `infra/deps/download.download`
+          - `infra/deps/download.DownloadFile`
           - `infra/deps/python.pythonEnv`
         - Exports (values):
           - `speechModelDeps`
@@ -68813,7 +68872,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/loading.Loading`
               - `primitives/pane.PaneMessage`
           - Server:
-            - Contributes: `resource.declare` "file-viewer.office-pdf"
+            - Contributes:
+              - `resource.declare` "file-viewer.office-pdf"
+              - `external-services` "libreoffice-downloads"
             - Resources: `file-viewer.office-pdf` (push, notified)
           - Machine:
             - Uses:
@@ -68837,6 +68898,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/paths/file-systems.declaredContentType`
               - `infra/paths/file-systems.FILE_BYTES_MAX`
               - `infra/paths/file-systems.FileSource`
+              - `integrations/billing.declareDownloadService`
               - `network/live.liveValue`
               - `primitives/file-viewer.fileExtension`
             - Exports (types):
@@ -68853,6 +68915,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `LIBREOFFICE_DEP_ID`
               - `LIBREOFFICE_DISK_HINT`
               - `LIBREOFFICE_DOWNLOAD_HINT`
+              - `libreOfficeDownloadsService`
               - `OFFICE_EXTENSIONS`
               - `OFFICE_FORMATS`
               - `OFFICE_SOURCE_MAX_BYTES`

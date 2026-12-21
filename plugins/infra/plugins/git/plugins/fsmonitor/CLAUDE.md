@@ -238,6 +238,7 @@ a restart a day; for an agent's, never.
 
 - Description: The one owner of git's builtin fsmonitor daemons for checkouts: startCheckoutFsmonitor (core.fsmonitor in the checkout's own config.worktree — the main worktree's in its own file, included for its git dir only, since git worktree add copies config.worktree — then the daemon, in a process group of its own so a backend restart does not stop it), ensureCheckoutFsmonitor (the same, plus renewing the index's fsmonitor token when the running daemon did not issue it — a stale token makes every read a full scan, since no read of ours writes the index), stopCheckoutFsmonitor, and reconcileCheckoutFsmonitors (converge every checkout on on / off as its caller says, and signal daemons whose checkout is gone). A git read in a live checkout then costs what changed, not the checkout's ~25k files, however cold the machine's file cache is.
 - Server:
+  - Contributes: `external-services` "kernel-org-mirrors"
   - Uses:
     - `infra/git/index-refresh.CheckoutTier`
     - `infra/git/index-refresh.refreshCheckoutIndex`
@@ -262,6 +263,9 @@ a restart a day; for an agent's, never.
     - `reconcileCheckoutFsmonitors`
     - `startCheckoutFsmonitor`
     - `stopCheckoutFsmonitor`
+- Core:
+  - Uses: `integrations/billing.declareDownloadService`
+  - Exports (values): `kernelOrgMirrorsService`
 - Deps:
   - Uses:
     - `infra/deps.defineDep`

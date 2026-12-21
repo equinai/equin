@@ -704,10 +704,14 @@ service's build (§ One build of main per install) covers the other order.
 
 ## Plugin reference
 
-- Description: The equin installer: install.sh's structured event stream (protocol v1 — plan, step, log, done and exit events, one zod schema in core) and the renderers that draw it. Its window sub-plugin is the native installer window.
+- Description: The equin installer: install.sh's structured event stream (protocol v1 — plan, step, log, done and exit events, one zod schema in core) and the renderers that draw it. Its window sub-plugin is the native installer window. Its server barrel lists the gnu-mirrors download service (the pinned bash releases install.sh's tests build) in the external-service catalogue.
+- Server:
+  - Contributes: `external-services` "gnu-mirrors"
+  - Uses: `integrations/billing.ExternalService`
 - Core:
   - Uses:
     - `framework/product-name.SOURCE_REPO_URL`
+    - `integrations/billing.declareDownloadService`
     - `integrations/github-issues.buildIssueUrl`
   - Exports (types):
     - `InstallEventBody`
@@ -721,6 +725,7 @@ service's build (§ One build of main per install) covers the other order.
     - `estimatesFrom`
     - `findEstimatesBlock`
     - `FixTarget`
+    - `gnuMirrorsService`
     - `INSTALL_ESTIMATES`
     - `INSTALL_PROTOCOL_VERSION`
     - `INSTALL_STEP_IDS`
@@ -753,6 +758,7 @@ service's build (§ One build of main per install) covers the other order.
     - `infra/deps.ensureDepViaCli`
     - `infra/deps/download.download`
     - `infra/deps/download.downloadedFile`
+    - `infra/deps/download.DownloadFile`
 - Cross-plugin:
   - Imported by:
     - `framework/cli/bootstrap`

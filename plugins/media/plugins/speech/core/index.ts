@@ -66,3 +66,5 @@ export {
   gateFrame,
 } from "./voice-gate";
 export type { VoiceGate } from "./voice-gate";
+// Where this plugin's pinned downloads come from (infra/deps' `download`).
+export { huggingFaceModelsService } from "./download-service";

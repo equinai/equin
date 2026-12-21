@@ -5,6 +5,7 @@ import {
   type DownloadFile,
   type DownloadSource,
 } from "./download";
+import { githubDownloadsService } from "../../core";
 
 /**
  * The updater that moves every {@link githubReleaseDownload}'s pin
@@ -45,7 +46,7 @@ export function githubReleaseAssetName(asset: string, tag: string): string {
 /** Where GitHub serves one release asset. */
 export function githubReleaseAssetUrl(
   pin: Pick<GithubReleasePin, "repo" | "asset" | "tag">,
-): string {
+): `https://github.com/${string}` {
   const name = githubReleaseAssetName(pin.asset, pin.tag);
   return `https://github.com/${pin.repo}/releases/download/${encodeURIComponent(pin.tag)}/${encodeURIComponent(name)}`;
 }
@@ -86,13 +87,14 @@ export function githubReleaseDownload(opts: {
       `githubReleaseDownload: pinFile ${JSON.stringify(opts.pinFile)} must be a repo-relative .json path`,
     );
   }
-  const file: DownloadFile = {
+  const file: DownloadFile<"github.com"> = {
     name: opts.name,
     url: githubReleaseAssetUrl(pin),
     sha256: pin.sha256,
   };
   return {
     ...download({
+      service: githubDownloadsService,
       files: [file],
       ...(opts.derive === undefined ? {} : { derive: opts.derive }),
       ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),

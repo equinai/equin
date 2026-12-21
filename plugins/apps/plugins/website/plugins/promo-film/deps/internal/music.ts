@@ -1,5 +1,6 @@
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
 import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { openGameArtService } from "@plugins/media/plugins/film/core";
 
 const FILE = "the_budding_of_consciousness.wav";
 
@@ -18,6 +19,7 @@ export const promoMusic = defineDep({
     '"The Budding of Consciousness" by Yoiyami (CC0), the promo film\'s music track',
   sizeHint: "≈43 MB",
   source: download({
+    service: openGameArtService,
     files: [
       {
         name: FILE,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { judgeExternalService } from "./auth-services";
-import { catalogueEntries } from "./hosts";
+import { catalogueEntries } from "../../core";
 
 const GENERATED = `export const serverListEntries = {
   "external-services": [

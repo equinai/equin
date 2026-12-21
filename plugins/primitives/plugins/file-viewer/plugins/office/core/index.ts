@@ -28,3 +28,5 @@ export type {
   OfficePdfFailureKind,
   OfficePdfState,
 } from "./internal/office-pdf";
+// Where this plugin's pinned downloads come from (infra/deps' `download`).
+export { libreOfficeDownloadsService } from "./internal/download-service";

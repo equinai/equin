@@ -1,5 +1,6 @@
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
 import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { huggingFaceModelsService } from "../../core";
 import { PARAKEET_MODEL_DEP_ID } from "../../core";
 
 /** mlx-community's MLX conversion of NVIDIA Parakeet TDT 0.6B v3, at one commit. */
@@ -20,6 +21,7 @@ export const parakeetModelDep = defineDep({
     "Parakeet TDT 0.6B v3 (MLX weights): on-device speech-to-text for voice input",
   sizeHint: "≈2.5 GB",
   source: download({
+    service: huggingFaceModelsService,
     files: [
       {
         name: MODEL_CONFIG_FILE,

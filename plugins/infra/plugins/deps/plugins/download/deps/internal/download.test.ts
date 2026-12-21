@@ -24,7 +24,18 @@ import {
   readyNow,
 } from "@plugins/infra/plugins/deps/deps";
 import { execContextForTests } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core/testing";
-import { download, downloadedFile } from "./download";
+import { declareDownloadService } from "@plugins/integrations/plugins/billing/core";
+import { download, downloadedFile, pinnedFilesSource } from "./download";
+
+const service = declareDownloadService({
+  id: "download-test",
+  provider: "test",
+  account: "none",
+  hosts: ["files.example.test"],
+  consoleUrl: "https://files.example.test/",
+  cost: { free: "a test fixture" },
+  limits: { none: "a test fixture" },
+});
 
 let base: AppPath;
 let store: { cacheRoot: AppPath; locksRoot: AppPath };
@@ -46,7 +57,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
-function dep(source: ReturnType<typeof download>) {
+function dep(source: ReturnType<typeof pinnedFilesSource>) {
   return defineDep({
     id: "download-test",
     owner: "infra/deps/download",
@@ -60,7 +71,10 @@ function dep(source: ReturnType<typeof download>) {
 describe("download", () => {
   test("fetches the pinned file into env/ under its name", async () => {
     const d = dep(
-      download({ files: [{ name: "data.csv", url, sha256: SHA }] }),
+      pinnedFilesSource({
+        service,
+        files: [{ name: "data.csv", url, sha256: SHA }],
+      }),
     );
     const ready = await ensureDep(d, exec, { store, root: base });
     expect(readFileSync(downloadedFile(ready, "data.csv"), "utf8")).toBe(BODY);
@@ -71,7 +85,10 @@ describe("download", () => {
   test("a sha256 mismatch throws and leaves the dependency not installed", async () => {
     const wrong = "0".repeat(64);
     const d = dep(
-      download({ files: [{ name: "data.csv", url, sha256: wrong }] }),
+      pinnedFilesSource({
+        service,
+        files: [{ name: "data.csv", url, sha256: wrong }],
+      }),
     );
     const err = await ensureDep(d, exec, { store, root: base }).catch(
       (e: unknown) => e,
@@ -91,7 +108,8 @@ describe("download", () => {
 
   test("derive post-processes in env/, and only its outputs make the install", async () => {
     const d = dep(
-      download({
+      pinnedFilesSource({
+        service,
         files: [{ name: "data.csv", url, sha256: SHA }],
         derive: {
           version: "1",
@@ -117,7 +135,8 @@ describe("download", () => {
 
   test("a derive that does not produce its declared outputs fails", async () => {
     const d = dep(
-      download({
+      pinnedFilesSource({
+        service,
         files: [{ name: "data.csv", url, sha256: SHA }],
         derive: { version: "1", outputs: ["rows.txt"], run: async () => {} },
       }),
@@ -129,14 +148,18 @@ describe("download", () => {
   });
 
   test("identity follows every url, sha256 and the derive version", async () => {
-    const inputs = (source: ReturnType<typeof download>) =>
+    const inputs = (source: ReturnType<typeof pinnedFilesSource>) =>
       source.identityInputs(base);
     const plain = await inputs(
-      download({ files: [{ name: "data.csv", url, sha256: SHA }] }),
+      pinnedFilesSource({
+        service,
+        files: [{ name: "data.csv", url, sha256: SHA }],
+      }),
     );
     const derived = (version: string) =>
       inputs(
-        download({
+        pinnedFilesSource({
+          service,
           files: [{ name: "data.csv", url, sha256: SHA }],
           derive: { version, outputs: ["x"], run: async () => {} },
         }),
@@ -146,12 +169,62 @@ describe("download", () => {
   });
 
   test("rejects a malformed declaration at definition time", () => {
-    expect(() => download({ files: [] })).toThrow("at least one file");
+    expect(() => pinnedFilesSource({ service, files: [] })).toThrow(
+      "at least one file",
+    );
     expect(() =>
-      download({ files: [{ name: "a/b", url, sha256: SHA }] }),
+      pinnedFilesSource({
+        service,
+        files: [{ name: "a/b", url, sha256: SHA }],
+      }),
     ).toThrow("must match");
     expect(() =>
-      download({ files: [{ name: "a", url, sha256: "abc" }] }),
+      pinnedFilesSource({
+        service,
+        files: [{ name: "a", url, sha256: "abc" }],
+      }),
     ).toThrow("64 lowercase hex");
+  });
+
+  test("a url names a host its service declares, over https", () => {
+    const ok = download({
+      service,
+      files: [
+        { name: "a", url: "https://files.example.test/a.bin", sha256: SHA },
+      ],
+    });
+    expect(ok.service.id).toBe("download-test");
+    expect(ok.label).toBe("a from files.example.test (download-test)");
+    expect(() =>
+      download({
+        service,
+        files: [
+          // @ts-expect-error — a host the service does not declare has no spelling
+          { name: "a", url: "https://other.example.test/a.bin", sha256: SHA },
+        ],
+      }),
+    ).toThrow("not an https URL on a host service download-test declares");
+    expect(() =>
+      download({
+        service,
+        files: [
+          // @ts-expect-error — http is no download URL
+          { name: "a", url: "http://files.example.test/a.bin", sha256: SHA },
+        ],
+      }),
+    ).toThrow("not an https URL");
+    expect(() =>
+      download({
+        // @ts-expect-error — only declareDownloadService makes a download service
+        service: {
+          id: "fake",
+          hosts: ["files.example.test"],
+          entry: service.entry,
+        },
+        files: [
+          { name: "a", url: "https://files.example.test/a.bin", sha256: SHA },
+        ],
+      }),
+    ).not.toThrow(); // the brand is a type: the check above is tsc's
   });
 });

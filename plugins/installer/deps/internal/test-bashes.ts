@@ -2,7 +2,11 @@ import { availableParallelism } from "node:os";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
-import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import {
+  download,
+  type DownloadFile,
+} from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { gnuMirrorsService } from "../../core";
 
 /**
  * One GNU bash release install.sh must work under, built from its pinned
@@ -72,7 +76,8 @@ export const installerTestBashes = defineDep({
     "GNU bash 3.2 and 5.2 built from source: install.sh's tests run under both",
   sizeHint: "≈3 MB",
   source: download({
-    files: PINNED_BASHES.map((b) => ({
+    service: gnuMirrorsService,
+    files: PINNED_BASHES.map((b): DownloadFile<"ftpmirror.gnu.org"> => ({
       name: tarball(b.version),
       url: `https://ftpmirror.gnu.org/gnu/bash/${tarball(b.version)}`,
       sha256: b.sha256,

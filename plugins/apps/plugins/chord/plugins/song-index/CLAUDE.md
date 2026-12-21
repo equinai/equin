@@ -472,6 +472,7 @@ sample is every song whose slugs hash into bucket 0 of 20, plus
   - Uses:
     - `infra/deps.defineDep`
     - `infra/deps/download.download`
+    - `infra/deps/download.DownloadFile`
   - Exports (values):
     - `SHEETSAGE_DUMP_FILES`
     - `sheetSageDumps`

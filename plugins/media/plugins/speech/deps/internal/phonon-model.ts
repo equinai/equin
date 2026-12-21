@@ -1,5 +1,9 @@
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
-import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import {
+  download,
+  type DownloadFile,
+} from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { huggingFaceModelsService } from "../../core";
 import { PHONON_EN_MODEL_DEP_ID } from "../../core";
 
 /** Gradium's Phonon 31M English (Apache 2.0), at one commit. */
@@ -56,6 +60,7 @@ export const phononModelDep = defineDep({
     "Phonon 31M English (Gradium, Apache 2.0): on-device text-to-speech for spoken replies",
   sizeHint: "≈108 MB",
   source: download({
+    service: huggingFaceModelsService,
     files: [
       {
         name: "config.json",
@@ -81,11 +86,13 @@ export const phononModelDep = defineDep({
         sha256:
           "dc537478eaadc1a5257fcda2e3501ab81e14c111a5d95a5838f350db2afd0f1a",
       },
-      ...Object.entries(PHONON_VOICE_FILES).map(([id, sha256]) => ({
-        name: `${id}.safetensors`,
-        url: `${VOICES_REPO}/voices/${id}.safetensors`,
-        sha256,
-      })),
+      ...Object.entries(PHONON_VOICE_FILES).map(
+        ([id, sha256]): DownloadFile<"huggingface.co"> => ({
+          name: `${id}.safetensors`,
+          url: `${VOICES_REPO}/voices/${id}.safetensors`,
+          sha256,
+        }),
+      ),
     ],
   }),
   updates: {

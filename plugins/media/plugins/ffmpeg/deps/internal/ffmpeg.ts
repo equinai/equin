@@ -9,6 +9,7 @@ import {
   download,
   downloadedFile,
 } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { ffmpegBuildsService } from "../../core";
 
 /** Martin Riedl's static macOS arm64 release builds (libx264, native aac, libopus). */
 const BUILD = "1789931890_9.0.2";
@@ -25,6 +26,7 @@ export const ffmpeg = defineDep({
     "ffmpeg and ffprobe (static build with libx264 and aac): encodes films and verifies them",
   sizeHint: "≈160 MB",
   source: download({
+    service: ffmpegBuildsService,
     files: [
       {
         name: "ffmpeg.zip",

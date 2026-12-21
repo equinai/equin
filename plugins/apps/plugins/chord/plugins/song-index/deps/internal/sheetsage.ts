@@ -1,5 +1,9 @@
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
-import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import {
+  download,
+  type DownloadFile,
+} from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { githubDownloadsService } from "@plugins/infra/plugins/deps/plugins/download/core";
 
 /** `github.com/chrisdonahue/sheetsage-data`, the commit both files are read from. */
 const SHEETSAGE_DATA_COMMIT = "06113c04b109a2f27517b0399ff47550099f2466";
@@ -22,7 +26,10 @@ export const SHEETSAGE_DUMP_FILES = {
   },
 } as const;
 
-function pinned(file: { name: string; sha256: string }) {
+function pinned(file: {
+  name: string;
+  sha256: string;
+}): DownloadFile<"github.com"> {
   return {
     ...file,
     url: `https://github.com/chrisdonahue/sheetsage-data/raw/${SHEETSAGE_DATA_COMMIT}/hooktheory/${file.name}`,
@@ -42,6 +49,7 @@ export const sheetSageDumps = defineDep({
     "Sheet Sage's Hooktheory dump files, the source of the Chord song index's snapshot",
   sizeHint: "≈116 MB",
   source: download({
+    service: githubDownloadsService,
     files: [
       pinned(SHEETSAGE_DUMP_FILES.processed),
       pinned(SHEETSAGE_DUMP_FILES.raw),

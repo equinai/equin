@@ -7,6 +7,7 @@ export type {
   DownloadDerive,
   DownloadFile,
   DownloadSource,
+  DownloadUrl,
 } from "./internal/download";
 // A download of one GitHub release asset whose pin (a JSON file beside the
 // declaration) the `github-release` updater moves.

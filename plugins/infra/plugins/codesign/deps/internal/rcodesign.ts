@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
 import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { githubDownloadsService } from "@plugins/infra/plugins/deps/plugins/download/core";
 
 /** apple-codesign (`rcodesign`) release, from indygreg/apple-platform-rs. */
 const RCODESIGN_VERSION = "0.29.0";
@@ -26,6 +27,7 @@ export const rcodesign = defineDep({
     "rcodesign (apple-codesign): signs the gateway with the machine's local code-signing identity, without the keychain",
   sizeHint: "≈20 MB",
   source: download({
+    service: githubDownloadsService,
     files: [
       {
         name: `${ARCHIVE}.tar.gz`,

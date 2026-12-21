@@ -9,6 +9,7 @@ import {
   download,
   downloadedFile,
 } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { openGameArtService } from "../../core";
 
 const ZIP = "UI_SFX_Set.zip";
 
@@ -28,6 +29,7 @@ export const mouseSounds = defineDep({
     "a real mouse click (press + release) from Kenney's CC0 UI SFX set, the film engine's click sound",
   sizeHint: "≈1.4 MB download, ≈25 KB kept",
   source: download({
+    service: openGameArtService,
     files: [
       {
         name: ZIP,

@@ -1,5 +1,6 @@
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
 import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { huggingFaceModelsService } from "../../core";
 import { SMART_TURN_MODEL_DEP_ID } from "../../core";
 
 /** Pipecat's Smart Turn v3 (BSD-2-Clause, not gated), at one commit. */
@@ -21,6 +22,7 @@ export const smartTurnModelDep = defineDep({
     "Smart Turn v3.2 (Pipecat, fp32 ONNX weights): on-device end-of-turn detection for voice mode — does the speaker sound finished?",
   sizeHint: "≈32 MB",
   source: download({
+    service: huggingFaceModelsService,
     files: [
       {
         name: "smart-turn-v3.2-gpu.onnx",

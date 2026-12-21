@@ -1,5 +1,6 @@
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
 import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import { huggingFaceModelsService } from "../../core";
 import { SILERO_VAD_MODEL_DEP_ID } from "../../core";
 
 /**
@@ -18,6 +19,7 @@ export const sileroVadModelDep = defineDep({
     "Silero VAD v5 (MIT): on-device voice detection — the recogniser hears only speech, never rain, keys or music",
   sizeHint: "≈2 MB",
   source: download({
+    service: huggingFaceModelsService,
     files: [
       {
         name: "model.safetensors",

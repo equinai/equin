@@ -4,11 +4,22 @@ The `download` installer kind of `infra/deps` — see the parent's
 [`CLAUDE.md`](../../CLAUDE.md) for the engine.
 
 ```ts
+// plugins/<feature>/core/… — where the files come from (core: the barrel
+// listing it must not load the deps engine)
+export const datasetHost = declareDownloadService({   // integrations/billing core
+  id: "my-dataset-host", provider: "…", account: "anonymous",
+  hosts: ["data.example.org"], consoleUrl: "https://data.example.org/",
+  cost: { free: "<why it costs nothing>" }, limits: { none: "<why>" },
+});
+// …listed by the plugin's server (or machine) barrel:
+//   contributions: [ExternalService(datasetHost)]
+
 // plugins/<feature>/deps/index.ts
 export const dataset = defineDep({
   id: "my-dataset", owner: "…", description: "…", sizeHint: "≈20 MB",
   source: download({
-    files: [{ name: "data.csv.gz", url: "https://…", sha256: "<64 hex>" }],
+    service: datasetHost,
+    files: [{ name: "data.csv.gz", url: "https://data.example.org/…", sha256: "<64 hex>" }],
     // optional: post-process in env/, leaving exactly `outputs`
     derive: { version: "1", outputs: ["data.bin"], run: async (ctx) => { … } },
   }),
@@ -19,6 +30,19 @@ export const dataset = defineDep({
 const path = downloadedFile(ready, "data.csv.gz"); // throws on an undeclared name
 ```
 
+- **Every download names its service**: `service` is a download service
+  declared in the external-service catalogue (`declareDownloadService`,
+  `integrations/billing` core — branded, so a look-alike object is a type
+  error), and each file's `url` is typed `https://<one of its hosts>/…`: a
+  host no service declares has no spelling (and is refused again at module
+  eval, for a cast). The service's plugin lists `ExternalService(service)`
+  in a server or machine barrel; `download:services-listed` fails a
+  dependency whose service no barrel lists. A download service's `hosts`
+  are where downloads start: curl follows the provider's redirects (GitHub's
+  CDN, a mirror network) and the sha256 pin holds whatever serves the bytes.
+  Shared: `githubDownloadsService` (`github-downloads`: github.com,
+  raw.githubusercontent.com), from this plugin's `core` (web-safe data, so
+  the server barrel listing it loads no deps engine).
 - Pins are the identity: moving a url or sha256 (or bumping `derive.version`)
   is a new install beside the old one, never an overwrite.
 - A sha256 mismatch throws; the engine records `failed.json` and the name is
@@ -26,7 +50,7 @@ const path = downloadedFile(ready, "data.csv.gz"); // throws on an undeclared na
 - A plain `download` has no updater, so its declaration must say
   `updates: { none }`.
 - **`githubReleaseDownload({ name, pin, pinFile, derive? })`** is a download
-  of one GitHub release asset whose pin — a JSON file beside the declaration
+  (from `github-downloads`) of one GitHub release asset whose pin — a JSON file beside the declaration
   (`GithubReleasePinSchema`: `repo`, `asset` template with `{tag}`, `tag`,
   `publishedAt`, `sha256`) — the `github-release` updater moves
   (`plugins/github-release-updater`); its source names that updater, so no
@@ -39,7 +63,13 @@ const path = downloadedFile(ready, "data.csv.gz"); // throws on an undeclared na
 
 ## Plugin reference
 
-- Description: The download installer kind of infra/deps: download({ files: [{ name, url, sha256 }], derive? }) (its deps barrel) declares a dependency on pinned files — identity = every url + sha256 plus derive.version — fetched with curl into env/<name>.part (progress in the install log), sha256-checked and renamed, then optionally post-processed in place by derive.run; downloadedFile(ready, name) is the path of one of them.
+- Description: The download installer kind of infra/deps: download({ service, files: [{ name, url, sha256 }], derive? }) (its deps barrel) declares a dependency on pinned files downloaded from a declared download service (declareDownloadService, integrations/billing — every url typed against its hosts) — identity = every url + sha256 plus derive.version — fetched with curl into env/<name>.part (progress in the install log), sha256-checked and renamed, then optionally post-processed in place by derive.run; downloadedFile(ready, name) is the path of one of them. Its server barrel lists the github-downloads download service (public GitHub repositories' release assets and raw files, which githubReleaseDownload and every download from GitHub fetch) in the external-service catalogue.
+- Server:
+  - Contributes: `external-services` "github-downloads"
+  - Uses: `integrations/billing.ExternalService`
+- Core:
+  - Uses: `integrations/billing.declareDownloadService`
+  - Exports (values): `githubDownloadsService`
 - Cross-plugin:
   - Imported by:
     - `apps/chord/song-index`
@@ -59,6 +89,7 @@ const path = downloadedFile(ready, "data.csv.gz"); // throws on an undeclared na
     - `DownloadDerive`
     - `DownloadFile`
     - `DownloadSource`
+    - `DownloadUrl`
     - `GithubReleaseDownloadSource`
     - `GithubReleasePin`
   - Exports (values):

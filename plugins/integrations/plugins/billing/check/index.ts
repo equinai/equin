@@ -4,11 +4,8 @@ import { grepCode } from "@plugins/framework/plugins/tooling/plugins/checks/core
 import { getWorktreeRoot } from "@plugins/infra/plugins/spawn/core";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { judgeExternalService } from "./internal/auth-services";
-import {
-  catalogueEntries,
-  catalogueHosts,
-  undeclaredHosts,
-} from "./internal/hosts";
+import { catalogueEntries, LIST_ENTRIES_FILE } from "../core";
+import { catalogueHosts, undeclaredHosts } from "./internal/hosts";
 
 const RULE = "billing:no-undeclared-host";
 
@@ -16,10 +13,6 @@ const RULE = "billing:no-undeclared-host";
 const BACKEND = /^plugins\/(.+\/)?(server|machine|central)\//;
 /** Tests and generated code call nothing in production. */
 const NOT_SHIPPED = /(\.test\.ts|\.generated\.ts)$|\/__tests__\//;
-
-/** Where the build writes every data list's entries, the catalogue among them. */
-const LIST_ENTRIES =
-  "plugins/framework/plugins/server-core/core/list-entries.generated.ts";
 
 // Compensates for: global fetch is reachable from every module and cannot be
 // removed, so a new integration can call a paid third party without
@@ -38,7 +31,7 @@ const noUndeclaredHost: Check = {
     const root = await getWorktreeRoot();
     const exempt = await ctx.exempt(RULE);
     const known = catalogueHosts(
-      await readFile(join(root, LIST_ENTRIES), "utf8"),
+      await readFile(join(root, LIST_ENTRIES_FILE), "utf8"),
     );
     const matches = await grepCode({
       root,
@@ -82,9 +75,9 @@ const authProviderService: Check = {
   async run() {
     const root = await getWorktreeRoot();
     const ids = new Set(
-      catalogueEntries(await readFile(join(root, LIST_ENTRIES), "utf8")).map(
-        (e) => e.id,
-      ),
+      catalogueEntries(
+        await readFile(join(root, LIST_ENTRIES_FILE), "utf8"),
+      ).map((e) => e.id),
     );
     const matches = await grepCode({
       root,

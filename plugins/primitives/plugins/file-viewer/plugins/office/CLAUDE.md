@@ -86,7 +86,9 @@ by LibreOffice and shown in the PDF frame. First format: presentations
     - `primitives/loading.Loading`
     - `primitives/pane.PaneMessage`
 - Server:
-  - Contributes: `resource.declare` "file-viewer.office-pdf"
+  - Contributes:
+    - `resource.declare` "file-viewer.office-pdf"
+    - `external-services` "libreoffice-downloads"
   - Resources: `file-viewer.office-pdf` (push, notified)
 - Machine:
   - Uses:
@@ -110,6 +112,7 @@ by LibreOffice and shown in the PDF frame. First format: presentations
     - `infra/paths/file-systems.declaredContentType`
     - `infra/paths/file-systems.FILE_BYTES_MAX`
     - `infra/paths/file-systems.FileSource`
+    - `integrations/billing.declareDownloadService`
     - `network/live.liveValue`
     - `primitives/file-viewer.fileExtension`
   - Exports (types):
@@ -126,6 +129,7 @@ by LibreOffice and shown in the PDF frame. First format: presentations
     - `LIBREOFFICE_DEP_ID`
     - `LIBREOFFICE_DISK_HINT`
     - `LIBREOFFICE_DOWNLOAD_HINT`
+    - `libreOfficeDownloadsService`
     - `OFFICE_EXTENSIONS`
     - `OFFICE_FORMATS`
     - `OFFICE_SOURCE_MAX_BYTES`
