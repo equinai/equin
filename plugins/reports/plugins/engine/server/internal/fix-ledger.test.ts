@@ -364,6 +364,57 @@ describe("fix ledger (real DB)", () => {
       expect(filed).toHaveLength(1);
     });
 
+    // GitHub #6: a fork's `./equin upstream merge` brings upstream's history,
+    // full of correct claims about upstream's own reports. Its main is the
+    // fetched release plus the fork's own commits on top.
+    test("a claim made upstream (merged in with a release) is recorded, not filed; the fork's own still is", async () => {
+      filed = [];
+      const RELEASE = "refs/release-tags/upstream/v2026.12.15";
+      // The release holds `before` and `fix`; `later` is the fork's own.
+      await runGit(["update-ref", RELEASE, fix], repo);
+      try {
+        const upstreams = reportIdKind.key("report-fix-ledger-upstreams");
+        const fromUpstream = [
+          { reportId: upstreams, commit: fix, landedAt: new Date() },
+          // A Report-fixed-by claim is upstream's when its CLAIMING commit is.
+          {
+            reportId: upstreams,
+            commit: before,
+            landedAt: new Date(),
+            claimedBy: fix,
+          },
+        ];
+        expect(await recordFixClaims(fromUpstream, repo, t.db)).toBe(0);
+        expect(filed).toEqual([]);
+        expect(
+          await t.db
+            .select()
+            .from(_reportFixClaimsUnknown)
+            .where(eq(_reportFixClaimsUnknown.reportId, upstreams)),
+        ).toHaveLength(1);
+
+        const own = reportIdKind.key("report-fix-ledger-fork-own");
+        await recordFixClaims(
+          [
+            { reportId: own, commit: later, landedAt: new Date() },
+            // The fork's own claim about an upstream commit: the fork made it.
+            {
+              reportId: own,
+              commit: before,
+              landedAt: new Date(),
+              claimedBy: later,
+            },
+          ],
+          repo,
+          t.db,
+        );
+        expect(filed.map((r) => r.errorType)).toEqual(["UnknownFixedReport"]);
+        expect(filed[0]?.message).toContain(later.slice(0, 12));
+      } finally {
+        await runGit(["update-ref", "-d", RELEASE], repo);
+      }
+    });
+
     test("it still lands once its report exists", async () => {
       const late = reportIdKind.key("report-fix-ledger-unknown-late");
       const claim = { reportId: late, commit: fix, landedAt: new Date() };

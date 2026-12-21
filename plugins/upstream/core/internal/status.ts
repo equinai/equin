@@ -1,5 +1,6 @@
 import {
   classifyRemoteFailure,
+  RELEASE_NAMESPACES_ROOT,
   resolveUpstreamRemote,
   type RemoteFailure,
 } from "@plugins/infra/plugins/git/plugins/remotes/core";
@@ -96,9 +97,6 @@ export type UpstreamStatus =
 export function isCouldNotAsk(kind: RemoteFailure["kind"]): boolean {
   return kind === "unreachable" || kind === "no-credentials";
 }
-
-/** Where every remote's release namespace sits: `refs/release-tags/<remote>/`. */
-const RELEASE_NAMESPACES_ROOT = "refs/release-tags/";
 
 /** Where this checkout's OWN tags live — the releases it cuts, if it publishes. */
 export const OWN_RELEASE_NAMESPACE = "refs/tags/";

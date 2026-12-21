@@ -338,6 +338,7 @@ that cannot run on this database).
 - Core:
   - Uses:
     - `infra/git/remotes.classifyRemoteFailure`
+    - `infra/git/remotes.RELEASE_NAMESPACES_ROOT`
     - `infra/git/remotes.RemoteFailure`
     - `infra/git/remotes.resolveUpstreamRemote`
     - `infra/spawn.spawnCaptured`

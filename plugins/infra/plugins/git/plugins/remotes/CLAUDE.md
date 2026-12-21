@@ -219,10 +219,12 @@ that fails re-probes and records what comes back.
     - `gitConfigUnset`
     - `PUBLISH_REMOTE`
     - `recordPushRejection`
+    - `RELEASE_NAMESPACES_ROOT`
     - `remoteUrl`
     - `resolvePublishTarget`
     - `resolveUpstreamRemote`
     - `sameRepoUrl`
+    - `upstreamCarried`
     - `workflowRefusal`
 - Cross-plugin:
   - Imported by:
@@ -231,6 +233,7 @@ that fails re-probes and records what comes back.
     - `framework/cli/upstream`
     - `framework/cli/version`
     - `integrations/github-events`
+    - `reports/engine`
     - `upstream`
     - `wish/github-issue`
 - Exemptions:

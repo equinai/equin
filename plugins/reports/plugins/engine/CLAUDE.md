@@ -288,6 +288,14 @@ from forks; `server/internal/fix-ledger.ts`):
   history (all of it when the ledger is empty), and before that table one
   wrong trailer re-filed the crash on every pass (report-1794543026-sp3rlj,
   760 occurrences from three commits).
+  Only this instance's own claims are filed: a claiming commit in the history
+  of a fetched upstream release (`infra/git/remotes`' `upstreamCarried`: what
+  `./equin upstream merge` brought in) names upstream's reports, so on a fork
+  it is recorded in `report_fix_claims_unknown` (it still lands should the
+  report appear) and never filed (GitHub #6: one merge filed 77). The canonical
+  repo fetches no releases, so every claim there is its own. Claims a fork
+  recorded before this rule stay recorded; the crashes they filed age out with
+  retention.
 - **Deployed** — main's backend pin AND its served bundle's `.build-commit`
   contain the commit (`stampDeployedFixes`, at `onAllReady` — a deploy restarts
   main — and on a restart-skip adoption). So "fixed" never precedes the code

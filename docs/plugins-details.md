@@ -48233,10 +48233,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `gitConfigUnset`
               - `PUBLISH_REMOTE`
               - `recordPushRejection`
+              - `RELEASE_NAMESPACES_ROOT`
               - `remoteUrl`
               - `resolvePublishTarget`
               - `resolveUpstreamRemote`
               - `sameRepoUrl`
+              - `upstreamCarried`
               - `workflowRefusal`
           - Cross-plugin:
             - Imported by:
@@ -48245,6 +48247,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/upstream`
               - `framework/cli/version`
               - `integrations/github-events`
+              - `reports/engine`
               - `upstream`
               - `wish/github-issue`
           - Exemptions:
@@ -85016,6 +85019,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Core:
     - Uses:
       - `infra/git/remotes.classifyRemoteFailure`
+      - `infra/git/remotes.RELEASE_NAMESPACES_ROOT`
       - `infra/git/remotes.RemoteFailure`
       - `infra/git/remotes.resolveUpstreamRemote`
       - `infra/spawn.spawnCaptured`

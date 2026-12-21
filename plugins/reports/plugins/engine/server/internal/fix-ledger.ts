@@ -13,6 +13,7 @@ import { isMain } from "@plugins/infra/plugins/runtime-identity/core";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
 import { containsCommit } from "@plugins/primitives/plugins/commit-list/server";
+import { upstreamCarried } from "@plugins/infra/plugins/git/plugins/remotes/core";
 import {
   reportServerError,
   untimedStep,
@@ -172,9 +173,12 @@ function claimCommitOf(c: FixClaim): string {
 /**
  * Record `claims` (idempotent: a claim already recorded is skipped) and derive
  * each newly claimed report; answers how many were new. A claim naming a
- * report this database does not hold is a broken assumption — push validates
- * the id against main's reports — so it is filed as a server error, not
- * dropped in silence, and the rest still land.
+ * report this database does not hold is recorded as unknown (it lands should
+ * the report appear) and, when this instance made it, is a broken assumption —
+ * push validates the id against main's reports — so it is filed as a server
+ * error, not dropped in silence, and the rest still land. A claim made upstream
+ * (its commit came in through `./equin upstream merge`) names upstream's
+ * reports: recorded, never filed.
  *
  * A new claim is first judged against the occurrences the report already
  * recorded (`recordedRegression`): a fix claimed for a commit main has run for
@@ -202,6 +206,7 @@ export async function recordFixClaims(
   );
   await fileUnknownClaims(
     claims.filter((c) => !known.has(c.reportId)),
+    repoRoot,
     conn,
   );
   const landed = claims
@@ -232,13 +237,22 @@ export async function recordFixClaims(
 }
 
 /**
- * File every claim in `unknown` (claims for reports this database does not
- * hold) not filed before, and remember it in `report_fix_claims_unknown` — one
- * fact, one server error, however many passes re-read the commit. The insert's
- * RETURNING is the dedupe: a claim already recorded returns nothing.
+ * Remember every claim in `unknown` (claims for reports this database does not
+ * hold) in `report_fix_claims_unknown`, and file each one not recorded before
+ * as a server error — one fact, one server error, however many passes re-read
+ * the commit. The insert's RETURNING is the dedupe: a claim already recorded
+ * returns nothing.
+ *
+ * Only this instance's own claims are filed. A commit that reached main
+ * through an upstream merge (`upstreamCarried`: in a fetched release's
+ * history) claims fixes of upstream's reports, which a fork's database never
+ * held: correct, not a bug here (GitHub #6 — one merge filed 77). Recorded all
+ * the same, so its rows say the claim was seen; claims recorded before this
+ * rule stay as they are, nothing re-files them.
  */
 async function fileUnknownClaims(
   unknown: readonly FixClaim[],
+  repoRoot: string,
   conn: NodePgDatabase,
 ): Promise<void> {
   if (unknown.length === 0) return;
@@ -255,8 +269,17 @@ async function fileUnknownClaims(
       reportId: _reportFixClaimsUnknown.reportId,
       claimCommit: _reportFixClaimsUnknown.claimCommit,
     });
+  if (fresh.length === 0) return;
+  const upstream = await upstreamCarried(
+    repoRoot,
+    fresh.map((r) => r.claimCommit),
+  );
   // Each newly recorded claim files once, even if `unknown` names it twice.
-  const toFile = new Set(fresh.map((r) => `${r.reportId}\0${r.claimCommit}`));
+  const toFile = new Set(
+    fresh
+      .filter((r) => !upstream.has(r.claimCommit))
+      .map((r) => `${r.reportId}\0${r.claimCommit}`),
+  );
   for (const c of unknown) {
     if (!toFile.delete(`${c.reportId}\0${claimCommitOf(c)}`)) continue;
     reportServerError({
