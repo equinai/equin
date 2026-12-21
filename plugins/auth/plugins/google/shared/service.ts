@@ -13,10 +13,12 @@ import { externalServiceSpec } from "@plugins/integrations/plugins/billing/core"
  * The spec, as data both halves import: the server builds the client from
  * it (`server/internal/service.ts`), and central's descriptor names it as
  * its `oauth.service`, so the sign-in URLs are typed against these hosts.
- * Central cannot import the client, so its calls (sign-in, refresh) go
- * through raw `fetch`; Mail's avatars send the People reads and the photo
- * fetches through the client. The hosts are listed so the catalogue accounts
- * for them, and a free service's raw call is never an egress bypass.
+ * Central cannot import the client, so its calls (sign-in, refresh, the
+ * signed-in identity) go through raw `fetch` to URLs its descriptor types
+ * against these hosts. Every backend caller sends through the client: Drive
+ * (backup/targets/google-drive), Calendar (integrations/google-calendar),
+ * Pub/Sub (integrations/google-pubsub), and Mail's avatars (the People reads
+ * and the photo fetches).
  */
 export const GOOGLE_APIS = externalServiceSpec({
   id: "google-apis",

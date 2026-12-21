@@ -21333,6 +21333,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `apps/mail/avatars`
+          - `backup/targets/google-drive`
+          - `integrations/google-calendar`
           - `integrations/google-pubsub`
       - Exemptions:
         - Exempts itself from: `billing:no-undeclared-host` — `central/internal/descriptor.ts` (sanctioned)
@@ -22133,6 +22135,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `auth.getTokenFromCentral`
               - `auth.TokenFailure`
               - `auth.TokenNeedsConsent`
+              - `auth/google.googleApisService`
               - `backup.BackupTarget`
               - `config_v2.ConfigV2`
               - `config_v2.getConfig`
@@ -53013,7 +53016,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CalendarGrantButton`
           - `useCalendarAccess`
       - Server:
-        - Uses: `auth.getTokenFromCentral`
+        - Uses:
+          - `auth.getTokenFromCentral`
+          - `auth/google.googleApisService`
         - Exports (types):
           - `CalendarClient`
           - `CalendarClientOptions`

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   defineAuthProvider,
   AuthCredentialsMissingError,
@@ -7,29 +8,29 @@ import {
 import { readSecretConfig } from "@plugins/fields/plugins/secret/plugins/config/central";
 import { NOTION_API, notionAuthConfig } from "../../shared";
 
-interface NotionMe {
-  bot?: {
-    owner?: {
-      user?: { id?: string; name?: string; person?: { email?: string } };
-    };
-  };
-  id?: string;
-  name?: string;
-}
+/** Notion's GET /v1/users/me for an OAuth token: the bot user, owned by the person who connected. */
+const NotionMe = z.object({
+  bot: z
+    .object({
+      owner: z
+        .object({
+          user: z
+            .object({
+              id: z.string().optional(),
+              name: z.string().optional(),
+              person: z.object({ email: z.string().optional() }).optional(),
+            })
+            .optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+  id: z.string().optional(),
+  name: z.string().optional(),
+});
 
-async function fetchNotionIdentity(accessToken: string): Promise<AuthIdentity> {
-  const res = await fetch("https://api.notion.com/v1/users/me", {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Notion-Version": "2022-06-28",
-    },
-  });
-  if (!res.ok) {
-    throw new Error(
-      `notion: users/me ${res.status} ${await res.text().catch(() => "")}`,
-    );
-  }
-  const me = (await res.json()) as NotionMe;
+function parseNotionIdentity(body: unknown): AuthIdentity {
+  const me = NotionMe.parse(body);
   const owner = me.bot?.owner?.user;
   return {
     accountId: owner?.id ?? me.id ?? "primary",
@@ -62,7 +63,11 @@ export const notionDescriptor: AuthProviderDescriptor = defineAuthProvider({
     buildAuthorizeParams: () => ({
       owner: "user",
     }),
-    fetchIdentity: fetchNotionIdentity,
+    identity: {
+      url: "https://api.notion.com/v1/users/me",
+      headers: { "Notion-Version": "2022-06-28" },
+      parse: parseNotionIdentity,
+    },
     resolveCredentials: async (env) => {
       const idFromEnv = env.get("AUTH_NOTION_CLIENT_ID");
       const secretFromEnv = env.get("AUTH_NOTION_CLIENT_SECRET");

@@ -250,6 +250,8 @@ export const browserHost = {
     "audience.developer-mark",
     "auth",
     "auth.gemini",
+    "auth.google",
+    "auth.google.setup-wizard",
     "auth.privileged-access",
     "build",
     "build.build-profiling",

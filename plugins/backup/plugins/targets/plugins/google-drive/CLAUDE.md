@@ -48,6 +48,7 @@ network failure(s)`).
     - `auth.getTokenFromCentral`
     - `auth.TokenFailure`
     - `auth.TokenNeedsConsent`
+    - `auth/google.googleApisService`
     - `backup.BackupTarget`
     - `config_v2.ConfigV2`
     - `config_v2.getConfig`

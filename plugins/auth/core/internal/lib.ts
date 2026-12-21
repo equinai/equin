@@ -65,11 +65,19 @@ export interface OAuth2Config<
     codeChallenge?: string;
   }) => Record<string, string>;
   parseTokenResponse?: (raw: unknown) => ParsedTokenResponse;
-  fetchIdentity: (accessToken: string) => Promise<AuthIdentity>;
-  revoke?: (args: {
-    accessToken?: string;
-    refreshToken?: string;
-  }) => Promise<void>;
+  /**
+   * Who signed in: central GETs `url` with the new access token as a Bearer
+   * (plus `headers`) and reads the JSON answer with `parse`, which throws on
+   * a body it cannot read. Data, not a fetching callback, so the call is on
+   * one of `service`'s hosts like the URLs above (tsc, and asserted at
+   * definition): central has no egress audit, and a callback could fetch
+   * anywhere.
+   */
+  identity: {
+    url: ServiceUrl<HostsOf<S>>;
+    headers?: Readonly<Record<string, string>>;
+    parse: (body: unknown) => AuthIdentity;
+  };
   resolveCredentials: (env: AuthEnvAccessor) => Promise<ResolvedCredentials>;
   /**
    * Explains a refused refresh in the provider's own terms, when its shape
@@ -260,6 +268,7 @@ function assertOnService(
   for (const [name, url] of [
     ["authorizeUrl", oauth!.authorizeUrl],
     ["tokenUrl", oauth!.tokenUrl],
+    ["identity.url", oauth!.identity.url],
   ] as const) {
     const parsed = parseUrl(url);
     if (parsed === null)

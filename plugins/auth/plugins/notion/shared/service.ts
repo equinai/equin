@@ -18,6 +18,6 @@ export const NOTION_API = externalServiceSpec({
   },
   limits: {
     uncounted:
-      "Notion rate-limits each integration to about three requests a second on average (429 rate_limited past it); its callers do not send through this client yet, so no meter counts them.",
+      "Notion rate-limits each integration to about three requests a second on average (429 rate_limited past it); its only calls are central's sign-in (authorize, token, the signed-in user, typed against these hosts), which cannot import this client, so no meter counts them.",
   },
 });

@@ -142,7 +142,7 @@ The callback REPLACES an account's stored scopes with what the grant returned (t
 ## Explicit deferrals
 
 - **Multi-account per provider.** Schema keys accounts by `accountId`; code paths assume `"primary"` until we add an account picker.
-- **Revoke on disconnect.** `descriptor.oauth.revoke` is a hook in the type but unused. MVP deletes locally only.
+- **Revoke on disconnect.** Not done: Disconnect deletes locally only. When added, a revoke is data on the descriptor (a URL on its `oauth.service`'s hosts, as `oauth.identity` is), never a callback that fetches.
 - **Rate-limited refresh retries.** Unconditional 60 s tick. Acceptable until something proves otherwise.
 - **Keychain unlock UX.** If the secrets primitive cannot resolve its master key at boot, the `auth-state` value returns providers with `credentialsConfigured: false` and the UI surfaces the configuration empty-state. No web UI to repair the keychain itself.
 

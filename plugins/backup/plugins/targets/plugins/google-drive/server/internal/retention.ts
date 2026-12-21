@@ -1,4 +1,5 @@
 import { authHeader, type DriveToken } from "./token";
+import { driveFetch, type DriveFetch } from "./drive-fetch";
 
 export interface PruneResult {
   pruned: number;
@@ -10,10 +11,11 @@ export async function pruneOldBackups(
   folderId: string,
   keepLast: number,
   token: DriveToken,
+  send: DriveFetch = driveFetch,
 ): Promise<PruneResult> {
   if (keepLast <= 0) return { pruned: 0, failures: [] };
 
-  const listRes = await fetch(
+  const listRes = await send(
     `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(
       `'${folderId}' in parents and trashed=false`,
     )}&orderBy=createdTime&fields=files(id,name,createdTime)&pageSize=100`,
@@ -37,7 +39,7 @@ export async function pruneOldBackups(
   let pruned = 0;
   const failures: string[] = [];
   for (const file of toDelete) {
-    const res = await fetch(
+    const res = await send(
       `https://www.googleapis.com/drive/v3/files/${file.id}`,
       {
         method: "DELETE",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { googleApisService } from "@plugins/auth/plugins/google/server";
 import { readGoogleApiError } from "@plugins/integrations/plugins/google-api/core";
 import {
   googleCalendarEventBody,
@@ -26,7 +27,7 @@ export type CalendarClientOptions = {
    * second 401 throws.
    */
   accessToken: (o?: { refused?: string }) => Promise<string>;
-  /** Tests answer through this. Default: global `fetch`. */
+  /** Tests answer through this. Default: the google-apis client (auth/google). */
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
 };
 
@@ -39,7 +40,9 @@ export type CalendarClient = ReturnType<typeof createCalendarClient>;
  */
 export function createCalendarClient(opts: CalendarClientOptions) {
   const doFetch =
-    opts.fetch ?? ((url: string, init: RequestInit) => fetch(url, init));
+    opts.fetch ??
+    ((url: string, init: RequestInit) =>
+      googleApisService.fetch(new Request(url, init)));
 
   async function send(
     url: string,

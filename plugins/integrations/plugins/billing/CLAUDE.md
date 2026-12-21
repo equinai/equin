@@ -209,9 +209,9 @@ the service its flow calls, its `authorizeUrl` / `tokenUrl` are typed against
 its hosts and its `externalService` must be its id (tsc, and asserted by
 `defineAuthProvider`, which also refuses a copied spec, a port and http;
 central's registry refuses a descriptor `defineAuthProvider` did not make;
-auth/plugins/google, auth/plugins/notion). Only the authorize and token
-URLs are tied: a provider's `fetchIdentity` / `revoke` calls are still raw
-`fetch`, held only by `billing:no-undeclared-host`.
+auth/plugins/google, auth/plugins/notion). The signed-in identity is data
+too (`oauth.identity`: a URL on the same hosts, headers and a parser —
+central makes the call), so no descriptor holds a callback that fetches.
 
 `catalogueEntries(text)` / `LIST_ENTRIES_FILE` (core) read the catalogue
 from the build's list entries, for checks that run with no server

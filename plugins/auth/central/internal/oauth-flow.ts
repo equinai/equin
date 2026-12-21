@@ -219,7 +219,15 @@ export async function fetchIdentity(
   oauth: OAuth2Config,
   accessToken: string,
 ): Promise<AuthIdentity> {
-  return oauth.fetchIdentity(accessToken);
+  const { url, headers, parse } = oauth.identity;
+  const res = await fetch(url, {
+    headers: { ...headers, Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok)
+    throw new Error(
+      `auth: identity ${res.status} for ${url}: ${await res.text()}`,
+    );
+  return parse(await res.json());
 }
 
 /**

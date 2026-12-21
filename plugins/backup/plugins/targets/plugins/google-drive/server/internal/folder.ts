@@ -1,4 +1,5 @@
 import { authHeader, type DriveToken } from "./token";
+import { driveFetch } from "./drive-fetch";
 import {
   LEGACY_PRODUCT_NAMES,
   PRODUCT_NAME,
@@ -41,7 +42,7 @@ export async function resolveFolder(drive: DriveFolders): Promise<string> {
 function driveFolders(token: DriveToken): DriveFolders {
   return {
     async find(name) {
-      const res = await fetch(
+      const res = await driveFetch(
         `${FILES_URL}?q=${encodeURIComponent(
           `name='${name}' and mimeType='${FOLDER_MIME}' and trashed=false`,
         )}&fields=files(id)`,
@@ -52,7 +53,7 @@ function driveFolders(token: DriveToken): DriveFolders {
       return files[0]?.id ?? null;
     },
     async rename(id, name) {
-      const res = await fetch(`${FILES_URL}/${encodeURIComponent(id)}`, {
+      const res = await driveFetch(`${FILES_URL}/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: {
           ...authHeader(await token()),
@@ -63,7 +64,7 @@ function driveFolders(token: DriveToken): DriveFolders {
       if (!res.ok) throw new Error(`Drive folder rename: ${res.status}`);
     },
     async create(name) {
-      const res = await fetch(FILES_URL, {
+      const res = await driveFetch(FILES_URL, {
         method: "POST",
         headers: {
           ...authHeader(await token()),

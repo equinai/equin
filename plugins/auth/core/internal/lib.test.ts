@@ -121,7 +121,10 @@ const oauthOf = (
   authorizeUrl: authorizeUrl as OAuth2Config<typeof SERVICE>["authorizeUrl"],
   tokenUrl: tokenUrl as OAuth2Config<typeof SERVICE>["tokenUrl"],
   defaultScopes: [],
-  fetchIdentity: async () => ({ accountId: "primary" }),
+  identity: {
+    url: "https://auth.example.com/userinfo",
+    parse: () => ({ accountId: "primary" }),
+  },
   resolveCredentials: async () => ({ clientId: "client" }),
 });
 
@@ -160,6 +163,29 @@ test("defineAuthProvider: an oauth2 URL off its service's hosts is a type error 
       },
     }),
   ).toThrow('oauth.tokenUrl "https://evil.com/token" is not an https URL');
+});
+
+test("defineAuthProvider: the identity URL is held to its service's hosts like the others", () => {
+  expect(() =>
+    defineAuthProvider({
+      id: "example",
+      name: "Example",
+      externalService: "example-api",
+      kind: "oauth2",
+      checkoutAccess: REFUSED,
+      oauth: {
+        ...oauthOf(
+          "https://auth.example.com/authorize",
+          "https://auth.example.com/token",
+        ),
+        identity: {
+          // @ts-expect-error — evil.com is no host of example-api.
+          url: "https://evil.com/me",
+          parse: () => ({ accountId: "primary" }),
+        },
+      },
+    }),
+  ).toThrow('oauth.identity.url "https://evil.com/me" is not an https URL');
 });
 
 test("defineAuthProvider: an oauth2 provider's externalService is its service's id", () => {
@@ -212,6 +238,10 @@ test("defineAuthProvider: a copy of a spec, which keeps its type brand, is refus
         service: forged,
         authorizeUrl: "https://evil.com/authorize",
         tokenUrl: "https://evil.com/token",
+        identity: {
+          url: "https://evil.com/me",
+          parse: () => ({ accountId: "primary" }),
+        },
       },
     }),
   ).toThrow("is not a spec externalServiceSpec made");

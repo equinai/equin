@@ -1,6 +1,7 @@
 import { stat } from "@plugins/packages/plugins/timed-fs/core";
 import { exponential } from "@plugins/packages/plugins/retry/core";
 import { authHeader, type DriveToken } from "./token";
+import { driveFetch } from "./drive-fetch";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 import {
   UnreachableError,
@@ -54,7 +55,7 @@ export interface DriveUploadDeps {
 }
 
 const defaultDeps: DriveUploadDeps = {
-  fetch: (input, init) => fetch(input, init),
+  fetch: driveFetch,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   chunkBytes: DRIVE_CHUNK_BYTES,
   maxStalls: 6,

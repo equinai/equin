@@ -9,7 +9,9 @@ export async function disconnectAccount(
   accountId = "primary",
 ): Promise<void> {
   await deleteAccount(providerId, accountId);
-  // TODO: invoke descriptor.oauth.revoke if defined (deferred per plan).
+  // The grant is not revoked at the provider (deferred per plan). A revoke,
+  // when added, is data on the descriptor (a URL on its oauth.service's hosts,
+  // as `identity` is), never a callback that fetches.
   invalidateAuthStateCache();
   notifyAuthState();
 }

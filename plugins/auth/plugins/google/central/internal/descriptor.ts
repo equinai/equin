@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   defineAuthProvider,
   AuthCredentialsMissingError,
@@ -11,12 +12,13 @@ import {
   GOOGLE_DEFAULT_SCOPES,
 } from "../../shared";
 
-interface GoogleUserInfo {
-  sub: string;
-  email?: string;
-  name?: string;
-  picture?: string;
-}
+/** OpenID Connect's userinfo answer: the claims the descriptor reads. */
+const GoogleUserInfo = z.object({
+  sub: z.string(),
+  email: z.string().optional(),
+  name: z.string().optional(),
+  picture: z.string().optional(),
+});
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -42,16 +44,8 @@ export function diagnoseGoogleRefreshFailure(failure: {
   );
 }
 
-async function fetchGoogleIdentity(accessToken: string): Promise<AuthIdentity> {
-  const res = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!res.ok) {
-    throw new Error(
-      `google: userinfo ${res.status} ${await res.text().catch(() => "")}`,
-    );
-  }
-  const info = (await res.json()) as GoogleUserInfo;
+function parseGoogleIdentity(body: unknown): AuthIdentity {
+  const info = GoogleUserInfo.parse(body);
   return {
     accountId: info.sub,
     email: info.email,
@@ -113,7 +107,10 @@ export const googleDescriptor: AuthProviderDescriptor = defineAuthProvider({
       prompt: "consent",
       include_granted_scopes: "true",
     }),
-    fetchIdentity: fetchGoogleIdentity,
+    identity: {
+      url: "https://openidconnect.googleapis.com/v1/userinfo",
+      parse: parseGoogleIdentity,
+    },
     diagnoseRefreshFailure: diagnoseGoogleRefreshFailure,
     resolveCredentials: async (env) => {
       const idFromEnv = env.get("AUTH_GOOGLE_CLIENT_ID");

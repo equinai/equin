@@ -51,7 +51,9 @@ at once through the Calendar API when the user granted the
     - `CalendarGrantButton`
     - `useCalendarAccess`
 - Server:
-  - Uses: `auth.getTokenFromCentral`
+  - Uses:
+    - `auth.getTokenFromCentral`
+    - `auth/google.googleApisService`
   - Exports (types):
     - `CalendarClient`
     - `CalendarClientOptions`
