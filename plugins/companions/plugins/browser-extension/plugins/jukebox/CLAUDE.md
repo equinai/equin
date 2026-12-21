@@ -75,20 +75,20 @@ into this deploy's Jukebox and takes out everything it saved.
 - Description: The browser extension's Jukebox section (BrowserExtension.Section 'jukebox'), shown on a YouTube video: the song the tab plays, offered for the Jukebox — its title and artist read from the video's own title and channel (editable), tags suggested from the artist's other songs plus the tag picker, and one button saying where it goes (the Inbox, or the tags picked). A video already in the library shows as saved — when, its tags (edited in place), Open in Jukebox, and Undo right after a save or Remove.
 - Web:
   - Contributes: `BrowserExtension.Section` "Jukebox" → `JukeboxSection`
-  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/jukebox/library-core` ×7
     - `companions/browser-extension` ×3
     - `primitives/css/ui-kit` ×3
+    - `primitives/css/fill` ×2
+    - `primitives/css/row` ×2
     - `primitives/css/toggle-chip` ×2
     - `companions/panel.PanelSection`
     - `fields/date/format.useDateFormatter`
     - `infra/endpoints.useEndpointMutation`
     - `network/live.useLive`
     - `primitives/css/cluster.Cluster`
-    - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
-    - `primitives/css/row.Row`
     - `primitives/css/selection-indicator.CheckboxIndicator`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
@@ -98,10 +98,19 @@ into this deploy's Jukebox and takes out everything it saved.
     - `ui/icons.Icon`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --foreground`
+    - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/color-palette --success`
-    - `ui/tokens/density --space-sm`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
+    - `ui/tokens/type-scale --font-scale`
+    - `ui/tokens/type-scale --font-size-caption`
+    - `ui/tokens/type-scale --font-size-label`
+    - `ui/tokens/type-scale --font-weight-label`
+    - `ui/tokens/type-scale --font-weight-normal`
+    - `ui/tokens/type-scale --font-weight-semibold`
+    - `ui/tokens/type-scale --line-height-caption`
+    - `ui/tokens/type-scale --line-height-label`
 - Exemptions:
   - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/save-probe.ts` (sanctioned)
 

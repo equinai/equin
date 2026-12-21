@@ -65,7 +65,7 @@ follow.
   - Exports (types): `TypeScaleTokenValues`
   - Exports (values): `typeScaleGroup`
 - Cross-plugin:
-  - Tokens used by: 262 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Tokens used by: 263 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×77
     - `conversations` ×42
     - `primitives` ×40
@@ -75,10 +75,10 @@ follow.
     - `tasks` ×11
     - `fields` ×7
     - `ui` ×7
+    - `companions` ×4
     - `review` ×4
     - `stats` ×4
     - `auth` ×3
-    - `companions` ×3
     - `config_v2` ×3
     - `reorder` ×3
     - `shell` ×3

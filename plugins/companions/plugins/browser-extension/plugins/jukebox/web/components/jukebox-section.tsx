@@ -47,9 +47,15 @@ import { TagPickerPopover } from "@plugins/tag-tree/plugins/picker/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
-import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
+import {
+  Row,
+  RowIsland,
+} from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import {
+  Fill,
+  fillClasses,
+} from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
@@ -74,6 +80,25 @@ const icons = {
   saved: symbol("check-circle"),
   have: symbol("check"),
 };
+
+// The song's title and artist read as text and edit in place: no box, only
+// the base focus ring while the caret is in one (the panel's rows are text,
+// not a form).
+const songFieldClass =
+  "w-full rounded-sm bg-transparent placeholder:text-muted-foreground";
+
+/**
+ * A block of the section that is not a row to press: a form, chips, a button,
+ * a note. It sits on the rows' rail (a `Row`'s own inset) and, its body being
+ * an island, never lights up under the pointer the way a pressable row does.
+ */
+function Block({ children }: { children: ReactNode }) {
+  return (
+    <Row>
+      <RowIsland className={fillClasses("x")}>{children}</RowIsland>
+    </Row>
+  );
+}
 
 type PresentHost = Extract<ExtensionHost, { kind: "present" }>;
 
@@ -146,7 +171,7 @@ function SongOrList({
         : null;
   return (
     <Stack gap="none">
-      <Row>
+      <Block>
         <ControlSizeProvider size="sm">
           <SegmentedControl
             variant="track"
@@ -162,7 +187,7 @@ function SongOrList({
             ]}
           />
         </ControlSizeProvider>
-      </Row>
+      </Block>
       {scope === "song" ? (
         song
       ) : list !== null ? (
@@ -201,11 +226,11 @@ function Note({
   children: ReactNode;
 }) {
   return (
-    <Row>
+    <Block>
       <Text variant="caption" tone={tone}>
         {children}
       </Text>
-    </Row>
+    </Block>
   );
 }
 
@@ -350,15 +375,16 @@ function NewSong({
   };
   return (
     <Stack gap="none">
-      <Row>
-        <Line className="gap-sm">
+      <Block>
+        <Stack direction="row" gap="sm" align="center">
           <Thumbnail videoId={videoId} />
           <Fill>
-            <Stack gap="2xs">
+            <Stack gap="none">
               <Input
+                bare
                 aria-label="Title"
                 placeholder="Title"
-                className="w-full"
+                className={`${songFieldClass} text-label font-semibold`}
                 keep={transient(
                   "a draft of the song being saved from this tab",
                 )}
@@ -367,9 +393,10 @@ function NewSong({
                 onKeyDown={saveOnEnter}
               />
               <Input
+                bare
                 aria-label="Artist"
                 placeholder="Artist"
-                className="w-full"
+                className={`${songFieldClass} text-caption text-muted-foreground focus:text-foreground`}
                 keep={transient(
                   "a draft of the song being saved from this tab",
                 )}
@@ -379,9 +406,9 @@ function NewSong({
               />
             </Stack>
           </Fill>
-        </Line>
-      </Row>
-      <Row>
+        </Stack>
+      </Block>
+      <Block>
         <TagChips
           tags={library.tags}
           suggested={suggested}
@@ -392,8 +419,8 @@ function NewSong({
             )
           }
         />
-      </Row>
-      <Row>
+      </Block>
+      <Block>
         <Fill>
           <Stack gap="2xs">
             <Button onClick={save} disabled={!canSave}>
@@ -406,7 +433,7 @@ function NewSong({
             )}
           </Stack>
         </Fill>
-      </Row>
+      </Block>
     </Stack>
   );
 }
@@ -468,8 +495,8 @@ function SavedSong({
           )}
         </Stack>
       </Row>
-      <Row>
-        <Line className="gap-sm">
+      <Block>
+        <Stack direction="row" gap="sm" align="center">
           <Thumbnail videoId={videoId} />
           <Fill>
             <Stack gap="none">
@@ -483,9 +510,9 @@ function SavedSong({
               </Line>
             </Stack>
           </Fill>
-        </Line>
-      </Row>
-      <Row>
+        </Stack>
+      </Block>
+      <Block>
         <TagChips
           tags={library.tags}
           suggested={suggested}
@@ -498,8 +525,8 @@ function SavedSong({
             )
           }
         />
-      </Row>
-      <Row>
+      </Block>
+      <Block>
         <Fill>
           <Stack gap="2xs">
             <Cluster gap="xs">
@@ -533,7 +560,7 @@ function SavedSong({
             )}
           </Stack>
         </Fill>
-      </Row>
+      </Block>
     </Stack>
   );
 }
@@ -710,7 +737,7 @@ function ListBody({ list, host }: { list: YoutubeList; host: PresentHost }) {
           </Stack>
         </Row>
       )}
-      <Row>
+      <Block>
         <Stack gap="none">
           <Line>
             <Text variant="label">{listName(list)}</Text>
@@ -728,7 +755,7 @@ function ListBody({ list, host }: { list: YoutubeList; host: PresentHost }) {
             </Text>
           </Line>
         </Stack>
-      </Row>
+      </Block>
       {/* eslint-disable-next-line data-view/no-adhoc-row-list -- a picker: the videos of a YouTube list ticked to be saved, none of them a record of the app yet */}
       {list.items.map((item) => {
         const saving = !have.has(item.videoId) && !left.has(item.videoId);
@@ -773,7 +800,7 @@ function ListBody({ list, host }: { list: YoutubeList; host: PresentHost }) {
         );
       })}
       {saved === null && (
-        <Row>
+        <Block>
           <TagChips
             tags={tags.data}
             suggested={[]}
@@ -784,9 +811,9 @@ function ListBody({ list, host }: { list: YoutubeList; host: PresentHost }) {
               )
             }
           />
-        </Row>
+        </Block>
       )}
-      <Row>
+      <Block>
         <Fill>
           <Stack gap="2xs">
             {saved === null ? (
@@ -826,7 +853,7 @@ function ListBody({ list, host }: { list: YoutubeList; host: PresentHost }) {
             )}
           </Stack>
         </Fill>
-      </Row>
+      </Block>
     </Stack>
   );
 }

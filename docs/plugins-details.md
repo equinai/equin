@@ -23427,20 +23427,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`jukebox`** — The browser extension's Jukebox section (BrowserExtension.Section 'jukebox'), shown on a YouTube video: the song the tab plays, offered for the Jukebox — its title and artist read from the video's own title and channel (editable), tags suggested from the artist's other songs plus the tag picker, and one button saying where it goes (the Inbox, or the tags picked). A video already in the library shows as saved — when, its tags (edited in place), Open in Jukebox, and Undo right after a save or Remove.
           - Web:
             - Contributes: `BrowserExtension.Section` "Jukebox" → `JukeboxSection`
-            - Uses: 31 symbols — full list in [`plugins/companions/plugins/browser-extension/plugins/jukebox/REFERENCE.md`](../plugins/companions/plugins/browser-extension/plugins/jukebox/REFERENCE.md)
+            - Uses: 33 symbols — full list in [`plugins/companions/plugins/browser-extension/plugins/jukebox/REFERENCE.md`](../plugins/companions/plugins/browser-extension/plugins/jukebox/REFERENCE.md)
               - `apps/jukebox/library-core` ×7
               - `companions/browser-extension` ×3
               - `primitives/css/ui-kit` ×3
+              - `primitives/css/fill` ×2
+              - `primitives/css/row` ×2
               - `primitives/css/toggle-chip` ×2
               - `companions/panel.PanelSection`
               - `fields/date/format.useDateFormatter`
               - `infra/endpoints.useEndpointMutation`
               - `network/live.useLive`
               - `primitives/css/cluster.Cluster`
-              - `primitives/css/fill.Fill`
               - `primitives/css/line.Line`
               - `primitives/css/rigid.rigidClass`
-              - `primitives/css/row.Row`
               - `primitives/css/selection-indicator.CheckboxIndicator`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
@@ -23450,10 +23450,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/icons.Icon`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/color-palette --foreground`
+              - `ui/tokens/color-palette --muted-foreground`
               - `ui/tokens/color-palette --success`
-              - `ui/tokens/density --space-sm`
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
+              - `ui/tokens/type-scale --font-scale`
+              - `ui/tokens/type-scale --font-size-caption`
+              - `ui/tokens/type-scale --font-size-label`
+              - `ui/tokens/type-scale --font-weight-label`
+              - `ui/tokens/type-scale --font-weight-normal`
+              - `ui/tokens/type-scale --font-weight-semibold`
+              - `ui/tokens/type-scale --line-height-caption`
+              - `ui/tokens/type-scale --line-height-label`
           - Exemptions:
             - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/save-probe.ts` (sanctioned)
         - **`mobile-view`** — The browser extension's Mobile view switch (BrowserExtension.Section 'mobile-view'), shown on an equin page: on moves the tab into a phone-sized window of its own (the Phone device size, no reload) and draws it as a phone's (input-mode's Mobile view: the phone layout, touch under Touch mode Auto); off — here, or the page's own view-options switch — sets the page back and moves the tab back where it was.
@@ -83806,7 +83815,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `densityGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --radius`
-            - Tokens used by: 390 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+            - Tokens used by: 389 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
               - `apps` ×91
               - `primitives` ×76
               - `conversations` ×51
@@ -83819,11 +83828,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `reorder` ×5
               - `review` ×5
               - `shell` ×5
-              - `companions` ×4
               - `infra` ×4
               - `stats` ×4
               - `apps-core` ×3
               - `build` ×3
+              - `companions` ×3
               - `config_v2` ×3
               - `active-data` ×2
               - `auth` ×2
@@ -84668,7 +84677,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 262 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+            - Tokens used by: 263 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
               - `apps` ×77
               - `conversations` ×42
               - `primitives` ×40
@@ -84678,10 +84687,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks` ×11
               - `fields` ×7
               - `ui` ×7
+              - `companions` ×4
               - `review` ×4
               - `stats` ×4
               - `auth` ×3
-              - `companions` ×3
               - `config_v2` ×3
               - `reorder` ×3
               - `shell` ×3
