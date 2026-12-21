@@ -383,3 +383,75 @@ describe("the deferred contract", () => {
     expect(await columns(t)).toEqual(["id", "name", "old_name"]);
   });
 });
+
+describe("the layer yields to live traffic", () => {
+  // The 2026-12-21 shape (report-1797871880-twykql): a request locked a round,
+  // then read flashcards_memory, which the layer already held while altering
+  // it; the layer then wanted the round's table (dropping memory's foreign key
+  // to it). The request waited first, so its deadlock check ran first, and
+  // Postgres aborted the request.
+  const parents = mig(
+    "20260102_000000",
+    "1a1a1a1a",
+    "sl_parents",
+    `CREATE TABLE "sl_parents" ("id" integer PRIMARY KEY);
+     CREATE TABLE "sl_children" ("id" integer PRIMARY KEY, "parent_id" integer CONSTRAINT "sl_children_parent_fk" REFERENCES "sl_parents"("id"));
+     INSERT INTO "sl_parents" VALUES (1);
+     INSERT INTO "sl_children" VALUES (1, 1);`,
+  );
+  // Holds sl_children for a while before it needs sl_parents.
+  const dropFk = mig(
+    "20260103_000000",
+    "2b2b2b2b",
+    "sl_drop_fk",
+    `ALTER TABLE "sl_children" ADD COLUMN "note" text;
+     SELECT pg_sleep(0.5);
+     ALTER TABLE "sl_children" DROP CONSTRAINT "sl_children_parent_fk";`,
+  );
+
+  test("a request that waits on the layer before the layer waits on it completes; the layer runs again after it", async () => {
+    await applySchemaLayerFrom(t.db, [base, parents], withViews(oldView), {
+      commit: true,
+      owner: testSchemaOwner(),
+      deferContract: false,
+    });
+    const request = new Client({ connectionString: t.connectionString });
+    await request.connect();
+    try {
+      await request.query("BEGIN");
+      await request.query(`SELECT id FROM sl_parents WHERE id = 1 FOR UPDATE`);
+      const layer = applySchemaLayerFrom(
+        t.db,
+        [base, parents, dropFk],
+        withViews(oldView),
+        { commit: true, owner: testSchemaOwner(), deferContract: false },
+      );
+      await waitUntilChildrenHeld(request);
+      // Waits on the layer's sl_children lock — before the layer, 0.5 s on,
+      // waits on this request's sl_parents row.
+      const read = await request.query(
+        `SELECT count(*)::int AS n FROM sl_children`,
+      );
+      expect(read.rows).toEqual([{ n: 1 }]);
+      await request.query("COMMIT");
+      expect((await layer).pending).toBe(1);
+    } finally {
+      await request.end();
+    }
+    expect(await ledger(t)).toContain("2b2b2b2b");
+  }, 20_000);
+});
+
+/** Until another session holds sl_children exclusively (asked on `client`'s own connection). */
+async function waitUntilChildrenHeld(client: Client): Promise<void> {
+  for (let i = 0; i < 500; i++) {
+    const { rows } = await client.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_locks
+        WHERE relation = to_regclass('sl_children') AND granted
+          AND mode = 'AccessExclusiveLock' AND pid <> pg_backend_pid()`,
+    );
+    if ((rows[0]?.n ?? 0) > 0) return;
+    await Bun.sleep(10);
+  }
+  throw new Error("the layer never took sl_children");
+}

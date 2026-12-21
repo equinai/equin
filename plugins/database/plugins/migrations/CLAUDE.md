@@ -221,6 +221,18 @@ nothing the push drops or tightens has been dropped or tightened yet. Files
 without the markers (everything written before this, and every data migration)
 are legacy and apply whole at their own timestamp.
 
+### The layer yields to live traffic
+
+The layer is one transaction holding its locks until commit while requests
+keep running. A statement locking two tables in the reverse of a request's
+order (dropping an FK locks the referencing table, then the referenced one)
+deadlocks, and Postgres aborts whichever side checks first — often the
+request. So `applySchemaLayerFrom` is the victim of every cycle it is in: its
+`deadlock_timeout` is 10 ms (superuser roles only) and its `lock_timeout` half
+the server's `deadlock_timeout`. On 40P01 / 55P03 it rolls back whole (freeing
+the request), backs off, and runs again, logged, for up to 10 min, then fails
+loudly.
+
 ### The contract is deferred until the old code is gone
 
 During a hot restart the previous backend keeps serving while the new one boots

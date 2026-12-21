@@ -679,7 +679,9 @@ async function planAndRun(
       deferredContract: plan.deferredContract,
     };
   } catch (e) {
-    log.publish(`[migrate] FAILED: ${(e as Error).message}`, "stderr");
+    // A yield is not a failure: the layer logs it and runs again.
+    if (yieldedSqlState(e) === null)
+      log.publish(`[migrate] FAILED: ${(e as Error).message}`, "stderr");
     throw e;
   }
 }
@@ -842,6 +844,8 @@ export async function applySchemaLayerFrom(
   let pending = 0;
   let deferredContract: string | null = null;
   let rollups: RollupReconcile[] = [];
+  const startedAt = performance.now();
+  for (let attempt = 1; ; attempt++) {
   try {
     await db.transaction(async (tx) => {
       if (!commit) {
@@ -856,6 +860,9 @@ export async function applySchemaLayerFrom(
       await step("lock", () =>
         tx.execute(drizzleSql`SELECT ${SCHEMA_LAYER_LOCK}`),
       );
+        // After the layer lock: waiting out another schema layer is not a
+        // conflict with live traffic.
+        await yieldToLiveTraffic(tx);
       ({ pending, deferredContract } = await step("migrations", () =>
         planAndRun(tx, migrations, {
           dropViewsOnConflict: true,
@@ -909,12 +916,103 @@ export async function applySchemaLayerFrom(
       );
       await step("views", () => rebuildDerivedViews(tx, inputs.views));
 
-      if (!commit) throw ROLLBACK;
-    });
-  } catch (e) {
-    if (e !== ROLLBACK) throw e;
+        if (!commit) throw ROLLBACK;
+      });
+    } catch (e) {
+      if (e === ROLLBACK) break;
+      const yielded = yieldedSqlState(e);
+      if (yielded === null) throw e;
+      const spentMs = performance.now() - startedAt;
+      if (spentMs > LAYER_YIELD_BUDGET_MS)
+        throw new Error(
+          `migrations: the schema layer yielded to live traffic ${attempt} times in ${Math.round(spentMs / 1000)} s (SQLSTATE ${yielded}) and gives up: live transactions kept holding locks it needs. Cause: ${(e as Error).message}`,
+          { cause: e },
+        );
+      // Give the live transaction time to finish before re-taking the locks
+      // it queued on, rather than thrash it with an immediate re-run.
+      const backoffMs = Math.min(2000, 50 * 2 ** Math.min(attempt, 6));
+      log.publish(
+        `[migrate] the schema layer yielded to a live transaction (attempt ${attempt}, SQLSTATE ${yielded}: ${(e as Error).message}); running it again in ~${backoffMs} ms`,
+      );
+      await new Promise<void>((resolve) =>
+        setTimeout(resolve, backoffMs * (0.5 + Math.random() / 2)),
+      );
+      continue;
+    }
+    break;
   }
   return { pending, rollups, deferredContract, stamp };
+}
+
+// The schema layer yields to live traffic, never the reverse.
+//
+// During a hot swap the old backend keeps serving while the layer — ONE
+// transaction, holding every lock it takes until it commits — alters the
+// tables it reads. A statement can lock two tables in the order a live
+// transaction takes the other way round (dropping a foreign key locks the
+// referencing table, then the referenced one; a request locks a round, then
+// reads its cards' memory), and Postgres aborts whichever side of the cycle
+// runs its deadlock check first — each once, `deadlock_timeout` after it
+// starts waiting. That was the request, the later waiter: a flashcards
+// answer failed with a 500 when the layer dropped flashcards_memory's FK to
+// flashcards_rounds (2026-12-21, report-1797871880-twykql), a status
+// reconcile when it dropped conversations_v (2026-12-10).
+//
+// So the layer makes itself the victim of any cycle it is in:
+//  - it never waits on one lock longer than half the server's
+//    deadlock_timeout (lock_timeout): when it waits first, it gives up before
+//    the live transaction's one check runs;
+//  - when the live transaction waits first (the incident), the layer's own
+//    check runs 10 ms into its wait and finds the cycle — unless the layer
+//    began waiting in the last 10 ms before the other side's check, the one
+//    window left. deadlock_timeout is superuser-only: on a system Postgres
+//    whose role is not, the layer keeps the server's and only the
+//    lock_timeout half holds.
+// Either way it rolls back whole — releasing every lock the live
+// transaction queued on (a savepoint would keep the earlier ones) — backs
+// off, and runs again from a clean state.
+//
+// No flaw: live traffic is not the layer's to schedule, and Postgres has no
+// way to name a session the preferred deadlock victim; waiting its turn IS
+// the protocol, bounded by LAYER_YIELD_BUDGET_MS (under the 15 min boot-DDL
+// deadline), then a loud failure.
+const LAYER_DEADLOCK_TIMEOUT = "10ms";
+const LAYER_YIELD_BUDGET_MS = 10 * 60_000;
+const YIELD_SQLSTATES: ReadonlySet<string> = new Set([
+  "40P01", // deadlock_detected: the layer found the cycle first
+  "55P03", // lock_not_available: its lock_timeout ran out
+]);
+
+async function yieldToLiveTraffic(tx: Tx): Promise<void> {
+  // The server's deadlock_timeout, which every live session checks at:
+  // read before this transaction sets its own.
+  const { ms, superuser } = await executeOne(tx, {
+    query: drizzleSql`SELECT setting::int AS ms,
+      (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS superuser
+      FROM pg_settings WHERE name = 'deadlock_timeout'`,
+    row: z.object({ ms: z.number().int().positive(), superuser: z.boolean() }),
+    label: "migrations: server deadlock_timeout",
+  });
+  if (superuser)
+    await tx.execute(
+      drizzleSql.raw(
+        `SET LOCAL deadlock_timeout = '${LAYER_DEADLOCK_TIMEOUT}'`,
+      ),
+    );
+  await tx.execute(
+    drizzleSql.raw(
+      `SET LOCAL lock_timeout = '${Math.max(1, Math.floor(ms / 2))}ms'`,
+    ),
+  );
+}
+
+/** The SQLSTATE of a lock conflict the layer yielded on, anywhere in `e`'s cause chain; null for any other failure. */
+function yieldedSqlState(e: unknown): string | null {
+  for (let cur: unknown = e; cur instanceof Error; cur = cur.cause) {
+    const code = (cur as { code?: unknown }).code;
+    if (typeof code === "string" && YIELD_SQLSTATES.has(code)) return code;
+  }
+  return null;
 }
 
 // The boot schema layer, in ONE transaction:

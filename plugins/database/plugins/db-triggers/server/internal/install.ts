@@ -528,7 +528,7 @@ async function applyTable(
     // One installer for every table: the table (and the cause's SQLSTATE) is
     // what tells one table's failure report from another's.
     throw new SubjectError(
-      `db-triggers: installing the triggers on "${table}" failed. Tables are installed in the fixed order [${order.join(", ")}]; inside one transaction a writer taking them in another order during a hot swap can deadlock with the boot (SQLSTATE 40P01), which fails it loudly here — retry the deploy once that writer is gone. Cause: ${(e as Error).message}`,
+      `db-triggers: installing the triggers on "${table}" failed. Tables are installed in the fixed order [${order.join(", ")}]; inside one transaction a writer taking them in another order during a hot swap can deadlock with the boot (SQLSTATE 40P01), which fails it here (the migrations runner's schema layer yields on that and runs again). Cause: ${(e as Error).message}`,
       { subject: `db-triggers ${table}`, cause: e },
     );
   }
