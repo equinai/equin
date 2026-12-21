@@ -19,7 +19,10 @@ import type { TSESTree } from "@typescript-eslint/utils";
  *    absolute `…localhost…/api/…`) passed as a call argument — the path
  *    handed to a fetch wrapper or to `namespaceUrl`;
  *  - a `fetch` / `fetchWithRetry` whose URL is built from an endpoint's
- *    `.path` or `extractPath(…)` (inline, or through a `const` it reads).
+ *    `.path` or `extractPath(…)` — inline, through `const` aliases, or as the
+ *    URL of a `new Request(url, init)` (a service client's
+ *    `service.fetch(new Request(…))`) or a `new URL(url, base)`. Only the
+ *    URL's own text is read, never the request's `init`.
  *
  * Syntactic, so evadable by indirection — the rule closes the obvious spelling.
  * Web code has its own rule (`no-raw-web-fetch`); e2e scripts drive the deployed
@@ -95,19 +98,70 @@ export default createRule({
     if (!IN_SCOPE.test(file) || OUT_OF_SCOPE.test(file)) return {};
     const source = context.sourceCode;
 
-    /** The source text a URL argument is built from, through one `const`. */
-    function urlText(arg: TSESTree.Node): string {
-      if (arg.type !== "Identifier") return source.getText(arg);
-      const variable = source
-        .getScope(arg)
-        .references.find((r) => r.identifier === arg)?.resolved;
-      const def = variable?.defs[0];
+    /** Whether `node` constructs the global `name` (`new X` / `new globalThis.X`). */
+    function isNewOf(
+      node: TSESTree.NewExpression,
+      name: "Request" | "URL",
+    ): boolean {
+      const callee = node.callee;
+      if (callee.type === "Identifier") return callee.name === name;
+      return (
+        callee.type === "MemberExpression" &&
+        callee.property.type === "Identifier" &&
+        callee.property.name === name
+      );
+    }
+
+    /**
+     * The source text a fetch's URL is built from, read structurally — only
+     * the URL's own parts, never a sibling's:
+     *  - `new Request(url, init)` → its `url` (a multipart body in `init`
+     *    naming a file's `.path` is not a URL);
+     *  - `new URL(url, base)` → its `url` and `base`;
+     *  - a plain `const` alias (`const u = …`) → its initializer, followed
+     *    again; a destructured binding is read as itself, never as the whole
+     *    object it came from;
+     *  - type assertions (`as`, `!`, `satisfies`) are looked through.
+     * Anything else is read as its own text.
+     */
+    function urlText(arg: TSESTree.Node, depth = 0): string {
+      if (depth > 8) return source.getText(arg);
       if (
-        def?.type === "Variable" &&
-        def.parent.kind === "const" &&
-        def.node.init
+        arg.type === "TSAsExpression" ||
+        arg.type === "TSNonNullExpression" ||
+        arg.type === "TSSatisfiesExpression" ||
+        arg.type === "TSTypeAssertion"
       ) {
-        return source.getText(def.node.init);
+        return urlText(arg.expression, depth + 1);
+      }
+      if (arg.type === "NewExpression") {
+        const parts = isNewOf(arg, "Request")
+          ? arg.arguments.slice(0, 1)
+          : isNewOf(arg, "URL")
+            ? arg.arguments.slice(0, 2)
+            : [];
+        if (parts.length === 0) return source.getText(arg);
+        return parts
+          .map((part) =>
+            part.type === "SpreadElement"
+              ? source.getText(part)
+              : urlText(part, depth + 1),
+          )
+          .join(" ");
+      }
+      if (arg.type === "Identifier") {
+        const variable = source
+          .getScope(arg)
+          .references.find((r) => r.identifier === arg)?.resolved;
+        const def = variable?.defs[0];
+        if (
+          def?.type === "Variable" &&
+          def.parent.kind === "const" &&
+          def.node.id.type === "Identifier" &&
+          def.node.init
+        ) {
+          return urlText(def.node.init, depth + 1);
+        }
       }
       return source.getText(arg);
     }
@@ -123,7 +177,10 @@ export default createRule({
         const name = calleeName(node);
         const url = node.arguments[0];
         if (!name || !FETCH_NAMES.has(name) || !url) return;
-        if (ENDPOINT_PATH_TEXT.test(urlText(url))) {
+        if (
+          url.type !== "SpreadElement" &&
+          ENDPOINT_PATH_TEXT.test(urlText(url))
+        ) {
           context.report({ node, messageId: "endpointFetch", data: { name } });
         }
       },

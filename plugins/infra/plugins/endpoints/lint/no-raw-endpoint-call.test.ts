@@ -32,6 +32,29 @@ ruleTester.run("no-raw-endpoint-call", rule, {
       filename: SERVER,
     },
     { code: `fetch(join(root, file));`, filename: SERVER },
+    // A Request's init is not its URL: a multipart body naming a file's
+    // `.path` (the discord-target false flag) is left alone, inline or bound.
+    {
+      code: `await service.fetch(new Request(url, { method, body: form(Bun.file(f.path)) }));`,
+      filename: SERVER,
+    },
+    {
+      code: `const req = new Request(webhookUrl, { body: Bun.file(f.path) });\nawait service.fetch(req);`,
+      filename: SERVER,
+    },
+    {
+      code: `await fetch(url, { body: Bun.file(f.path) });`,
+      filename: SERVER,
+    },
+    {
+      code: `await service.fetch(new globalThis.Request(url, { body: Bun.file(f.path) }));`,
+      filename: SERVER,
+    },
+    // A destructured binding is not the whole object it came from.
+    {
+      code: `const { u } = { u: webhookUrl, b: f.path };\nawait fetch(u);`,
+      filename: SERVER,
+    },
   ],
   invalid: [
     {
@@ -56,6 +79,64 @@ ruleTester.run("no-raw-endpoint-call", rule, {
     },
     {
       code: `const url = namespaceUrl(ns, extractPath(run.route));\nawait fetch(url, init);`,
+      filename: SERVER,
+      errors: [{ messageId: "endpointFetch" }],
+    },
+    // Through a service client: the Request's URL is still read.
+    {
+      code:
+        "await service.fetch(new Request(`$" +
+        "{origin}$" +
+        "{run.path}`, init));",
+      filename: SERVER,
+      errors: [{ messageId: "endpointFetch" }],
+    },
+    {
+      code: `const url = origin + extractPath(run.route);\nconst req = new Request(url, { method: "POST" });\nawait fetch(req);`,
+      filename: SERVER,
+      errors: [{ messageId: "endpointFetch" }],
+    },
+    {
+      code: "fetchWithRetry(`$" + "{origin}$" + "{run.path}` as string, init);",
+      filename: SERVER,
+      errors: [{ messageId: "endpointFetch" }],
+    },
+    {
+      code:
+        "const u = `$" +
+        "{origin}$" +
+        "{run.path}`;\nawait fetch(u as string);",
+      filename: SERVER,
+      errors: [{ messageId: "endpointFetch" }],
+    },
+    {
+      code: "const u = `$" + "{origin}$" + "{run.path}`;\nawait fetch(u!);",
+      filename: SERVER,
+      errors: [{ messageId: "endpointFetch" }],
+    },
+    {
+      code:
+        "const r1 = new Request(`$" +
+        "{origin}$" +
+        "{run.path}`);\nawait fetch(new Request(r1, init));",
+      filename: SERVER,
+      errors: [{ messageId: "endpointFetch" }],
+    },
+    {
+      code:
+        "await service.fetch(new globalThis.Request(`$" +
+        "{origin}$" +
+        "{run.path}`, init));",
+      filename: SERVER,
+      errors: [{ messageId: "endpointFetch" }],
+    },
+    {
+      code: "const u = origin + run.path;\nawait fetch(new URL(u));",
+      filename: SERVER,
+      errors: [{ messageId: "endpointFetch" }],
+    },
+    {
+      code: "await fetch(new URL(query, origin + extractPath(run.route)));",
       filename: SERVER,
       errors: [{ messageId: "endpointFetch" }],
     },
