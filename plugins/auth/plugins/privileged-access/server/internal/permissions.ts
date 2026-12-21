@@ -1,0 +1,230 @@
+import type { z } from "zod";
+import { defineServerContribution } from "@plugins/framework/plugins/server-core/core";
+import type {
+  ConversationId,
+  TaskId,
+} from "@plugins/tasks/plugins/task-ids/core";
+import {
+  PERMISSION_ID_RE,
+  type GrantScope,
+  type PermissionLevel,
+  type SignedScope,
+} from "../../core";
+import type { _privilegedGrants } from "./tables";
+
+/** One row of `privileged_grants`: an answered (or waiting) request for one permission. */
+export type GrantRecord = typeof _privilegedGrants.$inferSelect;
+
+/**
+ * How long a grant of a permission lasts:
+ * - `window` — minutes the agent asks for (a default, a cap), closed early by
+ *   a hand-back, the session's end or the user;
+ * - `call` — one exact call (a guard bypass);
+ * - `task` — until the task settles.
+ *
+ * Only `window` is granted today: a request for a permission of another
+ * lifetime is refused, saying so (`call` and `task` land with the guard
+ * levels and `folder.write`).
+ */
+export type PermissionLifetime =
+  | { kind: "window"; defaultMinutes: number; maxMinutes: number }
+  | { kind: "call" }
+  | { kind: "task" };
+
+/** Who asks: the conversation, its task, and its checkout (the attempt id a worktree is named after). Never the agent's word. */
+export interface PermissionAsker {
+  conversationId: ConversationId;
+  taskId: TaskId;
+  checkout: string;
+}
+
+/** What a request's input resolved to: the scope the grant stores, or why not. */
+export type ResolvedScope<S> =
+  { kind: "scope"; scope: S } | { kind: "refused"; message: string };
+
+/** What an agent is handed when its grant opens. */
+export interface OpenedGrant {
+  /** When it ends, ISO. */
+  until: string;
+  /** The bearer token of a `credential: "token"` permission; null otherwise. */
+  token: string | null;
+}
+
+/**
+ * A permission: one declared kind of thing an agent cannot do by default.
+ * Declared ONCE, by the plugin that enforces it, and contributed
+ * (`Permissions.Permission`): the request tool, the records, the approval and
+ * what the agent is told all read the declaration and name no permission.
+ *
+ * `S` is the scope a grant stores; `I` what the agent passes as `scope` to
+ * `request_permission` (the same, unless `ask` resolves one into the other).
+ */
+export interface PermissionDeclaration<S extends GrantScope, I = S> {
+  /** `<area>.<name>` (`PERMISSION_ID_RE`). A signed permission's statement carries it as `kind`. */
+  id: string;
+  /**
+   * Who decides (`PermissionLevel`). The permission's, never the request's: an
+   * agent cannot ask for a lower one. A function when it depends on the scope
+   * (a folder under `~/Downloads` approved, `~/.ssh` signed); the level is
+   * fixed on the grant when it is asked.
+   */
+  level: PermissionLevel | ((scope: S) => PermissionLevel);
+  /** What a grant is for. Validates a scope before it is stored, and every typed read (`scopeOf`). */
+  scope: z.ZodType<S>;
+  /**
+   * When the agent must not choose the whole scope: `input` is what it passes,
+   * `resolve` fills the rest from who asks and from main's own records (its
+   * checkout, a server's id and name), or refuses in words. Absent: the agent
+   * passes the scope itself.
+   */
+  ask?: {
+    input: z.ZodType<I>;
+    resolve(input: I, asker: PermissionAsker): Promise<ResolvedScope<S>>;
+  };
+  /** The grant in a few words, as its id chip reads it: "Main write". */
+  title(scope: S): string;
+  /** The line the user reads, as the end of "An agent asks to …": "change main". */
+  subject(scope: S): string;
+  lifetime: PermissionLifetime;
+  /**
+   * When to ask and what the scope's fields are: this permission's paragraph
+   * of `request_permission`'s description.
+   */
+  guidance: string;
+  /**
+   * `signed` only: what the statement signs about the scope (its `scope`
+   * minus `notAfter`). Whoever verifies the signature elsewhere reads these
+   * keys, so they are a wire format: changing them changes the signed bytes.
+   */
+  signedScope?(
+    scope: S,
+    asker: { conversationId: string; taskId: string },
+  ): SignedScope;
+  /**
+   * `signed` only: a plain click approves while main has no approver passkey
+   * at all (and the browser cannot make one). Only for a permission main
+   * itself enforces: a verifier elsewhere checks a signature a click never
+   * makes.
+   */
+  signedFallback?: "click-while-no-passkey";
+  /**
+   * `token`: opening mints a bearer token (only its hash is stored) the agent
+   * is handed once and sends back; found by `findGrantByToken`. Absent: the
+   * grant keeps the signed assertion, and its enforcer asks main (or verifies
+   * the signature itself).
+   */
+  credential?: "token";
+  /**
+   * `noted` only: what the agent runs instead of asking (a guard's bypass
+   * command). `request_permission` answers a noted permission with it: an
+   * agent never waits on the user for something it can note.
+   */
+  noteWith?(scope: S): string;
+  /** How the agent uses the grant now it is open: the body of its wake-up turn (its header and the hand-back line are the engine's). */
+  opened(grant: GrantRecord, scope: S, opened: OpenedGrant): string;
+  /** What holds once it is closed, as one sentence: "Its token no longer writes to main." */
+  afterClose(scope: S): string;
+  /**
+   * A grant of this permission opened, closed, or was written under: tell
+   * whoever shows or enforces it elsewhere. Called after the change is
+   * committed; must not throw into the caller (detach and report).
+   */
+  onChange?(grant: GrantRecord): void;
+}
+
+/** A declared permission: its declaration, and the typed read of a grant's scope. */
+export interface Permission<
+  S extends GrantScope,
+  I = S,
+> extends PermissionDeclaration<S, I> {
+  /** `grant`'s scope, parsed by this permission's schema. Throws when the grant is another permission's, or its stored scope does not parse (a broken row). */
+  scopeOf(grant: Pick<GrantRecord, "id" | "permission" | "scope">): S;
+}
+
+/** A permission whose scope types the caller does not know (the engine's view). */
+// `any`: the registry holds permissions of every scope type; each function is called only with what its own schema parsed.
+export type AnyPermission = Permission<any, any>;
+
+/**
+ * Declare a permission. Refuses at declaration what would otherwise fail at
+ * the first request: a malformed id, a signed permission that signs nothing,
+ * a noted one with no command to note it with.
+ */
+export function definePermission<S extends GrantScope, I = S>(
+  decl: PermissionDeclaration<S, I>,
+): Permission<S, I> {
+  if (!PERMISSION_ID_RE.test(decl.id))
+    throw new Error(
+      `definePermission: "${decl.id}" is not a permission id (<area>.<name>, lowercase)`,
+    );
+  if (decl.level === "signed" && decl.signedScope === undefined)
+    throw new Error(
+      `definePermission: ${decl.id} is signed but declares no signedScope`,
+    );
+  if (decl.level === "noted" && decl.noteWith === undefined)
+    throw new Error(
+      `definePermission: ${decl.id} is noted but declares no noteWith`,
+    );
+  if (decl.signedFallback !== undefined && decl.level !== "signed")
+    throw new Error(
+      `definePermission: ${decl.id} declares a signedFallback but is not always signed`,
+    );
+  return {
+    ...decl,
+    scopeOf(grant) {
+      if (grant.permission !== decl.id)
+        throw new Error(
+          `grant ${grant.id} is a ${grant.permission} grant, not ${decl.id}`,
+        );
+      const parsed = decl.scope.safeParse(grant.scope);
+      if (!parsed.success)
+        throw new Error(
+          `grant ${grant.id}: its stored scope is not a ${decl.id} scope: ${parsed.error.message}`,
+        );
+      return parsed.data;
+    },
+  };
+}
+
+/**
+ * The permission registry. A plugin contributes each permission it enforces:
+ * `contributions: [Permissions.Permission(boxWindow)]` in its server barrel.
+ */
+export const Permissions = {
+  Permission: defineServerContribution<AnyPermission>(
+    "privileged-access.permission",
+    { docLabel: (p) => p.id },
+  ),
+};
+
+/** Every declared permission, read at CALL time (plugins register at boot), by id. Two declarations of one id throw. */
+export function listPermissions(): readonly AnyPermission[] {
+  const all = Permissions.Permission.getContributions();
+  const seen = new Set<string>();
+  for (const p of all) {
+    if (seen.has(p.id)) throw new Error(`permission ${p.id} is declared twice`);
+    seen.add(p.id);
+  }
+  return [...all].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** The declared permission `id`, or null: its plugin is not in this build (a grant asked before it left keeps its own words — `title`, `subject`). */
+export function findPermission(id: string): AnyPermission | null {
+  return listPermissions().find((p) => p.id === id) ?? null;
+}
+
+/** The level `permission` asks for `scope`. */
+export function levelFor(
+  permission: AnyPermission,
+  scope: GrantScope,
+): PermissionLevel {
+  return typeof permission.level === "function"
+    ? (permission.level as (scope: GrantScope) => PermissionLevel)(scope)
+    : permission.level;
+}
+
+/** Tell each grant's permission it changed (opened, closed, written under): `onChange`, for those that declare one. */
+export function notifyGrantsChanged(grants: readonly GrantRecord[]): void {
+  for (const grant of grants)
+    findPermission(grant.permission)?.onChange?.(grant);
+}

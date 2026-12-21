@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   canonicalJson,
-  windowStatement,
+  grantStatement,
   statementTime,
   type ApproversChangeStatement,
 } from "@plugins/auth/plugins/privileged-access/core";
@@ -32,6 +32,7 @@ import {
   type WindowAuth,
 } from "../../core";
 import { windowGateScript } from "../../core/internal/window-gate";
+import { boxWindow } from "./windows";
 import {
   boxApproversConvergeSh,
   boxApproversFile,
@@ -46,6 +47,7 @@ import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
 const SERVER = "srv-1784718612584-q17b8x";
 const CONV = "conv-1796000000-aaaaaa";
 const GRANT = "pgr-1796000000-cccccc";
+const TASK = "task-1796000000-bbbbbb";
 const ORIGIN = "http://equin.localhost:8700";
 const RP_ID = "equin.localhost";
 const NOW = Date.parse("2026-12-08T10:00:00Z");
@@ -107,6 +109,16 @@ async function spki(key: CryptoKey): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.exportKey("spki", key)));
 }
 
+/** What box.window declares it signs about a scope (declared: it is a signed permission). */
+const signedScopeOf: NonNullable<typeof boxWindow.signedScope> = (
+  scope,
+  asker,
+) => {
+  if (boxWindow.signedScope === undefined)
+    throw new Error("box.window declares no signedScope");
+  return boxWindow.signedScope(scope, asker);
+};
+
 /** A signed window, as the browser's passkey would make it; `over` bends one part. */
 async function signed(
   over: {
@@ -125,22 +137,29 @@ async function signed(
     tamper?: (statement: string) => string;
   } = {},
 ): Promise<string> {
-  const built = windowStatement(
-      {
-        kind: "box.window",
-        id: GRANT,
-        conversationId: over.conv ?? CONV,
-        taskId: "task-1796000000-bbbbbb",
-        reason: "restart the site after a stuck migration",
-        minutes: over.minutes ?? 60,
-        server: over.server ?? SERVER,
-      site: over.site === undefined ? "website" : over.site,
-        tier: over.tier ?? 2,
-      },
-      new Date(over.issuedAt ?? NOW),
+  // As main builds it: the envelope every permission signs, over what
+  // box.window declares it signs about its scope.
+  const site = over.site === undefined ? "website" : over.site;
+  const built = grantStatement(
+    {
+      permission: boxWindow.id,
+      id: GRANT,
+      conversationId: over.conv ?? CONV,
+      taskId: TASK,
+      reason: "restart the site after a stuck migration",
+      minutes: over.minutes ?? 60,
+      signedScope: signedScopeOf(
+        {
+          server: over.server ?? SERVER,
+          ...(site === null ? {} : { site }),
+          tier: over.tier ?? 2,
+        },
+        { conversationId: over.conv ?? CONV, taskId: TASK },
+      ),
+    },
+    new Date(over.issuedAt ?? NOW),
     { origin: ORIGIN, rpId: RP_ID },
   );
-  if (built.kind !== "box.window") throw new Error(built.kind);
   const { site: _site, ...siteless } = built.scope;
   const statement = canonicalJson(
     over.dropSite ? { ...built, scope: siteless } : built,

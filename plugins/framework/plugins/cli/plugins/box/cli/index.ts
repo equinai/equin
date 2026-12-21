@@ -39,7 +39,7 @@ const outOption = {
 const tierOption = {
   flags: "--tier <n>",
   description:
-    "1 (default): read-only as equin-inspect. 2: as the site's equin-site-<site> (sudo -u svc-<site>, restart the site's unit). 3: as root. Tiers 2 and 3 run only inside a window the user opened: ask with the MCP tool request_box_window.",
+    "1 (default): read-only as equin-inspect. 2: as the site's equin-site-<site> (sudo -u svc-<site>, restart the site's unit). 3: as root. Tiers 2 and 3 run only inside a window the user opened: ask with the MCP tool request_permission (permission box.window).",
 };
 
 export interface BoxEnrollOptions {
@@ -51,7 +51,7 @@ export interface BoxEnrollOptions {
 export default defineCliCommand({
   name: "box",
   description:
-    "Investigate a deployed site's server (or, with --server, a machine that hosts no site) read-only as equin-inspect: any shell command, or SQL as a read-only role. Audited on the box. --tier 2|3 changes it, inside a window the user opened (request_box_window). `enroll` installs it on a machine with no site.",
+    "Investigate a deployed site's server (or, with --server, a machine that hosts no site) read-only as equin-inspect: any shell command, or SQL as a read-only role. Audited on the box. --tier 2|3 changes it, inside a window the user opened (request_permission, permission box.window). `enroll` installs it on a machine with no site.",
   subcommands: [
     defineCliCommand<[string], BoxOptions>({
       name: "run",
@@ -87,7 +87,7 @@ export default defineCliCommand({
         {
           flags: "--tier <n>",
           description:
-            "1 (default): the read-only role. 2: the site's own role (writes land), inside a tier-2 window from request_box_window.",
+            "1 (default): the read-only role. 2: the site's own role (writes land), inside a tier-2 window from request_permission (permission box.window).",
         },
       ],
       run: () => import("./sql"),

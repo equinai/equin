@@ -861,12 +861,12 @@ serves them.
     - `TrackFilingGrantSchema`
     - `TRAILER_LOG_FORMAT`
 - Cross-plugin:
-  - Imported by: 145 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 144 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `conversations` ×57
     - `tasks` ×48
-    - `apps` ×6
     - `debug` ×6
     - `active-data` ×5
+    - `apps` ×5
     - `infra` ×3
     - `page` ×3
     - `review` ×3

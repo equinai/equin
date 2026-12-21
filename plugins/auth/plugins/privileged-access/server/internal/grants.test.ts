@@ -18,43 +18,106 @@ import {
   taskIdKind,
   type ConversationId,
 } from "@plugins/tasks/plugins/task-ids/core";
+import { z } from "zod";
 import {
   canonicalJson,
   GRANT_REASON_MAX,
-  grantForStatement,
-  grantTitle,
+  grantStatement,
   statementTime,
-  windowStatement,
   type ApproversChangeStatement,
 } from "../../core";
 import {
-  boxWindowStatement,
-  mainWriteStatement,
-} from "../../core/internal/statement";
-import { ApprovalRefused, approveGrant, denyGrant } from "./approve";
+  accountWrite,
+  decideAccountWrite,
+  openAccountWindows,
+} from "./account-write";
+import {
+  ApprovalRefused,
+  approveGrant,
+  denyGrant,
+  type ApprovePorts,
+} from "./approve";
 import {
   bootstrapApprover,
   changeApprovers,
   listDeliverableApproverChanges,
 } from "./approvers";
+import { closeConversationGrants, readGrant, requestGrant } from "./grants";
+import { decideMainWrite, mainWrite, setEnforce } from "./main-write";
 import {
-  closeConversationGrants,
-  decideAccountWrite,
-  decideMainWrite,
-  grantSubject,
-  openAccountWindows,
-  readBoxWindow,
-  readGrant,
-  requestGrant,
-  setEnforce,
-  type GrantAsk,
+  definePermission,
+  type AnyPermission,
   type GrantRecord,
-} from "./grants";
+} from "./permissions";
 import { bytesToBase64url, statementChallenge } from "./webauthn";
 
 const SITE = { origin: "http://equin.localhost:8700", rpId: "equin.localhost" };
 const NOW = new Date("2026-12-08T10:00:00Z");
 const utf8 = (t: string) => new TextEncoder().encode(t);
+const TASK = taskIdKind.parse("task-1796000000-bbbbbb");
+
+/**
+ * A permission another plugin would declare and enforce elsewhere (as
+ * box-access does `box.window`): signed, never a click, no token — the grant
+ * keeps the assertion. Declared here so the engine is tested through the
+ * registry's API alone, naming no real permission but main's own two.
+ */
+const elsewhere = definePermission({
+  id: "test.elsewhere",
+  level: "signed",
+  scope: z.strictObject({
+    server: z.string(),
+    site: z.string().optional(),
+    tier: z.union([z.literal(2), z.literal(3)]),
+  }),
+  title: (scope) => `Tier ${scope.tier} on ${scope.site ?? scope.server}`,
+  subject: (scope) => `run commands on ${scope.site ?? scope.server}`,
+  lifetime: { kind: "window", defaultMinutes: 60, maxMinutes: 720 },
+  guidance: "test",
+  signedScope: (scope, asker) => ({
+    server: scope.server,
+    ...(scope.site === undefined ? {} : { site: scope.site }),
+    tier: scope.tier,
+    taskId: asker.taskId,
+  }),
+  opened: () => "use it",
+  afterClose: () => "It is closed.",
+});
+/** Noted: nobody is asked. */
+const noted = definePermission({
+  id: "test.noted",
+  level: "noted",
+  scope: z.strictObject({ call: z.string() }),
+  title: () => "Noted",
+  subject: (scope) => `run ${scope.call}`,
+  lifetime: { kind: "call" },
+  guidance: "test",
+  noteWith: (scope) => `bypass --reason "<reason>" -- ${scope.call}`,
+  opened: () => "",
+  afterClose: () => "",
+});
+/** Its level depends on the scope: a click for most, a signature for the sensitive. */
+const byScope = definePermission({
+  id: "test.by-scope",
+  level: (scope) => (scope.path.startsWith("~/.ssh") ? "signed" : "approved"),
+  scope: z.strictObject({ path: z.string() }),
+  title: (scope) => `Write ${scope.path}`,
+  subject: (scope) => `write under ${scope.path}`,
+  lifetime: { kind: "window", defaultMinutes: 60, maxMinutes: 720 },
+  guidance: "test",
+  signedScope: (scope) => ({ path: scope.path }),
+  opened: () => "write there",
+  afterClose: () => "It is closed.",
+});
+const DECLARED: readonly AnyPermission[] = [
+  mainWrite,
+  accountWrite,
+  elsewhere,
+  noted,
+  byScope,
+];
+const permission: ApprovePorts["permission"] = (id) =>
+  DECLARED.find((p) => p.id === id) ?? null;
 
 const ask = (over: Partial<MainWriteAsk> = {}): MainWriteAsk => ({
   method: "POST",
@@ -72,9 +135,9 @@ async function requested(
   conv: ConversationId = conversationIdKind.parse("conv-1796000000-aaaaaa"),
 ): Promise<GrantRecord> {
   const out = await requestGrant(tx, {
-    conversationId: conv,
-    taskId: taskIdKind.parse("task-1796000000-bbbbbb"),
-    ask: { kind: "main.write" },
+    permission: mainWrite,
+    scope: {},
+    asker: { conversationId: conv, taskId: TASK },
     reason: "restore a config the agent removed",
     minutes: 30,
     now: NOW,
@@ -83,18 +146,9 @@ async function requested(
   return out.grant;
 }
 
+/** The statement the browser builds from the grant's row alone, for any permission. */
 const statementFor = (g: GrantRecord, issuedAt = NOW) =>
-  canonicalJson(
-    mainWriteStatement({
-      grantId: g.id,
-      conversationId: g.conversationId,
-      taskId: g.taskId,
-      reason: g.reason,
-      minutes: g.minutes,
-      issuedAt,
-      ...SITE,
-    }),
-  );
+  canonicalJson(grantStatement(g, issuedAt, SITE));
 
 /** Approve with a click and capture the delivered token. */
 async function openByClick(tx: DbExecutor, g: GrantRecord): Promise<string> {
@@ -106,9 +160,10 @@ async function openByClick(tx: DbExecutor, g: GrantRecord): Promise<string> {
     SITE,
     NOW,
     {
+      permission,
       scheduleExpiry: async () => {},
       deliver: async (_g, opened) => {
-        if (opened.kind !== "main.write") throw new Error(opened.kind);
+        if (opened.token === null) throw new Error("no token handed");
         token = opened.token;
         return { kind: "delivered" };
       },
@@ -194,7 +249,8 @@ async function enrol(tx: DbExecutor) {
   };
 }
 
-const delivered = {
+const delivered: ApprovePorts = {
+  permission,
   scheduleExpiry: async () => {},
   deliver: async () => ({ kind: "delivered" as const }),
 };
@@ -258,9 +314,12 @@ describe("main write gate: a window", () => {
     await worktreeDbScenario(async (tx) => {
       const ask = (reason: string) =>
         requestGrant(tx, {
-          conversationId: conversationIdKind.parse("conv-1796000000-aaaaaa"),
-          taskId: taskIdKind.parse("task-1796000000-bbbbbb"),
-          ask: { kind: "main.write" },
+          permission: mainWrite,
+          scope: {},
+          asker: {
+            conversationId: conversationIdKind.parse("conv-1796000000-aaaaaa"),
+            taskId: TASK,
+          },
           reason,
           minutes: 30,
           now: NOW,
@@ -278,9 +337,9 @@ describe("main write gate: a window", () => {
     await worktreeDbScenario(async (tx) => {
       const g = await requested(tx);
       const again = await requestGrant(tx, {
-        conversationId: g.conversationId,
-        taskId: g.taskId,
-        ask: { kind: "main.write" },
+        permission: mainWrite,
+        scope: {},
+        asker: { conversationId: g.conversationId, taskId: TASK },
         reason: "again",
         minutes: undefined,
         now: NOW,
@@ -299,6 +358,7 @@ describe("main write gate: a window", () => {
         SITE,
         NOW,
         {
+          permission,
           scheduleExpiry: async () => {},
           deliver: async () => ({ kind: "not-delivered", message: "gone" }),
         },
@@ -396,47 +456,72 @@ describe("approval proof", () => {
   });
 });
 
-describe("box windows", () => {
+describe("a permission enforced elsewhere (signed, no token)", () => {
   const conv = conversationIdKind.parse("conv-1796000000-dddddd");
-  const box: Extract<GrantAsk, { kind: "box.window" }> = {
-    kind: "box.window",
-    serverId: "srv-1",
-    serverName: "box-one",
-    site: "website",
-    tier: 2,
-  };
-  const boxStatement = (g: GrantRecord) =>
-    canonicalJson(
-      boxWindowStatement({
-        grantId: g.id,
-        conversationId: g.conversationId,
-        taskId: g.taskId,
-        reason: g.reason,
-        minutes: g.minutes,
-        issuedAt: NOW,
-        ...SITE,
-        server: "srv-1",
-        site: "website",
-        tier: 2,
-      }),
-    );
-  const ask = (tx: DbExecutor, over: Partial<typeof box> = {}) =>
+  const ask = (
+    tx: DbExecutor,
+    scope: Record<string, unknown> = {
+      server: "srv-1",
+      site: "website",
+      tier: 2,
+    },
+  ) =>
     requestGrant(tx, {
-      conversationId: conv,
-      taskId: taskIdKind.parse("task-1796000000-bbbbbb"),
+      permission: elsewhere,
+      scope,
+      asker: { conversationId: conv, taskId: TASK },
       reason: "restart the site",
       minutes: 30,
       now: NOW,
-      ask: { ...box, ...over },
     });
 
-  test("a click never opens one; a passkey does, storing the assertion the box verifies", async () => {
+  test("the row holds what the permission declared: its words, its level, its scope and what it signs", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const asked = await ask(tx, { server: "srv-home", tier: 3 });
+      if (asked.kind !== "requested") throw new Error(asked.kind);
+      expect(asked.grant).toMatchObject({
+        permission: "test.elsewhere",
+        level: "signed",
+        title: "Tier 3 on srv-home",
+        subject: "run commands on srv-home",
+        scope: { server: "srv-home", tier: 3 },
+        signedScope: { server: "srv-home", tier: 3, taskId: TASK },
+      });
+      // No site key at all: a statement holds no null.
+      expect(
+        Object.keys(grantStatement(asked.grant, NOW, SITE).scope).sort(),
+      ).toEqual(["notAfter", "server", "taskId", "tier"]);
+      expect(elsewhere.scopeOf(asked.grant)).toEqual({
+        server: "srv-home",
+        tier: 3,
+      });
+      expect(() => mainWrite.scopeOf(asked.grant)).toThrow(/not main.write/);
+    });
+  });
+
+  test("a scope its schema refuses is never stored", async () => {
+    await worktreeDbScenario(async (tx) => {
+      for (const scope of [
+        { server: "srv-1", tier: 4 },
+        { server: "srv-1", tier: 2, extra: "x" },
+        {},
+      ]) {
+        const out = await ask(tx, scope);
+        expect(out.kind).toBe("refused");
+        expect(out.kind === "refused" && out.message).toContain(
+          "not a test.elsewhere scope",
+        );
+      }
+    });
+  });
+
+  test("a click never opens one; a passkey does, storing the assertion its verifier checks", async () => {
     await worktreeDbScenario(async (tx) => {
       const asked = await ask(tx);
       if (asked.kind !== "requested") throw new Error(asked.kind);
       const g = asked.grant;
-      const statement = boxStatement(g);
-      // No passkey on main yet: a main window would take a click, a box window never.
+      const statement = statementFor(g);
+      // No passkey on main yet: a main window would take a click, this never.
       const click = await approveGrant(
         tx,
         g.id,
@@ -459,6 +544,7 @@ describe("box windows", () => {
         SITE,
         NOW,
         {
+          permission,
           scheduleExpiry: async () => {},
           deliver: async (_g, o) => {
             opened = o;
@@ -467,144 +553,147 @@ describe("box windows", () => {
         },
       );
       expect(out.kind).toBe("opened");
-      expect(opened).toMatchObject({ kind: "box.window" });
+      expect(opened).toMatchObject({ token: null });
       const row = await readGrant(tx, g.id);
       expect(row?.tokenSha256).toBeNull();
+      expect(row?.statement).toBe(statement);
       expect(JSON.parse(row?.assertion ?? "{}")).toEqual({
         credentialId: proof.credentialId,
         clientDataJSON: proof.clientDataJSON,
         authenticatorData: proof.authenticatorData,
         signature: proof.signature,
       });
-      const w = await readBoxWindow(tx, {
-        conversationId: conv,
-        serverId: "srv-1",
-        site: "website",
-        tier: 2,
-      });
-      expect(w.kind).toBe("open");
-      // A window is one site's: the same box's other site is not it.
-      expect(
-        (
-          await readBoxWindow(tx, {
-            conversationId: conv,
-            serverId: "srv-1",
-            site: "blog",
-            tier: 2,
-          })
-        ).kind,
-      ).toBe("other");
-      expect(
-        (
-          await readBoxWindow(tx, {
-            conversationId: conv,
-            serverId: "srv-1",
-            site: "website",
-            tier: 3,
-          })
-        ).kind,
-      ).toBe("other");
     });
   });
 
-  test("a root window on a server with no site: named by the server, signed without a site; tier 2 still needs its site", async () => {
-    await worktreeDbScenario(async (tx) => {
-      const refused = await ask(tx, { site: null, tier: 2 });
-      expect(refused).toMatchObject({ kind: "refused" });
-      if (refused.kind !== "refused") throw new Error(refused.kind);
-      expect(refused.message).toContain("name the site");
-      const asked = await ask(tx, {
-        serverId: "srv-home",
-        serverName: "ms-a2",
-        site: null,
-        tier: 3,
-      });
-      if (asked.kind !== "requested") throw new Error(asked.kind);
-      const g = asked.grant;
-      expect(g).toMatchObject({
-        boxServerId: "srv-home",
-        boxServerName: "ms-a2",
-        boxSite: null,
-        boxTier: 3,
-      });
-      expect(grantSubject(g)).toBe("run commands as root on ms-a2 (tier 3)");
-      expect(grantTitle(g)).toBe("Tier 3 on ms-a2");
-      const built = windowStatement(grantForStatement(g), NOW, SITE);
-      if (built.kind !== "box.window") throw new Error(built.kind);
-      // No site key at all: a statement holds no null.
-      expect(Object.keys(built.scope).sort()).toEqual([
-        "notAfter",
-        "server",
-        "taskId",
-        "tier",
-      ]);
-      const statement = canonicalJson(built);
-      const signer = await enrol(tx);
-      const out = await approveGrant(
-        tx,
-        g.id,
-        { statement, proof: await signer(statement) },
-        SITE,
-        NOW,
-        delivered,
-      );
-      expect(out.kind).toBe("opened");
-      expect(
-        (
-          await readBoxWindow(tx, {
-            conversationId: conv,
-            serverId: "srv-home",
-            site: null,
-            tier: 3,
-          })
-        ).kind,
-      ).toBe("open");
-      // Not a window about a site of that server, nor on another server.
-      expect(
-        (
-          await readBoxWindow(tx, {
-            conversationId: conv,
-            serverId: "srv-home",
-            site: "website",
-            tier: 3,
-          })
-        ).kind,
-      ).toBe("other");
-      expect(
-        (
-          await readBoxWindow(tx, {
-            conversationId: conv,
-            serverId: "srv-1",
-            site: null,
-            tier: 3,
-          })
-        ).kind,
-      ).toBe("other");
-    });
-  });
-
-  test("one box window per conversation; a main window beside it; each released by its own kind", async () => {
+  test("one grant per conversation and permission; a main window beside it; each released by its own permission", async () => {
     await worktreeDbScenario(async (tx) => {
       expect((await ask(tx)).kind).toBe("requested");
-      expect((await ask(tx)).kind).toBe("already");
-      expect((await ask(tx, { tier: 3 })).kind).toBe("refused");
-      expect((await requested(tx, conv)).kind).toBe("main.write");
+      // The same scope, its keys in another order: the one already asked.
+      expect(
+        (await ask(tx, { tier: 2, site: "website", server: "srv-1" })).kind,
+      ).toBe("already");
+      const other = await ask(tx, {
+        server: "srv-1",
+        site: "website",
+        tier: 3,
+      });
+      expect(other.kind).toBe("refused");
+      expect(other.kind === "refused" && other.message).toContain(
+        'release_permission({ permission: "test.elsewhere" })',
+      );
+      expect((await requested(tx, conv)).permission).toBe("main.write");
       const released = await closeConversationGrants(
         tx,
         conv,
         "released",
         NOW,
-        "box.window",
+        "test.elsewhere",
       );
-      expect(released.map((g) => g.kind)).toEqual(["box.window"]);
+      expect(released.map((g) => g.permission)).toEqual(["test.elsewhere"]);
       const rest = await closeConversationGrants(
         tx,
         conv,
         "session-ended",
         NOW,
       );
-      expect(rest.map((g) => g.kind)).toEqual(["main.write"]);
+      expect(rest.map((g) => g.permission)).toEqual(["main.write"]);
     });
+  });
+
+  test("a grant whose permission no plugin declares any more cannot be approved", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const asked = await ask(tx);
+      if (asked.kind !== "requested") throw new Error(asked.kind);
+      const statement = statementFor(asked.grant);
+      const signer = await enrol(tx);
+      const err = await approveGrant(
+        tx,
+        asked.grant.id,
+        { statement, proof: await signer(statement) },
+        SITE,
+        NOW,
+        { ...delivered, permission: () => null },
+      ).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(ApprovalRefused);
+      expect((err as Error).message).toContain("No plugin of this build");
+    });
+  });
+});
+
+describe("levels", () => {
+  const asker = {
+    conversationId: conversationIdKind.parse("conv-1796000000-ffffff"),
+    taskId: TASK,
+  };
+  test("a noted permission is never asked of the user: the answer is the command that notes it", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const out = await requestGrant(tx, {
+        permission: noted,
+        scope: { call: "npx tsc" },
+        asker,
+        reason: "one file",
+        minutes: undefined,
+        now: NOW,
+      });
+      expect(out.kind).toBe("refused");
+      expect(out.kind === "refused" && out.message).toContain(
+        'bypass --reason "<reason>" -- npx tsc',
+      );
+    });
+  });
+
+  test("the level is the permission's, computed from the scope: no click-approved grant exists yet, a signed one is asked", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const at = (path: string) =>
+        requestGrant(tx, {
+          permission: byScope,
+          scope: { path },
+          asker,
+          reason: "write the report",
+          minutes: undefined,
+          now: NOW,
+        });
+      const click = await at("~/Downloads/out");
+      expect(click.kind).toBe("refused");
+      expect(click.kind === "refused" && click.message).toContain(
+        "cannot be granted yet",
+      );
+      const signed = await at("~/.ssh/config");
+      expect(signed.kind === "requested" && signed.grant.level).toBe("signed");
+    });
+  });
+
+  test("a declaration that could not work is refused when it is declared", () => {
+    const base = {
+      scope: z.strictObject({}),
+      title: () => "t",
+      subject: () => "s",
+      lifetime: { kind: "call" as const },
+      guidance: "g",
+      opened: () => "",
+      afterClose: () => "",
+    };
+    expect(() =>
+      definePermission({ ...base, id: "NoDot", level: "approved" }),
+    ).toThrow(/not a permission id/);
+    expect(() =>
+      definePermission({ ...base, id: "a.signed", level: "signed" }),
+    ).toThrow(/signedScope/);
+    expect(() =>
+      definePermission({ ...base, id: "a.noted", level: "noted" }),
+    ).toThrow(/noteWith/);
+    expect(() =>
+      definePermission({
+        ...base,
+        id: "a.click",
+        level: "approved",
+        signedFallback: "click-while-no-passkey",
+      }),
+    ).toThrow(/signedFallback/);
   });
 });
 
@@ -615,9 +704,9 @@ async function requestedAccount(
   conv: ConversationId = conversationIdKind.parse("conv-1796000000-aaaaaa"),
 ): Promise<GrantRecord> {
   const out = await requestGrant(tx, {
-    conversationId: conv,
-    taskId: taskIdKind.parse("task-1796000000-bbbbbb"),
-    ask: { kind: "account.write", checkout: CHECKOUT, providerId: "google" },
+    permission: accountWrite,
+    scope: { checkout: CHECKOUT, providerId: "google" },
+    asker: { conversationId: conv, taskId: TASK },
     reason: "Done all on 3 Inbox threads, to see the archive reach Gmail",
     minutes: 60,
     now: NOW,
@@ -626,8 +715,7 @@ async function requestedAccount(
   return out.grant;
 }
 
-const accountStatement = (g: GrantRecord, issuedAt = NOW) =>
-  canonicalJson(windowStatement(grantForStatement(g), issuedAt, SITE));
+const accountStatement = statementFor;
 
 type Signer = Awaited<ReturnType<typeof enrol>>;
 
@@ -641,6 +729,7 @@ async function openAccount(tx: DbExecutor, g: GrantRecord, sign: Signer) {
     SITE,
     NOW,
     {
+      permission,
       scheduleExpiry: async () => {},
       deliver: async (_g, o) => {
         opened.push(o);
@@ -650,7 +739,7 @@ async function openAccount(tx: DbExecutor, g: GrantRecord, sign: Signer) {
   );
   expect(out.kind).toBe("opened");
   // An account window hands nothing out: central asks main by checkout.
-  expect(opened).toMatchObject([{ kind: "account.write" }]);
+  expect(opened).toMatchObject([{ token: null }]);
   const row = await readGrant(tx, g.id);
   expect(row?.tokenSha256).toBeNull();
   expect(row?.assertion).not.toBeNull();
@@ -672,7 +761,7 @@ describe("account windows (account.write)", () => {
       const out = await decideAccountWrite(tx, write());
       expect(out.answer.kind).toBe("refuse");
       expect(out.answer.kind === "refuse" && out.answer.message).toMatch(
-        /request_account_write/,
+        /request_permission\(\{ permission: "account.write"/,
       );
     });
   });
@@ -756,6 +845,31 @@ describe("account windows (account.write)", () => {
     });
   });
 
+  test("the statement built from the stored row is the bytes the per-kind code signed", async () => {
+    await worktreeDbScenario(async (tx) => {
+      // Through the database (signed_scope is jsonb): asked, read back, built.
+      const asked = await requestedAccount(tx);
+      const row = await readGrant(tx, asked.id);
+      if (row === null) throw new Error("gone");
+      expect(statementFor(row)).toBe(
+        `{"expiresAt":"2026-12-08T11:00:00Z","grantId":"${row.id}","issuedAt":"2026-12-08T10:00:00Z","kind":"account.write","origin":"http://equin.localhost:8700","reason":"Done all on 3 Inbox threads, to see the archive reach Gmail","requestedBy":{"conversationId":"conv-1796000000-aaaaaa","taskId":"task-1796000000-bbbbbb"},"rpId":"equin.localhost","scope":{"checkout":"att-1796000000-cccccc","notAfter":"2026-12-08T11:00:00Z","providerId":"google"},"uses":"window","v":1}`,
+      );
+      const main = await readGrant(
+        tx,
+        (
+          await requested(
+            tx,
+            conversationIdKind.parse("conv-1796000000-eeeeee"),
+          )
+        ).id,
+      );
+      if (main === null) throw new Error("gone");
+      expect(statementFor(main)).toBe(
+        `{"expiresAt":"2026-12-08T10:30:00Z","grantId":"${main.id}","issuedAt":"2026-12-08T10:00:00Z","kind":"main.write","origin":"http://equin.localhost:8700","reason":"restore a config the agent removed","requestedBy":{"conversationId":"conv-1796000000-eeeeee","taskId":"task-1796000000-bbbbbb"},"rpId":"equin.localhost","scope":{"conversationId":"conv-1796000000-eeeeee","notAfter":"2026-12-08T10:30:00Z"},"uses":"window","v":1}`,
+      );
+    });
+  });
+
   test("a click never opens one", async () => {
     await worktreeDbScenario(async (tx) => {
       const g = await requestedAccount(tx);
@@ -779,31 +893,20 @@ describe("account windows (account.write)", () => {
     await worktreeDbScenario(async (tx) => {
       const sign = await enrol(tx);
       const g = await requestedAccount(tx);
-      const scoped = grantForStatement(g);
-      if (scoped.kind !== "account.write") throw new Error(scoped.kind);
+      const signed = { checkout: CHECKOUT, providerId: "google" };
+      expect(g.signedScope).toEqual(signed);
       const wrong = [
-        canonicalJson(
-          mainWriteStatement({
-            grantId: g.id,
-            conversationId: g.conversationId,
-            taskId: g.taskId,
-            reason: g.reason,
-            minutes: g.minutes,
-            issuedAt: NOW,
-            ...SITE,
-          }),
-        ),
-        canonicalJson(
-          windowStatement(
-            { ...scoped, checkout: "att-1796000000-dddddd" },
-            NOW,
-            SITE,
-          ),
-        ),
-        canonicalJson(
-          windowStatement({ ...scoped, providerId: "notion" }, NOW, SITE),
-        ),
-      ];
+        { ...g, permission: "main.write" },
+        {
+          ...g,
+          permission: "main.write",
+          signedScope: { conversationId: g.conversationId },
+        },
+        { ...g, signedScope: { ...signed, checkout: "att-1796000000-dddddd" } },
+        { ...g, signedScope: { ...signed, providerId: "notion" } },
+        { ...g, signedScope: { ...signed, extra: "x" } },
+        { ...g, signedScope: { checkout: CHECKOUT } },
+      ].map((other) => statementFor(other));
       for (const statement of wrong) {
         const err = await approveGrant(
           tx,
@@ -824,12 +927,11 @@ describe("account windows (account.write)", () => {
   test("main is no checkout an account window opens for", async () => {
     await worktreeDbScenario(async (tx) => {
       const out = await requestGrant(tx, {
-        conversationId: conversationIdKind.parse("conv-1796000000-aaaaaa"),
-        taskId: taskIdKind.parse("task-1796000000-bbbbbb"),
-        ask: {
-          kind: "account.write",
-          checkout: MAIN_WORKTREE_NAME,
-          providerId: "google",
+        permission: accountWrite,
+        scope: { checkout: MAIN_WORKTREE_NAME, providerId: "google" },
+        asker: {
+          conversationId: conversationIdKind.parse("conv-1796000000-aaaaaa"),
+          taskId: TASK,
         },
         reason: "x",
         minutes: undefined,

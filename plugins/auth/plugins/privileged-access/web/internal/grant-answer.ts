@@ -7,9 +7,8 @@ import {
   bootstrapApprover,
   canonicalJson,
   denyGrant,
-  grantForStatement,
+  grantStatement,
   privilegedApprovers,
-  windowStatement,
   type ApproveGrantBody,
   type PrivilegedGrantRow,
 } from "../../core";
@@ -20,12 +19,11 @@ import {
   signStatement,
   type NewPasskey,
 } from "./webauthn";
+import { clickWhileNoPasskey } from "./permission-words";
 
 /** The canonical statement approving `grant` now on this page's site. */
 function statementOf(grant: PrivilegedGrantRow): string {
-  return canonicalJson(
-    windowStatement(grantForStatement(grant), new Date(), pageSite()),
-  );
+  return canonicalJson(grantStatement(grant, new Date(), pageSite()));
 }
 
 /** What approving calls on the server. */
@@ -36,8 +34,8 @@ interface ApprovePorts {
 
 /**
  * Approve `grant`: sign its statement with a primary passkey (the first
- * Approve makes one), or — for a main window only, with no passkey anywhere
- * and none possible here — the plain click D11 allows.
+ * Approve makes one), or — for a permission that allows it (main's own), with
+ * no passkey anywhere and none possible here — the plain click D11 allows.
  */
 async function approveFlow(
   grant: PrivilegedGrantRow,
@@ -49,9 +47,9 @@ async function approveFlow(
   let credentialIds = primaries;
   if (credentialIds.length === 0) {
     const platform = await hasPlatformAuthenticator();
-    // A box or account window always needs a signature (the box verifies
-    // it; live account writes are Touch ID by design).
-    if (!platform && grant.kind === "main.write") {
+    // Every other permission needs a signature (a box verifies it itself;
+    // live account writes are Touch ID by design).
+    if (!platform && clickWhileNoPasskey(grant)) {
       await ports.approve({ statement, proof: { kind: "click" } });
       return;
     }

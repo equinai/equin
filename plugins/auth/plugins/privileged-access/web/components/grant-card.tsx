@@ -18,14 +18,17 @@ import {
   useNow,
 } from "@plugins/primitives/plugins/relative-time/web";
 import {
-  boxWindowPlace,
   closeGrant,
-  grantForStatement,
   privilegedAudit,
   privilegedGrants,
   type PrivilegedGrantRow,
 } from "../../core";
 import { useGrantAnswer } from "../internal/grant-answer";
+import {
+  cardSubject,
+  listsWrites,
+  openNote,
+} from "../internal/permission-words";
 
 const STATE_BADGE = {
   requested: { label: "Waiting for you", variant: "attention" },
@@ -65,23 +68,6 @@ export function GrantCard({ grantId }: { grantId: string }): ReactElement {
   return <GrantBody grant={read.row} />;
 }
 
-/** What the grant asks for, as the card's line says it. */
-function subjectOf(grant: PrivilegedGrantRow): string {
-  const scoped = grantForStatement(grant);
-  switch (scoped.kind) {
-    case "main.write":
-      return "change main";
-    case "box.window":
-      return scoped.site === null
-        ? `run commands as root on ${boxWindowPlace(grant)}`
-        : scoped.tier === 3
-        ? `run commands as root on ${scoped.site}'s server`
-        : `run commands as the run user of ${scoped.site} (database writes, restarts)`;
-    case "account.write":
-      return `let its worktree ${scoped.checkout} write to your real ${scoped.providerId} account (every write that copy makes, each logged)`;
-  }
-}
-
 function GrantBody({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
   const badge = STATE_BADGE[grant.state];
   return (
@@ -90,7 +76,7 @@ function GrantBody({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
         <Badge variant={badge.variant}>{badge.label}</Badge>
         <Text as="span" variant="caption" tone="muted">
           <span className="font-mono">{grant.conversationId}</span> wants to{" "}
-          {subjectOf(grant)} for up to {grant.minutes} min
+          {cardSubject(grant)} for up to {grant.minutes} min
         </Text>
       </Stack>
       <Text as="p">{grant.reason}</Text>
@@ -108,7 +94,7 @@ function GrantBody({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
           {grant.closeReason === null ? "" : CLOSE_REASON[grant.closeReason]}
           {grant.closedAt === null ? "" : " "}
           {grant.closedAt !== null && <RelativeTime date={grant.closedAt} />}
-          {grant.kind === "main.write" &&
+          {listsWrites(grant) &&
             ` · ${grant.writes} write${grant.writes === 1 ? "" : "s"} made`}
         </Text>
       )}
@@ -189,9 +175,7 @@ function OpenWindow({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
           ) : (
             <TimeLeft until={grant.expiresAt} />
           )}
-          {grant.kind === "main.write"
-            ? ` · ${grant.writes} write${grant.writes === 1 ? "" : "s"}`
-            : " · the box records every command in its journal (equin-window)"}
+          {openNote(grant)}
           {grant.approval === "click" ? " · approved by a click" : ""}
         </Text>
         {close.kind === "available" && (
@@ -204,7 +188,7 @@ function OpenWindow({ grant }: { grant: PrivilegedGrantRow }): ReactElement {
           </Button>
         )}
       </Stack>
-      {grant.kind === "main.write" &&
+      {listsWrites(grant) &&
         foldResource(writes, {
           loading: () => <Loading variant="block" className="h-6 w-full" />,
           error: (err) => <Placeholder tone="error">{err.message}</Placeholder>,

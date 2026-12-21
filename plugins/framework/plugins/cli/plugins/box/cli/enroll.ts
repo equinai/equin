@@ -500,7 +500,7 @@ async function enrollFromTerminal(
     `[ok] tier 3: refused without a window (${refusal.stderr.trim().split("\n")[0]})`,
   );
   console.error(
-    `\n${server.name} is enrolled. Agents read it with: ./equin box run --server ${server.name} '<command>'\nA root command needs a window you approve with Touch ID each time (request_box_window({ server: "${server.name}", tier: 3, reason })).`,
+    `\n${server.name} is enrolled. Agents read it with: ./equin box run --server ${server.name} '<command>'\nA root command needs a window you approve with Touch ID each time (request_permission({ permission: "box.window", scope: { server: "${server.name}", tier: 3 }, reason })).`,
   );
   process.exit(0);
 }

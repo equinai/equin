@@ -4,7 +4,7 @@ import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { defineRetention } from "@plugins/infra/plugins/retention/server";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import { conversationIdKind } from "@plugins/tasks/plugins/task-ids/core";
-import { announceAccountWindows } from "./announce";
+import { notifyGrantsChanged } from "./permissions";
 import { closeConversationGrants, closeGrant, readGrant } from "./grants";
 import {
   _mainWriteWatch,
@@ -20,7 +20,7 @@ import {
 export const expireWindowJob = defineJob({
   name: "privileged-access.window-expire",
   description:
-    "Closes a privileged window (main writes, live account writes) when its time runs out (enqueued for its expiry when it is approved).",
+    "Closes an agent's granted permission when its time runs out (enqueued for its expiry when it is approved).",
   hold: "instant",
   input: z.object({ grantId: z.string() }),
   event: z.never(),
@@ -31,7 +31,7 @@ export const expireWindowJob = defineJob({
     // The window's end is a wall-clock instant the user was shown.
     if (grant.expiresAt.getTime() > wallNow("expiry")) return;
     const closed = await closeGrant(db, grant.id, "expired", new Date());
-    if (closed !== null) announceAccountWindows([closed]);
+    if (closed !== null) notifyGrantsChanged([closed]);
   },
 });
 
@@ -49,7 +49,7 @@ export const closeOnSessionEndJob = defineJob({
   when: (event) => event.status === "done",
   run: async ({ event }) => {
     if (event === undefined) return;
-    announceAccountWindows(
+    notifyGrantsChanged(
       await closeConversationGrants(
         db,
         conversationIdKind.parse(event.conversationId),

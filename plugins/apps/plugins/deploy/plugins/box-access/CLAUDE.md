@@ -6,10 +6,12 @@ hosts no site. Design:
 [`research/2026-12-18-global-box-access-for-a-machine-without-a-site.md`](../../../../../../research/2026-12-18-global-box-access-for-a-machine-without-a-site.md).
 Tier 1 is **read-only** and always open. Tiers 2 (site) and 3 (root) are
 **windows** the user opens with a passkey (Touch ID, or the Mac password):
-`auth/privileged-access`'s grant kind `box.window`, verified by the box itself.
+the permission `box.window`, which this plugin declares to
+`auth/privileged-access`'s registry (`server/internal/windows.ts`) and the box
+itself verifies.
 
 **Investigating a box: `./equin box run '<command>'` / `./equin box sql '<sql>'`**
-(`framework/cli/box`). **Changing it: `request_box_window({ site, tier, reason })`,
+(`framework/cli/box`). **Changing it: `request_permission({ permission: "box.window", scope: { site, tier }, reason })`,
 then `./equin box run --tier 2|3 …` / `./equin box sql --tier 2 …`.** Never the
 deploy key.
 
@@ -17,14 +19,14 @@ deploy key.
 
 A machine the user owns that hosts no deployment (a home server) has the same
 tiers 1 and 3, addressed **by server**: `./equin box run --server <name|id> …`
-(tier 1), `request_box_window({ server, tier: 3, reason })` then
+(tier 1), `request_permission({ permission: "box.window", scope: { server, tier: 3 }, reason })` then
 `./equin box run --tier 3 --server <name|id> …`. Tier 2 is a site's run user:
 it needs `site` (`box sql` too). Exactly one of `site` / `server` is given.
 
 - **The window names the server, not a site.** Its statement's scope has **no
   `site` key** (canonical JSON holds no null: `{ server, tier: 3, taskId,
-  notAfter }`); the grant keeps `boxSite` null and `boxServerName` (the name
-  when it was asked), and every sentence the user reads says "run commands as
+  notAfter }`); the grant's scope has no `site` and keeps `serverName` (the
+  name when it was asked, never signed), and every sentence the user reads says "run commands as
   root on `<server>`". The gate accepts an absent `site` at tier 3 only, and
   records and journals the window's site as `-` (`NO_SITE`): a siteless
   record never matches a site's, nor the reverse. A `site` key that is
@@ -112,7 +114,7 @@ is forced into `window-shell 2 <site>`; the gate refuses a statement whose
 another site on the same box. The name must fit Linux's 32 characters: tier 2
 needs a composition name of at most 21 (converge refuses a longer one).
 
-**Opening one.** The agent calls `request_box_window` (MCP, main only; one box
+**Opening one.** The agent calls `request_permission` for `box.window` (MCP, main only; one box
 window per conversation; 60 min default, 12 h cap). The grant's card (in the
 transcript, the bell, Settings → Privileged access) shows it; **Approve** signs
 the `box.window` statement (`scope: { server, site, tier, taskId, notAfter }`;
@@ -157,7 +159,8 @@ root: `WINDOW_COMMAND_B64`, grant, tier, site, conversation) before `window-shel
 runs it (`bash -c`, 600 s, 16 MB stdout), and every refusal. `window-shell`
 adds an end entry and the `@@equin-window-exit <code>` trailer. `site-sql`
 journals each query whole (64 KB at most) before it runs. A refusal prints
-`no-window: <why>`; the CLI names `request_box_window`.
+`no-window: <why>`; the CLI names the `request_permission` call to make
+(`boxWindowAsk`).
 
 Every entry of one command carries its **run id** (`WINDOW_RUN`, spelled as
 tier 1's `INSPECT_RUN`: the `window-shell` process's `<boot>-<pid>-<start>`)
@@ -170,7 +173,7 @@ together and pairs them by it; writers are checked by journald's `_UID`
 (root for the gate, the site's account or root for the end, a run user for a
 query).
 
-**Closing.** Main closes the grant (`release_box_window`, the session ending,
+**Closing.** Main closes the grant (`release_permission`, the session ending,
 the time running out, the user's Close now); every close emits
 `privilegedAccess.grantClosed`, and `box-access.window-close` sends
 `close <grantId>` through the tier-3 key (its forced command closes without a
@@ -491,7 +494,7 @@ lines still show the sessions.
 
 ## Plugin reference
 
-- Description: A server enrolled for box access (`./equin box enroll`) gets a Box access section on its page in place of the SSH key panel (which is not offered for it): that it holds no deploy key by design, how agents reach it (read-only as equin-inspect, root only inside a window approved with Touch ID) and the command to re-enroll it. Each server's box-access keys (machine-scoped secrets): readTierKey(tier, serverId) answers set or missing; ensureTierPublicKey mints a tier's pair on first use and answers its authorized_keys line — converge's call, the only writer (tier 1 inspect, 2 each site's equin-site-<site>, 3 root's forced window-shell). request_box_window / release_box_window (MCP, main only): a tier-2 or tier-3 window on a site's box, granted as auth/privileged-access's box.window (the user signs it with a passkey; the box verifies it). A window closing on main is closed on the box too (box-access.window-close, through the tier-3 key), and an approver passkey added or removed on main is applied on every box (box-access.approvers-push: the box verifies the signed approvers.change itself).
+- Description: A server enrolled for box access (`./equin box enroll`) gets a Box access section on its page in place of the SSH key panel (which is not offered for it): that it holds no deploy key by design, how agents reach it (read-only as equin-inspect, root only inside a window approved with Touch ID) and the command to re-enroll it. Each server's box-access keys (machine-scoped secrets): readTierKey(tier, serverId) answers set or missing; ensureTierPublicKey mints a tier's pair on first use and answers its authorized_keys line — converge's call, the only writer (tier 1 inspect, 2 each site's equin-site-<site>, 3 root's forced window-shell). Declares the box.window permission (auth/privileged-access's registry; asked with request_permission, main only): a tier-2 or tier-3 window on a site's box, or a tier-3 one on a server that hosts no site — the user signs it with a passkey and the box verifies it; readBoxWindow reads a conversation's open one as ./equin box sends it. A window closing on main is closed on the box too (box-access.window-close, through the tier-3 key), and an approver passkey added or removed on main is applied on every box (box-access.approvers-push: the box verifies the signed approvers.change itself).
 - Web:
   - Contributes: `ServerDetail.Section` "Box access" → `EnrolledAccessSection`
   - Uses:
@@ -504,30 +507,35 @@ lines still show the sessions.
     - `primitives/setup-steps.StepNote`
 - Server:
   - Contributes:
+    - `privileged-access.permission` "box.window"
     - `trigger` "box-access.approvers-push"
     - `trigger` "box-access.window-close"
   - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `auth/privileged-access` ×7
+    - `auth/privileged-access` ×9
     - `apps/deploy/servers` ×3
+    - `database` ×2
     - `infra/secrets` ×2
-    - `tasks/tasks-core` ×2
     - `apps/deploy/deployments._deployDeployments`
     - `apps/deploy/health.serverHealth`
-    - `database.db`
     - `infra/events.Trigger`
     - `infra/jobs.defineJob`
-    - `infra/mcp.Mcp`
     - `infra/ssh.sshRun`
-  - Exports (types): `BoxTier`
+  - Exports (types):
+    - `BoxTier`
+    - `BoxWindowScope`
   - Exports (values):
+    - `BOX_WINDOW_RELEASE`
+    - `boxWindow`
+    - `boxWindowAsk`
+    - `boxWindowPlace`
+    - `BoxWindowScopeSchema`
     - `ensureInspectPublicKey`
     - `ensureTierPublicKey`
+    - `readBoxWindow`
     - `readInspectKey`
     - `readTierKey`
     - `tierKeyComment`
   - Register:
-    - `mcpTool('request_box_window')`
-    - `mcpTool('release_box_window')`
     - `defineJob('box-access.window-close')`
     - `defineJob('box-access.approvers-push')`
 - Core:

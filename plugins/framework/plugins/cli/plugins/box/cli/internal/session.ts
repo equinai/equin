@@ -47,11 +47,13 @@ import {
   type WindowAuth,
 } from "@plugins/apps/plugins/deploy/plugins/box-access/core";
 import {
+  BOX_WINDOW_RELEASE,
+  boxWindowAsk,
+  boxWindowPlace,
+  readBoxWindow,
   readTierKey,
   type BoxTier,
 } from "@plugins/apps/plugins/deploy/plugins/box-access/server";
-import { readBoxWindow } from "@plugins/auth/plugins/privileged-access/server";
-import { boxWindowPlace } from "@plugins/auth/plugins/privileged-access/core";
 
 /** A refusal: the reason, printed, and a non-zero exit. */
 export class BoxRefusal extends Error {}
@@ -264,9 +266,12 @@ export async function runOnBox(opts: {
   const command = opts.command(site);
   const where = site === null ? server.name : `${site}'s box`;
   const ask =
-    site === null
-      ? `request_box_window({ server: "${server.id}", tier: ${opts.tier}, reason })`
-      : `request_box_window({ site: "${site}", tier: ${opts.tier}, reason })`;
+    opts.tier === 1
+      ? ""
+      : boxWindowAsk(
+          site === null ? { server: server.id } : { site },
+          opts.tier,
+        );
   let request: string;
   if (opts.tier === 1) {
     request = encodeInspectRequest({ conversationId, command });
@@ -277,7 +282,7 @@ export async function runOnBox(opts: {
       );
     if (window.kind === "other")
       throw new BoxRefusal(
-        `${NO_WINDOW}: your box window ${window.grant.id} is ${window.grant.state} for tier ${window.grant.boxTier} on ${boxWindowPlace(window.grant)}${window.grant.state === "requested" ? " (waiting for the user: end your turn)" : ""}. Hand it back with release_box_window and ask with ${ask}.`,
+        `${NO_WINDOW}: your box window ${window.grant.id} is ${window.grant.state} for tier ${window.scope.tier} on ${boxWindowPlace(window.scope)}${window.grant.state === "requested" ? " (waiting for the user: end your turn)" : ""}. Hand it back with ${BOX_WINDOW_RELEASE} and ask with ${ask}.`,
       );
     const auth: WindowAuth = {
       statement: window.statement,

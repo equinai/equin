@@ -23,7 +23,7 @@ export function audienceOf(caller: string | undefined): TokenAudience {
 }
 
 const OPT_IN_NOTE =
-  "An agent worktree only reads the user's real accounts. A write goes live only when the token request names it (GetAccessTokenArgs.write) while the user's window for this checkout and account is open — an agent asks with request_account_write (see auth's CLAUDE.md, Checkout access).";
+  "An agent worktree only reads the user's real accounts. A write goes live only when the token request names it (GetAccessTokenArgs.write) while the user's window for this checkout and account is open — an agent asks with request_permission (permission account.write, scope { provider }) (see auth's CLAUDE.md, Checkout access).";
 
 function callerName(audience: { caller: string | undefined }): string {
   return audience.caller === undefined

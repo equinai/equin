@@ -33,7 +33,7 @@ export const boxOsReportKind = ReportKind({
         "",
         boxOsRemedy(d),
         "",
-        `The health report's row for this server shows every fact the last probe read; its Check now probes again. Read the box with \`${boxOsReadCommand(d)}\` (read-only); changing it needs a box window (\`request_box_window\`).`,
+        `The health report's row for this server shows every fact the last probe read; its Check now probes again. Read the box with \`${boxOsReadCommand(d)}\` (read-only); changing it needs a box window (\`request_permission\`, permission \`box.window\`).`,
       ].join("\n"),
     };
   },

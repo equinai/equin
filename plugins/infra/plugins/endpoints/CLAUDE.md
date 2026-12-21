@@ -281,7 +281,7 @@ export const emitLogs = defineEndpoint({
   `curl`, a script, the CLI, a backend — on a route declaring no `agentWrite`
   is asked of `mainWriteAuthority` (a request sink `auth/privileged-access`
   handles; none attached ⇒ refused). It runs with an open window's token
-  (`MAIN_WRITE_GRANT_HEADER`, granted through `request_main_write`), else it
+  (`MAIN_WRITE_GRANT_HEADER`, granted through `request_permission`, permission `main.write`), else it
   is listed and — once the user switched the gate to enforce — refused with
   `403 { reason: "main-write-refused" }` (`isAgentWriteRefusal` matches both).
   The agent browser's write carrying a token is asked too. Design:

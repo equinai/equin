@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "answers": [
+    {
+      "key": "column:privileged_grants.permission",
+      "entityType": "column",
+      "entityName": "permission",
+      "action": "create"
+    },
+    {
+      "key": "column:privileged_grants.scope",
+      "entityType": "column",
+      "entityName": "scope",
+      "action": "create"
+    },
+    {
+      "key": "column:privileged_grants.level",
+      "entityType": "column",
+      "entityName": "level",
+      "action": "create"
+    },
+    {
+      "key": "column:privileged_grants.title",
+      "entityType": "column",
+      "entityName": "title",
+      "action": "create"
+    },
+    {
+      "key": "column:privileged_grants.subject",
+      "entityType": "column",
+      "entityName": "subject",
+      "action": "create"
+    },
+    {
+      "key": "column:privileged_grants.signed_scope",
+      "entityType": "column",
+      "entityName": "signed_scope",
+      "action": "create"
+    }
+  ]
+}

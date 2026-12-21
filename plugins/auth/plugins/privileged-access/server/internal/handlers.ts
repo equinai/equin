@@ -10,7 +10,7 @@ import {
   bootstrapApprover as bootstrap,
   changeApprovers as change,
 } from "./approvers";
-import { setEnforce } from "./grants";
+import { setEnforce } from "./main-write";
 import { expectedSite } from "./site";
 import { requireUserBrowser } from "./user-browser";
 

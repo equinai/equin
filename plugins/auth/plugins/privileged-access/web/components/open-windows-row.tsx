@@ -23,32 +23,24 @@ import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { useNow } from "@plugins/primitives/plugins/relative-time/web";
 import { renderInlineChip } from "@plugins/primitives/plugins/text-editor/plugins/inline-chip/web";
 import {
-  boxWindowPlace,
   closeGrant,
   denyGrant,
   GRANT_REASON_MAX,
-  grantTitle,
   privilegedGrants,
   type PrivilegedGrantRow,
 } from "../../core";
 import { useGrantAnswer } from "../internal/grant-answer";
+import {
+  grantsLine,
+  recordedLine,
+  rowTitle,
+} from "../internal/permission-words";
 
 const shieldIcon = symbol("shield");
 const fingerprintIcon = symbol("fingerprint");
 
-/** The row's title: what the window unlocks, in the fewest words. */
-export function windowTitle(grant: PrivilegedGrantRow): string {
-  switch (grant.kind) {
-    case "main.write":
-      return "Write to main";
-    case "box.window":
-      return grant.boxTier === 3
-        ? `Root on ${boxWindowPlace(grant)}`
-        : `Site user on ${boxWindowPlace(grant)}`;
-    case "account.write":
-      return grantTitle(grant);
-  }
-}
+/** The row's title: what the grant unlocks, in the fewest words. */
+export const windowTitle = rowTitle;
 
 /**
  * The reason as the row's one line. A request is refused past
@@ -217,36 +209,6 @@ export function OpenWindowActions({ rowKey }: SetItemProps): ReactNode {
   if (grant.state === "requested") return <RequestAnswer grant={grant} />;
   if (grant.state === "open") return <TimeLeftBadge until={grant.expiresAt} />;
   return null;
-}
-
-/** What the window lets the agent do, as the detail's Grants line. */
-function grantsLine(grant: PrivilegedGrantRow): string {
-  switch (grant.kind) {
-    case "main.write":
-      return "Writes to main";
-    case "box.window":
-      return grant.boxTier === 3
-        ? `Commands as root on ${boxWindowPlace(grant)} · Tier 3`
-        : `Commands as the run user of ${boxWindowPlace(grant)} · Tier 2`;
-    case "account.write":
-      return `Every write its copy (${grant.checkout ?? "?"}) makes to your real ${grant.providerId ?? "?"} account`;
-  }
-}
-
-/** Where what happens under the window is kept, as the detail's Recorded line. */
-function recordedLine(grant: PrivilegedGrantRow): string {
-  switch (grant.kind) {
-    case "main.write":
-      return grant.state === "open"
-        ? `${grant.writes} write${grant.writes === 1 ? "" : "s"} so far, each in the audit`
-        : "Every write, in the audit";
-    case "box.window":
-      return "Every command, in the box's journal";
-    case "account.write":
-      return grant.state === "open"
-        ? `${grant.writes} write${grant.writes === 1 ? "" : "s"} so far, each in the audit`
-        : "Every write, in the audit";
-  }
 }
 
 /** One labelled line of the detail. */

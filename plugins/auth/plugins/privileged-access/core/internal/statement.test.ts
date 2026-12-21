@@ -1,14 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
-  AccountWriteStatementSchema,
   ApproversChangeStatementSchema,
-  BoxWindowStatementSchema,
-  boxWindowStatement,
-  grantForStatement,
   canonicalJson,
-  mainWriteStatement,
-  windowStatement,
-  MainWriteStatementSchema,
+  grantStatement,
+  GrantStatementSchema,
   statementTime,
 } from "./statement";
 
@@ -30,54 +25,68 @@ describe("canonicalJson", () => {
   });
 });
 
-describe("mainWriteStatement", () => {
-  test("expires minutes after it is issued, scoped to the conversation", () => {
-    const s = mainWriteStatement({
-      grantId: "pgr-1",
-      conversationId: "conv-1",
-      taskId: "task-1",
-      reason: "fix",
-      minutes: 60,
-      issuedAt: new Date("2026-12-08T10:00:00.123Z"),
-      origin: "http://equin.localhost:8700",
-      rpId: "equin.localhost",
-    });
+describe("grantStatement", () => {
+  const grant = {
+    id: "pgr-1",
+    permission: "main.write",
+    conversationId: "conv-1",
+    taskId: "task-1",
+    reason: "fix",
+    minutes: 60,
+    signedScope: { conversationId: "conv-1" },
+  };
+  const site = {
+    origin: "http://equin.localhost:8700",
+    rpId: "equin.localhost",
+  };
+  test("expires minutes after it is issued; the scope is the permission's plus notAfter", () => {
+    const s = grantStatement(grant, new Date("2026-12-08T10:00:00.123Z"), site);
+    expect(s.kind).toBe("main.write");
     expect(s.issuedAt).toBe("2026-12-08T10:00:00Z");
     expect(s.expiresAt).toBe("2026-12-08T11:00:00Z");
     expect(s.scope).toEqual({
       conversationId: "conv-1",
       notAfter: "2026-12-08T11:00:00Z",
     });
-    expect(MainWriteStatementSchema.parse(s)).toEqual(s);
+    expect(GrantStatementSchema.parse(s)).toEqual(s);
   });
   test("statementTime drops milliseconds", () => {
     expect(statementTime(new Date("2026-01-02T03:04:05.999Z"))).toBe(
       "2026-01-02T03:04:05Z",
     );
   });
-});
-
-describe("windowStatement (account.write)", () => {
-  test("signs the checkout and the account in its scope", () => {
-    const s = windowStatement(
+  test("any permission's scope is signed as given, keys sorted", () => {
+    const s = grantStatement(
       {
-        id: "pgr-1",
-        kind: "account.write",
-        conversationId: "conv-1",
-        taskId: "task-1",
-        reason: "r",
-        minutes: 60,
-        checkout: "att-1",
-        providerId: "google",
+        ...grant,
+        permission: "account.write",
+        signedScope: { providerId: "google", checkout: "att-1" },
       },
       new Date("2026-12-08T10:00:00.400Z"),
-      { origin: "http://equin.localhost:8700", rpId: "equin.localhost" },
+      site,
     );
-    expect(s.kind).toBe("account.write");
     expect(canonicalJson(s)).toContain(
       '"scope":{"checkout":"att-1","notAfter":"2026-12-08T11:00:00Z","providerId":"google"}',
     );
-    expect(AccountWriteStatementSchema.safeParse(s).success).toBe(true);
+  });
+  test("a scope naming notAfter is refused, never overwritten", () => {
+    expect(() =>
+      grantStatement(
+        { ...grant, signedScope: { notAfter: "2030-01-01T00:00:00Z" } },
+        new Date("2026-12-08T10:00:00Z"),
+        site,
+      ),
+    ).toThrow(/notAfter/);
+  });
+  test("the envelope is strict: an unknown field, another use or version is no grant statement", () => {
+    const s = grantStatement(grant, new Date("2026-12-08T10:00:00Z"), site);
+    for (const bad of [
+      { ...s, extra: 1 },
+      { ...s, uses: "once" },
+      { ...s, v: 2 },
+      { ...s, scope: { conversationId: "conv-1" } },
+    ])
+      expect(GrantStatementSchema.safeParse(bad).success).toBe(false);
   });
 });
 
@@ -115,61 +124,5 @@ describe("ApproversChangeStatementSchema", () => {
       expect(
         ApproversChangeStatementSchema.safeParse(change(bad)).success,
       ).toBe(false);
-  });
-});
-
-describe("boxWindowStatement", () => {
-  const base = {
-    grantId: "pgr-1",
-    conversationId: "conv-1",
-    taskId: "task-1",
-    reason: "install updates",
-    minutes: 30,
-    issuedAt: new Date("2026-12-18T10:00:00Z"),
-    origin: "http://equin.localhost:8700",
-    rpId: "equin.localhost",
-    server: "srv-1",
-  };
-  test("a window about a site signs the site, as before", () => {
-    const s = boxWindowStatement({ ...base, site: "website", tier: 3 });
-    expect(canonicalJson(s)).toContain(
-      '"scope":{"notAfter":"2026-12-18T10:30:00Z","server":"srv-1","site":"website","taskId":"task-1","tier":3}',
-    );
-    expect(BoxWindowStatementSchema.parse(s)).toEqual(s);
-  });
-  test("a root window on a server with no site signs no site key", () => {
-    const s = boxWindowStatement({ ...base, site: null, tier: 3 });
-    expect(canonicalJson(s)).toContain(
-      '"scope":{"notAfter":"2026-12-18T10:30:00Z","server":"srv-1","taskId":"task-1","tier":3}',
-    );
-    expect(BoxWindowStatementSchema.parse(s)).toEqual(s);
-  });
-  test("tier 2 always names its site", () => {
-    expect(() => boxWindowStatement({ ...base, site: null, tier: 2 })).toThrow(
-      /names its site/,
-    );
-    const s = boxWindowStatement({ ...base, site: "website", tier: 2 });
-    const { site: _site, ...scope } = s.scope;
-    expect(BoxWindowStatementSchema.safeParse({ ...s, scope }).success).toBe(
-      false,
-    );
-    const row = {
-      id: "pgr-1",
-      kind: "box.window" as const,
-      conversationId: "conv-1",
-      taskId: "task-1",
-      reason: "r",
-      minutes: 30,
-      boxServerId: "srv-1",
-      boxSite: null,
-      checkout: null,
-      providerId: null,
-    };
-    expect(() => grantForStatement({ ...row, boxTier: 2 })).toThrow(/tier-2/);
-    expect(grantForStatement({ ...row, boxTier: 3 })).toMatchObject({
-      server: "srv-1",
-      site: null,
-      tier: 3,
-    });
   });
 });

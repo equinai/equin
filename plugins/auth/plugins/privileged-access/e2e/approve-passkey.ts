@@ -62,18 +62,44 @@ async function seedGrant(
   const id = privilegedGrantIdKind.mint();
   const conversationId = conversationIdKind.mint();
   const taskId = taskIdKind.mint();
-  const kind = account ? "account.write" : "main.write";
-  const checkout = account ? "att-1796000000-e2eacc" : null;
-  const providerId = account ? "google" : null;
-  // An account window carries no token (a CHECK refuses one).
+  // The row as `requestGrant` writes it for each permission: its words, its
+  // scope and what its statement signs (the browser builds the statement
+  // from the row alone).
+  const checkout = "att-1796000000-e2eacc";
+  const row = account
+    ? {
+        permission: "account.write",
+        scope: { checkout, providerId: "google" },
+        title: "Live writes to google",
+        subject: `write live to the user's google account from ${checkout}`,
+        signedScope: { checkout, providerId: "google" },
+      }
+    : {
+        permission: "main.write",
+        scope: {},
+        title: "Main write",
+        subject: "change main",
+        signedScope: { conversationId },
+      };
+  // An account window carries no token: it keeps the assertion.
   const token = account ? "null" : "md5(random()::text)";
   await db.query(
     open
-      ? `insert into privileged_grants (id, kind, conversation_id, task_id, reason, minutes, state, requested_at, decided_at, expires_at, approval, token_sha256, assertion, writes, last_write_at, checkout, provider_id)
-         values ($1, $5, $2, $3, $4, 60, 'open', now() - interval '5 minutes', now() - interval '4 minutes', now() + interval '56 minutes', 'passkey', ${token}, ${account ? "'{}'" : "null"}, 3, now() - interval '1 minute', $6, $7)`
-      : `insert into privileged_grants (id, kind, conversation_id, task_id, reason, minutes, state, requested_at, writes, checkout, provider_id)
-         values ($1, $5, $2, $3, $4, 60, 'requested', now(), 0, $6, $7)`,
-    [id, conversationId, taskId, reason, kind, checkout, providerId],
+      ? `insert into privileged_grants (id, permission, conversation_id, task_id, reason, minutes, state, requested_at, decided_at, expires_at, approval, token_sha256, assertion, writes, last_write_at, scope, level, title, subject, signed_scope)
+         values ($1, $5, $2, $3, $4, 60, 'open', now() - interval '5 minutes', now() - interval '4 minutes', now() + interval '56 minutes', 'passkey', ${token}, ${account ? "'{}'" : "null"}, 3, now() - interval '1 minute', $6::jsonb, 'signed', $7, $8, $9::jsonb)`
+      : `insert into privileged_grants (id, permission, conversation_id, task_id, reason, minutes, state, requested_at, writes, scope, level, title, subject, signed_scope)
+         values ($1, $5, $2, $3, $4, 60, 'requested', now(), 0, $6::jsonb, 'signed', $7, $8, $9::jsonb)`,
+    [
+      id,
+      conversationId,
+      taskId,
+      reason,
+      row.permission,
+      JSON.stringify(row.scope),
+      row.title,
+      row.subject,
+      JSON.stringify(row.signedScope),
+    ],
   );
   return id;
 }

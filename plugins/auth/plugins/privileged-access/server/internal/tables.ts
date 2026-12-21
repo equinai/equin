@@ -52,45 +52,29 @@ const grants = defineEntity(privilegedGrantsEntityRef, {
     index("privileged_grants_requested_at_idx").on(t.requestedAt.desc(), t.id),
     // The gate finds a window by its token's hash.
     uniqueIndex("privileged_grants_token_idx").on(t.tokenSha256),
-    // One live (waiting or open) grant per conversation and kind, even when
-    // two requests race past requestGrant's read.
-    uniqueIndex("privileged_grants_live_per_conversation_kind_idx")
-      .on(t.conversationId, t.kind)
+    // One live (waiting or open) grant per conversation and permission,
+    // even when two requests race past requestGrant's read.
+    uniqueIndex("privileged_grants_live_per_conversation_permission_idx")
+      .on(t.conversationId, t.permission)
       .where(sql`${t.state} IN ('requested', 'open')`),
-    // Central's question for a checkout's write finds its open window here.
-    index("privileged_grants_account_window_idx")
-      .on(t.checkout, t.providerId)
-      .where(sql`${t.kind} = 'account.write' AND ${t.state} = 'open'`),
+    // Whoever enforces a permission elsewhere finds its open grants here
+    // (central's question for a checkout's write): few rows are ever open.
+    index("privileged_grants_open_by_permission_idx")
+      .on(t.permission)
+      .where(sql`${t.state} = 'open'`),
     check(
       "privileged_grants_close_reason_iff_closed",
       sql`(${t.state} = 'closed') = (${t.closeReason} IS NOT NULL)`,
     ),
-    // An open main.write window is found by its token; an open box.window
-    // is opened on the box by its signed assertion, and an open account.write
-    // keeps its assertion as the record of the signature (it hands nothing).
+    // An open grant has its end and what proves it: the hash of its bearer
+    // token (a permission main's gate checks), or the assertion as signed.
+    // What its scope holds is its permission's schema's (permissions.ts), not
+    // a constraint here: a new permission adds no column. An open grant holds
+    // exactly one proof: its token's hash (a `credential: "token"`
+    // permission) or the signed assertion (every other).
     check(
-      "privileged_grants_open_has_credential",
-      sql`${t.state} <> 'open' OR (${t.expiresAt} IS NOT NULL AND CASE ${t.kind} WHEN 'main.write' THEN ${t.tokenSha256} IS NOT NULL ELSE ${t.assertion} IS NOT NULL END)`,
-    ),
-    // A box window names its box and tier; nothing else does (COALESCE: a
-    // NULL tier must fail the CHECK, not pass it as unknown). Tier 2 is a
-    // site's run user, so it names its site; tier 3 (root on the server) may
-    // name none: a server that hosts no site.
-    check(
-      "privileged_grants_box_scope_iff_box_window",
-      sql`(${t.kind} = 'box.window') = COALESCE(${t.boxServerId} IS NOT NULL AND ${t.boxTier} IN (2, 3) AND (${t.boxTier} = 3 OR ${t.boxSite} IS NOT NULL), false)
-        AND (${t.kind} = 'box.window' OR (${t.boxSite} IS NULL AND ${t.boxServerName} IS NULL))`,
-    ),
-    // An account window hands no token: central asks main per write.
-    check(
-      "privileged_grants_account_write_has_no_token",
-      sql`${t.kind} <> 'account.write' OR ${t.tokenSha256} IS NULL`,
-    ),
-    // An account window names its checkout and account; nothing else does.
-    check(
-      "privileged_grants_account_scope_iff_account_write",
-      sql`(${t.kind} = 'account.write') = COALESCE(${t.checkout} IS NOT NULL AND ${t.providerId} IS NOT NULL, false)
-        AND (${t.checkout} IS NULL) = (${t.providerId} IS NULL)`,
+      "privileged_grants_open_has_proof",
+      sql`${t.state} <> 'open' OR (${t.expiresAt} IS NOT NULL AND num_nonnulls(${t.tokenSha256}, ${t.assertion}) = 1)`,
     ),
   ],
 });

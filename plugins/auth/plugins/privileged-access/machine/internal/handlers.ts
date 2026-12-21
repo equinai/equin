@@ -7,13 +7,14 @@ import {
   denyGrant as denyGrantEndpoint,
 } from "../../core";
 import {
-  announceAccountWindows,
   approveGrant,
   closeGrant,
   denyGrant,
   expectedSite,
   readGrant,
   expireWindowJob,
+  findPermission,
+  notifyGrantsChanged,
   refusedAs409,
   requireUserBrowser,
 } from "../../server";
@@ -26,6 +27,7 @@ export const handleApproveGrant = implementMachine(
     try {
       return await refusedAs409(() =>
         approveGrant(db, params.grantId, body, expectedSite(), new Date(), {
+          permission: findPermission,
           scheduleExpiry: async (grant, expiresAt) => {
             await expireWindowJob.enqueue(
               { grantId: grant.id },
@@ -33,19 +35,25 @@ export const handleApproveGrant = implementMachine(
             );
           },
           deliver: (grant, opened) => {
-            // Announced as soon as it is open, before the (slow) telling: the
-            // checkout's backend holds main's answer until main announces, so
-            // a main that died while telling would leave its banner off.
-            announceAccountWindows([grant]);
-            return tellAgent(grant, openedText(grant, opened));
+            // Its permission is told as soon as it is open, before the (slow)
+            // telling: a checkout's backend holds main's answer until main
+            // announces, so a main that died while telling would leave an
+            // account window's banner off.
+            notifyGrantsChanged([grant]);
+            const permission = findPermission(grant.permission);
+            if (permission === null)
+              throw new Error(
+                `grant ${grant.id} opened for ${grant.permission}, which no plugin declares`,
+              );
+            return tellAgent(grant, openedText(permission, grant, opened));
           },
         }),
       );
     } finally {
       // Closed again at once (not delivered, or the telling threw), or refused:
-      // the checkout's banner reads where the grant stands now either way.
+      // whoever shows it reads where the grant stands now either way.
       const grant = await readGrant(db, params.grantId);
-      if (grant !== null) announceAccountWindows([grant]);
+      if (grant !== null) notifyGrantsChanged([grant]);
     }
   },
 );
@@ -69,7 +77,10 @@ export const handleCloseGrant = implementMachine(
     const closed = await closeGrant(db, params.grantId, "user", new Date());
     if (closed === null)
       throw new HttpError(409, "This window is already closed.");
-    announceAccountWindows([closed]);
-    await tellAgent(closed, closedByUserText(closed));
+    notifyGrantsChanged([closed]);
+    await tellAgent(
+      closed,
+      closedByUserText(findPermission(closed.permission), closed),
+    );
   },
 );

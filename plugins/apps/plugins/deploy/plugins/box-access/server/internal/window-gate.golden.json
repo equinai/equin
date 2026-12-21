@@ -1,0 +1,5 @@
+{
+  "about": "The box's generated window-gate script, pinned (sha256 and length of windowGateScript()) from the code before the permission registry (2026-12-21, merge-base 8bd03d9ed4). The gate verifies box.window and approvers.change statements on every box: a change here is a change of what the user's servers accept, and must be deliberate.",
+  "sha256": "1a9747dfa5682a2e726a20b237a062dd4c39af50272086058a060956e59e3ff1",
+  "bytes": 28136
+}

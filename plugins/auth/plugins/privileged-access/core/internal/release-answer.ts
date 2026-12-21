@@ -1,58 +1,54 @@
-import { GRANT_KINDS, type GrantKind } from "./records";
+import { PERMISSION_ID_RE } from "./records";
 
 /**
- * The text of `release_main_write` / `release_box_window` /
- * `release_account_write`'s answer, written by the tools and read back by the
- * transcript viewer, from this one place so the two cannot drift. A text the
- * reader does not recognise stays text.
+ * The text of `release_permission`'s answer, written by the tool and read
+ * back by the transcript viewer, from this one place so the two cannot drift.
+ * A text the reader does not recognise stays text.
  */
 export type ReleaseGrantAnswer =
-  /** `grantIds`: the windows (or waiting requests) the call closed. */
-  | { kind: "released"; grantKind: GrantKind; grantIds: readonly string[] }
-  | { kind: "nothing"; grantKind: GrantKind };
+  /** `grantIds`: the grants (or waiting requests) the call closed; `after`: what holds now, in the permission's words. */
+  | {
+      kind: "released";
+      permission: string;
+      grantIds: readonly string[];
+      after: string;
+    }
+  | { kind: "nothing"; permission: string };
 
 export type ReadReleaseGrantAnswer =
   ReleaseGrantAnswer | { kind: "text"; text: string };
 
-/** Each kind's words: what holds once released, and the empty answer. */
-const WORDS: Record<GrantKind, { after: string; nothing: string }> = {
-  "main.write": {
-    after: "Its token no longer writes to main.",
-    nothing: "You hold no window and no waiting request: nothing to hand back.",
-  },
-  "box.window": {
-    after: "The box is told to close it.",
-    nothing: "You hold no box window and no waiting request.",
-  },
-  "account.write": {
-    after: "Your worktree only reads the account again.",
-    nothing:
-      "You hold no account window and no waiting request: nothing to hand back.",
-  },
-};
+const RELEASED = /^Handed back (\S+): (pgr-\S+(?:, pgr-\S+)*)\. ([^]*)$/;
+const NOTHING =
+  /^You hold no (\S+) grant and no waiting request: nothing to hand back\.$/;
 
-/** The answer of the release tool of `grantKind` that closed `grantIds` (none: nothing to hand back). */
+/** The answer of `release_permission({ permission })` that closed `grantIds` (none: nothing to hand back). `after`: the permission's sentence for what holds once closed. */
 export function formatReleaseGrantAnswer(
-  grantKind: GrantKind,
+  permission: string,
   grantIds: readonly string[],
+  after: string,
 ): string {
-  const words = WORDS[grantKind];
   return grantIds.length === 0
-    ? words.nothing
-    : `Handed back: ${grantIds.join(", ")}. ${words.after}`;
+    ? `You hold no ${permission} grant and no waiting request: nothing to hand back.`
+    : `Handed back ${permission}: ${grantIds.join(", ")}. ${after}`;
 }
 
 export function readReleaseGrantAnswer(text: string): ReadReleaseGrantAnswer {
-  for (const grantKind of GRANT_KINDS) {
-    const words = WORDS[grantKind];
-    if (text === words.nothing) return { kind: "nothing", grantKind };
-    const prefix = "Handed back: ";
-    const suffix = `. ${words.after}`;
-    if (text.startsWith(prefix) && text.endsWith(suffix)) {
-      const ids = text.slice(prefix.length, -suffix.length).split(", ");
-      if (ids.every((id) => /^pgr-\S+$/.test(id)))
-        return { kind: "released", grantKind, grantIds: ids };
-    }
-  }
+  const released = RELEASED.exec(text);
+  if (
+    released?.[1] !== undefined &&
+    released[2] !== undefined &&
+    released[3] !== undefined &&
+    PERMISSION_ID_RE.test(released[1])
+  )
+    return {
+      kind: "released",
+      permission: released[1],
+      grantIds: released[2].split(", "),
+      after: released[3],
+    };
+  const nothing = NOTHING.exec(text);
+  if (nothing?.[1] !== undefined && PERMISSION_ID_RE.test(nothing[1]))
+    return { kind: "nothing", permission: nothing[1] };
   return { kind: "text", text };
 }

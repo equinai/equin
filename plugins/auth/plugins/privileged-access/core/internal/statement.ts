@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cappedRecord } from "@plugins/packages/plugins/list-bound/core";
 
 /**
  * The statement an approver's passkey signs, and its one byte encoding: RFC
@@ -58,32 +59,32 @@ const time = z
     return Number.isFinite(at.getTime()) && statementTime(at) === v;
   }, "not a real UTC time");
 
-/** A `main.write` window's statement (`uses: "window"`). */
-export const MainWriteStatementSchema = z.strictObject({
-  v: z.literal(1),
-  kind: z.literal("main.write"),
-  uses: z.literal("window"),
-  grantId: z.string(),
-  issuedAt: time,
-  expiresAt: time,
-  origin: z.string(),
-  rpId: z.string(),
-  reason: z.string(),
-  requestedBy: z.strictObject({
-    conversationId: z.string(),
-    taskId: z.string(),
-  }),
-  scope: z.strictObject({ conversationId: z.string(), notAfter: time }),
-});
-export type MainWriteStatement = z.infer<typeof MainWriteStatementSchema>;
+/** How many keys a permission may sign about its scope (the envelope's `notAfter` is one more). */
+export const SIGNED_SCOPE_KEYS_MAX = 16;
+
+/** One signed fact: a string, a whole number or a boolean. Flat on purpose: whoever verifies a statement elsewhere (the box's gate) reads keys, never a tree. */
+const signedValue = z.union([z.string(), z.boolean(), z.number().int()]);
 
 /**
- * An `account.write` window's statement (`uses: "window"`): live writes to
- * one account (`providerId`) from one agent checkout until `notAfter`.
+ * What a permission signs about its scope: the statement's `scope` without
+ * `notAfter` (the envelope adds it). Written on the grant when it is asked, so
+ * the browser builds the statement from the row alone.
  */
-export const AccountWriteStatementSchema = z.strictObject({
+export const SignedScopeSchema = cappedRecord(signedValue, {
+  max: SIGNED_SCOPE_KEYS_MAX,
+});
+export type SignedScope = z.infer<typeof SignedScopeSchema>;
+
+/**
+ * A grant's statement (`uses: "window"`): the one envelope every permission
+ * signs. `kind` is the permission's id; `scope` is the permission's own
+ * ({@link SignedScope}) plus `notAfter`. Whoever verifies a permission's
+ * statement elsewhere (the box, for `box.window`) reads its scope's keys
+ * there: this schema holds only what every permission shares.
+ */
+export const GrantStatementSchema = z.strictObject({
   v: z.literal(1),
-  kind: z.literal("account.write"),
+  kind: z.string(),
   uses: z.literal("window"),
   grantId: z.string(),
   issuedAt: time,
@@ -95,13 +96,13 @@ export const AccountWriteStatementSchema = z.strictObject({
     conversationId: z.string(),
     taskId: z.string(),
   }),
-  scope: z.strictObject({
-    checkout: z.string(),
-    providerId: z.string(),
-    notAfter: time,
+  scope: cappedRecord(signedValue, {
+    max: SIGNED_SCOPE_KEYS_MAX + 1,
+  }).refine((s) => typeof s.notAfter === "string", {
+    message: "a grant's scope holds its notAfter",
   }),
 });
-export type AccountWriteStatement = z.infer<typeof AccountWriteStatementSchema>;
+export type GrantStatement = z.infer<typeof GrantStatementSchema>;
 
 /**
  * An approvers.change's `grantId`: the nonce the page mints. The box's gate
@@ -151,286 +152,53 @@ export type ApproversChangeStatement = z.infer<
   typeof ApproversChangeStatementSchema
 >;
 
-/** The tiers of box access a window opens (D6): 2 = the site's run user, 3 = root. */
-export const BOX_WINDOW_TIERS = [2, 3] as const;
-export type BoxWindowTier = (typeof BOX_WINDOW_TIERS)[number];
-
-/**
- * A `box.window` statement (`uses: "window"`, D6 tiers 2 and 3): the box
- * itself verifies it (apps/deploy/box-access's `window-gate`), so every field
- * it checks is here — the server it opens (`scope.server`, the box's own id),
- * the tier, and the conversation whose commands may run under it.
- *
- * `scope.site` is the site the window is about. A tier-2 window always names
- * one (it is that site's run user). A tier-3 window is root on the whole
- * server: it names the site it was asked for, or none — a server that hosts no
- * site. "None" is the key's absence (a statement holds no null).
- */
-export const BoxWindowStatementSchema = z.strictObject({
-  v: z.literal(1),
-  kind: z.literal("box.window"),
-  uses: z.literal("window"),
-  grantId: z.string(),
-  issuedAt: time,
-  expiresAt: time,
-  origin: z.string(),
-  rpId: z.string(),
-  reason: z.string(),
-  requestedBy: z.strictObject({
-    conversationId: z.string(),
-    taskId: z.string(),
-  }),
-  scope: z
-    .strictObject({
-      server: z.string(),
-      site: z.string().optional(),
-      tier: z.union([z.literal(2), z.literal(3)]),
-      taskId: z.string(),
-      notAfter: time,
-    })
-    .refine((s) => s.tier === 3 || s.site !== undefined, {
-      message: "a tier-2 window names its site",
-    }),
-});
-export type BoxWindowStatement = z.infer<typeof BoxWindowStatementSchema>;
-
 /** What a passkey ever signs. */
-export type Statement =
-  | MainWriteStatement
-  | BoxWindowStatement
-  | AccountWriteStatement
-  | ApproversChangeStatement;
+export type Statement = GrantStatement | ApproversChangeStatement;
 
-/** The statement opening `grant` as a window from `issuedAt`. Pure: the browser builds it, the server rebuilds it to compare. */
-export function mainWriteStatement(args: {
-  grantId: string;
-  conversationId: string;
-  taskId: string;
-  reason: string;
-  minutes: number;
-  issuedAt: Date;
-  origin: string;
-  rpId: string;
-}): MainWriteStatement {
-  const expiresAt = statementTime(
-    new Date(args.issuedAt.getTime() + args.minutes * 60_000),
-  );
-  return {
-    v: 1,
-    kind: "main.write",
-    uses: "window",
-    grantId: args.grantId,
-    issuedAt: statementTime(args.issuedAt),
-    expiresAt,
-    origin: args.origin,
-    rpId: args.rpId,
-    reason: args.reason,
-    requestedBy: { conversationId: args.conversationId, taskId: args.taskId },
-    scope: { conversationId: args.conversationId, notAfter: expiresAt },
-  };
-}
-
-/** The statement opening a `box.window` grant from `issuedAt`. Pure, like {@link mainWriteStatement}. */
-export function boxWindowStatement(args: {
-  grantId: string;
-  conversationId: string;
-  taskId: string;
-  reason: string;
-  minutes: number;
-  issuedAt: Date;
-  origin: string;
-  rpId: string;
-  server: string;
-  /** The site the window is about; null for a tier-3 window on a server with no site. */
-  site: string | null;
-  tier: BoxWindowTier;
-}): BoxWindowStatement {
-  if (args.site === null && args.tier !== 3)
-    throw new Error(
-      `boxWindowStatement: a tier-${args.tier} window names its site`,
-    );
-  const expiresAt = statementTime(
-    new Date(args.issuedAt.getTime() + args.minutes * 60_000),
-  );
-  return {
-    v: 1,
-    kind: "box.window",
-    uses: "window",
-    grantId: args.grantId,
-    issuedAt: statementTime(args.issuedAt),
-    expiresAt,
-    origin: args.origin,
-    rpId: args.rpId,
-    reason: args.reason,
-    requestedBy: { conversationId: args.conversationId, taskId: args.taskId },
-    scope: {
-      server: args.server,
-      ...(args.site === null ? {} : { site: args.site }),
-      tier: args.tier,
-      taskId: args.taskId,
-      notAfter: expiresAt,
-    },
-  };
-}
-
-/** The statement opening an `account.write` grant from `issuedAt`. Pure, as {@link mainWriteStatement}. */
-export function accountWriteStatement(args: {
-  grantId: string;
-  conversationId: string;
-  taskId: string;
-  reason: string;
-  minutes: number;
-  checkout: string;
-  providerId: string;
-  issuedAt: Date;
-  origin: string;
-  rpId: string;
-}): AccountWriteStatement {
-  const expiresAt = statementTime(
-    new Date(args.issuedAt.getTime() + args.minutes * 60_000),
-  );
-  return {
-    v: 1,
-    kind: "account.write",
-    uses: "window",
-    grantId: args.grantId,
-    issuedAt: statementTime(args.issuedAt),
-    expiresAt,
-    origin: args.origin,
-    rpId: args.rpId,
-    reason: args.reason,
-    requestedBy: { conversationId: args.conversationId, taskId: args.taskId },
-    scope: {
-      checkout: args.checkout,
-      providerId: args.providerId,
-      notAfter: expiresAt,
-    },
-  };
-}
-
-/** A window statement: what opens a grant. */
-export type WindowStatement =
-  MainWriteStatement | BoxWindowStatement | AccountWriteStatement;
-
-/** A grant as its statement reads it: the kinds' own fields, discriminated. */
-export type GrantForStatement = {
+/** A grant as its statement reads it (a `privileged_grants` row has these). */
+export interface GrantForStatement {
   id: string;
+  /** The permission's id: the statement's `kind`. */
+  permission: string;
   conversationId: string;
   taskId: string;
   reason: string;
   minutes: number;
-} & (
-  | { kind: "main.write" }
-  | {
-      kind: "box.window";
-      server: string;
-      /** Null: a tier-3 window on a server that hosts no site. */
-      site: string | null;
-      tier: BoxWindowTier;
-    }
-  | { kind: "account.write"; checkout: string; providerId: string }
-);
+  signedScope: SignedScope;
+}
 
 /**
- * The one statement opening `grant` from `issuedAt` on `site` — what the
- * browser signs and the server rebuilds to compare, for every window kind.
+ * The one statement opening `grant` from `issuedAt` on `site`, for every
+ * permission. Pure: the browser builds it to sign, the server rebuilds it to
+ * compare. `notAfter` is the envelope's: a permission's scope that names one
+ * is refused rather than overwritten.
  */
-export function windowStatement(
+export function grantStatement(
   grant: GrantForStatement,
   issuedAt: Date,
   site: { origin: string; rpId: string },
-): WindowStatement {
-  const common = {
+): GrantStatement {
+  if ("notAfter" in grant.signedScope)
+    throw new Error(
+      `grantStatement: ${grant.permission}'s signed scope names notAfter, which the statement sets itself`,
+    );
+  const expiresAt = statementTime(
+    new Date(issuedAt.getTime() + grant.minutes * 60_000),
+  );
+  return {
+    v: 1,
+    kind: grant.permission,
+    uses: "window",
     grantId: grant.id,
-    conversationId: grant.conversationId,
-    taskId: grant.taskId,
-    reason: grant.reason,
-    minutes: grant.minutes,
-    issuedAt,
+    issuedAt: statementTime(issuedAt),
+    expiresAt,
     origin: site.origin,
     rpId: site.rpId,
+    reason: grant.reason,
+    requestedBy: {
+      conversationId: grant.conversationId,
+      taskId: grant.taskId,
+    },
+    scope: { ...grant.signedScope, notAfter: expiresAt },
   };
-  switch (grant.kind) {
-    case "main.write":
-      return mainWriteStatement(common);
-    case "box.window":
-      return boxWindowStatement({
-        ...common,
-        server: grant.server,
-        site: grant.site,
-        tier: grant.tier,
-      });
-    case "account.write":
-      return accountWriteStatement({
-        ...common,
-        checkout: grant.checkout,
-        providerId: grant.providerId,
-      });
-  }
-}
-
-/** Parse a window statement of any kind. */
-export const WindowStatementSchema = z.discriminatedUnion("kind", [
-  MainWriteStatementSchema,
-  BoxWindowStatementSchema,
-  AccountWriteStatementSchema,
-]);
-
-/**
- * A grant row read as a {@link GrantForStatement}: a row without its kind's
- * scope (a CHECK forbids it — a broken table) throws.
- */
-export function grantForStatement(row: {
-  id: string;
-  kind: "main.write" | "box.window" | "account.write";
-  conversationId: string;
-  taskId: string;
-  reason: string;
-  minutes: number;
-  boxServerId: string | null;
-  boxSite: string | null;
-  boxTier: number | null;
-  checkout: string | null;
-  providerId: string | null;
-}): GrantForStatement {
-  const base = {
-    id: row.id,
-    conversationId: row.conversationId,
-    taskId: row.taskId,
-    reason: row.reason,
-    minutes: row.minutes,
-  };
-  switch (row.kind) {
-    case "main.write":
-      return { ...base, kind: "main.write" };
-    case "box.window": {
-      const tier = row.boxTier;
-      if (
-        row.boxServerId === null ||
-        (tier !== 2 && tier !== 3) ||
-        (tier === 2 && row.boxSite === null)
-      )
-        throw new Error(
-          `grant ${row.id}: a box.window without its server or tier, or a tier-2 one without its site`,
-        );
-      return {
-        ...base,
-        kind: "box.window",
-        server: row.boxServerId,
-        site: row.boxSite,
-        tier,
-      };
-    }
-    case "account.write":
-      if (row.checkout === null || row.providerId === null)
-        throw new Error(
-          `grant ${row.id}: an account.write grant has no checkout or provider`,
-        );
-      return {
-        ...base,
-        kind: "account.write",
-        checkout: row.checkout,
-        providerId: row.providerId,
-      };
-  }
 }

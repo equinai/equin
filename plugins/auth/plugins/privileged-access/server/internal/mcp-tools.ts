@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { db } from "@plugins/database/server";
-import { MAIN_WRITE_GRANT_HEADER } from "@plugins/infra/plugins/endpoints/core";
 import { Mcp } from "@plugins/infra/plugins/mcp/server";
 import { isMain } from "@plugins/infra/plugins/runtime-identity/core";
 import {
@@ -17,29 +16,37 @@ import {
 import {
   formatReleaseGrantAnswer,
   GRANT_REASON_MAX,
-  PROVIDER_ID_RE,
-  MAIN_WRITE_DEFAULT_MINUTES,
-  MAIN_WRITE_MAX_MINUTES,
+  GrantScopeSchema,
+  type GrantScope,
 } from "../../core";
-import { announceAccountWindows } from "./announce";
+import { closeConversationGrants, releaseCall, requestGrant } from "./grants";
 import {
-  closeConversationGrants,
-  grantSubject,
-  requestGrant,
+  findPermission,
+  listPermissions,
+  notifyGrantsChanged,
+  type AnyPermission,
   type GrantRecord,
-} from "./grants";
+  type PermissionAsker,
+} from "./permissions";
 
-export const REQUEST_MAIN_WRITE_TOOL = "request_main_write";
-export const RELEASE_MAIN_WRITE_TOOL = "release_main_write";
-export const REQUEST_ACCOUNT_WRITE_TOOL = "request_account_write";
-export const RELEASE_ACCOUNT_WRITE_TOOL = "release_account_write";
+export const REQUEST_PERMISSION_TOOL = "request_permission";
+export const RELEASE_PERMISSION_TOOL = "release_permission";
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 
-/** The attempt (and so the task and checkout) a conversation works on; null when it works on none. */
-async function attemptOf(conversationId: string) {
+/** Who asks, read from the conversation: its task and its checkout. Null when it works on no task of this instance. */
+async function askerOf(
+  conversationId: string,
+): Promise<PermissionAsker | null> {
   const conversation = await getConversation(conversationId);
-  return conversation === null ? null : getAttempt(conversation.attemptId);
+  const attempt =
+    conversation === null ? null : await getAttempt(conversation.attemptId);
+  if (attempt === null) return null;
+  return {
+    conversationId: conversationIdKind.parse(conversationId),
+    taskId: taskIdKind.parse(attempt.taskId),
+    checkout: attempt.id,
+  };
 }
 
 /**
@@ -51,7 +58,7 @@ export async function notifyGrantRequested(g: GrantRecord): Promise<void> {
     type: "main-write-request",
     category: "confirmations",
     variant: "info",
-    title: `An agent asks to ${grantSubject(g)}`,
+    title: `An agent asks to ${g.subject}`,
     description: `For up to ${g.minutes} min: ${g.reason}`,
     linkTo: conversationRoute.link(agentManagerApp, {
       convId: g.conversationId,
@@ -62,52 +69,110 @@ export async function notifyGrantRequested(g: GrantRecord): Promise<void> {
   });
 }
 
+/** The declared permissions' ids, as a refusal lists them. */
+function permissionIds(): string {
+  return listPermissions()
+    .map((p) => p.id)
+    .join(", ");
+}
+
+/** One permission's paragraph of the request tool's description. */
+function describePermission(p: AnyPermission): string {
+  const level = typeof p.level === "function" ? "by scope" : p.level;
+  const life =
+    p.lifetime.kind === "window"
+      ? `a window of minutes, default ${p.lifetime.defaultMinutes}, at most ${p.lifetime.maxMinutes}`
+      : `one ${p.lifetime.kind}`;
+  return `- \`${p.id}\` (${level}; ${life}): ${p.guidance}`;
+}
+
 /**
- * Ask the user for a window of writes to main. The grant id leads the answer
+ * What the agent passed as `scope`, resolved into the scope the grant stores:
+ * parsed by the permission's input schema, then filled with what the agent
+ * must not choose (`ask.resolve`). Without `ask`, the scope itself (validated
+ * by `requestGrant`).
+ */
+async function resolveScope(
+  permission: AnyPermission,
+  input: GrantScope,
+  asker: PermissionAsker,
+): Promise<
+  { kind: "scope"; scope: GrantScope } | { kind: "refused"; message: string }
+> {
+  if (permission.ask === undefined) return { kind: "scope", scope: input };
+  const parsed = permission.ask.input.safeParse(input);
+  if (!parsed.success)
+    return {
+      kind: "refused",
+      message: `that is not a ${permission.id} scope: ${parsed.error.issues.map((i) => (i.path.length > 0 ? `${i.path.join(".")}: ` : "") + i.message).join("; ")}`,
+    };
+  return permission.ask.resolve(parsed.data, asker);
+}
+
+/**
+ * Ask the user for a permission. The grant id leads the answer
  * (`grant_id: pgr-…`): the transcript's card reads it to draw the request
  * live, with Approve / Deny.
  */
-export const requestMainWriteTool = Mcp.tool({
-  name: REQUEST_MAIN_WRITE_TOOL,
-  description: `Ask the user to let you change main (the user's own instance) for a while. Main only accepts changes from the user's browser: a write from your curl, a script or the agent browser is refused (or, until the user turns enforcement on, listed) unless you hold an open window.
+export const requestPermissionTool = Mcp.tool({
+  name: REQUEST_PERMISSION_TOOL,
+  description: `Ask the user for a permission: something an agent cannot do by default (change main, write live to a real account, change a server). One tool for every permission; the list below says what each unlocks, when to ask, and what its scope holds.
 
-Use it only when the change really must land on main — reproduce and test on your own build first (./equin url prints it). The user approves with Touch ID; once approved, you are woken with a token: send it as the \`${MAIN_WRITE_GRANT_HEADER}: <token>\` header on each write to main. Every write you make with it is listed to the user live.
+A permission has a level, which is its own (you cannot ask for a lower one): a "signed" one the user approves with Touch ID, over the exact request (what, who asked, why, until when); a "noted" one is not asked through this tool at all (the answer says what to run instead).
 
-After calling it, END YOUR TURN: you are woken when the user answers. One request per conversation at a time; asking while one waits or is open answers that one. Call ${RELEASE_MAIN_WRITE_TOOL} as soon as you are done. The window also closes when your session ends, when its time runs out, or when the user closes it.`,
+After calling it, END YOUR TURN: you are woken when the user answers. One request per conversation and permission at a time; asking while one waits or is open answers that one (asking for another scope is refused until you hand the first back). Call ${RELEASE_PERMISSION_TOOL} as soon as you are done. A grant also closes when your session ends, when its time runs out, or when the user closes it.`,
+  liveDescription: () =>
+    Promise.resolve(
+      `## Permissions\n\n${listPermissions().map(describePermission).join("\n")}`,
+    ),
   inputSchema: {
+    permission: z
+      .string()
+      .describe('The permission\'s id, from the list: "main.write".'),
+    scope: GrantScopeSchema.describe(
+      "What you ask it for, as the permission's entry in the list describes: an object, {} when it has nothing to choose.",
+    ),
     // No .max here: requestGrant refuses a longer one in words that say how
     // to shorten it, which a schema error would not.
     reason: z
       .string()
       .describe(
-        `What you will change on main, as ONE short line (at most ${GRANT_REASON_MAX} characters) the user reads at a glance before approving, e.g. 'Re-run the failed backup job to confirm the fix'. A headline, not a list of steps: the detail goes in your message.`,
+        `What you will do with it, as ONE short line (at most ${GRANT_REASON_MAX} characters) the user reads at a glance before approving. A headline, not a list of steps: the detail goes in your message.`,
       ),
     minutes: z
       .number()
       .int()
       .min(1)
-      .max(MAIN_WRITE_MAX_MINUTES)
       .optional()
       .describe(
-        `How long the window stays open, at most ${MAIN_WRITE_MAX_MINUTES}. Default ${MAIN_WRITE_DEFAULT_MINUTES}. Ask for what you need: you hand it back early anyway.`,
+        "How long it stays open, for a permission granted as a window (its default and cap are in the list). Ask for what you need: you hand it back early anyway.",
       ),
   },
   async handler(args, { conversationId }) {
-    // Only main's gate reads a window: one opened on a worktree's backend
-    // (an MCP pointed at it) would wait in a list the user never sees.
+    const permission = findPermission(args.permission);
+    if (permission === null)
+      return text(
+        `Refused: no permission "${args.permission}". Declared: ${permissionIds()}.`,
+      );
+    // Grants are main's records: one asked of a worktree's backend (an MCP
+    // pointed at it) would wait in a list the user never sees, and nothing
+    // that enforces a permission reads it there.
     if (!isMain())
       return text(
-        "Refused: this is not main's backend. Main's gate is the only one that asks for a window; on your own build you may already write.",
+        "Refused: this is not main's backend. Permissions are granted on main only; on your own build you may already write.",
       );
-    const attempt = await attemptOf(conversationId);
-    if (attempt === null)
+    const asker = await askerOf(conversationId);
+    if (asker === null)
       return text(
-        `Refused: ${conversationId} works on no task of this instance, so nobody could deliver the window to it.`,
+        `Refused: ${conversationId} works on no task of this instance, so nobody could deliver the grant to it.`,
       );
+    const resolved = await resolveScope(permission, args.scope, asker);
+    if (resolved.kind === "refused")
+      return text(`Refused: ${resolved.message}`);
     const out = await requestGrant(db, {
-      conversationId: conversationIdKind.parse(conversationId),
-      taskId: taskIdKind.parse(attempt.taskId),
-      ask: { kind: "main.write" },
+      permission,
+      scope: resolved.scope,
+      asker,
       reason: args.reason,
       minutes: args.minutes,
       now: new Date(),
@@ -116,126 +181,42 @@ After calling it, END YOUR TURN: you are woken when the user answers. One reques
     const g = out.grant;
     if (out.kind === "already")
       return text(
-        `grant_id: ${g.id}\nYou already have a request that is ${g.state === "open" ? "open (use the token you were given)" : "waiting for the user"}. End your turn; you are woken when the user answers.`,
+        `grant_id: ${g.id}\nYou already asked to ${g.subject}: it is ${g.state === "open" ? "open (use it as you were told when it opened)" : "waiting for the user"}. ${g.state === "open" ? `Hand it back with ${releaseCall(permission.id)} when done.` : "End your turn; you are woken when the user answers."}`,
       );
     await notifyGrantRequested(g);
     return text(
-      `grant_id: ${g.id}\nAsked the user for ${g.minutes} min of writes to main. END YOUR TURN now: you are woken with the token when the user approves (or told when they deny).`,
+      `grant_id: ${g.id}\nAsked the user to let you ${g.subject} for ${g.minutes} min (${g.level === "signed" ? "approved with Touch ID" : "approved with a click"}). END YOUR TURN now: you are woken when the user approves (or told when they deny).`,
     );
   },
 });
 
-/** Hand a window back as soon as the work on main is done. */
-export const releaseMainWriteTool = Mcp.tool({
-  name: RELEASE_MAIN_WRITE_TOOL,
-  description: `Hand back your window of writes to main (from ${REQUEST_MAIN_WRITE_TOOL}) the moment you are done, or withdraw a request still waiting. Its token stops working at once.`,
-  inputSchema: {},
-  async handler(_args, { conversationId }) {
-    const closed = await closeConversationGrants(
-      db,
-      conversationIdKind.parse(conversationId),
-      "released",
-      new Date(),
-      "main.write",
-    );
-    return text(
-      formatReleaseGrantAnswer(
-        "main.write",
-        closed.map((g) => g.id),
-      ),
-    );
-  },
-});
-
-/**
- * Ask the user for live writes to one of their real accounts from THIS
- * agent's checkout (D16 part B). The checkout is the conversation's own —
- * never a parameter — so a window reaches only the copy that asked.
- */
-export const requestAccountWriteTool = Mcp.tool({
-  name: REQUEST_ACCOUNT_WRITE_TOOL,
-  description: `Ask the user to let YOUR worktree's app write to one of their real accounts (Gmail's Done all, Send, Label…) for a while. An agent worktree only reads the user's accounts: its writes are refused unless you hold an open window for that account.
-
-Use it only when the bug shows on the real account alone — reproduce on test data first. These writes really change the user's account: say exactly what you will do. The user approves with Touch ID; your worktree's app then shows a banner, and every write it makes to that account is logged to the user. Nothing to send: while the window is open EVERY write your app makes to that account goes through — background jobs' too, not only the ones you trigger. Only OAuth accounts whose tokens expire (Google) can open one; each write gets a token narrowed to the scopes it asked for.
-
-After calling it, END YOUR TURN: you are woken when the user answers. One request per conversation at a time; asking while one waits or is open answers that one. Call ${RELEASE_ACCOUNT_WRITE_TOOL} as soon as you are done. The window also closes when your session ends, when its time runs out, or when the user closes it.`,
+/** Hand a grant back as soon as the work is done. */
+export const releasePermissionTool = Mcp.tool({
+  name: RELEASE_PERMISSION_TOOL,
+  description: `Hand back a permission you were granted (from ${REQUEST_PERMISSION_TOOL}) the moment you are done, or withdraw a request still waiting. It stops working at once.`,
   inputSchema: {
-    provider: z
+    permission: z
       .string()
-      .regex(PROVIDER_ID_RE)
-      .describe(
-        'The account\'s provider id, as Settings → Accounts lists it: "google" for Gmail.',
-      ),
-    // No .max here: requestGrant refuses a longer one in words that say how
-    // to shorten it, which a schema error would not.
-    reason: z
-      .string()
-      .describe(
-        `What your app will do to the real account, as ONE short line (at most ${GRANT_REASON_MAX} characters) the user reads at a glance before approving, e.g. 'Archive 3 Inbox threads to check Done all reaches Gmail'. A headline, not a list of steps: the detail goes in your message.`,
-      ),
-    minutes: z
-      .number()
-      .int()
-      .min(1)
-      .max(MAIN_WRITE_MAX_MINUTES)
-      .optional()
-      .describe(
-        `How long the window stays open, at most ${MAIN_WRITE_MAX_MINUTES}. Default ${MAIN_WRITE_DEFAULT_MINUTES}. Ask for what you need: you hand it back early anyway.`,
-      ),
+      .describe('The permission\'s id, as you asked for it: "main.write".'),
   },
   async handler(args, { conversationId }) {
-    // Main holds the windows central asks about.
-    if (!isMain())
-      return text(
-        "Refused: this is not main's backend. Account windows are main's records; ask through main's MCP.",
-      );
-    const attempt = await attemptOf(conversationId);
-    if (attempt === null)
-      return text(
-        `Refused: ${conversationId} works on no task of this instance, so it has no checkout a window could open for.`,
-      );
-    // A worktree lives at <root>/<attemptId> (conversations/workspace's
-    // pathFor): its checkout IS the attempt id.
-    const checkout = attempt.id;
-    const out = await requestGrant(db, {
-      conversationId: conversationIdKind.parse(conversationId),
-      taskId: taskIdKind.parse(attempt.taskId),
-      ask: { kind: "account.write", checkout, providerId: args.provider },
-      reason: args.reason,
-      minutes: args.minutes,
-      now: new Date(),
-    });
-    if (out.kind === "refused") return text(`Refused: ${out.message}`);
-    const g = out.grant;
-    if (out.kind === "already")
-      return text(
-        `grant_id: ${g.id}\nYou already have a live-write request (${args.provider} from ${checkout}) that is ${g.state === "open" ? "open: your app's writes go through" : "waiting for the user"}. Release it with ${RELEASE_ACCOUNT_WRITE_TOOL} to ask for another; otherwise end your turn.`,
-      );
-    await notifyGrantRequested(g);
-    return text(
-      `grant_id: ${g.id}\nAsked the user for ${g.minutes} min of live writes to their ${args.provider} account from ${checkout}. END YOUR TURN now: you are woken when the user approves or denies.`,
-    );
-  },
-});
-
-/** Hand an account window back as soon as the test is done. */
-export const releaseAccountWriteTool = Mcp.tool({
-  name: RELEASE_ACCOUNT_WRITE_TOOL,
-  description: `Hand back your window of live account writes (from ${REQUEST_ACCOUNT_WRITE_TOOL}) the moment you are done, or withdraw a request still waiting. Your worktree's writes to the account are refused again at once.`,
-  inputSchema: {},
-  async handler(_args, { conversationId }) {
     const closed = await closeConversationGrants(
       db,
       conversationIdKind.parse(conversationId),
       "released",
       new Date(),
-      "account.write",
+      args.permission,
     );
-    if (closed.length > 0) announceAccountWindows(closed);
+    notifyGrantsChanged(closed);
+    const permission = findPermission(args.permission);
+    const first = closed[0];
     return text(
       formatReleaseGrantAnswer(
-        "account.write",
+        args.permission,
         closed.map((g) => g.id),
+        first === undefined || permission === null
+          ? "It is closed."
+          : permission.afterClose(permission.scopeOf(first)),
       ),
     );
   },

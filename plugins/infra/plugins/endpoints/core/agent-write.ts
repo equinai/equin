@@ -112,7 +112,7 @@ export function isAgentWriteRefusal(status: number, body: unknown): boolean {
 }
 
 /**
- * The header carrying a main-write window's token (`request_main_write`, the
+ * The header carrying a main-write window's token (`request_permission`'s `main.write`, the
  * user approves it): sent by an agent's `curl`, script or agent browser on its
  * writes to main while its window is open.
  */
@@ -123,7 +123,7 @@ export function mainWriteRefusedMessage(route: string): string {
   return (
     `main only accepts changes from the user's browser: ${route} was refused before it ran. ` +
     `Reproduce on your own build (./equin url prints it). If this change really must land on main, ` +
-    `ask for a write window with the MCP tool request_main_write (your reason); the user approves it with Touch ID, ` +
+    `ask for a write window with the MCP tool request_permission({ permission: "main.write", scope: {}, reason }); the user approves it with Touch ID, ` +
     `and you send its token as the ${MAIN_WRITE_GRANT_HEADER} header.`
   );
 }

@@ -2,8 +2,8 @@ import { db } from "@plugins/database/server";
 import { HttpError, implement } from "@plugins/infra/plugins/endpoints/server";
 import { isMain } from "@plugins/infra/plugins/runtime-identity/core";
 import { readAccountWindows, recordAccountWrite } from "../../core";
-import { announceAccountWindows } from "./announce";
-import { decideAccountWrite, openAccountWindows } from "./grants";
+import { decideAccountWrite, openAccountWindows } from "./account-write";
+import { notifyGrantsChanged } from "./permissions";
 
 /** Account windows live in main's records alone: every other backend asks main. */
 function requireMain(what: string): void {
@@ -22,7 +22,7 @@ export const handleRecordAccountWrite = implement(
     const out = await db.transaction((tx) =>
       decideAccountWrite(tx, { ...body, at: new Date() }),
     );
-    if (out.changed !== null) announceAccountWindows([out.changed]);
+    if (out.changed !== null) notifyGrantsChanged([out.changed]);
     return out.answer;
   },
 );

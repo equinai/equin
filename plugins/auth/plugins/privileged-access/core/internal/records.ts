@@ -15,13 +15,18 @@ import {
   liveValue,
   type LiveRowsCollection,
 } from "@plugins/network/plugins/live/core";
-import { cappedList } from "@plugins/packages/plugins/list-bound/core";
+import {
+  cappedList,
+  cappedRecord,
+} from "@plugins/packages/plugins/list-bound/core";
+import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
+import { SignedScopeSchema } from "./statement";
 import {
   conversationIdKind,
   taskIdKind,
 } from "@plugins/tasks/plugins/task-ids/core";
 
-/** A privileged grant (`privileged_grants.id`), minted by `request_main_write` / `request_account_write`. */
+/** A privileged grant (`privileged_grants.id`), minted by `request_permission`. */
 export const privilegedGrantIdKind = defineIdKind({
   prefix: "pgr",
   label: "Privileged grant",
@@ -34,9 +39,13 @@ export const privilegedAuditIdKind = defineIdKind({
   label: "Privileged audit entry",
 });
 
-/** The default window an agent asks for, and the most it may ask for. */
-export const MAIN_WRITE_DEFAULT_MINUTES = 60;
-export const MAIN_WRITE_MAX_MINUTES = 12 * 60;
+/**
+ * The window every permission declared so far uses: the default an agent asks
+ * for, and the most it may ask for. A permission declares its own
+ * (`lifetime`); these are the values main, account and box windows share.
+ */
+export const WINDOW_DEFAULT_MINUTES = 60;
+export const WINDOW_MAX_MINUTES = 12 * 60;
 /** Approver passkeys main holds at most: the live list is read whole under it. */
 export const APPROVERS_MAX = 20;
 /**
@@ -57,21 +66,36 @@ export const GRANT_REASON_MAX = 80;
 export const GRANT_DENY_NOTE_MAX = 2000;
 
 /**
- * What a grant unlocks:
- * - `main.write` — writes to main, checked by main's gate (a token);
- * - `box.window` — commands on a deployed site's box as tier 2 (the site's
- *   run user) or 3 (root), checked by the box itself (the signed statement);
- * - `account.write` — live writes to one of the user's real accounts (a
- *   provider: `google`, …) from ONE agent checkout: central hands that
- *   checkout a token narrowed to a write it names, once main logged it
- *   (D16 part B).
+ * A permission's id: dotted lowercase, `<area>.<name>` (`main.write`,
+ * `box.window`, `folder.write`, `guard.rg-replace`). It is a grant's
+ * `permission`, and the `kind` of the statement a signed one signs.
  */
-export const GRANT_KINDS = [
-  "main.write",
-  "box.window",
-  "account.write",
-] as const;
-export type GrantKind = (typeof GRANT_KINDS)[number];
+export const PERMISSION_ID_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/;
+
+/**
+ * How much of the user a permission asks for:
+ * - `noted` — the agent states a reason and proceeds; nobody is asked (a
+ *   guard bypass). Never a grant: a record of its own.
+ * - `approved` — the user clicks Approve in their own browser. Stops an
+ *   accident, not an agent that forges the click.
+ * - `signed` — the user approves with a passkey's signature over the exact
+ *   statement; whoever enforces it checks the token or the signature itself.
+ */
+export const PERMISSION_LEVELS = ["noted", "approved", "signed"] as const;
+export type PermissionLevel = (typeof PERMISSION_LEVELS)[number];
+
+/** The levels a grant can have: a noted permission waits on nobody, so it is never one. */
+export const GRANT_LEVELS = ["approved", "signed"] as const;
+export type GrantLevel = (typeof GRANT_LEVELS)[number];
+
+/** How many keys a grant's scope may hold. */
+export const GRANT_SCOPE_KEYS_MAX = 16;
+
+/** A grant's scope as stored: its permission's schema says what it holds. */
+export const GrantScopeSchema = cappedRecord(z.unknown(), {
+  max: GRANT_SCOPE_KEYS_MAX,
+});
+export type GrantScope = z.infer<typeof GrantScopeSchema>;
 
 /** An auth provider id, as an account window names it (`google`). */
 export const PROVIDER_ID_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -90,7 +114,7 @@ export type GrantState = (typeof GRANT_STATES)[number];
 
 /**
  * Why a grant closed:
- * - `released` — the agent handed it back (`release_main_write` / `release_account_write`);
+ * - `released` — the agent handed it back (`release_permission`);
  * - `session-ended` — its conversation closed;
  * - `expired` — its time ran out;
  * - `user` — the user clicked Close now;
@@ -106,52 +130,11 @@ export const GRANT_CLOSE_REASONS = [
 ] as const;
 export type GrantCloseReason = (typeof GRANT_CLOSE_REASONS)[number];
 
-/**
- * Where a box window is, as the user reads it: its site when it names one,
- * else the server (its name as the registry held it when the window was
- * asked; the id for a grant from before the name was recorded).
- */
-export function boxWindowPlace(grant: {
-  boxSite: string | null;
-  boxServerName: string | null;
-  boxServerId: string | null;
-}): string {
-  return grant.boxSite ?? grant.boxServerName ?? grant.boxServerId ?? "?";
-}
-
-/** A grant in a few words, as its id chip reads it: "Main write", "Tier 2 on <site>", "Tier 3 on <server>", "Live writes to google". */
-export function grantTitle(grant: {
-  kind: GrantKind;
-  boxSite: string | null;
-  boxServerName: string | null;
-  boxServerId: string | null;
-  boxTier: number | null;
-  providerId: string | null;
-}): string {
-  switch (grant.kind) {
-    case "main.write":
-      return "Main write";
-    case "box.window":
-      return `Tier ${grant.boxTier ?? "?"} on ${boxWindowPlace(grant)}`;
-    case "account.write":
-      return `Live writes to ${grant.providerId ?? "?"}`;
-  }
-}
-
 /** How an approval was made: a passkey's signature, or a plain click (no passkey yet on a browser without one). */
 export const APPROVAL_METHODS = ["passkey", "click"] as const;
 
 export const grantFields = {
   id: idKindField(privilegedGrantIdKind),
-  /** What it unlocks (`GRANT_KINDS`): writes to main, a window on a deployed site's box (D6 tiers 2 and 3), or live writes to a real account from one checkout (D16 B). */
-  kind: enumTextField(GRANT_KINDS, {
-    label: "Kind",
-    options: {
-      "main.write": { label: "Change main" },
-      "box.window": { label: "Box window" },
-      "account.write": { label: "Live account writes" },
-    },
-  }),
   conversationId: idKindField(conversationIdKind, { label: "Conversation" }),
   taskId: idKindField(taskIdKind, { label: "Task" }),
   reason: textField({ label: "Reason", primary: true }),
@@ -185,41 +168,54 @@ export const grantFields = {
   /** The passkey that signed the approval. */
   approverCredentialId: nullable(textField({ label: "Passkey" })),
   denyNote: nullable(textField({ label: "Note" })),
-  /** A `box.window`'s server (`deploy_servers.id`): the box that verifies it. */
-  boxServerId: nullable(textField({ label: "Server" })),
-  /** A `box.window`'s site (its composition), as the agent named it. Null on a tier-3 window asked by server (a machine that hosts no site). */
-  boxSite: nullable(textField({ label: "Site" })),
-  /** A `box.window`'s tier: 2 (the site's run user) or 3 (root). */
-  boxTier: nullable(intField({ label: "Tier", filterable: false })),
   /**
-   * A `box.window`'s approval as the box verifies it: the passkey assertion
-   * (credential, client data, authenticator data, signature) of `statement`,
-   * JSON. Not a secret — it opens nothing without the window key, and only on
-   * the box and conversation it names.
+   * The approval as signed, kept on a grant that hands no token: the passkey
+   * assertion (credential, client data, authenticator data, signature) of
+   * `statement`, JSON — what a verifier elsewhere checks (the box, for a box
+   * window). Not a secret: it opens nothing by itself.
    */
   assertion: nullable(textField()),
   /** sha256 (hex) of the window's token: the token itself is never stored. */
   tokenSha256: nullable(textField()),
   /** The canonical statement the approval signed (or the click recorded). */
   statement: nullable(textField({ label: "Statement" })),
-  /**
-   * `account.write` only: the agent checkout (its attempt id — the checkout a
-   * worktree is named after) whose backends may write, and the account's
-   * provider. Null on every other kind (a CHECK holds it).
-   */
-  checkout: nullable(textField({ label: "Checkout" })),
-  providerId: nullable(textField({ label: "Account" })),
   writes: intField({ label: "Writes", filterable: false }),
   lastWriteAt: nullable(dateField({ label: "Last write", filterable: false })),
   /**
-   * A `box.window`'s server by name, as the servers registry held it when the
-   * window was asked — resolved by `request_box_window`, never supplied by the
-   * agent. Display only (the signed statement names the server's id): what
-   * the card says for a window on a server with no site. Null on other kinds
-   * and on a grant from before it was recorded. Last: field order is column
-   * order.
+   * Unused: the grant's kind before the permission registry (`permission`
+   * replaced it; the backfill copied every row). Kept one push as a nullable
+   * column, never read or written, because it was NOT NULL: dropping it
+   * outright would leave it required while the previous code drains, and
+   * every new request's insert would fail until then. Dropped by
+   * task-1797876698-ffhu8e.
    */
-  boxServerName: nullable(textField({ label: "Server name" })),
+  kind: nullable(textField()),
+  // Field order is column order: what the registry added comes last.
+  /** The permission it grants: its declared id (`main.write`, `box.window`, …). */
+  permission: textField({ label: "Permission" }),
+  /**
+   * What it is granted for, as the permission's `scope` schema holds it
+   * (validated when asked and on every typed read: `permission.scopeOf`).
+   */
+  scope: jsonField({ schema: GrantScopeSchema }),
+  /** The level it was asked at: the permission's, for this scope, fixed when asked. */
+  level: enumTextField(GRANT_LEVELS, {
+    label: "Level",
+    options: {
+      approved: { label: "A click" },
+      signed: { label: "Touch ID" },
+    },
+  }),
+  /** The grant in a few words, as its id chip reads it ("Main write"): the permission's `title` for this scope, written when asked. */
+  title: textField({ label: "What" }),
+  /** What it lets the agent do, as a sentence's end ("change main"): the permission's `subject` for this scope, written when asked. */
+  subject: textField({ label: "Lets the agent" }),
+  /**
+   * What its statement signs about the scope (the statement's `scope` minus
+   * `notAfter`), written when asked: the browser builds the statement from
+   * the row alone. Empty for a level that signs nothing.
+   */
+  signedScope: jsonField({ schema: SignedScopeSchema }),
 } satisfies FieldsRecord;
 
 export const privilegedGrantsEntityRef = entityRef(
@@ -233,11 +229,10 @@ export const privilegedGrants = liveCollection("privileged-access.grants", {
   scopedColumns: true,
   from: privilegedGrantsEntityRef,
   pick: [
-    "kind",
-    "boxServerId",
-    "boxServerName",
-    "boxSite",
-    "boxTier",
+    "permission",
+    "level",
+    "title",
+    "subject",
     "conversationId",
     "taskId",
     "reason",
@@ -250,12 +245,12 @@ export const privilegedGrants = liveCollection("privileged-access.grants", {
     "closedAt",
     "approval",
     "denyNote",
-    "checkout",
-    "providerId",
     "writes",
     "lastWriteAt",
   ],
-  carry: { pick: ["id", "statement", "approverCredentialId"] },
+  carry: {
+    pick: ["id", "statement", "approverCredentialId", "scope", "signedScope"],
+  },
   id: "id",
   sortable: ["requestedAt"],
   default: { orderBy: [["requestedAt", "desc"]], limit: 50 },
@@ -532,7 +527,7 @@ export const AccountWindowSchema = z.object({
 });
 export type AccountWindow = z.infer<typeof AccountWindowSchema>;
 
-/** At most one waiting or open grant per conversation and kind: a checkout's open windows stay few. */
+/** At most one waiting or open grant per conversation and permission: a checkout's open windows stay few. */
 export const ACCOUNT_WINDOWS_MAX = 20;
 
 export const AccountWindowsSchema = z.object({

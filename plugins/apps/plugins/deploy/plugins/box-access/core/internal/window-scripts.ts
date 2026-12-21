@@ -223,7 +223,7 @@ if [ "$TIER" = 3 ] && [[ "$raw" =~ ^approvers\\ ([A-Za-z0-9+/=]+)$ ]]; then
 fi
 if ! [[ "$raw" =~ ^w1\\ ([A-Za-z0-9_-]{1,80})\\ (pgr-[A-Za-z0-9-]{1,80})\\ ([A-Za-z0-9+/=]+)\\ ([A-Za-z0-9+/=]+)$ ]]; then
   printf 'check - - - -\\n' | gate >/dev/null
-  echo "${NO_WINDOW}: this key runs a command only inside a window: ./equin box run --tier $TIER after request_box_window" >&2
+  echo "${NO_WINDOW}: this key runs a command only inside a window: ./equin box run --tier $TIER after request_permission (box.window)" >&2
   exit 2
 fi
 conv="\${BASH_REMATCH[1]}"

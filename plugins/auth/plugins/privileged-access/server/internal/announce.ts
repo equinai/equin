@@ -10,14 +10,12 @@ import {
   namespaceUrl,
 } from "@plugins/infra/plugins/namespace/core";
 import { accountWindowsChanged } from "../../core";
-import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
-import type { GrantRecord } from "./grants";
 
 /**
- * Tell the checkout an account window is for that it opened, closed or wrote,
- * so its banner reads them again. Only the checkout's main-composition backend
- * is told; a composition served from the same checkout reads its windows when
- * a tab subscribes.
+ * Tell `checkout` one of its account windows opened, closed or wrote, so its
+ * banner reads them again. Only the checkout's main-composition backend is
+ * told; a composition served from the same checkout reads its windows when a
+ * tab subscribes.
  *
  * A backend that is not running (its checkout is building, or gone) cannot be
  * told and needs not be: it boots holding nothing and reads main's answer when
@@ -25,11 +23,10 @@ import type { GrantRecord } from "./grants";
  * it is told (machine/internal/account-windows-here.ts), so a change must be
  * announced as soon as it is committed. Every other failure is thrown.
  */
-export async function announceAccountWindow(grant: GrantRecord): Promise<void> {
-  if (grant.kind !== "account.write" || grant.checkout === null) return;
+export async function announceAccountWindow(checkout: string): Promise<void> {
   const ns = namespaceFor(MAIN_COMPOSITION_ID, {
     kind: "worktree",
-    name: grant.checkout,
+    name: checkout,
   });
   try {
     await callEndpoint(
@@ -48,12 +45,4 @@ export async function announceAccountWindow(grant: GrantRecord): Promise<void> {
       return;
     throw err;
   }
-}
-
-/** {@link announceAccountWindow} for each grant, without holding the caller: its failure is reported, never awaited. */
-export function announceAccountWindows(grants: readonly GrantRecord[]): void {
-  for (const grant of grants)
-    void runTracked("privileged-access.announce-account-window", () =>
-      announceAccountWindow(grant),
-    );
 }

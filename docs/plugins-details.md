@@ -2665,7 +2665,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/type-scale` ×2
                   - `ui/tokens/font-family --font-mono`
                   - `ui/tokens/shadow --shadow-lg`
-        - **`box-access`** — A server enrolled for box access (`./equin box enroll`) gets a Box access section on its page in place of the SSH key panel (which is not offered for it): that it holds no deploy key by design, how agents reach it (read-only as equin-inspect, root only inside a window approved with Touch ID) and the command to re-enroll it. Each server's box-access keys (machine-scoped secrets): readTierKey(tier, serverId) answers set or missing; ensureTierPublicKey mints a tier's pair on first use and answers its authorized_keys line — converge's call, the only writer (tier 1 inspect, 2 each site's equin-site-<site>, 3 root's forced window-shell). request_box_window / release_box_window (MCP, main only): a tier-2 or tier-3 window on a site's box, granted as auth/privileged-access's box.window (the user signs it with a passkey; the box verifies it). A window closing on main is closed on the box too (box-access.window-close, through the tier-3 key), and an approver passkey added or removed on main is applied on every box (box-access.approvers-push: the box verifies the signed approvers.change itself).
+        - **`box-access`** — A server enrolled for box access (`./equin box enroll`) gets a Box access section on its page in place of the SSH key panel (which is not offered for it): that it holds no deploy key by design, how agents reach it (read-only as equin-inspect, root only inside a window approved with Touch ID) and the command to re-enroll it. Each server's box-access keys (machine-scoped secrets): readTierKey(tier, serverId) answers set or missing; ensureTierPublicKey mints a tier's pair on first use and answers its authorized_keys line — converge's call, the only writer (tier 1 inspect, 2 each site's equin-site-<site>, 3 root's forced window-shell). Declares the box.window permission (auth/privileged-access's registry; asked with request_permission, main only): a tier-2 or tier-3 window on a site's box, or a tier-3 one on a server that hosts no site — the user signs it with a passkey and the box verifies it; readBoxWindow reads a conversation's open one as ./equin box sends it. A window closing on main is closed on the box too (box-access.window-close, through the tier-3 key), and an approver passkey added or removed on main is applied on every box (box-access.approvers-push: the box verifies the signed approvers.change itself).
           - Web:
             - Contributes: `ServerDetail.Section` "Box access" → `EnrolledAccessSection`
             - Uses:
@@ -2678,30 +2678,35 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/setup-steps.StepNote`
           - Server:
             - Contributes:
+              - `privileged-access.permission` "box.window"
               - `trigger` "box-access.approvers-push"
               - `trigger` "box-access.window-close"
             - Uses: 21 symbols — full list in [`plugins/apps/plugins/deploy/plugins/box-access/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/box-access/REFERENCE.md)
-              - `auth/privileged-access` ×7
+              - `auth/privileged-access` ×9
               - `apps/deploy/servers` ×3
+              - `database` ×2
               - `infra/secrets` ×2
-              - `tasks/tasks-core` ×2
               - `apps/deploy/deployments._deployDeployments`
               - `apps/deploy/health.serverHealth`
-              - `database.db`
               - `infra/events.Trigger`
               - `infra/jobs.defineJob`
-              - `infra/mcp.Mcp`
               - `infra/ssh.sshRun`
-            - Exports (types): `BoxTier`
+            - Exports (types):
+              - `BoxTier`
+              - `BoxWindowScope`
             - Exports (values):
+              - `BOX_WINDOW_RELEASE`
+              - `boxWindow`
+              - `boxWindowAsk`
+              - `boxWindowPlace`
+              - `BoxWindowScopeSchema`
               - `ensureInspectPublicKey`
               - `ensureTierPublicKey`
+              - `readBoxWindow`
               - `readInspectKey`
               - `readTierKey`
               - `tierKeyComment`
             - Register:
-              - `mcpTool('request_box_window')`
-              - `mcpTool('release_box_window')`
               - `defineJob('box-access.window-close')`
               - `defineJob('box-access.approvers-push')`
           - Core:
@@ -21462,7 +21467,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/health-report.HealthReport`
           - `shell/health-report.HealthStatus`
           - `shell/health-report.ownFailure`
-    - **`privileged-access`** — Settings → Privileged access: main's write gate — the enforce switch (off by default: watch mode), agents' requests to change main and their windows (each a GrantCard: Approve with Touch ID — the first Approve makes the passkey — or Deny, then the window's writes and Close now), the approver passkeys (add a recovery or another approving passkey, remove one: each signed by an existing one), the audit, and the watch list of writes main would refuse; one grant's card as its own pane (privilegedGrantPane, grant/:grantId), what a pgr-… id opens. GrantCard is also what the transcript draws for request_main_write and request_account_write. On an agent checkout, a banner over the whole page while the user let it write to one of their real accounts (privileged-access.account-windows): the account, until when, and how many writes went through. The health report's privileged windows: one row per grant an agent is waiting on (attention, a request: drawn first in the report's requests card, its one-line reason and length on the row with Deny / Approve — one Touch ID each — and Deny all once several wait) or holds open (info, with a shield mark on the dot: a box window, a main write window, live account writes, its one-line reason and time left on the row); expanded, who asked, what it grants and where it is recorded, an open one with its time bar and Close now; nothing while none is asked for or open. Main's write gate, the authority (phase 2): decides every owner-only write on main no browser of the user's sent — allowed with an open window's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. The privileged-access primitive: approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey), grants (privileged_grants: the request_main_write / release_main_write MCP tools, and request_account_write / release_account_write — live writes to one of the user's real accounts from one agent checkout, each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value; a window closes on hand-back, the conversation closing, its time running out or the user's Close now) and the audit (privileged_audit), each served live; the switch and approver endpoints answer only the user's own browser.
+    - **`privileged-access`** — Settings → Privileged access: main's write gate — the enforce switch (off by default: watch mode), agents' requests to change main and their windows (each a GrantCard: Approve with Touch ID — the first Approve makes the passkey — or Deny, then the window's writes and Close now), the approver passkeys (add a recovery or another approving passkey, remove one: each signed by an existing one), the audit, and the watch list of writes main would refuse; one grant's card as its own pane (privilegedGrantPane, grant/:grantId), what a pgr-… id opens. GrantCard is also what the transcript draws for a request_permission call. On an agent checkout, a banner over the whole page while the user let it write to one of their real accounts (privileged-access.account-windows): the account, until when, and how many writes went through. The health report's privileged windows: one row per grant an agent is waiting on (attention, a request: drawn first in the report's requests card, its one-line reason and length on the row with Deny / Approve — one Touch ID each — and Deny all once several wait) or holds open (info, with a shield mark on the dot: a box window, a main write window, live account writes, its one-line reason and time left on the row); expanded, who asked, what it grants and where it is recorded, an open one with its time bar and Close now; nothing while none is asked for or open. The permission registry: a permission (something an agent cannot do by default) is declared once by the plugin that enforces it (definePermission: its level — noted, approved or signed — its scope schema, the line the user reads, its lifetime, what it signs) and contributed (Permissions.Permission); the two MCP tools request_permission / release_permission ask for and hand back any of them, and a grant (privileged_grants: permission, scope, level, one waiting or open per conversation and permission) closes on hand-back, the conversation closing, its time running out or the user's Close now. Approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey) sign each signed grant's statement, and the audit (privileged_audit) records every step, each served live; the switch and approver endpoints answer only the user's own browser. Declares and enforces two permissions itself. main.write, main's write gate's authority: every owner-only write on main no browser of the user's sent is allowed with an open grant's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. account.write, live writes to one of the user's real accounts from one agent checkout: each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value.
       - Web:
         - Slots:
           - `privileged-access-pane.actions`
@@ -21510,10 +21515,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GrantCard`
           - `privilegedGrantPane`
       - Server:
-        - Contributes: 25 contributions — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+        - Contributes: 27 contributions — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
           - `resource.declare` ×16
           - `fork-data-exclusion` ×6
           - `ids.kind` ×2
+          - `privileged-access.permission` ×2
           - `trigger` "privileged-access.session-ended"
         - Uses:
           - `database.db`
@@ -21537,42 +21543,48 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `plugins/auth/plugins/privileged-access/server/internal/tables-events.ts`
           - `plugins/auth/plugins/privileged-access/server/internal/tables.ts`
         - Exports (types):
+          - `AnyPermission`
           - `ApprovePorts`
           - `ApproversChangedPayload`
           - `DeliverableApproverChange`
-          - `GrantAsk`
           - `GrantClosedPayload`
           - `GrantRecord`
+          - `OpenedGrant`
           - `OpenedWindow`
+          - `Permission`
+          - `PermissionAsker`
+          - `PermissionDeclaration`
+          - `PermissionLifetime`
           - `RequestOutcome`
+          - `ResolvedScope`
         - Exports (values):
-          - `announceAccountWindow`
-          - `announceAccountWindows`
           - `ApprovalRefused`
           - `approveGrant`
           - `approversChanged`
           - `closeConversationGrants`
           - `closeGrant`
+          - `definePermission`
           - `denyGrant`
           - `expectedSite`
           - `expireWindowJob`
+          - `findPermission`
           - `grantClosed`
-          - `grantSubject`
           - `listApprovers`
           - `listDeliverableApproverChanges`
           - `notifyGrantRequested`
-          - `readBoxWindow`
+          - `notifyGrantsChanged`
+          - `Permissions`
           - `readGrant`
+          - `readLiveGrant`
           - `refusedAs409`
+          - `releaseCall`
           - `requestGrant`
           - `requireUserBrowser`
         - Register:
           - `defineTriggerEvent('privilegedAccess.grantClosed')`
           - `defineTriggerEvent('privilegedAccess.approversChanged')`
-          - `mcpTool('request_main_write')`
-          - `mcpTool('release_main_write')`
-          - `mcpTool('request_account_write')`
-          - `mcpTool('release_account_write')`
+          - `mcpTool('request_permission')`
+          - `mcpTool('release_permission')`
           - `defineJob('privileged-access.window-expire')`
           - `defineJob('privileged-access.session-ended')`
           - `defineJob('retention.main_write_watch')`
@@ -21611,54 +21623,46 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `POST /api/privileged-access/grants/:grantId/close`
           - `POST /api/privileged-access/account-windows/changed`
       - Core:
-        - Uses:
-          - `fields.FieldsRecord`
-          - `fields.nullable`
+        - Uses: 22 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+          - `ids` ×3
+          - `network/live` ×3
+          - `fields/text/config` ×2
+          - `fields` ×2
+          - `infra/namespace` ×2
+          - `packages/list-bound` ×2
+          - `tasks/task-ids` ×2
           - `fields/bool/config.boolField`
           - `fields/date/config.dateField`
           - `fields/int/config.intField`
-          - `fields/text/config.enumTextField`
-          - `fields/text/config.textField`
-          - `ids.defineIdKind`
-          - `ids.idKindField`
-          - `ids.IdOf`
+          - `fields/json/config.jsonField`
           - `infra/endpoints.defineEndpoint`
           - `infra/entities.entityRef`
-          - `infra/namespace.asNamespace`
-          - `infra/namespace.namespaceParts`
-          - `network/live.liveCollection`
-          - `network/live.LiveRowsCollection`
-          - `network/live.liveValue`
-          - `packages/list-bound.cappedList`
-          - `tasks/task-ids.conversationIdKind`
-          - `tasks/task-ids.taskIdKind`
         - Exports (types):
           - `AccountWindow`
           - `AccountWindows`
           - `AccountWriteAnswer`
-          - `AccountWriteStatement`
           - `ApproveGrantBody`
           - `ApproverRole`
           - `ApproversChangeStatement`
           - `AuditEvent`
-          - `BoxWindowStatement`
-          - `BoxWindowTier`
           - `CanonicalValue`
           - `GrantCloseReason`
           - `GrantForStatement`
-          - `GrantKind`
+          - `GrantLevel`
+          - `GrantScope`
           - `GrantState`
-          - `MainWriteStatement`
+          - `GrantStatement`
           - `MainWriteWatchEvent`
           - `MainWriteWatchRow`
           - `PasskeyProof`
+          - `PermissionLevel`
           - `PrivilegedApproverRow`
           - `PrivilegedGrantId`
           - `PrivilegedGrantRow`
           - `ReadReleaseGrantAnswer`
           - `ReleaseGrantAnswer`
+          - `SignedScope`
           - `Statement`
-          - `WindowStatement`
         - Exports (values):
           - `ACCOUNT_WINDOWS_MAX`
           - `accountWindowsChanged`
@@ -21666,8 +21670,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `accountWindowsHere`
           - `AccountWindowsSchema`
           - `AccountWriteAnswerSchema`
-          - `accountWriteStatement`
-          - `AccountWriteStatementSchema`
           - `APPROVAL_METHODS`
           - `approveGrant`
           - `ApproveGrantBodySchema`
@@ -21682,9 +21684,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AUDIT_EVENTS`
           - `auditFields`
           - `bootstrapApprover`
-          - `BOX_WINDOW_TIERS`
-          - `boxWindowPlace`
-          - `BoxWindowStatementSchema`
           - `canonicalJson`
           - `changeApprovers`
           - `checkoutOfNamespace`
@@ -21695,22 +21694,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `gateFields`
           - `GRANT_CLOSE_REASONS`
           - `GRANT_DENY_NOTE_MAX`
-          - `GRANT_KINDS`
+          - `GRANT_LEVELS`
           - `GRANT_REASON_MAX`
           - `GRANT_STATES`
           - `grantFields`
-          - `grantForStatement`
-          - `grantTitle`
-          - `MAIN_WRITE_DEFAULT_MINUTES`
-          - `MAIN_WRITE_MAX_MINUTES`
+          - `GrantScopeSchema`
+          - `grantStatement`
+          - `GrantStatementSchema`
           - `mainWriteGate`
           - `mainWriteGateEntityRef`
-          - `MainWriteStatementSchema`
           - `mainWriteWatch`
           - `mainWriteWatchEntityRef`
           - `mainWriteWatchFields`
           - `PASSKEY_TOKEN_RE`
           - `PasskeyProofSchema`
+          - `PERMISSION_ID_RE`
+          - `PERMISSION_LEVELS`
           - `privilegedApproverChangesEntityRef`
           - `privilegedApprovers`
           - `privilegedApproversEntityRef`
@@ -21725,11 +21724,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `readReleaseGrantAnswer`
           - `recordAccountWrite`
           - `setMainWriteEnforce`
+          - `SignedScopeSchema`
           - `statementTime`
           - `USER_AGENT_MAX`
           - `WATCHED_CALLERS`
-          - `windowStatement`
-          - `WindowStatementSchema`
+          - `WINDOW_DEFAULT_MINUTES`
+          - `WINDOW_MAX_MINUTES`
           - `WRITE_WHAT_MAX`
       - Cross-plugin:
         - Uses tokens:
@@ -28611,14 +28611,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/overlay/image-viewer.AssetThumbnail`
                   - Cross-plugin:
                     - Uses tokens: `ui/tokens/color-palette --destructive`
-                - **`main-write`** — Renders request_main_write, request_box_window and request_account_write MCP tool calls as the live request card (auth/privileged-access's GrantCard): the agent's reason and window length, Approve with Touch ID / Deny while it waits, then the open window's writes and Close now. release_main_write, release_box_window and release_account_write as one line: what was handed back, each grant's chip (opening its card), or nothing to hand back — read through privileged-access's formatReleaseGrantAnswer/readReleaseGrantAnswer, so old transcripts read too.
+                - **`main-write`** — Renders the request_permission MCP tool call as the live request card (auth/privileged-access's GrantCard): the permission asked for, the agent's reason and window length, Approve with Touch ID / Deny while it waits, then what happens under the open grant and Close now. release_permission as one line: what was handed back, each grant's chip (opening its card), or nothing to hand back — read through privileged-access's formatReleaseGrantAnswer/readReleaseGrantAnswer.
                   - Web:
                     - Contributes:
-                      - `renderer` "request_(main_write|box_window)$" → `ParsedToolView`
-                      - `renderer` "request_account_write$" → `ParsedToolView`
-                      - `renderer` "release_main_write$" → `ParsedToolView`
-                      - `renderer` "release_box_window$" → `ParsedToolView`
-                      - `renderer` "release_account_write$" → `ParsedToolView`
+                      - `renderer` "request_permission$" → `ParsedToolView`
+                      - `renderer` "release_permission$" → `ParsedToolView`
                     - Uses:
                       - `active-data/id-chip.IdChip`
                       - `auth/privileged-access.GrantCard`
@@ -28626,6 +28623,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallCard`
                       - `primitives/css/cluster.Cluster`
                       - `primitives/css/text.Text`
+                  - Cross-plugin:
+                    - Uses tokens: `ui/tokens/font-family --font-mono`
                 - **`orchestration-tools`** — Renders the task-orchestration MCP tool calls an agent manages its task tree with: edit_task (the task's chip and the edit in words — renamed, track, prerequisites added or removed, armed or disarmed, handed to a background supervisor; inside, one line per field the call set, from an exhaustive per-field table, so no edit is ever hidden; the schema is strict, so a field this view does not know falls back to the generic card with the raw input), drop_task (the dropped task's chip), task_tree (the tree as the agent read it — status icon, title, track and start words, indented, each row opening the task), list_agents (each agent's standing dot, task title and standing, each row opening its conversation), backlog (a background supervisor's waiting tasks as it read them — status icon, title, held or blocked and the track when not main, each row opening the task; the counts by standing in the row), message_agent (the recipient's chip, the message's first line, then the message and how it was delivered), close_task (the task's chip and its result: closed, nothing to close or refused), open_decision (the decision's chip, its label and question in the row; inside, its state pill, question, options with the recommended one marked, and its body), update_decision (the decision's chip and what the update did — closed, noted, replied…; inside, the new state, outcome, reply, note and any rewritten text), list_decisions (the count and hidden closed ones in the row; inside, one line per decision: its state pill, its chip opening it, where it stands and what the user last sent), read_decision (the decision's chip and state pill, where it stands; inside, the question, lineage, outcome, options, body and thread), turn_for (one line: handed back to the supervisor, or waiting on the user and what for; not recorded when `user` named nothing), become_supervisor (a Supervisor pill and the agent's reason, switched or refused; inside, the reason in full), adopt_task (the task's chip and how it was adopted — after which tasks, armed with which model or not armed) route_task (the task's chip → the background supervisor it went to), read_event_message (the event message's chip, its event and line counts; inside, its lines by stream as markdown; an unknown or no longer kept id in the error tone) and the retired submit_outcome_report (old transcripts: the report's headline and where the work stood — pushed, waiting for its push, nothing to push; inside, the report as markdown and its question). A refusal turns the card to its error tone and shows the tool's reason.
                   - Web:
                     - Contributes:
@@ -40052,7 +40051,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-caption`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-caption`
-            - Imported by: 61 plugins — full list in [`plugins/fields/plugins/json/plugins/config/REFERENCE.md`](../plugins/fields/plugins/json/plugins/config/REFERENCE.md)
+            - Imported by: 62 plugins — full list in [`plugins/fields/plugins/json/plugins/config/REFERENCE.md`](../plugins/fields/plugins/json/plugins/config/REFERENCE.md)
               - `apps` ×18
               - `conversations` ×9
               - `tasks` ×9
@@ -40063,6 +40062,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `integrations` ×2
               - `active-data`
               - `apps-core/app-launcher`
+              - `auth/privileged-access`
               - `history/engine`
               - `media/image-gen/images`
               - `primitives/data-view`
@@ -50419,10 +50419,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `readRunStillRunning`
           - `RUN_TOOL_RESUME_PARAM`
       - Cross-plugin:
-        - Imported by: 40 plugins — full list in [`plugins/infra/plugins/mcp/REFERENCE.md`](../plugins/infra/plugins/mcp/REFERENCE.md)
+        - Imported by: 39 plugins — full list in [`plugins/infra/plugins/mcp/REFERENCE.md`](../plugins/infra/plugins/mcp/REFERENCE.md)
           - `conversations` ×11
           - `tasks` ×9
-          - `apps` ×7
+          - `apps` ×6
           - `debug` ×6
           - `infra` ×2
           - `auth/privileged-access`
@@ -51426,10 +51426,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `runtimeNamespace`
           - `servingSocketPath`
       - Cross-plugin:
-        - Imported by: 95 plugins — full list in [`plugins/infra/plugins/runtime-identity/REFERENCE.md`](../plugins/infra/plugins/runtime-identity/REFERENCE.md)
+        - Imported by: 94 plugins — full list in [`plugins/infra/plugins/runtime-identity/REFERENCE.md`](../plugins/infra/plugins/runtime-identity/REFERENCE.md)
           - `infra` ×18
           - `debug` ×16
-          - `apps` ×13
+          - `apps` ×12
           - `conversations` ×11
           - `build` ×9
           - `tasks` ×5
@@ -82212,12 +82212,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TrackFilingGrantSchema`
           - `TRAILER_LOG_FORMAT`
       - Cross-plugin:
-        - Imported by: 145 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+        - Imported by: 144 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
           - `conversations` ×57
           - `tasks` ×48
-          - `apps` ×6
           - `debug` ×6
           - `active-data` ×5
+          - `apps` ×5
           - `infra` ×3
           - `page` ×3
           - `review` ×3
@@ -84109,8 +84109,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `FontFamilyTokenValues`
             - Exports (values): `fontFamilyGroup`
           - Cross-plugin:
-            - Tokens used by: 179 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
-              - `conversations` ×40
+            - Tokens used by: 180 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
+              - `conversations` ×41
               - `apps` ×37
               - `plugin-meta` ×23
               - `debug` ×20

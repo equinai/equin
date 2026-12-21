@@ -1,6 +1,6 @@
 {
-  "id": "0a08e7d4-05a0-4167-b687-8eeda088d84b",
-  "prevId": "003a6d84-7e6e-4d9b-88b6-aa57b0079549",
+  "id": "8f577f00-eeb0-4e5c-8024-77d196ccf1ee",
+  "prevId": "0a08e7d4-05a0-4167-b687-8eeda088d84b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11844,12 +11844,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "conversation_id": {
           "name": "conversation_id",
           "type": "text",
@@ -11929,24 +11923,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "box_server_id": {
-          "name": "box_server_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "box_site": {
-          "name": "box_site",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "box_tier": {
-          "name": "box_tier",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "assertion": {
           "name": "assertion",
           "type": "text",
@@ -11965,18 +11941,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "checkout": {
-          "name": "checkout",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "provider_id": {
-          "name": "provider_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "writes": {
           "name": "writes",
           "type": "integer",
@@ -11990,11 +11954,47 @@
           "primaryKey": false,
           "notNull": false
         },
-        "box_server_name": {
-          "name": "box_server_name",
+        "kind": {
+          "name": "kind",
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "permission": {
+          "name": "permission",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signed_scope": {
+          "name": "signed_scope",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -12034,8 +12034,8 @@
           "method": "btree",
           "with": {}
         },
-        "privileged_grants_live_per_conversation_kind_idx": {
-          "name": "privileged_grants_live_per_conversation_kind_idx",
+        "privileged_grants_live_per_conversation_permission_idx": {
+          "name": "privileged_grants_live_per_conversation_permission_idx",
           "columns": [
             {
               "expression": "conversation_id",
@@ -12044,7 +12044,7 @@
               "nulls": "last"
             },
             {
-              "expression": "kind",
+              "expression": "permission",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -12056,24 +12056,18 @@
           "method": "btree",
           "with": {}
         },
-        "privileged_grants_account_window_idx": {
-          "name": "privileged_grants_account_window_idx",
+        "privileged_grants_open_by_permission_idx": {
+          "name": "privileged_grants_open_by_permission_idx",
           "columns": [
             {
-              "expression": "checkout",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "provider_id",
+              "expression": "permission",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"privileged_grants\".\"kind\" = 'account.write' AND \"privileged_grants\".\"state\" = 'open'",
+          "where": "\"privileged_grants\".\"state\" = 'open'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -12088,21 +12082,9 @@
           "name": "privileged_grants_close_reason_iff_closed",
           "value": "(\"privileged_grants\".\"state\" = 'closed') = (\"privileged_grants\".\"close_reason\" IS NOT NULL)"
         },
-        "privileged_grants_open_has_credential": {
-          "name": "privileged_grants_open_has_credential",
-          "value": "\"privileged_grants\".\"state\" <> 'open' OR (\"privileged_grants\".\"expires_at\" IS NOT NULL AND CASE \"privileged_grants\".\"kind\" WHEN 'main.write' THEN \"privileged_grants\".\"token_sha256\" IS NOT NULL ELSE \"privileged_grants\".\"assertion\" IS NOT NULL END)"
-        },
-        "privileged_grants_box_scope_iff_box_window": {
-          "name": "privileged_grants_box_scope_iff_box_window",
-          "value": "(\"privileged_grants\".\"kind\" = 'box.window') = COALESCE(\"privileged_grants\".\"box_server_id\" IS NOT NULL AND \"privileged_grants\".\"box_tier\" IN (2, 3) AND (\"privileged_grants\".\"box_tier\" = 3 OR \"privileged_grants\".\"box_site\" IS NOT NULL), false)\n        AND (\"privileged_grants\".\"kind\" = 'box.window' OR (\"privileged_grants\".\"box_site\" IS NULL AND \"privileged_grants\".\"box_server_name\" IS NULL))"
-        },
-        "privileged_grants_account_write_has_no_token": {
-          "name": "privileged_grants_account_write_has_no_token",
-          "value": "\"privileged_grants\".\"kind\" <> 'account.write' OR \"privileged_grants\".\"token_sha256\" IS NULL"
-        },
-        "privileged_grants_account_scope_iff_account_write": {
-          "name": "privileged_grants_account_scope_iff_account_write",
-          "value": "(\"privileged_grants\".\"kind\" = 'account.write') = COALESCE(\"privileged_grants\".\"checkout\" IS NOT NULL AND \"privileged_grants\".\"provider_id\" IS NOT NULL, false)\n        AND (\"privileged_grants\".\"checkout\" IS NULL) = (\"privileged_grants\".\"provider_id\" IS NULL)"
+        "privileged_grants_open_has_proof": {
+          "name": "privileged_grants_open_has_proof",
+          "value": "\"privileged_grants\".\"state\" <> 'open' OR (\"privileged_grants\".\"expires_at\" IS NOT NULL AND num_nonnulls(\"privileged_grants\".\"token_sha256\", \"privileged_grants\".\"assertion\") = 1)"
         }
       },
       "isRLSEnabled": false

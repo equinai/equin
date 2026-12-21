@@ -1,0 +1,610 @@
+{
+  "about": "Golden signed statements, captured from the code before the permission registry (2026-12-21, merge-base 8bd03d9ed4). The bytes a passkey signs and main, central and the box verify: never regenerate to make a test pass.",
+  "cases": [
+    {
+      "name": "main.write · reason plain · round · 1 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 1,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T10:01:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2026-12-08T10:01:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason plain · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2026-12-08T11:00:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason plain · round · 60 min · other",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://localhost:9000",
+        "rpId": "localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://localhost:9000\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2026-12-08T11:00:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason plain · round · 720 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 720,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T22:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2026-12-08T22:00:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason plain · millis · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-08T10:00:00.999Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2026-12-08T11:00:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason plain · yearEnd · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-31T23:59:30.500Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2027-01-01T00:59:30Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-31T23:59:30Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2027-01-01T00:59:30Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason plain · leapDay · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "main.write"
+      },
+      "issuedAt": "2028-02-29T12:00:00.001Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2028-02-29T13:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2028-02-29T12:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2028-02-29T13:00:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason quoted · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "say \"hi\" to it\\ then\ttab and\nnewline",
+        "minutes": 60,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"say \\\"hi\\\" to it\\\\ then\\ttab and\\nnewline\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2026-12-08T11:00:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason unicode · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "réparer l’index — 修复 ✓ 🙂",
+        "minutes": 60,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"réparer l’index — 修复 ✓ 🙂\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2026-12-08T11:00:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason max · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "minutes": 60,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2026-12-08T11:00:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "main.write · reason controls · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "bell\u0007 del nul\u0000 ls ",
+        "minutes": 60,
+        "kind": "main.write"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"main.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"bell\\u0007 del nul\\u0000 ls \",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"notAfter\":\"2026-12-08T11:00:00Z\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason plain · round · 1 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 1,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T10:01:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2026-12-08T10:01:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason plain · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason plain · round · 60 min · other",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://localhost:9000",
+        "rpId": "localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://localhost:9000\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason plain · round · 720 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 720,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T22:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2026-12-08T22:00:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason plain · millis · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-08T10:00:00.999Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason plain · yearEnd · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-31T23:59:30.500Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2027-01-01T00:59:30Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-31T23:59:30Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2027-01-01T00:59:30Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason plain · leapDay · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2028-02-29T12:00:00.001Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2028-02-29T13:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2028-02-29T12:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2028-02-29T13:00:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason quoted · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "say \"hi\" to it\\ then\ttab and\nnewline",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"say \\\"hi\\\" to it\\\\ then\\ttab and\\nnewline\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason unicode · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "réparer l’index — 修复 ✓ 🙂",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"réparer l’index — 修复 ✓ 🙂\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason max · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write google · reason controls · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "bell\u0007 del nul\u0000 ls ",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "att-1797679894-xoblcn",
+        "providerId": "google"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"bell\\u0007 del nul\\u0000 ls \",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"att-1797679894-xoblcn\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"google\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason plain · round · 1 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 1,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T10:01:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2026-12-08T10:01:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason plain · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason plain · round · 60 min · other",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://localhost:9000",
+        "rpId": "localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://localhost:9000\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason plain · round · 720 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 720,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T22:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2026-12-08T22:00:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason plain · millis · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-08T10:00:00.999Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason plain · yearEnd · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-31T23:59:30.500Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2027-01-01T00:59:30Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-31T23:59:30Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2027-01-01T00:59:30Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason plain · leapDay · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "Re-run the failed backup job to confirm the fix",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2028-02-29T12:00:00.001Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2028-02-29T13:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2028-02-29T12:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"Re-run the failed backup job to confirm the fix\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2028-02-29T13:00:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason quoted · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "say \"hi\" to it\\ then\ttab and\nnewline",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"say \\\"hi\\\" to it\\\\ then\\ttab and\\nnewline\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason unicode · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "réparer l’index — 修复 ✓ 🙂",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"réparer l’index — 修复 ✓ 🙂\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason max · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    },
+    {
+      "name": "account.write hyphenated · reason controls · round · 60 min · main",
+      "grant": {
+        "id": "pgr-1796000000-cccccc",
+        "conversationId": "conv-1796000000-aaaaaa",
+        "taskId": "task-1796000000-bbbbbb",
+        "reason": "bell\u0007 del nul\u0000 ls ",
+        "minutes": 60,
+        "kind": "account.write",
+        "checkout": "my checkout",
+        "providerId": "a-b-9"
+      },
+      "issuedAt": "2026-12-08T10:00:00.000Z",
+      "site": {
+        "origin": "http://equin.localhost:8700",
+        "rpId": "equin.localhost"
+      },
+      "statement": "{\"expiresAt\":\"2026-12-08T11:00:00Z\",\"grantId\":\"pgr-1796000000-cccccc\",\"issuedAt\":\"2026-12-08T10:00:00Z\",\"kind\":\"account.write\",\"origin\":\"http://equin.localhost:8700\",\"reason\":\"bell\\u0007 del nul\\u0000 ls \",\"requestedBy\":{\"conversationId\":\"conv-1796000000-aaaaaa\",\"taskId\":\"task-1796000000-bbbbbb\"},\"rpId\":\"equin.localhost\",\"scope\":{\"checkout\":\"my checkout\",\"notAfter\":\"2026-12-08T11:00:00Z\",\"providerId\":\"a-b-9\"},\"uses\":\"window\",\"v\":1}"
+    }
+  ]
+}

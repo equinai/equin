@@ -4456,9 +4456,23 @@
     },
     {
       "version": "7",
+      "when": 1797879962000,
+      "tag": "20261221_190602_751df1ee__permission_registry_backfill",
+      "hash": "751df1ee",
+      "breakpoints": true
+    },
+    {
+      "version": "7",
       "when": 1797882621000,
       "tag": "20261221_195021_4293d528__merged_20261221_1949",
       "hash": "4293d528",
+      "breakpoints": true
+    },
+    {
+      "version": "7",
+      "when": 1797893613000,
+      "tag": "20261221_225333_7139a2be__merged_20261221_2253",
+      "hash": "7139a2be",
       "breakpoints": true
     }
   ]

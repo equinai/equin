@@ -6,7 +6,7 @@ import {
   type ResolveResult,
 } from "@plugins/primitives/plugins/pane/web";
 import { rowOrStale, useLive } from "@plugins/network/plugins/live/web";
-import { grantTitle, privilegedGrants } from "../core";
+import { privilegedGrants } from "../core";
 import { settingsApp } from "@plugins/apps/plugins/settings/plugins/shell/core";
 import { PrivilegedAccessView } from "./components/privileged-access-view";
 import { GrantCard } from "./components/grant-card";
@@ -57,7 +57,7 @@ function useResolveGrant({ grantId }: { grantId: string }): ResolveResult {
 /** "Main write" / "Tier N on <site>" once the grant is read. */
 function useGrantTitle({ grantId }: { grantId: string }): string | undefined {
   const grant = rowOrStale(useLive(privilegedGrants, { id: grantId }));
-  return grant === undefined ? undefined : grantTitle(grant);
+  return grant === undefined ? undefined : grant.title;
 }
 
 function PrivilegedGrantBody() {
