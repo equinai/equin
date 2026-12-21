@@ -6,9 +6,16 @@
 // chart colour entirely — the chart was drawn in the schema's default
 // `--chart-1`, and no failing row pointed at it. The run now reads, in the
 // app's document, every token var the visible elements of the app's theme
-// scope read (their matched rules and style attributes), groups them by the
-// token group declaring each var (`defineTokenGroup`, read statically —
-// value-source's owners), and asks the theme painter which tokens the
+// scope read (their matched rules, style attributes and svg paint
+// attributes; the scope told by its token, since an app's shell and its pane
+// each carry `app:<id>` — counting one element once dropped the whole pane,
+// so a Jukebox run listed no `data-view`, `chart` or `heatmap` and printed
+// that every group read was set), follows each through the custom properties
+// between it and a token (`groupsRead` — a DataView's type pick reads
+// `--role-pick`, which its scope declares as `var(--list-title-role, …)`),
+// groups them by the token group declaring each var (`defineTokenGroup`,
+// read statically — value-source's owners),
+// and asks the theme painter which tokens the
 // scope's theme names: theme-engine stamps each group's `<style>` with the
 // theme's id and the group's tokens it sets (`THEME_ID_ATTR`,
 // `THEME_SET_TOKENS_ATTR`). A group read here that the theme sets nothing
@@ -50,10 +57,30 @@ export interface ThemeGroups {
   themeId: string | null;
   /** The app paints no theme of its own: it wears the desktop's. */
   desktopTheme: boolean;
+  /** Visible elements inside the app's boundary read for its theme. */
+  read: number;
+  /** Visible elements inside it under another theme (an embedded app, a fixed region), by that scope: not read, and said so. */
+  otherThemes: { scope: string; elements: number }[];
   groups: GroupReading[];
 }
 
-type InPageGroup = {
+/**
+ * What the page says about token reads, before any var is followed: every
+ * element the resolution may consult (the counted ones and their ancestors),
+ * the vars each counted element reads for a paint, and the custom properties
+ * each element declares with the vars their values name. Plain data, so the
+ * resolution (`groupsRead`) is a pure function a test can feed a dumped page.
+ */
+export interface ThemeFacts {
+  /** `parent` is an index into this list, -1 above the document's root. */
+  elements: { parent: number; desc: string; counted: boolean }[];
+  /** [element, the vars it reads for a paint] — counted elements only. */
+  reads: [number, string[]][];
+  /** [element, a custom property it declares, the vars its value names] — the union of every declaration of that property matching it. */
+  decls: [number, string, string[]][];
+}
+
+export type GroupRead = {
   group: string;
   readBy: number;
   samples: string[];
@@ -61,14 +88,99 @@ type InPageGroup = {
 };
 
 /**
- * Runs IN the app's frame: the app scope's boundary, the theme stamps of each
- * group's painted block, and per group the visible in-scope elements reading
- * one of its vars.
+ * The token groups the counted elements read, every `var()` followed through
+ * the custom properties between the reading element and the token: a
+ * DataView's type pick is read as `--role-pick`, which its scope declares as
+ * `var(--list-title-role, label)` — the `data-view` group, though no paint
+ * names it. A var is resolved where it is declared: on the nearest of the
+ * element and its ancestors that declares it (custom properties inherit),
+ * every var its value names then resolved from THAT element. A token var
+ * counts as read, and is followed on too (an app's own rule may point it at
+ * another token); the theme's own blocks are not in the facts, so a token's
+ * value as the theme sets it is not followed.
+ *
+ * Every declaration of a property matching one element is taken, not only
+ * the cascade's winner: a group a losing rule names is listed though it does
+ * not paint here — over-reporting a group, never missing one.
  */
-function themeGroupsInPage(arg: {
+export function groupsRead(
+  facts: ThemeFacts,
+  owners: Readonly<Record<string, string>>,
+): GroupRead[] {
+  const declsAt = new Map<number, Map<string, string[]>>();
+  for (const [el, name, refs] of facts.decls) {
+    let m = declsAt.get(el);
+    if (!m) declsAt.set(el, (m = new Map()));
+    m.set(name, [...new Set([...(m.get(name) ?? []), ...refs])]);
+  }
+  // The tokens a var reaches when read at an element, memoized per
+  // (declaring element, var): a page reads the same few vars thousands of
+  // times through the same ancestors.
+  // A result cut short by a cycle is not memoized: read from another entry
+  // point the same var reaches more.
+  const memo = new Map<string, Set<string>>();
+  const reach = (
+    el: number,
+    v: string,
+    path: Set<string>,
+  ): { tokens: Set<string>; cut: boolean } => {
+    let at = el;
+    while (at >= 0 && !declsAt.get(at)?.has(v))
+      at = facts.elements[at]?.parent ?? -1;
+    const key = `${at} ${v}`;
+    const hit = memo.get(key);
+    if (hit) return { tokens: hit, cut: false };
+    const tokens = new Set<string>();
+    if (owners[v] !== undefined) tokens.add(v);
+    if (at < 0) return { tokens, cut: false };
+    if (path.has(key)) return { tokens, cut: true };
+    path.add(key);
+    let cut = false;
+    for (const r of declsAt.get(at)?.get(v) ?? []) {
+      const sub = reach(at, r, path);
+      for (const t of sub.tokens) tokens.add(t);
+      cut ||= sub.cut;
+    }
+    path.delete(key);
+    if (!cut) memo.set(key, tokens);
+    return { tokens, cut };
+  };
+  const byGroup = new Map<
+    string,
+    { els: Set<number>; samples: string[]; vars: Set<string> }
+  >();
+  for (const [el, vars] of facts.reads) {
+    const tokens = new Set<string>();
+    for (const v of vars)
+      for (const t of reach(el, v, new Set()).tokens) tokens.add(t);
+    for (const t of tokens) {
+      const g = owners[t] as string;
+      let e = byGroup.get(g);
+      if (!e)
+        byGroup.set(g, (e = { els: new Set(), samples: [], vars: new Set() }));
+      e.vars.add(t);
+      if (!e.els.has(el)) {
+        e.els.add(el);
+        const d = facts.elements[el]?.desc ?? "?";
+        if (e.samples.length < 3 && !e.samples.includes(d)) e.samples.push(d);
+      }
+    }
+  }
+  return [...byGroup].map(([group, e]) => ({
+    group,
+    readBy: e.els.size,
+    samples: e.samples,
+    varsRead: [...e.vars].sort(),
+  }));
+}
+
+/**
+ * Runs IN the app's frame: the app scope's boundary, the theme stamps of each
+ * group's painted block, and the facts of the visible in-scope elements'
+ * reads (`ThemeFacts`). Self-contained: Playwright serializes it.
+ */
+function themeFactsInPage(arg: {
   root: string | null;
-  /** var → group, for every token var the checkout declares. */
-  owners: Record<string, string>;
   groupIds: string[];
   themeIdAttr: string;
   setAttr: string;
@@ -88,7 +200,8 @@ function themeGroupsInPage(arg: {
       onScope: boolean;
     }
   >;
-  groups: InPageGroup[];
+  facts: ThemeFacts | null;
+  otherThemes: { scope: string; elements: number }[];
 } {
   const rootEl = arg.root === null ? null : document.querySelector(arg.root);
   const within: ParentNode = rootEl ?? document;
@@ -134,82 +247,134 @@ function themeGroupsInPage(arg: {
       onScope: own !== null,
     };
   }
-  if (scopeEl === null) return { scope, stamps, groups: [] };
+  if (scopeEl === null) return { scope, stamps, facts: null, otherThemes: [] };
 
   // An element counts for the app's theme when its nearest theme scope is
   // the app's own, or a sub-theme inside it (a sub-theme sets a few tokens
   // over the app's); a fixed theme's region (the chrome) is another theme.
-  const inScope = new Map<Element, boolean>();
+  // The app's own is told by its TOKEN, not by the element: an app's shell
+  // and its content pane each carry `app:<id>` (Jukebox: the 1400×900 shell
+  // holding the 1144×766 pane), and counting the largest element alone left
+  // out every element of the pane — the DataView rows, the heatmap, the
+  // charts — so a run listed only the sidebar's groups.
   const counts = (el: Element): boolean => {
-    let hit = inScope.get(el);
-    if (hit !== undefined) return hit;
-    const nearest = el.closest("[data-theme-scope]");
-    hit =
-      nearest !== null &&
-      (nearest === scopeEl ||
-        ((nearest.getAttribute("data-theme-scope") ?? "").startsWith("sub:") &&
-          scopeEl.contains(nearest))) &&
+    // The nearest scope that is not a sub-theme decides whose theme it is.
+    let owner = el.closest("[data-theme-scope]");
+    while (
+      owner !== null &&
+      (owner.getAttribute("data-theme-scope") ?? "").startsWith("sub:")
+    ) {
+      owner = owner.parentElement?.closest("[data-theme-scope]") ?? null;
+    }
+    return (
+      owner !== null &&
+      scopeEl.contains(owner) &&
+      owner.getAttribute("data-theme-scope") === scope &&
       (rootEl === null || rootEl.contains(el)) &&
-      visible(el);
-    inScope.set(el, hit);
-    return hit;
+      visible(el)
+    );
   };
-  const byGroup = new Map<
-    string,
-    { els: Set<Element>; samples: string[]; vars: Set<string> }
-  >();
   const describe = (el: Element): string =>
     `${el.tagName.toLowerCase()}${[...el.classList]
       .slice(0, 2)
       .map((c) => `.${c}`)
       .join("")}`;
-  const read = (el: Element, vars: readonly string[]): void => {
-    for (const v of vars) {
-      const g = arg.owners[v];
-      if (g === undefined) continue;
-      let e = byGroup.get(g);
-      if (!e)
-        byGroup.set(g, (e = { els: new Set(), samples: [], vars: new Set() }));
-      e.vars.add(v);
-      if (!e.els.has(el)) {
-        e.els.add(el);
-        const d = describe(el);
-        if (e.samples.length < 3 && !e.samples.includes(d)) e.samples.push(d);
-      }
+  // Every element the resolution may consult: the counted ones and their
+  // ancestors (where an inherited custom property is declared).
+  const elements: ThemeFacts["elements"] = [];
+  const index = new Map<Element, number>();
+  const indexOf = (el: Element, counted: boolean): number => {
+    const known = index.get(el);
+    if (known !== undefined) {
+      if (counted) (elements[known] as { counted: boolean }).counted = true;
+      return known;
     }
+    const i = elements.length;
+    index.set(el, i);
+    elements.push({ parent: -1, desc: describe(el), counted });
+    const up = el.parentElement;
+    (elements[i] as { parent: number }).parent =
+      up === null ? -1 : indexOf(up, false);
+    return i;
   };
-  /** The vars a declaration block READS for a paint: custom-property declarations only declare. */
-  const varsReadIn = (cssText: string): string[] => {
-    const out: string[] = [];
+  const others = new Map<string, number>();
+  for (const el of [scopeEl, ...scopeEl.querySelectorAll("*")]) {
+    if (counts(el)) indexOf(el, true);
+    else if ((rootEl === null || rootEl.contains(el)) && visible(el)) {
+      const s =
+        el.closest("[data-theme-scope]")?.getAttribute("data-theme-scope") ??
+        "(none)";
+      others.set(s, (others.get(s) ?? 0) + 1);
+    }
+  }
+
+  /**
+   * A declaration block split into what it READS for a paint (the vars of
+   * every ordinary property, and every `style(--x …)` an `if()` dispatches
+   * on) and the custom properties it DECLARES, each with the vars its value
+   * names — a declaration reads nothing by itself: what reads it is the
+   * element whose paint names it, maybe several custom properties away.
+   */
+  const split = (
+    cssText: string,
+  ): { reads: string[]; decls: [string, string[]][] } => {
+    const reads: string[] = [];
+    const decls: [string, string[]][] = [];
     let depth = 0;
     let cur = "";
-    const decls: string[] = [];
+    const parts: string[] = [];
     for (const ch of cssText) {
       if (ch === "(") depth++;
       else if (ch === ")") depth--;
       if (ch === ";" && depth === 0) {
-        decls.push(cur);
+        parts.push(cur);
         cur = "";
       } else cur += ch;
     }
-    decls.push(cur);
-    for (const d of decls) {
+    parts.push(cur);
+    for (const d of parts) {
       const colon = d.indexOf(":");
       if (colon < 0) continue;
-      if (d.slice(0, colon).trim().startsWith("--")) continue;
-      for (const m of d.slice(colon + 1).matchAll(/var\(\s*(--[\w-]+)/g)) {
-        out.push(m[1] as string);
-      }
+      const name = d.slice(0, colon).trim();
+      const value = d.slice(colon + 1);
+      const names = [
+        ...[...value.matchAll(/var\(\s*(--[\w-]+)/g)].map(
+          (m) => m[1] as string,
+        ),
+        ...[...value.matchAll(/style\(\s*(--[\w-]+)/g)].map(
+          (m) => m[1] as string,
+        ),
+      ];
+      if (name.startsWith("--")) decls.push([name, names]);
+      else reads.push(...names);
     }
-    return out;
+    return { reads, decls };
   };
-  const visit = (rules: CSSRuleList): void => {
+  const readsOf = new Map<number, Set<string>>();
+  const declsOf: ThemeFacts["decls"] = [];
+  const addReads = (i: number, vars: readonly string[]): void => {
+    if (vars.length === 0) return;
+    let s = readsOf.get(i);
+    if (!s) readsOf.set(i, (s = new Set()));
+    for (const v of vars) s.add(v);
+  };
+  /** `@container style(--x: …)`: the rules inside read `--x` (resolved on the element itself — the query asks its container, which it inherits from). */
+  const queried = (rule: CSSRule): string[] =>
+    "conditionText" in rule && typeof rule.conditionText === "string"
+      ? [...rule.conditionText.matchAll(/style\(\s*(--[\w-]+)/g)].map(
+          (m) => m[1] as string,
+        )
+      : [];
+  const visit = (rules: CSSRuleList, inherited: string[]): void => {
     for (const rule of rules) {
+      const conditions = [...inherited, ...queried(rule)];
       if (rule instanceof CSSStyleRule) {
-        const vars = varsReadIn(rule.style.cssText).filter(
-          (v) => arg.owners[v] !== undefined,
-        );
-        if (vars.length > 0) {
+        const { reads, decls } = split(rule.style.cssText);
+        // A condition is read wherever the rule applies, whatever it does
+        // (a custom property it declares is read further down).
+        const ruleReads =
+          reads.length > 0 || decls.length > 0 ? [...reads, ...conditions] : [];
+        if (ruleReads.length > 0 || decls.length > 0) {
           let matched: NodeListOf<Element> | null = null;
           try {
             matched = document.querySelectorAll(rule.selectorText);
@@ -219,15 +384,33 @@ function themeGroupsInPage(arg: {
             if (!(err instanceof DOMException && err.name === "SyntaxError"))
               throw err;
           }
-          for (const el of matched ?? []) if (counts(el)) read(el, vars);
+          for (const el of matched ?? []) {
+            const i = index.get(el);
+            if (i === undefined) continue;
+            if ((elements[i] as { counted: boolean }).counted)
+              addReads(i, ruleReads);
+            for (const [name, refs] of decls) declsOf.push([i, name, refs]);
+          }
         }
       }
       if ("cssRules" in rule && rule.cssRules instanceof CSSRuleList) {
-        visit(rule.cssRules);
+        visit(rule.cssRules, conditions);
+      }
+      // An `@import`ed sheet's rules are its own sheet's, not the rule's.
+      if (rule instanceof CSSImportRule && rule.styleSheet !== null) {
+        let imported: CSSRuleList | null = null;
+        try {
+          imported = rule.styleSheet.cssRules;
+        } catch (err) {
+          if (!(err instanceof DOMException && err.name === "SecurityError"))
+            throw err;
+        }
+        if (imported !== null) visit(imported, conditions);
       }
     }
   };
-  for (const sheet of document.styleSheets) {
+  const sheets = [...document.styleSheets, ...document.adoptedStyleSheets];
+  for (const sheet of sheets) {
     const id =
       sheet.ownerNode instanceof Element ? (sheet.ownerNode.id ?? "") : "";
     if (arg.stylePrefixes.some((p) => id.startsWith(p))) continue;
@@ -241,30 +424,31 @@ function themeGroupsInPage(arg: {
         throw err;
       continue;
     }
-    visit(rules);
+    visit(rules, []);
   }
-  // Style attributes and svg paint attributes (a chart's `fill="var(--chart-1)"`).
-  for (const el of scopeEl.querySelectorAll(
-    "[style*='var('], [fill*='var('], [stroke*='var('], [stop-color*='var(']",
-  )) {
-    if (!counts(el)) continue;
-    const text = [
-      el.getAttribute("style") ?? "",
-      ...["fill", "stroke", "stop-color"].map(
-        (a) => `${a}: ${el.getAttribute(a) ?? ""}`,
-      ),
-    ].join(";");
-    read(el, varsReadIn(text));
+  // Style attributes (a pick scope's `--role-pick: var(--list-title-role)`,
+  // a heat cell's `background: color-mix(… var(--chart-1) …)`) and svg paint
+  // attributes (a chart's `fill="var(--chart-1)"`).
+  for (const [el, i] of index) {
+    const style = el.getAttribute("style") ?? "";
+    const paint = ["fill", "stroke", "stop-color"]
+      .map((a) => [a, el.getAttribute(a) ?? ""] as const)
+      .filter(([, v]) => v.includes("var("))
+      .map(([a, v]) => `${a}: ${v}`);
+    if (!style.includes("--") && paint.length === 0) continue;
+    const { reads, decls } = split([style, ...paint].join(";"));
+    if ((elements[i] as { counted: boolean }).counted) addReads(i, reads);
+    for (const [name, refs] of decls) declsOf.push([i, name, refs]);
   }
   return {
     scope,
     stamps,
-    groups: [...byGroup].map(([group, e]) => ({
-      group,
-      readBy: e.els.size,
-      samples: e.samples,
-      varsRead: [...e.vars].sort(),
-    })),
+    otherThemes: [...others].map(([s, n]) => ({ scope: s, elements: n })),
+    facts: {
+      elements,
+      reads: [...readsOf].map(([i, s]) => [i, [...s]]),
+      decls: declsOf,
+    },
   };
 }
 
@@ -280,9 +464,8 @@ export async function readThemeGroups(
   owners: ReadonlyMap<string, TokenOwner>,
 ): Promise<ThemeGroups> {
   const groupIds = [...new Set([...owners.values()].map((o) => o.group))];
-  const res = await frame.evaluate(themeGroupsInPage, {
+  const res = await frame.evaluate(themeFactsInPage, {
     root,
-    owners: Object.fromEntries([...owners].map(([v, o]) => [v, o.group])),
     groupIds,
     themeIdAttr: THEME_ID_ATTR,
     setAttr: THEME_SET_TOKENS_ATTR,
@@ -291,7 +474,14 @@ export async function readThemeGroups(
     rootStyleId: themeStyleId("{group}"),
   });
   const fileOf = new Map([...owners.values()].map((o) => [o.group, o.file]));
-  const groups: GroupReading[] = res.groups.map((g) => {
+  const read =
+    res.facts === null
+      ? []
+      : groupsRead(
+          res.facts,
+          Object.fromEntries([...owners].map(([v, o]) => [v, o.group])),
+        );
+  const groups: GroupReading[] = read.map((g) => {
     const stamp = res.stamps[g.group];
     if (stamp?.found !== true) {
       // No block at all: the page paints no theme for this group, so every
@@ -330,6 +520,8 @@ export async function readThemeGroups(
   const anyStamp = Object.values(res.stamps).find((s) => s.themeId !== null);
   return {
     scope: res.scope,
+    read: res.facts?.elements.filter((e) => e.counted).length ?? 0,
+    otherThemes: res.otherThemes,
     themeId: anyStamp?.themeId ?? null,
     // Only said of an app whose boundary was found: with none, no scope's
     // blocks could be looked up at all.
@@ -357,7 +549,13 @@ export function themeGroupsText(
       t.desktopTheme
         ? " — the DESKTOP's: the app paints no theme of its own"
         : ""
-    }): ${t.groups.length} token groups read by this view`,
+    }): ${t.groups.length} token groups read by this view, from ${t.read} visible element(s) in the app's theme${
+      t.otherThemes.length > 0
+        ? ` (not read, under another theme: ${t.otherThemes
+            .map((o) => `${o.elements} in ${o.scope}`)
+            .join(", ")})`
+        : ""
+    }`,
   ];
   const w = Math.max(5, ...t.groups.map((g) => g.group.length));
   for (const g of t.groups) {

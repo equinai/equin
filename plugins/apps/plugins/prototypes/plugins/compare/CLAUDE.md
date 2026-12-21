@@ -823,11 +823,22 @@ drew the schema's default `--chart-1` and no row pointed at it). After the
 coverage block each state prints `theme groups` (`e2e/theme-groups.ts`):
 
 - every token group the app's visible elements in its theme scope read — the
-  vars in their matched rules (custom-property declarations only declare, the
+  vars in their matched rules (`@import`ed and adopted sheets too; the
   theme's own blocks are left out), their style attributes and svg paint
-  attributes (`fill="var(--chart-1)"`), each var's group read statically as
-  for value sources; elements under another theme's region (the chrome's
-  fixed theme) do not count, a sub-theme's inside the app do;
+  attributes (`fill="var(--chart-1)"`), and each `style(--x …)` an `if()` or
+  a container query dispatches on, each var's group read statically as for
+  value sources. **A var is followed through the custom properties between
+  it and a token** (`groupsRead`, a pure function over the page's facts): a
+  DataView's type pick is read as `--role-pick`, which its scope declares as
+  `var(--list-title-role, …)` — resolved on the nearest of the element and its
+  ancestors declaring it, the vars its value names resolved from there. Every
+  declaration of a property matching one element is taken, not only the
+  cascade's winner: a group can be over-reported, never missed. The app's
+  theme is told by its scope's token, not its element: an app's shell and its
+  pane each carry `app:<id>`, and every element under either counts (a
+  sub-theme's inside the app too); elements under another theme (the chrome's
+  fixed theme, an embedded app) do not, and the block's first line says how
+  many elements it read and how many it left out under which scope;
 - which of the group's tokens the scope's theme sets: theme-engine stamps
   each group's painted `<style>` with the theme's id and the tokens its
   `extends` chain names (`THEME_ID_ATTR`, `THEME_SET_TOKENS_ATTR`, theme-engine
