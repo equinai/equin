@@ -30296,9 +30296,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConfigV2.WebRegister` "config"
               - `Reports.KindView` → `VoiceModeFailedKindView`
               - `JsonlRowActions.Item` "read-aloud" → `ReadAloudAction`
-            - Uses: 57 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/voice-mode/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/voice-mode/REFERENCE.md)
+            - Uses: 58 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/voice-mode/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/voice-mode/REFERENCE.md)
               - `media/speech` ×9
-              - `primitives/css/ui-kit` ×8
+              - `primitives/css/ui-kit` ×5
               - `primitives/text-editor` ×5
               - `conversations/conversation-view` ×4
               - `conversations/conversation-view/jsonl-viewer/assistant-text` ×3
@@ -30306,6 +30306,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `config_v2` ×2
               - `conversations/conversation-view/jsonl-viewer/row-actions` ×2
               - `conversations/conversation-view/pending-turn` ×2
+              - `primitives/css/toggle-chip` ×2
               - `primitives/latest-ref` ×2
               - `reports` ×2
               - `conversations/conversation-view/prompt-input.useSetConversationPromptDraft`
@@ -30315,8 +30316,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.useLive`
               - `primitives/css/badge.Badge`
               - `primitives/css/fill.Fill`
+              - `primitives/css/grid.Grid`
               - `primitives/css/inline.Inline`
               - `primitives/css/rigid.rigidClass`
+              - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
               - `primitives/log-channels.clientLog`
@@ -63885,11 +63888,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Grid`
               - `gridFullRowClass`
           - Cross-plugin:
-            - Imported by: 50 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
+            - Imported by: 51 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
               - `apps` ×22
               - `primitives` ×9
+              - `conversations` ×4
               - `debug` ×4
-              - `conversations` ×3
               - `stats` ×3
               - `ui` ×3
               - `tasks` ×2
@@ -64716,9 +64719,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 537 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 538 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×145
-              - `conversations` ×86
+              - `conversations` ×87
               - `primitives` ×63
               - `debug` ×39
               - `ui` ×36
@@ -65228,14 +65231,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/shape` ×5
               - `ui/tokens/shadow --shadow-segment-on`
-            - Imported by: 64 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
+            - Imported by: 65 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
               - `apps` ×27
               - `primitives` ×8
               - `debug` ×5
               - `stats` ×5
               - `page` ×4
+              - `conversations` ×3
               - `config_v2` ×2
-              - `conversations` ×2
               - `fields` ×2
               - `tasks` ×2
               - `ui` ×2

@@ -87,6 +87,8 @@ await withBrowser(
     const state = page.locator(STATE).first();
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
+    // The voice pill: "Voice", then the speaker's name.
+    const voiceButton = page.getByRole("button", { name: /^Voice/ });
     const turnOn = async (): Promise<void> => {
       await button("Turn on").click();
       const ready = await waitFor(
@@ -98,10 +100,9 @@ await withBrowser(
         throw new Error(`voice never opened: ${await state.innerText()}`);
     };
     const pick = async (id: string): Promise<void> => {
-      await button("Voice").click();
-      await page
-        .getByRole("menuitemradio", { name: new RegExp(`^${labelOf(id)}`) })
-        .click();
+      await voiceButton.click();
+      await page.getByRole("radio", { name: labelOf(id), exact: true }).click();
+      await page.keyboard.press("Escape");
     };
 
     await boot(page, url, { marker: STATE });
@@ -149,8 +150,8 @@ await withBrowser(
     r.eq("…in the picked voice", sessions.at(-1)!.voice, other);
     r.ok(
       "the surface names it",
-      (await button("Voice").innerText()).includes(labelOf(other)),
-      await button("Voice").innerText(),
+      (await voiceButton.innerText()).includes(labelOf(other)),
+      await voiceButton.innerText(),
     );
 
     // Put the voice that was set back.

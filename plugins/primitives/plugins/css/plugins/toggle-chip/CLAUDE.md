@@ -111,14 +111,14 @@ filter rule reads as "custom").
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/shape` ×5
     - `ui/tokens/shadow --shadow-segment-on`
-  - Imported by: 64 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 65 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×27
     - `primitives` ×8
     - `debug` ×5
     - `stats` ×5
     - `page` ×4
+    - `conversations` ×3
     - `config_v2` ×2
-    - `conversations` ×2
     - `fields` ×2
     - `tasks` ×2
     - `ui` ×2

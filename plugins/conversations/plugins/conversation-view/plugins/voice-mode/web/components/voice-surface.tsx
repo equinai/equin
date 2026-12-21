@@ -8,13 +8,17 @@ import {
 import type { SpeechSetup } from "@plugins/media/plugins/speech/web";
 import {
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSection,
-  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
+import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import {
+  SegmentedControl,
+  ToggleChip,
+} from "@plugins/primitives/plugins/css/plugins/toggle-chip/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
@@ -38,6 +42,7 @@ const checkIcon = symbol("check");
 const closeIcon = symbol("close");
 const downloadIcon = symbol("download");
 const chevronIcon = symbol("expand-more");
+const voiceIcon = symbol("record-voice-over");
 
 /** Whose voice the surface shows, and what it does: the wave's look. */
 export type VoiceTone =
@@ -386,20 +391,34 @@ function Wave({ tone }: { tone: VoiceTone }) {
 
 const LANGUAGE_NAMES = new Intl.DisplayNames(["en"], { type: "language" });
 
+const GENDERS = [
+  { id: "female", label: "Women" },
+  { id: "male", label: "Men" },
+] as const;
+
 /**
- * The voice pill: the voices of the reply's language, by accent, each with
- * its gender (the agent's wording follows it), then the pace they are played
- * at. A pick is the user's setting — it holds across reloads; a new voice
- * introduces itself, a new pace is heard from the next sentence on.
+ * The voice control: a pill that says it is the voice (icon, "Voice", the
+ * speaker's name, the speed when it is not normal), opening a panel of the
+ * reply's language's voices — a grid by accent, a row per gender (the
+ * agent's wording follows it) — and the speed they are played at on one row.
+ * A pick is the user's setting — it holds across reloads; a new voice
+ * introduces itself, a new speed is heard from the next sentence on. The
+ * panel stays open on a pick, so voices can be tried one after the other.
  */
 function VoicePicker({ mode }: { mode: VoiceMode }) {
   const voices = speechVoicesFor(mode.voice.language);
   const locales = [...new Set(voices.map((v) => v.locale))];
+  const accent = (locale: string): string =>
+    LANGUAGE_NAMES.of(locale) ?? locale;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="outline" aria-label="Voice" tooltip="Voice" />}
+    <Popover>
+      <PopoverTrigger
+        render={<Button variant="outline" tooltip="Voice and speed" />}
       >
+        <Icon icon={voiceIcon} />
+        <Text variant="caption" tone="muted">
+          Voice
+        </Text>
         {mode.voice.label}
         {mode.pace !== 1 && (
           <Text variant="caption" tone="faint">
@@ -407,44 +426,71 @@ function VoicePicker({ mode }: { mode: VoiceMode }) {
           </Text>
         )}
         <Icon icon={chevronIcon} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuRadioGroup
-          value={mode.voice.id}
-          onValueChange={(id: string) => mode.pickVoice(id)}
-        >
-          {locales.map((locale) => (
-            <DropdownMenuSection
-              key={locale}
-              label={LANGUAGE_NAMES.of(locale) ?? locale}
-            >
-              {voices
-                .filter((v) => v.locale === locale)
-                .map((v) => (
-                  <DropdownMenuRadioItem key={v.id} value={v.id}>
-                    <Fill>{v.label}</Fill>
-                    <Text variant="caption" tone="faint">
-                      {v.gender}
-                    </Text>
-                  </DropdownMenuRadioItem>
-                ))}
-            </DropdownMenuSection>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuRadioGroup
-          value={String(mode.pace)}
-          onValueChange={(value: string) => mode.pickPace(speechPace(value))}
-        >
-          <DropdownMenuSection label="Pace">
-            {SPEECH_PACES.map((p) => (
-              <DropdownMenuRadioItem key={p} value={String(p)}>
-                {speechPaceLabel(p)}
-              </DropdownMenuRadioItem>
+      </PopoverTrigger>
+      <PopoverContent align="start" side="top" width="2xl">
+        <Stack gap="md">
+          <Inline gap="sm" align="baseline">
+            <Text variant="label">Voice</Text>
+            <Text variant="caption" tone="faint">
+              {mode.voice.label} · {accent(mode.voice.locale)},{" "}
+              {mode.voice.gender}
+            </Text>
+          </Inline>
+          <Stack gap="md" role="radiogroup" aria-label="Voice">
+            {locales.map((locale) => (
+              <Stack key={locale} gap="xs">
+                <Text variant="caption" tone="faint">
+                  {accent(locale)}
+                </Text>
+                {GENDERS.map((gender) => {
+                  const row = voices.filter(
+                    (v) => v.locale === locale && v.gender === gender.id,
+                  );
+                  if (row.length === 0) return null;
+                  return (
+                    <Grid key={gender.id} cols={4} gap="xs" align="center">
+                      <Text variant="caption" tone="muted">
+                        {gender.label}
+                      </Text>
+                      {row.map((v) => (
+                        <ToggleChip
+                          key={v.id}
+                          variant="tinted"
+                          role="radio"
+                          aria-checked={v.id === mode.voice.id}
+                          active={v.id === mode.voice.id}
+                          onClick={() => mode.pickVoice(v.id)}
+                        >
+                          {v.label}
+                        </ToggleChip>
+                      ))}
+                    </Grid>
+                  );
+                })}
+              </Stack>
             ))}
-          </DropdownMenuSection>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          </Stack>
+          <Stack gap="xs">
+            <Inline gap="sm" align="baseline" justify="between">
+              <Text variant="label">Speed</Text>
+              <Text variant="caption" tone="faint">
+                {mode.pace === 1 ? "Normal" : speechPaceLabel(mode.pace)}
+              </Text>
+            </Inline>
+            <SegmentedControl
+              variant="track"
+              label="Speed"
+              options={SPEECH_PACES.map((p) => ({
+                id: String(p),
+                label: p === 1 ? "1×" : speechPaceLabel(p),
+              }))}
+              value={String(mode.pace)}
+              onChange={(value) => mode.pickPace(speechPace(value))}
+            />
+          </Stack>
+        </Stack>
+      </PopoverContent>
+    </Popover>
   );
 }
 

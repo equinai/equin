@@ -279,9 +279,9 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
     - `ConfigV2.WebRegister` "config"
     - `Reports.KindView` → `VoiceModeFailedKindView`
     - `JsonlRowActions.Item` "read-aloud" → `ReadAloudAction`
-  - Uses: 57 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 58 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `media/speech` ×9
-    - `primitives/css/ui-kit` ×8
+    - `primitives/css/ui-kit` ×5
     - `primitives/text-editor` ×5
     - `conversations/conversation-view` ×4
     - `conversations/conversation-view/jsonl-viewer/assistant-text` ×3
@@ -289,6 +289,7 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
     - `config_v2` ×2
     - `conversations/conversation-view/jsonl-viewer/row-actions` ×2
     - `conversations/conversation-view/pending-turn` ×2
+    - `primitives/css/toggle-chip` ×2
     - `primitives/latest-ref` ×2
     - `reports` ×2
     - `conversations/conversation-view/prompt-input.useSetConversationPromptDraft`
@@ -298,8 +299,10 @@ Design: `research/2026-12-18-conversations-voice-mode-home-start.md`.
     - `network/live.useLive`
     - `primitives/css/badge.Badge`
     - `primitives/css/fill.Fill`
+    - `primitives/css/grid.Grid`
     - `primitives/css/inline.Inline`
     - `primitives/css/rigid.rigidClass`
+    - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
     - `primitives/log-channels.clientLog`

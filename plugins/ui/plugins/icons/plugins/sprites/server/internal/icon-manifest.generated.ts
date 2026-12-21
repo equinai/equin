@@ -321,6 +321,7 @@ export const ICON_MANIFEST: {
     "push-pin",
     "queue-music",
     "radio-button-unchecked",
+    "record-voice-over",
     "refresh",
     "remove",
     "reorder",

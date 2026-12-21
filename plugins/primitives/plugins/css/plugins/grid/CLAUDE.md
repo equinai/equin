@@ -83,11 +83,11 @@ A class, not a wrapper: a wrapper would be the grid item instead.
     - `Grid`
     - `gridFullRowClass`
 - Cross-plugin:
-  - Imported by: 50 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 51 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×22
     - `primitives` ×9
+    - `conversations` ×4
     - `debug` ×4
-    - `conversations` ×3
     - `stats` ×3
     - `ui` ×3
     - `tasks` ×2

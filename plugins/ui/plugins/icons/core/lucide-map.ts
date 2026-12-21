@@ -357,6 +357,7 @@ export const LUCIDE_MAP = {
   "push-pin": "pin",
   "queue-music": "list-music",
   "radio-button-unchecked": "circle",
+  "record-voice-over": "speech",
   refresh: "refresh-cw",
   remove: "minus",
   reorder: "menu",
