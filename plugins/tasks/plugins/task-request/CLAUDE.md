@@ -24,8 +24,9 @@ and supervisors — who rank user asks above agent findings — had no way to te
     a template this agent was launched with, never count alone. Evidence
     `{ kind: "launch", turnId, personWordsId }`.
   - `{ decision: "dec-…" | "D23" }` — a decision of the filer's own task with
-    a pick of the user's (`answer` / `recorded` exchange with a pick; a note
-    alone may be a question, not an ask).
+    an answer of the user's: their latest pick, or their latest note when they
+    picked no option (they often answer in a sentence). A note may be a
+    question; its words are recorded verbatim, so a reader sees which.
   - Not found → the filing is refused. Found → `tasks_ext_user_request` holds
     the filing conversation, the evidence (turn id, or decision + exchange)
     and the user's words, written in the task's own transaction.

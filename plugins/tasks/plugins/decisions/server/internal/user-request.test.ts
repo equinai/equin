@@ -1,7 +1,7 @@
 /**
  * The decision lookup behind `add_task`'s `user_request.decision`, against the
  * REAL worktree DB inside rolled-back transactions (`worktreeDbScenario`):
- * only a pick of the user's, on the filer's own task, counts.
+ * only the user's own pick or note, on the filer's own task, counts.
  *
  * Run: `./equin test plugins/tasks/plugins/decisions`.
  */
@@ -83,11 +83,36 @@ describe("latestUserAnswer", () => {
     });
   });
 
-  test("a note alone (a question) is not an answer to cite", async () => {
+  test("a note alone is found, in the user's own words", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const c = await caller(tx);
+      const id = await open(tx, c);
+      await exchange(tx, id, "question", null, "Do it once it is ready");
+      expect(await latestUserAnswer("D1", c.taskId, tx)).toMatchObject({
+        kind: "found",
+        decisionId: id,
+        words: "Do it once it is ready",
+      });
+    });
+  });
+
+  test("a pick wins over a note", async () => {
     await worktreeDbScenario(async (tx) => {
       const c = await caller(tx);
       const id = await open(tx, c);
       await exchange(tx, id, "question", null, "why?");
+      await exchange(tx, id, "answer", "A", null);
+      expect(await latestUserAnswer("D1", c.taskId, tx)).toMatchObject({
+        kind: "found",
+        words: "picked A (File it.)",
+      });
+    });
+  });
+
+  test("a decision the user has not answered is refused", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const c = await caller(tx);
+      await open(tx, c);
       expect((await latestUserAnswer("D1", c.taskId, tx)).kind).toBe("refused");
     });
   });

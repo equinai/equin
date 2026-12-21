@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { db, type DbExecutor } from "@plugins/database/server";
 import { taskIdKind } from "@plugins/tasks/plugins/task-ids/core";
 import {
@@ -8,15 +8,17 @@ import {
 import { decisionIdKind, type DecisionOption } from "../../core";
 import { _decisionExchanges, _decisions } from "./tables";
 
-/** The thread kinds that carry the user's pick: an answer, and one kept for a
- *  finished agent. A note alone (`question`) may ask "why?" — not an ask. */
-const PICK_EXCHANGE_KINDS = ["answer", "recorded"] as const;
+/** The thread kinds the user writes: a pick, a note alone (`question`), and
+ *  either one kept for a finished agent. */
+const USER_EXCHANGE_KINDS = ["answer", "question", "recorded"] as const;
 
 /**
- * The user's latest pick on decision `ref` (its id, or a label of task
- * `taskId`) — what an agent cites as `add_task`'s `user_request.decision`
- * (tasks/task-request). Only a decision of the filer's own task: another
- * task's answer is not this filer's to relay.
+ * The user's answer to decision `ref` (its id, or a label of task `taskId`) —
+ * what an agent cites as `add_task`'s `user_request.decision`
+ * (tasks/task-request): their latest pick, or their latest note when they
+ * picked no option. A note may be a question rather than an ask; its words are
+ * recorded verbatim, so a reader sees which. Only a decision of the filer's own
+ * task: another task's answer is not this filer's to relay.
  */
 export async function latestUserAnswer(
   ref: string,
@@ -58,16 +60,22 @@ export async function latestUserAnswer(
     .where(
       and(
         eq(_decisionExchanges.decisionId, decision.id),
-        inArray(_decisionExchanges.kind, [...PICK_EXCHANGE_KINDS]),
-        isNotNull(_decisionExchanges.pick),
+        inArray(_decisionExchanges.kind, [...USER_EXCHANGE_KINDS]),
+        or(
+          isNotNull(_decisionExchanges.pick),
+          isNotNull(_decisionExchanges.userText),
+        ),
       ),
     )
-    .orderBy(desc(_decisionExchanges.createdAt))
+    .orderBy(
+      desc(isNotNull(_decisionExchanges.pick)),
+      desc(_decisionExchanges.createdAt),
+    )
     .limit(1);
   if (answer === undefined)
     return {
       kind: "refused",
-      message: `the user has not picked an option of ${decision.label} (${decision.id}) yet (a note alone is not an answer you can cite).`,
+      message: `the user has not answered ${decision.label} (${decision.id}) yet: no option picked, no note written.`,
     };
   return {
     kind: "found",

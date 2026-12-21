@@ -43,7 +43,7 @@ export const UserRequestCitationSchema = z.union([
         .trim()
         .min(1)
         .describe(
-          "A decision of your task the user answered with a pick: its id (`dec-…`) or its label (`D23`). The pick and its note are recorded as the user's words.",
+          "A decision of your task the user answered, with a pick or a note of their own: its id (`dec-…`) or its label (`D23`). Their pick and its note, or their latest note when they picked no option, are recorded as the user's words.",
         ),
     })
     .strict(),
@@ -113,7 +113,7 @@ export const taskUserRequestShape = defineExtensionShape({
     conversationId: textField(),
     evidence: jsonField({ schema: UserRequestEvidenceSchema }),
     /** The user's words the evidence holds: the quoted part of their turn, or
-     *  their decision answer (pick and note). */
+     *  their decision answer (pick, note or both). */
     words: textField(),
   },
 });

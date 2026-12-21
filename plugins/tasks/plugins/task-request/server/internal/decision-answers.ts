@@ -7,7 +7,7 @@ export type DecisionAnswerLookup =
       decisionId: string;
       label: string;
       exchangeId: string;
-      /** The user's answer in words: the option picked, then the note. */
+      /** The user's answer in words: the option picked, the note, or both. */
       words: string;
     }
   | { kind: "refused"; message: string };
