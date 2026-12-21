@@ -6,9 +6,10 @@ import {
   _flashcardsDecks,
   _flashcardsNodes,
   _flashcardsPlacements,
+  readDeck,
+  type DeckRow,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/server";
 import {
-  deckIdKind,
   directionKey,
   type CardId,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
@@ -121,24 +122,17 @@ export async function readRound(
 }
 
 /** One deck's section bars in its current direction, and its running round. */
-export async function loadDeckProgress(rawId: string): Promise<DeckProgress> {
-  const deckId = deckIdKind.parse(rawId);
-  const [deck] = await db
-    .select({
-      showFaces: _flashcardsDecks.showFaces,
-      recallFaces: _flashcardsDecks.recallFaces,
-      pickedNodeIds: _flashcardsDecks.pickedNodeIds,
-    })
-    .from(_flashcardsDecks)
-    .where(eq(_flashcardsDecks.id, deckId));
-  if (deck === undefined)
-    throw new Error(`flashcards.progress: no deck ${deckId}`);
+export async function loadDeckProgress(
+  exec: Pick<Db, "select">,
+  deck: DeckRow,
+): Promise<DeckProgress> {
+  const deckId = deck.id;
   const direction = directionKey({
     show: deck.showFaces,
     recall: deck.recallFaces,
   });
   const [nodes, placements, memory, [open]] = await Promise.all([
-    db
+    exec
       .select({
         id: _flashcardsNodes.id,
         parentId: _flashcardsNodes.parentId,
@@ -146,7 +140,7 @@ export async function loadDeckProgress(rawId: string): Promise<DeckProgress> {
       })
       .from(_flashcardsNodes)
       .where(eq(_flashcardsNodes.deckId, deckId)),
-    db
+    exec
       .select({
         cardId: _flashcardsPlacements.cardId,
         nodeId: _flashcardsPlacements.nodeId,
@@ -154,7 +148,7 @@ export async function loadDeckProgress(rawId: string): Promise<DeckProgress> {
       })
       .from(_flashcardsPlacements)
       .where(eq(_flashcardsPlacements.deckId, deckId)),
-    db
+    exec
       .select({
         cardId: _flashcardsMemory.cardId,
         lastAnswer: _flashcardsMemory.lastAnswer,
@@ -166,7 +160,7 @@ export async function loadDeckProgress(rawId: string): Promise<DeckProgress> {
           eq(_flashcardsMemory.direction, direction),
         ),
       ),
-    db
+    exec
       .select({ id: _flashcardsRounds.id })
       .from(_flashcardsRounds)
       .where(
@@ -195,23 +189,17 @@ export async function loadDeckProgress(rawId: string): Promise<DeckProgress> {
 }
 
 /** Each card's memory and times asked in the deck's current direction (`flashcards.deck-memory`). */
-export async function loadDeckMemory(rawId: string): Promise<DeckMemory> {
-  const deckId = deckIdKind.parse(rawId);
-  const [deck] = await db
-    .select({
-      showFaces: _flashcardsDecks.showFaces,
-      recallFaces: _flashcardsDecks.recallFaces,
-    })
-    .from(_flashcardsDecks)
-    .where(eq(_flashcardsDecks.id, deckId));
-  if (deck === undefined)
-    throw new Error(`flashcards.deck-memory: no deck ${deckId}`);
+export async function loadDeckMemory(
+  exec: Pick<Db, "select">,
+  deck: DeckRow,
+): Promise<DeckMemory> {
+  const deckId = deck.id;
   const direction = directionKey({
     show: deck.showFaces,
     recall: deck.recallFaces,
   });
   const [memory, asked] = await Promise.all([
-    db
+    exec
       .select({
         cardId: _flashcardsMemory.cardId,
         fsrs: _flashcardsMemory.fsrs,
@@ -228,7 +216,7 @@ export async function loadDeckMemory(rawId: string): Promise<DeckMemory> {
       .orderBy(asc(_flashcardsMemory.cardId)),
     // Every time a round asked the card: its answers, a change of an
     // answer (`amends`) aside — it asks nothing.
-    db
+    exec
       .select({ cardId: _flashcardsAnswers.cardId, n: count() })
       .from(_flashcardsAnswers)
       .innerJoin(
@@ -285,7 +273,8 @@ export const progressServed = serveValue(flashcardsProgress, {
     reason:
       "a deck's direction and picked sections, its tree and where its cards sit, what is known in that direction, and its running round",
   },
-  loader: ({ deckId }) => loadDeckProgress(deckId),
+  loader: ({ deckId }) =>
+    readDeck(db, deckId, (deck) => loadDeckProgress(db, deck)),
 });
 
 export const deckMemoryServed = serveValue(flashcardsDeckMemory, {
@@ -300,5 +289,6 @@ export const deckMemoryServed = serveValue(flashcardsDeckMemory, {
     reason:
       "a deck's direction, its cards' memory in it, and the answers its rounds logged in it",
   },
-  loader: ({ deckId }) => loadDeckMemory(deckId),
+  loader: ({ deckId }) =>
+    readDeck(db, deckId, (deck) => loadDeckMemory(db, deck)),
 });

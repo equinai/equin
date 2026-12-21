@@ -13,7 +13,8 @@ share reads the same when it is picked again.
   since is dropped there.
 - Delete: `deletePresetEndpoint`.
 - Read: `useLive(flashcardsPresets, { deckId })`, each preset with `known` /
-  `total` in the deck's current direction.
+  `total` in the deck's current direction — decks' `DeckRead` (`found` or
+  `no-such-deck`).
 
 The chips are the `selector` plugin's (`PresetBar`).
 
@@ -33,6 +34,8 @@ The chips are the `selector` plugin's (`PresetBar`).
     - `apps/flashcards/decks._flashcardsDecks`
     - `apps/flashcards/decks._flashcardsNodes`
     - `apps/flashcards/decks._flashcardsPlacements`
+    - `apps/flashcards/decks.DeckRow`
+    - `apps/flashcards/decks.readDeck`
     - `apps/flashcards/memory._flashcardsMemory`
     - `database.db`
     - `database/sql-column.parsedJson`
@@ -50,6 +53,7 @@ The chips are the `selector` plugin's (`PresetBar`).
     - `DELETE /api/flashcards/presets/:presetId`
 - Core:
   - Uses:
+    - `apps/flashcards/decks.deckReadSchema`
     - `apps/flashcards/decks.nodeIdKind`
     - `apps/flashcards/decks.NODES_PER_DECK_MAX`
     - `ids.defineIdKind`

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  deckReadSchema,
   nodeIdKind,
   NODES_PER_DECK_MAX,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
@@ -36,9 +37,11 @@ export type Preset = z.infer<typeof PresetSchema>;
  * deck's current direction: `useLive(flashcardsPresets, { deckId })`. What is
  * known is the cards' own (memory), so a preset reads the same whatever was
  * picked and played since it was saved. Pushed again on every answer, deck
- * edit and settings change.
+ * edit and settings change. An id that names no deck answers `no-such-deck`.
  */
 export const flashcardsPresets = liveValue("flashcards.presets", {
-  schema: cappedList(PresetSchema, { max: PRESETS_PER_DECK_MAX }),
+  schema: deckReadSchema(
+    cappedList(PresetSchema, { max: PRESETS_PER_DECK_MAX }),
+  ),
   params: ["deckId"],
 });

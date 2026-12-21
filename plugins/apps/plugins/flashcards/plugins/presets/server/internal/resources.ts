@@ -1,8 +1,8 @@
-import { deckIdKind } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
 import {
   _flashcardsDecks,
   _flashcardsNodes,
   _flashcardsPlacements,
+  readDeck,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/server";
 import { _flashcardsMemory } from "@plugins/apps/plugins/flashcards/plugins/memory/server";
 import { db } from "@plugins/database/server";
@@ -24,5 +24,5 @@ export const presetsServed = serveValue(flashcardsPresets, {
     reason:
       "a deck's presets, its direction, its tree and where its cards sit (a preset's cards), and what is known in that direction (each preset's known share)",
   },
-  loader: ({ deckId }) => loadPresets(db, deckIdKind.parse(deckId)),
+  loader: ({ deckId }) => readDeck(db, deckId, (deck) => loadPresets(db, deck)),
 });

@@ -7586,7 +7586,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots: `cardsPane.Actions`
             - Slot contributors: `cardsPane.Actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "flashcards-cards"
-            - Uses: 31 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/cards/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/cards/REFERENCE.md)
+            - Uses: 32 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/cards/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/cards/REFERENCE.md)
               - `apps/flashcards/decks` ×5
               - `primitives/pane` ×5
               - `apps/flashcards/selector` ×3
@@ -7594,6 +7594,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/data-view` ×3
               - `tag-tree/picker` ×2
               - `network/live.useLive`
+              - `primitives/css/placeholder.Placeholder`
               - `primitives/css/spacing.Stack`
               - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
@@ -7668,6 +7669,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CardState`
               - `DeckCreate`
               - `DeckOp`
+              - `DeckRow`
               - `DeckState`
               - `DeckTemplate`
               - `DeriveResult`
@@ -7697,6 +7699,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FlashcardsServer`
               - `generatorOf`
               - `importDeck`
+              - `readDeck`
               - `readDeckState`
               - `sourceFormatOf`
               - `sourceFormats`
@@ -7752,6 +7755,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DeckId`
               - `DeckListEntry`
               - `DeckModel`
+              - `DeckRead`
               - `DeckSnapshot`
               - `DeckSourceFormat`
               - `DeckToolRefusal`
@@ -7776,6 +7780,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ValueCheck`
               - `WriteDeckAnswer`
             - Exports (values):
+              - `allFound`
               - `answerFacesOf`
               - `CARD_ORIGINS`
               - `cardFields`
@@ -7794,6 +7799,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DeckFieldsError`
               - `DeckFieldsSchema`
               - `deckIdKind`
+              - `deckReadSchema`
               - `DECKS_MAX`
               - `decksEntityRef`
               - `DeckSnapshotSchema`
@@ -7816,6 +7822,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `formatReadDeckAnswer`
               - `formatWriteDeckAnswer`
               - `GENERIC_ASK_SUGGESTIONS`
+              - `NO_SUCH_DECK`
               - `nodeFields`
               - `nodeIdKind`
               - `NODES_PER_DECK_MAX`
@@ -8007,7 +8014,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots: `flashcards-home.actions`
             - Slot contributors: `flashcards-home.actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "flashcards-home"
-            - Uses: 30 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md)
+            - Uses: 31 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md)
               - `apps/flashcards/selector` ×7
               - `network/live/live-state` ×3
               - `primitives/collapsible` ×3
@@ -8018,6 +8025,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `history/dialog.VersionHistoryDialog`
               - `network/live.useLive`
               - `primitives/css/meter.Meter`
+              - `primitives/css/placeholder.Placeholder`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.Button`
@@ -8068,7 +8076,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/flashcards/decks._flashcardsDecks`
               - `apps/flashcards/decks._flashcardsNodes`
               - `apps/flashcards/decks._flashcardsPlacements`
+              - `apps/flashcards/decks.DeckRow`
               - `apps/flashcards/decks.fieldTypeOf`
+              - `apps/flashcards/decks.readDeck`
               - `database.db`
               - `database/sql-column.parsedJson`
               - `database/sql-column.parsedText`
@@ -8098,6 +8108,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/flashcards/decks.cardIdKind`
               - `apps/flashcards/decks.CARDS_PER_DECK_MAX`
               - `apps/flashcards/decks.deckIdKind`
+              - `apps/flashcards/decks.deckReadSchema`
               - `apps/flashcards/decks.FACES_MAX`
               - `apps/flashcards/decks.nodeIdKind`
               - `apps/flashcards/decks.NODES_PER_DECK_MAX`
@@ -8190,6 +8201,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/flashcards/decks._flashcardsDecks`
               - `apps/flashcards/decks._flashcardsNodes`
               - `apps/flashcards/decks._flashcardsPlacements`
+              - `apps/flashcards/decks.DeckRow`
+              - `apps/flashcards/decks.readDeck`
               - `apps/flashcards/memory._flashcardsMemory`
               - `database.db`
               - `database/sql-column.parsedJson`
@@ -8207,6 +8220,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DELETE /api/flashcards/presets/:presetId`
           - Core:
             - Uses:
+              - `apps/flashcards/decks.deckReadSchema`
               - `apps/flashcards/decks.nodeIdKind`
               - `apps/flashcards/decks.NODES_PER_DECK_MAX`
               - `ids.defineIdKind`
@@ -64230,8 +64244,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-body`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-body`
-            - Imported by: 110 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
-              - `apps` ×34
+            - Imported by: 112 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
+              - `apps` ×36
               - `debug` ×21
               - `primitives` ×13
               - `conversations` ×6

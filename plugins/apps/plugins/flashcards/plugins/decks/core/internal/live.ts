@@ -2,6 +2,7 @@ import { z } from "zod";
 import { liveCollection, liveValue } from "@plugins/network/plugins/live/core";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
 import { cardIdKind } from "./id-kinds";
+import { deckReadSchema } from "./deck-read";
 import { compositeKey } from "@plugins/network/plugins/live/plugins/query-resource/core";
 import {
   CARDS_PER_DECK_MAX,
@@ -95,9 +96,10 @@ export type CardSummary = z.infer<typeof CardSummariesSchema>[number];
  * small enough to search in full where `flashcards.cards` is a window of
  * payloads (a deck's payloads run to megabytes: figures, images, the derived
  * sitelen sitelen). A list draws a card's fields from `flashcards.cards` by
- * id, only for the cards on screen.
+ * id, only for the cards on screen. An id that names no deck answers
+ * `no-such-deck`.
  */
 export const flashcardsCardSummaries = liveValue("flashcards.card-summaries", {
-  schema: CardSummariesSchema,
+  schema: deckReadSchema(CardSummariesSchema),
   params: ["deckId"],
 });

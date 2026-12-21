@@ -37,6 +37,7 @@ export {
   type Generator,
   type RefusedCard,
 } from "./internal/registries";
+export { readDeck, type DeckRow } from "./internal/deck-read";
 export { CreateSchema, decksHelp } from "./internal/tools";
 export {
   deckChanges,

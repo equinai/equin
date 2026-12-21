@@ -4,8 +4,8 @@ import {
   serveCollection,
   serveValue,
 } from "@plugins/network/plugins/live/server";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
-  deckIdKind,
   flashcardsCardSummaries,
   flashcardsCards,
   type CardSummary,
@@ -20,6 +20,7 @@ import {
   _flashcardsPlacements,
 } from "./tables";
 import { deckModelOf } from "./registries";
+import { readDeck, type DeckRow } from "./deck-read";
 
 export const decksServed = serveCollection(flashcardsDecks, {
   from: _flashcardsDecks,
@@ -35,19 +36,15 @@ export const cardsServed = serveCollection(flashcardsCards, {
 });
 
 /** Every card of a deck in words, oldest first (`flashcards.card-summaries`). */
-export async function loadCardSummaries(rawId: string): Promise<CardSummary[]> {
-  const deckId = deckIdKind.parse(rawId);
-  const [deck] = await db
-    .select({ fields: _flashcardsDecks.fields })
-    .from(_flashcardsDecks)
-    .where(eq(_flashcardsDecks.id, deckId));
-  if (deck === undefined)
-    throw new Error(`flashcards.card-summaries: no deck ${deckId}`);
+export async function loadCardSummaries(
+  exec: Pick<NodePgDatabase, "select">,
+  deck: DeckRow,
+): Promise<CardSummary[]> {
   const model = deckModelOf(deck.fields);
-  const cards = await db
+  const cards = await exec
     .select({ id: _flashcardsCards.id, payload: _flashcardsCards.payload })
     .from(_flashcardsCards)
-    .where(eq(_flashcardsCards.deckId, deckId))
+    .where(eq(_flashcardsCards.deckId, deck.id))
     .orderBy(asc(_flashcardsCards.createdAt), asc(_flashcardsCards.id));
   return cards.map((c) => ({
     cardId: c.id,
@@ -61,7 +58,8 @@ export const cardSummariesServed = serveValue(flashcardsCardSummaries, {
     tables: [_flashcardsDecks, _flashcardsCards],
     reason: "a deck's fields (its summary) and its cards' payloads",
   },
-  loader: ({ deckId }) => loadCardSummaries(deckId),
+  loader: ({ deckId }) =>
+    readDeck(db, deckId, (deck) => loadCardSummaries(db, deck)),
 });
 
 export const deckResourceContributions = [

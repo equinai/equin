@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import {
+  allFound,
   DEFAULT_ROUND_MODE,
   type DeckId,
   type NodeId,
@@ -30,6 +31,7 @@ import {
 import { Meter } from "@plugins/primitives/plugins/css/plugins/meter/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { closeChecked } from "@plugins/primitives/plugins/tree/core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -72,48 +74,54 @@ export function DeckCard({
     generations: detail.generations,
     presets: detail.presets,
   });
-  // While the deck's detail loads (or failed), the card is still a
-  // disclosure: its fold is drawn and opens onto that state, so the trigger
-  // never opens onto no fold.
-  if (all.status === "loading" || all.status === "error") {
-    const state =
-      all.status === "loading" ? (
-        <Loading variant="text" />
-      ) : (
-        <ResourceErrorInline
-          variant="block"
-          subject="this deck"
-          error={all.error}
-          refetch={all.refetch}
+  // While the deck's detail loads (or failed, or the deck was just deleted
+  // and the list has not dropped it yet), the card is still a disclosure: its
+  // fold is drawn and opens onto that state, so the trigger never opens onto
+  // no fold. A plain call, not a component: the same elements at the same
+  // place as the loaded card's.
+  const standIn = (state: ReactElement): ReactElement => (
+    <div
+      className="fc-deck"
+      data-name={deck.name}
+      data-open={open ? "" : undefined}
+    >
+      <div className="fc-deck-top">
+        <DeckInfo
+          deck={deck}
+          trigger={fold.triggerProps}
+          preset={null}
+          summary={null}
         />
-      );
-    return (
-      <div
-        className="fc-deck"
-        data-name={deck.name}
-        data-open={open ? "" : undefined}
-      >
-        <div className="fc-deck-top">
-          <DeckInfo
-            deck={deck}
-            trigger={fold.triggerProps}
-            preset={null}
-            summary={null}
-          />
-        </div>
-        {/* The known strip's place: empty until the detail lands. */}
-        {null}
-        {/* Closed, the state shows where the known strip goes; open, in the
-            body — one swap. The same fold (type and place) as the loaded
-            card's, so it keeps its instance when the detail lands. */}
-        <FoldSwap {...fold.contentProps} closed={state}>
-          <div className="fc-deck-body">{state}</div>
-        </FoldSwap>
       </div>
+      {/* The known strip's place: empty until the detail lands. */}
+      {null}
+      {/* Closed, the state shows where the known strip goes; open, in the
+          body — one swap. The same fold (type and place) as the loaded
+          card's, so it keeps its instance when the detail lands. */}
+      <FoldSwap {...fold.contentProps} closed={state}>
+        <div className="fc-deck-body">{state}</div>
+      </FoldSwap>
+    </div>
+  );
+  if (all.status === "loading") return standIn(<Loading variant="text" />);
+  if (all.status === "error")
+    return standIn(
+      <ResourceErrorInline
+        variant="block"
+        subject="this deck"
+        error={all.error}
+        refetch={all.refetch}
+      />,
     );
-  }
+  const found = allFound({
+    progress: all.data.progress,
+    presets: all.data.presets,
+  });
+  if (found.kind === "no-such-deck")
+    return standIn(<Placeholder>This deck no longer exists.</Placeholder>);
 
-  const { nodes, placements, progress, generations, presets } = all.data;
+  const { nodes, placements, generations } = all.data;
+  const { progress, presets } = found.value;
   const picked = closeChecked(nodes, deck.pickedNodeIds);
   const cardCount = deckOrder(nodes, placements, picked as Set<NodeId>).length;
   // Why Play cannot start, said where the user looks: closed, Play opens

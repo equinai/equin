@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactElement } from "react";
 import {
+  allFound,
   flashcardsCardSummaries,
   type CardSummary,
   type DeckModel,
@@ -27,6 +28,7 @@ import {
   DataViewTypeToggle,
 } from "@plugins/primitives/plugins/data-view/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { useNow } from "@plugins/primitives/plugins/relative-time/web";
 import { closeChecked } from "@plugins/primitives/plugins/tree/core";
 import { cardFields } from "../internal/card-fields";
@@ -123,7 +125,21 @@ export function AllCards({ deck }: { deck: DeckRow }): ReactElement {
         actions={<DataViewTypeToggle label="View" options={LAYOUTS} />}
       />
     );
-  return <CardsList deck={deck} data={all.data} model={model} nowMs={nowMs} />;
+  const found = allFound({
+    progress: all.data.progress,
+    summaries: all.data.summaries,
+    memory: all.data.memory,
+  });
+  // The deck deleted while open: the pane's guard draws Not Found once the
+  // deck list drops it; until then, say so rather than draw a stale list.
+  if (found.kind === "no-such-deck")
+    return <Placeholder>This deck no longer exists.</Placeholder>;
+  const data: DeckCards = {
+    nodes: all.data.nodes,
+    placements: all.data.placements,
+    ...found.value,
+  };
+  return <CardsList deck={deck} data={data} model={model} nowMs={nowMs} />;
 }
 
 /** The reading column: about the mock's gallery, six cards across. */

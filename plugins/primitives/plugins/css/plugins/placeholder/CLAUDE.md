@@ -61,8 +61,8 @@ refused by a type or a lint — `useIconRail` files it at runtime.
     - `ui/tokens/type-scale --font-size-body`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --line-height-body`
-  - Imported by: 110 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×34
+  - Imported by: 112 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×36
     - `debug` ×21
     - `primitives` ×13
     - `conversations` ×6

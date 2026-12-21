@@ -22,7 +22,7 @@ more" a version, restorable) and All cards (the `cards` plugin's pane, a link
   - Slots: `flashcards-home.actions`
   - Slot contributors: `flashcards-home.actions` ← `primitives.pane`
   - Contributes: `Pane.Register` "flashcards-home"
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/flashcards/selector` ×7
     - `network/live/live-state` ×3
     - `primitives/collapsible` ×3
@@ -33,6 +33,7 @@ more" a version, restorable) and All cards (the `cards` plugin's pane, a link
     - `history/dialog.VersionHistoryDialog`
     - `network/live.useLive`
     - `primitives/css/meter.Meter`
+    - `primitives/css/placeholder.Placeholder`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Button`

@@ -42,6 +42,16 @@ Live reads: `flashcards.decks` (whole set, oldest first), `flashcards.nodes` and
 `flashcards.placements` (whole set per `deckId`), `flashcards.cards` (window
 by `deckId`, or `{ ids }`).
 
+**A value keyed by one deck id** (`flashcards.card-summaries`, memory's
+`flashcards.progress` / `flashcards.deck-memory`, presets'
+`flashcards.presets`) answers `DeckRead<T>` (core: `deckReadSchema(value)`):
+`{ kind: "found", value }` or `{ kind: "no-such-deck" }`. The id comes from
+a URL or a page that outlived the deck, so a miss is an answer, never a
+loader crash. Its loader is `readDeck(exec, deckId, (deck) => …)` (server):
+the one deck lookup, handing the read the deck's row — a loader never looks
+the deck up itself. A view reading several narrows them with
+`allFound({ … })` and draws the deck as gone on a miss.
+
 ## Field types are code, a deck's fields are data
 
 A deck declares its fields (`DeckFieldsSchema`, core `fields.ts`): each
@@ -239,6 +249,7 @@ shown as its sections and card counts against the deck now).
     - `CardState`
     - `DeckCreate`
     - `DeckOp`
+    - `DeckRow`
     - `DeckState`
     - `DeckTemplate`
     - `DeriveResult`
@@ -268,6 +279,7 @@ shown as its sections and card counts against the deck now).
     - `FlashcardsServer`
     - `generatorOf`
     - `importDeck`
+    - `readDeck`
     - `readDeckState`
     - `sourceFormatOf`
     - `sourceFormats`
@@ -323,6 +335,7 @@ shown as its sections and card counts against the deck now).
     - `DeckId`
     - `DeckListEntry`
     - `DeckModel`
+    - `DeckRead`
     - `DeckSnapshot`
     - `DeckSourceFormat`
     - `DeckToolRefusal`
@@ -347,6 +360,7 @@ shown as its sections and card counts against the deck now).
     - `ValueCheck`
     - `WriteDeckAnswer`
   - Exports (values):
+    - `allFound`
     - `answerFacesOf`
     - `CARD_ORIGINS`
     - `cardFields`
@@ -365,6 +379,7 @@ shown as its sections and card counts against the deck now).
     - `DeckFieldsError`
     - `DeckFieldsSchema`
     - `deckIdKind`
+    - `deckReadSchema`
     - `DECKS_MAX`
     - `decksEntityRef`
     - `DeckSnapshotSchema`
@@ -387,6 +402,7 @@ shown as its sections and card counts against the deck now).
     - `formatReadDeckAnswer`
     - `formatWriteDeckAnswer`
     - `GENERIC_ASK_SUGGESTIONS`
+    - `NO_SUCH_DECK`
     - `nodeFields`
     - `nodeIdKind`
     - `NODES_PER_DECK_MAX`

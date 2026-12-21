@@ -84,7 +84,9 @@ the direction is a deck setting.
 - `useLive(flashcardsProgress, { deckId })` — the deck's direction, every
   section's `{ known, total }`, the deck's, the picked sections' cards never
   seen and known (the finish screen's mode choices), and its running round
-  to resume.
+  to resume. Like every deck-keyed value (`flashcards.deck-memory` too) it
+  answers decks' `DeckRead`: `{ kind: "found", value }` or
+  `{ kind: "no-such-deck" }`, read through decks' `readDeck`.
 - `startRoundEndpoint` `POST /api/flashcards/decks/:deckId/rounds { mode, size }`
   → `started { roundId }` | `nothing-to-ask`. Finishes the deck's running
   round; records `size` as the deck's round size (the mode is not kept).
@@ -117,7 +119,9 @@ the direction is a deck setting.
     - `apps/flashcards/decks._flashcardsDecks`
     - `apps/flashcards/decks._flashcardsNodes`
     - `apps/flashcards/decks._flashcardsPlacements`
+    - `apps/flashcards/decks.DeckRow`
     - `apps/flashcards/decks.fieldTypeOf`
+    - `apps/flashcards/decks.readDeck`
     - `database.db`
     - `database/sql-column.parsedJson`
     - `database/sql-column.parsedText`
@@ -147,6 +151,7 @@ the direction is a deck setting.
     - `apps/flashcards/decks.cardIdKind`
     - `apps/flashcards/decks.CARDS_PER_DECK_MAX`
     - `apps/flashcards/decks.deckIdKind`
+    - `apps/flashcards/decks.deckReadSchema`
     - `apps/flashcards/decks.FACES_MAX`
     - `apps/flashcards/decks.nodeIdKind`
     - `apps/flashcards/decks.NODES_PER_DECK_MAX`

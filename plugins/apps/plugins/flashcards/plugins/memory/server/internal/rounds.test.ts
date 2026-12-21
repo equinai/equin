@@ -30,6 +30,7 @@ import {
   _flashcardsDecks,
   _flashcardsNodes,
   _flashcardsPlacements,
+  readDeck,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/server";
 import { roundState } from "../../core";
 import { rate } from "../../core/internal/scheduler";
@@ -45,7 +46,12 @@ import {
   _flashcardsMemory,
   _flashcardsRounds,
 } from "./tables";
-import { loadRoundView, readRound } from "./resources";
+import {
+  loadDeckMemory,
+  loadDeckProgress,
+  loadRoundView,
+  readRound,
+} from "./resources";
 import { roundIdKind } from "../../core";
 
 /** A three-face deck of plain text fields (the suite boots no registry). */
@@ -379,6 +385,30 @@ describe("readRound", () => {
 
   test("loadRoundView, for a caller holding the round, still throws on a miss", () => {
     expect(loadRoundView(db, roundIdKind.mint())).rejects.toThrow(/no round/);
+  });
+});
+
+describe("deck-keyed reads", () => {
+  test("a deck that exists is found by progress and deck-memory", async () => {
+    const progress = await readDeck(db, deckId, (deck) =>
+      loadDeckProgress(db, deck),
+    );
+    expect(progress.kind).toBe("found");
+    const memory = await readDeck(db, deckId, (deck) =>
+      loadDeckMemory(db, deck),
+    );
+    expect(memory.kind).toBe("found");
+  });
+
+  test("an id naming no deck answers no-such-deck, never throws", async () => {
+    for (const id of [deckIdKind.mint(), "not-a-deck"]) {
+      expect(
+        await readDeck(db, id, (deck) => loadDeckProgress(db, deck)),
+      ).toEqual({ kind: "no-such-deck" });
+      expect(
+        await readDeck(db, id, (deck) => loadDeckMemory(db, deck)),
+      ).toEqual({ kind: "no-such-deck" });
+    }
   });
 });
 

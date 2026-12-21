@@ -21,6 +21,7 @@ import {
   _flashcardsDecks,
   _flashcardsNodes,
   _flashcardsPlacements,
+  readDeck,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/server";
 import { _flashcardsMemory } from "@plugins/apps/plugins/flashcards/plugins/memory/server";
 import { PRESETS_PER_DECK_MAX } from "../../core";
@@ -36,6 +37,13 @@ const FSRS = {
   dueAt: Date.parse("2026-12-12T10:00:00Z"),
   lastReviewAt: Date.parse("2026-12-11T10:00:00Z"),
 };
+
+/** The live read of a deck's presets, unwrapped: the deck is expected. */
+async function presetsOf(id: string) {
+  const read = await readDeck(db, id, (deck) => loadPresets(db, deck));
+  if (read.kind !== "found") throw new Error(`no deck ${id}`);
+  return read.value;
+}
 
 let t: TestDb;
 let db: Db;
@@ -138,22 +146,29 @@ describe("presets on a real database", () => {
       nodeIds: [words],
     });
     expect(whole.kind).toBe("saved");
-    expect(await loadPresets(db, deckId)).toMatchObject([
+    expect(await presetsOf(deckId)).toMatchObject([
       { name: "First only", nodeIds: [first], known: 1, total: 2 },
       // A section counts with everything under it; card 1 is one card.
       { name: "All words", nodeIds: [words], known: 1, total: 3 },
     ]);
-    expect(await loadPresets(db, otherDeckId)).toEqual([]);
+    expect(await presetsOf(otherDeckId)).toEqual([]);
+  });
+
+  test("a deck id naming no deck answers no-such-deck, never throws", async () => {
+    const read = (id: string) =>
+      readDeck(db, id, (deck) => loadPresets(db, deck));
+    expect(await read(deckIdKind.mint())).toEqual({ kind: "no-such-deck" });
+    expect(await read("not-a-deck")).toEqual({ kind: "no-such-deck" });
   });
 
   test("saving a name the deck has replaces that preset's sections", async () => {
-    const [before] = await loadPresets(db, deckId);
+    const [before] = await presetsOf(deckId);
     const again = await savePreset(db, deckId, {
       name: "First only",
       nodeIds: [second, second],
     });
     expect(again).toEqual({ kind: "saved", presetId: before!.id });
-    const [after] = await loadPresets(db, deckId);
+    const [after] = await presetsOf(deckId);
     expect(after).toMatchObject({
       id: before!.id,
       nodeIds: [second],
@@ -166,22 +181,20 @@ describe("presets on a real database", () => {
     expect(
       savePreset(db, deckId, { name: "Mixed", nodeIds: [first, foreign] }),
     ).rejects.toThrow(/not sections of deck/);
-    expect(
-      (await loadPresets(db, deckId)).some((p) => p.name === "Mixed"),
-    ).toBe(false);
+    expect((await presetsOf(deckId)).some((p) => p.name === "Mixed")).toBe(
+      false,
+    );
   });
 
   test("a deleted preset is gone; deleting it again is left", async () => {
-    const [preset] = await loadPresets(db, deckId);
+    const [preset] = await presetsOf(deckId);
     await deletePreset(db, preset!.id);
     await deletePreset(db, preset!.id);
-    expect((await loadPresets(db, deckId)).map((p) => p.name)).toEqual([
-      "All words",
-    ]);
+    expect((await presetsOf(deckId)).map((p) => p.name)).toEqual(["All words"]);
   });
 
   test("a deck holds at most PRESETS_PER_DECK_MAX: one more is too-many, a held name still saves", async () => {
-    const held = (await loadPresets(db, deckId)).length;
+    const held = (await presetsOf(deckId)).length;
     for (let i = held; i < PRESETS_PER_DECK_MAX; i++)
       expect(
         (await savePreset(db, deckId, { name: `p${i}`, nodeIds: [first] }))
@@ -194,6 +207,6 @@ describe("presets on a real database", () => {
       (await savePreset(db, deckId, { name: "All words", nodeIds: [first] }))
         .kind,
     ).toBe("saved");
-    expect(await loadPresets(db, deckId)).toHaveLength(PRESETS_PER_DECK_MAX);
+    expect(await presetsOf(deckId)).toHaveLength(PRESETS_PER_DECK_MAX);
   });
 });

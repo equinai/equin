@@ -9,6 +9,7 @@ import {
   _flashcardsDecks,
   _flashcardsNodes,
   _flashcardsPlacements,
+  type DeckRow,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/server";
 import {
   deckOrder,
@@ -109,17 +110,9 @@ export async function deletePreset(db: Db, presetId: PresetId): Promise<void> {
  */
 export async function loadPresets(
   db: Pick<Db, "select">,
-  deckId: DeckId,
+  deck: DeckRow,
 ): Promise<Preset[]> {
-  const [deck] = await db
-    .select({
-      showFaces: _flashcardsDecks.showFaces,
-      recallFaces: _flashcardsDecks.recallFaces,
-    })
-    .from(_flashcardsDecks)
-    .where(eq(_flashcardsDecks.id, deckId));
-  if (deck === undefined)
-    throw new Error(`flashcards.presets: no deck ${deckId}`);
+  const deckId = deck.id;
   const presets = await db
     .select({
       id: _flashcardsPresets.id,

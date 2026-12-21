@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  deckReadSchema,
   CARDS_PER_DECK_MAX,
   cardIdKind,
   deckIdKind,
@@ -135,10 +136,11 @@ export type DeckProgress = z.infer<typeof DeckProgressSchema>;
  * One deck's progress in its current direction, read live:
  * `useLive(flashcardsProgress, { deckId })` — the bar of every section on
  * home, and the round to resume. Pushed again on every answer, deck edit and
- * settings change. No due counts: what is resting is not counted.
+ * settings change. No due counts: what is resting is not counted. An id that
+ * names no deck answers `no-such-deck`.
  */
 export const flashcardsProgress = liveValue("flashcards.progress", {
-  schema: DeckProgressSchema,
+  schema: deckReadSchema(DeckProgressSchema),
   params: ["deckId"],
 });
 
@@ -167,9 +169,10 @@ export type DeckMemory = z.infer<typeof DeckMemorySchema>;
  * live: `useLive(flashcardsDeckMemory, { deckId })` — when its rest ends, its
  * last answer and how many times it was asked. The whole deck (a few numbers
  * a card), so a list of its cards filters on it in full. Pushed again on every
- * answer and direction change.
+ * answer and direction change. An id that names no deck answers
+ * `no-such-deck`.
  */
 export const flashcardsDeckMemory = liveValue("flashcards.deck-memory", {
-  schema: DeckMemorySchema,
+  schema: deckReadSchema(DeckMemorySchema),
   params: ["deckId"],
 });

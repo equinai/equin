@@ -63,7 +63,7 @@ own (`promotedSettings`, the mock's Fields).
   - Slots: `cardsPane.Actions`
   - Slot contributors: `cardsPane.Actions` ← `primitives.pane`
   - Contributes: `Pane.Register` "flashcards-cards"
-  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/flashcards/decks` ×5
     - `primitives/pane` ×5
     - `apps/flashcards/selector` ×3
@@ -71,6 +71,7 @@ own (`promotedSettings`, the mock's Fields).
     - `primitives/data-view` ×3
     - `tag-tree/picker` ×2
     - `network/live.useLive`
+    - `primitives/css/placeholder.Placeholder`
     - `primitives/css/spacing.Stack`
     - `primitives/css/status-dot.StatusDot`
     - `primitives/css/text.Text`

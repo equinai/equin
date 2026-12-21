@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from "react";
 import {
+  allFound,
   flashcardsCards,
   type CardId,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
@@ -95,8 +96,18 @@ function RoundWithDeck({ view }: { view: RoundView }): ReactElement {
       </RoundStandIn>
     );
   const deck = all.data.decks.find((d) => d.id === round.deckId);
-  if (deck === undefined)
-    throw new Error(`flashcards round ${round.id}: no deck ${round.deckId}`);
+  const found = allFound({
+    progress: all.data.progress,
+    presets: all.data.presets,
+  });
+  // The deck deleted while the round is open: its rounds go with it, so the
+  // round's own read answers no-such-round next; until it does, say so.
+  if (deck === undefined || found.kind === "no-such-deck")
+    return (
+      <Center axis="both" className="fc-round-standin">
+        <Placeholder>This round's deck no longer exists.</Placeholder>
+      </Center>
+    );
   const gone = new Set<CardId>(view.goneCardIds);
   const state = roundState(round, answers.list, (id) => !gone.has(id));
   const data: RoundData = {
@@ -105,9 +116,9 @@ function RoundWithDeck({ view }: { view: RoundView }): ReactElement {
     cards: new Map(all.data.cards.map((c) => [c.id, c] as const)),
     nodes: all.data.nodes,
     placements: all.data.placements,
-    progress: all.data.progress,
+    progress: found.value.progress,
     generations: all.data.generations,
-    presets: all.data.presets,
+    presets: found.value.presets,
     answers: answers.list,
     state,
   };

@@ -30,6 +30,12 @@ export {
   type RoundMode,
 } from "./internal/entity";
 export {
+  allFound,
+  deckReadSchema,
+  NO_SUCH_DECK,
+  type DeckRead,
+} from "./internal/deck-read";
+export {
   CardSummariesSchema,
   flashcardsCardSummaries,
   type CardSummary,
