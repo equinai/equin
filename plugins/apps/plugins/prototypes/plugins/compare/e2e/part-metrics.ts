@@ -36,7 +36,9 @@
 // draws visibly is listed, measured or not (`measureCoverage`), so "N of M
 // values match" is always printed beside "N of M kinds measured".
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import type { CDPSession, Frame, Locator, Page } from "playwright";
 import { z } from "zod";
 import { usage } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
@@ -373,9 +375,37 @@ const MatchCorrectionSchema = z
     message: "a pin names its app element (app), or the entry is a split",
   });
 
+/**
+ * Data the mapping's states need, seeded in the build before each state the
+ * entry applies to opens (`MappingSeed`, compare's core): a module, from the
+ * repo root, under a plugin's `e2e/`, default-exporting the seed.
+ */
+const SeedSchema = z
+  .object({
+    module: z
+      .string()
+      .regex(
+        /^plugins\/(?:[^/]+\/)*e2e\/[^/]+\.ts$/,
+        "a module under a plugin's e2e/, from the repo root (plugins/…/e2e/<name>.ts)",
+      ),
+    /** Only before these declared states (scenes, or `start`); absent: every state this mapping measures. */
+    scenes: z.array(z.string().min(1)).min(1).optional(),
+    /** Only under these mock picks. */
+    when: SetupWhen,
+    /** What the states need it for: printed when it runs. */
+    note: z.string().min(1),
+  })
+  .strict();
+
 export const MappingSchema = z
   .object({
     proto: z.string(),
+    /**
+     * Seeds run in the build before a state's session opens, in order: the
+     * data its setup steps and parts need (a deck, a round at a given card),
+     * so the state measures on any build, never only on one someone seeded.
+     */
+    seeds: z.array(SeedSchema).optional(),
     /** Clicks made in the app before measuring and capturing, keyed by picks. */
     appSetup: z.array(SetupStepSchema).optional(),
     /**
@@ -428,9 +458,17 @@ export type AppSetupStep =
   | { kind: "goto"; goto: string; note?: string }
   | { kind: "type"; type: string; text: string; note?: string };
 
+/** One seed that applies to this run's picks and state: run before the state's session opens. */
+export interface MappingSeedStep {
+  /** The module, from the repo root. */
+  module: string;
+  note: string;
+}
+
 /** A mapping resolved for this run. */
 export interface LoadedMapping {
   targets: MetricTarget[];
+  seeds: MappingSeedStep[];
   appSetup: AppSetupStep[];
   /** The sample-content selectors that apply to this run, with their notes. */
   sampleContent: { mock: string; app?: string; note: string }[];
@@ -570,6 +608,18 @@ export function loadMapping(
       : [
           `${at}.scene: the prototype declares no state "${s}" (${states.join(", ")})`,
         ];
+  const seeds: MappingSeedStep[] = [];
+  (mapping.seeds ?? []).forEach((sd, i) => {
+    problems.push(...whenProblems(`seeds.${i}`, sd.when, options));
+    for (const sc of sd.scenes ?? [])
+      problems.push(...sceneProblems(`seeds.${i}`, sc));
+    if (!existsSync(join(REPO_ROOT, sd.module)))
+      problems.push(`seeds.${i}.module: no file ${sd.module}`);
+    const onState =
+      sd.scenes === undefined || (state !== null && sd.scenes.includes(state));
+    if (matches(sd.when, undefined) && onState)
+      seeds.push({ module: sd.module, note: sd.note });
+  });
   const appSetup: AppSetupStep[] = [];
   (mapping.appSetup ?? []).forEach((st, i) => {
     problems.push(...whenProblems(`appSetup.${i}`, st.when, options));
@@ -661,6 +711,14 @@ export function loadMapping(
     }),
   );
   const handedOff = new Set(measuredElsewhere.map((m) => m.scene));
+  (mapping.seeds ?? []).forEach((sd, i) => {
+    for (const sc of sd.scenes ?? []) {
+      if (handedOff.has(sc))
+        problems.push(
+          `seeds.${i}: ${sc} is in measuredElsewhere — this mapping never opens it, so its seed belongs in the mapping that measures it`,
+        );
+    }
+  });
   for (const d of parsedDecisions.decisions) {
     if (d.target.on !== "view") continue;
     for (const v of d.target.scenes) {
@@ -675,6 +733,7 @@ export function loadMapping(
   }
   return {
     targets,
+    seeds,
     appSetup,
     sampleContent,
     allDecisions: parsedDecisions.decisions,

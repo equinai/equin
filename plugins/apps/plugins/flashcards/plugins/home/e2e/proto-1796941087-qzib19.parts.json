@@ -1,5 +1,15 @@
 {
   "proto": "proto-1796941087-qzib19",
+  "seeds": [
+    {
+      "module": "plugins/apps/plugins/flashcards/plugins/qa/e2e/ml-sample-seed.ts",
+      "scenes": [
+        "home-toki",
+        "home-ml"
+      ],
+      "note": "home-toki draws the deck \"ML interview\" closed and home-ml opens it: the mock's ten sample cards in the mock's tree"
+    }
+  ],
   "appSetup": [
     {
       "goto": "/flashcards",
@@ -13,12 +23,12 @@
     {
       "scene": "home-ml",
       "click": ".fc-deck[data-name='ML interview'] .fc-deck-info",
-      "note": "the mock's home-ml scene opens the ML interview deck — on the build, the mock's sample seeded by qa/e2e/ml-sample.ts; the app opens it by its head"
+      "note": "the mock's home-ml scene opens the ML interview deck — on the build, the mock's sample seeded by the mapping's ml-sample-seed.ts seed; the app opens it by its head"
     },
     {
       "scene": "home-ml",
-      "click": ".fc-deck[data-open] .fc-section:nth-child(3 of .fc-section[data-parent]) .fc-section-caret",
-      "note": "the mock's home-ml shows Transformers & LLMs folded (its sample's open set); the app opens every top section, so the run folds the seeded deck's third top section, Transformers & LLMs, by its caret"
+      "click": ".fc-deck[data-open] :nth-child(3 of :has(> .fc-section[data-parent])) > .fc-section .fc-section-caret",
+      "note": "the mock's home-ml shows Transformers & LLMs folded (its sample's open set); the app opens every top section, so the run folds the seeded deck's third top section, Transformers & LLMs, by its caret (each row sits in its own row-fold wrapper: the third wrapper holding a top section)"
     }
   ],
   "decisions": [

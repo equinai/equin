@@ -1,5 +1,15 @@
 {
   "proto": "proto-1796941087-qzib19",
+  "seeds": [
+    {
+      "module": "plugins/apps/plugins/flashcards/plugins/qa/e2e/ml-sample-seed.ts",
+      "scenes": [
+        "cards-ml",
+        "cards-ml-gallery"
+      ],
+      "note": "the interview scenes list the deck \"ML interview\", the mock's ten sample cards in the mock's tree"
+    }
+  ],
   "appSetup": [
     {
       "scene": "cards",
@@ -89,7 +99,7 @@
     {
       "scene": "cards-ml",
       "click": ".fc-deck[data-name='ML interview'] .fc-deck-info",
-      "note": "opens the ML interview deck — on the build, the mock's sample seeded by qa/e2e/ml-sample.ts (as the home mapping's home-ml)"
+      "note": "opens the ML interview deck — on the build, the mock's sample seeded by the mapping's ml-sample-seed.ts seed (as the home mapping's home-ml)"
     },
     {
       "scene": "cards-ml",
@@ -109,7 +119,7 @@
     {
       "scene": "cards-ml-gallery",
       "click": ".fc-deck[data-name='ML interview'] .fc-deck-info",
-      "note": "opens the ML interview deck — on the build, the mock's sample seeded by qa/e2e/ml-sample.ts (as the home mapping's home-ml)"
+      "note": "opens the ML interview deck — on the build, the mock's sample seeded by the mapping's ml-sample-seed.ts seed (as the home mapping's home-ml)"
     },
     {
       "scene": "cards-ml-gallery",

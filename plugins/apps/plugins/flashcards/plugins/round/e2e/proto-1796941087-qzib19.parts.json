@@ -1,15 +1,41 @@
 {
   "proto": "proto-1796941087-qzib19",
+  "seeds": [
+    {
+      "module": "plugins/apps/plugins/flashcards/plugins/round/e2e/compare-scene-seed.ts",
+      "scenes": [
+        "card",
+        "card-revealed",
+        "card-settings",
+        "done",
+        "ask-open",
+        "ask-toki",
+        "ask-ml",
+        "ask-past",
+        "ask-dot"
+      ],
+      "note": "the round and ask scenes open the fixed round fcround-1000000000-compare: the Toki Pona deck's first ten cards with seed 1, answered up to the scene's card, its threads written with fixed replies"
+    },
+    {
+      "module": "plugins/apps/plugins/flashcards/plugins/qa/e2e/ml-sample-seed.ts",
+      "scenes": [
+        "card-ml",
+        "card-ml-curve",
+        "card-ml-plain"
+      ],
+      "note": "the interview scenes play the deck \"ML interview\" as the mock's ten sample cards with no memory, so a round of New opens on the mock's first card"
+    }
+  ],
   "appSetup": [
     {
       "scene": "card",
       "goto": "/flashcards/round/fcround-1000000000-compare",
-      "note": "the round compare-seed.ts --scene <scene> left in the scene's state (run it first)"
+      "note": "the round the mapping's compare-scene-seed.ts seed left in the scene's state"
     },
     {
       "scene": "card-revealed",
       "goto": "/flashcards/round/fcround-1000000000-compare",
-      "note": "the round compare-seed.ts --scene <scene> left in the scene's state (run it first)"
+      "note": "the round the mapping's compare-scene-seed.ts seed left in the scene's state"
     },
     {
       "click": ".fc-card",
@@ -19,7 +45,7 @@
     {
       "scene": "card-settings",
       "goto": "/flashcards/round/fcround-1000000000-compare",
-      "note": "the round compare-seed.ts --scene <scene> left in the scene's state (run it first)"
+      "note": "the round the mapping's compare-scene-seed.ts seed left in the scene's state"
     },
     {
       "click": ".fc-card",
@@ -33,12 +59,12 @@
     {
       "scene": "done",
       "goto": "/flashcards/round/fcround-1000000000-compare",
-      "note": "the round compare-seed.ts --scene <scene> left in the scene's state (run it first)"
+      "note": "the round the mapping's compare-scene-seed.ts seed left in the scene's state"
     },
     {
       "scene": "ask-open",
       "goto": "/flashcards/round/fcround-1000000000-compare",
-      "note": "the round compare-seed.ts --scene <scene> left in the scene's state (run it first)"
+      "note": "the round the mapping's compare-scene-seed.ts seed left in the scene's state"
     },
     {
       "click": ".fc-card",
@@ -53,7 +79,7 @@
     {
       "scene": "ask-toki",
       "goto": "/flashcards/round/fcround-1000000000-compare",
-      "note": "the round compare-seed.ts --scene <scene> left in the scene's state (run it first)"
+      "note": "the round the mapping's compare-scene-seed.ts seed left in the scene's state"
     },
     {
       "click": ".fc-card",
@@ -68,7 +94,7 @@
     {
       "scene": "ask-ml",
       "goto": "/flashcards/round/fcround-1000000000-compare",
-      "note": "the round compare-seed.ts --scene <scene> left in the scene's state (run it first)"
+      "note": "the round the mapping's compare-scene-seed.ts seed left in the scene's state"
     },
     {
       "click": ".fc-card",
@@ -83,7 +109,7 @@
     {
       "scene": "ask-past",
       "goto": "/flashcards/round/fcround-1000000000-compare",
-      "note": "the round compare-seed.ts --scene <scene> left in the scene's state (run it first)"
+      "note": "the round the mapping's compare-scene-seed.ts seed left in the scene's state"
     },
     {
       "click": ".fc-card",
@@ -103,7 +129,7 @@
     {
       "scene": "ask-dot",
       "goto": "/flashcards/round/fcround-1000000000-compare",
-      "note": "the round compare-seed.ts --scene <scene> left in the scene's state (run it first)"
+      "note": "the round the mapping's compare-scene-seed.ts seed left in the scene's state"
     },
     {
       "click": ".fc-card",
@@ -118,7 +144,7 @@
     {
       "scene": "card-ml",
       "click": ".fc-deck[data-name='ML interview'] .fc-play",
-      "note": "Play on the ML interview deck: the mock's ten sample cards, seeded by qa/e2e/ml-sample.ts (run it before each of these scenes: it also clears the deck's memory, so a round of New opens on the mock's first card)"
+      "note": "Play on the ML interview deck: the mock's ten sample cards with no memory (the mapping's ml-sample-seed.ts seed), so a round of New opens on the mock's first card"
     },
     {
       "scene": "card-ml",
@@ -133,7 +159,7 @@
     {
       "scene": "card-ml-curve",
       "click": ".fc-deck[data-name='ML interview'] .fc-play",
-      "note": "Play on the ML interview deck: the mock's ten sample cards, seeded by qa/e2e/ml-sample.ts (run it before each of these scenes: it also clears the deck's memory, so a round of New opens on the mock's first card)"
+      "note": "Play on the ML interview deck: the mock's ten sample cards with no memory (the mapping's ml-sample-seed.ts seed), so a round of New opens on the mock's first card"
     },
     {
       "scene": "card-ml-curve",
@@ -156,7 +182,7 @@
     {
       "scene": "card-ml-plain",
       "click": ".fc-deck[data-name='ML interview'] .fc-play",
-      "note": "Play on the ML interview deck: the mock's ten sample cards, seeded by qa/e2e/ml-sample.ts (run it before each of these scenes: it also clears the deck's memory, so a round of New opens on the mock's first card)"
+      "note": "Play on the ML interview deck: the mock's ten sample cards with no memory (the mapping's ml-sample-seed.ts seed), so a round of New opens on the mock's first card"
     },
     {
       "scene": "card-ml-plain",

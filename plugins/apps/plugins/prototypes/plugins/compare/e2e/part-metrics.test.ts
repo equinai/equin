@@ -108,3 +108,33 @@ describe("loadMapping scene", () => {
     expect(keys("menu")).toEqual(["menu", "bar"]);
   });
 });
+
+describe("loadMapping seeds", () => {
+  const dir = mkdtempSync(join(tmpdir(), "part-metrics-seeds-"));
+  const path = join(dir, "mapping.json");
+  const SEED =
+    "plugins/apps/plugins/flashcards/plugins/qa/e2e/ml-sample-seed.ts";
+  const OTHER =
+    "plugins/apps/plugins/flashcards/plugins/round/e2e/compare-scene-seed.ts";
+  writeFileSync(
+    path,
+    JSON.stringify({
+      proto: "proto-x",
+      seeds: [
+        { module: SEED, note: "every state" },
+        { module: OTHER, scenes: ["menu"], note: "the menu's round" },
+      ],
+      parts: [{ mock: ".bar", app: ".bar", label: "bar" }],
+    }),
+  );
+  const states = ["start", "menu"];
+  const seeds = (state: string | null): string[] =>
+    loadMapping(path, "proto-x", [], {}, states, state).seeds.map(
+      (s) => s.module,
+    );
+  test("a seed applies to its scenes, or to every state without any", () => {
+    expect(seeds("start")).toEqual([SEED]);
+    expect(seeds("menu")).toEqual([SEED, OTHER]);
+    expect(seeds(null)).toEqual([SEED]);
+  });
+});

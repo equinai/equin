@@ -79,19 +79,23 @@ three interview cards (`card-ml`, `card-ml-curve`, `card-ml-plain`) and the
 five ask scenes. Still `open` in its decisions, waiting on the user: the key
 hints (`kbd`: the plan says no visible key hints) and the card's own speaker
 button (audio is out of the plan's scope; the thread's rows do play). The interview scenes play the deck
-"ML interview", which `qa/e2e/ml-sample.ts` makes the mock's ten sample
-cards with no memory — run it before each, since a scene's round answers
-cards and so moves where the next round opens.
+"ML interview", which `qa/e2e/ml-sample-seed.ts` makes the mock's ten sample
+cards with no memory.
 
 Every other round scene and every ask scene opens one fixed round,
 `/flashcards/round/fcround-1000000000-compare`, that
-`e2e/compare-seed.ts --scene <scene>` leaves in the scene's state: the
+`e2e/compare-scene-seed.ts` leaves in the scene's state: the
 Toki Pona deck's rounds, memory and threads wiped (worktree database only), a round of
 its first 10 cards with seed 1, answered up to the mock's card, the scene's
 threads written with fixed replies (an earlier, finished round for
-`ask-past` / `ask-dot`). Run it before each scene's compare. The mock's
+`ask-past` / `ask-dot`). The mock's
 interview-deck scenes (`ask-ml`, `ask-past`, `ask-dot`) are checked on Toki
 Pona cards.
+
+Both are the mapping's `seeds` (compare's `MappingSeed`): compare-diff runs
+them before each scene they name, since a scene's round answers cards and so
+moves where the next round opens. `qa/e2e/ml-sample.ts` and
+`e2e/compare-seed.ts --scene <scene>` run them by hand.
 
 ## Pixels across the fields refactor
 

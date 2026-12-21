@@ -86,6 +86,7 @@
 
 import { DEVICE_SIZES } from "@plugins/primitives/plugins/dom/plugins/device-sizes/core";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { type Frame, type Locator, type Page } from "playwright";
 import {
   agentFetch,
@@ -100,10 +101,12 @@ import {
   numArg,
   report,
   requireArg,
+  targetNamespace,
   usage,
   withBrowser,
   type ColorScheme,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
+import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
 import {
   describeOptionValues,
   protoIdKind,
@@ -131,6 +134,7 @@ import {
 import {
   REAL_APP_LABEL,
   REAL_APP_SOURCE,
+  type MappingSeed,
 } from "@plugins/apps/plugins/prototypes/plugins/compare/core";
 import {
   compareMetrics,
@@ -218,7 +222,8 @@ import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-h
 export const e2e = {
   kind: "tool",
   target: "build",
-  writes: false,
+  // A mapping's seeds write the deploy's data before a state opens.
+  writes: true,
   run: {
     manual: ["arguments"],
     why: "Needs --name of the prototype to diff against its app counterpart.",
@@ -561,6 +566,17 @@ if (states.length === 0) {
     `the mapping skips every declared state (${[...skipped.keys()].join(", ")}) — nothing to compare`,
   );
 }
+// Seeds write the deploy's data: refused before the browser launches unless
+// the run targets a worktree deploy (targetNamespace refuses a host that is no
+// gateway namespace — a public site — and main's data is the user's).
+if (states.some((s) => (s.mapping?.seeds.length ?? 0) > 0)) {
+  const ns = String(targetNamespace());
+  if (ns === MAIN_WORKTREE_NAME) {
+    usage(
+      `the mapping seeds data before some states (its "seeds"), and this run targets main, whose data is the user's — run it against this checkout's build (drop --url), or pass --scene for a state no seed applies to`,
+    );
+  }
+}
 /** Declared states neither run nor skipped by the mapping: views nobody measured. */
 const notRun = declaredStates.filter(
   (s) => !states.some((x) => x.name === s.name) && !skipped.has(s.name),
@@ -756,6 +772,57 @@ async function appMetricsScope(page: Page): Promise<MetricsScope> {
   return appFrame
     ? { frame: appFrame, root: null }
     : { frame: page.mainFrame(), root: appSelector("found") };
+}
+
+/** Each seed module, loaded once (by path: the mapping names it) and shape-checked. */
+const seedModules = new Map<string, Promise<MappingSeed>>();
+function loadSeed(module: string): Promise<MappingSeed> {
+  let p = seedModules.get(module);
+  if (p === undefined) {
+    p = (async () => {
+      const mod = (await import(join(REPO_ROOT, module))) as {
+        default?: Partial<MappingSeed>;
+      };
+      const seed = mod.default;
+      if (
+        seed === undefined ||
+        typeof seed.what !== "string" ||
+        typeof seed.run !== "function"
+      ) {
+        throw new Error(
+          `${module} does not default-export a MappingSeed ({ what, run } satisfies MappingSeed, from prototypes/compare's core)`,
+        );
+      }
+      return seed as MappingSeed;
+    })();
+    seedModules.set(module, p);
+  }
+  return p;
+}
+
+/**
+ * The mapping's seeds for this state, run in order before its session opens,
+ * so the app loads on the data the state needs. A seed that throws fails the
+ * state unmeasured — never a measurement of a scene missing its data.
+ */
+async function runSeeds(
+  r: ReturnType<typeof report>,
+  st: RunState,
+): Promise<"done" | "failed"> {
+  for (const step of st.mapping?.seeds ?? []) {
+    try {
+      const seed = await loadSeed(step.module);
+      const left = await seed.run({ state: st.name });
+      console.log(`${tag(st, "")}seed: ${seed.what} — ${left} (${step.note})`);
+    } catch (err) {
+      r.fail(
+        tag(st, `the mapping's seed ${step.module} runs`),
+        err instanceof Error ? (err.stack ?? err.message) : String(err),
+      );
+      return "failed";
+    }
+  }
+  return "done";
 }
 
 /** The mapping's appSetup clicks for these picks, made in the app before measuring and capturing. */
@@ -1706,6 +1773,7 @@ async function runState(
       `\n=== state ${st.name}${scene ? ` (${scene.fragment})` : " (no scene)"} ===`,
     );
   }
+  if ((await runSeeds(r, st)) === "failed") return { kind: "unmeasured" };
   const initial = viewportRenderSize(meta.viewport);
   const { page, captured, context } = await h.session({
     viewport: {

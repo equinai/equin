@@ -146,8 +146,9 @@ A theme is one way to close a difference, never the whole job.
    The run pairs every visible element of the mock with the app's by itself,
    area by area, and judges each pair. The mapping
    (`<app>/e2e/<proto>.parts.json`) holds what the run cannot work out:
-   entries measuring a part's values property by property, the app's setup
-   for each scene, the sample content, corrections to a pairing, the
+   entries measuring a part's values property by property, the data the
+   scenes need (seeds, run before each scene opens), the app's setup for
+   each scene, the sample content, corrections to a pairing, the
    decisions. Every part the run names unmapped holds values left off the
    mock, not out of scope: map it, or decide it (step 7). What it measures
    and fails on:

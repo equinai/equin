@@ -14624,6 +14624,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/prototypes/compare/route`
               - `apps/website/landing/screenshot`
           - Core:
+            - Exports (types):
+              - `MappingSeed`
+              - `MappingSeedContext`
             - Exports (values):
               - `REAL_APP_LABEL`
               - `REAL_APP_SOURCE`
@@ -50395,9 +50398,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 105 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+        - Imported by: 106 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
           - `framework` ×22
-          - `apps` ×15
+          - `apps` ×16
           - `infra` ×13
           - `debug` ×12
           - `conversations` ×10

@@ -237,7 +237,7 @@ The pixel and colour diff say where the frames differ; the part-metrics pass
 
 A **mapping file** kept with the app (`<app>/e2e/<proto>.parts.json`) holds
 what the run cannot work out: its `parts` entries (property-by-property
-measurement, and what coverage counts as measured), `appSetup`,
+measurement, and what coverage counts as measured), `seeds`, `appSetup`,
 `sampleContent`, `match` corrections, `decisions` and `measuredElsewhere`. Pairing the two sides
 is the matcher's (below): an entry is a pin, never the only way a part is
 compared. An entry maps a mock CSS selector onto an app element — the mock
@@ -292,6 +292,29 @@ one of:
 - `{ "when"?, "scene"?, "type": "<selector>", "text": "<words>", "note"? }` —
   types `text` into that one field key by key, as a person types (a search's
   query, which no URL holds), then waits for the app to go network-idle.
+
+**The data a state needs is seeded by the mapping, never by hand first.**
+Setup steps only move through what the build holds, so a scene playing a
+given deck, or a round at a given card, measured only on a build someone had
+seeded beforehand; on any other its clicks matched nothing and the state
+failed unmeasured. An optional top-level `seeds` list names, in order,
+`{ "module": "plugins/<…>/e2e/<name>.ts", "scenes"?: [...], "when"?, "note" }`
+(no `scenes`: every state this mapping measures; a scene in
+`measuredElsewhere` is refused — that mapping seeds it). The module's default
+export is a `MappingSeed` (`{ what, run({ state }) } satisfies MappingSeed`,
+from this plugin's `core`): no top-level effects, it throws when it cannot
+seed, and answers a line saying where it left the build. The run imports it by
+path and calls it **before each state it applies to opens its session**, so
+the app loads on the seeded data — once per state, since a state's setup
+may spend it (a round answered). Printed `seed: <what> — <line> (<note>)`; a
+seed that throws fails that state unmeasured (`the mapping's seed <module>
+runs`), never a measurement of a scene missing its data. A seed writes the
+deploy's data: a run whose mapping seeds is refused before the browser
+launches unless it targets a worktree deploy (never main, never a public
+site), and `openDeployDb` refuses main again. A script that seeds the same
+data by hand imports the module and calls `run` (Flashcards'
+`qa/e2e/ml-sample.ts` over `ml-sample-seed.ts`, `round/e2e/compare-seed.ts`
+over `compare-scene-seed.ts`).
 
 The app settles after each (load, two frames, 500ms) and one line
 `app setup: goto <path>` / `app setup: click <selector>` is printed per step.
@@ -903,6 +926,9 @@ canvas redesign `research/2026-09-23-apps-prototypes-frame-canvas.md`.
     - `apps/prototypes/compare/route`
     - `apps/website/landing/screenshot`
 - Core:
+  - Exports (types):
+    - `MappingSeed`
+    - `MappingSeedContext`
   - Exports (values):
     - `REAL_APP_LABEL`
     - `REAL_APP_SOURCE`
