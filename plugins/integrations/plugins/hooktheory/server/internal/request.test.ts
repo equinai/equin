@@ -1,4 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+} from "bun:test";
+import { installServiceCatalogue } from "@plugins/integrations/plugins/billing/server/testing";
 import {
   setEnv,
   unsetEnv,
@@ -16,6 +26,7 @@ import {
   UNKNOWN_SECTION_400_JSON,
 } from "../../core/testing";
 import { hooktheoryErrorText } from "./request";
+import { hooktheoryService } from "./service";
 
 describe("hooktheoryErrorText", () => {
   it("returns the message of Hooktheory's JSON envelope", () => {
@@ -85,7 +96,11 @@ function stubFetch(opts: { token?: unknown; hooktheory: () => Response }) {
   const calls: Call[] = [];
   const fn = mock((input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
-    calls.push({ url, headers: new Headers(init?.headers) });
+    calls.push({
+      url,
+      headers:
+        input instanceof Request ? input.headers : new Headers(init?.headers),
+    });
     if (url.endsWith("/api/auth/token")) {
       if (opts.token === undefined) {
         throw new Error("token bridge called by a public request");
@@ -108,6 +123,14 @@ const SIGNED_IN = {
   scopes: [],
   identity: { accountId: "primary", displayName: "someone" },
 };
+
+// The client checks its service is in the catalogue: a headless test boots
+// none, so it installs the one it sends through.
+let uninstallCatalogue: () => void;
+beforeAll(() => {
+  uninstallCatalogue = installServiceCatalogue([hooktheoryService]);
+});
+afterAll(() => uninstallCatalogue());
 
 // The gateway the token bridge is asked through (`servedGatewayPort`): a test
 // process runs under none, so it names one — the stubbed fetch answers any.

@@ -891,6 +891,7 @@ The server itself is spawned and supervised by the gateway; never start it manua
     - `declaredHostServiceIds` — Every declared host service's id, sorted — test support (`core/testing`): what a graph whose modules are loaded must provide.
     - `getReadSetIndex` — The whole index as a plain object, each key's tables sorted — every key that ever captured a table, including one a removal emptied (`[]`).
     - `hostServicesProvidedBy` — The ids of the declared host services `contributions` provide, sorted — test support (`core/testing`), for a suite choosing a graph's providers.
+    - `installListEntries` — Install the build's data-list entries, kept to `registry` (graph node → plugin id): an entry of a plugin outside this process's composition is not part of its lists.
     - `installWebListEntries` — Install the build's web-list entries (the generated table).
     - `isHostService` — True IFF `value` is a service `defineHostService` made — test support (`core/testing`), for a suite reading which services a module exports.
     - `isolateHostServices` — Isolate this test file's declared host services: from here on no service is declared (so a graph the suite boots is not asked for the `bun test` preload's desktop providers, and the services the suite declares are its own), and once the file's tests are done the process's declared set comes back exactly as it was — the suite's own services gone, the preload's back for every later suite in the same bun process.

@@ -2,13 +2,14 @@ import { implement, HttpError } from "@plugins/infra/plugins/endpoints/server";
 import { saveTheme } from "@plugins/ui/plugins/theme-engine/plugins/saved-themes/server";
 import { importTweakcnTheme } from "../../core";
 import { convertTweakcnTheme } from "../../core";
+import { tweakcnService } from "./service";
 
 export const handleImport = implement(importTweakcnTheme, async ({ body }) => {
   const { themeId } = body;
 
-  // Fetch the theme JSON from tweakcn
+  // Fetch the theme JSON through tweakcn's client (refusals recorded, egress-scoped).
   const url = `https://tweakcn.com/r/themes/${themeId}.json`;
-  const res = await fetch(url);
+  const res = await tweakcnService.fetch(new Request(url));
   if (!res.ok) {
     throw new HttpError(
       502,

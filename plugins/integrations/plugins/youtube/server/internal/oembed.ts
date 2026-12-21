@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { statusFromOembedCode, type CodeVerdict } from "../../core";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
+import { youtubeService } from "./service";
 
 /**
  * Longest one oEmbed check may take. A normal answer takes ~80 ms; this only
@@ -66,10 +67,11 @@ async function readMeta(res: Response): Promise<OembedMeta> {
  * drew no 429 and no slow-down, where scraping watch pages got this machine a
  * `google.com/sorry` captcha after about a hundred.
  *
- * Plain `fetch` on purpose: `@plugins/infra/plugins/safe-fetch` exists to guard
- * URLs a USER supplied (SSRF), and `www.youtube.com` is a fixed host we wrote
- * into the code — the video id only ever lands in a query parameter. Routing
- * this through safeFetch would buy nothing — do not "fix" it later.
+ * Sent through `youtubeService`, the service's only client: a refusal for
+ * rate or quota is recorded, and the egress audit tells the call from a raw
+ * one. Not safeFetch: that guards URLs a USER supplied (SSRF), and
+ * `www.youtube.com` is a fixed host we wrote into the code — the video id only
+ * ever lands in a query parameter.
  */
 export async function checkOembed(videoId: string): Promise<OembedCheck> {
   const url = new URL("https://www.youtube.com/oembed");
@@ -78,9 +80,9 @@ export async function checkOembed(videoId: string): Promise<OembedCheck> {
 
   let res: Response;
   try {
-    res = await fetch(url, {
-      signal: awakeTimeoutSignal(VIDEO_CHECK_TIMEOUT_MS),
-    });
+    res = await youtubeService.fetch(
+      new Request(url, { signal: awakeTimeoutSignal(VIDEO_CHECK_TIMEOUT_MS) }),
+    );
   } catch (err) {
     // Only the request itself is inside this try, and everything it can throw
     // (DNS, refused connection, TLS, the timeout's abort) means the same thing:

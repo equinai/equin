@@ -10,6 +10,7 @@ import {
   HooktheoryProviderUnavailableError,
 } from "../../core";
 import { parseOrThrow } from "../../core";
+import { hooktheoryService } from "./service";
 
 /** Hooktheory's JSON error envelope: `{ name, message, code, status }`. */
 const ErrorEnvelopeSchema = z.object({ message: z.string().min(1) });
@@ -24,10 +25,10 @@ const MAX_TEXT_ERROR = 200;
  * `query` values are encoded here. With `auth`, the call carries the signed-in
  * account's token as a Bearer header.
  *
- * Plain `fetch` on purpose: `@plugins/infra/plugins/safe-fetch` exists to guard
- * URLs a USER supplied (SSRF), and `api.hooktheory.com` is a fixed host we
- * wrote into the code. Routing this through safeFetch would buy nothing — do
- * not "fix" it later.
+ * Sent through `hooktheoryService`, the service's only client: a refusal
+ * for rate or quota is recorded, and the egress audit tells the call from a
+ * raw one. Not safeFetch: that guards URLs a USER supplied (SSRF), and
+ * `api.hooktheory.com` is a fixed host we wrote into the code.
  *
  * The success body is parsed with zod HERE, unlike places-api / gmail-api
  * (plain interfaces + an `as T` cast): the section payload is a free-form
@@ -58,7 +59,7 @@ export async function hooktheoryFetch<T>(
   const headers: Record<string, string> = { Accept: "application/json" };
   if (init.auth) headers.Authorization = `Bearer ${await hooktheoryToken()}`;
 
-  const res = await fetch(url, { headers });
+  const res = await hooktheoryService.fetch(new Request(url, { headers }));
   const text = await res.text();
 
   if (!res.ok) {

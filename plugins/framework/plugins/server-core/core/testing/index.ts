@@ -23,6 +23,9 @@ export {
   clearCollectedContributions,
   clearListEntries,
 } from "../contributions";
+// …and a suite that reads a data list with no boot (a service client's own
+// catalogue check) installs the entries it needs, then clears them.
+export { installListEntries } from "../contributions";
 
 // Declared host services are process-global too: a suite that boots its own
 // graph (or declares services of its own) starts from none and gets the
