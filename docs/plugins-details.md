@@ -41505,7 +41505,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `installedLine`
               - `installOrphanGuard`
               - `isInstallInvocation`
-              - `lockedBunVersion`
               - `ORPHAN_EXIT_CODE`
               - `recordCheckoutBun`
               - `reexecAfterInstall`
@@ -41516,11 +41515,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `framework/cli/build`
               - `framework/cli/install`
+              - `framework/cli/test/digest`
               - `infra/git/main-slots`
           - Exemptions:
             - Exempts itself from: `repo-walk-safety/no-adhoc-repo-walk` — `cli/ensure-deps.ts` (sanctioned)
           - Core:
-            - Exports (values): `INSTALL_VERB`
+            - Exports (values):
+              - `INSTALL_VERB`
+              - `lockedBunVersion`
           - Test helpers:
             - Cli: `@plugins/framework/plugins/cli/plugins/bootstrap/cli/testing`
               - `INSTALL_LOCK_REL` — The install lock, a sibling of the build's `.build.lock` and deliberately NOT the same file: sharing them would make a `./equin check` block for an entire concurrent build.
@@ -42022,6 +42024,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`digest`** — The test digest: each test file's import-closure Merkle key plus its runner's inputs (plugin-records' module graph), the key a harvested `./equin test` verdict is stored under — and `./equin test-digest`, the whole checkout's digests for the Debug → Tests page.
               - Core:
                 - Uses:
+                  - `framework/cli/bootstrap.lockedBunVersion`
                   - `framework/tooling/test-layout.isDomTestPath`
                   - `framework/tooling/test-layout.isTestFilePath`
                   - `plugin-meta/plugin-records.buildModuleGraph`
@@ -42036,10 +42039,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (values):
                   - `BUN_RUNNER_CONFIG`
                   - `BUN_RUNNER_PRELOAD`
+                  - `pinnedBunOf`
                   - `runnerOfTestPath`
                   - `TEST_DIGEST_VERSION`
                   - `testDigests`
                   - `testFilesOf`
+                  - `TOOLCHAIN_LOCK`
                   - `VITEST_RUNNER_ENTRIES`
               - Cli:
                 - Uses: `plugin-meta/plugin-records.openRecordStore`

@@ -36,7 +36,7 @@ export { installedLine, isInstallInvocation } from "./install-verb";
 export { reexecAfterInstall, takeReexecBudget } from "./reexec";
 export type { ReexecBudget, ReexecOptions, ReexecOutcome } from "./reexec";
 
-export { lockedBunVersion, reexecUnderLockedBun } from "./locked-bun";
+export { reexecUnderLockedBun } from "./locked-bun";
 export { recordCheckoutBun } from "./checkout-bun";
 export type { LockedBunOptions, LockedBunOutcome } from "./locked-bun";
 

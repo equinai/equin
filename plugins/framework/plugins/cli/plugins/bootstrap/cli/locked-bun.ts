@@ -54,26 +54,7 @@ import {
 import { spawnPassthrough } from "@plugins/infra/plugins/spawn/core";
 import { PRODUCT_NAME } from "@plugins/framework/plugins/product-name/core";
 import { handOffPeakFootprintReport } from "@plugins/packages/plugins/proc-rusage/core";
-
-/** The one exact bun release `mise.lock` records, or null when it does not. */
-export function lockedBunVersion(lockText: string): string | null {
-  const versions: string[] = [];
-  let inBun = false;
-  for (const line of lockText.split("\n")) {
-    if (line.startsWith("[")) {
-      inBun = /^\[\[tools\.bun\]\]\s*$/.test(line);
-      continue;
-    }
-    const version = inBun ? /^version\s*=\s*"([^"]*)"/.exec(line)?.[1] : null;
-    if (version) versions.push(version);
-  }
-  const [only] = versions;
-  return versions.length === 1 &&
-    only !== undefined &&
-    /^\d+\.\d+\.\d+$/.test(only)
-    ? only
-    : null;
-}
+import { lockedBunVersion } from "../core/locked-bun-version";
 
 export type LockedBunOutcome =
   | { kind: "running-locked" }

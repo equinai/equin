@@ -122,10 +122,12 @@ async function runTests(
 /**
  * `files` run at `commit`: `./equin test` in a throwaway detached checkout of
  * it, removed afterwards. Its harvest records each file under the digest of
- * that commit's code on that checkout's own runtime — which is NOT the key the
- * gate computes for the merge base when the toolchain moved (the digest folds
- * in the Bun that computed it), so the gate reads the run by `slug` (the
- * checkout's unique namespace, which its run's records carry) and judges each file under the digest the run recorded (`ownRunDigest`).
+ * that commit's code on the Bun that commit pins — the key the gate computes
+ * for the merge base too (a digest names the pinned Bun, not the one digesting:
+ * task-1797871548-o0yjs7). The gate still reads the run by `slug` (the
+ * checkout's unique namespace, which its run's records carry) and judges each
+ * file under the digest the run recorded (`ownRunDigest`): the run is the
+ * evidence, whatever it was keyed by.
  *
  * Its database is a fork of main's, whose ledger is main's last boot's: it
  * holds the merge base's migrations unless main's build has not applied them
@@ -459,8 +461,8 @@ async function judge(
     for (const f of unsettled) {
       const recorded = f.judgement;
       // Judged under the digest that run recorded, never re-found under the
-      // one computed here: the scratch checkout runs the merge base's own
-      // Bun, which a toolchain change makes another key (ownRunDigest).
+      // one computed here (ownRunDigest). The two agree when the merge base
+      // pins a Bun; one that pins none runs on whatever Bun runs `./equin`.
       const ranAt = ownRunDigest(fresh, f.file);
       if (ranAt === null) {
         unknownAtBase.push(f.file);
@@ -468,7 +470,7 @@ async function judge(
       }
       if (ranAt !== base.get(f.file))
         console.log(
-          `Test gate: ${f.file} — the merge base runs on another runtime than this checkout (its digest differs from the one computed here); judged on that run's own verdict.`,
+          `Test gate: ${f.file} — its run at the merge base recorded another digest than the one computed here (e.g. a merge base pinning no Bun is keyed by the Bun that ran it); judged on that run's own verdict.`,
         );
       f.judgement = judgeFailure(f.file, ranAt, f.headCases, fresh);
       if (

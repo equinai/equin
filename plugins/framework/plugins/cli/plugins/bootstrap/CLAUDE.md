@@ -92,7 +92,6 @@ the build lock.
     - `installedLine`
     - `installOrphanGuard`
     - `isInstallInvocation`
-    - `lockedBunVersion`
     - `ORPHAN_EXIT_CODE`
     - `recordCheckoutBun`
     - `reexecAfterInstall`
@@ -103,11 +102,14 @@ the build lock.
   - Imported by:
     - `framework/cli/build`
     - `framework/cli/install`
+    - `framework/cli/test/digest`
     - `infra/git/main-slots`
 - Exemptions:
   - Exempts itself from: `repo-walk-safety/no-adhoc-repo-walk` — `cli/ensure-deps.ts` (sanctioned)
 - Core:
-  - Exports (values): `INSTALL_VERB`
+  - Exports (values):
+    - `INSTALL_VERB`
+    - `lockedBunVersion`
 - Test helpers:
   - Cli: `@plugins/framework/plugins/cli/plugins/bootstrap/cli/testing`
     - `INSTALL_LOCK_REL` — The install lock, a sibling of the build's `.build.lock` and deliberately NOT the same file: sharing them would make a `./equin check` block for an entire concurrent build.

@@ -7,8 +7,10 @@ import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/c
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { openRecordStore } from "@plugins/plugin-meta/plugins/plugin-records/cli";
 import {
+  pinnedBunOf,
   TEST_DIGEST_VERSION,
   testDigests,
+  TOOLCHAIN_LOCK,
 } from "@plugins/framework/plugins/cli/plugins/test/plugins/digest/core";
 import {
   fileResults,
@@ -77,6 +79,19 @@ export async function startHarvest(
     const t0 = performance.now();
     const store = openRecordStore();
     const snapshot = await repoSnapshotNow(root);
+    // A digest names the Bun the checkout pins (bun:test files are spawned
+    // from this process, which `./equin` re-executed under that pin). Run on
+    // another — mise missing, its install failed — the verdicts would be
+    // filed as the pin's: not harvested. No flaw: which Bun runs is a fact
+    // about the caller's PATH, settled by the re-exec, checked here.
+    const pinned = await pinnedBunOf(snapshot);
+    if (pinned !== null && pinned !== Bun.version) {
+      harvestFailed(
+        "wrong Bun",
+        `this run is on bun ${Bun.version}, but ${TOOLCHAIN_LOCK} pins ${pinned}`,
+      );
+      return { ok: false };
+    }
     const digests = await testDigests(snapshot, store, files);
     await store.flush();
     console.log(

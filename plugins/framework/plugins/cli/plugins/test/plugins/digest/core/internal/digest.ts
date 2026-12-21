@@ -6,6 +6,7 @@ import {
   isDomTestPath,
   isTestFilePath,
 } from "@plugins/framework/plugins/tooling/plugins/test-layout/core";
+import { lockedBunVersion } from "@plugins/framework/plugins/cli/plugins/bootstrap/core";
 import {
   buildModuleGraph,
   NO_OUTSIDE_FILES,
@@ -28,6 +29,50 @@ export const BUN_RUNNER_CONFIG = "bunfig.toml";
 export const BUN_RUNNER_PRELOAD = "test/bun-preload.ts";
 /** vitest's: its config and its setup file (each by static closure). */
 export const VITEST_RUNNER_ENTRIES = ["vitest.config.ts", "test/setup.ts"];
+
+/** Where a checkout pins its toolchain, Bun included (mise, per checkout). */
+export const TOOLCHAIN_LOCK = "mise.lock";
+
+/**
+ * The Bun release a checkout's bun:test files run on: the one `TOOLCHAIN_LOCK`
+ * records, as the bootstrap's re-exec reads it (`lockedBunVersion` — every
+ * `./equin` command re-executes under it, and bun:test files are spawned from
+ * that process), or null when the checkout pins none the re-exec honours (no
+ * lock, no bun entry, several, or not one exact release): then it runs on
+ * whatever Bun started it.
+ */
+export async function pinnedBunOf(
+  snapshot: RepoSnapshot,
+): Promise<string | null> {
+  if (!snapshot.has(TOOLCHAIN_LOCK)) return null;
+  const text = await snapshot.read(TOOLCHAIN_LOCK);
+  if (text === null)
+    throw new Error(
+      `[test-digest] ${TOOLCHAIN_LOCK} is in ${snapshot.root}'s file set but could not be read`,
+    );
+  return lockedBunVersion(text);
+}
+
+/**
+ * The runtime a checkout's tests run on, as a digest term: the PINNED Bun on
+ * this host's platform — spelled as plugin-records' store environment spells
+ * the running one, so a checkout running its own pin keys verdicts as before.
+ * Never the Bun computing the digest: the push's test gate digests HEAD and
+ * its merge base in one process, and a change that moves only the pinned Bun
+ * would key both alike and run no test (task-1797871548-o0yjs7; the scratch
+ * checkout at the base runs the base's own Bun, so its verdicts land under
+ * the base's pin too). A checkout pinning none runs on whatever Bun runs
+ * `./equin`, which is this process's: `store.environment`.
+ */
+async function testRuntimeOf(
+  snapshot: RepoSnapshot,
+  store: RecordStore,
+): Promise<string> {
+  const bun = await pinnedBunOf(snapshot);
+  return bun === null
+    ? store.environment
+    : `bun ${bun} ${process.platform}-${process.arch}`;
+}
 
 /** The two test runners (`./equin test` runs both). */
 export type TestRunnerName = "bun:test" | "vitest";
@@ -78,7 +123,7 @@ function staticClosureKey(
  * graph for every file (plugin-records' shared graph: file facts cached by
  * blob in `store`, so overlapping closures cost one walk), then
  *
- *   digest(f) = recordKey(version, runtime, npm resolutions,
+ *   digest(f) = recordKey(version, pinned runtime, npm resolutions,
  *                         runnerInputsKey(runner(f)), f, graph.keyOf(f))
  *
  * where `runnerInputsKey("bun:test")` is bunfig.toml plus the preload's static
@@ -123,13 +168,14 @@ export async function testDigests(
       staticClosureKey(graph, VITEST_RUNNER_ENTRIES),
     );
   const npm = await npmResolutionsKey(snapshot);
+  const runtime = await testRuntimeOf(snapshot, store);
   const out = new Map<string, TestDigest>();
   for (const [file, runner] of runners) {
     out.set(file, {
       runner,
       digest: recordKey(
         TEST_DIGEST_VERSION,
-        store.environment,
+        runtime,
         npm,
         runnerKeys[runner]!,
         file,

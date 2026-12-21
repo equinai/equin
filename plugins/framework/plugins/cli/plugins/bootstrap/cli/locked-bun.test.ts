@@ -6,7 +6,8 @@ import {
   envEntries,
   readEnv,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
-import { lockedBunVersion, reexecUnderLockedBun } from "./locked-bun";
+import { lockedBunVersion } from "../core/locked-bun-version";
+import { reexecUnderLockedBun } from "./locked-bun";
 
 const fixtures: string[] = [];
 afterEach(() => {

@@ -8,7 +8,7 @@ import {
   gitBlobId,
 } from "@plugins/plugin-meta/plugins/plugin-records/core";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
-import { testDigests } from "./digest";
+import { pinnedBunOf, testDigests, TOOLCHAIN_LOCK } from "./digest";
 
 // A fixture repo's plugins directory: paths are built from it, as data
 // (no plugin of this checkout is named).
@@ -61,12 +61,9 @@ const FILES = [BUN_A, BUN_B, DOM];
 
 async function digestsOf(
   edit: Record<string, string> = {},
+  store = createMemoryRecordStore(),
 ): Promise<Record<string, string>> {
-  const d = await testDigests(
-    snapshotOf({ ...BASE, ...edit }),
-    createMemoryRecordStore(),
-    FILES,
-  );
+  const d = await testDigests(snapshotOf({ ...BASE, ...edit }), store, FILES);
   return Object.fromEntries([...d].map(([f, v]) => [f, v.digest]));
 }
 
@@ -125,5 +122,71 @@ describe("testDigests", () => {
     const after = await digestsOf({ "test/setup.ts": "export const s = 1;\n" });
     expect(after[DOM]).not.toBe(before[DOM]);
     expect(after[BUN_A]).toBe(before[BUN_A]);
+  });
+});
+
+/** A mise.lock as `mise lock` writes one, pinning `tools`. */
+function lockOf(tools: Record<string, string>): string {
+  return Object.entries(tools)
+    .map(
+      ([name, version]) =>
+        `[[tools.${name}]]\nversion = "${version}"\nbackend = "core:${name}"\n\n[tools.${name}."platforms.macos-arm64"]\nchecksum = "sha256:00"\n`,
+    )
+    .join("\n");
+}
+
+describe("the runtime term: the Bun the checkout pins, not the one digesting", () => {
+  const OLD = { [TOOLCHAIN_LOCK]: lockOf({ bun: "1.4.5", go: "1.25.0" }) };
+
+  test("a change moving only the pinned Bun moves every digest, though one process digests both", async () => {
+    // The push's test gate: HEAD and its merge base digested by one store.
+    const store = createMemoryRecordStore("bun 1.5.0 darwin-arm64");
+    const base = await digestsOf(OLD, store);
+    const head = await digestsOf(
+      { [TOOLCHAIN_LOCK]: lockOf({ bun: "1.5.0", go: "1.25.0" }) },
+      store,
+    );
+    for (const f of FILES) expect(head[f]).not.toBe(base[f]);
+  });
+
+  test("the same pin digests alike whichever Bun computes it", async () => {
+    // The gate (on HEAD's Bun) and the scratch checkout's run (on the base's).
+    const a = await digestsOf(OLD, createMemoryRecordStore("bun 1.5.0 x"));
+    const b = await digestsOf(OLD, createMemoryRecordStore("bun 1.4.5 y"));
+    expect(a).toEqual(b);
+  });
+
+  test("another tool's pin moves nothing", async () => {
+    const before = await digestsOf(OLD);
+    const after = await digestsOf({
+      [TOOLCHAIN_LOCK]: lockOf({ bun: "1.4.5", go: "1.26.0" }),
+    });
+    expect(after).toEqual(before);
+  });
+
+  test("a checkout running its own pin keys verdicts as the store environment did", async () => {
+    const env = `bun ${Bun.version} ${process.platform}-${process.arch}`;
+    const pinned = await digestsOf(
+      { [TOOLCHAIN_LOCK]: lockOf({ bun: Bun.version }) },
+      createMemoryRecordStore("unused"),
+    );
+    // Unpinned: the running Bun, as the store names it.
+    const unpinned = await digestsOf({}, createMemoryRecordStore(env));
+    expect(pinned).toEqual(unpinned);
+  });
+
+  test("pinnedBunOf: the one exact bun entry, else null (as the re-exec reads it)", async () => {
+    expect(await pinnedBunOf(snapshotOf(OLD))).toBe("1.4.5");
+    expect(await pinnedBunOf(snapshotOf({}))).toBeNull();
+    expect(
+      await pinnedBunOf(snapshotOf({ [TOOLCHAIN_LOCK]: lockOf({ go: "1" }) })),
+    ).toBeNull();
+    const two = `${lockOf({ bun: "1.4.5" })}\n${lockOf({ bun: "1.5.0" })}`;
+    expect(await pinnedBunOf(snapshotOf({ [TOOLCHAIN_LOCK]: two }))).toBeNull();
+    expect(
+      await pinnedBunOf(
+        snapshotOf({ [TOOLCHAIN_LOCK]: lockOf({ bun: "latest" }) }),
+      ),
+    ).toBeNull();
   });
 });
