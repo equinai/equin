@@ -31,6 +31,7 @@ export default [
       "core/internal/checkout-ref.ts",
       "core/internal/data-dir.ts",
       "core/internal/data-dirs-manifest.ts",
+      "core/internal/manifest-file.ts",
       "core/internal/paths.ts",
       "core/internal/prune-artifacts.ts",
       "core/internal/toolchain-pin.ts",

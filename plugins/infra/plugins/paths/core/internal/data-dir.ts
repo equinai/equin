@@ -1,4 +1,5 @@
 import {
+  asAppPath,
   joinAppPath,
   type AppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
@@ -15,8 +16,28 @@ import { dirname, join, relative, sep } from "node:path";
 // `@plugins/infra/plugins/paths/core` alias would cycle back through the barrel
 // that re-exports it.
 import type { LogClaim, NotLogs } from "./log-claims";
-import { isHostSingleton, isRelease, resolveDataRoot } from "./paths";
+import {
+  checkoutWorktreeName,
+  isHostSingleton,
+  isRelease,
+  resolveDataRoot,
+} from "./paths";
+import { mainFamilyRepo, mainFamilyRepoSync } from "./checkout-admin-dir";
+import { publishedLogClaim } from "./log-claims";
+import {
+  recordInDataDirsManifest,
+  recordInDataDirsManifestSync,
+  type ManifestRecord,
+} from "./manifest-file";
+import {
+  MAIN_COMPOSITION_ID,
+  isNamespace,
+  isNamespaceHostAlias,
+  namespaceFor,
+  type Namespace,
+} from "@plugins/infra/plugins/namespace/core";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
+import { dataRootLayout } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 
 // The declared-directory registry for `~/.equin/`.
 //
@@ -464,15 +485,196 @@ function assertAreaName(name: string, what: string): void {
   );
 }
 
-function makeDataDir(spec: DataDirSpec): DataDir {
+// ── Declarations a test makes for itself ────────────────────────────────────
+//
+// A `bun test` process runs against the REAL data root: its suites reach the
+// machine's Postgres, host locks and worktree logs through it. A declaration
+// the app makes lives in an owner's `data-dirs/` module and is published in a
+// namespace's manifest, so what a test writes there is accounted for. A
+// declaration a test makes for itself (a throwaway pool, a fixture dir) is
+// known to nobody else: anything it leaves behind — an `afterEach` that never
+// ran, a child process that wrote after the cleanup — is an orphan under
+// `~/.equin` that `paths:no-undeclared-data-dirs` reports on every checkout
+// (report-1797294181-ywnhgi: `locks/hosttest-cap-abort-…`).
+//
+// So a test-only declaration resolves only under a throwaway root
+// (`throwawayDataRootForFile()` from this plugin's `core/testing`, or `EQUIN_DIR`
+// set by the test), read at every resolution: a path it would hand out under
+// the real root throws instead.
+//
+// Compensates for: a test process inherits the real data root, the one every
+// running app shares, and nothing scopes what a test declares to the test.
+// The redesign — every test run on a root of its own, the shared services
+// (Postgres, host locks) reached explicitly — is a Follow ups task filed from
+// report-1797294181-ywnhgi's fix.
+
+let isTestProcess = false;
+
+/**
+ * Called once by the `bun test` preload: from then on, a declaration made
+ * outside a `data-dirs/` module is a test's own and resolves only under a
+ * throwaway root. Exposed through `core/testing` only.
+ */
+export function markTestProcessForDataDirs(): void {
+  isTestProcess = true;
+}
+
+/** Whether the declaration being registered comes from an owner's `data-dirs/` module. */
+function declaredByDataDirsModule(): boolean {
+  // The default depth reaches the declaring module: it is a few frames above
+  // (register ← defineDataDir ← the module, or a loop in it).
+  const stack = new Error().stack ?? "";
+  // A frame in this checkout's plugin tree whose path below it passes through
+  // a `data-dirs/` folder — never a match on the checkout's own location.
+  const plugins = `${join(REPO_ROOT, "plugins")}${sep}`;
+  return stack.split("\n").some((frame) => {
+    const at = frame.indexOf(plugins);
+    return (
+      at !== -1 &&
+      frame.slice(at + plugins.length).includes(`${sep}data-dirs${sep}`)
+    );
+  });
+}
+
+// ── What a process creates is published ─────────────────────────────────────
+//
+// Every other checkout's `paths:no-undeclared-data-dirs` excuses an entry a
+// live namespace declares by reading that namespace's manifest
+// (`./data-dirs-manifest.ts`). A backend publishes its whole set at boot — but
+// an agent's checkout runs its code long before (or without) booting one:
+// `./equin check`, `test`, `run` and the processes they start. A branch that
+// added a dir and ran its own check before building created
+// `cache/bun-check-tsbuildinfo` with no manifest naming it, and every other
+// checkout reported it as an orphan (report-1797294181-ywnhgi).
+//
+// So `ensure()` / `ensureSync()` — the one way the registry creates a
+// directory — record the declaration in this checkout's manifest first: what
+// the code creates is published by construction, whoever runs it, with no
+// enumeration of the checkout's modules. Once per key per process. A writer
+// that creates `.path` by hand instead of through `ensure` is not covered
+// (a backend's boot publication still covers what runs there).
+//
+// Not for main or one of its slots (main's backend publishes main's set at
+// boot, and a lagging slot must not add to it), a release, a checkout-less
+// bundle, or a throwaway root.
+
+const recordedKeys = new Set<string>();
+let recordingNamespace: Namespace | null | undefined;
+
+/** This checkout's own app, from whether it is an agent's worktree (`main`: its family's repo, or `null`). */
+function namespaceToRecord(
+  hasGit: boolean,
+  mainRepo: string | null,
+): Namespace | null {
+  if (isRelease() || !hasGit || mainRepo !== null) return null;
+  const name = checkoutWorktreeName(REPO_ROOT);
+  // A checkout whose directory names no namespace serves none (`checkoutRef`
+  // refuses it too): nothing to publish for.
+  if (!isNamespace(name) || isNamespaceHostAlias(name)) return null;
+  // An agent worktree (main and its slots are out above), named by its
+  // directory as `checkoutRef` names it.
+  return namespaceFor(MAIN_COMPOSITION_ID, {
+    kind: "worktree",
+    name,
+  });
+}
+
+async function checkoutNamespaceToRecord(): Promise<Namespace | null> {
+  if (recordingNamespace !== undefined) return recordingNamespace;
+  const root = asAppPath(REPO_ROOT);
+  const hasGit =
+    (await stat(join(root, ".git")).catch(absentAsUndefined)) !== undefined;
+  recordingNamespace = namespaceToRecord(
+    hasGit,
+    hasGit ? await mainFamilyRepo(root) : null,
+  );
+  return recordingNamespace;
+}
+
+function checkoutNamespaceToRecordSync(): Namespace | null {
+  if (recordingNamespace !== undefined) return recordingNamespace;
+  const root = asAppPath(REPO_ROOT);
+  const hasGit =
+    statSync(join(root, ".git"), { throwIfNoEntry: false }) !== undefined;
+  recordingNamespace = namespaceToRecord(
+    hasGit,
+    hasGit ? mainFamilyRepoSync(root) : null,
+  );
+  return recordingNamespace;
+}
+
+function absentAsUndefined(err: unknown): undefined {
+  const code = (err as NodeJS.ErrnoException).code;
+  if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+  throw err;
+}
+
+/** Whether `key` is still to be recorded by this process (claims it if so). */
+function claimRecord(key: string): boolean {
+  if (recordedKeys.has(key)) return false;
+  if (dataRootLayout().kind === "custom") return false;
+  recordedKeys.add(key);
+  return true;
+}
+
+function recordOf(key: string, spec: DataDirSpec): ManifestRecord {
+  return {
+    key,
+    rootEntry: spec.legacyLocation?.path.split("/")[0],
+    logClaims: (spec.logs ?? []).map((claim) =>
+      publishedLogClaim(key, claim.pattern),
+    ),
+  };
+}
+
+/**
+ * A process the OS forbids to write the data root (an agent's Bash sandbox)
+ * creates nothing there to attribute either; every other failure is thrown.
+ */
+function unlessDataRootUnwritable(err: unknown): void {
+  const code = (err as NodeJS.ErrnoException).code;
+  if (code !== "EPERM" && code !== "EACCES") throw err;
+}
+
+async function recordCreated(key: string, spec: DataDirSpec): Promise<void> {
+  if (!claimRecord(key)) return;
+  const namespace = await checkoutNamespaceToRecord();
+  if (namespace === null) return;
+  await recordInDataDirsManifest(namespace, recordOf(key, spec)).catch(
+    unlessDataRootUnwritable,
+  );
+}
+
+function recordCreatedSync(key: string, spec: DataDirSpec): void {
+  if (!claimRecord(key)) return;
+  const namespace = checkoutNamespaceToRecordSync();
+  if (namespace === null) return;
+  try {
+    recordInDataDirsManifestSync(namespace, recordOf(key, spec));
+  } catch (err) {
+    unlessDataRootUnwritable(err);
+  }
+}
+
+function makeDataDir(spec: DataDirSpec, testOnly: boolean): DataDir {
   const key = `${spec.kind}/${spec.name}`;
   const moves = spec.movedFrom ?? [];
+
+  const root = (): AppPath => {
+    if (testOnly && dataRootLayout().kind !== "custom")
+      throw new Error(
+        `[data-dir] ${key} (owner ${spec.owner}) is a test's own declaration, and this process runs against the real data root (${dataRoot()}). ` +
+          `Whatever a test leaves there is an orphan every checkout's paths:no-undeclared-data-dirs reports. ` +
+          `Point the root at a throwaway one first: throwawayDataRootForFile() from @plugins/infra/plugins/paths/core/testing, at the top of the test file.`,
+      );
+    return dataRoot();
+  };
 
   // Resolved per call, never closed over as a value — see `dataRoot()`.
   const home = (): AppPath =>
     spec.legacyLocation
-      ? joinAppPath(dataRoot(), spec.legacyLocation.path)
-      : joinAppPath(dataRoot(), spec.kind, spec.name);
+      ? joinAppPath(root(), spec.legacyLocation.path)
+      : joinAppPath(root(), spec.kind, spec.name);
 
   // Every path this declaration hands out goes through here, so a move is
   // honoured by `.path`, `.file()`, `.ensure()` and every `subdir()` handle
@@ -514,10 +716,14 @@ function makeDataDir(spec: DataDirSpec): DataDir {
         return resolveIn([name, ...segments]);
       },
       async ensure(): Promise<AppPath> {
-        return ensureDirectory(resolveIn([name]), areaWhat(name));
+        const path = resolveIn([name]);
+        await recordCreated(key, spec);
+        return ensureDirectory(path, areaWhat(name));
       },
       ensureSync(): AppPath {
-        return ensureDirectorySync(resolveIn([name]), areaWhat(name));
+        const path = resolveIn([name]);
+        recordCreatedSync(key, spec);
+        return ensureDirectorySync(path, areaWhat(name));
       },
     };
   };
@@ -531,10 +737,14 @@ function makeDataDir(spec: DataDirSpec): DataDir {
       return resolveIn(segments);
     },
     async ensure(): Promise<AppPath> {
-      return ensureDirectory(resolveIn([]), what);
+      const path = resolveIn([]);
+      await recordCreated(key, spec);
+      return ensureDirectory(path, what);
     },
     ensureSync(): AppPath {
-      return ensureDirectorySync(resolveIn([]), what);
+      const path = resolveIn([]);
+      recordCreatedSync(key, spec);
+      return ensureDirectorySync(path, what);
     },
     subdir: area,
   };
@@ -935,7 +1145,7 @@ function register(spec: DataDirSpec): DataDir {
   }
   for (const move of spec.movedFrom ?? []) movedFromClaims.set(move.from, key);
 
-  const dir = makeDataDir(spec);
+  const dir = makeDataDir(spec, isTestProcess && !declaredByDataDirsModule());
   dataDirs.set(key, dir);
   return dir;
 }

@@ -26,6 +26,7 @@ import {
   runtimeNamespace,
 } from "@plugins/infra/plugins/runtime-identity/core";
 import { resetRuntimeNamespaceForTest } from "@plugins/infra/plugins/runtime-identity/core/testing";
+import { throwawayDataRootForFile } from "../testing";
 import {
   dataRoot,
   defineAppDataDir,
@@ -49,6 +50,11 @@ import {
 // `EQUIN_RELEASE`. The `bun test` preload declared this process's
 // namespace as the checkout it runs from, so each test puts that exact
 // declaration back rather than merely dropping it.
+// Before ORIGINAL_ENV is read, so every test's restore puts the throwaway root
+// back: the fixtures below are this file's own declarations, which resolve
+// only under one.
+const THROWAWAY_ROOT = throwawayDataRootForFile("data-dir-test");
+
 const ENV_KEYS: readonly EnvKey[] = ["DIR", "RELEASE", "DATA_DIR_MOVES"];
 const ORIGINAL_ENV = new Map<EnvKey, string | undefined>(
   ENV_KEYS.map((k) => [k, readEnv(k)] as const),
@@ -697,4 +703,28 @@ test("an old location moves to exactly one place, and cannot still be declared",
   expect(() =>
     defineDataDir({ ...base, kind: "cache", name: "move-claims-gone" }),
   ).toThrow(/records that it moved away/);
+});
+
+test("a test's own declaration resolves only under a throwaway root", () => {
+  const dir = defineDataDir(spec("test-only-real-root"));
+  expect(dir.path).toBe(
+    joinAppPath(THROWAWAY_ROOT, "cache", "test-only-real-root"),
+  );
+  // The real root: no EQUIN_DIR, so the layout is the home's.
+  unsetEnv("DIR");
+  expect(() => dir.path).toThrow(/a test's own declaration/);
+  expect(() => dir.ensureSync()).toThrow(/a test's own declaration/);
+  expect(() => dir.subdir("area").path).toThrow(/a test's own declaration/);
+});
+
+test("an owner's data-dirs/ declaration still resolves under the real root in a test", async () => {
+  const { orphanedDataDirs } = await import("../../data-dirs");
+  unsetEnv("DIR");
+  expect(orphanedDataDirs.path).toBe(
+    joinAppPath(
+      dataRoot(),
+      orphanedDataDirs.spec.kind,
+      orphanedDataDirs.spec.name,
+    ),
+  );
 });

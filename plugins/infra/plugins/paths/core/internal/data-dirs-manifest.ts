@@ -2,8 +2,9 @@ import {
   joinAppPath,
   type AppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { mkdirSync, renameSync, writeFileSync, type Dirent } from "node:fs";
+import type { Dirent } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import {
   lstat,
   readdir,
@@ -12,7 +13,6 @@ import {
   readdirSync,
   statSync,
 } from "@plugins/packages/plugins/timed-fs/core";
-import { dirname } from "node:path";
 import {
   asNamespace,
   isNamespace,
@@ -25,6 +25,16 @@ import {
 import { OPEN_KINDS, type DataDir } from "./data-dir";
 import { resolveDataRoot, worktreeArtifacts, worktreesDir } from "./paths";
 import { publishedLogClaim } from "./log-claims";
+import {
+  parseManifest,
+  type DataDirsManifest,
+  type DeclaredSets,
+} from "./manifest-file";
+export type { DataDirsManifest, DeclaredSets } from "./manifest-file";
+export {
+  writeDataDirsManifest,
+  writeDataDirsManifestSync,
+} from "./manifest-file";
 
 // What each namespace on this machine DECLARES under the shared data root.
 //
@@ -45,43 +55,6 @@ import { publishedLogClaim } from "./log-claims";
 // recognised as owned rather than reported as an orphan.
 //
 // See research/2026-09-01-global-host-scoped-data-root-audit.md.
-
-/** Current on-disk format. Bumped when the shape below stops being readable as-is. */
-const MANIFEST_VERSION = 1;
-
-/**
- * The two sets an audit compares the real root against — DERIVED from the
- * evaluated registry, never from parsing `data-dirs/index.ts` sources.
- *
- * That distinction is load-bearing: `infra/host/host-admission` builds one
- * `locks/<id>` declaration per entry of `HOST_POOLS`, so a declared name is
- * not always a literal that appears anywhere in the file. A source-scanning
- * reader would miss exactly those and report them as orphans.
- */
-export interface DeclaredSets {
-  /** `${kind}/${name}` — what the second-level (inside a kind directory) rule compares against. */
-  keys: string[];
-  /**
-   * First path segment of every declaration carrying a `legacyLocation` — what
-   * the top-level rule compares against. The FIRST segment only: a legacy path
-   * may reach deeper than the root's own listing, and what such a declaration
-   * clears is exactly one top-level entry.
-   */
-  rootEntries: string[];
-  /**
-   * Every log claim, as `<kind>/<name>:<pattern>` ({@link publishedLogClaim}) —
-   * what `paths:logs-claimed` excuses a file by when another live branch
-   * declares it. Absent from a manifest written before claims existed: such a
-   * namespace claims nothing.
-   */
-  logClaims: string[];
-}
-
-export interface DataDirsManifest extends DeclaredSets {
-  version: number;
-  namespace: string;
-  writtenAt: string;
-}
 
 /**
  * The two sets, from the registry. ONE derivation, shared by the writer that
@@ -104,52 +77,6 @@ export function declaredSets(
     keys: [...declared.keys()].sort(),
     rootEntries: [...rootEntries].sort(),
     logClaims: logClaims.sort(),
-  };
-}
-
-/**
- * Publish this namespace's declared set, atomically (write a sibling temp file,
- * then rename). A reader in another checkout must never observe a half-written
- * manifest — it would attribute fewer entries than the namespace really owns,
- * i.e. report another agent's live directory as an orphan, which is the exact
- * failure this file exists to end.
- */
-export function writeDataDirsManifestSync(
-  namespace: Namespace,
-  sets: DeclaredSets,
-): string {
-  const path = worktreeArtifacts.dataDirs(namespace);
-  const manifest = buildManifest(namespace, sets);
-  mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.tmp.${process.pid}`;
-  writeFileSync(tmp, `${JSON.stringify(manifest, null, 2)}\n`);
-  renameSync(tmp, path);
-  return path;
-}
-
-/** {@link writeDataDirsManifestSync} without blocking the event loop — same atomic tmp + rename. */
-export async function writeDataDirsManifest(
-  namespace: Namespace,
-  sets: DeclaredSets,
-): Promise<string> {
-  const path = worktreeArtifacts.dataDirs(namespace);
-  const manifest = buildManifest(namespace, sets);
-  await mkdir(dirname(path), { recursive: true });
-  const tmp = `${path}.tmp.${process.pid}`;
-  await writeFile(tmp, `${JSON.stringify(manifest, null, 2)}\n`);
-  await rename(tmp, path);
-  return path;
-}
-
-function buildManifest(
-  namespace: Namespace,
-  sets: DeclaredSets,
-): DataDirsManifest {
-  return {
-    version: MANIFEST_VERSION,
-    namespace,
-    writtenAt: new Date().toISOString(),
-    ...sets,
   };
 }
 
@@ -258,34 +185,6 @@ function readManifestTextSync(path: AppPath): string | undefined {
       return undefined;
     throw err;
   }
-}
-
-function parseManifest(raw: string): DataDirsManifest | string {
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch (err) {
-    return `not JSON (${(err as Error).message})`;
-  }
-  if (typeof value !== "object" || value === null) return "not an object";
-  const m = value as Partial<DataDirsManifest>;
-  if (m.version !== MANIFEST_VERSION)
-    return `version ${String(m.version)}, expected ${MANIFEST_VERSION}`;
-  if (typeof m.namespace !== "string") return "no namespace";
-  const isStrings = (v: unknown): v is string[] =>
-    Array.isArray(v) && v.every((s) => typeof s === "string");
-  if (!isStrings(m.keys)) return "keys is not a string[]";
-  if (!isStrings(m.rootEntries)) return "rootEntries is not a string[]";
-  if (m.logClaims !== undefined && !isStrings(m.logClaims))
-    return "logClaims is not a string[]";
-  return {
-    version: m.version,
-    namespace: m.namespace,
-    writtenAt: typeof m.writtenAt === "string" ? m.writtenAt : "",
-    keys: m.keys,
-    rootEntries: m.rootEntries,
-    logClaims: m.logClaims ?? [],
-  };
 }
 
 /**

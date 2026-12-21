@@ -430,9 +430,9 @@ reaped namespaces' gateway logs were each found by accident, months in.
 
 - Description: Canonical machine paths, plus the boot-time publication of this namespace's declared data-dir set so an audit running in another checkout can tell one of this branch's directories from an orphan.
 - Core:
-  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `packages/timed-fs` ×11
-    - `infra/namespace` ×8
+    - `infra/namespace` ×9
     - `infra/launcher/env-names` ×4
     - `infra/host-fs/user-path` ×3
     - `framework/product-name` ×2
@@ -572,7 +572,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `paths:no-hardcoded-paths` — `check/index.ts` (sanctioned)
     - `paths:no-inlined-worktree-artifacts` — `.` (sanctioned)
     - `paths:data-root-not-joined` — `.` (sanctioned)
-    - `boundaries/no-platform-api` — `core/internal/checkout-admin-dir.ts`, `core/internal/checkout-deploys.ts`, `core/internal/checkout-minter.ts`, `core/internal/checkout-owner.ts`, `core/internal/checkout-ref.ts`, `core/internal/data-dir.ts`, `core/internal/data-dirs-manifest.ts`, `core/internal/paths.ts`, `core/internal/prune-artifacts.ts`, `core/internal/toolchain-pin.ts`, `core/internal/worktree-dirs.ts` (debt)
+    - `boundaries/no-platform-api` — `core/internal/checkout-admin-dir.ts`, `core/internal/checkout-deploys.ts`, `core/internal/checkout-minter.ts`, `core/internal/checkout-owner.ts`, `core/internal/checkout-ref.ts`, `core/internal/data-dir.ts`, `core/internal/data-dirs-manifest.ts`, `core/internal/manifest-file.ts`, `core/internal/paths.ts`, `core/internal/prune-artifacts.ts`, `core/internal/toolchain-pin.ts`, `core/internal/worktree-dirs.ts` (debt)
     - `user-path/no-unproven-claim` — `core/internal/paths.ts` (sanctioned)
     - `user-path/no-unproven-claim` — `core/internal/checkout-deploys.ts` (sanctioned)
     - `user-path/no-unproven-claim` — `core/internal/checkout-admin-dir.ts` (sanctioned)
@@ -648,6 +648,10 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `worktreeArtifacts`
     - `worktreeDataDir`
     - `worktreesDir`
+- Test helpers:
+  - Core: `@plugins/infra/plugins/paths/core/testing`
+    - `markTestProcessForDataDirs` — Called once by the `bun test` preload: from then on, a declaration made outside a `data-dirs/` module is a test's own and resolves only under a throwaway root.
+    - `throwawayDataRootForFile` — Point this test file's data root at a fresh temp dir (`EQUIN_DIR`, which the child processes it spawns inherit too) until the file's last test is done, then put the previous root back and delete the temp one.
 - Sub-plugins:
   - **`cache-sweep`** — The one cache-dir sweep: the daily main-only paths.cache-sweep job bounds every cache data dir that declares `sweep` — files unused past its age, then the least recently used past its size cap, and…
   - **`data-files`** [test helpers] [exempt] [1 sub-plugin] — Data files: the files app-owned data dirs hold, on whatever host runs — the DataFiles host service (the computer's disk on the desktop, memory in a browser host) behind defineFileRoot, a root…

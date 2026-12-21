@@ -10,6 +10,7 @@ import {
   checkoutNamespace,
 } from "@plugins/infra/plugins/paths/core";
 import { declareDataRootLayoutSync } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
+import { markTestProcessForDataDirs } from "@plugins/infra/plugins/paths/core/testing";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import type { ServerContribution } from "@plugins/framework/plugins/server-core/core";
 import {
@@ -72,6 +73,10 @@ if (heartbeatPath !== undefined) {
 // reads a path (infra/paths CLAUDE.md, § The data root). A suite that repoints
 // the root sets EQUIN_DIR, which wins over the declaration.
 declareDataRootLayoutSync();
+// A data dir a suite declares for itself resolves only under a throwaway root:
+// what a test leaves in the real one is an orphan every checkout reports
+// (infra/paths core/internal/data-dir.ts, § Declarations a test makes).
+markTestProcessForDataDirs();
 declareRuntimeNamespace(await checkoutNamespace(REPO_ROOT));
 
 // A test process is also a HOST that never boots its plugin graph: suites call
