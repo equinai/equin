@@ -47,8 +47,11 @@ export {
 export {
   type AdoptResult,
   type HarvestResult,
+  type StockResult,
+  DEP_STORE_POOL_STOCK,
   describeAdoption,
   describeHarvest,
+  stockDepStorePool,
 } from "./internal/dep-store-pool";
 export {
   type TreeStart,

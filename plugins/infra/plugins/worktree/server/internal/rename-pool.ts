@@ -240,6 +240,19 @@ export function takeOldest(
   return takeFirst(pool, now, "oldest");
 }
 
+/**
+ * How many published entries a taker could take now: within the age bound,
+ * the seed not counted (it is never taken).
+ */
+export async function countTakeable(
+  pool: RenamePool,
+  now: number,
+): Promise<number> {
+  return (await listPublished(pool.dir)).filter(
+    (entry) => now - madeAtMs(entry)! <= pool.maxAgeMs,
+  ).length;
+}
+
 async function takeFirst(
   pool: RenamePool,
   now: number,

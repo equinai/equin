@@ -12,5 +12,6 @@ export { OP_KINDS, OP_KIND_IDS, isOpKind } from "./internal/op-kind";
 export type { OpKind, OpKindMeta } from "./internal/op-kind";
 export {
   INSTALL_GATE_FILE,
+  INSTALL_LOCK_REL,
   INSTALL_STAMP_REL,
 } from "./internal/install-gate-names";

@@ -24,10 +24,13 @@ import {
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import {
   adoptDepStore,
+  DEP_STORE_POOL_STOCK,
   depStorePoolDir,
   emptyDepStorePool,
   harvestDepStore,
+  stockDepStorePool,
 } from "./dep-store-pool";
+import { tryHoldInstallGate, tryHoldInstallLock } from "./install-gate";
 import { holdSeed, holdTransient, type RenamePool } from "./rename-pool";
 import type { SeedCopyGate } from "./seed-copy-gate";
 import { createSemaphore } from "@plugins/packages/plugins/semaphore/core";
@@ -639,5 +642,159 @@ describe("adoptDepStore's copy slot", () => {
       existsSync(join(fresh, "node_modules", ".bun", "b@1.0.0", "index.js")),
     ).toBe(true);
     expect(poolNames()).toEqual(["seed"]);
+  });
+});
+
+describe("stockDepStorePool — finished checkouts top the pool up", () => {
+  /** A finished attempt's checkout: installed, a git checkout (its admin dir is its `.git`), files of its own. */
+  function finishedCheckout(name: string, pkg = `${name}@1.0.0`): string {
+    const checkout = installedCheckout(name, pkg);
+    mkdirSync(join(checkout, ".git"));
+    writeFileSync(join(checkout, "work.ts"), "// the agent's file\n");
+    symlinkSync(join(".bun", pkg), join(checkout, "node_modules", "link"));
+    return checkout;
+  }
+
+  /** `n` stores published from removed checkouts (after the seed), at 1000 + i. */
+  async function stocked(n: number): Promise<void> {
+    await harvestAt(installedCheckout("removed-seed"), 999);
+    for (let i = 0; i < n; i++)
+      await harvestAt(installedCheckout(`removed-${i}`), 1000 + i);
+  }
+
+  const all = async () => true;
+
+  test("takes the store, leaves the checkout reading not installed", async () => {
+    await stocked(0);
+    const checkout = finishedCheckout("att-1");
+    const r = await stockDepStorePool(repo, [checkout], () => 2000, all);
+    expect(r).toEqual({
+      before: 0,
+      after: 1,
+      harvests: [
+        {
+          checkout,
+          result: { kind: "harvested", entry: "2000-att-1", seed: false },
+        },
+      ],
+    });
+    // The checkout's files stay; its whole node_modules goes, stamp and links
+    // included, so its next install adopts a store.
+    expect(existsSync(join(checkout, "work.ts"))).toBe(true);
+    expect(existsSync(join(checkout, "node_modules"))).toBe(false);
+    expect(
+      existsSync(
+        join(depStorePoolDir(repo), "2000-att-1", "store", "att-1@1.0.0"),
+      ),
+    ).toBe(true);
+    // And a fresh checkout takes it.
+    const fresh = emptyCheckout("fresh");
+    expect(
+      await adoptDepStore(repo, fresh, 3000, "foreground", gate),
+    ).toMatchObject({ kind: "adopted", entry: "2000-att-1" });
+  });
+
+  test("stops once the pool holds its stock", async () => {
+    await stocked(DEP_STORE_POOL_STOCK - 1);
+    const [a, b, c] = ["att-a", "att-b", "att-c"].map((n) =>
+      finishedCheckout(n),
+    );
+    const r = await stockDepStorePool(repo, [a!, b!, c!], () => 5000, all);
+    expect(r.before).toBe(DEP_STORE_POOL_STOCK - 1);
+    expect(r.after).toBe(DEP_STORE_POOL_STOCK);
+    expect(r.harvests.map((h) => h.checkout)).toEqual([a!]);
+    expect(existsSync(join(b!, "node_modules", ".bun"))).toBe(true);
+    expect(existsSync(join(c!, "node_modules", ".equin-deps"))).toBe(true);
+  });
+
+  test("an empty pool's first finished store becomes the seed, uncounted", async () => {
+    const [a, b] = ["att-a", "att-b"].map((n) => finishedCheckout(n));
+    const r = await stockDepStorePool(repo, [a!, b!], () => 2000, all);
+    expect(r.harvests.map((h) => h.result)).toEqual([
+      { kind: "harvested", entry: "2000-att-a", seed: true },
+      { kind: "harvested", entry: "2000-att-b", seed: false },
+    ]);
+    expect(r.after).toBe(1);
+  });
+
+  test("a checkout being installed (its gate held) is left alone", async () => {
+    await stocked(0);
+    const checkout = finishedCheckout("att-1");
+    const gateTry = await tryHoldInstallGate(checkout);
+    if (gateTry.kind !== "held") throw new Error(`gate ${gateTry.kind}`);
+    try {
+      const r = await stockDepStorePool(repo, [checkout], () => 2000, all);
+      expect(r.harvests[0]!.result).toEqual({
+        kind: "skipped",
+        why: "being installed (its gate is held)",
+      });
+      expect(r.after).toBe(0);
+      expect(existsSync(join(checkout, "node_modules", ".equin-deps"))).toBe(
+        true,
+      );
+    } finally {
+      gateTry.release();
+    }
+  });
+
+  test("a store edited after its install stays, still installed", async () => {
+    await stocked(0);
+    const checkout = finishedCheckout("att-1");
+    // Installed half a minute ago, edited now (past the stamp's 1 s slack).
+    const stamped = new Date(Date.now() - 30_000);
+    const stamp = join(checkout, "node_modules", ".equin-deps");
+    utimesSync(stamp, stamped, stamped);
+    writeFileSync(
+      join(checkout, "node_modules", ".bun", "att-1@1.0.0", "index.js"),
+      "// patched\n",
+    );
+    const r = await stockDepStorePool(repo, [checkout], () => 2000, all);
+    expect(r.harvests[0]!.result.kind).toBe("skipped");
+    expect(existsSync(join(checkout, "node_modules", ".equin-deps"))).toBe(
+      true,
+    );
+  });
+
+  test("passes over a checkout with no store, and one no longer finished", async () => {
+    await stocked(0);
+    const bare = emptyCheckout("att-bare");
+    const resumed = finishedCheckout("att-resumed");
+    let askedUnderLocks = false;
+    const r = await stockDepStorePool(
+      repo,
+      [bare, resumed],
+      () => 2000,
+      async (c) => {
+        // Asked while the harvest holds the checkout's gate and install lock.
+        askedUnderLocks =
+          (await tryHoldInstallGate(c)).kind === "busy" &&
+          (await tryHoldInstallLock(c)).kind === "busy";
+        return c !== resumed;
+      },
+    );
+    expect(askedUnderLocks).toBe(true);
+    expect(r.harvests).toEqual([
+      {
+        checkout: resumed,
+        result: { kind: "skipped", why: "no longer finished" },
+      },
+    ]);
+    expect(existsSync(join(resumed, "node_modules", ".equin-deps"))).toBe(true);
+  });
+
+  test("a checkout whose install lock is held (an ./equin installing) is left alone", async () => {
+    await stocked(0);
+    const checkout = finishedCheckout("att-1");
+    const lock = await tryHoldInstallLock(checkout);
+    if (lock.kind !== "held") throw new Error(`lock ${lock.kind}`);
+    try {
+      const r = await stockDepStorePool(repo, [checkout], () => 2000, all);
+      expect(r.harvests[0]!.result).toEqual({
+        kind: "skipped",
+        why: "being installed (its lock is held)",
+      });
+    } finally {
+      lock.release();
+    }
   });
 });

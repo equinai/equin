@@ -1,17 +1,24 @@
 import { mkdir, open } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  type AppPath,
   asAppPath,
   joinAppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { checkoutAdminDir } from "@plugins/infra/plugins/paths/core";
 import {
   flockRelease,
+  flockTry,
   flockTryShared,
   waitForFlock,
 } from "@plugins/packages/plugins/flock/core";
+import { openOwnedFd } from "@plugins/packages/plugins/owned-fd/core";
 import { exists } from "@plugins/packages/plugins/timed-fs/core";
-import { INSTALL_GATE_FILE, INSTALL_STAMP_REL } from "../../core";
+import {
+  INSTALL_GATE_FILE,
+  INSTALL_LOCK_REL,
+  INSTALL_STAMP_REL,
+} from "../../core";
 
 // THE INSTALL GATE — the one fact "this checkout is being installed now".
 //
@@ -32,7 +39,7 @@ import { INSTALL_GATE_FILE, INSTALL_STAMP_REL } from "../../core";
 //   finds no stamp and falls back as for any uninstalled checkout.
 
 /** Where the checkout's gate lives; `null` when `path` is no git checkout. */
-async function gatePath(path: string): Promise<string | null> {
+async function gatePath(path: string): Promise<AppPath | null> {
   const admin = await checkoutAdminDir(asAppPath(path));
   return admin === null ? null : joinAppPath(admin, INSTALL_GATE_FILE);
 }
@@ -54,6 +61,48 @@ export async function holdInstallGate(
   await mkdir(join(gate, ".."), { recursive: true });
   const held = await waitForFlock(gate, { signal });
   return () => held.release();
+}
+
+/** A try at a checkout's install gate. */
+export type GateTry =
+  | { kind: "held"; release: () => void }
+  /** An install, or a guard's instant, holds it. */
+  | { kind: "busy" }
+  | { kind: "not-a-checkout" };
+
+/**
+ * Take the install gate of the checkout at `path` exclusive if nobody holds
+ * it — never waits. What takes the checkout's installed dependencies away
+ * (`stockDepStorePool`) does it under the gate, so it never races a resume's
+ * install, and a guard call meanwhile waits for it.
+ */
+export async function tryHoldInstallGate(path: string): Promise<GateTry> {
+  const gate = await gatePath(path);
+  if (gate === null) return { kind: "not-a-checkout" };
+  await mkdir(join(gate, ".."), { recursive: true });
+  return tryHoldFlock(gate);
+}
+
+/**
+ * `ensureDeps`' install lock of the checkout at `path` (`INSTALL_LOCK_REL`),
+ * held exclusive if nobody holds it — never waits.
+ */
+export function tryHoldInstallLock(
+  path: string,
+): Promise<Exclude<GateTry, { kind: "not-a-checkout" }>> {
+  return tryHoldFlock(asAppPath(join(path, INSTALL_LOCK_REL)));
+}
+
+/** `path` held exclusive, created if missing (`busy` if anyone holds it). */
+async function tryHoldFlock(
+  path: AppPath,
+): Promise<Exclude<GateTry, { kind: "not-a-checkout" }>> {
+  const fd = await openOwnedFd(path, "a");
+  if (!flockTry(fd.fd)) {
+    fd.close();
+    return { kind: "busy" };
+  }
+  return { kind: "held", release: () => fd.close() }; // closing drops the lock
 }
 
 /**

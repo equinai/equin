@@ -278,6 +278,20 @@ install, at any tier. It ran per launch, and the reap then deleted the same
   231 of 260 stores while 164 of 193 installs ran cold. The bound is age: the
   reaper's sweep (`emptyDepStorePool`) deletes entries over 7 days old — the
   only place a store is deleted. A waiting store costs ~18 MB (APFS clones).
+- **Stocked from finished checkouts too** (`stockDepStorePool`): the reaper's
+  hourly sweep tops the pool up to `DEP_STORE_POOL_STOCK` (24, above the
+  busiest hour on record: 20 checkouts) from the checkouts of finished
+  attempts — closed and done or dropped, the proof that drops their fork DB —
+  freshest-closed first, their store only: under the checkout's install gate
+  (`tryHoldInstallGate`; skipped while held) the stamp goes, the store is
+  harvested as at a reap, and the rest of `node_modules` goes, so a resume's
+  prepare run adopts a store and re-installs. The checkout itself still waits
+  for its reap. Why: the reap's 72 h protects a checkout's files, not its
+  `node_modules`, and meanwhile 281 finished checkouts each held a store while
+  the pool held only its seed (2026-12-20 17:30) — every fresh checkout that
+  day copied the seed (35–118 s), and the agent's first tool call waited on
+  it through the install gate (106 s, 122 s). Stock, not all: each harvest
+  walks the store (~75k lstats), and entries past the bound expire unused.
 - **An entry is only ever taken by renaming it to a claimed name**
   (`.claimed-…`) — by an adopter or by the sweep's delete (expiry). The rename is exclusive, so two adopters, or an adopter and a
   delete, are told apart by it, and an adopter can never move a store an
@@ -481,6 +495,7 @@ pid liveness.
     - `RetiredReflogSweep`
     - `SetupStep`
     - `SetupStepName`
+    - `StockResult`
     - `TreeHarvestResult`
     - `TreeStart`
     - `WorktreeEntry`
@@ -501,6 +516,7 @@ pid liveness.
     - `classifyNamespace`
     - `countReadySpares`
     - `createSpareWorktree`
+    - `DEP_STORE_POOL_STOCK`
     - `describeAdoption`
     - `describeHarvest`
     - `describeSetupStep`
@@ -539,6 +555,7 @@ pid liveness.
     - `removeWorktreeSpec`
     - `setupWorktree`
     - `stampCompositionMarker`
+    - `stockDepStorePool`
     - `unpublishWorktreeSpec`
     - `withWorktreeMutateSlot`
     - `WorktreeGitTimeoutError`
@@ -576,6 +593,7 @@ pid liveness.
     - `attemptBranchName`
     - `attemptBranchRef`
     - `INSTALL_GATE_FILE`
+    - `INSTALL_LOCK_REL`
     - `INSTALL_STAMP_REL`
     - `isOpKind`
     - `OP_KIND_IDS`

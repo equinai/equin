@@ -7,6 +7,7 @@ import type { OwnedNamespace } from "@plugins/infra/plugins/worktree/plugins/rec
 import {
   AUTO_REAP_AGE_MS,
   classifyAttempt,
+  classifyFinishedCheckout,
   classifyFinishedDatabase,
   classifyIdleStampedDatabase,
   classifyMintedCheckout,
@@ -533,6 +534,43 @@ describe("classifyIdleStampedDatabase", () => {
         hasDB: true,
         now: NOW,
       }),
+    ).toBeNull();
+  });
+});
+
+describe("classifyFinishedCheckout — its dependency store may go ahead of it", () => {
+  test("a finished attempt's checkout, whatever its age, closed time first", () => {
+    const closedAt = new Date(NOW - 60_000);
+    const young = attempt({ createdAt: new Date(NOW - 120_000), closedAt });
+    expect(classifyFinishedCheckout(young, ctx())).toEqual({
+      id: young.id,
+      worktreePath: WT,
+      hasDB: true,
+      finishedAtMs: closedAt.getTime(),
+    });
+    expect(
+      classifyFinishedCheckout(
+        young,
+        ctx({ hasDB: false, taskStatus: "dropped" }),
+      ),
+    ).toMatchObject({ hasDB: false });
+  });
+
+  test("a retained attempt keeps its store", () => {
+    expect(
+      classifyFinishedCheckout(attempt({ retained: true }), ctx()),
+    ).toBeNull();
+  });
+
+  test("an unfinished task keeps its store", () => {
+    expect(
+      classifyFinishedCheckout(attempt(), ctx({ taskStatus: "in_progress" })),
+    ).toBeNull();
+  });
+
+  test("no checkout, nothing to take", () => {
+    expect(
+      classifyFinishedCheckout(attempt(), ctx({ hasDir: false })),
     ).toBeNull();
   });
 });

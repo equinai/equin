@@ -93,6 +93,11 @@ export interface ReapScan {
   // (classifyIdleStampedDatabase). Never an id that is also in `targets`: a
   // full reap drops the database itself.
   databaseTargets: string[];
+  // Finished attempts' checkouts still on disk (`classifyFinishedCheckout`),
+  // most recently closed first: where the sweep tops the dependency-store pool
+  // up from (`stockDepStorePool`, infra/worktree) — their store only, the
+  // checkout stays. Never an id that is also in `targets`: a reap harvests it.
+  finishedCheckouts: FinishedCheckout[];
   // Attempt rows examined (the whole `attempts` table).
   scanned: number;
   // Rows with anything left to reclaim — a dir, a fork DB, or a registry entry.
@@ -225,6 +230,39 @@ export function classifyFinishedDatabase(
   if (!ctx.hasDB || !ctx.hasDir) return null;
   if (!isTaskDeletable(ctx.taskStatus)) return null;
   return attempt.id;
+}
+
+// A finished attempt's checkout, for the dependency-store stock-up.
+export interface FinishedCheckout {
+  id: string;
+  worktreePath: string;
+  // Whether its fork DB was still there at the scan: its backend may then be
+  // up on the store, so the sweep harvests it only once that drop succeeded.
+  hasDB: boolean;
+  // When it was finished (the close, else its creation), for the order.
+  finishedAtMs: number;
+}
+
+// Whether a finished attempt's checkout may give its dependency store away
+// NOW, ahead of its reap — as a PURE function. On the same terms as its fork
+// DB (`classifyFinishedDatabase`): the user closed every conversation and the
+// task is done or dropped, so nothing works in it; a resume re-installs
+// through its prepare run. The 72 h and the hygiene proof protect the
+// checkout's files, and `node_modules` is none of them (it is ignored, and
+// any install rebuilds it). RETAINED outranks everything.
+export function classifyFinishedCheckout(
+  attempt: AttemptFacts,
+  ctx: Pick<ClassifyContext, "hasDir" | "hasDB" | "taskStatus">,
+): FinishedCheckout | null {
+  if (attempt.retained) return null;
+  if (!ctx.hasDir) return null;
+  if (!isTaskDeletable(ctx.taskStatus)) return null;
+  return {
+    id: attempt.id,
+    worktreePath: attempt.worktreePath,
+    hasDB: ctx.hasDB,
+    finishedAtMs: (attempt.closedAt ?? attempt.createdAt).getTime(),
+  };
 }
 
 // A namespace the sweep may reclaim, paired with the checkout whose
@@ -508,6 +546,7 @@ export async function collectReapable(now: number): Promise<ReapScan> {
   // (pushed by the stamped branch below) idle stamped namespaces'; filtered
   // against `targets` once every branch has run (a full reap drops it anyway).
   const finishedDatabases: string[] = [];
+  const finishedCheckouts: FinishedCheckout[] = [];
   const needProbe: AttemptFacts[] = [];
   const probeCtx = new Map<string, ClassifyContext>();
 
@@ -532,6 +571,8 @@ export async function collectReapable(now: number): Promise<ReapScan> {
     };
     const finished = classifyFinishedDatabase(attempt, ctx);
     if (finished !== null) finishedDatabases.push(finished);
+    const finishedCheckout = classifyFinishedCheckout(attempt, ctx);
+    if (finishedCheckout !== null) finishedCheckouts.push(finishedCheckout);
     const decision = classifyAttempt(attempt, ctx);
     if (decision === null) continue;
     if (decision === NEEDS_HYGIENE) {
@@ -764,6 +805,9 @@ export async function collectReapable(now: number): Promise<ReapScan> {
     targets: [...targets.values()],
     namespaceTargets,
     databaseTargets: finishedDatabases.filter((id) => !targets.has(id)),
+    finishedCheckouts: finishedCheckouts
+      .filter((c) => !targets.has(c.id))
+      .sort((a, b) => b.finishedAtMs - a.finishedAtMs),
     scanned: attempts.length,
     candidates,
     hygieneCandidates: needProbe.length,

@@ -11,17 +11,27 @@ import { WorkspaceReclaimed } from "@plugins/conversations/plugins/workspace/ser
 import {
   dropRetiredBranchReflogs,
   describeHarvest,
+  ensureMainWorktreeRoot,
+  stockDepStorePool,
+  DEP_STORE_POOL_STOCK,
   describeTreeHarvest,
   emptyWorktreeTrash,
   WorktreeGitTimeoutError,
 } from "@plugins/infra/plugins/worktree/server";
-import { reclaimNamespace } from "@plugins/infra/plugins/worktree/plugins/reclaim/server";
+import {
+  listCompositionNamespaces,
+  reclaimNamespace,
+} from "@plugins/infra/plugins/worktree/plugins/reclaim/server";
 import {
   collectReapable,
   type NamespaceReapTarget,
   type ReapTarget,
 } from "./reap-policy";
 import { reapAttempt, reclaimFinishedDatabase } from "./reap";
+import { isTaskDeletable } from "./safety";
+import { getAttempt, getTask } from "@plugins/tasks/plugins/tasks-core/server";
+import { findNamespaceDatabase } from "@plugins/database/plugins/admin/server";
+import { asNamespace } from "@plugins/infra/plugins/namespace/core";
 import { refreshSweptRows } from "./scan-served";
 
 // The reaper's ops log, at `logs/worktree-cleanup.jsonl`. Its only WRITER is the
@@ -223,12 +233,58 @@ export const worktreeReapJob = defineSupervisedJob({
     // left in place. After the checkout pass, which the scan already keeps
     // these apart from; serial-ish at the same width, each a `DROP DATABASE` on
     // the cluster every worktree shares.
+    const droppedIds = new Set<string>();
     await pMap(databaseTargets, 3, (id: string) =>
       contain(id, async () => {
         await reclaimFinishedDatabase(id);
+        droppedIds.add(id);
         dropped++;
       }),
     );
+
+    // Top the dependency-store pool up from finished checkouts (their store
+    // only; the checkout stays for its reap): without it, supply was the
+    // reaps of 72 h ago and launches copied the seed for 35–118 s each
+    // (infra/worktree's dep-store-pool.ts). Only a checkout whose backend
+    // cannot be up on its store: its database gone before this sweep (held
+    // down by that drop) or dropped just now — and that serves no composition
+    // build of its own (those stay servable from it until its reap).
+    await contain("dep-store-stock", async () => {
+      const minting = new Set(
+        (await listCompositionNamespaces()).flatMap((o) =>
+          typeof o.marker.checkout === "string" ? [o.marker.checkout] : [],
+        ),
+      );
+      const byPath = new Map(
+        scan.finishedCheckouts.map((c) => [c.worktreePath, c]),
+      );
+      const stock = await stockDepStorePool(
+        await ensureMainWorktreeRoot(),
+        scan.finishedCheckouts
+          .filter((c) => !c.hasDB || droppedIds.has(c.id))
+          .map((c) => c.worktreePath),
+        Date.now,
+        // Asked under the checkout's install locks: the scan may be minutes
+        // old, and a resume since (retained again, its database forked anew)
+        // keeps its store.
+        async (path) => {
+          const id = byPath.get(path)!.id;
+          if (minting.has(id)) return false;
+          const attempt = await getAttempt(id);
+          if (attempt === null || attempt.retained) return false;
+          const task = await getTask(attempt.taskId);
+          if (!isTaskDeletable(task?.status)) return false;
+          return (await findNamespaceDatabase(asNamespace(id))) === null;
+        },
+      );
+      for (const h of stock.harvests)
+        log(
+          `${byPath.get(h.checkout)!.id} (finished, kept): ${describeHarvest(h.result)}`,
+        );
+      log(
+        `auto-reap: dependency-store pool ${stock.before} → ${stock.after} takeable stores (stock ${DEP_STORE_POOL_STOCK}; ${scan.finishedCheckouts.length} finished checkouts on disk)`,
+      );
+    });
 
     log(
       `auto-reap: ${reaped}/${targets.length} reaped, ` +

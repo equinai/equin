@@ -20,6 +20,7 @@ import { STAMP_REL } from "@plugins/framework/plugins/cli/plugins/bootstrap/cli"
 import { INSTALL_LOCK_REL as ENSURE_DEPS_LOCK_REL } from "@plugins/framework/plugins/cli/plugins/bootstrap/cli/testing";
 import {
   INSTALL_GATE_FILE as WORKTREE_GATE_FILE,
+  INSTALL_LOCK_REL as WORKTREE_LOCK_REL,
   INSTALL_STAMP_REL as WORKTREE_STAMP_REL,
 } from "@plugins/infra/plugins/worktree/core";
 import {
@@ -230,6 +231,10 @@ describe("the install gate", () => {
 
   test("its install lock is the one ensureDeps holds while it installs", () => {
     expect(INSTALL_LOCK_REL).toBe(ENSURE_DEPS_LOCK_REL);
+  });
+
+  test("infra/worktree's copy of the install lock is ensureDeps' too", () => {
+    expect(WORKTREE_LOCK_REL).toBe(ENSURE_DEPS_LOCK_REL);
   });
 
   test("a gate nobody ever took is no wait", () => {

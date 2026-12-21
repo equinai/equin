@@ -38431,12 +38431,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `report-kind` "worktree-reap-failed"
           - `resource.declare` "debug.worktree-cleanup.worktrees"
           - `resource.declare` "debug.worktree-cleanup.worktrees:meta"
-        - Uses: 47 symbols — full list in [`plugins/debug/plugins/worktree-cleanup/REFERENCE.md`](../plugins/debug/plugins/worktree-cleanup/REFERENCE.md)
-          - `infra/worktree` ×16
+        - Uses: 50 symbols — full list in [`plugins/debug/plugins/worktree-cleanup/REFERENCE.md`](../plugins/debug/plugins/worktree-cleanup/REFERENCE.md)
+          - `infra/worktree` ×18
           - `tasks/tasks-core` ×5
+          - `database/admin` ×4
           - `infra/worktree/reclaim` ×4
           - `conversations/workspace` ×3
-          - `database/admin` ×3
           - `infra/endpoints` ×3
           - `infra/host/host-read-pool` ×2
           - `infra/jobs/supervised-job` ×2
@@ -51900,6 +51900,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RetiredReflogSweep`
           - `SetupStep`
           - `SetupStepName`
+          - `StockResult`
           - `TreeHarvestResult`
           - `TreeStart`
           - `WorktreeEntry`
@@ -51920,6 +51921,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `classifyNamespace`
           - `countReadySpares`
           - `createSpareWorktree`
+          - `DEP_STORE_POOL_STOCK`
           - `describeAdoption`
           - `describeHarvest`
           - `describeSetupStep`
@@ -51958,6 +51960,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `removeWorktreeSpec`
           - `setupWorktree`
           - `stampCompositionMarker`
+          - `stockDepStorePool`
           - `unpublishWorktreeSpec`
           - `withWorktreeMutateSlot`
           - `WorktreeGitTimeoutError`
@@ -51995,6 +51998,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `attemptBranchName`
           - `attemptBranchRef`
           - `INSTALL_GATE_FILE`
+          - `INSTALL_LOCK_REL`
           - `INSTALL_STAMP_REL`
           - `isOpKind`
           - `OP_KIND_IDS`

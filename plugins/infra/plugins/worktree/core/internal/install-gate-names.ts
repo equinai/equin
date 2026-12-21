@@ -15,3 +15,10 @@ export const INSTALL_GATE_FILE = "install-gate.lock";
  * `server` may not import `cli`; `guards/bin/bootstrap.test.ts` pins the two.
  */
 export const INSTALL_STAMP_REL = "node_modules/.equin-deps";
+
+/**
+ * `ensureDeps`' install lock (the CLI bootstrap's `INSTALL_LOCK_REL`), in a
+ * checkout's root: held by every `./equin` that installs. A copy, because
+ * `server` may not import `cli`; `guards/bin/bootstrap.test.ts` pins the two.
+ */
+export const INSTALL_LOCK_REL = ".install.lock";

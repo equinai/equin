@@ -84,6 +84,20 @@ reaper's: `WorkspaceImpl.onResume` (a resume, or a new conversation on the
 attempt) re-enqueues the worktree's `database.fork` when the database is gone,
 and the next build publishes the spec again.
 
+## A finished checkout's dependency store goes before it, as stock
+
+On the same proof as its database (`classifyFinishedCheckout`: not retained,
+task done or dropped, dir present), a finished checkout lends its
+`node_modules/.bun` to the dependency-store pool ahead of its reap:
+`ReapScan.finishedCheckouts` (most recently closed first) goes to
+`stockDepStorePool` (infra/worktree), which fills the pool to its stock and
+stops. Only checkouts whose backend cannot be running on that store — the
+database gone before this sweep, or dropped by it — and that minted no
+composition namespace (those builds stay servable from the checkout until its
+reap). The checkout, its files and its branch are untouched; a resume
+re-installs through its prepare run. Logged per harvest and as `pool a → b
+takeable stores`.
+
 ## An idle stamped namespace's database goes, its checkout stays
 
 A checkout equin did not launch — a Claude Code subagent's `isolation:
@@ -231,12 +245,12 @@ the panel until it is given something to say.
     - `report-kind` "worktree-reap-failed"
     - `resource.declare` "debug.worktree-cleanup.worktrees"
     - `resource.declare` "debug.worktree-cleanup.worktrees:meta"
-  - Uses: 47 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `infra/worktree` ×16
+  - Uses: 50 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra/worktree` ×18
     - `tasks/tasks-core` ×5
+    - `database/admin` ×4
     - `infra/worktree/reclaim` ×4
     - `conversations/workspace` ×3
-    - `database/admin` ×3
     - `infra/endpoints` ×3
     - `infra/host/host-read-pool` ×2
     - `infra/jobs/supervised-job` ×2

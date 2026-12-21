@@ -3,11 +3,13 @@ import {
   type AppPath,
   joinAppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { mkdir, rename, rm } from "node:fs/promises";
+import { mkdir, rename, rm, unlink } from "node:fs/promises";
 import { lstat, readdir, stat } from "@plugins/packages/plugins/timed-fs/core";
 import { basename, join } from "node:path";
 import type { CheckoutTier } from "@plugins/infra/plugins/git/plugins/index-refresh/server";
+import { tryHoldInstallGate, tryHoldInstallLock } from "./install-gate";
 import {
+  countTakeable,
   holdSeed,
   type HeldTransient,
   holdTransient,
@@ -241,6 +243,8 @@ async function harvest(
   repoRoot: AppPath,
   checkout: string,
   clock: () => number,
+  // Runs once the store is judged reusable, just before it moves.
+  beforeMove: () => Promise<void> = async () => {},
 ): Promise<HarvestResult> {
   const store = join(checkout, STORE_REL);
   if (!(await exists(store))) {
@@ -259,6 +263,7 @@ async function harvest(
     return { kind: "skipped", why: `changed after its install: ${changed}` };
   }
 
+  await beforeMove();
   // Staged then published by one rename, so an adopter never sees an entry
   // without its store; named by the clock at that rename, after the walk.
   const { entry, seed } = await publishEntry(
@@ -268,6 +273,142 @@ async function harvest(
     (staging) => rename(store, join(staging, STORE_DIR)),
   );
   return { kind: "harvested", entry, seed };
+}
+
+// STOCKED FROM FINISHED CHECKOUTS, NOT ONLY FROM REAPED ONES.
+//
+// A reap is the slow source: it takes a checkout 72 h after its attempt was
+// closed, a wait that protects the checkout's work (uncommitted files, a
+// detached HEAD's commits) and is nothing to do with its `node_modules`,
+// which any install rebuilds. Meanwhile the store sat unused in a checkout
+// nobody works in, while launches found the pool empty: 2026-12-20 17:30,
+// 281 closed-and-done attempts' checkouts each held a whole store, the pool
+// held only its seed, and every fresh checkout since 11:41 copied the seed
+// (64 that day, 35–118 s each, behind one copy slot) — the agent's first
+// tool call waited for it through the install gate (106 s and 122 s
+// measured on conv-1797786288-hejbab and conv-1797781891-2modkw).
+//
+// So the reaper's sweep tops the pool up from finished checkouts
+// (`stockDepStorePool`): an attempt the user closed whose task is done or
+// dropped (the same proof that drops its fork database — the caller's). Its
+// store moves to the pool under the checkout's install gate, and the rest of
+// its `node_modules` goes: a resume's prepare run then adopts a store like any
+// checkout without one and re-installs (`setupWorktree`'s `existing` path).
+//
+// STOCK, NOT ALL. Taking every finished store at once would walk each (the
+// changed-entry check, ~75k lstats) in one sweep and deep-age the pool past
+// its bound unused. The pool is filled to `DEP_STORE_POOL_STOCK` each sweep,
+// freshest-closed checkout first; the rest stay where they are and are still
+// harvested at their reap.
+
+/**
+ * How many takeable stores the hourly sweep keeps waiting: above the busiest
+ * hour of checkouts on record (launches and spare refills that took a store
+ * or copied the seed: 20 in an hour, 11-17 12:00 UTC; 18 on 12-03, 11-14).
+ */
+export const DEP_STORE_POOL_STOCK = 24;
+
+export type StockResult = {
+  /** Takeable stores before the sweep topped it up, and after. */
+  before: number;
+  after: number;
+  /** One per checkout it tried, in order. */
+  harvests: { checkout: string; result: HarvestResult }[];
+};
+
+/**
+ * Top the pool up to `DEP_STORE_POOL_STOCK` takeable stores from `checkouts`
+ * — paths of FINISHED attempts' checkouts (nobody will work in them unless a
+ * resume comes, which re-installs), preferred first. A checkout without a
+ * store (harvested before, never installed) is passed over at the cost of one
+ * stat; one with a store is taken only if `stillFinished(checkout)` says so,
+ * asked while its install locks are held — the caller's list is a scan that
+ * may be minutes old, and a resume since (which holds the gate to install)
+ * must keep its store. Never throws for one checkout: each answers a
+ * `HarvestResult`.
+ */
+export async function stockDepStorePool(
+  repoRoot: AppPath,
+  checkouts: readonly string[],
+  clock: () => number,
+  stillFinished: (checkout: string) => Promise<boolean>,
+): Promise<StockResult> {
+  const pool = depStorePool(repoRoot);
+  const before = await countTakeable(pool, clock());
+  let after = before;
+  const harvests: StockResult["harvests"] = [];
+  for (const checkout of checkouts) {
+    if (after >= DEP_STORE_POOL_STOCK) break;
+    if (!(await exists(join(checkout, STORE_REL)))) continue;
+    const result = await harvestFinishedStore(
+      repoRoot,
+      checkout,
+      clock,
+      stillFinished,
+    );
+    harvests.push({ checkout, result });
+    if (result.kind === "harvested" && !result.seed) after++;
+  }
+  return { before, after, harvests };
+}
+
+/**
+ * Move a finished checkout's store into the pool, in place: the checkout
+ * stays. Under its install gate (`setupWorktree`'s: a resume) and `ensureDeps`'
+ * install lock (any `./equin` installing), both tried, never waited for; then
+ * `stillFinished` is asked, under them, so a resume that came since the scan
+ * keeps its store. The stamp goes first, so from then on the checkout reads
+ * not installed; then the store moves; then the rest of `node_modules` (its
+ * links to the store, `.bin`, caches), so the next install adopts a store
+ * instead of cloning every package again. The workspace-local links bun
+ * re-makes on that install.
+ */
+async function harvestFinishedStore(
+  repoRoot: AppPath,
+  checkout: string,
+  clock: () => number,
+  stillFinished: (checkout: string) => Promise<boolean>,
+): Promise<HarvestResult> {
+  try {
+    const gate = await tryHoldInstallGate(checkout);
+    if (gate.kind === "not-a-checkout")
+      return { kind: "skipped", why: "not a git checkout" };
+    if (gate.kind === "busy")
+      return { kind: "skipped", why: "being installed (its gate is held)" };
+    try {
+      const lock = await tryHoldInstallLock(checkout);
+      if (lock.kind === "busy")
+        return { kind: "skipped", why: "being installed (its lock is held)" };
+      try {
+        if (!(await stillFinished(checkout)))
+          return { kind: "skipped", why: "no longer finished" };
+        const r = await harvest(repoRoot, checkout, clock, () =>
+          unlink(join(checkout, STAMP_REL)),
+        );
+        if (r.kind !== "harvested") return r;
+        try {
+          await rm(join(checkout, NODE_MODULES), {
+            recursive: true,
+            force: true,
+          });
+        } catch (err) {
+          if (!(err instanceof Error)) throw err;
+          return {
+            kind: "failed",
+            error: `its store is in the pool as ${r.entry}, but removing the rest of its node_modules failed (its next install clones instead of adopting): ${err.message}`,
+          };
+        }
+        return r;
+      } finally {
+        lock.release();
+      }
+    } finally {
+      gate.release();
+    }
+  } catch (err) {
+    if (!(err instanceof Error)) throw err;
+    return { kind: "failed", error: err.message };
+  }
 }
 
 export type AdoptResult =
