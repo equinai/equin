@@ -15,11 +15,21 @@ import {
 } from "node:fs";
 import {
   existsSync,
+  lstatSync,
+  readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
 } from "@plugins/packages/plugins/timed-fs/core";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import {
   checkoutNamespace,
@@ -1764,6 +1774,44 @@ async function packageMacDmg(opts: {
 }
 
 /**
+ * Refuses a staged tree holding an entry the bootstrap's Bun.Archive (Bun 1.5)
+ * would skip without a word, so the release would start with it missing: a
+ * file with more than one link (tar writes its second name as a hardlink
+ * entry), and a symlink that is absolute or leads out of the tree (note:
+ * `cpSync` rewrites a relative symlink to an absolute one). No flaw of ours:
+ * the staged tree has neither today, so this only names the day it does;
+ * Bun's skips are tracked on the Backlog page.
+ */
+function refuseUnextractable(dir: string): void {
+  const found: string[] = [];
+  const walk = (at: string): void => {
+    for (const entry of readdirSync(at, { withFileTypes: true })) {
+      const path = join(at, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isSymbolicLink()) {
+        const target = readlinkSync(path);
+        const resolved = relative(dir, resolve(dirname(path), target));
+        if (
+          isAbsolute(target) ||
+          resolved === ".." ||
+          resolved.startsWith("../")
+        ) {
+          found.push(`${relative(dir, path)} (symlink to ${target})`);
+        }
+      } else if (entry.isFile() && lstatSync(path).nlink > 1) {
+        found.push(`${relative(dir, path)} (hardlinked)`);
+      }
+    }
+  };
+  walk(dir);
+  if (found.length > 0) {
+    throw new Error(
+      `release: the staged tree holds entries the bundle's extractor (Bun.Archive) would drop: ${found.slice(0, 10).join(", ")}${found.length > 10 ? ` and ${found.length - 10} more` : ""}. Stage them as plain files or relative in-tree symlinks.`,
+    );
+  }
+}
+
+/**
  * Pack a staged bundle directory into one self-extracting executable.
  *
  * Mechanism: tar the staged tree (host `tar`), then generate a tiny bootstrap
@@ -1794,6 +1842,7 @@ async function packStagedTree(opts: {
   // archive), not a target one.
   const tarPath = join(dirname(stagedDir), `.${composition}-${platform}.tar`);
   rmSync(tarPath, { force: true });
+  refuseUnextractable(stagedDir);
   console.log("  • tar staged tree");
   await run([
     "tar",
@@ -1821,7 +1870,6 @@ async function packStagedTree(opts: {
     `.bootstrap-${composition}-${process.pid}.ts`,
   );
   const bootstrap = `
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1844,23 +1892,15 @@ const launchBin = join(extractDir, "launch");
 if (!existsSync(launchBin)) {
   // Extract beside the final dir and rename it into place, so the dir exists
   // only complete: a ship extracts while the previous release serves, and an
-  // extraction cut short must never read as done on the next run. tar
-  // preserves the exec bits set on the staged binaries. Bun.embeddedFiles
-  // exposes the embedded tarball as a Blob; write it to a temp file the host
-  // tar can read, then extract.
+  // extraction cut short must never read as done on the next run.
+  // Bun.Archive extracts the embedded tarball in process (no host tar, which a
+  // minimal Linux host lacks), keeping the exec bits set on the staged
+  // binaries. What it would skip (hardlinks, absolute or outward symlinks)
+  // refuseUnextractable refused before packing.
   const staging = extractDir + ".partial-" + process.pid;
   rmSync(staging, { recursive: true, force: true });
   mkdirSync(staging, { recursive: true });
-  const tmpTar = join(staging, ".bundle.tar");
-  const bytes = new Uint8Array(await Bun.file(tarball).arrayBuffer());
-  await Bun.write(tmpTar, bytes);
-  const res = spawnSync("tar", ["-xf", tmpTar, "-C", staging], {
-    stdio: "inherit",
-  });
-  if (res.status !== 0) {
-    throw new Error("release: failed to extract bundle (tar exit " + res.status + ")");
-  }
-  rmSync(tmpTar, { force: true });
+  await new Bun.Archive(Bun.file(tarball)).extract(staging);
   rmSync(extractDir, { recursive: true, force: true });
   renameSync(staging, extractDir);
 }

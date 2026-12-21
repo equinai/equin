@@ -860,7 +860,7 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
     - `css:no-hand-built-shape:grid` — `plugins/auto-merge/web/components/auto-merge-review.css` (debt)
 - Test helpers:
   - Server: `@plugins/config_v2/server/testing`
-    - `diskConfigGitLayer` — The committed config layer a browser host bundles (`config_v2/bundled-layer`, which reads it through vite's `import.meta.glob` — absent under `bun test`), provided from the same files read off disk: for a suite booting a portable graph without the computer.
+    - `diskConfigGitLayer` — The committed config layer a browser host bundles (`config_v2/bundled-layer`, which reads it through `import.meta.glob`), provided from the same files read off disk: for a suite booting a portable graph without the computer.
   - Core: `@plugins/config_v2/core/testing`
     - `LEGEND_MARKER` — The build-owned `// @legend` block of a committed config override: a descriptor's `overrideLegend` lines, stamped directly under the `// @hash` header so whoever opens the file to hand-edit it sees how to write its values — for a reorder slot, that a spacer node exists and what it does.
     - `proxyFiles` — Config files held in a map, each behind a synchronous read / write / exists proxy — what `propagate` and `propagateGitLayerDocument` write through.

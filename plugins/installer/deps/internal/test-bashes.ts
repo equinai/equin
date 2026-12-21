@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
 import {
   download,
+  extractArchive,
   type DownloadFile,
 } from "@plugins/infra/plugins/deps/plugins/download/deps";
 import { gnuMirrorsService } from "../../core";
@@ -94,28 +95,21 @@ export const installerTestBashes = defineDep({
               env: { ...process.env, ...env },
               timeoutMs: BUILD_TIMEOUT_MS,
             });
-          await ctx.run(["mkdir", src], {
-            cwd: ctx.dir,
-            env: { ...process.env },
-            timeoutMs: 10_000,
+          await extractArchive(join(ctx.dir, tarball(b.version)), src, {
+            strip: 1,
           });
-          await run([
-            "tar",
-            "xzf",
-            join(ctx.dir, tarball(b.version)),
-            "--strip-components",
-            "1",
-          ]);
           if (b.configScriptsFrom !== null)
-            await run([
-              "tar",
-              "xzf",
+            await extractArchive(
               join(ctx.dir, tarball(b.configScriptsFrom)),
-              "--strip-components",
-              "1",
-              `bash-${b.configScriptsFrom}/support/config.guess`,
-              `bash-${b.configScriptsFrom}/support/config.sub`,
-            ]);
+              src,
+              {
+                glob: [
+                  `bash-${b.configScriptsFrom}/support/config.guess`,
+                  `bash-${b.configScriptsFrom}/support/config.sub`,
+                ],
+                strip: 1,
+              },
+            );
           await run(["./configure", "--without-bash-malloc", "--disable-nls"], {
             CFLAGS: b.cflags,
             CFLAGS_FOR_BUILD: b.cflags,

@@ -23,10 +23,11 @@ const CONFIG_PREFIX = "/config/";
  * literal, as vite requires; the host's address lists its static base
  * recursively, so a new config file re-addresses the host.
  *
- * Inside a function, not at module scope: Bun has no `import.meta.glob`, and
- * docgen imports every server barrel under Bun.
+ * Bun (1.5+) expands the same glob at run time, so `bun test` reads exactly
+ * what the bundle holds. Inside a function, not at module scope, so importing
+ * the barrel (docgen imports every server barrel) reads no file.
  */
-function bundledConfigFiles(): Map<string, string> {
+export function bundledConfigFiles(): Map<string, string> {
   const files = import.meta.glob<string>("/config/**/*.jsonc", {
     query: "?raw",
     import: "default",

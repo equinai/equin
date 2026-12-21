@@ -2,9 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deflateRawSync } from "node:zlib";
 import { parseMapstrExport, readMapstrExport } from "./export";
-import { readZipEntries } from "./zip";
 
 // Real-shaped rows (from a Mapstr export): a multi-line comment, a repeated
 // tag, an accented tag, a curly apostrophe.
@@ -71,55 +69,21 @@ test("files from two exports refuse to join", () => {
 });
 
 /** A zip of `files`, deflated, the way Mapstr ships its export. */
-function zip(files: Record<string, string>): Uint8Array {
-  const locals: Buffer[] = [];
-  const centrals: Buffer[] = [];
-  let offset = 0;
-  for (const [name, text] of Object.entries(files)) {
-    const raw = Buffer.from(text);
-    const data = deflateRawSync(raw);
-    const nameBytes = Buffer.from(name);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(8, 8);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(raw.length, 22);
-    local.writeUInt16LE(nameBytes.length, 26);
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(8, 10);
-    central.writeUInt32LE(data.length, 20);
-    central.writeUInt32LE(raw.length, 24);
-    central.writeUInt16LE(nameBytes.length, 28);
-    central.writeUInt32LE(offset, 42);
-    locals.push(local, nameBytes, data);
-    centrals.push(central, nameBytes);
-    offset += 30 + nameBytes.length + data.length;
-  }
-  const dir = Buffer.concat(centrals);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(Object.keys(files).length, 8);
-  eocd.writeUInt16LE(Object.keys(files).length, 10);
-  eocd.writeUInt32LE(dir.length, 12);
-  eocd.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, dir, eocd]);
+function zip(files: Record<string, string>): Promise<Uint8Array> {
+  return new Bun.Archive(files, { format: "zip" }).bytes();
 }
 
-test("the zip reader inflates every entry", () => {
-  const entries = readZipEntries(
-    zip({ "a.txt": "héllo", "dir/b.txt": "x".repeat(1000) }),
-  );
-  expect(new TextDecoder().decode(entries.get("a.txt"))).toBe("héllo");
-  expect(entries.get("dir/b.txt")?.length).toBe(1000);
-  expect(() => readZipEntries(new Uint8Array(100))).toThrow(/not a zip/);
+test("a file that is not a zip is refused", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mapstr-"));
+  writeFileSync(join(dir, "mapstr.zip"), new Uint8Array(100));
+  await expect(readMapstrExport(join(dir, "mapstr.zip"))).rejects.toThrow();
 });
 
 test("reads the export from its zip or its folder, with the CSV's hash", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mapstr-"));
   writeFileSync(
     join(dir, "mapstr.zip"),
-    zip({ "mapstr.csv": CSV, "mapstr.geojson": GEOJSON }),
+    await zip({ "mapstr.csv": CSV, "mapstr.geojson": GEOJSON }),
   );
   writeFileSync(join(dir, "mapstr.csv"), CSV);
   writeFileSync(join(dir, "mapstr.geojson"), GEOJSON);

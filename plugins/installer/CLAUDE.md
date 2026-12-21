@@ -759,6 +759,7 @@ service's build (§ One build of main per install) covers the other order.
     - `infra/deps/download.download`
     - `infra/deps/download.downloadedFile`
     - `infra/deps/download.DownloadFile`
+    - `infra/deps/download.extractArchive`
 - Cross-plugin:
   - Imported by:
     - `framework/cli/bootstrap`

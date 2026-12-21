@@ -3,6 +3,10 @@
 // the path of one of them once installed (`downloadedFile`, which takes a
 // `Ready`).
 export { download, downloadedFile } from "./internal/download";
+// What a derive unpacks its archives with: zip / tar / tar.gz in process
+// (Bun.Archive), so no installer depends on the host's unzip or tar.
+export { extractArchive } from "./internal/extract";
+export type { ExtractOptions } from "./internal/extract";
 export type {
   DownloadDerive,
   DownloadFile,

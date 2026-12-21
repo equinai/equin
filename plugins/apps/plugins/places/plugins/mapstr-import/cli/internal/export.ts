@@ -3,7 +3,6 @@ import { readFile, stat } from "@plugins/packages/plugins/timed-fs/core";
 import { basename, join } from "node:path";
 import { z } from "zod";
 import { parseCsv } from "./csv";
-import { readZipEntries } from "./zip";
 
 /** One saved place of a Mapstr export: the CSV row joined with its GeoJSON point. */
 export interface MapstrPlace {
@@ -60,7 +59,7 @@ export async function readMapstrExport(path: string): Promise<MapstrExport> {
         csv: await readFile(join(path, CSV_NAME)),
         geojson: await readFile(join(path, GEOJSON_NAME)),
       }
-    : filesFromZip(await readFile(path), path);
+    : await filesFromZip(path);
   const decoder = new TextDecoder("utf-8", { fatal: true });
   return {
     places: parseMapstrExport(decoder.decode(csv), decoder.decode(geojson)),
@@ -68,12 +67,13 @@ export async function readMapstrExport(path: string): Promise<MapstrExport> {
   };
 }
 
-function filesFromZip(
-  zip: Uint8Array,
+async function filesFromZip(
   path: string,
-): { csv: Uint8Array; geojson: Uint8Array } {
-  const entries = readZipEntries(zip);
-  const find = (name: string): Uint8Array => {
+): Promise<{ csv: Uint8Array; geojson: Uint8Array }> {
+  // Bun.Archive reads the zip itself (Zip64, CRC-checked), every file by its
+  // path inside it; directories are not listed.
+  const entries = await new Bun.Archive(await readFile(path)).files();
+  const find = async (name: string): Promise<Uint8Array> => {
     const hits = [...entries].filter(([entry]) => basename(entry) === name);
     const [hit] = hits;
     if (hits.length !== 1 || hit === undefined) {
@@ -81,9 +81,9 @@ function filesFromZip(
         `${path}: expected exactly one ${name}, found ${hits.length} (entries: ${[...entries.keys()].join(", ")})`,
       );
     }
-    return hit[1];
+    return hit[1].bytes();
   };
-  return { csv: find(CSV_NAME), geojson: find(GEOJSON_NAME) };
+  return { csv: await find(CSV_NAME), geojson: await find(GEOJSON_NAME) };
 }
 
 /**

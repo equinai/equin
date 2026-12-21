@@ -3,7 +3,10 @@ import { exists, readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { join } from "node:path";
 import { z } from "zod";
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
-import { githubReleaseDownload } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import {
+  extractArchive,
+  githubReleaseDownload,
+} from "@plugins/infra/plugins/deps/plugins/download/deps";
 import {
   DnrRuleSchema,
   type DefaultRulesets,
@@ -54,20 +57,13 @@ export const blockerRulesets = defineDep({
       outputs: [DEFAULT_RULESETS_FILE],
       async run(ctx) {
         const extract = join(ctx.dir, "extract");
-        await ctx.run(
-          [
-            "unzip",
-            "-q",
-            "-o",
-            join(ctx.dir, ZIP),
+        await extractArchive(join(ctx.dir, ZIP), extract, {
+          glob: [
             "rulesets/ruleset-details.json",
             "rulesets/main/*.json",
             "rulesets/regex/*.json",
-            "-d",
-            extract,
           ],
-          { cwd: ctx.dir, env: { ...process.env }, timeoutMs: 5 * 60_000 },
-        );
+        });
         const details = RulesetDetailsSchema.parse(
           JSON.parse(
             await readFile(

@@ -176,6 +176,7 @@ whichever page renders it. So any split gives the same pictures.
     - `infra/deps.Ready`
     - `infra/deps/download.download`
     - `infra/deps/download.downloadedFile`
+    - `infra/deps/download.extractArchive`
   - Exports (values):
     - `mouseSoundFiles`
     - `mouseSounds`

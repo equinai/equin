@@ -55,6 +55,15 @@ const path = downloadedFile(ready, "data.csv.gz"); // throws on an undeclared na
   `publishedAt`, `sha256`) — the `github-release` updater moves
   (`plugins/github-release-updater`); its source names that updater, so no
   `updates` is written.
+- **Unpack with `extractArchive(archive, into, { glob?, strip? })`** in a
+  `derive`, never a spawned `unzip` / `tar`: a minimal Linux host lacks them.
+  It reads zip, tar and tar.gz in process (`Bun.Archive`), keeps exec bits,
+  mtimes and relative in-tree symlinks, `strip` is `tar --strip-components`,
+  and each glob pattern that matches no member throws. tar.xz is not read (Bun.Archive's tar compression
+  is gzip only) — `infra/git/fsmonitor`'s git source still uses `tar`, beside
+  the `make` that needs a toolchain anyway. A tar **hardlink** entry and an
+  **absolute or outward symlink** are skipped without a word (Bun 1.5): check
+  a new archive gives every file.
 - `admission: { none: "<why>" }` skips host admission, as on `build` — for a
   small download awaited inside another install (`infra/codesign`'s
   `rcodesign`, inside the gateway build's `then`).
@@ -90,11 +99,13 @@ const path = downloadedFile(ready, "data.csv.gz"); // throws on an undeclared na
     - `DownloadFile`
     - `DownloadSource`
     - `DownloadUrl`
+    - `ExtractOptions`
     - `GithubReleaseDownloadSource`
     - `GithubReleasePin`
   - Exports (values):
     - `download`
     - `downloadedFile`
+    - `extractArchive`
     - `GITHUB_RELEASE_UPDATER_ID`
     - `githubReleaseAssetName`
     - `githubReleaseAssetUrl`

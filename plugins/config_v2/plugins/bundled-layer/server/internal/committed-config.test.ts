@@ -1,26 +1,18 @@
-// The committed layer a browser host bundles, over the REAL repo `config/`
-// (read off disk — Bun has no `import.meta.glob` — into the same
-// `committedFilesFromMap` the bundle feeds).
+// The committed layer a browser host bundles, over the REAL repo `config/`:
+// the bundle's own `import.meta.glob`, which Bun (1.5+) expands too.
 
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
 import {
   APP_SCOPE_DIR,
   committedDocument,
   committedFilesFromMap,
   parseConfigFile,
 } from "@plugins/config_v2/core";
-import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { asPath, asPluginId } from "@plugins/framework/plugins/plugin-id/core";
 import { reorderableSlots } from "@plugins/reorder/server/testing";
+import { bundledConfigFiles } from "./bundled";
 
-const CONFIG_DIR = join(REPO_ROOT, "config");
-const raw = new Map<string, string>();
-for (const rel of readdirSync(CONFIG_DIR, { recursive: true }) as string[]) {
-  if (rel.endsWith(".jsonc") && statSync(join(CONFIG_DIR, rel)).isFile())
-    raw.set(rel, readFileSync(join(CONFIG_DIR, rel), "utf8"));
-}
+const raw = bundledConfigFiles();
 const files = committedFilesFromMap(raw);
 
 describe("the committed config layer", () => {

@@ -1,7 +1,10 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { defineDep } from "@plugins/infra/plugins/deps/deps";
-import { download } from "@plugins/infra/plugins/deps/plugins/download/deps";
+import {
+  download,
+  extractArchive,
+} from "@plugins/infra/plugins/deps/plugins/download/deps";
 import { githubDownloadsService } from "@plugins/infra/plugins/deps/plugins/download/core";
 
 /** apple-codesign (`rcodesign`) release, from indygreg/apple-platform-rs. */
@@ -40,17 +43,10 @@ export const rcodesign = defineDep({
       version: "1",
       outputs: ["rcodesign"],
       run: async (ctx) => {
-        await ctx.run(
-          [
-            "tar",
-            "-xzf",
-            `${ARCHIVE}.tar.gz`,
-            "--strip-components",
-            "1",
-            `${ARCHIVE}/rcodesign`,
-          ],
-          { cwd: ctx.dir, env: { ...process.env }, timeoutMs: 60_000 },
-        );
+        await extractArchive(join(ctx.dir, `${ARCHIVE}.tar.gz`), ctx.dir, {
+          glob: `${ARCHIVE}/rcodesign`,
+          strip: 1,
+        });
         await rm(join(ctx.dir, `${ARCHIVE}.tar.gz`));
       },
     },

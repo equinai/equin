@@ -8,6 +8,7 @@ import {
 import {
   download,
   downloadedFile,
+  extractArchive,
 } from "@plugins/infra/plugins/deps/plugins/download/deps";
 import { openGameArtService } from "../../core";
 
@@ -46,11 +47,7 @@ export const mouseSounds = defineDep({
           ["mouseclick1.wav", "mouse-press.wav"],
           ["mouserelease1.wav", "mouse-release.wav"],
         ] as const) {
-          await ctx.run(["unzip", "-o", ZIP, from], {
-            cwd: ctx.dir,
-            env: { ...process.env },
-            timeoutMs: 60_000,
-          });
+          await extractArchive(join(ctx.dir, ZIP), ctx.dir, { glob: from });
           await rename(join(ctx.dir, from), join(ctx.dir, to));
         }
         await rm(join(ctx.dir, ZIP));

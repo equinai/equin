@@ -17,6 +17,7 @@
     - `infra/deps.Ready`
     - `infra/deps/download.download`
     - `infra/deps/download.downloadedFile`
+    - `infra/deps/download.extractArchive`
   - Exports (types): `FfmpegPaths`
   - Exports (values):
     - `ffmpeg`

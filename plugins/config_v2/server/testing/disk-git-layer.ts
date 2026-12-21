@@ -18,9 +18,10 @@ function diskConfigFiles(): Map<string, string> {
 
 /**
  * The committed config layer a browser host bundles (`config_v2/bundled-layer`,
- * which reads it through vite's `import.meta.glob` — absent under `bun test`),
- * provided from the same files read off disk: for a suite booting a portable
- * graph without the computer. Unwatched: the committed layer does not move
+ * which reads it through `import.meta.glob`), provided from the same files read
+ * off disk: for a suite booting a portable graph without the computer. Read
+ * here rather than imported: bundled-layer is this plugin's child, and a
+ * parent's barrel importing its child is a cycle. Unwatched: the committed layer does not move
  * under a test.
  */
 export function diskConfigGitLayer(): ServerContribution {

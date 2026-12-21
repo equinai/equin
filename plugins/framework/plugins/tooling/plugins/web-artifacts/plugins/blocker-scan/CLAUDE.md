@@ -66,6 +66,7 @@ commit of ours, and builds must not depend on GitHub being up.
 - Deps:
   - Uses:
     - `infra/deps.defineDep`
+    - `infra/deps/download.extractArchive`
     - `infra/deps/download.githubReleaseDownload`
   - Exports (values):
     - `blockerRulesets`

@@ -8,6 +8,7 @@ import {
 import {
   download,
   downloadedFile,
+  extractArchive,
 } from "@plugins/infra/plugins/deps/plugins/download/deps";
 import { ffmpegBuildsService } from "../../core";
 
@@ -46,10 +47,8 @@ export const ffmpeg = defineDep({
       outputs: ["ffmpeg", "ffprobe"],
       run: async (ctx) => {
         for (const name of ["ffmpeg", "ffprobe"]) {
-          await ctx.run(["unzip", "-o", `${name}.zip`, name], {
-            cwd: ctx.dir,
-            env: { ...process.env },
-            timeoutMs: 120_000,
+          await extractArchive(join(ctx.dir, `${name}.zip`), ctx.dir, {
+            glob: name,
           });
           await rm(join(ctx.dir, `${name}.zip`));
         }

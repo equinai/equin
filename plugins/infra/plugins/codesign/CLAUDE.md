@@ -145,6 +145,7 @@ certificate expires within 30 days.
     - `infra/deps/download.download`
     - `infra/deps/download.downloadedFile`
     - `infra/deps/download.DownloadSource`
+    - `infra/deps/download.extractArchive`
   - Exports (types):
     - `BundleSigner`
     - `CodesignHost`
