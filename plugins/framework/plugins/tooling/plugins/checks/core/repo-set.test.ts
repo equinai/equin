@@ -19,7 +19,8 @@ import {
 } from "@plugins/framework/plugins/tooling/core";
 import { computeTreeHash } from "./tree-hash";
 import { loadTreeSnapshot, validate, type TreeSnapshot } from "./read-set";
-import { recordingRepoFiles, runRepoFiles } from "./repo-set";
+import { ownRepo, recordingRepoFiles, runRepoFiles } from "./repo-set";
+import { isOwnInput } from "@plugins/packages/plugins/shared-work/core";
 import type { CheckCodeKey } from "./check-code-key";
 
 // The tree side is under test: the code is held fixed.
@@ -144,6 +145,29 @@ describe("runRepoFiles (the run's ctx.repo)", () => {
     } finally {
       rmSync(notARepo, { recursive: true, force: true });
     }
+  });
+});
+
+describe("ownRepo (an input-keyed check with no read-set to record)", () => {
+  test("the run's set, as the check's own input, one instance per check", async () => {
+    const snap = await snapshot();
+    const run = runRepoFiles({
+      loadSnapshot: () => Promise.resolve(snap),
+      root: () => Promise.resolve(root),
+    });
+    const repo = ownRepo(run);
+    const own = await repo();
+    // Its own, as the recording set is: a memo over it is the check's work,
+    // so the check's file-call count does not depend on the cache mode.
+    expect(isOwnInput(own)).toBe(true);
+    expect(isOwnInput(await run())).toBe(false);
+    expect(await repo()).toBe(own);
+    expect(await ownRepo(run)()).not.toBe(own);
+    expect([...own.all()]).toEqual(EXPECTED);
+    expect(own.under("a")).toEqual(["a/b/x.ts", "a/b/y.ts", "a/c.ts"]);
+    expect(own.has("a.ts")).toBe(true);
+    expect(await own.read("a/c.ts")).toBe("// a/c.ts\n");
+    expect(own.blobOf("a/c.ts")).toBe(snap.blobSha("a/c.ts")!);
   });
 });
 

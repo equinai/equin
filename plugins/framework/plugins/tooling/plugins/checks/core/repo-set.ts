@@ -100,6 +100,37 @@ export function recordingRepo(
 }
 
 /**
+ * `ctx.repo()` for an input-keyed check run with no read-set to record (no
+ * cache: `--no-cache`, no tree hash or snapshot): the run's set, marked as the
+ * check's own, as its recording set is on the cached path. So the work it
+ * memoizes over the set (its source analysis, a codegen pass) is its own work
+ * whether or not a read-set is recorded. Otherwise the check's own file calls,
+ * and the whole-tree-read verdict on them (`whole-tree-read.ts`), would depend
+ * on the cache mode: an uncached run charged its analysis to shared work.
+ * Memoized like the run's own, so the check holds one instance however often
+ * it asks.
+ */
+export function ownRepo(
+  repo: () => Promise<RepoSnapshot>,
+): () => Promise<RepoSnapshot> {
+  let own: Promise<RepoSnapshot> | null = null;
+  return () =>
+    (own ??= repo().then((files) => {
+      const set: RepoSnapshot = {
+        root: files.root,
+        all: () => files.all(),
+        has: (path) => files.has(path),
+        under: (dir) => files.under(dir),
+        glob: (pattern) => files.glob(pattern),
+        read: (path) => files.read(path),
+        blobOf: (path) => files.blobOf(path),
+      };
+      markOwnInput(set);
+      return set;
+    }));
+}
+
+/**
  * The run's `ctx.repo()`: the first call loads the set, and every later call —
  * from any check — gets the same promise.
  *

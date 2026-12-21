@@ -23,7 +23,7 @@ import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/c
 import { computeTreeHash, mainCheckoutRoot } from "./tree-hash";
 import { createGrepIndex, type GrepIndexStore } from "./grep-index";
 import { resolveCacheSignature } from "./cache-signature";
-import { recordingRepo, runRepoFiles } from "./repo-set";
+import { ownRepo, recordingRepo, runRepoFiles } from "./repo-set";
 import { checkFlightDir, openCheckCache } from "./cache";
 import { gateSlot, runCheckFlight, type GateSlot } from "./check-flight";
 import { withScanView } from "./scan-context";
@@ -764,8 +764,14 @@ export async function runChecks(
           );
         return outcome;
       }
+      // No read-set to record into (`--no-cache`, no snapshot): an input-keyed
+      // check still gets a set of its own, so what it memoizes over it is its
+      // own work exactly as on the recording path, and the meter (and the
+      // whole-tree-read verdict on it) is the same whatever the cache mode.
+      const bodyCtx =
+        check.inputKeyed === true ? { ...ctx, repo: ownRepo(repo) } : ctx;
       const result = await withScanView(treeHash, null, grep, () =>
-        runBody(check, ctx),
+        runBody(check, bodyCtx),
       );
       const outcome = settled(result, false);
       if (mode.kind === "legacy" && result.ok)

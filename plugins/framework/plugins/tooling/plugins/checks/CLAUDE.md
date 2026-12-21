@@ -119,7 +119,9 @@ producer runs as shared work by construction, and a hand-rolled module-level
 check's recording set is its own input (`markOwnInput`): every memo over it
 (its own codegen pass, registry context, source analysis) counts its work as
 that check's, so a check's private copy of the caches cannot hide its reads
-as shared.
+as shared. With no read-set to record into (`--no-cache`, no snapshot) an
+input-keyed check still gets a set of its own (`ownRepo`, `core/repo-set.ts`),
+so its count, and the verdict on it, never depends on the cache mode.
 
 **Its wall is nobody's own either.** The runner times the outermost shared
 work each check starts, from its start to its settling (`core/shared-wall.ts`,
