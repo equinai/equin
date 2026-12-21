@@ -68,7 +68,7 @@ describe("fetchEndpoint retry", () => {
   test("a network error on every attempt throws after the last one", async () => {
     const fn = stubFetch([networkError(), networkError(), networkError()]);
     const call = fetchEndpoint(ping, {}, { body: { n: 1 }, retry: RETRY });
-    expect(call).rejects.toMatchObject({
+    await expect(call).rejects.toMatchObject({
       name: "EndpointNetworkError",
       message: "POST /api/ping: Failed to fetch",
     });
@@ -82,8 +82,8 @@ describe("fetchEndpoint retry", () => {
       {},
       { body: { n: 1 }, retry: RETRY, report: false },
     );
-    expect(call).rejects.toBeInstanceOf(EndpointError);
-    expect(call).rejects.toMatchObject({ status: 503, body: "down" });
+    await expect(call).rejects.toBeInstanceOf(EndpointError);
+    await expect(call).rejects.toMatchObject({ status: 503, body: "down" });
   });
 
   test("a 400 is not retried", async () => {
@@ -93,14 +93,14 @@ describe("fetchEndpoint retry", () => {
       {},
       { body: { n: 1 }, retry: RETRY, report: false },
     );
-    expect(call).rejects.toMatchObject({ status: 400 });
+    await expect(call).rejects.toMatchObject({ status: 400 });
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
   test("without the retry option a 503 is a single attempt", async () => {
     const fn = stubFetch([status(503), ok()]);
     const call = fetchEndpoint(ping, {}, { body: { n: 1 }, report: false });
-    expect(call).rejects.toMatchObject({ status: 503 });
+    await expect(call).rejects.toMatchObject({ status: 503 });
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
@@ -117,11 +117,11 @@ describe("fetchEndpoint retry", () => {
 
 describe("fetchEndpoint unsupported refusal", () => {
   /** Record what reaches the endpoint error sink while `run` executes. */
-  function sinkDuring(run: () => void) {
+  async function sinkDuring(run: () => Promise<void>) {
     const emitted: EndpointErrorInfo[] = [];
     endpointErrorSink.register((info) => emitted.push(info));
     try {
-      run();
+      await run();
     } finally {
       endpointErrorSink.register(null);
     }
@@ -131,10 +131,10 @@ describe("fetchEndpoint unsupported refusal", () => {
   // A host's refusal is a gap the coverage guard missed — never hidden.
   test("a host's unsupported refusal is a plain EndpointError, reported", async () => {
     stubFetch([() => unsupportedEndpointResponse("POST", "/api/ping")]);
-    const emitted = sinkDuring(() => {
+    const emitted = await sinkDuring(async () => {
       const call = fetchEndpoint(ping, {}, { body: { n: 1 } });
-      expect(call).rejects.toBeInstanceOf(EndpointError);
-      expect(call).rejects.toMatchObject({
+      await expect(call).rejects.toBeInstanceOf(EndpointError);
+      await expect(call).rejects.toMatchObject({
         status: 409,
         body: { reason: "unsupported", method: "POST", path: "/api/ping" },
       });
@@ -199,9 +199,9 @@ describe("fetchEndpoint of a read", () => {
       {},
       { body: { n: 1 } },
     );
-    expect(call).rejects.toBeInstanceOf(Error);
-    expect(call).rejects.toThrow(`GET /api/health: ${health.read}`);
-    expect(call).rejects.toThrow("useLive");
+    await expect(call).rejects.toBeInstanceOf(Error);
+    await expect(call).rejects.toThrow(`GET /api/health: ${health.read}`);
+    await expect(call).rejects.toThrow("useLive");
     expect(fn).toHaveBeenCalledTimes(0);
   });
 
@@ -257,7 +257,7 @@ describe("fetchEndpoint onTiming", () => {
     stubFetch([networkError()]);
     const onTiming = mock(() => {});
     const call = fetchEndpoint(ping, {}, { body: { n: 1 }, onTiming });
-    expect(call).rejects.toMatchObject({
+    await expect(call).rejects.toMatchObject({
       name: "EndpointNetworkError",
       message: "POST /api/ping: Failed to fetch",
     });

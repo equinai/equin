@@ -118,6 +118,8 @@ describe("accountSpendDays", () => {
 
   test("a month with no spend reads no days; a malformed month throws", async () => {
     expect(await accountSpendDays(t.db, "max", "2026-09")).toEqual([]);
-    expect(accountSpendDays(t.db, "max", "Nov")).rejects.toThrow(/not a month/);
+    await expect(accountSpendDays(t.db, "max", "Nov")).rejects.toThrow(
+      /not a month/,
+    );
   });
 });

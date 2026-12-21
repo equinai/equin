@@ -50,10 +50,10 @@ describe("hostDataStored", () => {
     });
   });
 
-  it("rejects any other failure", () => {
+  it("rejects any other failure", async () => {
     g.indexedDB = {
       databases: () => Promise.reject(new TypeError("boom")),
     };
-    expect(hostDataStored("demo")).rejects.toThrow("boom");
+    await expect(hostDataStored("demo")).rejects.toThrow("boom");
   });
 });

@@ -467,7 +467,7 @@ describe("walkCandidates", () => {
       BBBBBBBBBBB: new Error("audio-python failed to install"),
       CCCCCCCCCCC: scored("CCCCCCCCCCC", 0.7),
     });
-    expect(walkCandidates(four, run.hooks)).rejects.toMatchObject({
+    await expect(walkCandidates(four, run.hooks)).rejects.toMatchObject({
       message: "audio-python failed to install",
     });
     expect(run.tried).toEqual(["AAAAAAAAAAA", "BBBBBBBBBBB"]);
@@ -528,9 +528,9 @@ describe("walkCandidates", () => {
     expect(run.tried).toEqual(["AAAAAAAAAAA"]);
   });
 
-  test("a try that throws an untyped error propagates", () => {
+  test("a try that throws an untyped error propagates", async () => {
     const run = fakeRun({});
-    expect(walkCandidates(four, run.hooks)).rejects.toThrow("no outcome");
+    await expect(walkCandidates(four, run.hooks)).rejects.toThrow("no outcome");
   });
 });
 

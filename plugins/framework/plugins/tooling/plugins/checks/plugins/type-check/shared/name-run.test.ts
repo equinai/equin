@@ -285,7 +285,9 @@ test("a small run refuses a program over its bound, and answers one within it", 
   const store = memoryNameStore();
   writeTree(root, CHAIN);
   // Cold: program 1 is every file, over the bound — refused before it is built.
-  expect(run(root, CHAIN, store, { refuse: 3 })).rejects.toThrow(OverBudget);
+  await expect(run(root, CHAIN, store, { refuse: 3 })).rejects.toThrow(
+    OverBudget,
+  );
   await run(root, CHAIN, store);
   const edited = {
     ...CHAIN,
@@ -1231,7 +1233,7 @@ test("a small run refuses a program over its bound before it lints anything", as
       },
     },
   });
-  expect(refused).rejects.toThrow(OverBudget);
+  await expect(refused).rejects.toThrow(OverBudget);
   await refused.catch((err: unknown) => {
     if (!(err instanceof OverBudget)) throw err;
   });

@@ -89,7 +89,7 @@ describe("relayIntoSlot (the Build button's build on main)", () => {
     deps.runInBuildSlot = async () => {
       throw new Error("main-slots: the pool is at its cap");
     };
-    expect(relayIntoSlot(SERVED_SLOT, deps)).rejects.toThrow(
+    await expect(relayIntoSlot(SERVED_SLOT, deps)).rejects.toThrow(
       "the pool is at its cap",
     );
     expect(rec.spawned).toHaveLength(0);

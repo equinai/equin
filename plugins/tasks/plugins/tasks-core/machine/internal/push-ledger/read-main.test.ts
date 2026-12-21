@@ -190,7 +190,7 @@ test("a repo with no trailer-bearing commits reads as empty, not as a failure", 
 test("an unreadable repo THROWS rather than resolving to no commits", async () => {
   const root = mkdtempSync(join(tmpdir(), "sg-push-ledger-nogit-"));
   try {
-    expect(
+    await expect(
       readMainCommits(root, null, "refs/heads/main"),
     ).rejects.toBeInstanceOf(Error);
   } finally {

@@ -36,7 +36,7 @@ describe("loadCollectedDir isPresent", () => {
         [entry("broken", () => Promise.reject(new Error("boom")))],
       { isItem: isString, strict: true, isPresent: () => true },
     );
-    expect(rejected).rejects.toThrow("broken — loader threw: boom");
+    await expect(rejected).rejects.toThrow("broken — loader threw: boom");
   });
 
   it("still fails strict on a present entry with no default export", async () => {
@@ -44,6 +44,6 @@ describe("loadCollectedDir isPresent", () => {
         [entry("empty", () => Promise.resolve({ default: undefined }))],
       { isItem: isString, strict: true, isPresent: () => true },
     );
-    expect(rejected).rejects.toThrow("empty — no default export");
+    await expect(rejected).rejects.toThrow("empty — no default export");
   });
 });

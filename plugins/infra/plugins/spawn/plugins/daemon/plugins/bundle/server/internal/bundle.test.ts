@@ -255,7 +255,7 @@ describe("bundleDaemon", () => {
       "pkgs/x/bin/entry.ts",
       `import { join } from "node:path";\nconsole.log(join(import.meta.dir, "data.txt"));\n`,
     );
-    expect(bundleDaemon(spec())).rejects.toThrow(
+    await expect(bundleDaemon(spec())).rejects.toThrow(
       /would read a module's own location/,
     );
   });
@@ -265,17 +265,17 @@ describe("bundleDaemon", () => {
       "pkgs/x/bin/entry.ts",
       `import { scriptPath } from ${JSON.stringify(REPO_ROOT_INDEX)};\nconst name = "child.ts";\nconsole.log(scriptPath("pkgs/x/scripts/" + name));\n`,
     );
-    expect(bundleDaemon(spec())).rejects.toThrow(/not a string literal/);
+    await expect(bundleDaemon(spec())).rejects.toThrow(/not a string literal/);
   });
 
   test("an inlined package that reads its own location is refused: it must stay external", async () => {
-    expect(bundleDaemon(spec({ external: {} }))).rejects.toThrow(
+    await expect(bundleDaemon(spec({ external: {} }))).rejects.toThrow(
       /ext-pkg\/index\.js/,
     );
   });
 
   test("an external that does not resolve is an error, not a smaller bundle", async () => {
-    expect(
+    await expect(
       bundleDaemon(
         spec({ external: { "ext-pkg": "the fixture", missing: "test" } }),
       ),

@@ -163,9 +163,9 @@ describe("closureRecord code and data", () => {
     ).toEqual([true, false, false]);
   });
 
-  test("a record names its producer code", () => {
+  test("a record names its producer code", async () => {
     installRecordStore(createMemoryRecordStore());
-    expect(
+    await expect(
       closureRecord(
         snapshotOf(base),
         { name: "test:none", code: [], data: ["entry.ts"], input: null },

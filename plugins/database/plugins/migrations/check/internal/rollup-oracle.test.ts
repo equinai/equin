@@ -587,7 +587,7 @@ describe("define-rollup oracle — the select against its declaration", () => {
     const bad = latestRollup({
       reads: [conversations.kind, conversations.title, conversations.createdAt],
     });
-    expect(installRollups(t.db, [bad])).rejects.toThrow(
+    await expect(installRollups(t.db, [bad])).rejects.toThrow(
       /reads conversations\.status, which no declaration names/,
     );
   });
@@ -602,7 +602,7 @@ describe("define-rollup oracle — the select against its declaration", () => {
          WHERE c.kind <> 'system' AND ${scope("a.task_id")}
          ORDER BY a.task_id, c.created_at DESC, c.id DESC`,
     });
-    expect(installRollups(t.db, [bad])).rejects.toThrow(
+    await expect(installRollups(t.db, [bad])).rejects.toThrow(
       /reads public\.tasks, which is neither a source nor a via table/,
     );
   });
@@ -617,7 +617,7 @@ describe("define-rollup oracle — the select against its declaration", () => {
          WHERE c.kind <> 'system' AND ${scope("a.task_id")}
          ORDER BY a.task_id, c.created_at DESC, c.id DESC`,
     });
-    expect(installRollups(t.db, [bad])).rejects.toThrow(
+    await expect(installRollups(t.db, [bad])).rejects.toThrow(
       /returns "kind", not a column of the table/,
     );
   });

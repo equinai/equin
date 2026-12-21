@@ -63,7 +63,7 @@ describe("worktreeDbReach", () => {
       ...snap,
       has: (p) => p !== WORKTREE_DB_MODULE && snap.has(p),
     };
-    expect(
+    await expect(
       worktreeDbReach(without, createMemoryRecordStore(), [
         `${dir}/static.test.ts`,
       ]),

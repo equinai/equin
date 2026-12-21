@@ -331,7 +331,7 @@ test("an abort ends what the child started, not just the child", async () => {
     const promise = spawnCaptured(argv, { signal: controller.signal });
     await until("grandchild started", () => existsSync(pidFile));
     controller.abort(reason);
-    expect(promise).rejects.toBe(reason);
+    await expect(promise).rejects.toBe(reason);
     await promise.catch((err: unknown) => {
       if (err !== reason) throw err;
     });
@@ -361,7 +361,7 @@ test("an already-aborted signal spawns no child at all", async () => {
     const marker = join(dir, "ran");
     const controller = new AbortController();
     controller.abort();
-    expect(
+    await expect(
       spawnCaptured(["touch", marker], { signal: controller.signal }),
     ).rejects.toBeInstanceOf(Error);
     // The proof is the absence of the side effect: we returned before Bun.spawn.
@@ -387,7 +387,7 @@ test("aborting mid-flight kills the child and rejects with signal.reason", async
     );
     await Bun.sleep(150);
     controller.abort(reason);
-    expect(promise).rejects.toBe(reason);
+    await expect(promise).rejects.toBe(reason);
     // Returned on the kill, not on `sleep 30` finishing, and inside the grace.
     expect(Date.now() - started).toBeLessThan(5_000);
     const pid = Number(readFileSync(pidFile, "utf8").trim());
@@ -411,7 +411,7 @@ test("an abort still throws even when the child exited cleanly first", async () 
   );
   await Bun.sleep(100);
   controller.abort();
-  expect(promise).rejects.toThrow(/aborted/i);
+  await expect(promise).rejects.toThrow(/aborted/i);
 }, 15_000);
 
 test("abort wins over timedOut when the deadline fired first", async () => {
@@ -427,7 +427,7 @@ test("abort wins over timedOut when the deadline fired first", async () => {
   });
   await Bun.sleep(300);
   controller.abort(reason);
-  expect(promise).rejects.toBe(reason);
+  await expect(promise).rejects.toBe(reason);
 }, 15_000);
 
 test("many spawns on one long-lived signal leave no listeners behind", async () => {
@@ -460,7 +460,7 @@ test("spawnExpectOk propagates the abort reason, not SpawnFailedError", async ()
   });
   await Bun.sleep(100);
   controller.abort(reason);
-  expect(promise).rejects.toBe(reason);
+  await expect(promise).rejects.toBe(reason);
 }, 15_000);
 
 test('tier: "background" demotes without breaking the capture', async () => {

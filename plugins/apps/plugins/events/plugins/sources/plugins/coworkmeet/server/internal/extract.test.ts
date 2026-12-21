@@ -108,10 +108,10 @@ describe("extractCoworkmeetSessions", () => {
     expect(events[0]!.city).toBeUndefined();
   });
 
-  it("throws on a date it cannot read, instead of returning a shorter listing", () => {
+  it("throws on a date it cannot read, instead of returning a shorter listing", async () => {
     // A dropped row is one the engine stamps `disappearedAt` on, so a format we
     // stopped understanding must park the source rather than drain it.
-    expect(
+    await expect(
       extract([{ ...NELSONS, date_session: "10/09/2026" }]),
     ).rejects.toBeInstanceOf(NonRetryableError);
   });

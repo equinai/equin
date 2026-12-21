@@ -52,7 +52,7 @@ describe("memory-blobs reading through a snapshot ref", () => {
       ),
     );
     const blobs = createMemoryBlobs(() => fake.store);
-    expect(blobs.read("att-1")).rejects.toThrow(/could not be fetched/);
+    await expect(blobs.read("att-1")).rejects.toThrow(/could not be fetched/);
     expect(fake.puts).toEqual([]);
   });
 

@@ -22,9 +22,9 @@ describe("claimOf", () => {
     expect(successor?.open).toBe(open);
   });
 
-  test("two claims throw, naming both", () => {
-    expect(claimOf("task-1", [claiming("a"), claiming("b")])).rejects.toThrow(
-      /"a", "b"/,
-    );
+  test("two claims throw, naming both", async () => {
+    await expect(
+      claimOf("task-1", [claiming("a"), claiming("b")]),
+    ).rejects.toThrow(/"a", "b"/);
   });
 });

@@ -123,7 +123,7 @@ describe("publishDistAtomic", () => {
     const { dir, stagingPath } = republishFixture("settle-once");
     const publication = await publishDistAtomic({ dir, stagingPath });
     await publication.keep();
-    expect(publication.revert()).rejects.toThrow("already settled");
+    await expect(publication.revert()).rejects.toThrow("already settled");
   });
 
   test("first publish has nothing to revert to: it stays live", async () => {

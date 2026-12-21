@@ -198,7 +198,7 @@ describe("runStepsBody", () => {
       );
 
     writeMarker(`${runId}.one`, "0 -\n");
-    expect(run()).rejects.toMatchObject({ message: "suspended" });
+    await expect(run()).rejects.toMatchObject({ message: "suspended" });
     // The resume: step one's marker was already there, step two's lands now.
     writeMarker(`${runId}.two`, "3 -\n");
     await run();
@@ -361,7 +361,7 @@ describe("runStepsBody", () => {
     };
 
     const thrown = createCtx();
-    expect(
+    await expect(
       dispatch({ ...opts, ctx: thrown.ctx }, async (step) => {
         await step("converge", { argv: ["x"] });
         throw new Error("body failed");
@@ -372,7 +372,7 @@ describe("runStepsBody", () => {
 
     closed.length = 0;
     const suspending = createCtx();
-    expect(
+    await expect(
       dispatch({ ...opts, ctx: suspending.ctx }, async (step) => {
         await step("converge", { argv: ["x"] });
         throw suspendSignal();
@@ -386,7 +386,7 @@ describe("runStepsBody", () => {
     const runId = uniqueRunId("maybestarted");
     const closed: string[] = [];
     const { ctx } = createCtx();
-    expect(
+    await expect(
       dispatch(
         {
           ctx,
@@ -426,8 +426,10 @@ describe("runStepsBody", () => {
       },
       async (step) => {
         await step("once", { argv: ["true"] });
-        expect(step("once", { argv: ["true"] })).rejects.toThrow("ran twice");
-        expect(step("a/b", { argv: ["true"] })).rejects.toThrow(
+        await expect(step("once", { argv: ["true"] })).rejects.toThrow(
+          "ran twice",
+        );
+        await expect(step("a/b", { argv: ["true"] })).rejects.toThrow(
           "invalid step name",
         );
       },

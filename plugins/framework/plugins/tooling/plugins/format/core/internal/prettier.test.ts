@@ -26,7 +26,7 @@ test.each([
 ])("formatSource throws for %s (%s)", async (file) => {
   expect(isFormattable(file)).toBe(false);
   const rejected = formatSource({ file, content: UNFORMATTED });
-  expect(rejected).rejects.toThrow(/not a formattable path/);
+  await expect(rejected).rejects.toThrow(/not a formattable path/);
 });
 
 // The 2026-08-17 incident, verbatim: an ad-hoc script called
@@ -35,14 +35,14 @@ test.each([
 test("a swapped call throws and names the swap", async () => {
   const source = "import { join } from 'path'\nconst x=1\n";
   const rejected = formatSource({ file: source, content: "a.ts" });
-  expect(rejected).rejects.toThrow(
+  await expect(rejected).rejects.toThrow(
     /Arguments swapped\? The shape is \{ file, content \}/,
   );
 });
 
 test("an empty file argument throws", async () => {
   const rejected = formatSource({ file: "", content: UNFORMATTED });
-  expect(rejected).rejects.toThrow(/"file" is empty/);
+  await expect(rejected).rejects.toThrow(/"file" is empty/);
 });
 
 test("a file argument longer than any path throws", async () => {
@@ -50,7 +50,7 @@ test("a file argument longer than any path throws", async () => {
     file: "a".repeat(4097),
     content: UNFORMATTED,
   });
-  expect(rejected).rejects.toThrow(/longer than any path/);
+  await expect(rejected).rejects.toThrow(/longer than any path/);
 });
 
 test.each(["README.md", "x.origin.jsonc", "app.css", "web.generated.ts"])(
@@ -75,5 +75,5 @@ test("formatIfFormattable rejects a non-path file argument", async () => {
     file: "const x=1\n",
     content: "a.ts",
   });
-  expect(rejected).rejects.toThrow(/Arguments swapped\?/);
+  await expect(rejected).rejects.toThrow(/Arguments swapped\?/);
 });

@@ -58,7 +58,7 @@ describe("defineBillingReader", () => {
       },
     }));
     expect(reader.meter).toBe("acme.balance");
-    expect(reader.read(ctx)).rejects.toThrow(/balance meter/);
+    await expect(reader.read(ctx)).rejects.toThrow(/balance meter/);
   });
 
   test("a failure passes through as the meter's state", async () => {
@@ -86,7 +86,7 @@ describe("a balance reader in another currency than its floor", () => {
         expiresAt: null,
       },
     }));
-    expect(reader.read(ctx)).rejects.toThrow(/USD floor/);
+    await expect(reader.read(ctx)).rejects.toThrow(/USD floor/);
   });
 });
 

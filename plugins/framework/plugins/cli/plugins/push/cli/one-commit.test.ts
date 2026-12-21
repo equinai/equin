@@ -111,7 +111,7 @@ describe("landAsOneCommit", () => {
 
   test("refuses a branch not in landing shape", async () => {
     await mainMovesPast();
-    expect(land()).rejects.toThrow(/does not contain main/);
+    await expect(land()).rejects.toThrow(/does not contain main/);
   });
 
   test("a branch with merge commits lands as it is", async () => {

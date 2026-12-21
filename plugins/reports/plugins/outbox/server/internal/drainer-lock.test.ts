@@ -40,6 +40,6 @@ test("a shutdown while still waiting gives up without the lock", async () => {
   const abort = new AbortController();
   const waiting = acquireDrainerLock(path, abort.signal);
   abort.abort(new Error("shutting down"));
-  expect(waiting).rejects.toThrow("shutting down");
+  await expect(waiting).rejects.toThrow("shutting down");
   releaseDrainerLock(holder);
 });

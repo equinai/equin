@@ -83,8 +83,8 @@ describe("runBootHook — the work a boot hook leaves running", () => {
     held.open();
   });
 
-  test("a hook that throws throws", () => {
-    expect(
+  test("a hook that throws throws", async () => {
+    await expect(
       runBootHook(() => Promise.reject(new Error("hook broke"))),
     ).rejects.toThrow("hook broke");
   });

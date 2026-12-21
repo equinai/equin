@@ -141,8 +141,8 @@ describe("createRefcountHub — async open", () => {
     const h1 = hub.acquire("k", () => {});
     const h2 = hub.acquire("k", () => {});
     pending[0]!.reject(new Error("no such dir"));
-    expect(h1.ready).rejects.toMatchObject({ message: "no such dir" });
-    expect(h2.ready).rejects.toMatchObject({ message: "no such dir" });
+    await expect(h1.ready).rejects.toMatchObject({ message: "no such dir" });
+    await expect(h2.ready).rejects.toMatchObject({ message: "no such dir" });
     expect(hub.has("k")).toBe(false);
     h1.release();
     const h3 = hub.acquire("k", () => {});

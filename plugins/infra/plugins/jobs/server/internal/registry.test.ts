@@ -22,9 +22,9 @@ describe("enqueue of a job no plugin registered", () => {
     run: async () => {},
   } as const;
 
-  test("throws, naming the job and the register list", () => {
+  test("throws, naming the job and the register list", async () => {
     const job = defineJob({ ...spec, name: "jobs.registry-test.unregistered" });
-    expect(job.enqueue({})).rejects.toThrow(
+    await expect(job.enqueue({})).rejects.toThrow(
       /jobs\.registry-test\.unregistered is enqueued but not registered.*`register` list/,
     );
   });
@@ -35,7 +35,7 @@ describe("enqueue of a job no plugin registered", () => {
       name: "jobs.registry-test.shadowed",
     }).register();
     const shadow = defineJob({ ...spec, name: "jobs.registry-test.shadowed" });
-    expect(shadow.enqueue({})).rejects.toThrow(/not registered/);
+    await expect(shadow.enqueue({})).rejects.toThrow(/not registered/);
   });
 });
 
@@ -108,7 +108,7 @@ describe("cannotRunHere", () => {
     );
     if (registered === undefined) throw new Error("not registered");
     expect(resolveJobCron(registered)).toBeNull();
-    expect(job.enqueue({})).rejects.toThrow(
+    await expect(job.enqueue({})).rejects.toThrow(
       /too-small cannot run on this machine: needs a machine with at least 47 GB/,
     );
   });

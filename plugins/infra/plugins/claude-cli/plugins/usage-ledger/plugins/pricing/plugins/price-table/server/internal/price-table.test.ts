@@ -367,11 +367,13 @@ test("an absent file is null, a corrupt one throws", async () => {
   // Truncated JSON — the classic half-written file.
   const truncated = join(dir, "truncated.json");
   await writeFile(truncated, '{"fetchedAt":1,"models":{"a":', "utf8");
-  expect(loadPriceTable(truncated)).rejects.toThrow(/./);
+  await expect(loadPriceTable(truncated)).rejects.toThrow(/./);
 
   // Parseable but not a price table. Absorbing this would let the next save
   // overwrite the only record of retired models' prices with a fresh fetch.
   const wrongShape = join(dir, "wrong-shape.json");
   await writeFile(wrongShape, '{"pricedAt":1,"projectCosts":[]}', "utf8");
-  expect(loadPriceTable(wrongShape)).rejects.toThrow(/Corrupt price table/);
+  await expect(loadPriceTable(wrongShape)).rejects.toThrow(
+    /Corrupt price table/,
+  );
 });

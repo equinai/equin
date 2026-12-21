@@ -78,7 +78,7 @@ describe("readFeedEntries", () => {
       values: { title: 7 },
       publishedAt: at(1),
     });
-    expect(readFeedEntries(t.db, feed)).rejects.toThrow(
+    await expect(readFeedEntries(t.db, feed)).rejects.toThrow(
       StoredEntryInvalidError,
     );
   });

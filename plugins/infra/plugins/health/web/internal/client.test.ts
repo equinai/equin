@@ -43,8 +43,8 @@ describe("reachHostOver", () => {
     expect(reach.kind).toBe("answered");
   });
 
-  test("anything but a network error is not swallowed", () => {
-    expect(
+  test("anything but a network error is not swallowed", async () => {
+    await expect(
       reachHostOver(() =>
         Promise.reject(new DOMException("aborted", "AbortError")),
       ),

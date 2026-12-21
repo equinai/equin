@@ -60,6 +60,6 @@ describe("createLeasesFileStore", () => {
     const store = createLeasesFileStore(() => file);
     await store.save([]);
     await writeFile(file, JSON.stringify([{ key: 1 }]));
-    expect(store.load()).rejects.toThrow();
+    await expect(store.load()).rejects.toThrow();
   });
 });

@@ -66,7 +66,7 @@ describe("spawn wait meter", () => {
   test("a child that fails to start still ends its wait", async () => {
     meter();
     const run = spawnCaptured(["/nonexistent/program"], BOUND);
-    expect(run).rejects.toThrow();
+    await expect(run).rejects.toThrow();
     await run.catch((err: unknown) => {
       if (!(err instanceof Error)) throw err;
     });
@@ -84,7 +84,7 @@ describe("spawn wait meter", () => {
         },
       },
     });
-    expect(run).rejects.toThrow("describe failed");
+    await expect(run).rejects.toThrow("describe failed");
     await run.catch((err: unknown) => {
       if (!(err instanceof Error)) throw err;
     });

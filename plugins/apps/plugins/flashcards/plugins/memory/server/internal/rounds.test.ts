@@ -383,8 +383,10 @@ describe("readRound", () => {
     });
   });
 
-  test("loadRoundView, for a caller holding the round, still throws on a miss", () => {
-    expect(loadRoundView(db, roundIdKind.mint())).rejects.toThrow(/no round/);
+  test("loadRoundView, for a caller holding the round, still throws on a miss", async () => {
+    await expect(loadRoundView(db, roundIdKind.mint())).rejects.toThrow(
+      /no round/,
+    );
   });
 });
 

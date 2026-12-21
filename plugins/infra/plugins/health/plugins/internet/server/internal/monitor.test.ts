@@ -218,11 +218,11 @@ describe("internet monitor", () => {
       changed: () => {},
       scheduleReprobe: () => {},
     });
-    expect(monitor.noteUnreachable(1_000)).rejects.toThrow("bug");
+    await expect(monitor.noteUnreachable(1_000)).rejects.toThrow("bug");
     await new Promise((r) => setTimeout(r, 0));
     expect(monitor.outages()).toEqual([]);
     // Not stuck: the next failure probes again.
-    expect(monitor.noteUnreachable(1_000)).rejects.toThrow("bug");
+    await expect(monitor.noteUnreachable(1_000)).rejects.toThrow("bug");
     await new Promise((r) => setTimeout(r, 0));
     expect(calls).toBe(2);
   });

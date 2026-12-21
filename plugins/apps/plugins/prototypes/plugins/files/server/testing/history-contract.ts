@@ -132,7 +132,7 @@ export function describeHistoryContract(
         expect(await store.ensureHistory(ID)).toEqual({
           kind: "no-such-prototype",
         });
-        expect(store.ensureHistory("../etc")).rejects.toThrow(
+        await expect(store.ensureHistory("../etc")).rejects.toThrow(
           /not a prototype id/,
         );
       });
@@ -365,10 +365,10 @@ export function describeHistoryContract(
         expect(
           await store.readVersionFile(ID, "0".repeat(40), "index.html"),
         ).toEqual({ kind: "not-found" });
-        expect(store.readVersionFile(ID, "HEAD", "index.html")).rejects.toThrow(
-          /not a commit sha/,
-        );
-        expect(store.readVersionFile(ID, sha, "../x")).rejects.toThrow(
+        await expect(
+          store.readVersionFile(ID, "HEAD", "index.html"),
+        ).rejects.toThrow(/not a commit sha/);
+        await expect(store.readVersionFile(ID, sha, "../x")).rejects.toThrow(
           /not a file name/,
         );
       });
@@ -489,8 +489,8 @@ export function describeHistoryContract(
           w,
         );
         const counts = store.readVersionCounts();
-        expect(counts).rejects.toThrow("malformed version stamp");
-        expect(counts).rejects.toThrow(`${ID}.${h.format}`);
+        await expect(counts).rejects.toThrow("malformed version stamp");
+        await expect(counts).rejects.toThrow(`${ID}.${h.format}`);
       });
 
       test("ignores what is not a prototype's history", async () => {

@@ -74,7 +74,7 @@ await job.register();
 
 describe("installQueueSchema", () => {
   test("without it, a transactional enqueue fails as QueueSchemaMissingError", async () => {
-    expect(
+    await expect(
       t.db.transaction((tx) => job.enqueue({ marker: "before" }, { tx })),
     ).rejects.toBeInstanceOf(QueueSchemaMissingError);
     // By INSTANCE, never by message text: the message is prose meant for a

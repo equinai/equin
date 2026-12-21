@@ -448,7 +448,7 @@ describe("a tree collection — :ancestors and $childCount on the real feed", ()
     for (let i = 25; i <= LIVE_TREE_MAX_DEPTH + 1; i++) {
       await insert(`d${i}`, `d${i - 1}`);
     }
-    expect(
+    await expect(
       truthAncestors(
         tree.ancestors.point.encode([`d${LIVE_TREE_MAX_DEPTH + 1}`]),
       ),
@@ -456,9 +456,9 @@ describe("a tree collection — :ancestors and $childCount on the real feed", ()
     await insert("y1", null);
     await insert("y2", "y1");
     await db.execute(sql`UPDATE ${nodes} SET parent_id = 'y2' WHERE id = 'y1'`);
-    expect(truthAncestors(tree.ancestors.point.encode(["y2"]))).rejects.toThrow(
-      /is a cycle/,
-    );
+    await expect(
+      truthAncestors(tree.ancestors.point.encode(["y2"])),
+    ).rejects.toThrow(/is a cycle/);
   });
 
   test("$childCount: a child inserted, deleted, re-parented or flipped out of the `where` recounts its parents on the window and on :rows", async () => {

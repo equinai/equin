@@ -136,7 +136,7 @@ describe("an agent run", () => {
       ttlMs: 60_000,
       privateKey: key.privateKey,
     });
-    expect(table.close("att-1-abc", run.runId)).rejects.toThrow(
+    await expect(table.close("att-1-abc", run.runId)).rejects.toThrow(
       /may not close/,
     );
     expect(await table.close("main", run.runId)).toBe("closed");
@@ -144,7 +144,7 @@ describe("an agent run", () => {
 
   test("a key ssh-add refuses fails the open loudly and leaves nothing", async () => {
     const { table, root } = runs();
-    expect(
+    await expect(
       table.open({
         caller: "main",
         namespace: "deploy-ssh",
@@ -182,7 +182,7 @@ describe("an agent run", () => {
 
   test("a ttl past central's cap is refused", async () => {
     const { table } = runs();
-    expect(
+    await expect(
       table.open({
         caller: "main",
         namespace: "deploy-ssh",

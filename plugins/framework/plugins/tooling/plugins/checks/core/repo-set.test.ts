@@ -139,7 +139,7 @@ describe("runRepoFiles (the run's ctx.repo)", () => {
       });
       // The fallback runs several git reads at once and the first to fail
       // names the rejection, so assert the cause, not which command lost.
-      expect(repo()).rejects.toThrow(
+      await expect(repo()).rejects.toThrow(
         /^git .* failed in .*not a git repository/s,
       );
     } finally {

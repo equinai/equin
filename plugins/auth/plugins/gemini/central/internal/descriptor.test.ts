@@ -65,7 +65,7 @@ describe("verifyGeminiKey", () => {
         ],
       },
     });
-    expect(verifyGeminiKey(AUTH_KEY)).rejects.toThrow(
+    await expect(verifyGeminiKey(AUTH_KEY)).rejects.toThrow(
       /HTTP 400, API_KEY_INVALID\): API key not valid/,
     );
   });
@@ -74,6 +74,8 @@ describe("verifyGeminiKey", () => {
     fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async () => {
       throw new TypeError("fetch failed");
     }) as unknown as typeof fetch);
-    expect(verifyGeminiKey(AUTH_KEY)).rejects.toThrow(/Could not reach Google/);
+    await expect(verifyGeminiKey(AUTH_KEY)).rejects.toThrow(
+      /Could not reach Google/,
+    );
   });
 });

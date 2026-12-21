@@ -469,7 +469,7 @@ describe("replaceNow", () => {
   test("throws once the instance is stopped", async () => {
     const inst = decl.spawnProcess({ instance: "gone", argv: sleeper });
     await inst.stop();
-    expect(inst.replaceNow("late")).rejects.toThrow(/after stop\(\)/);
+    await expect(inst.replaceNow("late")).rejects.toThrow(/after stop\(\)/);
   });
 });
 

@@ -14,8 +14,12 @@ import type { FolderStatus } from "../../shared/status";
  * Probe one configured folder: resolve it (the OS watcher reports canonical
  * paths — on macOS `/tmp/x` is `/private/tmp/x` — so the canonical path is the
  * one idempotency key for the watcher, the corpus walk and the songs), then
- * open it, which is what a denied folder refuses even when it resolves
- * (`~/Downloads` without macOS's Files & Folders grant).
+ * read it, which is what a denied folder refuses even when it resolves
+ * (`~/Downloads` without macOS's Files & Folders grant, a mode-000 folder).
+ * Read, not just opened: Bun's `opendir` only checks the path is a folder and
+ * opens it at the first `read()`, so an `opendir` + `close` succeeds on a
+ * folder nobody may list. (Bun before 1.5 failed `realpath` itself on such a
+ * folder, which hid that the open step checked nothing.)
  *
  * Async on purpose, and it must stay so: while macOS's "allow access to this
  * folder?" prompt is up, the resolve blocks until someone answers it. A sync
@@ -34,7 +38,12 @@ export async function probeFolder(path: UserPath): Promise<FolderStatus> {
     return failed(path, path, err, "resolve");
   }
   try {
-    await (await opendir(dir)).close();
+    const handle = await opendir(dir);
+    try {
+      await handle.read(); // the first entry, or null for an empty folder
+    } finally {
+      await handle.close();
+    }
   } catch (err) {
     return failed(path, dir, err, "open");
   }

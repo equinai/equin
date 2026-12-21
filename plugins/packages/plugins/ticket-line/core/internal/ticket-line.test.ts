@@ -81,7 +81,7 @@ describe("createTicketLine", () => {
     await settle();
 
     abort.abort(new Error("gave up"));
-    expect(b).rejects.toMatchObject({ message: "gave up" });
+    await expect(b).rejects.toMatchObject({ message: "gave up" });
     await settle();
     // C now waits on A, the live ticket ahead of it — not the head yet.
     expect(c.state()).toBe("waiting");
@@ -105,7 +105,7 @@ describe("createTicketLine", () => {
 
     // B steps out (the line stopped applying to it for a while), C stays.
     out.abort(new Error("stepped out"));
-    expect(b).rejects.toMatchObject({ message: "stepped out" });
+    await expect(b).rejects.toMatchObject({ message: "stepped out" });
     // B comes back at the place it first arrived at, behind A, ahead of C.
     const back = track(line.join({ place }));
     await settle();
@@ -139,7 +139,9 @@ describe("createTicketLine", () => {
         `const { createTicketLine } = await import(process.env.TL_MODULE);
          await createTicketLine(process.env.TL_DIR).join();
          console.log("head");
-         await new Promise(() => {});`,
+         // A timer, not an unsettled await: bun >= 1.5 exits (code 13) on an
+         // unsettled top-level await, as node does.
+         setInterval(() => {}, 1 << 30);`,
       ],
       {
         env: { ...process.env, TL_MODULE: MODULE, TL_DIR: dir },
@@ -219,7 +221,7 @@ describe("createTicketLine", () => {
     const line = createTicketLine(dir);
     const abort = new AbortController();
     abort.abort(new Error("stop"));
-    expect(line.join({ signal: abort.signal })).rejects.toMatchObject({
+    await expect(line.join({ signal: abort.signal })).rejects.toMatchObject({
       message: "stop",
     });
     expect(await line.isEmpty()).toBe(true);

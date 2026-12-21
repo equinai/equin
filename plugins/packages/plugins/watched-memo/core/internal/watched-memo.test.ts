@@ -238,7 +238,7 @@ describe("createWatchedMemo — watched", () => {
     w.trigger!();
     await settle();
     expect(notified).toBe(1);
-    expect(memo.get("k")).rejects.toThrow("gone");
+    await expect(memo.get("k")).rejects.toThrow("gone");
     await settle();
 
     w.fail = null;
@@ -376,7 +376,7 @@ describe("createWatchedMemo — first settles", () => {
     const watching = memo.watch("k", () => {});
     const got = memo.get("k");
     w.open.resolve();
-    expect(watching).rejects.toThrow("unwatchable");
+    await expect(watching).rejects.toThrow("unwatchable");
     expect(await got).toEqual({ content: "c0", dirty: "d0" });
     // Probe path: facts + signature + compute + re-probe.
     expect(w.signatures).toBe(2);
@@ -389,7 +389,7 @@ describe("createWatchedMemo — first settles", () => {
     const stop = await memo.watch("k", () => {
       notified += 1;
     });
-    expect(memo.get("k")).rejects.toThrow("broken");
+    await expect(memo.get("k")).rejects.toThrow("broken");
     await settle();
     expect(notified).toBe(0);
     stop();
@@ -709,7 +709,7 @@ describe("createWatchedMemo — linger", () => {
   test("warm whose open fails rejects and leaves no lease", async () => {
     const { w, memo } = world({ ms: 60_000, max: 1 });
     w.openError = new Error("no checkout");
-    expect(memo.warm("k")).rejects.toThrow("no checkout");
+    await expect(memo.warm("k")).rejects.toThrow("no checkout");
     await settle();
     w.openError = null;
     // Not a lease taking room: another key warms without evicting anything.
@@ -745,7 +745,7 @@ describe("createWatchedMemo — linger", () => {
 
   test("warm without linger throws", async () => {
     const { memo } = world();
-    expect(memo.warm("k")).rejects.toThrow("needs `linger`");
+    await expect(memo.warm("k")).rejects.toThrow("needs `linger`");
   });
 });
 
@@ -911,7 +911,7 @@ describe("createWatchedMemo — leases across a restart", () => {
 
   test("restore without linger throws", async () => {
     const { memo } = world();
-    expect(memo.restoreLeases([])).rejects.toThrow("needs `linger`");
+    await expect(memo.restoreLeases([])).rejects.toThrow("needs `linger`");
   });
 });
 

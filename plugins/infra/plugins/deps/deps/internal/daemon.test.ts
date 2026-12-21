@@ -154,14 +154,14 @@ describe("startDaemonDep", () => {
 
   test("a failure with nothing to fall back to is thrown", async () => {
     version("1");
-    expect(start(daemon(["1"]))).rejects.toThrow("1 would not start");
+    await expect(start(daemon(["1"]))).rejects.toThrow("1 would not start");
   });
 
   test("the fallback failing too throws both", async () => {
     version("1");
     await start(daemon());
     version("2");
-    expect(start(daemon(["1", "2"]))).rejects.toThrow(
+    await expect(start(daemon(["1", "2"]))).rejects.toThrow(
       /failed to start \(2 would not start\), and so did the previous .*\(1 would not start\)/,
     );
   });

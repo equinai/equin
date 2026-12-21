@@ -40,7 +40,7 @@ describe("floor-safe spellings answer as the built-ins do", () => {
     expect(await ok.promise).toBe(3);
     const ko = promiseWithResolvers<number>();
     ko.reject(new Error("x"));
-    expect(ko.promise).rejects.toThrow("x");
+    await expect(ko.promise).rejects.toThrow("x");
   });
 
   test("anySignal ≡ AbortSignal.any", () => {

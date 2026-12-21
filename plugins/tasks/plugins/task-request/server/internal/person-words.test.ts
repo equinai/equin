@@ -98,7 +98,7 @@ describe("person words: launch", () => {
   test("a part the prompt does not hold is refused, nothing written", async () => {
     await worktreeDbScenario(async (tx) => {
       const id = await task(tx);
-      expect(
+      await expect(
         recordLaunchWords(
           id,
           { prompt: "the app's own words", parts: ["words I never sent"] },

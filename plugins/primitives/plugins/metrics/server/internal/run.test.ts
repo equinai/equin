@@ -214,7 +214,7 @@ describe("runQuery", () => {
       },
     ],
   ])("%s is a MetricQueryError", async (_name, query) => {
-    expect(runQuery(registry, query, NOW)).rejects.toBeInstanceOf(
+    await expect(runQuery(registry, query, NOW)).rejects.toBeInstanceOf(
       MetricQueryError,
     );
   });
@@ -260,10 +260,10 @@ describe("runDetails", () => {
       { ...q, interval: { start: interval.end, end: interval.start } },
     ],
   ])("%s is a MetricQueryError", async (_name, query) => {
-    expect(runDetails(registry, query, page)).rejects.toBeInstanceOf(
+    await expect(runDetails(registry, query, page)).rejects.toBeInstanceOf(
       MetricQueryError,
     );
-    expect(runDetailsTotal(registry, query)).rejects.toBeInstanceOf(
+    await expect(runDetailsTotal(registry, query)).rejects.toBeInstanceOf(
       MetricQueryError,
     );
   });

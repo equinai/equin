@@ -107,7 +107,7 @@ describe("readAgentEvents", () => {
 
   test("an unreadable line throws, naming the file", async () => {
     writeFileSync(path, "not json\n");
-    expect(readAgentEvents(path, null)).rejects.toThrow(/events\.jsonl/);
+    await expect(readAgentEvents(path, null)).rejects.toThrow(/events\.jsonl/);
   });
 });
 

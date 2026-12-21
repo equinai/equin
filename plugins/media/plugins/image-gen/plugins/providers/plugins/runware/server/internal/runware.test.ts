@@ -602,7 +602,7 @@ describe("generateWithRunware", () => {
     const controller = new AbortController();
     controller.abort(new Error("closed"));
     let called = false;
-    expect(
+    await expect(
       generateWithRunware(
         req(NANO),
         controller.signal,
@@ -634,7 +634,7 @@ describe("generateWithRunware", () => {
 
   test("a key central cannot give now fails a new generation loudly, before any call", async () => {
     let called = false;
-    expect(
+    await expect(
       generateWithRunware(
         req(NANO),
         new AbortController().signal,
@@ -939,8 +939,8 @@ describe("runwareKeyFrom", () => {
     });
   });
 
-  test("any other throw is a bug and propagates", () => {
-    expect(
+  test("any other throw is a bug and propagates", async () => {
+    await expect(
       runwareKeyFrom(async () => {
         throw new Error("boom");
       })(),

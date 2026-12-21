@@ -306,7 +306,7 @@ describe("installServiceExecutable", () => {
   test("a failed signature leaves the installed bundle as it was", async () => {
     await installServiceExecutable(host(), gateway, build("gw", "1"), () => {});
     failSign = true;
-    expect(
+    await expect(
       installServiceExecutable(host(), gateway, build("gw", "2"), () => {}),
     ).rejects.toMatchObject({ message: "signing failed" });
 

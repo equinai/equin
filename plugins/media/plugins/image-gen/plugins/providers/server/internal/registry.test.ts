@@ -180,9 +180,9 @@ describe("generateImages", () => {
   });
   test("a cost that is not a finite non-negative number is a contract breach", async () => {
     const bad = (n: number): ProviderResult => ({ ...ok(n), costUsd: -1 });
-    expect(generateImages(req(), signal, [provider("a", bad)])).rejects.toThrow(
-      "cost of -1",
-    );
+    await expect(
+      generateImages(req(), signal, [provider("a", bad)]),
+    ).rejects.toThrow("cost of -1");
   });
   test("refuses a misfit before calling the provider", async () => {
     let called = false;
@@ -194,7 +194,7 @@ describe("generateImages", () => {
       { bytes: new Uint8Array(), mime: "image/png" },
       { bytes: new Uint8Array(), mime: "image/png" },
     ];
-    expect(
+    await expect(
       generateImages(req({ references: refs }), signal, [p]),
     ).rejects.toThrow(ImageRequestMisfitError);
     expect(called).toBe(false);
@@ -210,12 +210,12 @@ describe("generateImages", () => {
         ),
       };
     };
-    expect(
+    await expect(
       generateImages(req(), signal, [provider("a", wrongSize)]),
     ).rejects.toThrow("answered 9×8");
   });
   test("a short batch is a contract breach", async () => {
-    expect(
+    await expect(
       generateImages(req(), signal, [provider("a", () => ok(1))]),
     ).rejects.toThrow(ImageProviderContractError);
   });
@@ -266,7 +266,7 @@ describe("handoff and collect", () => {
     ]);
     expect(seen).toEqual([{ task: "t1", checks: 0 }]);
     expect(r.ok === true && r.slots.length).toBe(2);
-    expect(
+    await expect(
       collectImages(collectReq, signal, [handingOff(() => ok(1))]),
     ).rejects.toThrow("answered 1");
   });
@@ -274,19 +274,19 @@ describe("handoff and collect", () => {
     const nested = handoff({
       ticket: { deep: { x: 1 } } as unknown as ProviderHandoff["ticket"],
     });
-    expect(
+    await expect(
       generateImages(genReq, signal, [handingOff(() => ok(2), nested)]),
     ).rejects.toThrow("not flat JSON");
   });
   test("a delay outside 0–60 s is a contract breach", async () => {
-    expect(
+    await expect(
       generateImages(genReq, signal, [
         handingOff(() => ok(2), handoff({ checkAfterMs: 120_000 })),
       ]),
     ).rejects.toThrow("120000 ms");
   });
   test("collecting from a provider that never hands off is a contract breach", async () => {
-    expect(
+    await expect(
       collectImages(collectReq, signal, [provider("a", ok)]),
     ).rejects.toThrow("never hands one off");
   });

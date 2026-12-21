@@ -90,6 +90,8 @@ describe("buildRecordedPluginTree", () => {
       [web]:
         "export default { description: someConst } satisfies PluginDefinition;\n",
     });
-    expect(recorded(broken)).rejects.toThrow("not a static string literal");
+    await expect(recorded(broken)).rejects.toThrow(
+      "not a static string literal",
+    );
   });
 });

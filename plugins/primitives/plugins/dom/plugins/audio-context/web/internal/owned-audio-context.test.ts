@@ -81,20 +81,20 @@ describe("ownAudioContext", () => {
     expect(owned.closed).toBe(true);
   });
 
-  it("throws an InvalidStateError it did not cause, with the cause kept", () => {
+  it("throws an InvalidStateError it did not cause, with the cause kept", async () => {
     const fake = fakeContext();
     const owned = ownAudioContext(fake.ctx);
     const resumed = owned.requestResume();
     const err = new DOMException("other", "InvalidStateError");
     fake.rejectPending(err);
-    expect(resumed).rejects.toThrow(AudioContextError);
+    await expect(resumed).rejects.toThrow(AudioContextError);
   });
 
-  it("throws any other rejection", () => {
+  it("throws any other rejection", async () => {
     const fake = fakeContext();
     const owned = ownAudioContext(fake.ctx);
     const resumed = owned.requestResume();
     fake.rejectPending(new Error("boom"));
-    expect(resumed).rejects.toThrow(/boom/);
+    await expect(resumed).rejects.toThrow(/boom/);
   });
 });

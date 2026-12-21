@@ -265,7 +265,7 @@ describe("evaluateMetric", () => {
   });
 
   test("an unknown split throws", async () => {
-    expect(
+    await expect(
       evaluateMetric(flow, { ...week, split: "nope" }, fake(count), NOW),
     ).rejects.toThrow(/no split "nope"/);
   });
@@ -274,7 +274,7 @@ describe("evaluateMetric", () => {
     const short = async () => [
       { key: "total", label: "Total", values: [1, 2] },
     ];
-    expect(
+    await expect(
       evaluateMetric(flow, { ...week, compare: false }, short, NOW),
     ).rejects.toThrow(/2 values for 8 intervals/);
   });
@@ -286,7 +286,7 @@ describe("evaluateMetric", () => {
         label: key,
         values: ctx.intervals.map(() => 0),
       }));
-    expect(
+    await expect(
       evaluateMetric(flow, { ...week, compare: false }, two, NOW),
     ).rejects.toThrow(/exactly one/);
   });
@@ -299,7 +299,7 @@ describe("evaluateMetric", () => {
         values: ctx.intervals.map(() => Number.NaN),
       },
     ];
-    expect(
+    await expect(
       evaluateMetric(flow, { ...week, compare: false }, nan, NOW),
     ).rejects.toThrow(/non-finite/);
   });

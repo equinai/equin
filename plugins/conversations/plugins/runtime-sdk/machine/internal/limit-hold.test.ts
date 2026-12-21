@@ -157,7 +157,7 @@ describe("holdAtLimit", () => {
           Promise.resolve({ kind: "unavailable", reason: "an API key" }),
       }),
     );
-    expect(run).rejects.toBeInstanceOf(UnplacedClaudeLimitError);
+    await expect(run).rejects.toBeInstanceOf(UnplacedClaudeLimitError);
     const err = await run.catch((e: unknown) => e);
     expect(err).not.toBeInstanceOf(ClaudeCliError);
     expect(slept).toEqual([]);
@@ -167,7 +167,7 @@ describe("holdAtLimit", () => {
     const { ctx } = sleeper();
     const boom = new ClaudeCliError("Claude Code did not finish");
     const run = holdAtLimit(ctx, () => Promise.reject(boom), reader());
-    expect(run).rejects.toBe(boom);
+    await expect(run).rejects.toBe(boom);
   });
 
   test("an interrupted call suspends the run on its first wait", async () => {

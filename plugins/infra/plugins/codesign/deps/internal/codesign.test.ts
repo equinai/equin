@@ -178,14 +178,14 @@ describe("resolveSigningIdentity", () => {
     const missing = fakeHost({
       env: envEntries({ CODESIGN_IDENTITY: "Nobody" }),
     });
-    expect(resolveSigningIdentity(missing)).rejects.toThrow(
+    await expect(resolveSigningIdentity(missing)).rejects.toThrow(
       "not in your keychains",
     );
 
     const expired = fakeHost({
       env: envEntries({ CODESIGN_IDENTITY: "Old Cert" }),
     });
-    expect(resolveSigningIdentity(expired)).rejects.toThrow(
+    await expect(resolveSigningIdentity(expired)).rejects.toThrow(
       "CSSMERR_TP_CERT_EXPIRED",
     );
 
@@ -198,14 +198,14 @@ describe("resolveSigningIdentity", () => {
         stderr: "",
       }),
     });
-    expect(resolveSigningIdentity(ambiguous)).rejects.toThrow(
+    await expect(resolveSigningIdentity(ambiguous)).rejects.toThrow(
       "matches 2 identities",
     );
 
     const host = fakeHost();
     mkdirSync(host.dir, { recursive: true });
     writeFileSync(join(host.dir, "identity"), "  \n");
-    expect(readConfiguredValue(host)).rejects.toThrow("is empty");
+    await expect(readConfiguredValue(host)).rejects.toThrow("is empty");
     // No local identity was created along the way.
     expect(existsSync(join(host.dir, "local"))).toBe(false);
   });
@@ -244,7 +244,9 @@ describe("resolveSigningIdentity", () => {
     const host = fakeHost();
     const created = await ensureLocalIdentity(host);
     rmSync(created.keyPath);
-    expect(resolveSigningIdentity(host)).rejects.toThrow("codesign reset");
+    await expect(resolveSigningIdentity(host)).rejects.toThrow(
+      "codesign reset",
+    );
   });
 });
 
@@ -340,7 +342,7 @@ describe("signBinary", () => {
     };
     const bin = join(base, "gateway");
     writeFileSync(bin, "binary");
-    expect(
+    await expect(
       signBinary(bin, {
         identifier: "dev.example.tool",
         exec,
@@ -362,7 +364,7 @@ describe("signBinary", () => {
     };
     const bin = join(base, "gateway");
     writeFileSync(bin, "binary");
-    expect(
+    await expect(
       signBinary(bin, {
         identifier: "dev.example.tool",
         exec,
@@ -373,11 +375,13 @@ describe("signBinary", () => {
       ...host,
       run: async () => ({ exitCode: 2, stdout: "", stderr: "bad option" }),
     };
-    expect(isSignedBy(bin, "x", DEV_ID, broken)).rejects.toThrow("bad option");
+    await expect(isSignedBy(bin, "x", DEV_ID, broken)).rejects.toThrow(
+      "bad option",
+    );
   });
 
   test("rejects a malformed identifier", async () => {
-    expect(
+    await expect(
       signBinary(join(base, "x"), {
         identifier: 'a" or true',
         exec,
@@ -401,7 +405,7 @@ describe("configuredValidTo", () => {
       keychain,
     );
     expect(validTo).toEqual(local.validTo);
-    expect(
+    await expect(
       configuredValidTo(
         { kind: "configured", sha1: DEV_ID, label: "x" },
         keychain,

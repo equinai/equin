@@ -52,7 +52,7 @@ describe("finishSupervisedRun", () => {
     let closes = 0;
 
     // Reported, not swallowed: the reconciler files it per-run and carries on.
-    expect(
+    await expect(
       finishSupervisedRun(
         {
           closeRow: () => {

@@ -180,11 +180,16 @@ describe("debounceMs holds", () => {
 
   test("an entry with no throttle is never held", async () => {
     const h = createHarness();
+    let loads = 0;
     const r = h.runtime.defineExternalResource({
       key: "free",
       mode: "push",
       schema: z.number(),
-      loader: () => Date.now(),
+      // A new value on every load, so the notify's recompute is a change (D8
+      // drops one that equals what was served). Not `Date.now()`: the sub-ack
+      // and the push may read the same millisecond — Bun 1.5 no longer clamps
+      // `tick()`'s `setTimeout(0)` to 1 ms.
+      loader: () => ++loads,
     });
     await h.subscribe("free");
     r.notify();

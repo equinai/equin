@@ -33,8 +33,12 @@ import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core"
  * the top-level code after the await runs unguarded (no plugin module has one). A module whose evaluation throws leaves the span
  * open; {@link guardedImport} closes it however the import settles.
  *
+ * `import.meta.env` is seen too: since Bun 1.5 it looks each key up on the
+ * current `process.env` (the guarded one inside a span), its `DEV` / `PROD`
+ * derived from `NODE_ENV` included.
+ *
  * Not covered (the daily `plugin-records.verify` job still catches them):
- * `Bun.env` / `import.meta.env` (not replaceable in Bun), untimed reads (a
+ * `Bun.env` (not replaceable in Bun), untimed reads (a
  * `node:fs` import the `timed-fs/no-untimed-fs-read` lint does not see, or
  * `Bun.file`), other host reads (`os.homedir`, a spawn), a read a package
  * makes ({@link check}), and a module that was evaluated before the first

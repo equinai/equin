@@ -176,7 +176,7 @@ describe("reserveAndInsert", () => {
         ],
       }),
     );
-    expect(over).rejects.toBeInstanceOf(ImageBudgetExceededError);
+    await expect(over).rejects.toBeInstanceOf(ImageBudgetExceededError);
     await over.catch((err: unknown) => {
       if (!(err instanceof ImageBudgetExceededError)) throw err;
       expect(err.estimateUsd).toBe(6);
@@ -194,7 +194,7 @@ describe("reserveAndInsert", () => {
   test("refuses a request that would take the month past its budget, counting unsettled estimates", async () => {
     await reserve({ estimatedUsd: 15 });
     expect(await monthSpendUsd(t.db, "2026-12")).toBe(15);
-    expect(reserve({ estimatedUsd: 6 })).rejects.toBeInstanceOf(
+    await expect(reserve({ estimatedUsd: 6 })).rejects.toBeInstanceOf(
       ImageBudgetExceededError,
     );
     await reserve({ estimatedUsd: 5 });

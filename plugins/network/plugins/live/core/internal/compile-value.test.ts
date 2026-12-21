@@ -393,7 +393,7 @@ describe("whileSubscribed", () => {
     });
     const started = compiled.options.onFirstSubscribe!({ id: "a" });
     compiled.options.onLastUnsubscribe!({ id: "a" });
-    expect(started).rejects.toThrow("no worktree");
+    await expect(started).rejects.toThrow("no worktree");
     await sleep(0);
   });
 

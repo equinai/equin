@@ -215,7 +215,7 @@ describe("createInflight — freshness floor (notBefore)", () => {
     });
 
     openOld();
-    expect(first).rejects.toThrow("stale boom");
+    await expect(first).rejects.toThrow("stale boom");
     expect(await second).toBe("fresh"); // the rejection is the old flight's alone
     await tick();
     expect(inflight.size).toBe(0);

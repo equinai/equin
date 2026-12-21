@@ -189,7 +189,7 @@ function mustRun(argv: string[]): void {
   const p = exec(argv);
   if (p.exitCode !== 0)
     throw new Error(
-      `${argv.join(" ")} exited ${p.exitCode}: ${(p.stderr || p.stdout).trim()}`,
+      `${argv.join(" ")} ${p.exitCode === null ? `was ended by ${p.signalCode}` : `exited ${p.exitCode}`}: ${(p.stderr || p.stdout).trim()}`,
     );
 }
 

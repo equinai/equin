@@ -131,7 +131,7 @@ describe("sweepExpired", () => {
   test("a throwing beforeDelete aborts the sweep — rows survive for the next tick", async () => {
     await seed("old", 40);
 
-    expect(
+    await expect(
       sweepExpired(dbc, {
         table: _scratch,
         column: _scratch.createdAt,
@@ -207,7 +207,7 @@ describe("sweepExpired on a produced table", () => {
       route: () => {},
     });
     try {
-      expect(
+      await expect(
         dbc.transaction((tx) =>
           sweepExpired(tx, {
             table: _produced,

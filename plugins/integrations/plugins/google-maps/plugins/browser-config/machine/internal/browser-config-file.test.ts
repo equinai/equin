@@ -74,8 +74,8 @@ test("a box with the key alone draws the raster map, whatever the file holds", a
   ).toEqual({ kind: "set", browserKey: KEY, mapId: null });
 });
 
-test("a deployed Map ID that is not one throws", () => {
-  expect(
+test("a deployed Map ID that is not one throws", async () => {
+  await expect(
     onBox(
       { GOOGLE_MAPS_BROWSER_KEY: KEY, GOOGLE_MAPS_MAP_ID: "not a map id!" },
       () => browserConfigFile.read(),
@@ -83,8 +83,8 @@ test("a deployed Map ID that is not one throws", () => {
   ).rejects.toThrow("is not a Map ID");
 });
 
-test("a deployed Map ID with no deployed key throws", () => {
-  expect(
+test("a deployed Map ID with no deployed key throws", async () => {
+  await expect(
     onBox({ GOOGLE_MAPS_MAP_ID: "f27dbc20ea7be2e0" }, () =>
       browserConfigFile.read(),
     ),

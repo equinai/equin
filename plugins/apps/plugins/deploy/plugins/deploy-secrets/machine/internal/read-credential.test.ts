@@ -41,6 +41,6 @@ describe("readCredential", () => {
   test("a credential that exists but cannot be read throws", async () => {
     process.env.CREDENTIALS_DIRECTORY = tmp;
     mkdirSync(join(tmp, "A_DIRECTORY"));
-    expect(readCredential("A_DIRECTORY")).rejects.toThrow();
+    await expect(readCredential("A_DIRECTORY")).rejects.toThrow();
   });
 });

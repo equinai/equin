@@ -147,7 +147,7 @@ test("a spawn job that dead-letters takes its conversation out of starting, its 
         });
         // Every attempt fails; the last one dead-letters the row.
         const settled = settleJobQueue();
-        expect(settled).rejects.toThrow("conversations.spawn");
+        await expect(settled).rejects.toThrow("conversations.spawn");
 
         // Dead: no longer in flight, and the death recorded the launch as
         // failed with its error before any reconcile ran.

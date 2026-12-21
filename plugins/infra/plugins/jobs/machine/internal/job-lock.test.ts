@@ -157,7 +157,7 @@ describe("withJobLock", () => {
     while (!entered) await new Promise((r) => setTimeout(r, 5));
     const pid = await holderOf(stays);
 
-    expect(
+    await expect(
       locks.withJobLock(throws, neverLost, async () => {
         throw new Error("handler failed");
       }),
@@ -270,7 +270,7 @@ describe("withJobLock", () => {
       },
     });
     try {
-      expect(
+      await expect(
         flaky.withJobLock(key(), neverLost, async () => "never"),
       ).rejects.toThrow("not ready yet");
       await new Promise((r) => setTimeout(r, 20));

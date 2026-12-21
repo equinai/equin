@@ -95,7 +95,7 @@ describe("an agent", () => {
       "/tmp/a b",
     ]) {
       // bun:test: `rejects` is not awaited.
-      expect(
+      await expect(
         materializeHermetic({
           ...endpoint,
           agent: { socketPath, publicKey: PUBLIC },

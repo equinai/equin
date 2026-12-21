@@ -30,7 +30,7 @@ test("a refused key surfaces Google's own words", async () => {
       }),
       { status: 403 },
     )) as unknown as typeof fetch;
-  expect(verifyMapsKey("k")).rejects.toThrow(
+  await expect(verifyMapsKey("k")).rejects.toThrow(
     "PERMISSION_DENIED: API not enabled",
   );
 });

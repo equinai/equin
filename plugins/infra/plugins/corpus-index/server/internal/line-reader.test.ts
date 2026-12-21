@@ -187,7 +187,7 @@ test("a read that throws leaves no half-folded state behind", async () => {
   await r.read(file, await stamp());
   await appendFile(file, "b\nbad\n");
   boom = true;
-  expect(r.read(file, await stamp())).rejects.toThrow("boom");
+  await expect(r.read(file, await stamp())).rejects.toThrow("boom");
   await new Promise((res) => setImmediate(res));
   expect(r.held()).toBe(0);
   boom = false;

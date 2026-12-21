@@ -164,10 +164,10 @@ describe("publishedMigrationRefs / publishedMigrationBasenames", () => {
   test("throws loudly when there is no local main", async () => {
     const root = await repo();
     await git(root, "branch", "-q", "-m", "main", "trunk");
-    expect(publishedMigrationRefs(root)).rejects.toThrow(
+    await expect(publishedMigrationRefs(root)).rejects.toThrow(
       /No local `main` branch/,
     );
-    expect(publishedMigrationBasenames(root)).rejects.toThrow(
+    await expect(publishedMigrationBasenames(root)).rejects.toThrow(
       /No local `main` branch/,
     );
   });

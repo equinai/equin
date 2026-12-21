@@ -305,7 +305,7 @@ describe("withDirectOp — top-level path", () => {
 
   test("only an optional kind may run unadmitted", async () => {
     const h = makeHarness();
-    expect(
+    await expect(
       withDirectOp(
         "check",
         { max: 1, admitted: false },
@@ -397,7 +397,7 @@ describe("withDirectOp — top-level path", () => {
     expect(terminalOf(h.records)?.outcome).toBe("failed");
 
     const h2 = makeHarness();
-    expect(
+    await expect(
       withDirectOp(
         "check",
         { max: 1 },

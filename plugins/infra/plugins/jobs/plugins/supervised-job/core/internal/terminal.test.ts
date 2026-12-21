@@ -194,14 +194,14 @@ describe("readRunTerminal (the backend's awaited read)", () => {
     expect(await readRunTerminal(KIND, uniqueRunId("asyncabsent"))).toBeNull();
   });
 
-  test("a malformed marker rejects with RunMarkerError", () => {
+  test("a malformed marker rejects with RunMarkerError", async () => {
     const runId = uniqueRunId("asyncbad");
     writeMarker(runId, "garbage\n");
-    expect(readRunTerminal(KIND, runId)).rejects.toThrow(RunMarkerError);
+    await expect(readRunTerminal(KIND, runId)).rejects.toThrow(RunMarkerError);
   });
 
-  test("an invalid run id rejects rather than resolving a path", () => {
-    expect(readRunTerminal(KIND, "../../etc/passwd")).rejects.toThrow(
+  test("an invalid run id rejects rather than resolving a path", async () => {
+    await expect(readRunTerminal(KIND, "../../etc/passwd")).rejects.toThrow(
       /invalid run id/,
     );
   });

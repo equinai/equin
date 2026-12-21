@@ -41,7 +41,7 @@ describe("spawnClaimedRun", () => {
 
     // The job still fails loudly — this is the wrapper's OWN failure, so it
     // earns the retry budget and the crash report.
-    expect(
+    await expect(
       spawnClaimedRun(
         {
           start: () => Promise.reject(preSpawn),
@@ -73,7 +73,7 @@ describe("spawnClaimedRun", () => {
       true,
     );
 
-    expect(
+    await expect(
       spawnClaimedRun(
         {
           start: () => Promise.reject(postSpawn),
@@ -94,7 +94,7 @@ describe("spawnClaimedRun", () => {
     // case takes the recoverable side.
     const closed: string[] = [];
 
-    expect(
+    await expect(
       spawnClaimedRun(
         {
           start: () => Promise.reject(new Error("something else entirely")),
@@ -121,9 +121,9 @@ describe("spawnClaimedRun", () => {
       "run-both",
     );
 
-    expect(failed).rejects.toBeInstanceOf(AggregateError);
-    expect(failed).rejects.toThrow("run-both");
-    expect(failed).rejects.toMatchObject({
+    await expect(failed).rejects.toBeInstanceOf(AggregateError);
+    await expect(failed).rejects.toThrow("run-both");
+    await expect(failed).rejects.toMatchObject({
       errors: [
         expect.objectContaining({ message: "EAGAIN" }),
         expect.objectContaining({ message: "db is down" }),

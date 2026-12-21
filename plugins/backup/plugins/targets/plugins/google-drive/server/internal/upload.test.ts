@@ -202,7 +202,7 @@ describe("uploadToDrive", () => {
     const drive = fakeDrive(SIZE);
     for (let i = 0; i < 10; i++) drive.plan.push({ resetAfter: 0 });
     const sleeps: number[] = [];
-    expect(
+    await expect(
       uploadToDrive(
         archive,
         "folder",
@@ -249,7 +249,7 @@ describe("uploadToDrive", () => {
     // Every PUT resets after landing 256 KiB: each failure moves the upload,
     // so the stall count never trips — only the total cap stops it.
     for (let i = 0; i < 20; i++) drive.plan.push({ resetAfter: KIB256 });
-    expect(
+    await expect(
       uploadToDrive(archive, "folder", "a.tar.gz", tok, {
         ...deps(drive.fetchImpl, []),
         maxFailures: 5,
@@ -262,7 +262,7 @@ describe("uploadToDrive", () => {
   test("a chunk answered 308 with no new bytes is a stall, not an endless loop", async () => {
     const drive = fakeDrive(SIZE);
     drive.state.stuck = true;
-    expect(
+    await expect(
       uploadToDrive(
         archive,
         "folder",
@@ -279,7 +279,7 @@ describe("uploadToDrive", () => {
     const drive = fakeDrive(SIZE);
     drive.plan.push({ status: 404 });
     const sleeps: number[] = [];
-    expect(
+    await expect(
       uploadToDrive(
         archive,
         "folder",

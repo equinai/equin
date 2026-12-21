@@ -617,7 +617,9 @@ describe("superviseRuns", () => {
       },
     };
 
-    expect(superviseRuns(spec)).rejects.toMatchObject({ message: "suspended" });
+    await expect(superviseRuns(spec)).rejects.toMatchObject({
+      message: "suspended",
+    });
 
     // The wake arrives: same workflow, same steps, and the marker is now there.
     writeMarker(runId, "0 -\n");
@@ -678,7 +680,7 @@ describe("the retry ladder", () => {
     const first = uniqueRunId("lostretry");
     const { ctx } = createCtx();
 
-    expect(
+    await expect(
       superviseRuns({
         kind,
         runAttempts: 2,

@@ -160,7 +160,7 @@ describe("sealDep", () => {
   test("a required dependency the kind cannot build for the target fails the release", async () => {
     const calls: Calls = { identity: 0, install: [] };
     const dep = fakeDep(calls, "required", (t) => t === HOST);
-    expect(
+    await expect(
       sealDep(dep, {
         target: FOREIGN,
         outDir: bundle,
@@ -200,7 +200,7 @@ describe("sealDep", () => {
       root: base,
       store,
     });
-    expect(
+    await expect(
       sealDep(fakeDep(calls, "required", undefined, "other-dep"), {
         target: HOST,
         outDir: bundle,
@@ -243,7 +243,7 @@ describe("a sealed root", () => {
     expect(calls.identity).toBe(before.identity);
     expect(calls.install).toEqual(before.install);
     expect(existsSync(store.cacheRoot)).toBe(false);
-    expect(removeDep(dep, { root: bundle, store })).rejects.toThrow(
+    await expect(removeDep(dep, { root: bundle, store })).rejects.toThrow(
       /sealed release bundle/,
     );
   });
@@ -259,9 +259,9 @@ describe("a sealed root", () => {
     });
     const missing = fakeDep(calls, "required", undefined, "not-in-bundle");
     const identityBefore = calls.identity;
-    expect(ensureDep(missing, exec, { root: bundle, store })).rejects.toThrow(
-      /not sealed into this bundle/,
-    );
+    await expect(
+      ensureDep(missing, exec, { root: bundle, store }),
+    ).rejects.toThrow(/not sealed into this bundle/);
     const now = await readyNow(missing, { root: bundle, store });
     expect(now.kind).toBe("failed");
     expect(calls.identity).toBe(identityBefore);
@@ -417,7 +417,7 @@ describe("holdDep whileLocked", () => {
     });
     const ready = await ensureDep(dep, exec, { root: base, store });
     expect((await removeDep(dep, { root: base, store })).kind).toBe("removed");
-    expect(holdDep(ready, "bundle-abc", { store })).rejects.toThrow(
+    await expect(holdDep(ready, "bundle-abc", { store })).rejects.toThrow(
       "was removed before",
     );
   });

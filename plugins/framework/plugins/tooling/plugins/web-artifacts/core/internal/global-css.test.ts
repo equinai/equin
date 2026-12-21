@@ -95,7 +95,7 @@ describe("tailwindCandidatesOf", () => {
   });
 
   test("throws on a file name a scanner source cannot spell", async () => {
-    expect(tailwindCandidatesOf(["/x/[id].tsx"])).rejects.toThrow(
+    await expect(tailwindCandidatesOf(["/x/[id].tsx"])).rejects.toThrow(
       /glob metacharacter/,
     );
   });

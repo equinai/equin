@@ -79,7 +79,7 @@ test("withLock takes <key>.lock inside the root, and gives up on a wedged holder
   const fd = openSync(join(tmp, "_picks", "p-1.lock"), "a");
   expect(flockTry(fd)).toBe(true);
   try {
-    expect(
+    await expect(
       tree.withLock(relPath("_picks", "p-1"), async () => "never"),
     ).rejects.toBeInstanceOf(LockBusyError);
   } finally {
@@ -135,7 +135,7 @@ test("withLock's deadline covers the wait behind a holder in this process too", 
   });
   await inside;
   let ran = false;
-  expect(
+  await expect(
     tree.withLock(key, async () => {
       ran = true;
     }),
@@ -171,7 +171,9 @@ test("a ledger entry restores by its one role, a role recorded before the root's
     ...legacy,
     paths: { a: file, b: file },
   } as unknown as Parameters<typeof restoreLedgerEntry>[0];
-  expect(restoreLedgerEntry(twoRoles)).rejects.toThrow("exactly one file");
+  await expect(restoreLedgerEntry(twoRoles)).rejects.toThrow(
+    "exactly one file",
+  );
 });
 
 const followRoot: FileRootSpec = {

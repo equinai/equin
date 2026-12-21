@@ -104,7 +104,7 @@ describe("ndjsonFrames", () => {
     const pending = it.next();
     const reason = new Error("stop");
     ac.abort(reason);
-    expect(pending).rejects.toBe(reason);
+    await expect(pending).rejects.toBe(reason);
     expect(reasons).toEqual([reason]);
   });
 
@@ -126,15 +126,17 @@ describe("ndjsonFrames", () => {
     expect(await it.next()).toEqual({ done: false, value: { a: 1 } });
     const pending = it.next();
     ac.abort();
-    expect(pending).rejects.toBe(ac.signal.reason);
+    await expect(pending).rejects.toBe(ac.signal.reason);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(unhandled).toEqual([]);
   });
 
-  test("an already-aborted signal throws before reading", () => {
+  test("an already-aborted signal throws before reading", async () => {
     const { stream } = body(['{"a":1}\n']);
     const ac = new AbortController();
     ac.abort(new Error("early"));
-    expect(collect(ndjsonFrames(stream, ac.signal))).rejects.toThrow("early");
+    await expect(collect(ndjsonFrames(stream, ac.signal))).rejects.toThrow(
+      "early",
+    );
   });
 });

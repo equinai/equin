@@ -170,7 +170,7 @@ describe("createCoalescer", () => {
     const run = c.run();
     const settled = c.settled();
     gate.resolve();
-    expect(run).rejects.toThrow("boom");
+    await expect(run).rejects.toThrow("boom");
     await settled;
   });
 
@@ -440,7 +440,7 @@ describe("waits on another caller's run", () => {
         throw new Error("boom");
       },
     });
-    expect(c.run()).rejects.toThrow("boom");
+    await expect(c.run()).rejects.toThrow("boom");
     await c.idle();
     expect(c.stats().runs).toBe(1);
   });

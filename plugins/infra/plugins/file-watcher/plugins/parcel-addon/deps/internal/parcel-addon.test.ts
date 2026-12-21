@@ -499,9 +499,9 @@ describe.skipIf(process.platform !== "darwin")(
 
       // A depth that is not a positive integer is refused before anything is
       // watched (not a no-limit watch left with no handle to close it).
-      expect(subscribe(dir, { depth: 1.5 } as parcel.Options)).rejects.toThrow(
-        "depth must be a positive integer",
-      );
+      await expect(
+        subscribe(dir, { depth: 1.5 } as parcel.Options),
+      ).rejects.toThrow("depth must be a positive integer");
       await expectHeld(base, 0);
       expect(watchErrors).toEqual([]);
     });

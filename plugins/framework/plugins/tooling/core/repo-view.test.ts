@@ -81,7 +81,7 @@ test("a write the view was not told about fails the check, naming the file — o
   // Nobody asked about gen/x.ts yet: nothing keyed by it.
   await view.assertAgrees(await loadRepoSnapshot(root));
   snap.blobOf("gen/x.ts");
-  expect(view.assertAgrees(await loadRepoSnapshot(root))).rejects.toThrow(
+  await expect(view.assertAgrees(await loadRepoSnapshot(root))).rejects.toThrow(
     "gen/x.ts: content changed",
   );
 });
@@ -90,7 +90,7 @@ test("a file appearing under a listed directory fails the check", async () => {
   const view = await openRepoView(root);
   (await view.current()).under("gen");
   write("gen/sneaky.ts", "s\n");
-  expect(view.assertAgrees(await loadRepoSnapshot(root))).rejects.toThrow(
+  await expect(view.assertAgrees(await loadRepoSnapshot(root))).rejects.toThrow(
     "gen/: files added or removed",
   );
 });

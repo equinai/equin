@@ -94,15 +94,15 @@ describe("installFeed with a produced table", () => {
         },
       ),
     );
-    expect(boot).rejects.toThrow("Dead scope policy");
-    expect(boot).rejects.toThrow("pb_ghost");
+    await expect(boot).rejects.toThrow("Dead scope policy");
+    await expect(boot).rejects.toThrow("pb_ghost");
   });
 
   test("A2′: a produced table that is also opted out, or a rollup, blocks boot", async () => {
-    expect(
+    await expect(
       installFeed(t.db, inputs({ optedOut: new Set(["pb_items"]) })),
     ).rejects.toThrow("AND an ExcludeFromChangeFeed");
-    expect(
+    await expect(
       installFeed(t.db, inputs({ feedExempt: new Set(["pb_items"]) })),
     ).rejects.toThrow("AND is a derived-table rollup");
   });
@@ -112,9 +112,9 @@ describe("installFeed with a produced table", () => {
       t.db,
       inputs({}, { unrouted: ["a.value", "b.value"] }),
     );
-    expect(boot).rejects.toThrow("declare no reads");
-    expect(boot).rejects.toThrow("a.value");
-    expect(boot).rejects.toThrow("b.value");
+    await expect(boot).rejects.toThrow("declare no reads");
+    await expect(boot).rejects.toThrow("a.value");
+    await expect(boot).rejects.toThrow("b.value");
   });
 
   test("D35: a view's bases must each have a change source or be opted out", async () => {
@@ -148,10 +148,10 @@ describe("installFeed with a produced table", () => {
         },
       ),
     );
-    expect(boot).rejects.toThrow("D35");
-    expect(boot).rejects.toThrow('view "pb_v" → "pb_ghost"');
-    expect(boot).rejects.toThrow('rollup "pb_roll" → "pb_ghost"');
-    expect(boot).rejects.not.toThrow('"pb_other"');
+    await expect(boot).rejects.toThrow("D35");
+    await expect(boot).rejects.toThrow('view "pb_v" → "pb_ghost"');
+    await expect(boot).rejects.toThrow('rollup "pb_roll" → "pb_ghost"');
+    await expect(boot).rejects.not.toThrow('"pb_other"');
   });
 
   test("A3p: a route on a produced table that needs a carried column blocks boot", async () => {
@@ -164,8 +164,8 @@ describe("installFeed with a produced table", () => {
         },
       ),
     );
-    expect(boot).rejects.toThrow("A3p");
-    expect(boot).rejects.toThrow('"pb_items" routes need "kind"');
+    await expect(boot).rejects.toThrow("A3p");
+    await expect(boot).rejects.toThrow('"pb_items" routes need "kind"');
   });
 
   test("A2′ (catalog): a live_state trigger on a produced table blocks boot", async () => {
@@ -175,7 +175,7 @@ describe("installFeed with a produced table", () => {
         FOR EACH STATEMENT EXECUTE FUNCTION pb_noop();
     `);
     try {
-      expect(
+      await expect(
         assertNoTriggerOnProduced(t.db, new Set(["pb_items"])),
       ).rejects.toThrow("live_state_pb_items_x");
     } finally {

@@ -94,14 +94,14 @@ test("an import that does not resolve throws, naming it", async () => {
   await tree(dir, {
     "entry.ts": `import { x } from "./missing";\nexport const a = x;\n`,
   });
-  expect(digestOf(dir)).rejects.toThrow(/cannot resolve "\.\/missing"/);
+  await expect(digestOf(dir)).rejects.toThrow(/cannot resolve "\.\/missing"/);
 });
 
 test("an import whose path is not a literal throws: the digest cannot follow it", async () => {
   await tree(dir, {
     "entry.ts": `export const load = (name: string) => import(\`./\${name}\`);\n`,
   });
-  expect(digestOf(dir)).rejects.toThrow(
+  await expect(digestOf(dir)).rejects.toThrow(
     /1 `import\(…\)` whose path is not a literal/,
   );
 });
@@ -126,7 +126,7 @@ test("sourceDigest: once per process per module set, and a set with no module th
   await tree(dir, { "lib/c.ts": `export const c = () => 0;\n` });
   expect(await sourceDigest([set])).toBe(first);
 
-  expect(sourceDigest([defineSourceSet("empty set")])).rejects.toThrow(
+  await expect(sourceDigest([defineSourceSet("empty set")])).rejects.toThrow(
     /"empty set" includes no module/,
   );
 });

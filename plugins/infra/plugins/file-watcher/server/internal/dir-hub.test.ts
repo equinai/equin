@@ -482,7 +482,7 @@ describe("createDirWatchHub", () => {
       scope: "subtree",
       onChange: () => {},
     });
-    expect(rejected).rejects.toThrow("ENOENT");
+    await expect(rejected).rejects.toThrow("ENOENT");
     expect(hub.roots()).toEqual([]);
   });
 
@@ -497,7 +497,7 @@ describe("createDirWatchHub", () => {
         scope: "subtree",
         onChange: () => {},
       });
-      expect(rejected).rejects.toThrow("absolute, normalized");
+      await expect(rejected).rejects.toThrow("absolute, normalized");
     }
   });
 });

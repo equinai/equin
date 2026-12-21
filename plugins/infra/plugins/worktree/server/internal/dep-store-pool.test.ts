@@ -431,9 +431,9 @@ describe("adoptDepStore", () => {
     await harvestAt(installedCheckout("att-1"), 1000); // the seed
     await harvestAt(installedCheckout("att-2"), 2000);
     const gone = join(base, "gone"); // never created: mkdir of its node_modules fails
-    expect(adoptDepStore(repo, gone, 2500, "background", gate)).rejects.toThrow(
-      "ENOENT",
-    );
+    await expect(
+      adoptDepStore(repo, gone, 2500, "background", gate),
+    ).rejects.toThrow("ENOENT");
     await Bun.sleep(50);
     expect(poolNames()).toEqual(["2000-att-2", "seed"]);
   });
@@ -450,7 +450,7 @@ describe("adoptDepStore", () => {
     );
     chmodSync(file, 0o000);
     const fresh = emptyCheckout("fresh");
-    expect(
+    await expect(
       adoptDepStore(repo, fresh, 2000, "background", gate),
     ).rejects.toThrow("copying the pool's seed");
     await Bun.sleep(200);

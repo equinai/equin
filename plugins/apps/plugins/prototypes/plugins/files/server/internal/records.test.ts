@@ -116,10 +116,10 @@ async function list(t: Awaited<ReturnType<typeof seeded>>) {
 }
 
 describe("PrototypeRecords", () => {
-  test("a list before the first refresh of the tree fails loudly", () => {
+  test("a list before the first refresh of the tree fails loudly", async () => {
     const t = tree();
     const records = new PrototypeRecords(t.mount, t.kept);
-    expect(records.list()).rejects.toThrow(/before their first refresh/);
+    await expect(records.list()).rejects.toThrow(/before their first refresh/);
   });
 
   test("the baseline reads no bytes; the first list reads every folder once", async () => {

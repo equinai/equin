@@ -869,7 +869,7 @@ describe("exposed columns — the deferred bind", () => {
       () => servedSet.all.load({}),
       () => servedList.window.load(list.window.window.encode()),
     ]) {
-      expect(load()).rejects.toThrow(/is deferred and not bound yet/);
+      await expect(load()).rejects.toThrow(/is deferred and not bound yet/);
     }
 
     collectContributions([

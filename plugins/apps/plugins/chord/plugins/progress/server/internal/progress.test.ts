@@ -444,8 +444,8 @@ describe("loadChordProgress", () => {
     expect(p.allTime.songs).toBe(3);
   });
 
-  test("params the codec refuses throw", () => {
-    expect(
+  test("params the codec refuses throw", async () => {
+    await expect(
       loadChordProgress(
         t.db,
         { timeZone: "Not/AZone", tokens: "" },
@@ -453,7 +453,7 @@ describe("loadChordProgress", () => {
         now,
       ),
     ).rejects.toThrow(/not a time zone/);
-    expect(
+    await expect(
       loadChordProgress(
         t.db,
         { timeZone: "UTC", tokens: "7:4-3/0,0:4-3/0" },

@@ -99,13 +99,17 @@ describe("files.computer.list", () => {
   });
 
   test("failures are refusals", async () => {
-    expect(listingMeta({ path: join(root, "nope") })).rejects.toMatchObject({
+    await expect(
+      listingMeta({ path: join(root, "nope") }),
+    ).rejects.toMatchObject({
       code: "missing",
     });
-    expect(listingMeta({ path: join(root, "b.txt") })).rejects.toMatchObject({
+    await expect(
+      listingMeta({ path: join(root, "b.txt") }),
+    ).rejects.toMatchObject({
       code: "not-a-dir",
     });
-    expect(listingMeta({ path: "relative" })).rejects.toMatchObject({
+    await expect(listingMeta({ path: "relative" })).rejects.toMatchObject({
       code: "invalid-path",
     });
   });
@@ -115,7 +119,7 @@ describe("files.computer.peek / stat / text / volume", () => {
   test("peek names the children, and refuses a missing folder", async () => {
     const peek = await dirPeek(root);
     expect(peek.kind).toBe("ok");
-    expect(dirPeek(join(root, "nope"))).rejects.toMatchObject({
+    await expect(dirPeek(join(root, "nope"))).rejects.toMatchObject({
       code: "missing",
     });
   });
@@ -125,7 +129,7 @@ describe("files.computer.peek / stat / text / volume", () => {
       path: join(root, "b.txt"),
     });
     expect(stat.entry.kind).toBe("file");
-    expect(
+    await expect(
       computerFileStatServed.load({ path: join(root, "nope") }),
     ).rejects.toMatchObject({ code: "missing" });
   });
@@ -137,7 +141,7 @@ describe("files.computer.peek / stat / text / volume", () => {
     expect(
       (await computerPathKindServed.load({ path: join(root, "b.txt") })).kind,
     ).toBe("file");
-    expect(
+    await expect(
       computerPathKindServed.load({ path: join(root, "nope") }),
     ).rejects.toMatchObject({ code: "missing" });
   });
@@ -147,10 +151,10 @@ describe("files.computer.peek / stat / text / volume", () => {
       path: join(root, "b.txt"),
     });
     expect(text.content).toBe("b.txt");
-    expect(
+    await expect(
       computerFileTextServed.load({ path: join(root, "binary.bin") }),
     ).rejects.toMatchObject({ code: "binary" });
-    expect(
+    await expect(
       computerFileTextServed.load({ path: join(root, "sub") }),
     ).rejects.toMatchObject({ code: "not-a-file" });
   });
@@ -165,22 +169,24 @@ describe("files.computer.peek / stat / text / volume", () => {
     expect((await completions(`${root}/S`)).matches.map((m) => m.name)).toEqual(
       ["sub"],
     );
-    expect(completions(`${root}/nope/`)).rejects.toMatchObject({
+    await expect(completions(`${root}/nope/`)).rejects.toMatchObject({
       code: "missing",
     });
-    expect(completions(`${root}/b.txt/`)).rejects.toMatchObject({
+    await expect(completions(`${root}/b.txt/`)).rejects.toMatchObject({
       code: "not-a-dir",
     });
-    expect(completions("relative")).rejects.toMatchObject({
+    await expect(completions("relative")).rejects.toMatchObject({
       code: "invalid-path",
     });
-    expect(completions("")).rejects.toMatchObject({ code: "invalid-path" });
+    await expect(completions("")).rejects.toMatchObject({
+      code: "invalid-path",
+    });
   });
 
   test("volume measures the volume, and refuses a missing path", async () => {
     const volume = await computerVolumeServed.load({ path: root });
     expect(volume.total).toBeGreaterThan(0);
-    expect(
+    await expect(
       computerVolumeServed.load({ path: join(root, "nope") }),
     ).rejects.toMatchObject({ code: "missing" });
   });
@@ -712,7 +718,7 @@ describe("armWithin", () => {
     const held = heldArm();
     const pending = armWithin(held.arm, 1_000, () => {}, "/x");
     held.fail(new Error("no watch"));
-    expect(pending).rejects.toThrow("no watch");
+    await expect(pending).rejects.toThrow("no watch");
   });
 
   test("past the grace it resolves unarmed, and asks for one whole re-read once armed", async () => {

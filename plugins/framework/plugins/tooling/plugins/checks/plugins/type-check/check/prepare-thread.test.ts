@@ -195,9 +195,9 @@ test(
         root: notARepo,
         treeHash: "0".repeat(40),
       });
-      expect(rejected).rejects.toThrow(notARepo);
+      await expect(rejected).rejects.toThrow(notARepo);
       // A frame from inside `./prepare` — only the thread's own stack has one.
-      expect(rejected).rejects.toMatchObject({
+      await expect(rejected).rejects.toMatchObject({
         stack: expect.stringContaining("openPreparation"),
       });
     } finally {
@@ -212,7 +212,7 @@ test(
   async () => {
     const thread = openPrepareThread();
     try {
-      expect(thread.finalize(undefined)).rejects.toThrow(
+      await expect(thread.finalize(undefined)).rejects.toThrow(
         "finalize with no run plan",
       );
     } finally {

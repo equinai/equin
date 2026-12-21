@@ -499,7 +499,7 @@ describe("createGmailClient", () => {
     });
     const p = gmail.getProfile({ signal: ac.signal });
     setTimeout(() => ac.abort(new Error("left")), 5);
-    expect(p).rejects.toThrow("left");
+    await expect(p).rejects.toThrow("left");
   });
 });
 
@@ -565,7 +565,7 @@ describe("the per-request bound", () => {
     });
     const p = gmail.getProfile({ signal: ac.signal });
     setTimeout(() => ac.abort(new Error("left")), 5);
-    expect(p).rejects.toThrow("left");
+    await expect(p).rejects.toThrow("left");
   });
 });
 

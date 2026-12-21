@@ -202,13 +202,13 @@ describe("fake mail provider", () => {
       "Message-ID: <abc@me>\r\nSubject: Hi\r\nFrom: me@x.test\r\n\r\nhello",
     );
     f.failNext("send", f.outcomeUnknown("send"), { after: true });
-    expect(
+    await expect(
       f.provider.send({ mime, threadId: null, rfc822MessageId: "<abc@me>" }),
     ).rejects.toThrow("may or may not");
     await Promise.resolve();
     const found = await f.provider.findMessage("<abc@me>");
     expect(found.kind).toBe("found");
-    expect(
+    await expect(
       f.provider.send({ mime, threadId: null, rfc822MessageId: "<other@me>" }),
     ).rejects.toThrow("Message-ID");
   });

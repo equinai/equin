@@ -234,10 +234,10 @@ describe("queryResult", () => {
       sql: "SELECT id FROM t",
       row: IdRow,
     });
-    expect(promise).rejects.toBeInstanceOf(SqlRowError);
+    await expect(promise).rejects.toBeInstanceOf(SqlRowError);
   });
 
-  test("a multi-statement answer (pg's array of results) throws, naming the count", () => {
+  test("a multi-statement answer (pg's array of results) throws, naming the count", async () => {
     // What pg's simple-query protocol hands back for `SET …; SELECT …`.
     const client: SqlQueryable = {
       query: () => Promise.resolve([result([]), result([{ id: 1 }])]),
@@ -246,7 +246,7 @@ describe("queryResult", () => {
       sql: "SET LOCAL search_path = public; SELECT 1 AS id",
       row: IdRow,
     });
-    expect(promise).rejects.toThrow(/expected one SQL statement, got 2/);
+    await expect(promise).rejects.toThrow(/expected one SQL statement, got 2/);
   });
 });
 
@@ -274,7 +274,7 @@ describe("queryRows / queryOne", () => {
       params: [7],
       row: IdRow,
     });
-    expect(promise).rejects.toThrow(/got 0[\s\S]*SELECT id FROM t/);
+    await expect(promise).rejects.toThrow(/got 0[\s\S]*SELECT id FROM t/);
   });
 
   test("queryOne throws on two rows", async () => {
@@ -282,7 +282,7 @@ describe("queryRows / queryOne", () => {
       sql: "SELECT id FROM t",
       row: IdRow,
     });
-    expect(promise).rejects.toThrow(/got 2/);
+    await expect(promise).rejects.toThrow(/got 2/);
   });
 
   test("a bad row still fails through the front door", async () => {
@@ -290,6 +290,6 @@ describe("queryRows / queryOne", () => {
       sql: "SELECT id FROM t",
       row: IdRow,
     });
-    expect(promise).rejects.toBeInstanceOf(SqlRowError);
+    await expect(promise).rejects.toBeInstanceOf(SqlRowError);
   });
 });

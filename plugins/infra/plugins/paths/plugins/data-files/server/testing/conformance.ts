@@ -160,8 +160,10 @@ export function describeDataFilesConformance(
       await s.write(relPath("d", "e", "f.txt"), "f", w);
       const st = await s.stat(relPath("d", "e"));
       expect(st.kind === "found" && st.entry.kind).toBe("dir");
-      expect(s.read(relPath("d"))).rejects.toBeInstanceOf(Error);
-      expect(s.list(relPath("d", "e", "f.txt"))).rejects.toBeInstanceOf(Error);
+      await expect(s.read(relPath("d"))).rejects.toBeInstanceOf(Error);
+      await expect(s.list(relPath("d", "e", "f.txt"))).rejects.toBeInstanceOf(
+        Error,
+      );
     });
 
     test("a write replaces whole and leaves no temp file", async () => {
@@ -179,11 +181,13 @@ export function describeDataFilesConformance(
     test("a write onto a directory, under a file, or of the root throws", async () => {
       const s = await fresh();
       await s.write(relPath("d", "x.txt"), "x", w);
-      expect(s.write(relPath("d"), "no", w)).rejects.toBeInstanceOf(Error);
-      expect(
+      await expect(s.write(relPath("d"), "no", w)).rejects.toBeInstanceOf(
+        Error,
+      );
+      await expect(
         s.write(relPath("d", "x.txt", "y.txt"), "no", w),
       ).rejects.toBeInstanceOf(Error);
-      expect(s.write(relPath(), "no", w)).rejects.toBeInstanceOf(Error);
+      await expect(s.write(relPath(), "no", w)).rejects.toBeInstanceOf(Error);
       const x = await readText(s, relPath("d", "x.txt"));
       expect(x.kind === "text" && x.text).toBe("x");
     });
@@ -192,13 +196,13 @@ export function describeDataFilesConformance(
       const s = await fresh();
       await s.remove(relPath("nope"), { ...w, recursive: false });
       await s.write(relPath("d", "e", "x.txt"), "x", w);
-      expect(
+      await expect(
         s.remove(relPath("d"), { ...w, recursive: false }),
       ).rejects.toBeInstanceOf(Error);
       expect((await s.stat(relPath("d", "e", "x.txt"))).kind).toBe("found");
       await s.remove(relPath("d"), { ...w, recursive: true });
       expect(await s.stat(relPath("d"))).toEqual({ kind: "missing" });
-      expect(
+      await expect(
         s.remove(relPath(), { ...w, recursive: true }),
       ).rejects.toBeInstanceOf(Error);
     });
@@ -239,7 +243,7 @@ export function describeDataFilesConformance(
       const y = await readText(s, relPath("dest", "deep", "y.txt"));
       expect(y.kind === "text" && y.text).toBe("y");
       expect(await s.stat(relPath("src"))).toEqual({ kind: "missing" });
-      expect(
+      await expect(
         s.rename(relPath("dest"), relPath("dest", "inner"), w),
       ).rejects.toBeInstanceOf(Error);
     });
@@ -294,7 +298,7 @@ export function describeDataFilesConformance(
       await Promise.all([first, second]);
       expect(order).toEqual(["first:start", "other", "first:end", "second"]);
 
-      expect(
+      await expect(
         s.withLock(relPath("k"), async () => {
           throw new Error("boom");
         }),
@@ -358,7 +362,7 @@ export function describeDataFilesConformance(
     test("watch on a root without a watch policy throws", async () => {
       await fresh();
       const unwatched = harness!.store.root(CONFORMANCE_UNWATCHED_ROOT);
-      expect(unwatched.watch(() => undefined)).rejects.toThrow("watch");
+      await expect(unwatched.watch(() => undefined)).rejects.toThrow("watch");
     });
 
     test("roots are separate trees", async () => {

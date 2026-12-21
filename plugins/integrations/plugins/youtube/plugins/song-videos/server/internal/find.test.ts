@@ -159,7 +159,7 @@ describe("findSongVideosWith", () => {
   });
 
   test("every source failing throws", async () => {
-    expect(
+    await expect(
       findSongVideosWith(
         {
           sources: [source("broken", () => Promise.reject(new Error("down")))],
@@ -172,7 +172,7 @@ describe("findSongVideosWith", () => {
   });
 
   test("no source registered is a broken setup, not an empty answer", async () => {
-    expect(
+    await expect(
       findSongVideosWith({ sources: [], checkEmbed: ok }, query, exec),
     ).rejects.toThrow("No song-video source");
   });

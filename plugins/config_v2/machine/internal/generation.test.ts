@@ -292,7 +292,7 @@ describe("config generations", () => {
     expect(ran).toBe(false);
     expect(existsSync(join(g1.dir, ".retired"))).toBe(true);
     // And every later one, without waiting.
-    expect(g1.withWrite(async () => undefined)).rejects.toThrow(
+    await expect(g1.withWrite(async () => undefined)).rejects.toThrow(
       ConfigGenerationRetired,
     );
   });
@@ -378,7 +378,7 @@ describe("config generations", () => {
       await next.promote();
     }
     expect(existsSync(join(ns, "gens", "g3"))).toBe(false);
-    expect(generations("g3").open(migrated)).rejects.toThrow(
+    await expect(generations("g3").open(migrated)).rejects.toThrow(
       ConfigGenerationMissing,
     );
   });
@@ -493,7 +493,7 @@ describe("config generations", () => {
 
   test("a child whose generation nothing is deriving fails at once, saying so", async () => {
     commit({ n: 1 });
-    expect(
+    await expect(
       generations("g1").open(
         config(),
         reader(async () => ({ kind: "settled", waitedOn: [] })),
@@ -505,7 +505,7 @@ describe("config generations", () => {
 
   test("a child that waited for a deploy which built other code fails, naming it", async () => {
     commit({ n: 1 });
-    expect(
+    await expect(
       generations("g1").open(
         config(),
         reader(async () => ({ kind: "settled", waitedOn: ["main's deploy"] })),

@@ -177,7 +177,7 @@ describe("claimInflightRun settles a dead holder", () => {
     expect(await claimInflightRun(t.db, NS, holder)).toBe("claimed");
     writeMarker(holder.id, "not a marker");
 
-    expect(claimInflightRun(t.db, NS, row(process.pid))).rejects.toThrow(
+    await expect(claimInflightRun(t.db, NS, row(process.pid))).rejects.toThrow(
       /malformed exit marker/,
     );
     expect((await readRow(holder.id)).finishedAt).toBeNull();
@@ -191,7 +191,7 @@ describe("claimInflightRun settles a dead holder", () => {
       .set({ finishedAt: new Date(), exitCode: 0 })
       .where(eq(_buildRuns.id, buildRunIdKind.key(holder.id)));
 
-    expect(claimInflightRun(t.db, NS, holder)).rejects.not.toMatchObject({
+    await expect(claimInflightRun(t.db, NS, holder)).rejects.not.toMatchObject({
       constraint: "build_runs_inflight_uniq",
     });
   });
@@ -234,9 +234,9 @@ describe("readBuildTerminal", () => {
     });
   });
 
-  test("a malformed marker ⇒ throws", () => {
+  test("a malformed marker ⇒ throws", async () => {
     writeMarker("bad-shape", "{}");
-    expect(readBuildTerminal(NS, "bad-shape")).rejects.toThrow(
+    await expect(readBuildTerminal(NS, "bad-shape")).rejects.toThrow(
       /malformed exit marker/,
     );
   });

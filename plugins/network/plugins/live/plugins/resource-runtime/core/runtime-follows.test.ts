@@ -529,10 +529,10 @@ describe("loadResourceFresh", () => {
       },
       { mode: "push", loader: () => 1, freshness: { kind: "notified" } },
     );
-    expect(h.runtime.loadResourceFresh("nope", {})).rejects.toThrow(
+    await expect(h.runtime.loadResourceFresh("nope", {})).rejects.toThrow(
       /unknown resource key/,
     );
-    expect(h.runtime.loadResourceFresh("gated", {})).rejects.toThrow(
+    await expect(h.runtime.loadResourceFresh("gated", {})).rejects.toThrow(
       /x required/,
     );
   });

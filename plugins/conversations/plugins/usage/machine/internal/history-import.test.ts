@@ -428,7 +428,7 @@ describe("importUsageHistory", () => {
         tailHashes: [],
       })),
     );
-    expect(importUsageHistory(t.db, inputs(new Map()))).rejects.toThrow(
+    await expect(importUsageHistory(t.db, inputs(new Map()))).rejects.toThrow(
       /counts one transcript twice/,
     );
   });

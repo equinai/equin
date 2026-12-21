@@ -12,7 +12,7 @@ test("a writable folder is writable, a read-only one is not, a missing one throw
     chmodSync(dir, 0o500);
     expect(await canWriteMainCheckout(asAppPath(dir))).toBe(false);
     chmodSync(dir, 0o700);
-    expect(
+    await expect(
       canWriteMainCheckout(asAppPath(join(dir, "missing"))),
     ).rejects.toThrow();
   } finally {

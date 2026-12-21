@@ -121,7 +121,7 @@ describe("sqlFlow", () => {
   });
 
   test("a split with no SQL expression throws", async () => {
-    expect(flow()({ intervals, split: "nope", params })).rejects.toThrow(
+    await expect(flow()({ intervals, split: "nope", params })).rejects.toThrow(
       /no SQL expression for split "nope"/,
     );
   });

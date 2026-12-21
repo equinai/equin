@@ -365,7 +365,7 @@ describe("createCheckoutWatchHub", () => {
       refs: ALSO_NONE,
       onChange: () => {},
     });
-    expect(acquired).rejects.toThrow("listener broke");
+    await expect(acquired).rejects.toThrow("listener broke");
     await acquired.catch((err: unknown) => {
       if (!(err instanceof Error && err.message === "listener broke"))
         throw err;
@@ -589,7 +589,7 @@ describe("createCheckoutWatchHub", () => {
       refs: ALSO_NONE,
       onChange: () => {},
     });
-    expect(rejected).rejects.toThrow("ENOENT");
+    await expect(rejected).rejects.toThrow("ENOENT");
     expect(dirs.released).toEqual(["/wt"]);
     expect(hub.roots()).toEqual([]);
   });

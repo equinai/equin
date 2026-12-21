@@ -140,9 +140,9 @@ describe("readTail", () => {
     expect(ts).toEqual(Array.from({ length: ts.length }, (_, i) => ts[0]! + i));
   });
 
-  test("refuses a bound that is not a positive integer", () => {
+  test("refuses a bound that is not a positive integer", async () => {
     seed("channel.jsonl", [envelope(1)]);
-    expect(
+    await expect(
       readTail(joinAppPath(dir, "channel.jsonl"), { last: 0 }),
     ).rejects.toThrow(RangeError);
   });

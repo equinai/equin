@@ -377,7 +377,7 @@ test("an agent write claiming to be unreverted is refused before it is recorded"
     source: "mcp-browser:conv-claim",
     claimsUnreverted: true,
   };
-  expect(
+  await expect(
     ledger.record(claimed, "k", pathsFor("claims-unreverted"), "op"),
   ).rejects.toThrow(/agentReverted/);
   expect(await entriesOf("test-claims-unreverted")).toEqual([]);

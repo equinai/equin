@@ -239,7 +239,7 @@ describe("notify", () => {
         error: "domain not verified",
       }),
     });
-    expect(notifySiteMessage(t.db, id, refusing)).rejects.toThrow(
+    await expect(notifySiteMessage(t.db, id, refusing)).rejects.toThrow(
       /domain not verified/,
     );
     let [row] = await t.db
@@ -250,7 +250,7 @@ describe("notify", () => {
       notifyState: "pending",
       notifyError: "Resend answered 403: domain not verified",
     });
-    expect(
+    await expect(
       notifySiteMessage(t.db, id, { ...refusing, attempt: 5 }),
     ).rejects.toBeInstanceOf(Error);
     [row] = await t.db
@@ -382,14 +382,14 @@ describe("confirm", () => {
     const refusing = deps({
       send: async () => ({ ok: false, status: 422, error: "bad address" }),
     });
-    expect(confirmSiteMessage(t.db, id, refusing)).rejects.toThrow(
+    await expect(confirmSiteMessage(t.db, id, refusing)).rejects.toThrow(
       /bad address/,
     );
     expect(await row(id)).toMatchObject({
       confirmState: "pending",
       confirmError: "Resend answered 422: bad address",
     });
-    expect(
+    await expect(
       confirmSiteMessage(t.db, id, { ...refusing, attempt: 5 }),
     ).rejects.toBeInstanceOf(Error);
     expect((await row(id)).confirmState).toBe("failed");
@@ -474,8 +474,8 @@ describe("mail check", () => {
     const refusing = deps({
       send: async () => ({ ok: false, status: 500, error: "down" }),
     });
-    expect(checkSiteMail(t.db, refusing)).rejects.toThrow(/down/);
-    expect(
+    await expect(checkSiteMail(t.db, refusing)).rejects.toThrow(/down/);
+    await expect(
       checkSiteMail(t.db, { ...refusing, attempt: 3 }),
     ).rejects.toBeInstanceOf(Error);
     const sends = await t.db.select().from(siteMailSends);

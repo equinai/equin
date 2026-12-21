@@ -96,7 +96,7 @@ test("no provider (a host without the source): every key stamped by this process
 });
 
 test("two providers throw: L2 stays off, nothing persists or matches", async () => {
-  expect(
+  await expect(
     resolveCodeStamps(neverFails, candidates, [provider("a"), provider("b")]),
   ).rejects.toThrow(/2 plugins provide the L2 code digest/);
   expect(shouldPersist("a")).toBe(false);

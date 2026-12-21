@@ -155,7 +155,7 @@ describe("serveCollectionOn — a window collection", () => {
         rows: () => [initial[2]!],
       },
     );
-    expect(bad.rows.load({ ids: "a" })).rejects.toThrow(
+    await expect(bad.rows.load({ ids: "a" })).rejects.toThrow(
       /rows\(ids\) returned the id "c", which was not asked for/,
     );
   });
@@ -325,7 +325,7 @@ describe("serveCollectionOn — a window collection", () => {
       window: () => [{ id: "a", title: 5, rank: 1 } as unknown as Row],
       rows: () => [],
     });
-    expect(served.window.load(c.window.defaultParams)).rejects.toThrow(
+    await expect(served.window.load(c.window.defaultParams)).rejects.toThrow(
       `serveCollection("${k}"): window(q) row 0: field "title"`,
     );
     // An answer past the limit asked, and an id twice, fail the same way.
@@ -336,7 +336,7 @@ describe("serveCollectionOn — a window collection", () => {
       window: () => initial,
       rows: () => [],
     });
-    expect(over.window.load({ limit: "2" })).rejects.toThrow(
+    await expect(over.window.load({ limit: "2" })).rejects.toThrow(
       /returned 3 rows for at most 2/,
     );
     const twice = serveCollectionOn(h.runtime, windowCollection(key("twice")), {
@@ -346,7 +346,7 @@ describe("serveCollectionOn — a window collection", () => {
       window: () => [initial[0]!, initial[0]!],
       rows: () => [],
     });
-    expect(twice.window.load({ limit: "10" })).rejects.toThrow(
+    await expect(twice.window.load({ limit: "10" })).rejects.toThrow(
       /returned the id "a" twice/,
     );
   });
@@ -566,7 +566,7 @@ describe("serveCollectionOn — every window's $key", () => {
     const after = c.window.window.encode(undefined, {
       after: JSON.stringify(["0002", "b"]),
     });
-    expect(served.window.load(after)).rejects.toThrow(
+    await expect(served.window.load(after)).rejects.toThrow(
       /window\(q\): item .* is outside the range asked/,
     );
     const typesOnly = () => {
@@ -595,7 +595,7 @@ describe("serveCollectionOn — every window's $key", () => {
       window: () => [initial[1]!, initial[0]!],
       rows: () => [],
     });
-    expect(served.window.load(c.window.defaultParams)).rejects.toThrow(
+    await expect(served.window.load(c.window.defaultParams)).rejects.toThrow(
       /not in strictly ascending key order/,
     );
   });
@@ -646,7 +646,7 @@ describe("serveCollectionOn — an `all` collection", () => {
     });
     expect(await served.all.load({})).toEqual(initial);
     src.rows.set("d", { id: "d", title: "D", rank: 4 });
-    expect(served.all.load({})).rejects.toThrow(
+    await expect(served.all.load({})).rejects.toThrow(
       /all\(\) returned 4 rows for at most 3/,
     );
   });
@@ -704,7 +704,7 @@ describe("serveCollectionOn — `:rows` id sets are capped (`maxIds`)", () => {
     expect(() => c.rows.point.encode(["a", "b", "c"])).toThrow(
       /3 ids, at most 2/,
     );
-    expect(served.rows.load({ ids: "a,b,c" })).rejects.toThrow(
+    await expect(served.rows.load({ ids: "a,b,c" })).rejects.toThrow(
       /3 ids, at most 2/,
     );
     expect(src.loads).toEqual(["rows:a,b"]);
@@ -782,7 +782,7 @@ describe("serveCollectionOn — an exposing collection", () => {
         initial.map((r) => ({ ...r, $columns: { slice: { f: 1 } } })) as Row[],
       rows: () => [],
     });
-    expect(served.all.load({})).rejects.toThrow(/carries "\$columns"/);
+    await expect(served.all.load({})).rejects.toThrow(/carries "\$columns"/);
   });
 });
 

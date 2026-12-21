@@ -81,7 +81,7 @@ describe("bootPluginGraph — the preload-declare assert", () => {
         },
       ],
     });
-    expect(boot).rejects.toThrow(`"${key}"`);
+    await expect(boot).rejects.toThrow(`"${key}"`);
     expect(barrierRan).toBe(false);
   });
 });
@@ -245,7 +245,7 @@ describe("post-ready hook failures — reported, never fatal", () => {
     const barrier = runReadyBarrier([
       { id: "test.blocking", onReadyBlocking: boom("barrier-boom") },
     ]);
-    expect(barrier).rejects.toThrow("barrier-boom");
+    await expect(barrier).rejects.toThrow("barrier-boom");
     expect(filed).toEqual([]);
   });
 });

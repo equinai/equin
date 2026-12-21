@@ -206,7 +206,7 @@ describe("createAgentRowLeases", () => {
       flushAfterMs: 10,
       onFlushFailure: async () => undefined,
     });
-    expect(
+    await expect(
       leases.lease("missing", async (l) => {
         l.advance({ cursorSeq: 1, eventsPosition: null });
       }),

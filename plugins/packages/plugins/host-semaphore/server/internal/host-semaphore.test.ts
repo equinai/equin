@@ -218,7 +218,7 @@ describe("acquireShare", () => {
     });
     // Failure is a thrown type, never a `slots: 0` value a caller could absorb.
     for (const bad of [0, -1, 1.5]) {
-      expect(sem.acquireShare(bad)).rejects.toThrow("positive integer");
+      await expect(sem.acquireShare(bad)).rejects.toThrow("positive integer");
     }
   });
 
@@ -434,10 +434,10 @@ describe("capacity", () => {
 
   test("a capacity that is not a non-negative integer throws", async () => {
     const sem = createHostSemaphore({ slots: uniqueSlots("cap-bad"), size: 2 });
-    expect(
+    await expect(
       sem.acquireShare(1, { capacity: fixedCapacity(-1) }),
     ).rejects.toThrow(/capacity must be a non-negative integer/);
-    expect(
+    await expect(
       sem.acquireShare(1, { capacity: fixedCapacity(1.5) }),
     ).rejects.toThrow(/capacity must be a non-negative integer/);
   });
@@ -488,7 +488,7 @@ describe("capacity", () => {
     });
     await sleep(100);
     ac.abort(new Error("gave up"));
-    expect(waiter).rejects.toThrow("gave up");
+    await expect(waiter).rejects.toThrow("gave up");
     await sleep(50);
     expect(cap.following()).toBe(0);
   });
@@ -587,7 +587,7 @@ describe("capacity", () => {
     await sleep(150);
     expect(cap.following()).toBe(1);
     ac.abort(new Error("gave up"));
-    expect(waiter).rejects.toThrow("gave up");
+    await expect(waiter).rejects.toThrow("gave up");
     await sleep(50);
     expect(cap.following()).toBe(0);
     await holder.release();
@@ -604,14 +604,14 @@ describe("rigid share (AcquireHooks.min)", () => {
   test("a min outside 1..max, or outside the background lane at normal priority, throws", async () => {
     const sem = createHostSemaphore({ slots: uniqueSlots("min-bad"), size: 4 });
     for (const min of [0, 1.5, 3]) {
-      expect(sem.acquireShare(2, { min })).rejects.toThrow(/min must be/);
+      await expect(sem.acquireShare(2, { min })).rejects.toThrow(/min must be/);
     }
-    expect(
+    await expect(
       sem.acquireShare(2, { min: 2, lane: "interactive" }),
     ).rejects.toThrow(/background lane at normal priority/);
-    expect(sem.acquireShare(2, { min: 2, priority: "low" })).rejects.toThrow(
-      /background lane at normal priority/,
-    );
+    await expect(
+      sem.acquireShare(2, { min: 2, priority: "low" }),
+    ).rejects.toThrow(/background lane at normal priority/);
   });
 
   test("a min the lane's window can never hold throws instead of waiting for ever", async () => {
@@ -620,7 +620,7 @@ describe("rigid share (AcquireHooks.min)", () => {
       size: 6,
       backgroundLimit: 3,
     });
-    expect(sem.acquireShare(4, { min: 4 })).rejects.toThrow(
+    await expect(sem.acquireShare(4, { min: 4 })).rejects.toThrow(
       /can never be granted in the background lane, which holds 3/,
     );
   });
@@ -685,7 +685,7 @@ describe("rigid share (AcquireHooks.min)", () => {
     await sleep(150);
     expect(isSlotHeld(slotsDir, 2)).toBe(true);
     ac.abort(new Error("gave up"));
-    expect(rigid).rejects.toThrow("gave up");
+    await expect(rigid).rejects.toThrow("gave up");
     await sleep(100);
     expect(isSlotHeld(slotsDir, 2)).toBe(false);
     await holder.release();
@@ -972,7 +972,9 @@ test("a fan-out child is not orphaned when its parent is SIGKILLed", async () =>
       env: { ...process.env, FLOCK_WAIT_FILE: process.env.FW_LOCK },
     });
     console.log(JSON.stringify({ childPid: child.pid }));
-    await new Promise(() => {});
+    // A timer, not an unsettled await: bun >= 1.5 exits (code 13) on an
+    // unsettled top-level await, as node does.
+    setInterval(() => {}, 1 << 30);
   `;
   const intermediate = Bun.spawn([process.execPath, "-e", script], {
     stdin: "ignore",
@@ -1153,7 +1155,7 @@ describe("cancellation (AcquireHooks.signal)", () => {
       });
       // `signal.reason` itself, unwrapped — the standard AbortSignal contract, so
       // whoever aborted can attach context that surfaces at the wedge site.
-      expect(pending).rejects.toBe(reason);
+      await expect(pending).rejects.toBe(reason);
       expect(spawnCount).toBe(0);
     } finally {
       (Bun as unknown as { spawn: typeof Bun.spawn }).spawn = origSpawn;
@@ -1196,7 +1198,7 @@ describe("cancellation (AcquireHooks.signal)", () => {
       expect(spawned.length).toBeGreaterThan(0);
 
       ac.abort(reason);
-      expect(pending).rejects.toBe(reason);
+      await expect(pending).rejects.toBe(reason);
     } finally {
       (Bun as unknown as { spawn: typeof Bun.spawn }).spawn = origSpawn;
     }
@@ -1237,7 +1239,7 @@ describe("cancellation (AcquireHooks.signal)", () => {
 
     const reason = new Error("head gave up");
     ac.abort(reason);
-    expect(first).rejects.toBe(reason);
+    await expect(first).rejects.toBe(reason);
 
     // The cancelled head must not take its place in line to the grave with it —
     // otherwise one aborted waiter would strand every waiter behind it, which is
@@ -1285,7 +1287,7 @@ describe("cancellation (AcquireHooks.signal)", () => {
       expect(spawned.length).toBe(1); // exactly one child: the ticket wait
 
       ac.abort(reason);
-      expect(queued).rejects.toBe(reason);
+      await expect(queued).rejects.toBe(reason);
     } finally {
       (Bun as unknown as { spawn: typeof Bun.spawn }).spawn = origSpawn;
     }
@@ -1565,7 +1567,7 @@ describe("priority (AcquireHooks.priority)", () => {
     expect(freshWaited).toBe(true);
 
     demand.abort(new Error("done"));
-    expect(normal).rejects.toMatchObject({ message: "done" });
+    await expect(normal).rejects.toMatchObject({ message: "done" });
     await l.release();
     await (await fresh).release();
   });
@@ -1592,7 +1594,7 @@ describe("priority (AcquireHooks.priority)", () => {
     const low = sem.acquireShare(1, { priority: "low", signal: ac.signal });
     await sleep(150);
     ac.abort(new Error("gave up"));
-    expect(low).rejects.toMatchObject({ message: "gave up" });
+    await expect(low).rejects.toMatchObject({ message: "gave up" });
 
     await holder.release();
     await (await normal).release();
@@ -1668,7 +1670,7 @@ describe("HostShare.grow", () => {
       size: 4,
     });
     const share = await sem.acquireShare(2);
-    expect(share.grow(3)).rejects.toThrow(/max must be/);
+    await expect(share.grow(3)).rejects.toThrow(/max must be/);
     await share.release();
     expect(await share.grow(2)).toBe(share.slots);
     // Released: every slot is free for the next acquire.

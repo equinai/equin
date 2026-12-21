@@ -86,7 +86,7 @@ describe("defineFileWatcherIn", () => {
       { name: "t.unregistered", description: "d" },
       runtime(),
     );
-    expect(w.start({ dirs: [dir], onChange: () => {} })).rejects.toThrow(
+    await expect(w.start({ dirs: [dir], onChange: () => {} })).rejects.toThrow(
       /before it was registered/,
     );
   });
@@ -109,7 +109,7 @@ describe("defineFileWatcherIn", () => {
       runtime({ scope: "main", runsHere: false }),
     );
     w.register();
-    expect(w.start({ dirs: [dir], onChange: () => {} })).rejects.toThrow(
+    await expect(w.start({ dirs: [dir], onChange: () => {} })).rejects.toThrow(
       /main-only/,
     );
     expect(snapshot("t.main-only")).toMatchObject({
@@ -283,7 +283,7 @@ describe("defineFileWatcherIn", () => {
   });
 
   test("an unknown name has no recent runs", async () => {
-    expect(fileWatcherRecentRuns("t.nope")).rejects.toThrow(
+    await expect(fileWatcherRecentRuns("t.nope")).rejects.toThrow(
       /no watcher named "t\.nope"/,
     );
   });

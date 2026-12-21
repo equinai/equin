@@ -64,9 +64,9 @@ describe("createPooledRecordWorkers", () => {
   test("a failing job rejects with its message", async () => {
     const pool = createPooledRecordWorkers({ threads: 1 });
     try {
-      expect(pool.run({ id: `${jobUrl}#fail`, request: null })).rejects.toThrow(
-        "job failed on purpose",
-      );
+      await expect(
+        pool.run({ id: `${jobUrl}#fail`, request: null }),
+      ).rejects.toThrow("job failed on purpose");
     } finally {
       await pool.close();
     }

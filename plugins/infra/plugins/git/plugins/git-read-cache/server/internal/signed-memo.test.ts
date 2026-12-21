@@ -225,8 +225,8 @@ describe("createSignedMemo", () => {
     const { state, memo } = createFakeAuthority();
 
     state.signatureThrows = true;
-    expect(memo.get("k")).rejects.toThrow("signature failed");
-    expect(memo.signature("k")).rejects.toThrow("signature failed");
+    await expect(memo.get("k")).rejects.toThrow("signature failed");
+    await expect(memo.signature("k")).rejects.toThrow("signature failed");
     // The failure short-circuits before any compute — no fallback value.
     expect(state.computeCalls).toBe(0);
 
@@ -239,7 +239,7 @@ describe("createSignedMemo", () => {
     const { state, memo } = createFakeAuthority();
 
     state.computeThrows = true;
-    expect(memo.get("k")).rejects.toThrow("compute failed");
+    await expect(memo.get("k")).rejects.toThrow("compute failed");
     expect(state.computeCalls).toBe(1);
 
     // No poisoned entry: the next get recomputes rather than serving a value
@@ -346,7 +346,7 @@ describe("createSignedMemo", () => {
       const { memo: withInput } = createInputMemo();
       // @ts-expect-error — an input memo's probe requires its input
       const pending = withInput.signature("k");
-      expect(pending).rejects.toBeInstanceOf(Error);
+      await expect(pending).rejects.toBeInstanceOf(Error);
     });
   });
 });

@@ -150,7 +150,7 @@ describe("loadRepoFiles", () => {
     expect(() => repo.under("a/")).toThrow("repo-relative");
     expect(() => repo.under("/a")).toThrow("repo-relative");
     expect(() => repo.under("a/../b")).toThrow("repo-relative");
-    expect(repo.read("a//c.ts")).rejects.toThrow("repo-relative");
+    await expect(repo.read("a//c.ts")).rejects.toThrow("repo-relative");
   });
 
   test("a git failure throws — never an empty set", async () => {
@@ -158,7 +158,7 @@ describe("loadRepoFiles", () => {
       mkdtempSync(join(tmpdir(), "repo-files-not-git-")),
     );
     try {
-      expect(loadRepoFiles(notARepo)).rejects.toThrow("failed in");
+      await expect(loadRepoFiles(notARepo)).rejects.toThrow("failed in");
     } finally {
       rmSync(notARepo, { recursive: true, force: true });
     }
@@ -257,8 +257,8 @@ describe("loadRepoSnapshot", () => {
     expect([...snap.all()]).toEqual([...EXPECTED, "ignored/i.ts"].sort());
   });
 
-  test("a missing extra fails loudly", () => {
-    expect(
+  test("a missing extra fails loudly", async () => {
+    await expect(
       loadRepoSnapshot(root, { extra: ["ignored/nope.ts"] }),
     ).rejects.toThrow("hash-object");
   });
@@ -289,8 +289,10 @@ describe("commitSnapshot", () => {
     expect(join(root, "a.ts").startsWith(`${snap.root}/`)).toBe(false);
   });
 
-  test("a rev that names no tree throws", () => {
-    expect(commitSnapshot(root, "no-such-rev")).rejects.toThrow(/rev-parse/);
+  test("a rev that names no tree throws", async () => {
+    await expect(commitSnapshot(root, "no-such-rev")).rejects.toThrow(
+      /rev-parse/,
+    );
   });
 });
 

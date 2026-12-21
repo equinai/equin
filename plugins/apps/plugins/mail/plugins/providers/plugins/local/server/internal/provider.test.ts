@@ -385,14 +385,14 @@ describe("the local provider", () => {
       name: "Lisbon",
       parentId: travel.id,
     });
-    expect(
+    await expect(
       p.createMailbox({ name: "Lisbon", parentId: travel.id }),
     ).rejects.toThrow(MailRefusedError);
     await p.setMailboxes(
       [{ thread: threadIdKind.key("t1"), messages: [messageId("m1")] }],
       { add: [lisbon.id], remove: [] },
     );
-    expect(p.moveMailbox(travel.id, lisbon.id)).rejects.toThrow(
+    await expect(p.moveMailbox(travel.id, lisbon.id)).rejects.toThrow(
       MailRefusedError,
     );
     await p.renameMailbox(lisbon.id, "Lisboa");
@@ -400,7 +400,7 @@ describe("the local provider", () => {
       background: "#ffad47",
       text: "#ffffff",
     });
-    expect(
+    await expect(
       p.setMailboxColor(lisbon.id, { background: "#123456", text: "#ffffff" }),
     ).rejects.toThrow(MailRefusedError);
     let boxes = await p.listMailboxes();
@@ -424,11 +424,11 @@ describe("the local provider", () => {
     const a = await p.createMailbox({ name: "A", parentId: null });
     await p.createMailbox({ name: "B", parentId: a.id });
     await p.createMailbox({ name: "B", parentId: null });
-    expect(p.deleteMailbox(a.id)).rejects.toThrow(MailRefusedError);
+    await expect(p.deleteMailbox(a.id)).rejects.toThrow(MailRefusedError);
     expect((await p.listMailboxes()).some((b) => b.id === a.id)).toBe(true);
     const gone = await p.createMailbox({ name: "Gone", parentId: null });
     await p.deleteMailbox(gone.id);
-    expect(
+    await expect(
       p.setMailboxes(
         [{ thread: threadIdKind.key("t1"), messages: [messageId("m1")] }],
         { add: [gone.id], remove: [] },

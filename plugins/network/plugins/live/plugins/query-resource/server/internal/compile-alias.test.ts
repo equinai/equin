@@ -587,10 +587,10 @@ describe("the shapes", () => {
     await c.all.loader({}, { affectedIds: ["t0"] });
     expect(last(rec.calls).sql).not.toContain("LIMIT");
     n = 3;
-    expect(Promise.resolve(c.all.loader({}))).rejects.toThrow(
+    await expect(Promise.resolve(c.all.loader({}))).rejects.toThrow(
       /allCollection\("a-max"\): the full shape read more than 2 rows/,
     );
-    expect(policy.scopedMembership.orderOf({})).rejects.toThrow(
+    await expect(policy.scopedMembership.orderOf({})).rejects.toThrow(
       /the orderIds shape read more than 2 rows/,
     );
     // An unbounded set's SQL has no LIMIT (its definition is unchanged).

@@ -68,7 +68,7 @@ describe("the audited fetch records refusals made around every client", () => {
   test("a call to a host no service declares is refused, never sent, and files the census report once", async () => {
     const h = harness(() => new Response("", { status: 200 }));
     for (let i = 0; i < 2; i++)
-      expect(
+      await expect(
         h.audited(new Request("https://api.unknown.dev/v1")),
       ).rejects.toThrow(EgressRefusedError);
     await Promise.resolve();

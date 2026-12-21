@@ -131,7 +131,7 @@ describe("npmPackageCopy", () => {
   test("refuses node_modules that disagree with the lock", async () => {
     writeLock("1.2.4");
     installPackage("1.2.3");
-    expect(ensureDep(dep, exec, { store, root })).rejects.toThrow(
+    await expect(ensureDep(dep, exec, { store, root })).rejects.toThrow(
       /holds @demo\/native-thing@1\.2\.3, but bun\.lock names @demo\/native-thing@1\.2\.4/,
     );
   });
@@ -199,7 +199,7 @@ describe("npmPackageCopy", () => {
     test("refuses node_modules holding another package under the alias", async () => {
       writeLock("2.0.0", "1.0.0", "1.4.0");
       installPackage("1.4.0", ALIAS, "@other/thing");
-      expect(ensureDep(aliasDep, exec, { store, root })).rejects.toThrow(
+      await expect(ensureDep(aliasDep, exec, { store, root })).rejects.toThrow(
         /holds @other\/thing@1\.4\.0, but bun\.lock names @demo\/native-thing@1\.4\.0/,
       );
     });

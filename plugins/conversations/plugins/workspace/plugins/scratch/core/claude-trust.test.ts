@@ -101,7 +101,7 @@ describe("ensureDirTrusted / assertDirTrusted on a file", () => {
   test("writes once, keeps the mode, and the assert then passes", async () => {
     const path = joinAppPath(dir, "claude.json");
     writeFileSync(path, config({}), { mode: 0o600 });
-    expect(assertDirTrusted(`${ROOT}/att-1`, path)).rejects.toThrow(
+    await expect(assertDirTrusted(`${ROOT}/att-1`, path)).rejects.toThrow(
       "restart the backend",
     );
     await ensureDirTrusted(ROOT, path);

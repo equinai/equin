@@ -132,8 +132,8 @@ test("a row that ends dead rejects, naming the job and its error", async () => {
   await queue.enqueue(job("ok"), payload("ok"), {});
   await queue.enqueue(job("broken"), payload("broken"), {});
   const pending = settle(queue);
-  expect(pending).rejects.toThrow("broken");
-  expect(pending).rejects.toThrow("index out of date");
+  await expect(pending).rejects.toThrow("broken");
+  await expect(pending).rejects.toThrow("index out of date");
 });
 
 test("a retrying row's backoff is fast-forwarded until it succeeds", async () => {
@@ -166,13 +166,13 @@ test("a tx enqueue that commits just before settle is waited on", async () => {
 test("settling a queue that is not started rejects", async () => {
   const { queue } = harness({ idle: completed });
   await queue.enqueue(job("idle"), payload("idle"), {});
-  expect(settle(queue)).rejects.toThrow("not started");
+  await expect(settle(queue)).rejects.toThrow("not started");
 });
 
 test("settleJobQueue throws when the active queue is not the in-process one", async () => {
   const { queue } = harness({});
   const other: JobQueueImpl = { ...queue };
-  expect(
+  await expect(
     withHostServices([JobQueue.provide(other)], () => settleJobQueue()),
   ).rejects.toThrow("not the in-process queue");
 });
@@ -235,7 +235,7 @@ test("a dead row tells its job, once it is dead", async () => {
   observe = { queue, jobId };
   const death = nextDeath();
   const pending = settle(queue);
-  expect(pending).rejects.toThrow("checkout lost");
+  await expect(pending).rejects.toThrow("checkout lost");
   await death;
   expect(deaths).toEqual([
     {
@@ -277,7 +277,7 @@ test("a dead row's settle reaches the attempt seam, naming its row", async () =>
     await start(queue);
     const { jobId } = await queue.enqueue(job(MORTAL), mortal("s"), {});
     const death = nextDeath();
-    expect(settle(queue)).rejects.toThrow("checkout lost");
+    await expect(settle(queue)).rejects.toThrow("checkout lost");
     await death;
     expect(seen).toEqual([
       {

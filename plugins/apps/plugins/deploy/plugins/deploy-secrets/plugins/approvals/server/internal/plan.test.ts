@@ -256,8 +256,8 @@ describe("fingerprintSecret", () => {
     );
   });
 
-  test("a malformed stored key throws", () => {
-    expect(importHmacKey("abc")).rejects.toThrow("32 hex bytes");
+  test("a malformed stored key throws", async () => {
+    await expect(importHmacKey("abc")).rejects.toThrow("32 hex bytes");
   });
 });
 

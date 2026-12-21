@@ -58,16 +58,16 @@ test("a root's file reads at its data dir under the hidden data folder, every mi
     const bytes = await browserFileBytesServed.load({ path: `${AT}/a/b.txt` });
     expect(new TextDecoder().decode(bytes)).toBe("hello");
 
-    expect(
+    await expect(
       browserFileTextServed.load({ path: `${AT}/a/nope` }),
     ).rejects.toMatchObject({ code: "missing" });
-    expect(
+    await expect(
       browserFileTextServed.load({ path: `${AT}/a` }),
     ).rejects.toMatchObject({ code: "not-a-file" });
-    expect(
+    await expect(
       browserFileTextServed.load({ path: `${AT}/../x` }),
     ).rejects.toMatchObject({ code: "invalid-path" });
-    expect(
+    await expect(
       browserFileTextServed.load({ path: `${DATA}/apps/no-such/x` }),
     ).rejects.toMatchObject({ code: "missing" });
   }));
@@ -90,11 +90,11 @@ test("the folders above the roots are implied by the roots there are", () =>
     expect(
       (await browserFileStatServed.load({ path: DATA })).entry.hidden,
     ).toBe(true);
-    expect(
+    await expect(
       browserFileStatServed.load({ path: `${DATA}/nothing-here` }),
     ).rejects.toMatchObject({ code: "missing" });
     // The home's own tree holds nothing until something is written there.
-    expect(
+    await expect(
       browserFileStatServed.load({ path: "~/Documents" }),
     ).rejects.toMatchObject({ code: "missing" });
     expect(await browserFileStatServed.load({ path: "~" })).toMatchObject({
@@ -128,10 +128,10 @@ test("the home's own tree sits beside the hidden data folder", () =>
       entry: { kind: "file", size: 7 },
     });
     expect((await browserDirPeekServed.load({ path: "~" })).kind).toBe("ok");
-    expect(
+    await expect(
       browserListingPage({ path: "~/todo.txt" }, range),
     ).rejects.toMatchObject({ code: "not-a-dir" });
-    expect(
+    await expect(
       writeBrowserHomeFiles({ [`${AT}/x`]: "no" }, w.writer),
     ).rejects.toThrow(/home's own tree/);
   }));
@@ -220,7 +220,7 @@ test("a move inside the home is the Finder's; the apps' folders are kept", () =>
 test("a binary file has no text", () =>
   withStore(async () => {
     await watched.write(relPath("bin"), new Uint8Array([1, 0, 2]), w);
-    expect(
+    await expect(
       browserFileTextServed.load({ path: `${AT}/bin` }),
     ).rejects.toMatchObject({ code: "binary" });
   }));

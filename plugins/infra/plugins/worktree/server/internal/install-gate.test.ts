@@ -66,7 +66,7 @@ describe("the install gate", () => {
       undefined,
       () => Promise.reject(new Error("bun install exited 1")),
     );
-    expect(failing).rejects.toThrow("bun install exited 1");
+    await expect(failing).rejects.toThrow("bun install exited 1");
     await failing.catch((err: unknown) => {
       if (!(err instanceof Error) || err.message !== "bun install exited 1")
         throw err;

@@ -45,7 +45,7 @@ describe("a guard that throws", () => {
         }),
       },
     );
-    expect(run).rejects.toThrow(
+    await expect(run).rejects.toThrow(
       "guard `crashing-probe` crashed judging this Bash call — a bug in the guard, not in your command. It was filed",
     );
     await run.catch((err: unknown) => {

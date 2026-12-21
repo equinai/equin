@@ -58,8 +58,12 @@ describe("createIpCountryLookup", () => {
     const path = asAppPath(join(dir, "c.bin"));
     writeFileSync(path, "not a snapshot");
     const lookup = createIpCountryLookup(() => path);
-    expect(lookup.lookup("2.1.1.1")).rejects.toThrow(/not a readable snapshot/);
-    expect(lookup.lookup("2.1.1.1")).rejects.toThrow(/not a readable snapshot/);
+    await expect(lookup.lookup("2.1.1.1")).rejects.toThrow(
+      /not a readable snapshot/,
+    );
+    await expect(lookup.lookup("2.1.1.1")).rejects.toThrow(
+      /not a readable snapshot/,
+    );
     await writeSnapshot(path, "2.0.0.0,2.255.255.255,FR\n");
     lookup.reload();
     expect(await lookup.lookup("2.1.1.1")).toEqual({

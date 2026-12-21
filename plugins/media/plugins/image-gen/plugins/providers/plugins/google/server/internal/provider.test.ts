@@ -263,7 +263,7 @@ describe("generateBatch", () => {
       deadlineMs: 60_000,
     });
     caller.abort(new Error("caller gave up"));
-    expect(pending).rejects.toThrow("caller gave up");
+    await expect(pending).rejects.toThrow("caller gave up");
   });
 });
 

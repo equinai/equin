@@ -1340,10 +1340,10 @@ describe("mail cache: labels", () => {
     });
     await h.cache.updateLabel(child, { kind: "color", background: null });
     expect((await byId()).get(child)?.color).toBeNull();
-    expect(
+    await expect(
       h.cache.updateLabel(child, { kind: "color", background: "#123456" }),
     ).rejects.toBeInstanceOf(MailRefusedError);
-    expect(
+    await expect(
       h.cache.updateLabel(parent, { kind: "move", parentId: child }),
     ).rejects.toBeInstanceOf(MailRefusedError);
 

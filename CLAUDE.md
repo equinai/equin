@@ -152,7 +152,7 @@ Take the **highest rung** that can express the constraint, even if it churns cal
 
 - `*.test.ts(x)` beside its source = pure logic; `web/__tests__/` = jsdom/React.
 - Own tests import by relative path. Reusable helpers go in `<runtime>/testing/index.ts`.
-- bun:test rejections: `expect(p).rejects.toThrow()` **without** `await`. Under vitest, `await` it.
+- `.rejects` / `.resolves`: always `await expect(p).rejects.toThrow()` (bun:test and vitest alike).
 - **A test failing on main is never filed as a task.** `./equin test` says per file whether it already fails on main and names main's `test-failing` report. Fix it only if it's in your way, with `--fixes-report <id> --fix-level <level>` ([`failing-report`](plugins/debug/plugins/tests/plugins/failing-report/CLAUDE.md)).
 - jsdom: pinned clock, `en-US`, `UTC`. Details: [`test-layout`](plugins/framework/plugins/tooling/plugins/test-layout/CLAUDE.md).
 

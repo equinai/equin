@@ -99,7 +99,7 @@ describe("keyed mutex inside a use-scoped gate", () => {
     await flush();
     expect(gate.stats().active).toBe(0);
     controller.abort(new Error("gave up"));
-    expect(waiter).rejects.toThrow("gave up");
+    await expect(waiter).rejects.toThrow("gave up");
     await flush();
     expect(activeAtReject).toBe(0);
     held.resolve();

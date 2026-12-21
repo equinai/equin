@@ -109,29 +109,29 @@ describe("readPage", () => {
     expect(plain.payload.html).toBe(browser.payload.html);
   });
 
-  test("a page with no readable text at all throws instead of becoming an empty listing", () => {
+  test("a page with no readable text at all throws instead of becoming an empty listing", async () => {
     // The destructive case this guard exists for: the model would be shown an
     // empty page, truthfully answer `{"events": []}`, and `runSource` would stamp
     // `disappearedAt` on every event the source ever found.
     const shell =
       "<html><body><div id='root'></div><script>render()</script></body></html>";
-    expect(readPage(fetched(shell), TARGET)).rejects.toThrow(
+    await expect(readPage(fetched(shell), TARGET)).rejects.toThrow(
       "no readable text",
     );
   });
 
-  test("the empty-page remedy differs by transport, because the user's next move does", () => {
+  test("the empty-page remedy differs by transport, because the user's next move does", async () => {
     const shell = "<html><body><div id='root'></div></body></html>";
 
-    expect(readPage(fetched(shell), TARGET)).rejects.toThrow(
+    await expect(readPage(fetched(shell), TARGET)).rejects.toThrow(
       '"Browser render"',
     );
 
     // A real browser already ran the page's JavaScript, so there is no mode to
     // suggest — this is the cookie/sign-in-wall outcome.
     const browser = readPage(fetched(shell, { via: "browser" }), TARGET);
-    expect(browser).rejects.toThrow("cookie or sign-in wall");
-    expect(browser).rejects.not.toThrow('"Browser render"');
+    await expect(browser).rejects.toThrow("cookie or sign-in wall");
+    await expect(browser).rejects.not.toThrow('"Browser render"');
   });
 
   test("readability is a fact, not a threshold — one word is a readable page", async () => {
@@ -142,17 +142,17 @@ describe("readPage", () => {
     expect(result.payload.text).toBe("Rien de prévu");
   });
 
-  test("whitespace-only markup counts as no readable text", () => {
-    expect(
+  test("whitespace-only markup counts as no readable text", async () => {
+    await expect(
       readPage(fetched("<html><body>   <br>\n\t </body></html>"), TARGET),
     ).rejects.toThrow("no readable text");
   });
 
-  test("a page flagged not-whole throws before anything is read from it", () => {
+  test("a page flagged not-whole throws before anything is read from it", async () => {
     // Both transports raise the same flag for their own reason (a cancelled
     // reader, an oversized render) and both land on the same refusal: never a
     // shorter page.
-    expect(
+    await expect(
       readPage(
         fetched("<html><body><p>Techno Night</p></body></html>", {
           truncated: true,

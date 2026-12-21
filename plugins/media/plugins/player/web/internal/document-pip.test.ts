@@ -38,8 +38,8 @@ describe("requestPipWindow", () => {
     warn.mockRestore();
   });
 
-  test("any other error is a bug and throws", () => {
-    expect(
+  test("any other error is a bug and throws", async () => {
+    await expect(
       requestPipWindow(
         api(() => Promise.reject(new TypeError("boom"))),
         SIZE,

@@ -60,7 +60,7 @@ describe("a host snapshot file", () => {
       database: new Blob([]),
       stores: { s: [["k", { when: new Date(0) }]] },
     });
-    expect(take).rejects.toThrow(/s\[k\]\.when is not plain data/);
+    await expect(take).rejects.toThrow(/s\[k\]\.when is not plain data/);
   });
 
   test("refuses a Blob in a store value: a store keeps bytes", async () => {
@@ -70,7 +70,7 @@ describe("a host snapshot file", () => {
       database: new Blob([]),
       stores: { s: [["k", { file: new Blob([new Uint8Array([1])]) }]] },
     });
-    expect(take).rejects.toThrow(/s\[k\]\.file is not plain data/);
+    await expect(take).rejects.toThrow(/s\[k\]\.file is not plain data/);
   });
 
   test("refuses a file of another format", async () => {
@@ -160,7 +160,7 @@ describe("an on-read store's large bytes", () => {
       database: new Blob([]),
       stores: { s: [["k", { $hostSnapshotBlob: { hash: "x", length: 1 } }]] },
     });
-    expect(take).rejects.toThrow(/reserved key "\$hostSnapshotBlob"/);
+    await expect(take).rejects.toThrow(/reserved key "\$hostSnapshotBlob"/);
   });
 
   test("refuses bytesOnRead naming a store it does not hold", async () => {
@@ -171,7 +171,7 @@ describe("an on-read store's large bytes", () => {
       bytesOnRead: ["gone"],
       stores: {},
     });
-    expect(take).rejects.toThrow(/bytesOnRead names store "gone"/);
+    await expect(take).rejects.toThrow(/bytesOnRead names store "gone"/);
   });
 
   test("refuses a file whose refs name a blob its list does not hold", async () => {

@@ -269,10 +269,10 @@ describe.if(DELETED_EXE_CHILD)("on a Bun whose file has no name", () => {
     expect(existsSync(process.execPath)).toBe(false);
   });
 
-  test("that execPath as a clone source is a loud ENOENT, never a refusal", () => {
+  test("that execPath as a clone source is a loud ENOENT, never a refusal", async () => {
     const dir = asAppPath(join(tmpRoot(), "names"));
     const bin = asAppPath(process.execPath);
-    expect(
+    await expect(
       cloneNamedBinary({ bin, dir, name: "equin · x" }),
     ).rejects.toMatchObject({ code: "ENOENT" });
   });

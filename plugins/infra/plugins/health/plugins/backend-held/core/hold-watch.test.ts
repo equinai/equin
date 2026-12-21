@@ -48,20 +48,20 @@ describe("readHoldWatch", () => {
     expect(await readHoldWatch(heldPage)).toEqual({ kind: "unsupported" });
   });
 
-  test("a refusal from a gateway that speaks the watch is thrown", () => {
+  test("a refusal from a gateway that speaks the watch is thrown", async () => {
     const res = new Response("believe must be free or held", {
       status: 400,
       headers: marked,
     });
-    expect(readHoldWatch(res)).rejects.toThrow(/HTTP 400/);
+    await expect(readHoldWatch(res)).rejects.toThrow(/HTTP 400/);
   });
 
-  test("held with no reason is thrown", () => {
+  test("held with no reason is thrown", async () => {
     const res = new Response(JSON.stringify({ held: true }), {
       status: 200,
       headers: marked,
     });
-    expect(readHoldWatch(res)).rejects.toThrow(/no reason/);
+    await expect(readHoldWatch(res)).rejects.toThrow(/no reason/);
   });
 });
 

@@ -59,9 +59,9 @@ describe("readLogTail", () => {
     ]);
   });
 
-  test("a malformed line throws: a format change must be followed, not skipped", () => {
+  test("a malformed line throws: a format change must be followed, not skipped", async () => {
     const p = join(dir, "c.jsonl");
     writeFileSync(p, '{"t": "not a number"}\n');
-    expect(readLogTail(p, null)).rejects.toThrow();
+    await expect(readLogTail(p, null)).rejects.toThrow();
   });
 });

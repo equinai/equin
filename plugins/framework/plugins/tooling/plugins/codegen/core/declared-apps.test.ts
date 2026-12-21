@@ -92,9 +92,9 @@ describe("readDeclaredApps' records", () => {
     expect([...apps.keys()]).toEqual(["zz-first"]);
   });
 
-  test("a defineApp without a literal id throws, naming the file", () => {
+  test("a defineApp without a literal id throws, naming the file", async () => {
     installRecordStore(createMemoryRecordStore());
-    expect(
+    await expect(
       readDeclaredApps(
         treeOver({
           [pj(`${PATH}/core/app.ts`)]: "export const a = defineApp({ id });\n",

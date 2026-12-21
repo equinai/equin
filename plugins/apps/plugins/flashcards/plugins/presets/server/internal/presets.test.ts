@@ -178,7 +178,7 @@ describe("presets on a real database", () => {
   });
 
   test("a section of another deck is refused, and nothing is written", async () => {
-    expect(
+    await expect(
       savePreset(db, deckId, { name: "Mixed", nodeIds: [first, foreign] }),
     ).rejects.toThrow(/not sections of deck/);
     expect((await presetsOf(deckId)).some((p) => p.name === "Mixed")).toBe(

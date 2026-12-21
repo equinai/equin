@@ -52,9 +52,10 @@ import loads files (AsyncLocalStorage does not reach module evaluation in Bun,
 and stack frames do not mark top-level code, so the span is how it is told
 apart). Inside the span:
 
-- a `timed-fs` call (`installFsCallGuard`), a `process.env` read or listing,
-  and `process.cwd()` throw `BarrelLoadReadError`, naming the read and the
-  module that made it;
+- a `timed-fs` call (`installFsCallGuard`), a `process.env` read or listing
+  (an `import.meta.env` read too: since Bun 1.5 it looks each key up on the
+  current `process.env`, even its `DEV` / `PROD`), and `process.cwd()` throw
+  `BarrelLoadReadError`, naming the read and the module that made it;
 - except the declared load inputs, whose values `barrelLoadInputs()` returns
   and plugin-records' evaluator key folds in: `NODE_ENV`, `EQUIN_DIR` and the
   resolved data root (decided before the first span), `EQUIN_PG_PORT`,
@@ -78,10 +79,10 @@ guarded, not only a record's, because a module evaluates once per process,
 under whichever import reaches it first.
 
 Not seen (the daily `plugin-records.verify` still catches what slips):
-`Bun.env` / `import.meta.env` (not replaceable in Bun), untimed reads
-(`Bun.file`, `require("fs")`), other host reads (`os.homedir`, a spawn), a
-package's reads, modules evaluated before the first barrel import, and the
-top-level code after a top-level `await` (the graph suspends there and the
+`Bun.env` (not replaceable in Bun), untimed reads (`Bun.file`,
+`require("fs")`), other host reads (`os.homedir`, a spawn), a package's reads,
+modules evaluated before the first barrel import, and the top-level code
+after a top-level `await` (the graph suspends there and the
 span closes, rather than staying open over other code — pinned by a test).
 
 The barrel is resolved with `Bun.resolveSync` before the wrapper imports it: a

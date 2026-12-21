@@ -7,13 +7,13 @@ const K = "default-outline-400";
 
 describe("icons.runtime-symbols", () => {
   it("refuses a hash that is not this server's", async () => {
-    expect(
+    await expect(
       loadRuntimeSymbols({ hash: "stale", key: K, names: "home" }),
     ).rejects.toMatchObject({ code: "stale-symbols" });
   });
 
   it("refuses an unknown glyph key", async () => {
-    expect(
+    await expect(
       loadRuntimeSymbols({ hash: symbolsHash(), key: "nope", names: "home" }),
     ).rejects.toMatchObject({ code: "unknown-key" });
   });
@@ -38,7 +38,7 @@ describe("icons.runtime-symbols", () => {
         (_, i) => `n${String(i).padStart(4, "0")}`,
       ).join(","),
     ]) {
-      expect(
+      await expect(
         loadRuntimeSymbols({ hash: symbolsHash(), key: K, names }),
       ).rejects.toMatchObject({ code: "invalid-names" });
     }

@@ -43,7 +43,7 @@ writeFileSync(args.at(-1), JSON.stringify({ argv: args.slice(0, -1), cwd: proces
   });
 
   test("an entry that exits without a result throws", async () => {
-    expect(
+    await expect(
       runServedEntry({
         served: asAppPath(served),
         entry: entry("dies.ts", `process.exit(3);`),
@@ -55,7 +55,7 @@ writeFileSync(args.at(-1), JSON.stringify({ argv: args.slice(0, -1), cwd: proces
   });
 
   test("a served tree without the entry throws, naming it", async () => {
-    expect(
+    await expect(
       runServedEntry({
         served: asAppPath(served),
         entry: "bin/missing.ts",
@@ -67,7 +67,7 @@ writeFileSync(args.at(-1), JSON.stringify({ argv: args.slice(0, -1), cwd: proces
   });
 
   test("a result its schema refuses throws", async () => {
-    expect(
+    await expect(
       runServedEntry({
         served: asAppPath(served),
         entry: entry(

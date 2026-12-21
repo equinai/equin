@@ -109,7 +109,7 @@ describe("an agent that exits between our connect and our write", () => {
     const agent = await startExitingAgent(agentSocketPath(id));
     // Was the raw `write EPIPE`, thrown as itself: it failed the sdk runtime's
     // whole list pass, and the teardown jobs that ask a closing agent to stop.
-    expect(helloAgent(id)).rejects.toBeInstanceOf(AgentNotRunningError);
+    await expect(helloAgent(id)).rejects.toBeInstanceOf(AgentNotRunningError);
     // The write met the closed peer — not a connect that already failed.
     expect(seen).toEqual(["EPIPE"]);
     await agent.exited;

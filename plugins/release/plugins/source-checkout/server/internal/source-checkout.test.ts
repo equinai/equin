@@ -108,7 +108,7 @@ describe("acquireReleaseCheckout", () => {
       expect(head.stdout.trim()).toBe(firstSha);
       expect(head.stdout.trim()).not.toBe(secondSha);
       // Detached: no branch is checked out.
-      expect(
+      await expect(
         spawnExpectOk(
           ["git", "-C", checkout.root, "symbolic-ref", "-q", "--short", "HEAD"],
           { timeoutMs: 60_000 },
@@ -142,7 +142,7 @@ describe("acquireReleaseCheckout", () => {
 
   test("a sha the repo does not have fails loudly and leaves nothing behind", async () => {
     const name = "release-3-badsha";
-    expect(
+    await expect(
       acquireReleaseCheckout({ sourceRoot: repo, sha: "0".repeat(40), name }),
     ).rejects.toThrow(/rev-parse/);
     expect(existsSync(releaseCheckoutPath(name))).toBe(false);
@@ -150,7 +150,7 @@ describe("acquireReleaseCheckout", () => {
   });
 
   test("refuses a name that is not a namespace label", async () => {
-    expect(
+    await expect(
       acquireReleaseCheckout({
         sourceRoot: repo,
         sha: firstSha,
@@ -194,7 +194,7 @@ describe("dispose", () => {
     mkdirSync(victim);
     writeFileSync(join(victim, "keep.txt"), "keep");
     try {
-      expect(removeCheckoutArtifacts(repo, victim)).rejects.toThrow(
+      await expect(removeCheckoutArtifacts(repo, victim)).rejects.toThrow(
         /refusing to remove/,
       );
       // A nested path under the dir is not a direct child either.
@@ -203,7 +203,7 @@ describe("dispose", () => {
         "release-5-a",
         "sub",
       );
-      expect(removeCheckoutArtifacts(repo, nested)).rejects.toThrow(
+      await expect(removeCheckoutArtifacts(repo, nested)).rejects.toThrow(
         /refusing to remove/,
       );
       expect(readFileSync(join(victim, "keep.txt"), "utf8")).toBe("keep");

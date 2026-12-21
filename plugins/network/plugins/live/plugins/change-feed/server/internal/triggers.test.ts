@@ -432,7 +432,7 @@ describe("assertNoOtherDeferredTriggers", () => {
     try {
       // Not a table the feed routes: out of scope.
       await assertNoOtherDeferredTriggers(testDb.db, []);
-      expect(
+      await expect(
         assertNoOtherDeferredTriggers(testDb.db, ["widgets"]),
       ).rejects.toThrow(/"late_writer" on "widgets"/);
     } finally {

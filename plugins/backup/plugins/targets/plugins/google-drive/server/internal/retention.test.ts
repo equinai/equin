@@ -40,7 +40,7 @@ describe("pruneOldBackups", () => {
     const token = async () => {
       throw new Error("refused");
     };
-    expect(pruneOldBackups("folder", 1, token, send)).rejects.toThrow(
+    await expect(pruneOldBackups("folder", 1, token, send)).rejects.toThrow(
       "refused",
     );
   });

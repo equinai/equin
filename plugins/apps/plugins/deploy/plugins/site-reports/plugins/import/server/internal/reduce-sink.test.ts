@@ -154,19 +154,19 @@ describe("reduceSink", () => {
     ]);
   });
 
-  test("a page past the pace's flood bound throws instead of recording", () => {
+  test("a page past the pace's flood bound throws instead of recording", async () => {
     const { sink, tx } = harness();
     const upserts = Array.from({ length: IMPORT_PACE.rowsPerRun + 1 }, (_, i) =>
       upsert(i),
     );
-    expect(
+    await expect(
       sink.apply(tx, [{ table: "site_reports", upserts, deletes: [] }], opts),
     ).rejects.toThrow(/past the pace/);
   });
 
-  test("a table other than site_reports throws", () => {
+  test("a table other than site_reports throws", async () => {
     const { sink, tx } = harness();
-    expect(
+    await expect(
       sink.apply(
         tx,
         [{ table: "other", upserts: [upsert(1)], deletes: [] }],

@@ -110,8 +110,8 @@ describe("consumeTrashEntry", () => {
       { sourceId: "test-double", entryId },
       (s, e) => s.restore(e),
     );
-    expect(again).rejects.toBeInstanceOf(HttpError);
-    expect(again).rejects.toMatchObject({ status: 404 });
+    await expect(again).rejects.toBeInstanceOf(HttpError);
+    await expect(again).rejects.toMatchObject({ status: 404 });
   });
 
   test("a failing action leaves the entry row in place (retryable)", async () => {
@@ -129,7 +129,7 @@ describe("consumeTrashEntry", () => {
       label: "Sticky",
     });
 
-    expect(
+    await expect(
       consumeTrashEntry(t.db, { sourceId: "test-fail", entryId }, (s, e) =>
         s.restore(e),
       ),
@@ -148,8 +148,8 @@ describe("consumeTrashEntry", () => {
       { sourceId: "never-registered", entryId: "whatever" },
       (s, e) => s.restore(e),
     );
-    expect(failed).rejects.not.toBeInstanceOf(HttpError);
-    expect(failed).rejects.toThrow(/no trash source registered/);
+    await expect(failed).rejects.not.toBeInstanceOf(HttpError);
+    await expect(failed).rejects.toThrow(/no trash source registered/);
   });
 });
 

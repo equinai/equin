@@ -77,8 +77,8 @@ describe("withDirectDb", () => {
     const run = withDirectDb("durable", MAIN_WORKTREE_NAME, async () => {
       throw new Error("boom from fn");
     });
-    expect(run).rejects.toBeInstanceOf(Error);
-    expect(run).rejects.toMatchObject({ message: "boom from fn" });
+    await expect(run).rejects.toBeInstanceOf(Error);
+    await expect(run).rejects.toMatchObject({ message: "boom from fn" });
   });
 
   test("errors from fn are never reclassified, even one carrying 3D000", async () => {
@@ -86,13 +86,13 @@ describe("withDirectDb", () => {
     // an error code that WOULD mean `no-database` at connect time is not
     // reinterpreted when fn throws it.
     const coded = Object.assign(new Error("coded from fn"), { code: "3D000" });
-    expect(
+    await expect(
       withDirectDb("durable", MAIN_WORKTREE_NAME, async () => {
         throw coded;
       }),
     ).rejects.toBe(coded);
 
-    expect(
+    await expect(
       withDirectDb("durable", MAIN_WORKTREE_NAME, (pool) =>
         queryRows(pool, {
           sql: "SELECT 1 FROM direct_db_test_no_such_table",

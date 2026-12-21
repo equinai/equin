@@ -52,21 +52,27 @@ process.env.LOAD_GUARD_TEST_VAR = "set";
 registerBarrelStubs(REPO_ROOT);
 
 describe("a barrel's load", () => {
-  test("refuses an environment read at module top level, naming the variable", () => {
+  test("refuses an environment read at module top level, naming the variable", async () => {
     const file = F[0]!;
-    expect(importBarrel(file)).rejects.toThrow(
+    await expect(importBarrel(file)).rejects.toThrow(
       /process\.env\.LOAD_GUARD_TEST_VAR was read by .*fixture-\d+\.ts/,
     );
   });
 
-  test("refuses a file read at module top level", () => {
+  test("refuses a file read at module top level", async () => {
     const file = F[1]!;
-    expect(importBarrel(file)).rejects.toThrow(/readFileSync\(.*\) was called/);
+    await expect(importBarrel(file)).rejects.toThrow(
+      /readFileSync\(.*\) was called/,
+    );
   });
 
-  test("refuses a working-directory read and an environment listing", () => {
-    expect(importBarrel(F[2]!)).rejects.toThrow(/process\.cwd\(\) was read/);
-    expect(importBarrel(F[3]!)).rejects.toThrow(/process\.env was listed/);
+  test("refuses a working-directory read and an environment listing", async () => {
+    await expect(importBarrel(F[2]!)).rejects.toThrow(
+      /process\.cwd\(\) was read/,
+    );
+    await expect(importBarrel(F[3]!)).rejects.toThrow(
+      /process\.env was listed/,
+    );
   });
 
   test("lets a declared load input through, and a write", async () => {
@@ -113,14 +119,16 @@ describe("a barrel's load", () => {
 });
 
 describe("a barrel's load refuses a handle that would keep the process alive", () => {
-  test("a message port opened at module top level, naming the module", () => {
-    expect(importBarrel(F[9]!)).rejects.toThrow(
+  test("a message port opened at module top level, naming the module", async () => {
+    await expect(importBarrel(F[9]!)).rejects.toThrow(
       /new MessageChannel\(\) was called by .*fixture-\d+\.ts while the modules of/,
     );
   });
 
-  test("an interval started at module top level", () => {
-    expect(importBarrel(F[10]!)).rejects.toThrow(/setInterval\(\) was called/);
+  test("an interval started at module top level", async () => {
+    await expect(importBarrel(F[10]!)).rejects.toThrow(
+      /setInterval\(\) was called/,
+    );
   });
 
   test("lets a static read through, and a handle opened at run time", async () => {

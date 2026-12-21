@@ -365,7 +365,7 @@ describe("a schema replica", () => {
     if (!asOf.ready) throw new Error("expected a readable copy");
     expect(asOf.value.sourceNow).toEqual(asOf.sourceNow);
     expect(asOf.sourceNow.getTime()).toBeLessThanOrEqual(Date.now());
-    expect(
+    await expect(
       withReplicaSchema(db, id, (tx) =>
         tx.execute(sql.raw(`SELECT 1 FROM rp_wide`)),
       ),
@@ -1085,10 +1085,10 @@ describe("a custom sink", () => {
   });
 
   test("a schema replica read of a custom one throws; a missing sink throws", async () => {
-    expect(withReplicaSchema(db, id, async () => 1)).rejects.toThrow(
+    await expect(withReplicaSchema(db, id, async () => 1)).rejects.toThrow(
       /custom sink/,
     );
-    expect(
+    await expect(
       pullReplica({
         db,
         replicaId: id,
@@ -1199,7 +1199,7 @@ describe("ownership", () => {
   });
 
   test("an id names one copy", async () => {
-    expect(
+    await expect(
       ensureReplica(db, { id: "rp-main-1", set: wideSet }),
     ).rejects.toThrow(/copies set "rp_main"/);
   });
@@ -1266,7 +1266,7 @@ describe("version skew between this install's set and the source's", () => {
       unserved: ["rp_skew_b"],
     });
     // A missing relation outside the set is the reader's own bug: thrown.
-    expect(
+    await expect(
       withReplicaSchema(db, id, (tx) =>
         tx.execute(sql.raw(`SELECT 1 FROM rp_nowhere`)),
       ),

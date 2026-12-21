@@ -67,21 +67,21 @@ describe("fetchCompactionContext", () => {
     expect(calls).toBe(3);
   });
 
-  test("a 4xx throws at once", () => {
+  test("a 4xx throws at once", async () => {
     let calls = 0;
     const baseUrl = serve(() => {
       calls++;
       return new Response("no", { status: 404 });
     });
-    expect(
+    await expect(
       fetchCompactionContext({ baseUrl, conversationId: "c", agentId: null }),
     ).rejects.toBeInstanceOf(CompactionContextRefusedError);
     expect(calls).toBe(1);
   });
 
-  test("gives up once the backend has been unreachable long enough", () => {
+  test("gives up once the backend has been unreachable long enough", async () => {
     let t = 0;
-    expect(
+    await expect(
       fetchCompactionContext({
         baseUrl: "http://127.0.0.1:1",
         conversationId: "c",

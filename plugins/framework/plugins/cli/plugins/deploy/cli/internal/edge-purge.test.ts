@@ -38,6 +38,8 @@ describe("purgeAfterRun", () => {
       tag: "t",
       purge: () => Promise.reject("boom"),
     };
-    expect(purgeAfterRun(purge, [])({ seenToEnd: true })).rejects.toBe("boom");
+    await expect(purgeAfterRun(purge, [])({ seenToEnd: true })).rejects.toBe(
+      "boom",
+    );
   });
 });

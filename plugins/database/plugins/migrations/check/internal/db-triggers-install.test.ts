@@ -84,7 +84,7 @@ describe("sweep", () => {
 
   test("refuses a set both declared and claimed as installed elsewhere", async () => {
     const layer = touchSet("layer.a", "t_a");
-    expect(
+    await expect(
       installDbTriggers(testDb.db, [layer], {
         sweep: { schema: "public", installedElsewhere: ["layer.a"] },
       }),
@@ -95,7 +95,7 @@ describe("sweep", () => {
 describe('commit: "per-table"', () => {
   test("refuses a transaction: it commits each table on its own", async () => {
     await testDb.db.transaction(async (tx) => {
-      expect(
+      await expect(
         installDbTriggers(
           tx as unknown as typeof testDb.db,
           [touchSet("pt.a", "t_a")],

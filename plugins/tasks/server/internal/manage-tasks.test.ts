@@ -366,7 +366,7 @@ describe("edit_task start", () => {
     expect(
       await editTask({ task_id: "Y", start: "armed" }, SUP, s.ports),
     ).toMatchObject({ reason: "not-owner" });
-    expect(
+    await expect(
       editTask(
         {
           task_id: "A",

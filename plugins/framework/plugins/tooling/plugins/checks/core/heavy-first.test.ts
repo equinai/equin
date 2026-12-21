@@ -39,11 +39,11 @@ describe("grantFor", () => {
     expect(grantFor(heavy("tc"), grant)).toBe(grant);
   });
 
-  test("any other check's grant refuses to run a child, naming the check", () => {
+  test("any other check's grant refuses to run a child, naming the check", async () => {
     const g = grantFor(light("sneaky"), grant);
     expect(g.units).toBe(1);
     expect(g.lane).toBe("background");
-    expect(g.run(() => Promise.resolve(1))).rejects.toThrow(
+    await expect(g.run(() => Promise.resolve(1))).rejects.toThrow(
       /check "sneaky" spent ctx\.grant without declaring heavyChildren/,
     );
   });

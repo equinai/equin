@@ -50,8 +50,8 @@ describe("resolvePgClientBin", () => {
     ).toBe("/bundle/pg-client/bin/pg_restore");
   });
 
-  it("throws when the override names a missing file, rather than falling back", () => {
-    expect(
+  it("throws when the override names a missing file, rather than falling back", async () => {
+    await expect(
       resolvePgClientBin(
         "pg_dump",
         ctx(
@@ -62,14 +62,14 @@ describe("resolvePgClientBin", () => {
     ).rejects.toThrow(PgClientToolMissingError);
   });
 
-  it("throws naming `bun install` when the package is not installed", () => {
-    expect(resolvePgClientBin("pg_dump", ctx({}))).rejects.toThrow(
+  it("throws naming `bun install` when the package is not installed", async () => {
+    await expect(resolvePgClientBin("pg_dump", ctx({}))).rejects.toThrow(
       /run `bun install`/,
     );
   });
 
-  it("throws on an unsupported platform", () => {
-    expect(
+  it("throws on an unsupported platform", async () => {
+    await expect(
       resolvePgClientBin("pg_dump", ctx({ platform: "win32", arch: "x64" })),
     ).rejects.toThrow(/unsupported platform win32\/x64/);
   });

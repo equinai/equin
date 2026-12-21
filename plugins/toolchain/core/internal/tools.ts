@@ -129,20 +129,7 @@ export const HOLDS_FILE = "plugins/toolchain/core/internal/tools.ts";
  * renew it (a new `reviewBy` and a reason saying what was checked) only when it
  * still does.
  */
-export const HOLDS: readonly Hold[] = [
-  {
-    names: ["bun"],
-    below: "1.5.0",
-    reason:
-      "bun 1.5.0 made bun:test's `expect(p).rejects` / `.resolves` matchers async (they return a Promise; " +
-      "an un-awaited one is asserted at the test's end, but the lines after it run before it settles), while " +
-      "the repo's one spelling is the bare un-awaited statement (lint test-layout/bun-sync-settle-matchers). " +
-      "On the 2026-12-21 upgrade ~60 tests failed under 1.5.0 because of it. Our side moves first, together " +
-      "with @types/bun 1.5 (held with it in package.json): await every call site and invert the lint " +
-      "(task-1797860676-4pibma). Lift with that task.",
-    reviewBy: "2027-01-21",
-  },
-];
+export const HOLDS: readonly Hold[] = [];
 
 /** The task category the upgrade tasks are filed under. */
 export const TOOLCHAIN_CATEGORY_ID = "toolchain";

@@ -71,11 +71,11 @@ describe("loadCostArchive", () => {
   test("a corrupt shard throws, naming it — never an empty archive", async () => {
     const dir = await newDir();
     await writeFile(join(dir, "sessions-2024.json"), "{ torn");
-    expect(loadCostArchive(dir)).rejects.toThrow(/sessions-2024\.json/);
+    await expect(loadCostArchive(dir)).rejects.toThrow(/sessions-2024\.json/);
     await writeFile(
       join(dir, "sessions-2024.json"),
       JSON.stringify({ "/p/c.jsonl": { title: "no partial" } }),
     );
-    expect(loadCostArchive(dir)).rejects.toThrow(/sessions-2024\.json/);
+    await expect(loadCostArchive(dir)).rejects.toThrow(/sessions-2024\.json/);
   });
 });

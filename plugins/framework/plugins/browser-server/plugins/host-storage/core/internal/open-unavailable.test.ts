@@ -141,15 +141,17 @@ describe("openHostStorage where the browser will not open IndexedDB", () => {
 
   test("a failure that is not the browser's storage still fails", async () => {
     answer = () => new DOMException("bad version", "VersionError");
-    expect(openHostStorage(await spec())).rejects.toThrow("bad version");
+    await expect(openHostStorage(await spec())).rejects.toThrow("bad version");
   });
 });
 
 describe("idb opens", () => {
   test("a refused open is a StorageUnavailableError naming the database", async () => {
     answer = () => diskRefusal();
-    expect(idbProbeOpen("x")).rejects.toBeInstanceOf(StorageUnavailableError);
-    expect(idbConnect("y", ["entries"], () => {})).rejects.toThrow(
+    await expect(idbProbeOpen("x")).rejects.toBeInstanceOf(
+      StorageUnavailableError,
+    );
+    await expect(idbConnect("y", ["entries"], () => {})).rejects.toThrow(
       "the browser would not open IndexedDB y: UnknownError: Unable to open database file on disk",
     );
   });

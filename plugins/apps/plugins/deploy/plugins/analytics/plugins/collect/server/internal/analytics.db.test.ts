@@ -381,7 +381,7 @@ describe("collect", () => {
       ).rejects.toThrow(TransactionRollbackError);
 
     test("a pageview is recorded under the id its tracker minted; the same id again is not a second one", async () => {
-      rolledBack(async (tx) => {
+      await rolledBack(async (tx) => {
         const page = {
           kind: "pageview",
           host,
@@ -401,7 +401,7 @@ describe("collect", () => {
     });
 
     test("an event carries its page's visible time, recorded as a beacon's", async () => {
-      rolledBack(async (tx) => {
+      await rolledBack(async (tx) => {
         await send(
           tx,
           { kind: "pageview", host, path: "/", pageviewId: MINTED },
@@ -446,7 +446,7 @@ describe("collect", () => {
     });
 
     test("an event naming a pageview not recorded is kept, its engagement dropped", async () => {
-      rolledBack(async (tx) => {
+      await rolledBack(async (tx) => {
         const res = await send(
           tx,
           {
@@ -466,7 +466,7 @@ describe("collect", () => {
     });
 
     test("a visit lasts at least until its last sign of life", async () => {
-      rolledBack(async (tx) => {
+      await rolledBack(async (tx) => {
         // A one-page visit whose beacons were all lost (an older tracker's
         // events carry no time): only its events say how long it was open.
         await send(tx, { kind: "pageview", host, path: "/" }, t0);
@@ -848,7 +848,7 @@ describe("report", () => {
       { day: days[1], visitorId: "b", country: "FR" },
       { day: days[1], visitorId: "a", country: "FR" },
     ];
-    expect(
+    await expect(
       t.db.transaction(async (tx) => {
         await tx.insert(analyticsVisitMembers).values(
           visits.flatMap((v) => {
@@ -1456,7 +1456,7 @@ describe("visit duration: one definition, report and sessions alike", () => {
         },
         (ip) => countries.lookup(ip),
       );
-    expect(
+    await expect(
       t.db.transaction(async (tx) => {
         const first = pageviewId(
           await send(
@@ -1554,7 +1554,7 @@ describe("the owner's own visits", () => {
     rows.find((r) => r.dimension === "total")?.visits ?? 0;
 
   test("a device marked mid-visit makes the visit the owner's; only visitors are counted by default", async () => {
-    expect(
+    await expect(
       t.db.transaction(async (tx) => {
         // The owner opens the site, then marks the device on the next hit.
         await send(
@@ -1626,7 +1626,7 @@ describe("the owner's own visits", () => {
   });
 
   test("a day of owner visits only is still rolled up, so retention may sweep it", async () => {
-    expect(
+    await expect(
       t.db.transaction(async (tx) => {
         await send(
           tx,
@@ -1692,7 +1692,7 @@ describe("an ended visit stays ended; a late change re-rolls its day", () => {
   };
 
   test("a beacon days later records its page but does not revive the visit: the next pageview opens a new one", async () => {
-    expect(
+    await expect(
       t.db.transaction(async (tx) => {
         const first = pageviewId(
           await send(
@@ -1723,7 +1723,7 @@ describe("an ended visit stays ended; a late change re-rolls its day", () => {
   });
 
   test("a change to a rolled-up day marks it pending: read from raw rows until the nightly run re-sums it", async () => {
-    expect(
+    await expect(
       t.db.transaction(async (tx) => {
         const first = pageviewId(
           await send(
@@ -1746,7 +1746,7 @@ describe("an ended visit stays ended; a late change re-rolls its day", () => {
             .select({ day: analyticsVisitsChangedDays.day })
             .from(analyticsVisitsChangedDays),
         ).toContainEqual({ day });
-        expect(assertDaysRolledUp(tx, [day])).rejects.toThrow(day);
+        await expect(assertDaysRolledUp(tx, [day])).rejects.toThrow(day);
         const pending = await summary(tx, []);
         expect(pending.durationMs).toBe(settled.durationMs + 90_000);
         const { days } = await runRollup(tx, at(addDays(later, 1), "00:15"));
@@ -1766,7 +1766,7 @@ describe("an ended visit stays ended; a late change re-rolls its day", () => {
   });
 
   test("a report the totals can answer reads a settled day from them, a pending day or stacked filters from raw rows", async () => {
-    expect(
+    await expect(
       t.db.transaction(async (tx) => {
         await send(tx, { kind: "pageview", host, path: "/" }, at(day, "10:00"));
         await runRollup(tx, at(addDays(day, 1), "00:15"));
@@ -2054,7 +2054,7 @@ describe("pulse", () => {
     );
 
   test("visitors now, today and per minute over the last hour, as of the given instant, owner left out", async () => {
-    expect(
+    await expect(
       t.db.transaction(async (tx) => {
         const page = { kind: "pageview" as const, host, path: "/" };
         // Before the hour: today only.
@@ -2285,7 +2285,7 @@ describe("mirror parity: the copy answers every report as the source does", () =
     expect(schema.value[0]?.s).toMatch(/^tm_analytics_/);
     // search_path is the replica's schema then pg_catalog: a table the set
     // does not mirror is not there, rather than read from this database.
-    expect(
+    await expect(
       withReplicaSchema(t.db, replicaId, (tx) =>
         tx.execute(sql`SELECT 1 FROM analytics_salts`),
       ),

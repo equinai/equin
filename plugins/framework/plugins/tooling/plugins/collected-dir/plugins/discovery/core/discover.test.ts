@@ -97,8 +97,8 @@ test("discovery reads a literal membership argument, and throws on one it cannot
       [pj("d/core/index.ts")]: 'defineCollectedDir("exempt", OPTS);',
     }),
   );
-  expect(refused).rejects.toBeInstanceOf(Error);
-  expect(refused).rejects.toThrow("second argument must be the literal");
+  await expect(refused).rejects.toBeInstanceOf(Error);
+  await expect(refused).rejects.toThrow("second argument must be the literal");
 });
 
 test("discovery reads only core files at a plugin position whose core has a barrel", async () => {
@@ -154,10 +154,12 @@ test("an undeclared collected-dir name throws, naming the file", async () => {
     [file]: 'defineCollectedDir("widget");',
   };
   const repo = memRepo("/repo", files);
-  expect(discoverCollectedDirsIn(repo)).rejects.toThrow(
+  await expect(discoverCollectedDirsIn(repo)).rejects.toThrow(
     new RegExp(`${file}.*"widget".*not a plugin folder`),
   );
-  expect(standardPluginDirsIn(repo)).rejects.toThrow(/not a plugin folder/);
+  await expect(standardPluginDirsIn(repo)).rejects.toThrow(
+    /not a plugin folder/,
+  );
   // The snapshot front shares the same pure core.
   const fs = {
     files: new Map(

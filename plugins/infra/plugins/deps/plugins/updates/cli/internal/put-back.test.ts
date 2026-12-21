@@ -146,7 +146,7 @@ describe("put-back journal", () => {
       new Map([["fake.lock", "pkg = 1\n"]]),
       ["npm"],
     );
-    expect(
+    await expect(
       putBackInterrupted({
         root: dir,
         journalPath: p.journal,

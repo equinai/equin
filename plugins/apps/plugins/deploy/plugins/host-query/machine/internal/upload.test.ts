@@ -156,7 +156,7 @@ describe("uploadOverSsh", () => {
   });
 
   it("refuses a stage mktemp did not answer as one", async () => {
-    expect(
+    await expect(
       uploadOverSsh(
         deps({
           sshRun: async () => ({

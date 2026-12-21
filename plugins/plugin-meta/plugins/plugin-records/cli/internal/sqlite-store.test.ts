@@ -511,7 +511,7 @@ test("close writes what is held, then the store refuses use", async () => {
   const outcome = await a.close();
   expect(outcome.kind).toBe("written");
   expect(outcome.records).toBe(1);
-  expect(a.getMany("facet", [k("held")])).rejects.toThrow(/closed/);
+  await expect(a.getMany("facet", [k("held")])).rejects.toThrow(/closed/);
   expect(() => a.putMany("facet", [[k("x"), "y"]])).toThrow(/closed/);
   const b = openRecordStore({ path });
   expect(await b.getMany("facet", [k("held")])).toEqual(

@@ -244,7 +244,7 @@ describe("drafts", () => {
     h.f.failNext("saveDraft", h.f.outcomeUnknown("draft create"), {
       after: true,
     });
-    expect(h.outbox.mirror(id)).rejects.toThrow(/may or may not/);
+    await expect(h.outbox.mirror(id)).rejects.toThrow(/may or may not/);
     await Bun.sleep(0);
     expect((await h.row(id))!.draftCreateAttempt).toBe("unknown");
     await h.outbox.save(id, content({ body: "more" }));
@@ -530,11 +530,13 @@ describe("send", () => {
     const h = harness();
     const id = newId();
     await h.outbox.start(id, { kind: "new" });
-    expect(h.outbox.send(id, content({ to: "" }))).rejects.toThrow(HttpError);
-    expect(
+    await expect(h.outbox.send(id, content({ to: "" }))).rejects.toThrow(
+      HttpError,
+    );
+    await expect(
       h.outbox.send(id, content({ to: "bob@y.test, nope" })),
     ).rejects.toThrow(/nope/);
-    expect(
+    await expect(
       h.outbox.send(
         id,
         content({
@@ -565,7 +567,7 @@ describe("send", () => {
     );
     expect(h.sends).toEqual([{ id, at: new Date(sendAt) }]);
     // Run before its time: loud, nothing goes.
-    expect(h.due(id)).rejects.toThrow(SendPendingError);
+    await expect(h.due(id)).rejects.toThrow(SendPendingError);
     await Bun.sleep(0);
     expect(h.count("send")).toBe(0);
     h.advance(10_000);
@@ -626,7 +628,7 @@ describe("send", () => {
     await h.outbox.send(id, content());
     h.advance(10_000);
     h.f.failNext("send", h.f.outcomeUnknown("send"), { after: true });
-    expect(h.due(id)).rejects.toThrow(/may or may not/);
+    await expect(h.due(id)).rejects.toThrow(/may or may not/);
     await Bun.sleep(0);
     expect((await h.row(id))!.sendAttempt).toBe("unknown");
     await h.due(id);
@@ -642,9 +644,9 @@ describe("send", () => {
     await h.outbox.send(id, content());
     h.advance(10_000);
     h.f.failNext("send", h.f.outcomeUnknown("send"));
-    expect(h.due(id)).rejects.toThrow(/may or may not/);
+    await expect(h.due(id)).rejects.toThrow(/may or may not/);
     await Bun.sleep(0);
-    expect(h.due(id)).rejects.toThrow(SendPendingError);
+    await expect(h.due(id)).rejects.toThrow(SendPendingError);
     await Bun.sleep(0);
     expect(h.count("send")).toBe(1);
     const back = await h.outbox.sendFailed(id, "gave up");
@@ -662,7 +664,7 @@ describe("send", () => {
       "send",
       new MailUnreachableError("send", new Error("offline")),
     );
-    expect(h.due(id)).rejects.toThrow(MailUnreachableError);
+    await expect(h.due(id)).rejects.toThrow(MailUnreachableError);
     await Bun.sleep(0);
     expect((await h.row(id))!.sendAttempt).toBe("not-sent");
     await h.due(id);
@@ -745,9 +747,9 @@ describe("switching what a draft answers as", () => {
     const id = newId();
     const d = await start(h, id);
     await h.outbox.send(id, d.content);
-    expect(h.outbox.switchKind(id, "forward", "m1", d.content)).rejects.toThrow(
-      /waiting to be sent/,
-    );
+    await expect(
+      h.outbox.switchKind(id, "forward", "m1", d.content),
+    ).rejects.toThrow(/waiting to be sent/);
   });
 });
 

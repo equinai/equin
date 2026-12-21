@@ -46,7 +46,9 @@ const { symbols } = dlopen(
 const fd = openSync(process.argv[2], "a");
 if (symbols.flock(fd, 2 | 4) !== 0) throw new Error("holder could not take the lock");
 console.log("held");
-await new Promise(() => {});
+// A timer, not an unsettled await: bun >= 1.5 exits (code 13) on an unsettled
+// top-level await, as node does.
+setInterval(() => {}, 1 << 30);
 `;
 
 async function spawnKilledHolder(lockPath: string, dir: string): Promise<void> {

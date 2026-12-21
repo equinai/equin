@@ -164,7 +164,7 @@ describe("resortThread", () => {
       queued: 0,
       requeued: [] as string[],
     };
-    expect(inDb(() => resortThread("t2", deps(log)))).rejects.toThrow(
+    await expect(inDb(() => resortThread("t2", deps(log)))).rejects.toThrow(
       "no received mail",
     );
   });
@@ -175,7 +175,7 @@ describe("resortThread", () => {
       queued: 0,
       requeued: [] as string[],
     };
-    expect(
+    await expect(
       inDb(() => resortThread("t1", { ...deps(log), enabled: () => false })),
     ).rejects.toThrow("Mail sorting is off");
   });

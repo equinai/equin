@@ -62,7 +62,9 @@ describe("resolveClusterDir", () => {
   test("no pointer, two clusters: loud", async () => {
     cluster(18);
     cluster(19);
-    expect(resolveClusterDir(pgDir)).rejects.toThrow(/no .*current says which/);
+    await expect(resolveClusterDir(pgDir)).rejects.toThrow(
+      /no .*current says which/,
+    );
   });
 
   test("the pointer decides between two clusters", async () => {
@@ -80,25 +82,25 @@ describe("resolveClusterDir", () => {
   test("a pointer at a dir holding no cluster: loud, never none", async () => {
     mkdirSync(join(pgDir, "data-pg18"));
     symlinkSync("data-pg18", join(pgDir, "current"));
-    expect(resolveClusterDir(pgDir)).rejects.toThrow(/holds no cluster/);
+    await expect(resolveClusterDir(pgDir)).rejects.toThrow(/holds no cluster/);
   });
 
-  test("a pointer that is not a symlink: loud", () => {
+  test("a pointer that is not a symlink: loud", async () => {
     cluster(18);
     mkdirSync(join(pgDir, "current"));
-    expect(resolveClusterDir(pgDir)).rejects.toThrow(/not a symlink/);
+    await expect(resolveClusterDir(pgDir)).rejects.toThrow(/not a symlink/);
   });
 
-  test("a pointer that names no data-pg<N>: loud", () => {
+  test("a pointer that names no data-pg<N>: loud", async () => {
     cluster(18);
     symlinkSync("elsewhere", join(pgDir, "current"));
-    expect(resolveClusterDir(pgDir)).rejects.toThrow(/not a data-pg<N>/);
+    await expect(resolveClusterDir(pgDir)).rejects.toThrow(/not a data-pg<N>/);
   });
 
   test("a dir whose PG_VERSION disagrees with its name: loud", async () => {
     cluster(18, "17\n");
     symlinkSync("data-pg18", join(pgDir, "current"));
-    expect(resolveClusterDir(pgDir)).rejects.toThrow(/its name says 18/);
+    await expect(resolveClusterDir(pgDir)).rejects.toThrow(/its name says 18/);
   });
 });
 
@@ -136,8 +138,10 @@ describe("writeClusterPointer", () => {
   });
 
   test("refuses a dir that is not a data-pg<N> directly under it", async () => {
-    expect(writeClusterPointer(pgDir, join(pgDir, "x"))).rejects.toThrow();
-    expect(
+    await expect(
+      writeClusterPointer(pgDir, join(pgDir, "x")),
+    ).rejects.toThrow();
+    await expect(
       writeClusterPointer(pgDir, join(pgDir, "a", "data-pg18")),
     ).rejects.toThrow();
   });

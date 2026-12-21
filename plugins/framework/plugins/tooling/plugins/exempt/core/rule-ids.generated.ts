@@ -247,7 +247,6 @@ export type ExemptableRuleId =
   | "surface-parts/no-spacing-in-feature"
   | "surface-parts:no-spacing-in-feature-css"
   | "surface/no-adhoc-surface"
-  | "test-layout/bun-sync-settle-matchers"
   | "test-layout/no-registered-partial-fake"
   | "test-scratch-safety/no-source-tree-write"
   | "text/no-adhoc-typography"

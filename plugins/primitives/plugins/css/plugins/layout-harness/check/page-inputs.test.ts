@@ -66,7 +66,7 @@ test("an import it cannot place fails the key", async () => {
     ...FILES,
     "plugins/primitives/plugins/css/plugins/text/web/internal/a.ts": `import "./gone"; export const a = 1;`,
   };
-  expect(pageInputs(files)).rejects.toThrow(PageInputError);
+  await expect(pageInputs(files)).rejects.toThrow(PageInputError);
 });
 
 test("each file is keyed by its blob; the check's own files and non-code files are not scanned", async () => {

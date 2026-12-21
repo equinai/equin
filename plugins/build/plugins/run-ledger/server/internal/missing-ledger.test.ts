@@ -64,7 +64,7 @@ describe("a database with no build_runs table", () => {
   // really does reach a missing table and is rejected with 42P01. Without it a
   // guard that swallowed everything — or a database that quietly had the table
   // after all — would pass the two tests below just as well.
-  test("the unguarded write is rejected with 42P01", () => {
+  test("the unguarded write is rejected with 42P01", async () => {
     // A drizzle builder is a thenable, not a Promise: `.rejects` needs a Promise.
     const write = Promise.resolve(
       t.db
@@ -77,7 +77,7 @@ describe("a database with no build_runs table", () => {
           ),
         ),
     );
-    expect(write).rejects.toMatchObject({ code: "42P01" });
+    await expect(write).rejects.toMatchObject({ code: "42P01" });
   });
 
   test('insertRun answers "unavailable" instead of throwing', async () => {

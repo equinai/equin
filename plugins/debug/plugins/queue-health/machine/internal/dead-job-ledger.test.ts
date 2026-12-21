@@ -140,7 +140,7 @@ describe("dead-job ledger (real DB)", () => {
   test("a report that fails leaves its deaths to the next check", async () => {
     filed = [];
     const d = death("4037700", 20, "boom", "worktree.spare-refill");
-    expect(
+    await expect(
       reportNewDeaths(
         queue([d]),
         () => Promise.reject(new Error("db down")),

@@ -57,7 +57,7 @@ describe("artifactSourcemaps", () => {
         files: Object.keys(files),
         read: read(files),
     });
-    expect(rejected).rejects.toThrow("index.js has no index.js.map");
+    await expect(rejected).rejects.toThrow("index.js has no index.js.map");
   });
 
   test("throws when the artifact has no map at all", async () => {
@@ -67,6 +67,6 @@ describe("artifactSourcemaps", () => {
         files: Object.keys(files),
         read: read(files),
     });
-    expect(rejected).rejects.toThrow("no sourcemap at all");
+    await expect(rejected).rejects.toThrow("no sourcemap at all");
   });
 });

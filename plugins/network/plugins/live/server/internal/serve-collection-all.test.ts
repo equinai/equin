@@ -201,7 +201,7 @@ describe("serveCollection — the `all` arm (C4)", () => {
     ).toBeUndefined();
     expect(specs.all.scopedMembership).toBeDefined();
     // Nothing registered: neither key resolves on the server.
-    expect(loadResourceByKey(c.key, {})).rejects.toThrow(
+    await expect(loadResourceByKey(c.key, {})).rejects.toThrow(
       /unknown resource key/,
     );
   });

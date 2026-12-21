@@ -369,8 +369,8 @@ describe("startSupervisedRun: which side of the spawn a failure happened on", ()
 
     const failed = startSupervisedRun(spawnKind, { runId, argv: ["true"] });
 
-    expect(failed).rejects.toBeInstanceOf(SupervisedSpawnError);
-    expect(failed).rejects.toMatchObject({
+    await expect(failed).rejects.toBeInstanceOf(SupervisedSpawnError);
+    await expect(failed).rejects.toMatchObject({
       childStarted: false,
       message: expect.stringContaining("BEFORE"),
     });
@@ -386,8 +386,8 @@ describe("startSupervisedRun: which side of the spawn a failure happened on", ()
       // makes closing its row unsafe.
       const failed = startSupervisedRun(spawnKind, { runId, argv: ["true"] });
 
-      expect(failed).rejects.toBeInstanceOf(SupervisedSpawnError);
-      expect(failed).rejects.toMatchObject({
+      await expect(failed).rejects.toBeInstanceOf(SupervisedSpawnError);
+      await expect(failed).rejects.toMatchObject({
         childStarted: true,
         message: expect.stringContaining("AFTER"),
         // The original failure is preserved rather than replaced.

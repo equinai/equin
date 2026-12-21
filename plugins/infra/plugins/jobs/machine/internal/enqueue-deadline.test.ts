@@ -98,8 +98,10 @@ describe("enqueue through the jobs-enqueue pool", () => {
         // by path; the row lands nowhere (its bytes are dropped) on a throwaway
         // database.
         const pending = utils.addJob("jobs.enqueue-deadline-test", {});
-        expect(pending).rejects.toBeInstanceOf(QueryDeadlineExceededError);
-        expect(pending).rejects.toMatchObject({
+        await expect(pending).rejects.toBeInstanceOf(
+          QueryDeadlineExceededError,
+        );
+        await expect(pending).rejects.toMatchObject({
           pool: "jobs-enqueue",
           phase: "query",
           deadlineMs: DEADLINE_MS,

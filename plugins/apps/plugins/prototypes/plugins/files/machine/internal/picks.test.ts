@@ -137,9 +137,11 @@ describe("openPicksStore", () => {
     await mkdir(join(root, PICKS_DIR_NAME), { recursive: true });
 
     await writeFile(fileOf(ID), "{ not json");
-    expect(store.read(ID)).rejects.toThrow("malformed prototype picks file");
+    await expect(store.read(ID)).rejects.toThrow(
+      "malformed prototype picks file",
+    );
     // …and a write does not paper over it.
-    expect(
+    await expect(
       store.write(
         ID,
         { kind: "set", option: "palette", value: "azure" },
@@ -155,13 +157,15 @@ describe("openPicksStore", () => {
       '{"palette": "Soft tray"}',
     ]) {
       await writeFile(fileOf(ID), bad);
-      expect(store.read(ID)).rejects.toThrow("malformed prototype picks file");
+      await expect(store.read(ID)).rejects.toThrow(
+        "malformed prototype picks file",
+      );
     }
   });
 
-  test("a name that is not an id never becomes a path", () => {
+  test("a name that is not an id never becomes a path", async () => {
     expect(() => store.fileOf("../etc")).toThrow("not a prototype id");
-    expect(store.read("_template")).rejects.toThrow("not a prototype id");
+    await expect(store.read("_template")).rejects.toThrow("not a prototype id");
   });
 });
 

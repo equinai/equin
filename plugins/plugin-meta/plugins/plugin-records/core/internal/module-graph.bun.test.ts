@@ -97,7 +97,7 @@ describe("the module graph resolves as Bun.build", () => {
     };
     const root = write(files);
     const repo = repoFilesOver(asAppPath(root), Object.keys(files).sort());
-    expect(
+    await expect(
       buildModuleGraph(
         {
           snapshot: repo,

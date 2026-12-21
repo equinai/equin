@@ -119,14 +119,14 @@ test("a closure follows relative and @plugins imports through the tree, and noth
   ]);
 });
 
-test("an import of a file the tree does not hold fails loudly, though the file is on disk", () => {
+test("an import of a file the tree does not hold fails loudly, though the file is on disk", async () => {
   const view = viewOf(
     { "plugins/shell/lint/index.ts": 'import { m } from "./missing";\n' },
     { "plugins/shell/lint/missing.ts": "export const m = 1;\n" },
   );
-  expect(lintClosures(view, ["plugins/shell/lint/index.ts"])).rejects.toThrow(
-    "resolves to no file of the checkout",
-  );
+  await expect(
+    lintClosures(view, ["plugins/shell/lint/index.ts"]),
+  ).rejects.toThrow("resolves to no file of the checkout");
 });
 
 test("a registry is never entered, a stop file is not descended, a non-lintable member is not a way through", async () => {
@@ -174,11 +174,11 @@ test("each file is read once across closures, and only files on a walk are", asy
   expect(walks.parsed()).toBe(3);
 });
 
-test("a group root the tree does not hold fails loudly", () => {
+test("a group root the tree does not hold fails loudly", async () => {
   const view = viewOf({ "plugins/ui/a.ts": "export {};\n" });
-  expect(lintClosures(view, ["plugins/review/lint/index.ts"])).rejects.toThrow(
-    "is not in the checked tree",
-  );
+  await expect(
+    lintClosures(view, ["plugins/review/lint/index.ts"]),
+  ).rejects.toThrow("is not in the checked tree");
 });
 
 test("a type-only import is no edge; a value, side-effect or inline import is", async () => {

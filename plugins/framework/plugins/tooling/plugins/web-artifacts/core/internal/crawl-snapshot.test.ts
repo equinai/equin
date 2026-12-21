@@ -154,7 +154,7 @@ describe("a crawl snapshot's address", () => {
   test("refuses a composition the take's listing does not hold", async () => {
     const root = asAppPath(checkout());
     const snapshot = await loadRepoSnapshot(root);
-    expect(
+    await expect(
       crawlSnapshotDirName({
         root,
         sources: { snapshot, globs: memoryGlobs() },

@@ -125,12 +125,14 @@ describe("compileLookup", () => {
 
   test("run refuses a row its schema does not hold, and more than one row", async () => {
     const bad = lookup(() => [{ attemptId: "a1", path: 3 }]);
-    expect(bad.compiled.run("c1")).rejects.toThrow();
+    await expect(bad.compiled.run("c1")).rejects.toThrow();
     const many = lookup(() => [
       { attemptId: "a1", path: "/a" },
       { attemptId: "a2", path: "/b" },
     ]);
-    expect(many.compiled.run("c1")).rejects.toThrow(/2 rows for key "c1"/);
+    await expect(many.compiled.run("c1")).rejects.toThrow(
+      /2 rows for key "c1"/,
+    );
   });
 
   test("refused at compile: a view, a key that is not the primary key, a bad label, a column of an undeclared relation", () => {

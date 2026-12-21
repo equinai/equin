@@ -251,7 +251,7 @@ describe("resolveHostGraph", () => {
         { [barrel("disk")]: "node:fs" },
       ),
     );
-    expect(run).rejects.toThrow(
+    await expect(run).rejects.toThrow(
       `the graph loads ${barrel("disk")}, which is not in it (not portable: ${barrel("disk")} needs node:fs)\n        via ${barrel("app")} → ${barrel("disk")}`,
     );
   });
@@ -264,7 +264,7 @@ describe("resolveHostGraph", () => {
         { bundleBarrels: [barrel("db")] },
       ),
     );
-    expect(run).rejects.toThrow(
+    await expect(run).rejects.toThrow(
       `host service "db.driver" (${SERVICE_MODULE}) has no provider`,
     );
   });
@@ -327,7 +327,7 @@ describe("resolveHostGraph", () => {
         },
       ),
     );
-    expect(run).rejects.toThrow(
+    await expect(run).rejects.toThrow(
       `host service "db.driver" has 2 providers: db/plugins/a, db/plugins/b`,
     );
   });

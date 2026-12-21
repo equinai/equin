@@ -29,7 +29,9 @@ describe("the catalog file", () => {
     const file = asAppPath(join(dir, "bad.json"));
     writeFileSync(file, '{"versions": "nope"}');
     expect((await readCatalogFile(file)).kind).toBe("invalid");
-    expect(catalogFromFile(file)).rejects.toThrow(ModelCatalogUnreadableError);
+    await expect(catalogFromFile(file)).rejects.toThrow(
+      ModelCatalogUnreadableError,
+    );
   });
 
   test("a written catalog round-trips, into a directory that did not exist", async () => {

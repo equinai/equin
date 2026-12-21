@@ -807,7 +807,7 @@ test("consumer-watched: a pass re-checks only what the consumer named, on any ba
     env({ journal, isMain: () => false }),
   );
   await idx.ensureFresh(); // the catch-up
-  expect(idx.startWatcher()).rejects.toThrow("watchedBy");
+  await expect(idx.startWatcher()).rejects.toThrow("watchedBy");
 
   const named = join(corpusRoot, "a", "named.txt");
   const unnamed = join(corpusRoot, "b", "unnamed.txt");

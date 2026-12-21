@@ -19,7 +19,7 @@ describe("withInlineLaunch", () => {
     const failed = withInlineLaunch("conv-a", () =>
       Promise.reject(new Error("create failed")),
     );
-    expect(failed).rejects.toThrow("create failed");
+    await expect(failed).rejects.toThrow("create failed");
     await failed.catch((err: unknown) => {
       if (!(err instanceof Error)) throw err;
     });

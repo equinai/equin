@@ -11,7 +11,9 @@ export const COMMAND_ENV = {
 } as const;
 
 export interface CommandResult {
-  exitCode: number;
+  /** `null` when a signal ended the command (`signalCode` names it). */
+  exitCode: number | null;
+  signalCode: NodeJS.Signals | number | null;
   stdout: string;
   stderr: string;
 }
@@ -25,6 +27,7 @@ export function exec(argv: string[]): CommandResult {
   });
   return {
     exitCode: p.exitCode,
+    signalCode: p.signalCode ?? null,
     // ps truncates names to a byte count, which can split a multi-byte character.
     stdout: new TextDecoder().decode(p.stdout),
     stderr: new TextDecoder().decode(p.stderr),
@@ -35,6 +38,8 @@ export function exec(argv: string[]): CommandResult {
 export function run(argv: string[], check = true): string {
   const p = exec(argv);
   if (check && p.exitCode !== 0)
-    throw new Error(`${argv.join(" ")} exited ${p.exitCode}: ${p.stderr}`);
+    throw new Error(
+      `${argv.join(" ")} ${p.exitCode === null ? `was ended by ${p.signalCode}` : `exited ${p.exitCode}`}: ${p.stderr}`,
+    );
   return p.stdout;
 }

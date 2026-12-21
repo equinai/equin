@@ -42,33 +42,33 @@ describe("holdBackendDown", () => {
     ]);
   });
 
-  test("an empty reason is refused before the gateway is asked", () => {
+  test("an empty reason is refused before the gateway is asked", async () => {
     gatewayAnswers(() => Response.json({ held: true }));
-    expect(holdBackendDown(ns, 8700, { reason: "  " })).rejects.toThrow(
+    await expect(holdBackendDown(ns, 8700, { reason: "  " })).rejects.toThrow(
       /needs a reason/,
     );
     expect(calls).toEqual([]);
   });
 
-  test("a stop the gateway did not hold is refused", () => {
+  test("a stop the gateway did not hold is refused", async () => {
     gatewayAnswers(() => Response.json({ held: false }));
-    expect(holdBackendDown(ns, 8700, { reason: "Testing" })).rejects.toThrow(
-      BackendHoldError,
-    );
+    await expect(
+      holdBackendDown(ns, 8700, { reason: "Testing" }),
+    ).rejects.toThrow(BackendHoldError);
   });
 
-  test("a gateway that predates the hold (no field) is refused", () => {
+  test("a gateway that predates the hold (no field) is refused", async () => {
     gatewayAnswers(() => Response.json({ name: ns }));
-    expect(holdBackendDown(ns, 8700, { reason: "Testing" })).rejects.toThrow(
-      /did not hold it down/,
-    );
+    await expect(
+      holdBackendDown(ns, 8700, { reason: "Testing" }),
+    ).rejects.toThrow(/did not hold it down/);
   });
 
-  test("a failed stop is refused", () => {
+  test("a failed stop is refused", async () => {
     gatewayAnswers(() => new Response("worktree is stopping", { status: 503 }));
-    expect(holdBackendDown(ns, 8700, { reason: "Testing" })).rejects.toThrow(
-      /gateway 503/,
-    );
+    await expect(
+      holdBackendDown(ns, 8700, { reason: "Testing" }),
+    ).rejects.toThrow(/gateway 503/);
   });
 
   test("an unregistered namespace has nothing to hold", async () => {
@@ -103,7 +103,7 @@ describe("startBackend", () => {
     gatewayAnswers(() => new Response("{}", { status: 404 }));
     const held = await holdBackendDown(ns, 8700, { reason: "Testing" });
     gatewayAnswers(() => new Response("boot crashed", { status: 502 }));
-    expect(startBackend(held)).rejects.toThrow(/failed to boot/);
+    await expect(startBackend(held)).rejects.toThrow(/failed to boot/);
   });
 });
 
@@ -135,8 +135,8 @@ describe("restartBackend", () => {
     expect((await restartBackend(ns, 8700)).kind).toBe("timed-out");
   });
 
-  test("a boot failure is thrown with the gateway's reason", () => {
+  test("a boot failure is thrown with the gateway's reason", async () => {
     gatewayAnswers(() => new Response("migration failed", { status: 500 }));
-    expect(restartBackend(ns, 8700)).rejects.toThrow(/migration failed/);
+    await expect(restartBackend(ns, 8700)).rejects.toThrow(/migration failed/);
   });
 });

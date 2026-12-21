@@ -195,9 +195,9 @@ describe("upstream's releases are a mirror of their own", () => {
 
   test("a stored release no longer on disk is said in words", async () => {
     const { clone } = await fixture("missing");
-    expect(standingAgainst(clone, "upstream", "v2030.01.01")).rejects.toThrow(
-      "is not on disk",
-    );
+    await expect(
+      standingAgainst(clone, "upstream", "v2030.01.01"),
+    ).rejects.toThrow("is not on disk");
   });
 });
 

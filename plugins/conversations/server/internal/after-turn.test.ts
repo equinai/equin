@@ -47,9 +47,9 @@ describe("afterTurn", () => {
     expect(armed()).toBe(1);
   });
 
-  test("a turn still running suspends on the event", () => {
+  test("a turn still running suspends on the event", async () => {
     const { ctx } = fakeCtx();
-    expect(
+    await expect(
       waitAfterTurn(ctx, "conv-1", { timeoutMs: 60_000 }, () =>
         Promise.resolve(row({})),
       ),

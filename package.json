@@ -39,7 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@types/dagre": "^0.7.52",
     "@types/diff": "^8.0.0",
     "@types/node": "^26.6.12",
@@ -110,12 +110,6 @@
         "reason": "TypeScript 7.0 ships no programmatic compiler API (its main entry exports only `version`; the API is under `typescript/unstable/*` until 7.1). typescript-eslint, which runs our type-aware lint in the type-check check, does not support TS 7 (closed as not planned in #12518, tracked in #10940), and our 25 compiler-API users (codegen, scanners) crash on `ts.ScriptTarget`. Checked 2026-10-19 against 7.0.2: regen-generated fails with `undefined is not an object (evaluating 'ts.ScriptTarget.Latest')`. Lift when typescript-eslint supports TS 7.",
         "issue": "https://github.com/typescript-eslint/typescript-eslint/issues/10940",
         "reviewBy": "2027-01-15"
-      },
-      {
-        "names": ["@types/bun"],
-        "below": "1.5.0",
-        "reason": "bun-types 1.5.0 types bun:test's `.rejects` / `.resolves` matchers as AsyncMatchers returning Promise<void> (1.4.5: Matchers, void), matching bun 1.5.0's runtime change, while the repo writes them un-awaited (lint test-layout/bun-sync-settle-matchers). It moves with bun 1.5 (held in plugins/toolchain/core/internal/tools.ts) and the call sites awaited (task-1797860676-4pibma). Checked 2026-12-21. Lift with that task.",
-        "reviewBy": "2027-01-21"
       }
     ]
   },

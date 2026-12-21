@@ -122,7 +122,7 @@ describe("a file loaded from a snapshot as a ref", () => {
     const s = createMemoryDataFiles({ persist: p.persist }).root(
       CONFORMANCE_ROOT,
     );
-    expect(s.read(parseRelPath("a.png"))).rejects.toThrow(
+    await expect(s.read(parseRelPath("a.png"))).rejects.toThrow(
       /could not be fetched/,
     );
   });

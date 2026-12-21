@@ -289,7 +289,7 @@ describe("measureManifestFreeze", () => {
     const root = fixture({
       "pipeline.ts": `export function regenerate(): void {}\n`,
     });
-    expect(measure(root)).rejects.toThrow("No command's run closure");
+    await expect(measure(root)).rejects.toThrow("No command's run closure");
   });
 });
 

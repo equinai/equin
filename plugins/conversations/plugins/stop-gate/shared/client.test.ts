@@ -57,28 +57,28 @@ describe("fetchStopGate", () => {
     expect(calls).toBe(3);
   });
 
-  test("a 4xx throws at once", () => {
+  test("a 4xx throws at once", async () => {
     let calls = 0;
     const baseUrl = serve(() => {
       calls++;
       return new Response("no", { status: 404 });
     });
-    expect(
+    await expect(
       fetchStopGate({ baseUrl, conversationId: "c" }),
     ).rejects.toBeInstanceOf(StopGateRefusedError);
     expect(calls).toBe(1);
   });
 
-  test("a malformed answer throws at once", () => {
+  test("a malformed answer throws at once", async () => {
     const baseUrl = serve(() => Response.json({ decision: "maybe" }));
-    expect(
+    await expect(
       fetchStopGate({ baseUrl, conversationId: "c" }),
     ).rejects.toBeInstanceOf(StopGateRefusedError);
   });
 
-  test("gives up once the backend has been unreachable long enough", () => {
+  test("gives up once the backend has been unreachable long enough", async () => {
     let t = 0;
-    expect(
+    await expect(
       fetchStopGate({
         baseUrl: "http://127.0.0.1:1",
         conversationId: "c",

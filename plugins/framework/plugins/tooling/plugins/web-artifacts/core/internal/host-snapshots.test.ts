@@ -175,7 +175,7 @@ describe("a host snapshot's address", () => {
   });
 
   test("refuses a take whose graph imports a module that does not exist", async () => {
-    expect(
+    await expect(
       address(edited(WARMUP, `import "./gone";\nexport const drawn = 1;`)),
     ).rejects.toThrow(/resolves to no file of the tree/);
   });
@@ -226,7 +226,7 @@ describe("a host snapshot's address", () => {
 
   test("refuses a bundled file outside the tree", async () => {
     const repo = tree(BASE);
-    expect(
+    await expect(
       hostSnapshotDirName({
         repo,
         pluginPath: HOST,

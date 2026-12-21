@@ -237,7 +237,9 @@ describe("compileUnionCollection — the shapes", () => {
         __p1: "b:1",
       },
     ]);
-    expect(Promise.resolve(compiled.window.loader({}))).rejects.toThrow(/__c3/);
+    await expect(Promise.resolve(compiled.window.loader({}))).rejects.toThrow(
+      /__c3/,
+    );
   });
 
   test("groups: per-arm GROUP BY, summed outside; a constant arm groups as one value", async () => {

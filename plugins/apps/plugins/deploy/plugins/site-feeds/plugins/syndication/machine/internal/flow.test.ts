@@ -267,7 +267,7 @@ describe("syndicateOnce", () => {
       },
     });
     const { w, disposed } = world(target, { published: true, remoteId: null });
-    expect(syndicateOnce(w, "fake", ctx)).rejects.toThrow("fetch failed");
+    await expect(syndicateOnce(w, "fake", ctx)).rejects.toThrow("fetch failed");
     await Promise.resolve();
     await new Promise((r) => setTimeout(r, 0));
     expect(disposed).toEqual([1]);

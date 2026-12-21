@@ -58,8 +58,8 @@ describe("record jobs", () => {
     ).toThrow("defined twice");
   });
 
-  test("a request naming a job its module does not define throws", () => {
-    expect(
+  test("a request naming a job its module does not define throws", async () => {
+    await expect(
       runRecordJobRequest(
         { id: `${import.meta.url}#nope`, request: 1 },
         (m) => import(m),

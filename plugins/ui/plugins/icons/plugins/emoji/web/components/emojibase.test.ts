@@ -171,7 +171,7 @@ describe("emojibaseResolver", () => {
       },
       () => true,
     );
-    expect(resolve("en", {})).rejects.toThrow(/HTTP 503/);
+    await expect(resolve("en", {})).rejects.toThrow(/HTTP 503/);
     await Promise.resolve();
     await new Promise((r) => setTimeout(r, 0));
     const data = await resolve("en", {});

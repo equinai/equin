@@ -83,7 +83,7 @@ describe("ignoredPaths", () => {
   });
 
   test("a checkout that is gone throws WorktreeGoneError", async () => {
-    expect(
+    await expect(
       ignoredPaths(join(root, "no-such-dir"), ["a.ts"]),
     ).rejects.toBeInstanceOf(WorktreeGoneError);
   });

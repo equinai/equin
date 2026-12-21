@@ -210,7 +210,7 @@ describe("root mandate invariant", () => {
   });
 
   test("clearMandate refuses on a root", async () => {
-    expect(
+    await expect(
       worktreeDbScenario(async (tx) => {
         const root = await createTask(
           { filing: TEST_FILING, title: "root", mandate: ROOT },
@@ -222,7 +222,7 @@ describe("root mandate invariant", () => {
   });
 
   test("the CHECK refuses a root row without a mandate", async () => {
-    expect(
+    await expect(
       worktreeDbScenario((tx) =>
         tx.execute(sql`
           INSERT INTO tasks (id, cluster_id, title, title_auto, rank, author_kind)

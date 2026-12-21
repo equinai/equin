@@ -92,7 +92,7 @@ describe("createReportFold", () => {
     const h = harness({ fail: true });
     const first = h.fold.submit(body());
     const repeat = h.fold.submit(body());
-    expect(first).rejects.toThrow("down");
+    await expect(first).rejects.toThrow("down");
     expect(await repeat).toBeNull();
     h.tick();
     await Promise.resolve();

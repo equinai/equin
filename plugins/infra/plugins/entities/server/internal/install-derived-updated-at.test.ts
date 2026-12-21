@@ -221,7 +221,7 @@ describe("installing the derived-updatedAt set", () => {
       }),
       { id: false, title: true },
     );
-    expect(installDbTriggers(t.db, [missing.triggerSet])).rejects.toThrow(
+    await expect(installDbTriggers(t.db, [missing.triggerSet])).rejects.toThrow(
       /does not exist/,
     );
   });
@@ -280,7 +280,7 @@ describe("the derived updated_at trigger", () => {
         sql`UPDATE dua_items SET updated_at = now() WHERE id = ${id}`,
       ),
     );
-    expect(rejected).rejects.toThrow(/dua_items.updated_at is derived/);
+    await expect(rejected).rejects.toThrow(/dua_items.updated_at is derived/);
     await t.db.execute(
       sql`UPDATE dua_items SET updated_at = updated_at WHERE id = ${id}`,
     );
@@ -354,6 +354,8 @@ describe("a raw pgTable declared through deriveUpdatedAt", () => {
         })
         .where(eq(rawNotes.id, id)),
     );
-    expect(rejected).rejects.toThrow(/dua_raw_notes.updated_at is derived/);
+    await expect(rejected).rejects.toThrow(
+      /dua_raw_notes.updated_at is derived/,
+    );
   });
 });

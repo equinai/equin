@@ -231,7 +231,7 @@ describe("the change log", () => {
       await tx.execute(sql.raw(`SET LOCAL session_replication_role = replica`));
       await tx.execute(sql.raw(`DELETE FROM tm_child WHERE id = 'bypass'`));
     });
-    expect(
+    await expect(
       readMirrorChanges(db, { set, cursor: { floor, after: null } }),
     ).rejects.toThrow(/bypassed the change-log triggers/);
     // Repair for the next tests: the log row goes with a real delete.

@@ -81,7 +81,7 @@ test("a header that does not parse is refused, never stamped over", async () => 
   write("a/theme.origin.jsonc", '// @hash 81ba03048557\n{ "x": 1 }\n');
   write("a/theme.jsonc", '//@hash 000000000000\n{ "x": 2 }\n');
 
-  expect(applyOverrideHashes({ configDir })).rejects.toThrow(
+  await expect(applyOverrideHashes({ configDir })).rejects.toThrow(
     /looks like a \/\/ @hash header/,
   );
   expect(read("a/theme.jsonc")).toBe('//@hash 000000000000\n{ "x": 2 }\n');

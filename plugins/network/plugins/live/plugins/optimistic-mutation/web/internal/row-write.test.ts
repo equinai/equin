@@ -42,7 +42,7 @@ describe("writeRowsAcross", () => {
     expect(rowPatchesOf("wra.by-id")).toHaveLength(1);
     expect(rowPatchesOf("wra.live")).toHaveLength(1);
     send.reject(new Error("refused"));
-    expect(written).rejects.toThrow("refused");
+    await expect(written).rejects.toThrow("refused");
     await written.catch((err: unknown) => {
       if (!(err instanceof Error) || err.message !== "refused") throw err;
     });

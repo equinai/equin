@@ -57,8 +57,8 @@ describe("readRunAttempt", () => {
     expect(a.reads()).toBe(4);
   });
 
-  test("any other failure throws", () => {
-    expect(
+  test("any other failure throws", async () => {
+    await expect(
       readRunAttempt(
         () => Promise.reject(new Error("gh: Bad credentials (HTTP 401)")),
         () => Promise.resolve(),

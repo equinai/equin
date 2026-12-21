@@ -206,7 +206,7 @@ describe("writeUsage", () => {
   test("a failed write files no tokens", async () => {
     const before = await t.db.select().from(_claudeUsageHours);
     // The conversation does not exist: the file rows' FK fails the statement.
-    expect(
+    await expect(
       writeUsage(t.db, "conv-missing", [fileRow("/x.jsonl", 1)], null, [
         {
           accountId: "api",

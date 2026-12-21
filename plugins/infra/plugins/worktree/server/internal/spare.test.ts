@@ -235,7 +235,7 @@ describe("spare claim", () => {
 
   test("a spare whose install fails throws and is never ready", async () => {
     let path = "";
-    expect(
+    await expect(
       createSpareIn(
         repo,
         noGate,

@@ -83,7 +83,7 @@ test("agrees with Bun.resolveSync on every import of a backend's and central's c
             specifier,
           });
         } else {
-          expect(
+          await expect(
             Promise.resolve().then(() => resolver.resolve(specifier, file)),
           ).rejects.toThrow(UnresolvedImportError);
         }
@@ -145,7 +145,7 @@ test("picks among extensions in the runtime's order, as Bun.resolveSync does", a
 
 test("refuses a .js specifier two TypeScript twins answer, rather than guess", async () => {
   await tree({ "a.ts": "", "x.ts": "", "x.tsx": "" });
-  expect(
+  await expect(
     createImportResolver().resolve("./x.js", join(dir, "a.ts")),
   ).rejects.toThrow(UnresolvedImportError);
 });
@@ -156,7 +156,7 @@ test("refuses a directory whose package.json names an entry", async () => {
     "pkg/package.json": `{ "main": "lib.js" }`,
     "pkg/index.ts": "",
   });
-  expect(
+  await expect(
     createImportResolver().resolve("./pkg", join(dir, "a.ts")),
   ).rejects.toThrow(UnresolvedImportError);
 });
@@ -198,7 +198,7 @@ test("a name only a page's import map answers is an import-map edge — until a 
 
 test("any other bare name with no package is still refused", async () => {
   await tree({ "a.ts": "" });
-  expect(
+  await expect(
     Promise.resolve().then(() =>
       createImportResolver().resolve("@nowhere/x", join(dir, "a.ts")),
     ),

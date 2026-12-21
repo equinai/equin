@@ -49,14 +49,14 @@ describe("verifyPinnedBytes", () => {
     await verifyPinnedBytes(source, "PP C#1.ogg", bytes("sharp"), from);
   });
 
-  test("a file replaced under its name is refused", () => {
-    expect(
+  test("a file replaced under its name is refused", async () => {
+    await expect(
       verifyPinnedBytes(source, "a.ogg", bytes("replaced upstream"), from),
     ).rejects.toThrow(AssetPinMismatchError);
   });
 
-  test("an unpinned name is refused", () => {
-    expect(
+  test("an unpinned name is refused", async () => {
+    await expect(
       verifyPinnedBytes(source, "other.ogg", bytes("x"), from),
     ).rejects.toThrow("not pinned");
   });
@@ -84,10 +84,10 @@ describe("verifyPinnedBytes", () => {
       ),
     ).toBe("sharp");
     expect(sent).toEqual(["https://cdn.example.com/assets/PP%20C%231.ogg"]);
-    expect(
+    await expect(
       downloadPinnedFile(remote, "a.ogg", send("replaced upstream")),
     ).rejects.toThrow(AssetPinMismatchError);
-    expect(
+    await expect(
       downloadPinnedFile(
         remote,
         "a.ogg",

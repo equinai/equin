@@ -69,12 +69,14 @@ describe("the pointer track inside an MP4", () => {
 
   test("a box past the file's end is refused, not read as no track", async () => {
     const cut = mdat.subarray(0, 500);
-    expect(readCursorTrack(file(ftyp, cut))).rejects.toThrow(/claims 1008/);
+    await expect(readCursorTrack(file(ftyp, cut))).rejects.toThrow(
+      /claims 1008/,
+    );
   });
 
   test("a track that does not parse is refused", async () => {
     const bad = cursorTrackBox(track);
     bad[bad.length - 2] = 0x21; // the JSON's last character but one
-    expect(readCursorTrack(file(ftyp, bad))).rejects.toThrow();
+    await expect(readCursorTrack(file(ftyp, bad))).rejects.toThrow();
   });
 });

@@ -193,7 +193,7 @@ describe("add_task filing: who asked", () => {
   test("a citation the user never wrote refuses the filing: nothing is written", async () => {
     const s = makeStore();
     const before = new Set(s.tasks);
-    expect(
+    await expect(
       s.file({
         title: "Theme pass",
         track: "main",
@@ -221,7 +221,7 @@ describe("add_task filing: who asked", () => {
     });
     expect(s.requests.get(r.task_id)).toBe("the scroll bug");
     const before = new Set(s.tasks);
-    expect(
+    await expect(
       s.fileBacklog({
         title: "Other",
         track: "sidequest",
@@ -328,7 +328,7 @@ describe("add_task filing: main track vs sidequest", () => {
     const s = makeStore();
     const tasksBefore = new Set(s.tasks);
     const edgesBefore = new Set(s.edges);
-    expect(
+    await expect(
       s.file({ title: "S", track: "sidequest", model: "opus" }),
     ).rejects.toThrow(/never armed/);
     expect(s.tasks).toEqual(tasksBefore);
@@ -339,7 +339,7 @@ describe("add_task filing: main track vs sidequest", () => {
   test("a sidequest prerequisite throws before anything is written", async () => {
     const s = makeStore();
     const tasksBefore = new Set(s.tasks);
-    expect(
+    await expect(
       s.file({ title: "S", track: "sidequest", relation: "prerequisite" }),
     ).rejects.toThrow(/block the main track/);
     expect(s.tasks).toEqual(tasksBefore);
@@ -358,7 +358,7 @@ describe("add_task start modes", () => {
 
   test("now with `after` is refused", async () => {
     const s = makeStore(BASELINE_MODELS, ALL);
-    expect(
+    await expect(
       s.file({ title: "N", track: "main", start: "now", after: [T] }),
     ).rejects.toThrow(/`after` is meaningless/);
     expect(s.tasks.size).toBe(2);
@@ -391,7 +391,7 @@ describe("add_task start modes", () => {
 
   test("a relation with several afters is refused", async () => {
     const s = makeStore(BASELINE_MODELS, ALL);
-    expect(
+    await expect(
       s.file({
         title: "J",
         track: "main",
@@ -404,7 +404,7 @@ describe("add_task start modes", () => {
 
   test("an unknown after task is refused before anything is written", async () => {
     const s = makeStore();
-    expect(
+    await expect(
       s.file({ title: "M", track: "main", after: ["nope"] }),
     ).rejects.toThrow(/"nope" not found/);
     expect(s.tasks.size).toBe(2);
@@ -445,7 +445,7 @@ describe("add_task start modes", () => {
 
   test("defaultAfter none: a relation with no `after` is refused before anything is written", async () => {
     const s = makeStore(BASELINE_MODELS, { ...ALL, defaultAfter: "none" });
-    expect(
+    await expect(
       s.file({
         title: "P",
         track: "main",
@@ -471,10 +471,10 @@ describe("add_task grant refusals", () => {
   test("a start mode the grant does not list is refused, listing what it allows", async () => {
     const s = makeStore();
     const errPromise = s.file({ title: "S", track: "sidequest", start: "now" });
-    expect(errPromise).rejects.toThrow(
+    await expect(errPromise).rejects.toThrow(
       'does not allow filing track "sidequest" with start "now"',
     );
-    expect(errPromise).rejects.toThrow(
+    await expect(errPromise).rejects.toThrow(
       'track "main": start "after"; track "sidequest": start "manual"',
     );
     expect(s.tasks.size).toBe(2);
@@ -483,8 +483,8 @@ describe("add_task grant refusals", () => {
   test("a track the grant does not list is refused", async () => {
     const s = makeStore(BASELINE_MODELS, { sidequest: { start: ["manual"] } });
     const errPromise = s.file({ title: "M", track: "main" });
-    expect(errPromise).rejects.toThrow('track "main"');
-    expect(errPromise).rejects.toThrow(
+    await expect(errPromise).rejects.toThrow('track "main"');
+    await expect(errPromise).rejects.toThrow(
       'It allows: track "sidequest": start "manual"',
     );
     expect(s.tasks.size).toBe(2);
@@ -492,7 +492,7 @@ describe("add_task grant refusals", () => {
 
   test("no grant at all is refused", async () => {
     const s = makeStore(BASELINE_MODELS, null);
-    expect(s.file({ title: "M", track: "main" })).rejects.toThrow(
+    await expect(s.file({ title: "M", track: "main" })).rejects.toThrow(
       /does not allow filing tasks/,
     );
     expect(s.tasks.size).toBe(2);
@@ -517,12 +517,12 @@ describe("add_task model: the id grammar at the schema, the catalog at filing", 
       track: "main",
       model: ModelChoiceSchema.parse("sonnet-9"),
     });
-    expect(filing).rejects.toBeInstanceOf(ModelUnavailableError);
-    expect(filing).rejects.toMatchObject({ status: 400 });
-    expect(filing).rejects.toThrow(
+    await expect(filing).rejects.toBeInstanceOf(ModelUnavailableError);
+    await expect(filing).rejects.toMatchObject({ status: 400 });
+    await expect(filing).rejects.toThrow(
       "Sonnet 9 is not a model this machine knows",
     );
-    expect(filing).rejects.toThrow("pick another: Fable, Opus, Sonnet");
+    await expect(filing).rejects.toThrow("pick another: Fable, Opus, Sonnet");
     expect(s.tasks).toEqual(before);
     expect(s.armed.size).toBe(0);
   });
@@ -567,10 +567,10 @@ describe("add_task model: the id grammar at the schema, the catalog at filing", 
       track: "main",
       model: ModelChoiceSchema.parse("opus-4-6"),
     });
-    expect(filing).rejects.toThrow(
+    await expect(filing).rejects.toThrow(
       "Opus 4.6 is retired (no longer offered by Claude Code 2.2.0)",
     );
-    expect(filing).rejects.toMatchObject({
+    await expect(filing).rejects.toMatchObject({
       message: expect.not.stringContaining("Opus 4.6,"),
     });
   });
@@ -619,9 +619,9 @@ describe("add_task with background_supervisor", () => {
     expect(s.armed.has(r.task_id)).toBe(false);
   });
 
-  test("is refused without the backlog grant", () => {
+  test("is refused without the backlog grant", async () => {
     const s = makeStore(BASELINE_MODELS, INTERACTIVE);
-    expect(
+    await expect(
       s.fileBacklog({
         title: "X",
         track: "main",
@@ -631,9 +631,9 @@ describe("add_task with background_supervisor", () => {
     expect(s.backlog).toEqual([]);
   });
 
-  test("needs start manual, and takes no after / relation / model", () => {
+  test("needs start manual, and takes no after / relation / model", async () => {
     const s = makeStore(BASELINE_MODELS, BACKLOG);
-    expect(
+    await expect(
       s.fileBacklog({
         title: "X",
         track: "main",
@@ -641,7 +641,7 @@ describe("add_task with background_supervisor", () => {
         start: "after",
       }),
     ).rejects.toThrow(/manual/);
-    expect(
+    await expect(
       s.fileBacklog({
         title: "X",
         track: "main",
@@ -649,7 +649,7 @@ describe("add_task with background_supervisor", () => {
         after: [T],
       }),
     ).rejects.toThrow(/after/);
-    expect(
+    await expect(
       s.fileBacklog({
         title: "X",
         track: "main",
@@ -660,9 +660,9 @@ describe("add_task with background_supervisor", () => {
     expect(s.backlog).toEqual([]);
   });
 
-  test("an unknown background supervisor is refused by the filer", () => {
+  test("an unknown background supervisor is refused by the filer", async () => {
     const s = makeStore(BASELINE_MODELS, BACKLOG);
-    expect(
+    await expect(
       s.fileBacklog({
         title: "X",
         track: "main",
@@ -703,7 +703,7 @@ describe("add_task with supervise", () => {
   test("is refused without the grant's supervise, before anything is written", async () => {
     const s = makeStore(BASELINE_MODELS, ALL);
     const before = s.tasks.size;
-    expect(
+    await expect(
       s.file({ title: "Lead", track: "main", start: "now", supervise: true }),
     ).rejects.toThrow(/sub-supervisor/);
     expect(s.tasks.size).toBe(before);

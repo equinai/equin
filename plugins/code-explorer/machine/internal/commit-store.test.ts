@@ -114,7 +114,7 @@ describe("objectStoreRoot", () => {
         refuse,
       ),
     ).toBe(gameCheckout);
-    expect(
+    await expect(
       objectStoreRoot(
         "att-repo",
         attempt({ kind: "repo", project: "game" }, join(base, "gone")),
@@ -124,8 +124,8 @@ describe("objectStoreRoot", () => {
     ).rejects.toMatchObject({ code: "no-checkout" });
   });
 
-  test("a scratch attempt is refused: not a git checkout", () => {
-    expect(
+  test("a scratch attempt is refused: not a git checkout", async () => {
+    await expect(
       objectStoreRoot(
         "att-s",
         attempt({ kind: "scratch", profile: "p", input: null }, base),
@@ -151,7 +151,7 @@ describe("commit reads of a repo workspace", () => {
     expect(files.headSha).toBe(gameSha);
     expect(files.files.map((f) => f.path)).toEqual(["player.gd"]);
     // Equin's store has no such commit: the old answer ("not found").
-    expect(
+    await expect(
       loadCommitInfo("main", [], gameSha, projects()),
     ).rejects.toMatchObject({
       code: "missing",

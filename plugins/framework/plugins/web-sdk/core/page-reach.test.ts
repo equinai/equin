@@ -73,7 +73,7 @@ describe("loadAcrossReachLoss", () => {
 
   test("a fetch failure while the page kept its reach, its host answering, throws once asked again", async () => {
     let calls = 0;
-    expect(
+    await expect(
       loadAcrossReachLoss(() => {
         calls++;
         return Promise.reject(cancelled());
@@ -83,8 +83,8 @@ describe("loadAcrossReachLoss", () => {
     expect(calls).toBe(2);
   });
 
-  test("a link failure after beforeunload still throws", () => {
-    expect(
+  test("a link failure after beforeunload still throws", async () => {
+    await expect(
       loadAcrossReachLoss(() => {
         win.dispatchEvent(new Event("beforeunload"));
         return Promise.reject(
@@ -174,7 +174,7 @@ describe("loadAcrossReachLoss with the host probe", () => {
     answers = ["answered", "answered"];
     asked = 0;
     let calls = 0;
-    expect(
+    await expect(
       loadAcrossReachLoss(() => {
         calls++;
         return Promise.reject(webkitFailed());
@@ -187,7 +187,7 @@ describe("loadAcrossReachLoss with the host probe", () => {
 
   test("a link failure never asks the host", async () => {
     asked = 0;
-    expect(
+    await expect(
       loadAcrossReachLoss(() =>
         Promise.reject(
           new SyntaxError("Importing binding name 'b' is not found."),

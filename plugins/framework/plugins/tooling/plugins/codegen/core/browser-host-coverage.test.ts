@@ -133,10 +133,12 @@ describe("resolveHostCoverage", () => {
           `import { files } from "@plugins/disk/core";\n\nuse(files);`,
       }),
     );
-    expect(rejected).rejects.toThrow(
+    await expect(rejected).rejects.toThrow(
       'live read "disk.files" (plugins/disk/core/index.ts) is not served by the graph: served by disk/server, which is not portable: disk/server is not portable (via a → b)',
     );
-    expect(rejected).rejects.toThrow("read at plugins/app/web/view.tsx:1");
+    await expect(rejected).rejects.toThrow(
+      "read at plugins/app/web/view.tsx:1",
+    );
   });
 
   test("a read served only from machine/ must declare needsMachine", async () => {
@@ -151,7 +153,7 @@ describe("resolveHostCoverage", () => {
           `import { disk } from "../core/extra";\nuse(disk);`,
       }),
     );
-    expect(rejected).rejects.toThrow(
+    await expect(rejected).rejects.toThrow(
       'live read "app.disk" (plugins/app/core/extra.ts) is not served by the graph: served by app/machine — desktop-only',
     );
   });
@@ -166,7 +168,7 @@ describe("resolveHostCoverage", () => {
           `import { runs } from "../core/central";\nuse(runs);`,
       }),
     );
-    expect(rejected).rejects.toThrow(
+    await expect(rejected).rejects.toThrow(
       'live read "app.central-runs" (plugins/app/core/central.ts) is central\'s (origin: "central") and not `needsMachine`',
     );
     const { reads } = await resolveHostCoverage(
@@ -190,10 +192,12 @@ describe("resolveHostCoverage", () => {
           `import { saveIt } from "../core/helper";\nsaveIt();`,
       }),
     );
-    expect(rejected).rejects.toThrow(
+    await expect(rejected).rejects.toThrow(
       'endpoint "POST /api/app/save" (save, plugins/app/core/helper.ts) is not served by the graph: nothing in the repo serves it',
     );
-    expect(rejected).rejects.toThrow("called at plugins/app/core/helper.ts:3");
+    await expect(rejected).rejects.toThrow(
+      "called at plugins/app/core/helper.ts:3",
+    );
   });
 
   const PAGE_TRANSPORT_IMPORT = `import { pageTransport } from "@plugins/primitives/plugins/networking/plugins/page-transport/web";`;
@@ -222,7 +226,7 @@ describe("resolveHostCoverage", () => {
           `${PAGE_TRANSPORT_IMPORT}\nimport { files } from "@plugins/disk/core";\nuse(useLive(files), pageTransport);`,
       }),
     );
-    expect(rejected).rejects.toThrow('live read "disk.files"');
+    await expect(rejected).rejects.toThrow('live read "disk.files"');
   });
 
   test("a page-bound file holding a scope fetcher too is refused", async () => {
@@ -233,7 +237,7 @@ describe("resolveHostCoverage", () => {
           `${PAGE_TRANSPORT_IMPORT}\nexport async function act(fetchEndpoint: FetchEndpoint) { use(pageTransport); }`,
       }),
     );
-    expect(rejected).rejects.toThrow(
+    await expect(rejected).rejects.toThrow(
       "imports `pageTransport` and holds a scope fetcher too",
     );
   });
@@ -252,7 +256,7 @@ describe("resolveHostCoverage", () => {
         [pj("app/web/view.tsx")]: 'fetch("/api/disk/raw?path=x");',
       }),
     );
-    expect(rejected).rejects.toThrow(
+    await expect(rejected).rejects.toThrow(
       'a raw "/api/disk" URL is not served by the graph',
     );
     const unrouted = resolveHostCoverage(
@@ -261,10 +265,10 @@ describe("resolveHostCoverage", () => {
         [pj("app/web/view.tsx")]: 'fetch("/api/mirror/" + id);',
       }),
     );
-    expect(unrouted).rejects.toThrow(
+    await expect(unrouted).rejects.toThrow(
       'a raw "/api/mirror" URL is not served by the graph (a URL built by hand cannot declare `needsMachine`',
     );
-    expect(unrouted).rejects.toThrow("nothing in the repo serves it");
+    await expect(unrouted).rejects.toThrow("nothing in the repo serves it");
   });
 
   test("a raw URL to a member's prefix throws too: an element loading it reaches the page's server", async () => {
@@ -275,10 +279,10 @@ describe("resolveHostCoverage", () => {
           'const src = "/api/app/cover/" + id + ".svg";',
       }),
     );
-    expect(rejected).rejects.toThrow(
+    await expect(rejected).rejects.toThrow(
       'a raw "/api/app" URL is built by hand in scoped code',
     );
-    expect(rejected).rejects.toThrow("plugins/app/web/view.tsx:1");
+    await expect(rejected).rejects.toThrow("plugins/app/web/view.tsx:1");
   });
 
   test("prose naming a route is no URL; the resource runtime's own read is allowed", async () => {
@@ -307,13 +311,13 @@ describe("resolveHostCoverage", () => {
             `import { ping } from "@plugins/app/core";\nuse(ping);`,
         }),
       );
-      expect(rejected).rejects.toThrow(
+      await expect(rejected).rejects.toThrow(
         `plugins/app/server/index.ts: \`httpRoutes\` key \`${key}\` ${why}`,
       );
     }
     // A bare template key is not valid source: the module graph refuses the
     // barrel (its imports cannot be scanned) before the guard reads its keys.
-    expect(
+    await expect(
       resolveHostCoverage(
         inputs({
           ...BASE,
@@ -334,7 +338,7 @@ describe("resolveHostCoverage", () => {
             `import { ping } from "../core";\nexport default { httpRoutes: { [ping.route]: h, ${entry} } };`,
         }),
       );
-      expect(rejected).rejects.toThrow("is not a `key: handler` pair");
+      await expect(rejected).rejects.toThrow("is not a `key: handler` pair");
     }
     const notObject = resolveHostCoverage(
       inputs({
@@ -343,7 +347,9 @@ describe("resolveHostCoverage", () => {
           "const routes = {};\nexport default { httpRoutes: routes };",
       }),
     );
-    expect(notObject).rejects.toThrow("`httpRoutes` is not one object literal");
+    await expect(notObject).rejects.toThrow(
+      "`httpRoutes` is not one object literal",
+    );
   });
 
   test("a bad httpRoutes key in a NON-member barrel throws too (every backend barrel is read)", async () => {
@@ -354,7 +360,7 @@ describe("resolveHostCoverage", () => {
           "export default { httpRoutes: { [ROUTE_KEY]: h } };",
       }),
     );
-    expect(rejected).rejects.toThrow(
+    await expect(rejected).rejects.toThrow(
       "plugins/disk/machine/index.ts: `httpRoutes` key `[ROUTE_KEY]` is not readable",
     );
   });

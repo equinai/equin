@@ -46,9 +46,9 @@ describe("probeNewConnection", () => {
     expect(pendingAtLook).toBe(true);
   });
 
-  test("a connect that fails before the bound fails the probe, with no look", () => {
+  test("a connect that fails before the bound fails the probe, with no look", async () => {
     const looks: number[] = [];
-    expect(
+    await expect(
       probeNewConnection({
         stallMs: 1_000,
         connect: () => Promise.reject(new Error("refused")),
@@ -61,7 +61,7 @@ describe("probeNewConnection", () => {
     expect(looks).toEqual([]);
   });
 
-  test("a stalled connect that then misses its deadline still fails loudly, after the look", () => {
+  test("a stalled connect that then misses its deadline still fails loudly, after the look", async () => {
     const connect = deferred();
     const looks: number[] = [];
     const probe = probeNewConnection({
@@ -72,11 +72,11 @@ describe("probeNewConnection", () => {
         connect.reject(new Error("no reply within 60000ms"));
       },
     });
-    expect(probe).rejects.toThrow("no reply within 60000ms");
+    await expect(probe).rejects.toThrow("no reply within 60000ms");
     expect(looks).toEqual([10]);
   });
 
-  test("a failed look and a failed connect are both reported", () => {
+  test("a failed look and a failed connect are both reported", async () => {
     const connect = deferred();
     const probe = probeNewConnection({
       stallMs: 10,
@@ -86,7 +86,7 @@ describe("probeNewConnection", () => {
         throw new Error("look lost");
       },
     });
-    expect(probe).rejects.toThrow(
+    await expect(probe).rejects.toThrow(
       "a new connection stalled, and the look at the cluster failed too",
     );
   });

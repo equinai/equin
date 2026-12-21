@@ -164,5 +164,5 @@ test("a read-set recorded before code keys existed is a MISS", async () => {
 
 test("a check whose closure reaches other checks (the registry) throws", async () => {
   // Rejected synchronously-settled under bun:test: no await (test-layout).
-  expect(codeKeyOf(REACHING_CHECK)).rejects.toThrow(/other check module/);
+  await expect(codeKeyOf(REACHING_CHECK)).rejects.toThrow(/other check module/);
 });

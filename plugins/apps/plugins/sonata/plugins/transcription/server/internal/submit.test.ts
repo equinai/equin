@@ -40,7 +40,7 @@ describe("resolveWorkspaceFile", () => {
     ).toEndWith("/ws/score.musicxml");
   });
 
-  test("rejects every way out", () => {
+  test("rejects every way out", async () => {
     for (const p of [
       "../secret.xml",
       join(root, "secret.xml"),
@@ -48,14 +48,16 @@ describe("resolveWorkspaceFile", () => {
       ".",
       "sub/../..",
     ]) {
-      expect(resolveWorkspaceFile(ws, p)).rejects.toBeInstanceOf(
+      await expect(resolveWorkspaceFile(ws, p)).rejects.toBeInstanceOf(
         WorkspaceEscapeError,
       );
     }
   });
 
-  test("a missing file throws", () => {
-    expect(resolveWorkspaceFile(ws, "nope.xml")).rejects.toThrow("ENOENT");
+  test("a missing file throws", async () => {
+    await expect(resolveWorkspaceFile(ws, "nope.xml")).rejects.toThrow(
+      "ENOENT",
+    );
   });
 });
 
@@ -126,7 +128,7 @@ describe("submitTranscription", () => {
     expect(calls.delivered).toEqual(["conv-1", "conv-1"]);
   });
 
-  test("a parse error comes back as feedback, and nothing is marked", () => {
+  test("a parse error comes back as feedback, and nothing is marked", async () => {
     const { deps, calls } = fakes({
       importThrows: new FakeParseError("[musicxml] <kind> in measure 3: bad"),
     });
@@ -134,16 +136,16 @@ describe("submitTranscription", () => {
       { conversationId: "conv-1", path: "score.musicxml" },
       deps,
     );
-    expect(run).rejects.toBeInstanceOf(TranscriptionRejectedError);
-    expect(run).rejects.toThrow("<kind> in measure 3");
+    await expect(run).rejects.toBeInstanceOf(TranscriptionRejectedError);
+    await expect(run).rejects.toThrow("<kind> in measure 3");
     expect(calls.ready).toEqual([]);
     expect(calls.delivered).toEqual([]);
   });
 
-  test("any other import failure propagates as is", () => {
+  test("any other import failure propagates as is", async () => {
     const boom = new Error("db down");
     const { deps, calls } = fakes({ importThrows: boom });
-    expect(
+    await expect(
       submitTranscription(
         { conversationId: "conv-1", path: "score.musicxml" },
         deps,
@@ -152,9 +154,9 @@ describe("submitTranscription", () => {
     expect(calls.ready).toEqual([]);
   });
 
-  test("refuses a path outside the workspace", () => {
+  test("refuses a path outside the workspace", async () => {
     const { deps, calls } = fakes();
-    expect(
+    await expect(
       submitTranscription(
         { conversationId: "conv-1", path: "../secret.xml" },
         deps,
@@ -163,9 +165,9 @@ describe("submitTranscription", () => {
     expect(calls.imported).toEqual([]);
   });
 
-  test("refuses a conversation of another profile", () => {
+  test("refuses a conversation of another profile", async () => {
     const { deps, calls } = fakes({ profile: "other.profile" });
-    expect(
+    await expect(
       submitTranscription(
         { conversationId: "conv-1", path: "score.musicxml" },
         deps,

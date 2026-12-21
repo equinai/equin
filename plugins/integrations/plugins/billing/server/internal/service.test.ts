@@ -526,7 +526,7 @@ describe("service.fetch", () => {
       r: Request,
       o: { free: string },
     ) => Promise<unknown>;
-    expect(cast(mapsReq(), { free: "details" })).rejects.toThrow(
+    await expect(cast(mapsReq(), { free: "details" })).rejects.toThrow(
       /no free call "details"/,
     );
   });

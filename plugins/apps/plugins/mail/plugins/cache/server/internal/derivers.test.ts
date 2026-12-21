@@ -430,9 +430,9 @@ describe("mail cache: row derivers and the residual", () => {
     const h = harness(new Set(), ["t27"]);
     await h.cache.window(win(inbox, 5));
     // No derived rule: the provider's counts are estimates.
-    expect(h.cache.count(inboxW)).rejects.toThrow(/derived column/);
+    await expect(h.cache.count(inboxW)).rejects.toThrow(/derived column/);
     // A provider-evaluated column.
-    expect(
+    await expect(
       h.cache.count({
         and: [{ column: "subject", op: "contains", operand: "s" }, codeW],
       }),
@@ -440,14 +440,14 @@ describe("mail cache: row derivers and the residual", () => {
     // A residual no deriver names the candidates of.
     const open = harness();
     await open.cache.window(win(inbox, 5));
-    expect(open.cache.count(inboxCode)).rejects.toThrow(/candidates/);
+    await expect(open.cache.count(inboxCode)).rejects.toThrow(/candidates/);
   });
 
   test("a rule mixing the provider's columns with derived ones under one or is refused", async () => {
     const h = harness();
-    expect(h.cache.window(win(fOr(inbox, code) as Filter, 5))).rejects.toThrow(
-      /mixes/,
-    );
+    await expect(
+      h.cache.window(win(fOr(inbox, code) as Filter, 5)),
+    ).rejects.toThrow(/mixes/);
   });
 
   test("a thread its deriver holds is no row of any window, and the window reads on to fill its page", async () => {
@@ -636,7 +636,7 @@ describe("mail cache: folds (one head row per bundle, standing for the whole bun
   test("a fold's op names the base query only: a residual is refused", async () => {
     const h = harness(new Set(), undefined, [], false, true);
     await h.cache.window(win(inbox, 5));
-    expect(
+    await expect(
       h.cache.applyFold(
         { where: codeFold, fold: "code", through: new Date() },
         { kind: "archive" },

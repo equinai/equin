@@ -233,7 +233,7 @@ describe("createQuotaPacer", () => {
     await Promise.resolve();
     expect(small.done).toBe(false); // FIFO: behind the big one
     ac.abort(new Error("gone"));
-    expect(big).rejects.toThrow("gone");
+    await expect(big).rejects.toThrow("gone");
     await Promise.resolve();
     expect(small.done).toBe(true);
     expect(pacer.stats().queued.foreground).toBe(0);
@@ -260,7 +260,7 @@ describe("createQuotaPacer", () => {
     });
     expect(log).toEqual(["begin late", "begin gone"]);
     ac.abort(new Error("gone"));
-    expect(gone).rejects.toThrow("gone");
+    await expect(gone).rejects.toThrow("gone");
     expect(log).toEqual(["begin late", "begin gone", "end gone"]);
     await c.advance(60_000);
     expect(late.done).toBe(true);

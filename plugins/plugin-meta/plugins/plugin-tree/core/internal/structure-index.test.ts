@@ -286,7 +286,7 @@ describe("createStructureIndex with fieldsOf", () => {
 
   test("an unanswered plugin fails loudly", async () => {
     const { io } = fieldsRepo(BASE);
-    expect(
+    await expect(
       createStructureIndex(ROOT, "pkgs", {
         ...io,
         fieldsOf: async () => new Map(),

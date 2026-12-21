@@ -78,7 +78,7 @@ describe("defineBillingAdapter", () => {
         },
       }),
     });
-    expect(adapter.read()).rejects.toThrow(
+    await expect(adapter.read()).rejects.toThrow(
       /is a quota meter; its adapter read a spend/,
     );
   });

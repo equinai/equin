@@ -247,7 +247,7 @@ describe("writes", () => {
   test("a value the field's schema refuses is not written", () =>
     run(async () => {
       const before = edits.length;
-      expect(
+      await expect(
         setConfigByPath(ALPHA, "enabled", "not-a-bool", { writer }),
       ).rejects.toBeInstanceOf(Error);
       expect(edits.length).toBe(before);
@@ -389,7 +389,7 @@ describe("conflict resolution", () => {
       await reloadConfigDocument(ALPHA, "");
       const before = await read(file(ALPHA, "override"));
       const editCount = edits.length;
-      expect(
+      await expect(
         setConfigByPath(ALPHA, "title", "from-screen", { writer }),
       ).rejects.toThrow("has a conflict");
       expect(await read(file(ALPHA, "override"))).toEqual(before);
@@ -637,7 +637,7 @@ describe("automatic merge at boot", () => {
       );
       expect((await readAutoMerge(GAMMA))?.status).toBe("undone");
       expect(getConfig(gamma)).toEqual(NEW_ORIGIN);
-      expect(undoAutoMergeByPath(GAMMA, { writer })).rejects.toThrow(
+      await expect(undoAutoMergeByPath(GAMMA, { writer })).rejects.toThrow(
         "no automatic merge to undo",
       );
     }));
@@ -655,7 +655,7 @@ describe("automatic merge at boot", () => {
       expect((await readAutoMerge(GAMMA))?.status).toBe("current");
       await setConfig(gamma, "title", "mine", { writer });
       expect((await readAutoMerge(GAMMA))?.status).toBe("edited");
-      expect(undoAutoMergeByPath(GAMMA, { writer })).rejects.toThrow(
+      await expect(undoAutoMergeByPath(GAMMA, { writer })).rejects.toThrow(
         "changed since",
       );
       expect(getConfig(gamma).title).toBe("mine");
@@ -669,7 +669,7 @@ describe("automatic merge at boot", () => {
       await seed(file(GAMMA, "origin"), { enabled: true, title: "newer" });
       await reloadConfigDocument(GAMMA, "");
       expect((await readAutoMerge(GAMMA))?.status).toBe("superseded");
-      expect(undoAutoMergeByPath(GAMMA, { writer })).rejects.toThrow(
+      await expect(undoAutoMergeByPath(GAMMA, { writer })).rejects.toThrow(
         "superseded",
       );
     }));
@@ -908,10 +908,10 @@ describe("chained automatic merges (two updates, no review between)", () => {
       expect(state.record.decisions.map((d) => d.path)).toEqual([["prompt"]]);
       expect(state.status).toBe("edited");
       expect(state.editedFields).toEqual(["enabled"]);
-      expect(undoAutoMergeByPath(ZETA, { writer })).rejects.toThrow(
+      await expect(undoAutoMergeByPath(ZETA, { writer })).rejects.toThrow(
         "changed since",
       );
-      expect(
+      await expect(
         resolveAutoMergeFieldByPath(
           ZETA,
           { recordId: state.record.id, path: ["enabled"], choice: "mine" },
@@ -1004,10 +1004,10 @@ describe("reviewing an automatic merge per field", () => {
       const state = (await readAutoMerge(GAMMA))!;
       expect(state.status).toBe("edited");
       expect(state.editedFields).toEqual(["title"]);
-      expect(resolve(id, "title", "new-default")).rejects.toThrow(
+      await expect(resolve(id, "title", "new-default")).rejects.toThrow(
         "changed since",
       );
-      expect(resolve("other", "enabled", "keep")).rejects.toThrow(
+      await expect(resolve("other", "enabled", "keep")).rejects.toThrow(
         "replaced it",
       );
       // A field the user did not edit can still be reviewed.
@@ -1086,7 +1086,7 @@ describe("reviewing a value both sides changed inside a list row", () => {
   test("a deep path the merge made no choice at is refused", () =>
     run(async () => {
       const id = await merged();
-      expect(
+      await expect(
         resolveAutoMergeFieldByPath(
           EPSILON,
           { recordId: id, path: ["rows", "[id:b]", "label"], choice: "mine" },
@@ -1142,7 +1142,9 @@ describe("reviewing the merge's provisional picks", () => {
           inUse: "theirs",
         },
       ]);
-      expect(choose(id, ["rows", "[id:b]"], "both")).rejects.toThrow("clash");
+      await expect(choose(id, ["rows", "[id:b]"], "both")).rejects.toThrow(
+        "clash",
+      );
       await choose(id, ["rows", "[id:b]"], "mine");
       expect(getConfig(epsilon).rows).toEqual(
         rows(["a", "a"], ["b", "mine"], ["c", "c"]),

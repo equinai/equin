@@ -51,6 +51,31 @@ async function writeElsewhere(reason: string, setAt = Date.now()) {
   await rename(tmp, latchFile());
 }
 
+/**
+ * Another process's write to the latch, then its mtime bumped every tick (as
+ * the sentinel refreshes it) until this process's watch has read it. A watch
+ * opened just after another one closed can miss the first write — bun's macOS
+ * fs.watch restarts the process's one FSEvents stream whenever a watch opens or
+ * closes and drops what lands in the gap (never delivered; about 1 in 8 such
+ * writes on bun 1.5, 1 in 150 on 1.4). The latch bounds that by the sentinel's
+ * next refresh (latch.ts, "A MISSED event"), so the test leans on the same.
+ * No flaw: fs.watch has no signal that its stream is live.
+ */
+async function writeUntilHeard(write: () => Promise<void>): Promise<void> {
+  let heard = false;
+  const read = _nextLatchReadForTests().then(() => {
+    heard = true;
+  });
+  await write();
+  while (!heard) {
+    await Promise.race([read, Bun.sleep(100)]);
+    if (!heard) {
+      const t = Date.now() / 1000;
+      await utimes(latchFile(), t, t);
+    }
+  }
+}
+
 async function backdateLatch(ageMs: number): Promise<void> {
   const t = (Date.now() - ageMs) / 1000;
   await utimes(latchFile(), t, t);
@@ -128,8 +153,8 @@ describe("the lease: lapse is judged from the held mtime against the clock", () 
     expect(isUnderDuress()).toBe(true);
   });
 
-  test("refresh when absent throws — refresh without set is a lifecycle bug", () => {
-    expect(refreshDuress()).rejects.toThrow(/no latch/);
+  test("refresh when absent throws — refresh without set is a lifecycle bug", async () => {
+    await expect(refreshDuress()).rejects.toThrow(/no latch/);
   });
 });
 
@@ -138,9 +163,7 @@ describe("other processes' writes reach the gate through the watch", () => {
     await watchDuress();
     expect(isUnderDuress()).toBe(false);
 
-    const read = _nextLatchReadForTests();
-    await writeElsewhere("elsewhere", 1234);
-    await read;
+    await writeUntilHeard(() => writeElsewhere("elsewhere", 1234));
     expect(isUnderDuress()).toBe(true);
     expect(duressEpisode()).toBe(1234);
 
@@ -255,9 +278,7 @@ describe("the latch's own failures are reported, never thrown; a later gate read
     await writeElsewhere("good", 7);
     await watchDuress();
     expect(duressEpisode()).toBe(7);
-    const read = _nextLatchReadForTests();
-    await writeFile(latchFile(), "{not json");
-    await read;
+    await writeUntilHeard(() => writeFile(latchFile(), "{not json"));
     expect(duressEpisode()).toBe(7);
     expect(reports.some((m) => m.includes("re-reading"))).toBe(true);
   });

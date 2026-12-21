@@ -380,7 +380,7 @@ test("a reaped worktree still measures its branch from the main repo", async () 
 
     // The directory is gone: a determinate state, and the git runner says so with
     // its own error class rather than a generic failure.
-    expect(readPendingInWorktree(wt, "main")).rejects.toBeInstanceOf(
+    await expect(readPendingInWorktree(wt, "main")).rejects.toBeInstanceOf(
       WorktreeGoneError,
     );
 
@@ -422,12 +422,16 @@ test("a git failure throws — it never resolves to a confident zero", async () 
   try {
     // Not a repository (present, but no git): every read must fail loudly. An
     // absorbed `{ahead: 0}` / `[]` here is exactly what would offer the drop.
-    expect(refExists(dir, "refs/heads/main")).rejects.toBeInstanceOf(GitError);
-    expect(
+    await expect(refExists(dir, "refs/heads/main")).rejects.toBeInstanceOf(
+      GitError,
+    );
+    await expect(
       readPendingFromBranchRef(dir, "refs/heads/main", "main"),
     ).rejects.toBeInstanceOf(GitError);
-    expect(readPendingInWorktree(dir, "main")).rejects.toBeInstanceOf(GitError);
-    expect(
+    await expect(readPendingInWorktree(dir, "main")).rejects.toBeInstanceOf(
+      GitError,
+    );
+    await expect(
       readLanded(
         dir,
         { attemptId: "att-none", convIds: new Set(["conv-1"]) },
@@ -435,7 +439,7 @@ test("a git failure throws — it never resolves to a confident zero", async () 
         "refs/heads/main",
       ),
     ).rejects.toBeInstanceOf(GitError);
-    expect(
+    await expect(
       probeHeadMain(dir, { kind: "project", root: dir }),
     ).rejects.toBeInstanceOf(GitError);
   } finally {

@@ -74,7 +74,7 @@ for (const [form, copy] of Object.entries(copies)) {
     test("never overwrites an existing file", async () => {
       const dst = joinAppPath(dir, "index.copy");
       writeFileSync(dst, "other\n");
-      expect(copy(realIndex, seenOf(realIndex), dst)).rejects.toThrow();
+      await expect(copy(realIndex, seenOf(realIndex), dst)).rejects.toThrow();
     });
   });
 }

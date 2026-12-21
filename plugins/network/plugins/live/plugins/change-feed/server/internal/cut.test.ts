@@ -35,7 +35,7 @@ describe("feedCut", () => {
       notify: () => delay(50),
       deadlineMs: 5,
     });
-    expect(cut()).rejects.toThrow("its barrier did not arrive");
+    await expect(cut()).rejects.toThrow("its barrier did not arrive");
     // Past the NOTIFY too, so a leaked rejection would have been reported.
     await delay(80);
     expect(unhandled).toEqual([]);

@@ -146,21 +146,21 @@ describe("stall store", () => {
     expect(opens()).toBe(2);
   });
 
-  it("throws a failed upgrade's own error, never an absorbed AbortError", () => {
+  it("throws a failed upgrade's own error, never an absorbed AbortError", async () => {
     const { store, fail } = fakeIdb();
     fail.upgrade = new DOMException("store exists", "ConstraintError");
-    expect(store.all()).rejects.toThrow("store exists");
+    await expect(store.all()).rejects.toThrow("store exists");
   });
 
-  it("throws what our request throws synchronously, whatever its name", () => {
+  it("throws what our request throws synchronously, whatever its name", async () => {
     const { store, fail } = fakeIdb();
     fail.sync = unknown("The serialized value is too large");
-    expect(store.put(RECORD)).rejects.toThrow("too large");
+    await expect(store.put(RECORD)).rejects.toThrow("too large");
   });
 
-  it("throws its own faults", () => {
+  it("throws its own faults", async () => {
     const { store, fail } = fakeIdb();
     fail.request = new DOMException("cannot clone", "DataCloneError");
-    expect(store.put(RECORD)).rejects.toThrow("cannot clone");
+    await expect(store.put(RECORD)).rejects.toThrow("cannot clone");
   });
 });

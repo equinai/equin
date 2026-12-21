@@ -38,12 +38,12 @@ describe("checkDeployGates", () => {
     });
   });
 
-  test("a gate that cannot decide fails the check rather than passing", () => {
+  test("a gate that cannot decide fails the check rather than passing", async () => {
     const broken: DeployGate = {
       id: "broken",
       check: () => Promise.reject(new Error("store offline")),
     };
-    expect(checkDeployGates(subject, [broken])).rejects.toThrow(
+    await expect(checkDeployGates(subject, [broken])).rejects.toThrow(
       "store offline",
     );
   });

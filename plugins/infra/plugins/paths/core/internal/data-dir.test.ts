@@ -198,7 +198,7 @@ test("ensureSync() creates the directory and returns it", () => {
   expect(dir.ensureSync()).toBe(expected);
 });
 
-test("ensure() throws when the target exists and is NOT a directory", () => {
+test("ensure() throws when the target exists and is NOT a directory", async () => {
   // The trap this guard exists for: several root entries are loose FILES today
   // (`duress.latch`, `gateway.pid`, the `*.jsonl` sinks). Pointing a
   // declaration's `legacyLocation` at one of those would otherwise try to mkdir
@@ -215,16 +215,16 @@ test("ensure() throws when the target exists and is NOT a directory", () => {
     legacyLocation: { path: "some.latch", reason: "loose file at the root" },
   });
 
-  expect(dir.ensure()).rejects.toThrow(/is NOT a directory/);
+  await expect(dir.ensure()).rejects.toThrow(/is NOT a directory/);
   expect(() => dir.ensureSync()).toThrow(/is NOT a directory/);
 });
 
-test("ensure() still fails loudly when a FILE sits higher up the path", () => {
+test("ensure() still fails loudly when a FILE sits higher up the path", async () => {
   const root = asAppPath(mkdtempSync(join(tmpdir(), "data-dir-notdir-up-")));
   writeFileSync(joinAppPath(root, "cache"), "a file where the kind dir goes");
   setEnv("DIR", root);
   const dir = defineDataDir(spec("notdir-up-fixture"));
-  expect(dir.ensure()).rejects.toThrow(/ENOTDIR|EEXIST/);
+  await expect(dir.ensure()).rejects.toThrow(/ENOTDIR|EEXIST/);
 });
 
 test("isDataDir accepts a real declaration and rejects a shape without subdir()", () => {
@@ -325,13 +325,15 @@ test("subdir() rejects anything but one lowercase segment", () => {
     expect(() => dir.subdir(bad)).toThrow(/must match/);
 });
 
-test("an area's ensure() shares the not-a-directory guard", () => {
+test("an area's ensure() shares the not-a-directory guard", async () => {
   const root = asAppPath(mkdtempSync(join(tmpdir(), "data-dir-area-notdir-")));
   setEnv("DIR", root);
   const dir = defineDataDir(spec("area-notdir"));
   mkdirSync(dir.path, { recursive: true });
   writeFileSync(dir.file("blob"), "a file, not an area");
-  expect(dir.subdir("blob").ensure()).rejects.toThrow(/is NOT a directory/);
+  await expect(dir.subdir("blob").ensure()).rejects.toThrow(
+    /is NOT a directory/,
+  );
   expect(() => dir.subdir("blob").ensureSync()).toThrow(/is NOT a directory/);
 });
 
@@ -498,7 +500,7 @@ test("a split copy (old is a real dir AND the destination exists) fails every re
   asMover();
   await settle(dir, bystander);
   expect(() => dir.ensureSync()).toThrow(/SPLIT COPY/);
-  expect(dir.ensure()).rejects.toThrow(/SPLIT COPY/);
+  await expect(dir.ensure()).rejects.toThrow(/SPLIT COPY/);
   // Only that dir: another move settled in the same pass reads fine.
   expect(bystander.path).toBe(
     joinAppPath(root, "state", "move-conflict-bystander"),

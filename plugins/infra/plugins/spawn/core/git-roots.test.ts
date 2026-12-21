@@ -34,8 +34,8 @@ test("getMainRepoRoot resolves the main checkout owning .git", async () => {
 test("throws outside a git repo instead of absorbing to empty", async () => {
   const dir = mkdtempSync(join(tmpdir(), "sg-spawn-norepo-"));
   try {
-    expect(getWorktreeRoot(dir)).rejects.toBeInstanceOf(SpawnFailedError);
-    expect(getMainRepoRoot(dir)).rejects.toBeInstanceOf(SpawnFailedError);
+    await expect(getWorktreeRoot(dir)).rejects.toBeInstanceOf(SpawnFailedError);
+    await expect(getMainRepoRoot(dir)).rejects.toBeInstanceOf(SpawnFailedError);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

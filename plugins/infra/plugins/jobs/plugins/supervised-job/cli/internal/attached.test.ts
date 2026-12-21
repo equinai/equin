@@ -80,6 +80,6 @@ describe("runAttached", () => {
   test("a run id already ended is refused, not overwritten", async () => {
     const id = runId();
     expect(await run(id, "true")).toBe(0);
-    expect(run(id, "true")).rejects.toThrow(/run ids must be unique/);
+    await expect(run(id, "true")).rejects.toThrow(/run ids must be unique/);
   });
 });

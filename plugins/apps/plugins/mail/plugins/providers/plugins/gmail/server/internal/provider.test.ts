@@ -1160,7 +1160,7 @@ describe("Gmail provider: writes", () => {
 
   test("an outgoing message must carry the Message-ID it is reconciled by", async () => {
     const g = gmail(() => undefined);
-    expect(
+    await expect(
       g.provider.send({
         mime: mime("<a@x>"),
         threadId: null,
@@ -1235,7 +1235,7 @@ describe("Gmail provider: label tree writes", () => {
 
   test("a label cannot move under itself", async () => {
     const { g } = tree();
-    expect(
+    await expect(
       g.provider.moveMailbox(
         nativeMailboxId("Label_1"),
         nativeMailboxId("Label_3"),
@@ -1281,7 +1281,7 @@ describe("Gmail provider: label tree writes", () => {
     patches.length = 0;
     await g.provider.deleteMailbox(nativeMailboxId("Label_7"));
     expect(patches).toEqual([{ id: "Label_8", body: { name: "x" } }]);
-    expect(
+    await expect(
       g.provider.moveMailbox(
         nativeMailboxId("Label_7"),
         nativeMailboxId("Label_4"),
@@ -1326,7 +1326,7 @@ describe("Gmail provider: label tree writes", () => {
       },
       { id: "Label_4", body: { color: null } },
     ]);
-    expect(
+    await expect(
       g.provider.setMailboxColor(nativeMailboxId("Label_4"), {
         background: "#123456",
         text: "#ffffff",
@@ -1390,7 +1390,7 @@ describe("Gmail provider: the send-as identity", () => {
       displayName: "Mia Moreau",
       signature: null,
     });
-    expect(provider.sendIdentity("other@x.test")).rejects.toThrow(
+    await expect(provider.sendIdentity("other@x.test")).rejects.toThrow(
       /no send-as identity for other@x\.test/,
     );
   });

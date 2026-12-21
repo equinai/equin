@@ -1141,6 +1141,8 @@ describe("the sidebar loader reads the column", () => {
     await t.db.execute(
       sql`UPDATE page_blocks SET doc_rank = NULL WHERE id = 'W'`,
     );
-    expect(loadPages(t.db)).rejects.toThrow(/live page W .* has no doc_rank/);
+    await expect(loadPages(t.db)).rejects.toThrow(
+      /live page W .* has no doc_rank/,
+    );
   });
 });

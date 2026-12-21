@@ -106,7 +106,7 @@ confined("spawnConfined", () => {
   test("refuses a program outside every readOnly path", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "confined-test-"));
     try {
-      expect(
+      await expect(
         spawnConfined([TRUE], {
           readOnly: [workDir],
           workDir,

@@ -63,11 +63,14 @@ describe("setApiKey", () => {
     ["a line break", "AQ.Ab8RN6\nKq3xT"],
     ["a zero-width space", "AQ.Ab8RN6\u200bKq3xT"],
     ["a smart quote", "AQ.Ab8RN6\u2019Kq3xT"],
-  ])("%s inside the key is refused in words, before any call", (_l, key) => {
-    expect(setApiKey("keyed", key)).rejects.toThrow(
-      /a character inside it no key contains/,
-    );
-    expect(verified).toEqual([]);
-    expect(stored).toEqual([]);
-  });
+  ])(
+    "%s inside the key is refused in words, before any call",
+    async (_l, key) => {
+      await expect(setApiKey("keyed", key)).rejects.toThrow(
+        /a character inside it no key contains/,
+      );
+      expect(verified).toEqual([]);
+      expect(stored).toEqual([]);
+    },
+  );
 });

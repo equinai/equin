@@ -79,8 +79,10 @@ describe("readIgnoredEntries", () => {
     });
   });
 
-  test("a missing folder and a path climbing out are refused", () => {
-    expect(readIgnoredEntries(root, "nope")).rejects.toThrow(/No such folder/);
+  test("a missing folder and a path climbing out are refused", async () => {
+    await expect(readIgnoredEntries(root, "nope")).rejects.toThrow(
+      /No such folder/,
+    );
     expect(() => folderIn(root, "../x")).toThrow(/Not a folder path/);
     expect(() => folderIn(root, "/abs")).toThrow(/Not a folder path/);
     expect(() => folderIn(root, "a//b")).toThrow(/Not a folder path/);

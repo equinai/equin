@@ -137,7 +137,7 @@ describe("the placement job, model stubbed", () => {
 
   test("any other error is thrown", async () => {
     const h = harness(() => Promise.reject(new TypeError("bug")));
-    expect(placeAutoMerge(target, h.deps)).rejects.toThrow("bug");
+    await expect(placeAutoMerge(target, h.deps)).rejects.toThrow("bug");
   });
 
   test("no Claude account that can run: nothing is asked", async () => {

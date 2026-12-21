@@ -315,7 +315,7 @@ describe("a prompt carrying its attached images", () => {
     );
     const bytes = new TextEncoder().encode(JSON.stringify(promptLine) + "\n");
     await held.catchUp("a.jsonl", bytes.length, wholeBytes(bytes));
-    expect(held.events()).rejects.toThrow("image read failed");
+    await expect(held.events()).rejects.toThrow("image read failed");
     await held.events().catch((err: unknown) => {
       if (!(err instanceof Error) || err.message !== "image read failed")
         throw err;

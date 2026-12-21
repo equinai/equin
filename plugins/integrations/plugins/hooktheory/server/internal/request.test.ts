@@ -162,8 +162,8 @@ describe("getTheorytabSection", () => {
       hooktheory: () => new Response(UNKNOWN_SECTION_400_JSON, { status: 400 }),
     });
     const failed = getTheorytabSection("zzzzzzzzzzz");
-    expect(failed).rejects.toBeInstanceOf(HooktheorySectionNotFoundError);
-    expect(failed).rejects.toMatchObject({ sectionId: "zzzzzzzzzzz" });
+    await expect(failed).rejects.toBeInstanceOf(HooktheorySectionNotFoundError);
+    await expect(failed).rejects.toMatchObject({ sectionId: "zzzzzzzzzzz" });
   });
 
   it("keeps any other non-2xx a plain HooktheoryApiError", async () => {
@@ -171,20 +171,22 @@ describe("getTheorytabSection", () => {
       hooktheory: () => new Response("", { status: 503 }),
     });
     const failed = getTheorytabSection("_NgbRXeYgQA");
-    expect(failed).rejects.toBeInstanceOf(HooktheoryApiError);
-    expect(failed).rejects.not.toBeInstanceOf(HooktheorySectionNotFoundError);
-    expect(failed).rejects.toMatchObject({ status: 503 });
+    await expect(failed).rejects.toBeInstanceOf(HooktheoryApiError);
+    await expect(failed).rejects.not.toBeInstanceOf(
+      HooktheorySectionNotFoundError,
+    );
+    await expect(failed).rejects.toMatchObject({ status: 503 });
   });
 
   it("refuses an id that could leave the section path, before any request", async () => {
     const calls = stubFetch({ hooktheory: () => jsonReply({}) });
-    expect(getTheorytabSection("..")).rejects.toBeInstanceOf(Error);
+    await expect(getTheorytabSection("..")).rejects.toBeInstanceOf(Error);
     expect(calls).toHaveLength(0);
   });
 
   it("throws naming the field when a 2xx body has the wrong shape", async () => {
     stubFetch({ hooktheory: () => jsonReply({ ID: 1, song: "x" }) });
-    expect(getTheorytabSection("_NgbRXeYgQA")).rejects.toThrow(
+    await expect(getTheorytabSection("_NgbRXeYgQA")).rejects.toThrow(
       /Hooktheory \/songs\/public\/_NgbRXeYgQA response did not match the expected shape — jsonData: /,
     );
   });
@@ -234,8 +236,8 @@ describe("signed-in calls", () => {
       hooktheory: () => jsonReply([]),
     });
     const failed = getTrendSongs(["1", "5"], 1);
-    expect(failed).rejects.toBeInstanceOf(HooktheoryNotSignedInError);
-    expect(failed).rejects.toMatchObject({
+    await expect(failed).rejects.toBeInstanceOf(HooktheoryNotSignedInError);
+    await expect(failed).rejects.toMatchObject({
       message: "Sign in to Hooktheory in Settings → Accounts",
     });
     expect(calls.some((c) => c.url.includes("hooktheory.com"))).toBe(false);
@@ -252,9 +254,11 @@ describe("signed-in calls", () => {
     });
     const failed = getTrendNodes(["1"]);
     // Not a sign-in problem: signing in is not the way out of it.
-    expect(failed).rejects.not.toBeInstanceOf(HooktheoryNotSignedInError);
-    expect(failed).rejects.toBeInstanceOf(HooktheoryProviderUnavailableError);
-    expect(failed).rejects.toThrow(/unknown provider "hooktheory"/);
+    await expect(failed).rejects.not.toBeInstanceOf(HooktheoryNotSignedInError);
+    await expect(failed).rejects.toBeInstanceOf(
+      HooktheoryProviderUnavailableError,
+    );
+    await expect(failed).rejects.toThrow(/unknown provider "hooktheory"/);
   });
 
   it("tells the user to sign in again when Hooktheory refuses the token", async () => {
@@ -267,8 +271,8 @@ describe("signed-in calls", () => {
         }),
     });
     const failed = getTrendNodes(["1", "4"]);
-    expect(failed).rejects.toBeInstanceOf(HooktheoryApiError);
-    expect(failed).rejects.toMatchObject({
+    await expect(failed).rejects.toBeInstanceOf(HooktheoryApiError);
+    await expect(failed).rejects.toMatchObject({
       status: 401,
       message:
         "Hooktheory request failed (HTTP 401): Unauthorized (#401) — sign in to Hooktheory again in Settings → Accounts",
@@ -280,8 +284,8 @@ describe("signed-in calls", () => {
       token: SIGNED_IN,
       hooktheory: () => jsonReply([]),
     });
-    expect(getTrendNodes(["1,4"])).rejects.toBeInstanceOf(Error);
-    expect(getTrendSongs([], 1)).rejects.toBeInstanceOf(Error);
+    await expect(getTrendNodes(["1,4"])).rejects.toBeInstanceOf(Error);
+    await expect(getTrendSongs([], 1)).rejects.toBeInstanceOf(Error);
     expect(calls).toHaveLength(0);
   });
 });

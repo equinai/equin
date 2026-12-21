@@ -65,7 +65,7 @@ describe("dedupeDynamicImportEdits", () => {
     )(load) as (k: string) => Promise<number>;
     const first = once("a");
     expect(once("a")).toBe(first);
-    expect(first).rejects.toThrow("boom");
+    await expect(first).rejects.toThrow("boom");
     await first.then(undefined, () => undefined);
     await Promise.resolve();
     fail = false;

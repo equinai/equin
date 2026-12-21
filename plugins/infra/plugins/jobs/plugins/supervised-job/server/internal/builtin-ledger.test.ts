@@ -381,10 +381,10 @@ describe("cancelSupervisedJobByLock", () => {
         closeRow: () => Promise.resolve(),
       },
     });
-    expect(cancelSupervisedJobByLock(own, {})).rejects.toThrow(
+    await expect(cancelSupervisedJobByLock(own, {})).rejects.toThrow(
       "single-child built-in-ledger",
     );
-    expect(latestSupervisedRun(own, {})).rejects.toThrow(
+    await expect(latestSupervisedRun(own, {})).rejects.toThrow(
       "single-child built-in-ledger",
     );
   });

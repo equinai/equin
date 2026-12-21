@@ -83,7 +83,7 @@ describe("writeAtomically", () => {
   test("is atomic: one failing arm writes nothing", async () => {
     await withTables(async (tx) => {
       // A savepoint, so the failure does not abort the test's transaction.
-      expect(
+      await expect(
         tx.transaction(async (sp) => {
           await writeAtomically(sp, [
             sql`INSERT INTO wa_parent (id) VALUES (1)`,
@@ -113,7 +113,7 @@ describe("writeAtomically", () => {
   test("a key deleted by one arm cannot be re-inserted by another", async () => {
     await withTables(async (tx) => {
       await tx.execute(sql`INSERT INTO wa_parent (id) VALUES (1)`);
-      expect(
+      await expect(
         tx.transaction(async (sp) => {
           await writeAtomically(sp, [
             sql`DELETE FROM wa_parent WHERE id = 1`,
@@ -136,8 +136,8 @@ describe("writeAtomically", () => {
     });
   });
 
-  test("refuses an arm that is not a write, before any round trip", () => {
-    expect(
+  test("refuses an arm that is not a write, before any round trip", async () => {
+    await expect(
       writeAtomically(db, [
         sql`INSERT INTO wa_never (id) VALUES (1)`,
         sql`SELECT 1`,
@@ -145,14 +145,14 @@ describe("writeAtomically", () => {
     ).rejects.toThrow(/arm 1 is not an INSERT, UPDATE or DELETE/);
   });
 
-  test("refuses a group past one statement's bind parameters", () => {
+  test("refuses a group past one statement's bind parameters", async () => {
     const half = Math.ceil((MAX_BIND_PARAMETERS + 1) / 2);
     const values = (n: number) =>
       sql.join(
         Array.from({ length: n }, (_, i) => sql`(${i})`),
         sql`, `,
       );
-    expect(
+    await expect(
       writeAtomically(db, [
         sql`INSERT INTO wa_never (id) VALUES ${values(half)}`,
         sql`INSERT INTO wa_never (id) VALUES ${values(half)}`,

@@ -141,8 +141,8 @@ describe("applyRowOrder (bounded upsert)", () => {
       { rowKey: "B", rank: ranks[1]! },
       { rowKey: "A", rank: ranks[2]! },
     ]);
-    expect(write).rejects.toBeInstanceOf(HttpError);
-    expect(write).rejects.toMatchObject({ status: 400 });
+    await expect(write).rejects.toBeInstanceOf(HttpError);
+    await expect(write).rejects.toMatchObject({ status: 400 });
     // Rejected BEFORE any write.
     expect(await readOrder()).toEqual([]);
   });
@@ -154,14 +154,14 @@ describe("applyRowOrder (bounded upsert)", () => {
       { rowKey: "A", rank: ranks[2]! },
       { rowKey: "B", rank: ranks[0]! },
     ]);
-    expect(write).rejects.toBeInstanceOf(HttpError);
-    expect(write).rejects.toMatchObject({ status: 400 });
+    await expect(write).rejects.toBeInstanceOf(HttpError);
+    await expect(write).rejects.toMatchObject({ status: 400 });
     expect(await readOrder()).toEqual([]);
   });
 
   test("rejects an equal-rank pair (not strictly ascending)", async () => {
     const r = Rank.nBetween(null, null, 1)[0]!;
-    expect(
+    await expect(
       apply([
         { rowKey: "A", rank: r },
         { rowKey: "B", rank: r },

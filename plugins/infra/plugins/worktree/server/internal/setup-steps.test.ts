@@ -23,7 +23,7 @@ describe("setup steps", () => {
 
   test("a step that throws is reported as failed, and the error still reaches the caller", async () => {
     const seen: SetupStep[] = [];
-    expect(
+    await expect(
       timeStep(
         (s) => seen.push(s),
         "tree-write",

@@ -128,12 +128,12 @@ describe("fileSetBindings", () => {
     expect(out.get(`${P}/b/core/bc.ts`)!.reexports).toBeNull();
   });
 
-  test("an import that resolves to no file of the set throws", () => {
+  test("an import that resolves to no file of the set throws", async () => {
     const snap = snapshotOf({
       ...BINDINGS_FILES,
       [`${P}/a/core/x.ts`]: 'import { m } from "./missing";\nexport { m };',
     });
-    expect(fileSetBindings(snap, [`${P}/a/core/x.ts`])).rejects.toThrow(
+    await expect(fileSetBindings(snap, [`${P}/a/core/x.ts`])).rejects.toThrow(
       "resolves to no file of the checkout",
     );
   });

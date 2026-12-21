@@ -208,7 +208,7 @@ test("a growth that fails is thrown once the grant is done", async () => {
   const gate = new Promise<void>((r) => {
     open = r;
   });
-  expect(
+  await expect(
     withPoolGrant(
       pool,
       { lane: "background", priority: "normal", max: 2, growth: failing },

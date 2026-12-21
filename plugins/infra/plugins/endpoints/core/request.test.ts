@@ -75,9 +75,9 @@ describe("sendEndpointRequest", () => {
     );
   });
 
-  test("an abort passes through as the sender threw it", () => {
+  test("an abort passes through as the sender threw it", async () => {
     const abort = new DOMException("The operation was aborted.", "AbortError");
-    expect(
+    await expect(
       sendEndpointRequest(
         () => Promise.reject(abort),
         collect,

@@ -269,7 +269,7 @@ describe("the cluster triggers", () => {
     // A direct relabel — the one write no union trigger covers — fails, and
     // leaves the database as it was. (`Promise.resolve`: drizzle's `execute`
     // is a lazy thenable, which the matcher does not take.)
-    expect(
+    await expect(
       Promise.resolve(
         t.db.execute(sql`UPDATE tasks SET cluster_id = ${C} WHERE id = ${B}`),
       ),
@@ -290,7 +290,7 @@ describe("the cluster triggers", () => {
         FROM generate_series(1, ${TASK_CLUSTER_MAX - 1}) n
     `);
     await union(t.db, C, D);
-    expect(
+    await expect(
       Promise.resolve(
         t.db.execute(
           sql`INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES (${C}, ${big + "-0007"})`,
@@ -459,7 +459,7 @@ describe("union points", () => {
     const solo = P + "u2";
     const raw = await worktreeDbScenario(async (tx) => {
       await seedTasks(tx, [solo]);
-      expect(updateTask(solo, { folderId: solo }, tx)).rejects.toThrow(
+      await expect(updateTask(solo, { folderId: solo }, tx)).rejects.toThrow(
         /into itself/i,
       );
       return readRawLabels(tx, [solo]);
@@ -474,7 +474,9 @@ describe("union points", () => {
     const [a, ghost] = [P + "r0", P + "missing"];
     const raw = await worktreeDbScenario(async (tx) => {
       await seedTasks(tx, [a]);
-      expect(addTaskDependency(a, ghost, tx)).rejects.toThrow(/not found/i);
+      await expect(addTaskDependency(a, ghost, tx)).rejects.toThrow(
+        /not found/i,
+      );
       return readRawLabels(tx, [a]);
     });
 
@@ -491,7 +493,7 @@ describe("union points", () => {
       await seedTasks(tx, [a, b]);
       await addTaskDependency(b, a, tx);
       const before = await readRawLabels(tx, [a, b]);
-      expect(addTaskDependency(a, b, tx)).rejects.toThrow(/cycle/i);
+      await expect(addTaskDependency(a, b, tx)).rejects.toThrow(/cycle/i);
       return { before, after: await readRawLabels(tx, [a, b]) };
     });
 

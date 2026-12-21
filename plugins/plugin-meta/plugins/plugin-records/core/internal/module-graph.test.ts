@@ -236,7 +236,7 @@ describe("buildModuleGraph", () => {
       store: createMemoryRecordStore(),
       readOutside: NO_OUTSIDE_FILES,
     };
-    expect(buildModuleGraph(input, ["x/none.ts"])).rejects.toThrow(
+    await expect(buildModuleGraph(input, ["x/none.ts"])).rejects.toThrow(
       /does not exist/,
     );
     const g = await buildModuleGraph(input, [`${P}/a/web/index.ts`]);
@@ -409,7 +409,7 @@ describe("fileSetImports", () => {
       [`${P}/a/web/index.ts`]:
         'import { b } from "@plugins/b/core";\nexport const x = b;',
     });
-    expect(fileSetImports(snap, [`${P}/a/web/index.ts`])).rejects.toThrow(
+    await expect(fileSetImports(snap, [`${P}/a/web/index.ts`])).rejects.toThrow(
       `${P}/a/web/index.ts imports "@plugins/b/core"`,
     );
   });
@@ -452,7 +452,7 @@ describe("fileSetRuntimeReach", () => {
       [`${P}/a/server/index.ts`]: 'export { b } from "@plugins/b/core";',
       [`${P}/b/core/index.ts`]: 'export { b } from "./gone";',
     });
-    expect(
+    await expect(
       fileSetRuntimeReach(snap, [`${P}/a/server/index.ts`]),
     ).rejects.toThrow(`${P}/b/core/index.ts imports "./gone"`);
   });

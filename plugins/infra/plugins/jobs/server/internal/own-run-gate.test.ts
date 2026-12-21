@@ -147,12 +147,12 @@ test("one job's live run does not hold another's", () => {
   );
 });
 
-test("a failed trailing enqueue rejects the release, loud", () => {
+test("a failed trailing enqueue rejects the release, loud", async () => {
   const gate = createOwnRunGate(async () => {
     throw new Error("queue down");
   });
   const entry = gate.enter(scheduled, tick(1));
   if (entry.kind !== "run") throw new Error("expected a run");
   gate.enter(scheduled, tick(2));
-  expect(entry.release("settled")).rejects.toThrow("queue down");
+  await expect(entry.release("settled")).rejects.toThrow("queue down");
 });

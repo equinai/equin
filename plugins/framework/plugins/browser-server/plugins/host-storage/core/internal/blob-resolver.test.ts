@@ -100,8 +100,10 @@ describe("resolveBlob", () => {
     });
     const a = refOf(store.loaded.get("a"));
     const failed = store.resolveBlob(a);
-    expect(failed).rejects.toBeInstanceOf(SnapshotBlobUnavailableError);
-    expect(failed).rejects.toThrow(/fetching it failed \(Failed to fetch\)/);
+    await expect(failed).rejects.toBeInstanceOf(SnapshotBlobUnavailableError);
+    await expect(failed).rejects.toThrow(
+      /fetching it failed \(Failed to fetch\)/,
+    );
     await failed.catch((err: unknown) => {
       if (!(err instanceof SnapshotBlobUnavailableError)) throw err;
     });
@@ -112,13 +114,13 @@ describe("resolveBlob", () => {
 
   test("refuses bytes that are not the ref's: never other or empty bytes", async () => {
     const short = await openWith(async () => new Uint8Array(0));
-    expect(
+    await expect(
       short.store.resolveBlob(refOf(short.store.loaded.get("a"))),
     ).rejects.toThrow(/answered 0 bytes, the snapshot recorded 16384/);
     const other = await openWith(
       async () => new Uint8Array(SNAPSHOT_BLOB_MIN_BYTES),
     );
-    expect(
+    await expect(
       other.store.resolveBlob(refOf(other.store.loaded.get("a"))),
     ).rejects.toThrow(/answered other bytes/);
   });
@@ -128,7 +130,7 @@ describe("resolveBlob", () => {
       bytes: "on-read",
       shiftTime: (v) => v,
     });
-    expect(
+    await expect(
       store.resolveBlob({
         $hostSnapshotBlob: { hash: "a".repeat(64), length: 1 },
       }),

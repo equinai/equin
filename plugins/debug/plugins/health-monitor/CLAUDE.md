@@ -38,11 +38,11 @@ spanned a suspend. The process sampler **restarts the loop-lag monitor before
 reading it** on such a tick (also on any sleep the OS clocks measured, `sleptMs`).
 The histogram accumulated the sleep itself (huge `eventLoopMaxMs` with a calm
 p50: a fake incident on every consumer, and a fake `stall` trace). It stamps the
-sample with the gap as optional `wallJumpMs`. Restart (`restartLoopDelayWindow`),
-never bare `reset()`: Bun times each interval from its previous 10 ms tick on
-CLOCK_MONOTONIC (counts sleep; on darwin wall − kern.boottime), and `reset()`
-keeps that tick, so the interval in flight across the wake lands whole in the
-next window. The host sampler stamps too, and always divides its vm_stat
+sample with the gap as optional `wallJumpMs`. Bun times each interval from its previous 10 ms tick on
+CLOCK_MONOTONIC (counts sleep; on darwin wall − kern.boottime), so the interval
+in flight across the wake spans the sleep too; `reset()` drops it since Bun 1.5
+(before, it landed whole in the next window), pinned by
+`event-loop-delay.test.ts`. The host sampler stamps too, and always divides its vm_stat
 counter deltas by the **true elapsed window** rather than the nominal cadence,
 so a late tick can never fabricate a rate spike. Consumers treat a stamped
 sample as "no measurement this window"; the timeline renders the preceding

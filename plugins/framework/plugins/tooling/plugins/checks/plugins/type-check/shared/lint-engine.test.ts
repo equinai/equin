@@ -192,7 +192,7 @@ describe("a directive file's verdict, combined with no program", () => {
     const engine = createLintEngine(ROOT, readDeclaredUtilities(ROOT));
     const file = join(DIR, "directive-inline-config.ts");
     // bun settles the promise inside the matcher: no await.
-    expect(
+    await expect(
       engine.combined(
         file,
         `/* eslint eqeqeq: "off" */\nexport const a = 1;\n`,

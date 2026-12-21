@@ -34,9 +34,9 @@ describe("fork temp lease", () => {
 
   test("a lease already held is refused loudly", async () => {
     await withForkTempLease(cluster, temp, async () => {
-      expect(withForkTempLease(cluster, temp, async () => {})).rejects.toThrow(
-        /already held/,
-      );
+      await expect(
+        withForkTempLease(cluster, temp, async () => {}),
+      ).rejects.toThrow(/already held/);
     });
   });
 });

@@ -135,25 +135,25 @@ test("grepCode throws GitScanError when git rejects the pattern", async () => {
     pattern: /var\(--/,
     grepArg: "var(--(font-size",
   });
-  expect(run).rejects.toBeInstanceOf(GitScanError);
-  expect(run).rejects.toThrow(/exit 128/);
+  await expect(run).rejects.toBeInstanceOf(GitScanError);
+  await expect(run).rejects.toThrow(/exit 128/);
 });
 
 test("listCandidateSources throws when git rejects the pattern", async () => {
-  expect(
+  await expect(
     listCandidateSources({ root, grepArg: "WebSocket(" }),
   ).rejects.toBeInstanceOf(GitScanError);
 });
 
 test("gitGrepList throws on a bad pattern against a scan tree", async () => {
   const tree = await computeTreeHash(root);
-  expect(
+  await expect(
     gitGrepList(root, "WebSocket(", false, ["*.ts"], tree),
   ).rejects.toBeInstanceOf(GitScanError);
 });
 
 test("gitGrepList throws on an unknown tree-ish", async () => {
-  expect(
+  await expect(
     gitGrepList(root, "WebSocket", true, ["*.ts"], "0".repeat(40)),
   ).rejects.toBeInstanceOf(GitScanError);
 });

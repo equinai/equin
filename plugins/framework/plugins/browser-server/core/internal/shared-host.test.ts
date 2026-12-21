@@ -305,7 +305,7 @@ describe("a SharedWorker host's end of life", () => {
     const serving = portBrowserServer(connection.port);
     connection.port.start();
     // The page that was waiting is told why — loud, once.
-    expect(serving).rejects.toThrow(
+    await expect(serving).rejects.toThrow(
       "failed to fetch a dynamically imported module",
     );
     const failed = workers.live.get(workers.base)!;

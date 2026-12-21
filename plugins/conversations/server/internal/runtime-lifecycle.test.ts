@@ -85,7 +85,7 @@ test("a failed launch releases the conversation for the next op", async () => {
     delete: async () => {},
   } as unknown as ConversationRuntime;
   const serial = serializeLifecycle(runtime);
-  expect(serial.create("conv-a", "/cwd", LAUNCH)).rejects.toThrow(
+  await expect(serial.create("conv-a", "/cwd", LAUNCH)).rejects.toThrow(
     "exited during startup",
   );
   await serial.delete("conv-a");

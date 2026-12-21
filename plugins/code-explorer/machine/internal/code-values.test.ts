@@ -99,21 +99,23 @@ describe("code.file", () => {
   test("refuses what the route answered with a status", async () => {
     const read = (path: string, ref?: string, worktree = repo) =>
       loadCodeFile({ worktree, path, ...(ref !== undefined ? { ref } : {}) });
-    expect(read("nope.txt")).rejects.toMatchObject({ code: "missing" });
-    expect(read("nope.txt", "HEAD")).rejects.toMatchObject({ code: "missing" });
-    expect(read("../outside.txt")).rejects.toMatchObject({
+    await expect(read("nope.txt")).rejects.toMatchObject({ code: "missing" });
+    await expect(read("nope.txt", "HEAD")).rejects.toMatchObject({
+      code: "missing",
+    });
+    await expect(read("../outside.txt")).rejects.toMatchObject({
       code: "invalid-path",
     });
-    expect(read(join(repo, "a.txt"))).rejects.toMatchObject({
+    await expect(read(join(repo, "a.txt"))).rejects.toMatchObject({
       code: "invalid-path",
     });
-    expect(read("a.txt", "origin/main")).rejects.toMatchObject({
+    await expect(read("a.txt", "origin/main")).rejects.toMatchObject({
       code: "invalid-ref",
     });
-    expect(read("bin.dat")).rejects.toMatchObject({ code: "binary" });
-    expect(read("a.txt", undefined, join(base, "plain"))).rejects.toMatchObject(
-      { code: "no-workspace" },
-    );
+    await expect(read("bin.dat")).rejects.toMatchObject({ code: "binary" });
+    await expect(
+      read("a.txt", undefined, join(base, "plain")),
+    ).rejects.toMatchObject({ code: "no-workspace" });
   });
 });
 
@@ -135,14 +137,14 @@ describe("code.file-diff", () => {
     ).toBe("");
   });
 
-  test("refuses a bad ref, a bad path and a missing file", () => {
-    expect(
+  test("refuses a bad ref, a bad path and a missing file", async () => {
+    await expect(
       loadCodeFileDiff({ worktree: repo, path: "a.txt", base: "nope" }),
     ).rejects.toMatchObject({ code: "invalid-ref" });
-    expect(
+    await expect(
       loadCodeFileDiff({ worktree: repo, path: "../x" }),
     ).rejects.toMatchObject({ code: "invalid-path" });
-    expect(
+    await expect(
       loadCodeFileDiff({ worktree: repo, path: "gone.txt" }),
     ).rejects.toMatchObject({ code: "missing" });
   });
@@ -175,20 +177,20 @@ describe("code.dir", () => {
     expect(atFirst.some((e) => e.name === "bin.dat")).toBe(false);
   });
 
-  test("refuses a missing folder, a path outside, a bad ref and no workspace", () => {
-    expect(
+  test("refuses a missing folder, a path outside, a bad ref and no workspace", async () => {
+    await expect(
       listCodeDirEntries({ worktree: repo, dir: "nope" }, root()),
     ).rejects.toMatchObject({ code: "missing" });
-    expect(
+    await expect(
       listCodeDirEntries({ worktree: repo, dir: "../.." }, root()),
     ).rejects.toMatchObject({ code: "invalid-path" });
-    expect(
+    await expect(
       listCodeDirEntries({ worktree: repo, dir: "", ref: "x/y" }, root()),
     ).rejects.toMatchObject({ code: "invalid-ref" });
-    expect(
+    await expect(
       listCodeDirEntries({ worktree: "x", dir: "" }, null),
     ).rejects.toMatchObject({ code: "no-workspace" });
-    expect(
+    await expect(
       listCodeDirEntries(
         { worktree: "x", dir: "", ref: "HEAD" },
         { path: join(base, "plain"), git: false },

@@ -106,7 +106,7 @@ describe("snapshot", () => {
       ["1.0.0.0,1.0.0.1\n", /start,end,CC/],
     ];
     for (const [csv, message] of cases) {
-      expect(buildSnapshot(csv, 202609)).rejects.toThrow(message);
+      await expect(buildSnapshot(csv, 202609)).rejects.toThrow(message);
     }
   });
 
