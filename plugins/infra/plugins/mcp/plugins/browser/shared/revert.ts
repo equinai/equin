@@ -3,7 +3,10 @@ import {
   readEndpointResponse,
 } from "@plugins/infra/plugins/endpoints/core";
 import { agentOriginHeaders } from "@plugins/infra/plugins/request-origin/core";
-import { revertAgentWrites } from "@plugins/infra/plugins/request-origin/plugins/agent-write-ledger/core";
+import {
+  revertAgentWrites,
+  type AgentWritesRevertOutcome,
+} from "@plugins/infra/plugins/request-origin/plugins/agent-write-ledger/core";
 import { browserSessionSource } from "./protocol";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 
@@ -22,7 +25,7 @@ export async function revertSessionWrites(
   /** A deploy the session stamped: `http://<namespace>.localhost:<port>`. */
   origin: string,
   conversationId: string,
-): Promise<void> {
+): Promise<AgentWritesRevertOutcome> {
   const source = browserSessionSource(conversationId);
   // Built and read through the endpoint's contract; sent with a raw fetch
   // because this module also runs in the agent-browser host, which cannot
@@ -37,7 +40,7 @@ export async function revertSessionWrites(
       signal: awakeTimeoutSignal(REVERT_MS),
     },
   );
-  await readEndpointResponse(
+  return await readEndpointResponse(
     revertAgentWrites,
     res,
     (status, rawBody) =>
@@ -49,19 +52,24 @@ export async function revertSessionWrites(
  * Revert a session's writes on every deploy it stamped — its own build, main,
  * another worktree it was pointed at. Each is tried even when one fails (a
  * deploy torn down since cannot answer), and the failures throw together.
+ * Answers what was put back, one line per entry (`<ledger>: <key> on <deploy>`).
  */
 export async function revertSessionWritesOn(
   origins: readonly string[],
   conversationId: string,
-): Promise<void> {
+): Promise<string[]> {
   const failures: string[] = [];
+  const reverted: string[] = [];
   for (const origin of origins) {
     try {
-      await revertSessionWrites(origin, conversationId);
+      const outcome = await revertSessionWrites(origin, conversationId);
+      for (const row of outcome.reverted)
+        reverted.push(`${row.label}: ${row.key} on ${origin}`);
     } catch (err) {
       if (!(err instanceof Error)) throw err;
       failures.push(err.message);
     }
   }
   if (failures.length > 0) throw new Error(failures.join("\n"));
+  return reverted;
 }

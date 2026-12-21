@@ -62,6 +62,13 @@ import type {
 } from "../../core";
 import { inAgentWritesScope } from "../../core";
 import { agentWriteLedgerDir } from "../../data-dirs";
+import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
+
+const revertsLog = defineLogSink({
+  id: "agent-write-reverts",
+  description:
+    "Each revert of an automated session's writes that touched anything (an agent's browser session closing, an e2e run's start or end): which session, what was put back, what was left alone because it changed since, what failed",
+});
 
 /** One file's state. `present: false` is "did not exist", not "empty". */
 export type FileSnapshot =
@@ -505,6 +512,20 @@ export async function revertAgentWritesIn(
     outcome.reverted.push(...one.reverted);
     outcome.diverged.push(...one.diverged);
     outcome.failed.push(...one.failed);
+  }
+  // A revert runs with nobody watching (a browser session's idle close, an
+  // e2e run's end): what it changed in the user's files is said here, so a
+  // value that went back has a trace on the deploy it went back on.
+  if (
+    outcome.reverted.length + outcome.diverged.length + outcome.failed.length >
+    0
+  ) {
+    const what = scope.scope === "source" ? scope.source : `${scope.prefix}*`;
+    const rows = (rs: readonly { label: string; key: string }[]) =>
+      rs.map((r) => `${r.label}: ${r.key}`).join(", ") || "none";
+    revertsLog.publish(
+      `revert of ${what}: put back ${rows(outcome.reverted)}; left alone (changed since) ${rows(outcome.diverged)}; failed ${rows(outcome.failed)}`,
+    );
   }
   return outcome;
 }

@@ -360,7 +360,12 @@ const impls: Impls = {
   },
 
   async browser_close(_args, ctx) {
-    return text({ closed: await closeSession(ctx.conversationId) });
+    const closed = await closeSession(ctx.conversationId);
+    return text(
+      closed === null
+        ? { closed: false }
+        : { closed: true, reverted: closed.reverted },
+    );
   },
 };
 

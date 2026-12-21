@@ -91,6 +91,17 @@ Files: `services/agent-browser/` (`data-dirs`) — `host.sock`, `host.pid`,
   ([`agent-write-ledger`](../../../request-origin/plugins/agent-write-ledger/CLAUDE.md)
   — config documents, prototype picks). Every other write the session makes
   (DB rows: tasks, app usage, …) stays on that deploy.
+  **The agent is told at the write** (`landedWritesNote`, `bin/write-drain.ts`):
+  once a page's tracked write got a 2xx, the call's run (or the next one)
+  says so in its first step (`withRunNote`, the step the backend answers
+  with): the request, that closing the session may revert it, and the idle
+  deadline. `browser_close` answers what its revert put back, and the deploy
+  logs every revert, an idle close's included (its `agent-write-reverts`
+  log; the host itself has no log). Before, nothing said so: an agent turned the
+  Agent Bash sandbox switch on through its build's Settings, came back hours
+  later, found it off and could not tell why (task-1797813666-7uwzgf). A
+  setting that must outlast the session is written as the config's override
+  file, not through a page (`config_v2/CLAUDE.md`, *User overrides*).
 - **Main is read-only for a session.** Main's backend refuses its writes with a
   `403` ("main is read-only for agent sessions — reproduce on your own build")
   before they run, except endpoints declaring `agentWrite` (telemetry, the

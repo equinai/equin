@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { runCallSteps } from "./host-call-runs";
+import { runCallSteps, withRunNote } from "./host-call-runs";
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 
@@ -38,5 +38,42 @@ describe("runCallSteps", () => {
         () => {},
       ),
     ).rejects.toBe("boom");
+  });
+});
+
+describe("withRunNote", () => {
+  const ok = (t: string) => ({
+    ok: true as const,
+    result: text(t),
+    durationMs: 1,
+  });
+
+  test("no note: the steps as they are", () => {
+    const steps = [ok("act")];
+    expect(withRunNote(steps, null)).toBe(steps);
+  });
+
+  test("said in the first step only — the one the backend answers with", () => {
+    const noted = withRunNote([ok("act"), ok("settle"), ok("shot")], "(note)");
+    expect(noted).toEqual([
+      {
+        ok: true,
+        result: {
+          content: [...text("act").content, { type: "text", text: "(note)" }],
+        },
+        durationMs: 1,
+      },
+      ok("settle"),
+      ok("shot"),
+    ]);
+  });
+
+  test("a failed call says it after its error", () => {
+    expect(
+      withRunNote(
+        [{ ok: false, error: "no element e12", durationMs: 2 }, ok("shot")],
+        "(note)",
+      )[0],
+    ).toEqual({ ok: false, error: "no element e12\n(note)", durationMs: 2 });
   });
 });

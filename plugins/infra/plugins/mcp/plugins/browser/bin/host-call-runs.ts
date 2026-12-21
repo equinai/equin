@@ -35,6 +35,32 @@ export async function runCallSteps(
   return steps;
 }
 
+/**
+ * A run's steps with `note` said in the FIRST one — the only step every
+ * caller reads: a recorded call's run is the call, a settle script and a
+ * screenshot, and the backend answers with the call's step alone. So what
+ * the host has to say about the run as a whole (the writes its session's
+ * pages landed, `landedWritesNote`) is taken once, after the last step, and
+ * put there: in its result, or after its error when the call failed.
+ */
+export function withRunNote(
+  steps: HostCallStep[],
+  note: string | null,
+): HostCallStep[] {
+  const [first, ...rest] = steps;
+  if (note === null || first === undefined) return steps;
+  const noted: HostCallStep = first.ok
+    ? {
+        ...first,
+        result: {
+          ...first.result,
+          content: [...first.result.content, { type: "text", text: note }],
+        },
+      }
+    : { ...first, error: `${first.error}\n${note}` };
+  return [noted, ...rest];
+}
+
 function elapsed(t0: number): number {
   return Math.round(performance.now() - t0);
 }

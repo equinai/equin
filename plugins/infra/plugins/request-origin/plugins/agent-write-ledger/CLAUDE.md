@@ -72,6 +72,9 @@ ledger, in the order they were defined, over the entries in scope:
   alone, and dropped. Their edit wins.
 - If `restore` throws, the entry is reported as `failed` and **stays** in the
   ledger, so the next revert retries it. The harness turns `failed` into a FAIL.
+- A revert that touched anything logs it on the deploy
+  (the `agent-write-reverts` log: `revert of <source>: put back …; left alone …; failed …`):
+  it runs with nobody watching, and a value that went back needs a trace.
 - Idempotent: with nothing recorded it returns three empty arrays. That is what
   lets the harness call it at the start of every run, to repair a run that was
   killed before its own revert.
@@ -130,7 +133,9 @@ Design: [`research/2026-09-16-global-shared-prototype-option-picks.md`](../../..
 
 - Description: Shared agent-write ledger: defineAgentWriteLedger lets a domain snapshot the files an agent-origin request is about to overwrite (first write wins) and put them back on revert, skipping anything a person edited since; GET /api/agent-writes and POST /api/agent-writes/revert aggregate every registered ledger for the e2e harness.
 - Server:
-  - Uses: `infra/endpoints.implement`
+  - Uses:
+    - `infra/endpoints.implement`
+    - `primitives/log-channels.defineLogSink`
   - Exports (types):
     - `AgentWriteLedger`
     - `AgentWriteLedgerEntry`

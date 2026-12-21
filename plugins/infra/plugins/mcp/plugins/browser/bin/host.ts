@@ -51,13 +51,14 @@ import {
   closeSession,
   hostSnapshot,
   recordHostError,
+  takeWritesNote,
   wireHost,
 } from "./host-session";
 import { drivesSnapshot, wireDrives } from "./host-drives";
 import { runTool } from "./host-tools";
 import { capturePair } from "./host-capture";
 import { awaitHostRun, peekHostRun, startHostRun } from "./host-runs";
-import { runCallSteps } from "./host-call-runs";
+import { runCallSteps, withRunNote } from "./host-call-runs";
 
 function argValue(name: string): string {
   const i = process.argv.indexOf(name);
@@ -181,15 +182,21 @@ async function route(req: Request): Promise<Response> {
         conversationId,
         caller,
         phase: "starting",
-        work: (setPhase) =>
-          runCallSteps(
-            calls,
-            (call) => {
-              if (!isBrowserToolName(call.tool))
-                throw new Error(`Unknown tool "${call.tool}".`);
-              return runTool(call.tool, call.args, { conversationId, target });
-            },
-            setPhase,
+        work: async (setPhase) =>
+          withRunNote(
+            await runCallSteps(
+              calls,
+              (call) => {
+                if (!isBrowserToolName(call.tool))
+                  throw new Error(`Unknown tool "${call.tool}".`);
+                return runTool(call.tool, call.args, {
+                  conversationId,
+                  target,
+                });
+              },
+              setPhase,
+            ),
+            takeWritesNote(conversationId),
           ),
         onBug: (err) => recordHostError("call-run", err),
       });
@@ -276,7 +283,9 @@ async function route(req: Request): Promise<Response> {
     }
     case "/close": {
       const { conversationId } = HostCloseBodySchema.parse(body);
-      return json({ closed: await closeSession(conversationId) });
+      return json({
+        closed: (await closeSession(conversationId)) !== null,
+      });
     }
     case "/shutdown": {
       const { reason } = HostShutdownBodySchema.parse(body);

@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { UNREVERTED_WRITE_HEADER } from "@plugins/infra/plugins/request-origin/core";
-import { createInFlight, isDrainedWrite } from "./write-drain";
+import {
+  createInFlight,
+  createLanded,
+  isDrainedWrite,
+  landedWritesNote,
+} from "./write-drain";
 
 describe("isDrainedWrite", () => {
   test("a write is waited for", () => {
@@ -55,5 +60,37 @@ describe("createInFlight", () => {
     const empty = f.whenEmpty(30);
     f.remove("x");
     expect(await empty).toBe(false);
+  });
+});
+
+describe("landed writes", () => {
+  const deadline = new Date("2026-12-21T00:22:57.000Z");
+
+  test("nothing landed: no note", () => {
+    expect(landedWritesNote(createLanded().take(), deadline)).toBeNull();
+  });
+
+  test("a landed write is named once, with when the session closes if left idle", () => {
+    const landed = createLanded();
+    landed.add("POST http://wt.localhost:8700/api/config-v2/set-field");
+    const note = landedWritesNote(landed.take(), deadline);
+    expect(note).toContain(
+      "a write that closing the session may revert: POST http://wt.localhost:8700/api/config-v2/set-field.",
+    );
+    expect(note).toContain("2026-12-21T00:22:57.000Z");
+    // Taken: the next call says nothing again.
+    expect(landedWritesNote(landed.take(), deadline)).toBeNull();
+  });
+
+  test("many writes: the first distinct ones are named, the rest counted", () => {
+    const landed = createLanded();
+    for (let i = 0; i < 7; i++) landed.add(`POST /api/w${i}`);
+    landed.add("POST /api/w0");
+    const taken = landed.take();
+    expect(taken.count).toBe(8);
+    expect(taken.named).toHaveLength(5);
+    expect(landedWritesNote(taken, deadline)).toContain(
+      "8 writes that closing the session may revert: POST /api/w0, POST /api/w1, POST /api/w2, POST /api/w3, POST /api/w4 and 3 more.",
+    );
   });
 });

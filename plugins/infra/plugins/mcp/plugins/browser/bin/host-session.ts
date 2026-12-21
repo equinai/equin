@@ -24,7 +24,7 @@ import {
 } from "../core";
 import { browserSessionSource, type HostTarget } from "../shared/protocol";
 import { revertSessionWritesOn } from "../shared/revert";
-import { trackWrites, type WriteDrain } from "./write-drain";
+import { landedWritesNote, trackWrites, type WriteDrain } from "./write-drain";
 import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
 
 /**
@@ -161,6 +161,11 @@ export interface Session {
   freeze: ReturnType<typeof setTimeout> | null;
   /** Set while a script attached through `browser_attach` may be driving a tab. */
   scriptHold: ReturnType<typeof setTimeout> | null;
+}
+
+/** A closed session: what its revert put back, one line per restored entry. */
+export interface SessionClosed {
+  reverted: string[];
 }
 
 let browser: Promise<Browser> | null = null;
@@ -449,6 +454,16 @@ export async function getSession(
   return session;
 }
 
+/**
+ * What a call of this conversation must say about the writes its session's
+ * pages landed since the last call (`landedWritesNote`), or `null`.
+ */
+export function takeWritesNote(conversationId: string): string | null {
+  const session = sessions.get(conversationId);
+  if (!session) return null;
+  return landedWritesNote(session.writes.takeLanded(), session.idleDeadline);
+}
+
 /** The longest one evaluation in a tab's page may take (a script, a title read). */
 export const PAGE_EVAL_MS = BOUND_MS;
 
@@ -689,11 +704,13 @@ export async function withThrowawayPage<T>(
  * writes it already sent to land, drop its context, then revert the durable
  * writes IT made on every deploy it reached — its own request-origin source only, so
  * another conversation's session or an e2e run on the same deploy keeps
- * theirs. Returns false when there was none.
+ * theirs. Returns null when there was none, else what the revert put back.
  */
-export async function closeSession(conversationId: string): Promise<boolean> {
+export async function closeSession(
+  conversationId: string,
+): Promise<SessionClosed | null> {
   const session = sessions.get(conversationId);
-  if (!session) return false;
+  if (!session) return null;
   sessions.delete(conversationId);
   clearTimers(session);
   try {
@@ -707,12 +724,15 @@ export async function closeSession(conversationId: string): Promise<boolean> {
       );
     }
     await closeBounded(session.context.close(), "context");
-    await revertSessionWritesOn([...session.origins], conversationId);
+    const reverted = await revertSessionWritesOn(
+      [...session.origins],
+      conversationId,
+    );
+    return { reverted };
   } finally {
     armHostIdle();
     onChange();
   }
-  return true;
 }
 
 /** Close every session (reverting each) and Chromium — the host is leaving. */

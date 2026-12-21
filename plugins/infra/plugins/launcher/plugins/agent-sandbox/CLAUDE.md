@@ -13,6 +13,18 @@ Plan and measurements:
   started or resumed afterwards, never to a running one: the CLI reads its
   sandbox once. A worktree's own build reads its own setting (how a change
   here is verified without touching main's agents).
+  - **Turning it on in a worktree build to verify: write the override file**,
+    `~/.equin/state/config/<worktree>/gens/<generation named by HEAD>/infra/launcher/agent-sandbox/agent-sandbox.jsonc`
+    holding `{ "enabled": true }` (no `// @hash` line: the backend stamps
+    it and applies it at once, and a later build's generation carries it).
+    Not through the build's Settings page with the `browser_*` tools: a
+    browser session's config writes are put back when it closes, 10 minutes
+    after its last call, so agents launched later start unsandboxed. That is
+    how the switch "turned itself off" twice on 2026-12-20 and one
+    verification agent made a folder in the home directory
+    (task-1797813666-7uwzgf); the browser now says so at the write.
+  - **On main it cannot go that way**: main refuses an agent session's
+    config write (403), and a person's own toggle is in no revert ledger.
 - **One list.** `agentSandboxSettings(places)` takes the launch's
   `agentWritePlaces` value — the one delivered as `EQUIN_WRITE_PLACES` and read
   by the Write/Edit guard — and allows writes and Unix sockets there (plus

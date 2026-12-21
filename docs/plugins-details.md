@@ -51084,7 +51084,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Plugins:
         - **`agent-write-ledger`** — Shared agent-write ledger: defineAgentWriteLedger lets a domain snapshot the files an agent-origin request is about to overwrite (first write wins) and put them back on revert, skipping anything a person edited since; GET /api/agent-writes and POST /api/agent-writes/revert aggregate every registered ledger for the e2e harness.
           - Server:
-            - Uses: `infra/endpoints.implement`
+            - Uses:
+              - `infra/endpoints.implement`
+              - `primitives/log-channels.defineLogSink`
             - Exports (types):
               - `AgentWriteLedger`
               - `AgentWriteLedgerEntry`
@@ -69652,10 +69654,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
-        - Imported by: 98 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
+        - Imported by: 99 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
           - `apps` ×20
           - `debug` ×15
-          - `infra` ×13
+          - `infra` ×14
           - `conversations` ×9
           - `database` ×7
           - `framework` ×7
