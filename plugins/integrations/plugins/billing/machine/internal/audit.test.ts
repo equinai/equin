@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ServerReport } from "@plugins/framework/plugins/server-core/core";
 import type { ServiceEntry } from "../../server/internal/service";
+import { EgressRefusedError } from "../../server/internal/egress";
 import { createAuditedFetch } from "./audit";
 
 const entry = (id: string, hosts: string[], paid: boolean): ServiceEntry => ({
@@ -64,36 +65,43 @@ describe("the audited fetch records refusals made around every client", () => {
     expect(caller).toContain("audit.test.ts");
   });
 
-  test("a refusal from a host no service declares is filed for the host", async () => {
-    const h = harness(() => new Response("", { status: 429 }));
-    await h.audited(new Request("https://api.unknown.dev/v1"));
-    expect(kinds(h.reports)).toEqual([
-      "egress-undeclared-host",
-      "billing-refused",
-    ]);
-    expect(h.reports[1]).toMatchObject({
-      message:
-        "api.unknown.dev was refused for rate or quota (429) on 2026-12-11",
-      data: {
-        service: null,
-        declared: null,
-        consoleUrl: null,
-        endpoint: "GET api.unknown.dev/v1",
-      },
+  test("a call to a host no service declares is refused, never sent, and files the census report once", async () => {
+    const h = harness(() => new Response("", { status: 200 }));
+    for (let i = 0; i < 2; i++)
+      expect(
+        h.audited(new Request("https://api.unknown.dev/v1")),
+      ).rejects.toThrow(EgressRefusedError);
+    await Promise.resolve();
+    expect(h.sent).toEqual([]);
+    expect(kinds(h.reports)).toEqual(["egress-undeclared-host"]);
+    expect(h.reports[0]!.data).toMatchObject({
+      host: "api.unknown.dev",
+      service: null,
     });
   });
 
-  test("a paid host reached around its client files the bypass and the refusal", async () => {
-    const h = harness(
-      () =>
-        new Response(
-          JSON.stringify({ error: { errors: [{ reason: "quotaExceeded" }] } }),
-          { status: 403 },
-        ),
-    );
-    await h.audited("https://api.paid.dev/x");
-    expect(kinds(h.reports)).toEqual(["egress-bypass", "billing-refused"]);
-    expect(h.reports[1]!.data).toMatchObject({ service: "paid", status: 403 });
+  test("a paid host reached around its client is refused, never sent, and files the bypass", async () => {
+    const h = harness(() => new Response("", { status: 200 }));
+    let thrown: unknown = null;
+    try {
+      await h.audited("https://api.paid.dev/x");
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(EgressRefusedError);
+    expect((thrown as EgressRefusedError).message).toContain("api.paid.dev");
+    expect((thrown as EgressRefusedError).message).toContain("paid");
+    // No network error code: it can never be read as the machine being offline.
+    expect((thrown as { code?: unknown }).code).toBeUndefined();
+    expect(h.sent).toEqual([]);
+    expect(kinds(h.reports)).toEqual(["egress-bypass"]);
+  });
+
+  test("the paid host through its own client is sent", async () => {
+    const h = harness(() => new Response("ok", { status: 200 }), "paid");
+    expect(await (await h.audited("https://api.paid.dev/x")).text()).toBe("ok");
+    expect(h.sent).toEqual(["https://api.paid.dev/x"]);
+    expect(h.reports).toEqual([]);
   });
 
   test("a 403 for permission and a 200 are not refusals", async () => {

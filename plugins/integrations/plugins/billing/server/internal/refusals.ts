@@ -43,9 +43,13 @@ export async function refusalOf(
 }
 
 const RefusedSchema = z.object({
-  /** The declared service refused, or `null` for a host no service declares. */
+  /**
+   * The declared service refused, or `null` on a row filed before the egress
+   * audit refused undeclared hosts (2026-12-21): a raw call to a host no
+   * service declares is never sent now, so nothing new files one.
+   */
   service: z.string().nullable(),
-  /** The UTC day it was refused on: one report per service (or host) and day. */
+  /** The UTC day it was refused on: one report per service (a host, on legacy rows) and day. */
   day: z.string(),
   status: z.number().int(),
   /** The refused request's host and path (no query: it may carry a key). */
@@ -53,7 +57,7 @@ const RefusedSchema = z.object({
   detail: z.string(),
   /**
    * What the service declares it calls under (its limit meters' labels, or
-   * why it has none), or `null` for an undeclared host.
+   * why it has none), or `null` on a legacy row for an undeclared host.
    */
   declared: z.string().nullable(),
   consoleUrl: z.string().nullable(),
@@ -66,9 +70,6 @@ const RefusedSchema = z.object({
 type RefusedData = z.infer<typeof RefusedSchema>;
 
 const UTC_DAY = day("UTC");
-
-/** What a refusal is about: a declared service, or a host none declares. */
-export type RefusedSubject = { service: ServiceEntry } | { host: string };
 
 /** What the declared service says it calls under, in words. */
 function declaredOf(service: ServiceEntry): string {
@@ -84,22 +85,21 @@ function declaredOf(service: ServiceEntry): string {
  * service's client sent, else the module the egress audit named.
  */
 export function refusedReport(
-  subject: RefusedSubject,
+  service: ServiceEntry,
   request: { method: string; url: string },
   refusal: { status: number; detail: string },
   now: Date,
   caller = "client",
 ): ServerReport {
   const url = new URL(request.url);
-  const service = "service" in subject ? subject.service : null;
   const data: RefusedData = {
-    service: service?.id ?? null,
+    service: service.id,
     day: periodKey(UTC_DAY, now),
     status: refusal.status,
     endpoint: `${request.method} ${url.host}${url.pathname}`,
     detail: refusal.detail.slice(0, DETAIL_MAX),
-    declared: service === null ? null : declaredOf(service),
-    consoleUrl: service?.consoleUrl ?? null,
+    declared: declaredOf(service),
+    consoleUrl: service.consoleUrl,
     caller,
   };
   return {

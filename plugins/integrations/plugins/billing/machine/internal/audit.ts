@@ -6,6 +6,8 @@ import {
 import { installServiceScope } from "../../server/internal/egress-scope";
 import {
   callerOf,
+  EgressRefusedError,
+  egressRefuses,
   egressReport,
   isIpLiteral,
   judgeEgress,
@@ -74,13 +76,14 @@ function methodOf(input: unknown, init: RequestInit | undefined): string {
 }
 
 /**
- * `original` wrapped so every outbound call is judged against the catalogue
- * (egress reports, each once per verdict, host and caller in this wrapper)
- * and every call made around a client has its provider refusal recorded:
- * a 429, or a 403 naming a rate or quota limit, files `billing-refused` for
- * the host's service — or the host itself when no service declares it.
- * A call through a client is not read here: its client records its refusal,
- * so each refusal is filed once.
+ * `original` wrapped so every outbound call is judged against the catalogue.
+ * A call to a host no service declares, or to a paid service's host around
+ * its client, is refused: its census report is filed (once per verdict, host
+ * and caller in this wrapper) and `EgressRefusedError` is thrown, nothing
+ * sent. A raw call to a free declared host goes through, its provider refusal
+ * recorded: a 429, or a 403 naming a rate or quota limit, files
+ * `billing-refused` for the host's service. A call through a client is not
+ * read here: its client records its refusal, so each refusal is filed once.
  */
 export function createAuditedFetch(
   original: typeof fetch,
@@ -117,24 +120,25 @@ export function createAuditedFetch(
     let caller: string | null = null;
     const callerNow = (): string =>
       (caller ??= callerOf(at.stack ?? "", AUDIT_FILES));
-    if (verdict.kind === "undeclared" || verdict.kind === "bypass") {
+    if (egressRefuses(verdict)) {
+      // Refused before anything is sent. The census report is filed once per
+      // verdict, host and caller in this process; the throw is every time.
       const key = `${verdict.kind}|${host}|${callerNow()}`;
       if (!seen.has(key)) {
         seen.add(key);
         const report = egressReport(verdict, host, callerNow());
         if (report !== null) deps.report(report);
       }
+      throw new EgressRefusedError(verdict, host, callerNow());
     }
+    // judgeEgress found this service in this catalogue.
+    const service = deps.catalogue.find((s) => s.id === verdict.service)!;
     const response = await original(input, init);
     const refusal = await refusalOf(response);
     if (refusal !== null) {
-      const service =
-        verdict.kind === "undeclared"
-          ? undefined
-          : deps.catalogue.find((s) => s.id === verdict.service);
       deps.report(
         refusedReport(
-          service === undefined ? { host } : { service },
+          service,
           { method: methodOf(input, init), url: urlWithHost(url, host) },
           refusal,
           deps.now(),
@@ -147,18 +151,20 @@ export function createAuditedFetch(
 }
 
 /**
- * The egress audit, report-only: wraps `globalThis.fetch` in this process
- * (the desktop backend: server and machine halves alike) so every outbound
- * call is judged against the external-service catalogue — a host no service
- * declares files `egress-undeclared-host`, a paid service's host reached
- * outside its client files `egress-bypass`, each once per host and caller in
- * this process (the reports' fingerprint keeps repeats on one row across
- * processes) — and a provider refusal of any call made around a client files
- * `billing-refused`. It never refuses a call yet.
+ * The egress audit — the guarantee that the backend calls no third party the
+ * catalogue does not account for (`billing:no-undeclared-host` is only the
+ * early, static convenience): wraps `globalThis.fetch` in this process (the
+ * desktop backend: server and machine halves alike) so every outbound call
+ * is judged against the external-service catalogue. A host no service
+ * declares is refused and files `egress-undeclared-host`; a paid service's
+ * host reached outside its client is refused and files `egress-bypass` —
+ * each report once per host and caller in this process (the reports'
+ * fingerprint keeps repeats on one row across processes). A provider refusal
+ * of a raw call to a free declared host files `billing-refused`.
  *
  * Not covered: `node:http` / `node:https` used directly (an SDK with its own
- * transport) and subprocesses — the census names only what goes through
- * `fetch`.
+ * transport), subprocesses, and a redirect `fetch` follows (only the first
+ * URL is judged) — the audit sees only what goes through `fetch`.
  */
 export function installEgressAudit(): void {
   if (installed) return;

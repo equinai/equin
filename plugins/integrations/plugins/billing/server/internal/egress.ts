@@ -4,11 +4,13 @@ import { ReportKind, type ReportRow } from "@plugins/reports/server";
 import { hostMatches } from "../../core";
 import type { ServiceEntry } from "./service";
 
-// What the egress audit decides about one outbound call, and the two reports
-// it files. Pure, so the audit (machine/) and its tests share it. The audit
-// is report-only (user decision 2026-12-10): its reports are the census of
-// every host equin calls; it throws on an undeclared host only once that
-// census is clean (phase 3).
+// What the egress audit decides about one outbound call, the two reports it
+// files and the error it refuses a call with. Pure, so the audit (machine/)
+// and its tests share it. The audit reported only from 2026-12-11 (user
+// decision 2026-12-10: report first, block once the census is clean); its
+// census was clean by 2026-12-21 (every egress report fixed), so it now
+// refuses a call to an undeclared host and a paid service's host reached
+// around its client (phase 3, task-1796948357-bkoda6).
 
 /** A host no declared service calls: an integration nobody accounted for. */
 export const EGRESS_UNDECLARED_REPORT_KIND = "egress-undeclared-host";
@@ -95,8 +97,8 @@ export function judgeEgress(
   // count: money it costs, or a limit equin counts itself (by its client, its
   // pacer or an owner's ledger). A free service whose limits nobody counts
   // loses nothing to it: the audit records its refusals as it does a
-  // client's. Phase 3 moves those raw callers onto their clients, then
-  // refuses any raw call to a declared host.
+  // client's, and lets it through (moving those raw callers onto their
+  // clients, then refusing them too, is a follow-up of phase 3).
   const counts =
     !("free" in owner.cost) ||
     Object.values(owner.meters).some((m) => m.source === "counted");
@@ -123,6 +125,36 @@ export function callerOf(stack: string, auditFiles: readonly string[]): string {
     return start === -1 ? file : file.slice(start + 1);
   }
   return "unknown";
+}
+
+/**
+ * Why the egress audit refused a call before sending it: its host is one no
+ * external service declares, or a paid service's host reached around that
+ * service's client (its meters would never see the call). Thrown from
+ * `fetch` itself, so the caller fails where it called; the census report is
+ * filed beside it. Never a network failure: it carries no `code`, so
+ * `unreachableCodeOf` reads it as a bug, never as the machine being offline.
+ */
+export class EgressRefusedError extends Error {
+  override readonly name = "EgressRefusedError";
+  constructor(
+    readonly verdict: Extract<EgressVerdict, { kind: "undeclared" | "bypass" }>,
+    readonly host: string,
+    readonly caller: string,
+  ) {
+    super(
+      verdict.kind === "undeclared"
+        ? `egress refused: ${caller} called ${host}, which no external service declares. Declare it where its client lives (defineExternalService, integrations/billing) and send the call through the service's fetch.`
+        : `egress refused: ${caller} called ${host}, a host of ${verdict.service}, around its metered client. Send the call through ${verdict.service}'s fetch (pass it where the code takes a fetch).`,
+    );
+  }
+}
+
+/** Whether the audit refuses a call it judged so: an undeclared host, or a bypass. */
+export function egressRefuses(
+  verdict: EgressVerdict,
+): verdict is Extract<EgressVerdict, { kind: "undeclared" | "bypass" }> {
+  return verdict.kind === "undeclared" || verdict.kind === "bypass";
 }
 
 const EgressSchema = z.object({
@@ -177,7 +209,7 @@ function renderUndeclared(row: ReportRow): {
       "",
       'Declare it where its client lives: `defineExternalService({ id, provider, account, hosts: [host], consoleUrl, cost, limits })` and list `ExternalService(handle)` in the plugin\'s contributions — `cost: { meters }` if it costs money, `{ free: "<why it costs nothing>" }` if not; `limits: { meters }` for the quotas and rate limits it calls under, `{ none: "<why>" }` if nothing limits it — then send its calls through the handle\'s `fetch`.',
       "",
-      "The audit only reports today; once the census is clean it refuses undeclared hosts.",
+      "The audit refused the call (it threw `EgressRefusedError` from `fetch`): whatever made it failed until the host is declared.",
       "",
       `**Occurrences:** ${row.count}`,
       `**First seen:** ${row.firstSeenAt.toISOString()}`,
@@ -190,9 +222,9 @@ function renderBypass(row: ReportRow): { title: string; description: string } {
   return {
     title: `[egress] ${d.caller} reaches ${d.service ?? d.host} around its client`,
     description: [
-      `\`${d.caller}\` called **${d.host}**, a host of the paid service \`${d.service}\`, without going through that service's client — so its meters never saw the call.`,
+      `\`${d.caller}\` called **${d.host}**, a host of the paid service \`${d.service}\`, without going through that service's client — so its meters would never see the call.`,
       "",
-      `Send it through the service handle's \`fetch\` (pass the handle's \`fetch\` where the code takes a fetch function).`,
+      `The audit refused the call (it threw \`EgressRefusedError\` from \`fetch\`). Send it through the service handle's \`fetch\` (pass the handle's \`fetch\` where the code takes a fetch function).`,
       "",
       `**Occurrences:** ${row.count}`,
       `**First seen:** ${row.firstSeenAt.toISOString()}`,

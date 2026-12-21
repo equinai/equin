@@ -3,7 +3,7 @@ import { installEgressAudit } from "./internal/audit";
 
 export default {
   description:
-    "The egress audit, desktop-only and report-only: at boot it wraps the backend's fetch so every outbound call is judged against the external-service catalogue — a host no service declares files egress-undeclared-host, a paid service's host reached around its metered client files egress-bypass (once per host and caller), and a provider refusal (429, or a 403 naming a rate or quota limit) of any call made around every client files billing-refused for the host's service or the undeclared host — a client records its own calls' refusals. The census of every third party equin calls; it refuses nothing until that census is clean.",
+    "The egress audit, desktop-only — the guarantee that the backend calls no third party the external-service catalogue does not account for (billing:no-undeclared-host is the static convenience): at boot it wraps the backend's fetch so every outbound call is judged against the catalogue. A call to a host no service declares, or to a paid service's host around its metered client, is refused (EgressRefusedError thrown from fetch, nothing sent) and files egress-undeclared-host / egress-bypass (once per host and caller). A raw call to a free declared host goes through, and its provider refusal (429, or a 403 naming a rate or quota limit) files billing-refused for that service — a client records its own calls' refusals.",
   onReadyBlocking: () => {
     installEgressAudit();
   },

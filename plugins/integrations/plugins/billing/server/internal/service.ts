@@ -232,7 +232,7 @@ export function defineExternalService<
     });
     const refusal = await refusalOf(response);
     if (refusal !== null)
-      d.report(refusedReport({ service: entry }, request, refusal, d.now()));
+      d.report(refusedReport(entry, request, refusal, d.now()));
     return response;
   };
   const refused = (
@@ -240,7 +240,7 @@ export function defineExternalService<
     refusal: { status: number; detail: string },
   ): void => {
     const d = run();
-    d.report(refusedReport({ service: entry }, request, refusal, d.now()));
+    d.report(refusedReport(entry, request, refusal, d.now()));
   };
   const rates = new Map<string, RateMeter>();
   const rate = (meter: string): RateMeter => {

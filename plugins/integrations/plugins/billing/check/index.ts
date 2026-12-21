@@ -14,11 +14,18 @@ const BACKEND = /^plugins\/(.+\/)?(server|machine|central)\//;
 /** Tests and generated code call nothing in production. */
 const NOT_SHIPPED = /(\.test\.ts|\.generated\.ts)$|\/__tests__\//;
 
+// A convenience, not the guarantee. The guarantee is the egress audit
+// (billing/machine): it refuses, at the call, every desktop-backend fetch to a host
+// no service declares or to a paid host around its client, whatever spelled
+// the URL. This scan only names a literal host before it ships, so the
+// declaration is written with the code rather than after a refused call. It
+// is permissive by design and is not tightened (task-1796948357-bkoda6): a
+// service's consoleUrl host counts as declared (links), exemptions cover
+// whole files, and a URL built at run time slips past it. Central's own
+// process is outside the audit (it has no catalogue): there this scan is the
+// only guard, a known gap.
 // Compensates for: global fetch is reachable from every module and cannot be
-// removed, so a new integration can call a paid third party without
-// declaring it; and a URL built at run time slips past this literal scan
-// (task-1796948352-yhj62w — the egress audit reports those at the call, and
-// refuses them once its census is clean, phase 3).
+// removed (task-1796948352-yhj62w).
 const noUndeclaredHost: Check = {
   id: RULE,
   description:
@@ -57,7 +64,7 @@ const noUndeclaredHost: Check = {
       hint: [
         'Declare the service where its client lives: `defineExternalService({ id, provider, account, hosts: [<host>], consoleUrl, cost, limits })` (integrations/billing) and list `ExternalService(handle)` in the plugin\'s server contributions — `cost: { meters }` when it costs money, `{ free: "<why it costs nothing>" }` when not, and `limits: { meters }` (its quotas and rate limits) or `{ none: "<why>" }` — then send the calls through the handle\'s `fetch`.',
         `A host that is only a link shown to the user (never fetched) is exempted by the plugin that names it: \`${RULE}\` in its exempt/index.ts, with the reason.`,
-        "Compensates for: global fetch is reachable from every module and cannot be removed; a URL built at run time slips past this scan (the egress audit reports it at the call).",
+        "This check is an early convenience, not the guarantee: the egress audit (integrations/billing machine) refuses any undeclared host at the call in the desktop backend — a URL built at run time, a consoleUrl host or an exempted file included (central's own process it does not see: there this scan is all there is). Compensates for: global fetch is reachable from every module and cannot be removed.",
       ].join("\n"),
     };
   },
