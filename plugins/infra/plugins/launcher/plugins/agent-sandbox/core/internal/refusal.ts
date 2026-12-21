@@ -92,11 +92,28 @@ export function refusedWrites(
   });
 }
 
+const MAX_CALL = 160;
+
 /**
- * What the agent is told after a refused call: where the file should go, and
- * that a folder outside the list is the user's to give. With no refused
- * write named (a path inside the list, or none), the other things the
- * sandbox refuses.
+ * Which call a note is about, in the note itself. Claude Code shows a hook's
+ * note beside the results, not inside the one it was given for: in a parallel
+ * batch of Bash calls the agent read a note as its neighbour's and a call's
+ * as missing (2026-12-20, conv-1797810969-bn4m1c — every note was recorded
+ * right after its own result). Naming the command and its refusal line makes
+ * the note mean the same wherever it lands.
+ */
+function aboutCall(command: string, refusal: SandboxRefusal): string {
+  const oneLine = command.replace(/\s+/g, " ").trim();
+  const call =
+    oneLine.length > MAX_CALL ? `${oneLine.slice(0, MAX_CALL)}…` : oneLine;
+  return `Agent Bash sandbox, about the Bash call ${JSON.stringify(call)} (its output: ${JSON.stringify(refusal.line)}): `;
+}
+
+/**
+ * What the agent is told after a refused call: which call it is about, where
+ * the file should go, and that a folder outside the list is the user's to
+ * give. With no refused write named (a path inside the list, or none), the
+ * other things the sandbox refuses.
  */
 export function sandboxRefusalHint(at: {
   refusal: SandboxRefusal;
@@ -117,12 +134,14 @@ export function sandboxRefusalHint(at: {
     '`./equin push -m "…"` runs outside only when it is the whole Bash call (no `cd … &&`, no pipe, no redirection, no full path, no backtick or `$(…)` in the message). ';
   if (writes.length > 0)
     return (
-      `Agent Bash sandbox: this session's Bash commands, and everything they start, can write only to the session's write list, and ${writes.join(", ")} is outside it (if the command only read it: a folder macOS privacy protects). ` +
+      aboutCall(at.command, at.refusal) +
+      `this session's Bash commands, and everything they start, can write only to the session's write list, and ${writes.join(", ")} is outside it (if the command only read it: a folder macOS privacy protects). ` +
       (at.pushOutside && /\bequin push\b/.test(at.command) ? push : "") +
       `${where} ${list}`
     );
   return (
-    "Agent Bash sandbox: this session's Bash commands run sandboxed, and \"Operation not permitted\" usually comes from it. Inside, a command cannot: write outside the session's write list; run ps or pgrep, or signal a process it did not start; start its own browser (use a script's --attach with browser_attach). " +
+    aboutCall(at.command, at.refusal) +
+    "this session's Bash commands run sandboxed, and \"Operation not permitted\" usually comes from it. Inside, a command cannot: write outside the session's write list; run ps or pgrep, or signal a process it did not start; start its own browser (use a script's --attach with browser_attach). " +
     (at.pushOutside ? push : "") +
     `${where} ${list}`
   );

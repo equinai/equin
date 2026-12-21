@@ -216,11 +216,26 @@ carrying `$$` / `$RANDOM` (never a tool's literal `file_path`), or a segment
 ending in a `mktemp`-shaped random suffix (six mixed-case characters,
 `type-check-batches-045lhL`; or `tmp.` and ten — not capitalised words).
 
+A folder the user declared for the session's tools (a registered repository's
+"Folders its tools write" — the launch's `tools` write places,
+`OwnTemp.declaredPlaces`) is the session's own too: the user chose that fixed
+name for a tool (`/var/tmp/godot`), no agent typed it by accident. Only a
+folder strictly inside a shared root counts, and none in or around the
+sessions' private folders (a declared `/var`, `/tmp` or `/tmp/equin-scratch`
+owns nothing).
+
 A write is a redirection, a modelled writer's target (`writeTargets`), or an
 absolute temp path handed to a command the argv grammar does not model
-(`--out /tmp/shot`, `-o`, `git bundle create`) — minus the inputs a few
-measured commands name (`OPERAND_ROLES`: `sips` writes `--out` else in place,
-`ffmpeg -i` reads, `find` writes only with `-delete`/`-exec`/`-fprint`). A
+(`--out /tmp/shot`, `-o`, `git bundle create`, `--user-data-dir=/tmp/p`) —
+fail-closed, since a list of writers would leave every tool it misses a
+silent hole — minus the inputs a few measured commands name
+(`OPERAND_ROLES`: `sips` writes `--out` else in place, `ffmpeg -i` reads,
+`find` writes only with `-delete`/`-exec`/`-fprint`) and the script an
+interpreter runs (`scriptOperand`: `python3 /tmp/x.py`, `bash <dir>/w.sh`,
+`./equin run <dir>/x.ts`; its own arguments stay judged, `python3 fix.py
+/tmp/out`). Measured 2026-12-21 over 7 days (29k Bash calls): the script
+rule removes 10 refusals, each a script run by its path (the 2026-12-20
+sandbox verification's `python3 <scratch>/w.py` among them), and adds none. A
 `cd` / `pushd` writes nothing (`cd /tmp
 && ls`); what runs in a shared dir after it is judged there, fail-closed
 (`writesInCwd`): anything not known to only read counts (`cd /tmp && curl -O

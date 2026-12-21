@@ -3,7 +3,7 @@ import { agentScratchDir, foreignTempPath } from "./agent-scratch";
 
 const ownDir = agentScratchDir("conv-1-abc");
 const SID = "615f223d-ac72-45b2-9bb8-6f7d361d78da";
-const own = { scratchDir: ownDir, claudeSessionId: SID };
+const own = { scratchDir: ownDir, claudeSessionId: SID, declaredPlaces: [] };
 
 describe("agentScratchDir", () => {
   test("one directory per owner under the scratch root", () => {
@@ -51,5 +51,31 @@ describe("foreignTempPath", () => {
       "/tmp/claude-501/-Users-me-repo/other/x",
     );
     expect(foreignTempPath("/tmp/claude-501/x", own)).toBe("/tmp/claude-501/x");
+  });
+  test("a folder the user declared for the session's tools is its own; a declared root owns nothing", () => {
+    const declared = {
+      ...own,
+      declaredPlaces: ["/private/var/tmp/godot", "/tmp", "/opt/tool-cache"],
+    };
+    expect(foreignTempPath("/var/tmp/godot/import/a.bin", declared)).toBeNull();
+    expect(foreignTempPath("/private/var/tmp/godot", declared)).toBeNull();
+    expect(foreignTempPath("/var/tmp/godot-other/x", declared)).toBe(
+      "/var/tmp/godot-other/x",
+    );
+    expect(foreignTempPath("/tmp/msg.txt", declared)).toBe("/tmp/msg.txt");
+    for (const wide of [
+      "/var",
+      "/private/var",
+      "/",
+      "/tmp/equin-scratch",
+      "/tmp/claude-501",
+      "/tmp/equin-scratch/conv-2",
+    ]) {
+      const d = { ...own, declaredPlaces: [wide] };
+      expect(foreignTempPath("/var/tmp/x", d)).toBe("/var/tmp/x");
+      expect(foreignTempPath("/tmp/equin-scratch/conv-2/a", d)).toBe(
+        "/tmp/equin-scratch/conv-2/a",
+      );
+    }
   });
 });

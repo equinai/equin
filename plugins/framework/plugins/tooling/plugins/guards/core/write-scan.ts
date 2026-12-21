@@ -22,8 +22,11 @@ import { writeTargets } from "./guards/main-writes";
  *   against the call's cwd, so `cd /tmp && cat > msg.txt` is caught;
  * - a command the argv grammar does not model, nor {@link READERS} lists,
  *   handed an absolute path in one (`--out /tmp/shot`, `--out=/tmp/shot`,
- *   `go build -o /tmp/gw`, `git bundle create /tmp/x`, `python3 /tmp/x.py`):
- *   whether it reads or writes the path is unknown. A modelled command (`cp`,
+ *   `go build -o /tmp/gw`, `git bundle create /tmp/x`, `python3 fix.py
+ *   /tmp/out`): whether it reads or writes the path is unknown, so it counts —
+ *   fail-closed, a list of writers would leave every tool it misses a silent
+ *   hole. The one exception: the script an interpreter runs
+ *   ({@link scriptOperand}: `python3 /tmp/x.py`, `./equin run <file>`). A modelled command (`cp`,
  *   `sed`, `rg`, …) is judged by its write targets alone, so `cp /tmp/a .`
  *   (a read) passes; so is one whose inputs {@link OPERAND_ROLES} tells apart
  *   from its outputs (`sips in.png --out x`, `ffmpeg -i in.mp4 out.mp4`);
@@ -141,6 +144,51 @@ const OPERAND_ROLES: Record<string, (args: string[]) => string[]> = {
     return acts ? [...roots, ...writes] : writes;
   },
 };
+
+/**
+ * Interpreters whose first operand is the script they RUN — read, not
+ * written: `python3 /tmp/x.py`, `bash <scratch>/w.sh`, `bun run x.ts`,
+ * `./equin run <scratch>/probe.ts`. The words after it are the script's own
+ * arguments and stay judged like any unmodelled command's (`python3 fix.py
+ * /tmp/out.txt` may write it). Measured 2026-12-21 over 7 days (29k Bash
+ * calls, against the rule before): 10 refusals removed, each a script run by
+ * its path — the 2026-12-20 sandbox verification's `python3 <scratch>/w.py`
+ * among them — and none added.
+ */
+const INTERPRETER =
+  /^(?:python[\d.]*|node|bun|deno|tsx|ruby|bash|sh|zsh|equin)$/;
+
+/** With one of these before its first operand, an interpreter runs no script file (`-c <code>`, `-lc <code>`, `-m <module>`, `-` for stdin). */
+const NO_SCRIPT_FLAG = /^(?:-[A-Za-z]*[cem]|-p|--eval|--print|-)$/;
+
+/** Subcommands whose next operand is the script they run (`bun run x.ts`). */
+const RUN_SUBCOMMAND: Readonly<Record<string, string>> = {
+  bun: "run",
+  deno: "run",
+  equin: "run",
+};
+
+/**
+ * The index in `args` of the script an interpreter call runs, or -1. Only a
+ * plain operand counts, never one right after a bare flag, which may be that
+ * flag's value (`node -r /tmp/x.js` leaves the path judged — fail-closed;
+ * `node --inspect=9229 x.js` is fine).
+ */
+function scriptOperand(call: ShellCall): number {
+  if (!INTERPRETER.test(call.name)) return -1;
+  const sub = RUN_SUBCOMMAND[call.name];
+  const start = sub !== undefined && call.args[0] === sub ? 1 : 0;
+  // `equin run <file>` only; `bun x.ts` / `deno x.ts` run it directly too.
+  if (call.name === "equin" && start === 0) return -1;
+  for (let i = start; i < call.args.length; i++) {
+    const a = call.args[i]!;
+    if (NO_SCRIPT_FLAG.test(a)) return -1;
+    if (a.startsWith("-")) continue;
+    // After a bare flag the word may be its value (`node -r <file>`).
+    return i > start && /^-[^=]*$/.test(call.args[i - 1]!) ? -1 : i;
+  }
+  return -1;
+}
 
 /** Moves the shell; writes nothing (what runs after it is judged in its cwd). */
 const CHANGES_DIR = new Set(["cd", "pushd", "popd"]);
@@ -292,7 +340,8 @@ function flaggedWrite(
   // `script <file> cmd` is the one wrapper that writes a file of its own.
   if (WRAPPERS.has(call.name) && call.name !== "script") return null;
   const role = OPERAND_ROLES[call.name];
-  const args = role?.(call.args) ?? call.args;
+  const script = scriptOperand(call);
+  const args = role?.(call.args) ?? call.args.filter((_, i) => i !== script);
   for (const arg of args) {
     const value = valueOf(arg);
     // A modelled operand is a path even when relative (`find . -delete`).

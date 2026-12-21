@@ -62,6 +62,31 @@ export interface OwnTemp {
    * output files and its scratchpad — which is as private as the scratch dir.
    */
   claudeSessionId: string;
+  /**
+   * Folders the user declared for this session's tools to write (a registered
+   * repository's "Folders its tools write", Settings → Config → projects —
+   * the launch's `tools` write places). A fixed name the user chose for a
+   * tool is not one an agent typed by accident, so a write there is the
+   * session's own. A declared shared root itself (`/tmp`) owns nothing.
+   */
+  declaredPlaces: readonly string[];
+}
+
+/** Where every session keeps its private folders: no declaration can own one. */
+const SESSION_DIRS = [SCRATCH_ROOT, "/tmp/claude-"];
+
+/**
+ * Does the declared tool folder `place` hold `p` (folded)? Only a folder
+ * strictly INSIDE a shared temp root counts, and none in or around the
+ * sessions' private folders: a declared `/var` or `/tmp` would make every
+ * shared name its own, a declared `/tmp/equin-scratch` other sessions'.
+ */
+function ownsDeclared(p: string, place: string): boolean {
+  const d = foldPrivate(place).replace(/\/+$/, "");
+  if (!SHARED_TEMP_ROOTS.some((root) => d.startsWith(`${root}/`))) return false;
+  if (SESSION_DIRS.some((s) => d.startsWith(s) || s.startsWith(`${d}/`)))
+    return false;
+  return within(p, d);
 }
 
 const CLAUDE_SESSION_DIR = /^\/tmp\/claude-\d+\/[^/]+\/([^/]+)(?:\/|$)/;
@@ -76,5 +101,6 @@ export function foreignTempPath(path: string, own: OwnTemp): string | null {
   const p = foldPrivate(path);
   if (within(p, foldPrivate(own.scratchDir))) return null;
   if (CLAUDE_SESSION_DIR.exec(p)?.[1] === own.claudeSessionId) return null;
+  if (own.declaredPlaces.some((place) => ownsDeclared(p, place))) return null;
   return SHARED_TEMP_ROOTS.some((root) => p.startsWith(`${root}/`)) ? p : null;
 }

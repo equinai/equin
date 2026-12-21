@@ -85,7 +85,11 @@ Plan and measurements:
   run by the agent process's tool-result hook): the CLI adds no note to
   "Operation not permitted", so the hint says where the file goes
   (`$EQUIN_SCRATCH`, `$EQUIN_OUTPUT/<topic>/`) and that a folder outside the
-  list needs the user. Each refusal is recorded as an `agent-sandbox-refusal`
+  list needs the user. The note names its call (the command, one line,
+  clipped, and the refusal line): Claude Code shows a hook's note beside the
+  results, so in a parallel batch an agent read one as its neighbour's.
+  A refusal in a background command's output (`run_in_background`) gets no
+  note: the hook sees the call's launch, not its output. Each refusal is recorded as an `agent-sandbox-refusal`
   report (Debug → Reports), one row per folder aimed at (`refusalPlaceOf`).
 - **A refusal whose output the command discarded is not seen**
   (`mkdir ~/x 2>/dev/null`): the write is still refused, but there is no

@@ -203,3 +203,26 @@ describe("review additions", () => {
     expect(refusalPlaceOf(refusal, places, "/h/u")).toBe("~/.claude");
   });
 });
+
+describe("a note names its call (2026-12-20: parallel batch notes read as a neighbour's)", () => {
+  test("the command, on one line and clipped, and its refusal line", () => {
+    const hint = sandboxRefusalHint({
+      ...at,
+      command: ": >> ~/.claude.json;\n  echo rc=$?",
+      refusal: {
+        paths: ["/h/u/.claude.json"],
+        line: "(eval):1: operation not permitted: /h/u/.claude.json",
+      },
+    });
+    expect(hint).toStartWith(
+      'Agent Bash sandbox, about the Bash call ": >> ~/.claude.json; echo rc=$?" (its output: "(eval):1: operation not permitted: /h/u/.claude.json"): ',
+    );
+    const long = sandboxRefusalHint({
+      ...at,
+      command: `mkdir ${"x".repeat(400)}`,
+      refusal: { paths: [], line: "x" },
+    });
+    expect(long).toContain(`${"x".repeat(154)}…"`);
+    expect(long).not.toContain("x".repeat(200));
+  });
+});

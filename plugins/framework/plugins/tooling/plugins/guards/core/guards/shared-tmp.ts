@@ -83,6 +83,9 @@ export const sharedTmpGuard = defineGuard<
     const own: OwnTemp = {
       scratchDir: ctx.scratch.dir,
       claudeSessionId: ctx.sessionId,
+      declaredPlaces: (ctx.launchPlaces?.writePlaces ?? [])
+        .filter((p) => p.use === "tools")
+        .map((p) => p.path),
     };
     const classify = (path: string): string | null => {
       // A write ON a root lands a name inside it (`cp a /tmp`, `cd /tmp &&

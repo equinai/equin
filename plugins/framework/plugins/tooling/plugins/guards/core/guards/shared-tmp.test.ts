@@ -48,7 +48,6 @@ describe("shared-tmp guard", () => {
     expect(cmd("cd /tmp && tar czf out.tgz x")).toBe(true);
     expect(cmd("cd /tmp/x && ./equin run e2e/shot.ts --out shot")).toBe(true);
     expect(cmd("curl -s http://x -o /tmp/optime/snap.json")).toBe(true);
-    expect(cmd("python3 /tmp/fiximp.py a.ts")).toBe(true);
     expect(cmd("dd if=/dev/zero of=/tmp/a bs=1 count=1")).toBe(true);
     expect(cmd("bash -c 'echo x > /tmp/a'")).toBe(true);
     expect(cmd('sh -lc "cd /tmp && tar czf o.tgz x"')).toBe(true);
@@ -61,6 +60,53 @@ describe("shared-tmp guard", () => {
     expect(cmd("./equin run e2e/screenshot.ts --out=/tmp/shot")).toBe(true);
     expect(cmd("go build -o /tmp/gateway .")).toBe(true);
     expect(cmd("git bundle create /tmp/main.bundle main")).toBe(true);
+    expect(cmd("chromium --user-data-dir=/tmp/prof")).toBe(true);
+    expect(cmd("tsc --outDir /tmp/o")).toBe(true);
+  });
+
+  test("the script an interpreter runs is read (2026-12-20: python3 <scratch>/w.py)", () => {
+    expect(cmd("python3 /tmp/fiximp.py a.ts")).toBe(false);
+    expect(cmd("python3 /tmp/equin-scratch/conv-2-x/v/w.py")).toBe(false);
+    expect(cmd("bash /tmp/equin-scratch/conv-2-x/sb/worker.sh")).toBe(false);
+    expect(cmd("./equin run /tmp/equin-scratch/conv-2-x/fsev.ts")).toBe(false);
+    expect(cmd("bun run /var/tmp/probe/check.ts --verbose")).toBe(false);
+    expect(cmd("node --inspect=9229 /tmp/x.js")).toBe(false);
+  });
+
+  test("an interpreter's other words stay judged", () => {
+    expect(cmd("python3 fix.py /tmp/out.txt")).toBe(true);
+    expect(cmd("python3 /tmp/a.py /tmp/out.txt")).toBe(true);
+    expect(cmd("python3 -m venv /tmp/venv")).toBe(true);
+    expect(cmd("python3 - /tmp/viewer.js <<'E'\nx\nE")).toBe(true);
+    expect(cmd("node -r /tmp/hook.js app.js")).toBe(true);
+    expect(cmd("./equin test /tmp/x")).toBe(true);
+  });
+
+  test("a folder the user declared for the session's tools is not a shared name", () => {
+    const ctx = createContext(
+      WT,
+      SESSION,
+      [],
+      undefined,
+      null,
+      null,
+      WT,
+      LAUNCHED,
+      {
+        outputDir: "/h/equin-output",
+        writePlaces: [
+          { path: "/tmp", use: "files" },
+          { path: "/var/tmp/godot", use: "tools" },
+        ],
+      },
+    );
+    const run = (command: string) =>
+      (sharedTmpGuard.check({ command }, ctx) as Verdict | null)?.kind ===
+      "deny";
+    expect(run("mkdir -p /var/tmp/godot/cache")).toBe(false);
+    expect(run("echo x > /var/tmp/godot/probe.txt")).toBe(false);
+    expect(run("echo x > /var/tmp/other/probe.txt")).toBe(true);
+    expect(run("echo x > /tmp/msg.txt")).toBe(true);
   });
 
   test("the cd itself writes nothing (audit 2026-11-14: 27 refusals)", () => {
