@@ -5,7 +5,11 @@ import {
   type AuthProviderDescriptor,
 } from "@plugins/auth/core";
 import { readSecretConfig } from "@plugins/fields/plugins/secret/plugins/config/central";
-import { googleAuthConfig, GOOGLE_DEFAULT_SCOPES } from "../../shared";
+import {
+  googleAuthConfig,
+  GOOGLE_APIS,
+  GOOGLE_DEFAULT_SCOPES,
+} from "../../shared";
 
 interface GoogleUserInfo {
   sub: string;
@@ -96,6 +100,7 @@ export const googleDescriptor: AuthProviderDescriptor = defineAuthProvider({
   kind: "oauth2",
   checkoutAccess: { kind: "read-only-scopes", readOnlyOf: GOOGLE_READ_ONLY_OF },
   oauth: {
+    service: GOOGLE_APIS,
     authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: "https://oauth2.googleapis.com/token",
     defaultScopes: [...GOOGLE_DEFAULT_SCOPES],

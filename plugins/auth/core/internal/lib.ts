@@ -1,4 +1,12 @@
 import type { EnvKey } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import {
+  hostMatches,
+  isExternalServiceSpec,
+  type ExternalServiceSpec,
+  type HostsOf,
+  type ServiceUrl,
+} from "@plugins/integrations/plugins/billing/core";
+import { parseUrl } from "@plugins/packages/plugins/floor-compat/core";
 /**
  * How a provider's credential is obtained. The closed list both runtimes read:
  * the descriptor type, the state resource's wire schema, and every `switch` on
@@ -32,9 +40,21 @@ export interface ParsedTokenResponse {
   idToken?: string;
 }
 
-export interface OAuth2Config {
-  authorizeUrl: string;
-  tokenUrl: string;
+export interface OAuth2Config<
+  S extends ExternalServiceSpec = ExternalServiceSpec,
+> {
+  /**
+   * The external service whose declared hosts the flow calls — the same spec
+   * its server half builds the service's client from
+   * (`externalServiceSpec`, integrations/billing core), so the sign-in hosts
+   * are the catalogue's by construction. Its id is the descriptor's
+   * `externalService`.
+   */
+  service: S;
+  /** Where the user consents: on one of `service`'s hosts (tsc, and asserted at definition). */
+  authorizeUrl: ServiceUrl<HostsOf<S>>;
+  /** Where central redeems and refreshes tokens: on one of `service`'s hosts. */
+  tokenUrl: ServiceUrl<HostsOf<S>>;
   defaultScopes: string[];
   scopeSeparator?: string;
   pkce?: boolean;
@@ -135,7 +155,9 @@ export interface AuthProviderDescriptor {
    * The id of the external service (integrations/billing's catalogue) this
    * connection is used for — required, so every account a user connects has
    * a billing answer: what it costs, or why it is free. The
-   * `billing:auth-provider-service` check holds it to a declared service.
+   * `billing:auth-provider-service` check holds it to a declared service; an
+   * oauth2 provider's is its `oauth.service`'s id (tsc, and asserted at
+   * definition).
    */
   externalService: string;
   kind: AuthProviderKind;
@@ -156,13 +178,29 @@ const CONFIG_FIELD = {
 } as const satisfies Record<AuthProviderKind, keyof AuthProviderDescriptor>;
 
 /**
+ * What a provider plugin hands `defineAuthProvider`: an oauth2 provider names
+ * the spec of the service its flow calls, and its `externalService` is that
+ * spec's id and its URLs on that spec's hosts — a mismatch is a type error.
+ */
+export type AuthProviderInput<S extends ExternalServiceSpec> = Omit<
+  AuthProviderDescriptor,
+  "oauth" | "externalService"
+> &
+  (
+    | { externalService: S["id"]; oauth: OAuth2Config<S> }
+    | { externalService: string; oauth?: undefined }
+  );
+
+/**
  * Identity helper. The descriptor is just data — this function is the
  * canonical way for provider plugins to construct one. Validates that the
- * `kind` matches the provided config branch.
+ * `kind` matches the provided config branch, and that an oauth2 provider's
+ * URLs are on its service's declared hosts.
  */
-export function defineAuthProvider(
-  descriptor: AuthProviderDescriptor,
-): AuthProviderDescriptor {
+export function defineAuthProvider<
+  const S extends ExternalServiceSpec = ExternalServiceSpec,
+>(input: AuthProviderInput<S>): AuthProviderDescriptor {
+  const descriptor: AuthProviderDescriptor = input;
   const field = CONFIG_FIELD[descriptor.kind];
   if (!descriptor[field]) {
     throw new Error(
@@ -182,7 +220,62 @@ export function defineAuthProvider(
       `defineAuthProvider("${descriptor.id}"): id must match /^[a-z][a-z0-9-]*$/`,
     );
   }
+  if (descriptor.oauth) assertOnService(descriptor.id, descriptor);
+  DEFINED.add(descriptor);
   return descriptor;
+}
+
+/** Every descriptor `defineAuthProvider` checked. */
+const DEFINED = new WeakSet<AuthProviderDescriptor>();
+
+/**
+ * Whether `descriptor` went through `defineAuthProvider`: the registry
+ * refuses one that did not, since a descriptor typed as the plain interface
+ * skips the generic tie of its OAuth URLs to its service.
+ */
+export function isDefinedAuthProvider(
+  descriptor: AuthProviderDescriptor,
+): boolean {
+  return DEFINED.has(descriptor);
+}
+
+// Compensates for: an oauth2 descriptor spells its service's id twice
+// (`externalService`, `oauth.service.id`) because the
+// billing:auth-provider-service check reads the literal id from the source;
+// and a type brand survives a spread copy. The types refuse a URL off the
+// service's hosts and a mismatched id; this catches a cast or a copy past them.
+function assertOnService(
+  id: string,
+  { externalService, oauth }: AuthProviderDescriptor,
+): void {
+  const service = oauth!.service;
+  if (!isExternalServiceSpec(service))
+    throw new Error(
+      `defineAuthProvider("${id}"): oauth.service "${service.id}" is not a spec externalServiceSpec made (a copy or a cast cannot vouch for its hosts)`,
+    );
+  if (externalService !== service.id)
+    throw new Error(
+      `defineAuthProvider("${id}"): externalService "${externalService}" is not its oauth.service ("${service.id}")`,
+    );
+  for (const [name, url] of [
+    ["authorizeUrl", oauth!.authorizeUrl],
+    ["tokenUrl", oauth!.tokenUrl],
+  ] as const) {
+    const parsed = parseUrl(url);
+    if (parsed === null)
+      throw new Error(
+        `defineAuthProvider("${id}"): oauth.${name} "${url}" is not a URL`,
+      );
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.port !== "" ||
+      parsed.hostname.includes("*") ||
+      !hostMatches(service.hosts, parsed.hostname)
+    )
+      throw new Error(
+        `defineAuthProvider("${id}"): oauth.${name} "${url}" is not an https URL on a host of service "${service.id}" (${service.hosts.join(", ")})`,
+      );
+  }
 }
 
 // ---------------------------------------------------------------------------

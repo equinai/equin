@@ -8,7 +8,9 @@ import { googleApisService } from "./internal/service";
 // loop, token store) lives in `../central/`. This half registers the Google
 // credentials section in the per-worktree Settings UI (ConfigV2.Register),
 // and declares the Google APIs the connection reaches in the external-service
-// catalogue (central cannot import integrations/billing's server barrel).
+// catalogue: the client over the spec in `../shared` that central's
+// descriptor names too (central cannot import integrations/billing's server
+// barrel).
 // No HTTP routes, no onReady.
 export { googleApisService };
 

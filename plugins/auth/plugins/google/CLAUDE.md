@@ -34,6 +34,7 @@
   - Exempts itself from: `billing:no-undeclared-host` — `central/internal/descriptor.ts` (sanctioned)
 - Shared:
   - Exports (values):
+    - `GOOGLE_APIS`
     - `GOOGLE_DEFAULT_SCOPES`
     - `googleAuthConfig`
 - Sub-plugins:

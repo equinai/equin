@@ -1,6 +1,9 @@
 import type { Registration } from "@plugins/framework/plugins/central-core/core";
 import type { AuthProviderDescriptor } from "@plugins/auth/core";
-import { AuthProviderUnknownError } from "@plugins/auth/core";
+import {
+  AuthProviderUnknownError,
+  isDefinedAuthProvider,
+} from "@plugins/auth/core";
 
 const providers = new Map<string, AuthProviderDescriptor>();
 
@@ -11,6 +14,10 @@ const providers = new Map<string, AuthProviderDescriptor>();
  * `register` array on `CentralPluginDefinition`.
  */
 export function registerAuthProvider(d: AuthProviderDescriptor): Registration {
+  if (!isDefinedAuthProvider(d))
+    throw new Error(
+      `auth: provider "${d.id}" was not made by defineAuthProvider, which ties its OAuth URLs to its service's hosts`,
+    );
   return {
     register() {
       if (providers.has(d.id)) {

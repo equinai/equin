@@ -23,17 +23,3 @@ export function inServiceScope<T>(service: string, fn: () => T): T {
 export function installServiceScope(next: ServiceScope): void {
   scope = next;
 }
-
-/**
- * Whether `host` is one of `patterns`: an exact host, or `*.domain` — any
- * subdomain of `domain` (a provider's per-object hosts, `im.runware.ai`).
- */
-export function hostMatches(
-  patterns: readonly string[],
-  host: string,
-): boolean {
-  const h = host.toLowerCase();
-  return patterns.some((p) =>
-    p.startsWith("*.") ? h.endsWith(p.slice(1)) : h === p,
-  );
-}

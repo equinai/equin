@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ServerReport } from "@plugins/framework/plugins/server-core/core";
 import { ReportKind, type ReportRow } from "@plugins/reports/server";
-import { hostMatches } from "./egress-scope";
+import { hostMatches } from "../../core";
 import type { ServiceEntry } from "./service";
 
 // What the egress audit decides about one outbound call, and the two reports

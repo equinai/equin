@@ -5,7 +5,7 @@ import {
   type AuthProviderDescriptor,
 } from "@plugins/auth/core";
 import { readSecretConfig } from "@plugins/fields/plugins/secret/plugins/config/central";
-import { notionAuthConfig } from "../../shared";
+import { NOTION_API, notionAuthConfig } from "../../shared";
 
 interface NotionMe {
   bot?: {
@@ -54,6 +54,7 @@ export const notionDescriptor: AuthProviderDescriptor = defineAuthProvider({
     why: "a Notion integration token can edit the pages it is shared with, and Notion has no read-only token",
   },
   oauth: {
+    service: NOTION_API,
     authorizeUrl: "https://api.notion.com/v1/oauth/authorize",
     tokenUrl: "https://api.notion.com/v1/oauth/token",
     defaultScopes: [],

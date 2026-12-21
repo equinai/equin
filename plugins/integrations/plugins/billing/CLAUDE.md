@@ -174,6 +174,25 @@ makes one. Neither the egress audit nor `billing:no-undeclared-host` counts
 its hosts as callable: only the installer's curl reaches them, so a backend
 `fetch` to one is undeclared. Listed like any other service.
 
+`externalServiceSpec({ id, provider, account, hosts, consoleUrl, cost,
+limits, freeCalls? })` (core) is an http service's spec as plain data,
+checked as the client would check it, frozen and branded (only this
+function makes one; a spread copy keeps a type brand, so
+`isExternalServiceSpec(spec)` tells the real ones at run time), for a service whose hosts a runtime that cannot import its client must
+name too. The owner keeps it where both halves import it (its `shared/`),
+the server builds the client from it (`defineExternalService(spec)`: the
+same id and hosts by construction), and the other half types URLs against
+it — `ServiceUrl<HostsOf<typeof spec>>` (`https://<host>/<path>`, the type
+download URLs use too) plus `hostMatches(hosts, host)` at run time. Used by
+the oauth2 auth providers: the descriptor's `oauth.service` is the spec of
+the service its flow calls, its `authorizeUrl` / `tokenUrl` are typed against
+its hosts and its `externalService` must be its id (tsc, and asserted by
+`defineAuthProvider`, which also refuses a copied spec, a port and http;
+central's registry refuses a descriptor `defineAuthProvider` did not make;
+auth/plugins/google, auth/plugins/notion). Only the authorize and token
+URLs are tied: a provider's `fetchIdentity` / `revoke` calls are still raw
+`fetch`, held only by `billing:no-undeclared-host`.
+
 `catalogueEntries(text)` / `LIST_ENTRIES_FILE` (core) read the catalogue
 from the build's list entries, for checks that run with no server
 (`billing:no-undeclared-host`, `download:services-listed`).
@@ -263,7 +282,9 @@ at the next hourly beat (`dueMeters`), not a cadence later.
   module; a URL built at run time slips past it.
 - **Check `billing:auth-provider-service`**: every auth descriptor's
   `externalService` id names a catalogue service (central cannot import the
-  server catalogue, so the id is a string).
+  server catalogue, so the id is a string). An oauth2 provider's URLs are
+  held to its service's hosts by the types instead (`oauth.service`, an
+  `externalServiceSpec`, above).
 - **Egress audit** (`machine/`, report-only, user decision 2026-12-10): at
   boot it wraps the backend's `fetch` and judges each call
   (`judgeEgress`; a fetch over a Unix socket, Bun's `unix` option, is never
@@ -500,6 +521,7 @@ report for the period; the next crossing line, or a refusal, still files.
     - `Currency`
     - `DeclaredService`
     - `DownloadService`
+    - `ExternalServiceSpec`
     - `FreeCallsOf`
     - `HostsOf`
     - `LimitKind`
@@ -540,6 +562,7 @@ report for the period; the next crossing line, or a refusal, still files.
     - `ServiceEntry`
     - `ServiceSpec`
     - `ServiceTransport`
+    - `ServiceUrl`
     - `SpendReading`
   - Exports (values):
     - `AdaptedQuotaDeclSchema`
@@ -563,7 +586,10 @@ report for the period; the next crossing line, or a refusal, still files.
     - `declareDownloadService`
     - `declareExternalService`
     - `deleteCustomItem`
+    - `externalServiceSpec`
     - `formatMoney`
+    - `hostMatches`
+    - `isExternalServiceSpec`
     - `LIMIT_KINDS`
     - `LIST_ENTRIES_FILE`
     - `live`
@@ -622,12 +648,12 @@ report for the period; the next crossing line, or a refusal, still files.
     - `unconfirmedAt`
     - `WARN_FRACTION`
 - Cross-plugin:
-  - Imported by: 43 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 44 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×11
     - `integrations` ×10
     - `infra` ×9
     - `media` ×5
-    - `auth` ×2
+    - `auth` ×3
     - `ui` ×2
     - `conversations/usage`
     - `debug/billing`

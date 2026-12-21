@@ -218,6 +218,80 @@ export function declareDownloadService<
   } as DownloadService<HostsOf<S>>;
 }
 
+/**
+ * An https URL on one of a service's declared hosts: `https://<host>/<path>`.
+ * A host the service does not declare has no spelling.
+ */
+export type ServiceUrl<H extends string> = `https://${H}/${string}`;
+
+/**
+ * Whether `host` is one of `patterns`: an exact host, or `*.domain` — any
+ * subdomain of `domain` (a provider's per-object hosts, `im.runware.ai`).
+ */
+export function hostMatches(
+  patterns: readonly string[],
+  host: string,
+): boolean {
+  const h = host.toLowerCase();
+  return patterns.some((p) =>
+    p.startsWith("*.") ? h.endsWith(p.slice(1)) : h === p,
+  );
+}
+
+/**
+ * The brand only `externalServiceSpec` puts on a spec (a type, never
+ * exported): an API that takes one (an auth provider's OAuth config) cannot
+ * be handed an object literal of its own. A spread copy keeps a type brand,
+ * so the objects it made are also kept (`SPECS`), and an API that relies on
+ * the hosts asks `isExternalServiceSpec` at run time.
+ */
+declare const SERVICE_SPEC: unique symbol;
+
+/** An http service's spec, checked, as `externalServiceSpec` hands it out. */
+export type ExternalServiceSpec<
+  S extends ServiceSpec & { readonly hosts: readonly string[] } =
+    ServiceSpec & {
+      readonly hosts: readonly string[];
+    },
+> = S & { readonly [SERVICE_SPEC]: true };
+
+/**
+ * An http service's spec as plain data, for a service whose hosts a runtime
+ * that cannot import its client must name too: central's OAuth flow calls the
+ * sign-in hosts a server-side client is declared over. The owner keeps the
+ * spec where both halves import it (its `shared/` or `core/`), the server
+ * builds the client from it (`defineExternalService(spec)`, the same id and
+ * hosts by construction), and the other half types its URLs against it
+ * (`ServiceUrl<HostsOf<typeof spec>>`). Checked here as the client would
+ * check it, so a bad spec fails where it is written. Its hosts are literal —
+ * runtime hosts (the user's own) cannot be named by a build.
+ */
+export function externalServiceSpec<
+  const S extends ServiceSpec & {
+    hosts: readonly string[];
+    cost: Cost<CostMeters>;
+    limits: Limits<LimitMeters>;
+  },
+>(spec: S): ExternalServiceSpec<S> {
+  serviceEntryOf(spec);
+  Object.freeze(spec.hosts);
+  Object.freeze(spec);
+  SPECS.add(spec);
+  return spec as ExternalServiceSpec<S>;
+}
+
+/** Every spec `externalServiceSpec` made (frozen, so its hosts stay as checked). */
+const SPECS = new WeakSet<object>();
+
+/**
+ * Whether `spec` is one `externalServiceSpec` made — not a copy (`{ ...spec,
+ * hosts }` keeps the type brand) or a cast: what an API that trusts a spec's
+ * hosts asserts at run time.
+ */
+export function isExternalServiceSpec(spec: object): boolean {
+  return SPECS.has(spec);
+}
+
 /** A meter set with no meter a client or pacer counts (a service with no client). */
 export type NoClientLimitDecl = Exclude<
   LimitMeterDecl,

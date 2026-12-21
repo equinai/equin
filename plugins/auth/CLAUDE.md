@@ -106,13 +106,14 @@ plugins/auth/plugins/<id>/
 ├── package.json
 ├── shared/
 │   ├── config.ts       # defineConfig("auth-<id>", { fields: { clientId: secretField(...), ... } })
-│   └── index.ts        # export the descriptor + scopes
+│   ├── service.ts      # externalServiceSpec({ id, hosts, … }) — the API the flow calls (integrations/billing core)
+│   └── index.ts        # export the config descriptor, scopes and service spec
 ├── server/
-│   └── index.ts        # ConfigV2.Register({ descriptor }) — surfaces fields in Settings UI
+│   └── index.ts        # ConfigV2.Register({ descriptor }) + ExternalService(defineExternalService(spec))
 ├── central/
 │   ├── index.ts        # default-export plugin definition + side-effect import of register.ts
 │   └── internal/
-│       ├── descriptor.ts  # defineAuthProvider(...) — resolveCredentials uses readSecretConfig()
+│       ├── descriptor.ts  # defineAuthProvider(...) — oauth.service: the spec; authorizeUrl / tokenUrl typed against its hosts; resolveCredentials uses readSecretConfig()
 │       └── register.ts    # registerAuthProvider(descriptor) at module top-level
 └── web/
     └── index.ts        # Auth.Provider({ id, name, icon, setup: { kind: "oauth-client", config, consoleUrl } }) + ConfigV2.WebRegister({ descriptor })
@@ -316,7 +317,13 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
   - Uses:
     - `infra/endpoints.defineEndpoint`
     - `infra/launcher/gateway-port.gatewayOriginFor`
+    - `integrations/billing.ExternalServiceSpec`
+    - `integrations/billing.hostMatches`
+    - `integrations/billing.HostsOf`
+    - `integrations/billing.isExternalServiceSpec`
+    - `integrations/billing.ServiceUrl`
     - `network/live.liveValue`
+    - `packages/floor-compat.parseUrl`
     - `packages/list-bound.wholeList`
     - `packages/list-bound.wholeRecord`
   - Exports (types):
@@ -367,6 +374,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `getToken`
     - `GetTokenBodySchema`
     - `humanDuration`
+    - `isDefinedAuthProvider`
     - `lostScopes`
     - `missingScopes`
     - `oauthCallback`

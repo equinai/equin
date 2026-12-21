@@ -10,6 +10,7 @@ import {
   type ServerReport,
 } from "@plugins/framework/plugins/server-core/core";
 import {
+  hostMatches,
   serviceEntryOf,
   type AnyExternalService,
   type Cost,
@@ -26,7 +27,7 @@ import {
 } from "../../core";
 import { emitServiceCall } from "./call-outcomes";
 import { chargeMeters, type CountedCharge } from "./count";
-import { hostMatches, inServiceScope } from "./egress-scope";
+import { inServiceScope } from "./egress-scope";
 import { rateMeter, type RateMeter } from "./rate";
 import { refusalOf, refusedReport } from "./refusals";
 import { crossingReports, refusalReport } from "./reports";

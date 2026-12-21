@@ -7,7 +7,10 @@ import {
   type AppPath,
   joinAppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import type { DownloadService } from "@plugins/integrations/plugins/billing/core";
+import type {
+  DownloadService,
+  ServiceUrl,
+} from "@plugins/integrations/plugins/billing/core";
 import type {
   DepSource,
   InstallContext,
@@ -19,7 +22,7 @@ import type {
  * `https://<host>/<path>`. A host the service does not declare has no
  * spelling (and is refused again at module eval, for a cast past the type).
  */
-export type DownloadUrl<H extends string> = `https://${H}/${string}`;
+export type DownloadUrl<H extends string> = ServiceUrl<H>;
 
 /** One pinned file: fetched from `url`, kept as `env/<name>` once its sha256 matches. */
 export interface DownloadFile<H extends string = string> {

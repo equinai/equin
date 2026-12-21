@@ -1,4 +1,4 @@
-export { defineAuthProvider } from "./internal/lib";
+export { defineAuthProvider, isDefinedAuthProvider } from "./internal/lib";
 export { missingScopes } from "./internal/scope-coverage";
 export { oauthRedirectUri } from "./internal/redirect-uri";
 export {

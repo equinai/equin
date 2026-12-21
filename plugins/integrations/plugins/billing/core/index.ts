@@ -127,12 +127,16 @@ export {
 export {
   declareDownloadService,
   declareExternalService,
+  externalServiceSpec,
+  hostMatches,
+  isExternalServiceSpec,
   serviceEntryOf,
   type AnyExternalService,
   type Cost,
   type CostMeters,
   type DeclaredService,
   type DownloadService,
+  type ExternalServiceSpec,
   type FreeCallsOf,
   type HostsOf,
   type Limits,
@@ -144,6 +148,7 @@ export {
   type ServiceEntry,
   type ServiceSpec,
   type ServiceTransport,
+  type ServiceUrl,
 } from "./internal/entry";
 export {
   catalogueEntries,

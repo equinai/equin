@@ -1,5 +1,4 @@
-import { catalogueEntries } from "../../core";
-import { hostMatches } from "../../server/internal/egress-scope";
+import { catalogueEntries, hostMatches } from "../../core";
 
 /**
  * The hosts a backend module may call: every `http` service's `hosts` (exact

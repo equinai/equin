@@ -21045,7 +21045,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Uses:
       - `infra/endpoints.defineEndpoint`
       - `infra/launcher/gateway-port.gatewayOriginFor`
+      - `integrations/billing.ExternalServiceSpec`
+      - `integrations/billing.hostMatches`
+      - `integrations/billing.HostsOf`
+      - `integrations/billing.isExternalServiceSpec`
+      - `integrations/billing.ServiceUrl`
       - `network/live.liveValue`
+      - `packages/floor-compat.parseUrl`
       - `packages/list-bound.wholeList`
       - `packages/list-bound.wholeRecord`
     - Exports (types):
@@ -21096,6 +21102,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `getToken`
       - `GetTokenBodySchema`
       - `humanDuration`
+      - `isDefinedAuthProvider`
       - `lostScopes`
       - `missingScopes`
       - `oauthCallback`
@@ -21333,6 +21340,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from: `billing:no-undeclared-host` — `central/internal/descriptor.ts` (sanctioned)
       - Shared:
         - Exports (values):
+          - `GOOGLE_APIS`
           - `GOOGLE_DEFAULT_SCOPES`
           - `googleAuthConfig`
       - Plugins:
@@ -21433,7 +21441,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `auth.registerAuthProvider`
           - `fields/secret/config.readSecretConfig`
       - Shared:
-        - Exports (values): `notionAuthConfig`
+        - Exports (values):
+          - `NOTION_API`
+          - `notionAuthConfig`
     - **`permissions-health`** — The health report's Accounts row: attention while a connected account does not grant what main's features need — declared at push (every enabled Auth.ScopeRequirement, named by its reason) ∪ asked at runtime as a net (central's `ungranted.main`, named by scope) — or the read-only access agent worktrees are narrowed to, or refused its last refresh, with a Reconnect per account; unknown, never ok, until the declared set is known. Generic over every provider.
       - Web:
         - Contributes: `HealthReport.Row` "Accounts" → `AccountsGapDetail`
@@ -52426,6 +52436,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Currency`
           - `DeclaredService`
           - `DownloadService`
+          - `ExternalServiceSpec`
           - `FreeCallsOf`
           - `HostsOf`
           - `LimitKind`
@@ -52466,6 +52477,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ServiceEntry`
           - `ServiceSpec`
           - `ServiceTransport`
+          - `ServiceUrl`
           - `SpendReading`
         - Exports (values):
           - `AdaptedQuotaDeclSchema`
@@ -52489,7 +52501,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `declareDownloadService`
           - `declareExternalService`
           - `deleteCustomItem`
+          - `externalServiceSpec`
           - `formatMoney`
+          - `hostMatches`
+          - `isExternalServiceSpec`
           - `LIMIT_KINDS`
           - `LIST_ENTRIES_FILE`
           - `live`
@@ -52548,12 +52563,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unconfirmedAt`
           - `WARN_FRACTION`
       - Cross-plugin:
-        - Imported by: 43 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
+        - Imported by: 44 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
           - `apps` ×11
           - `integrations` ×10
           - `infra` ×9
           - `media` ×5
-          - `auth` ×2
+          - `auth` ×3
           - `ui` ×2
           - `conversations/usage`
           - `debug/billing`
