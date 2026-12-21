@@ -90,7 +90,9 @@ describe("doctor.sh", () => {
     expect(out).toContain("2 missing");
     expect(out).toContain("xcode-select --install");
     expect(out).toContain("curl https://mise.run | sh");
-    expect(out).not.toContain("claude");
+    // Claude Code is no prerequisite. The fake home's own path is left out:
+    // inside Claude Code's Bash sandbox the temp dir is /tmp/claude-<uid>.
+    expect(out.replaceAll(m.home, "~")).not.toContain("claude");
   });
 
   test("root is refused", async () => {

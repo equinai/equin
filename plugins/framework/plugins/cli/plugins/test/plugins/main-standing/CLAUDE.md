@@ -24,6 +24,10 @@ are not). Design: `research/2026-11-23-global-broken-test-ownership.md`.
   `readKnownTestReports`). Main's reports unreadable is said beside the
   judgements, never fatal.
 
+`standingLines(result, { failuresRecorded })`: a run inside the Agent Bash
+sandbox files only clean passes (`framework/cli/test`'s harvest), so its lines say
+that its failures are not evidence about main and may be the sandbox's doing.
+
 The lines end with the rule agents follow: a failure already failing on main
 is never filed again as a task — each has (or gets) one report on main,
 announced to the Broken tests stream's supervisor, and the run is already

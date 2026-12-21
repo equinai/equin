@@ -363,6 +363,7 @@ takes a `debt` exemption on the check's id.
     - `integrations/youtube/audio-fetch` (3 debt)
     - `packages/flock` (2 debt)
     - `packages/host-semaphore` (1 debt)
+    - `packages/os-sandbox` (1 debt)
     - `packages/owned-fd` (0 debt)
     - `packages/proc-rusage` (3 debt)
     - `packages/proc-table` (1 debt)

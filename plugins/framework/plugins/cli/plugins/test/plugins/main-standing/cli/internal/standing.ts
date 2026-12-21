@@ -152,10 +152,19 @@ function reportLine(r: KnownTestReport): string {
  * already knows it (its report, and its task if someone took it up) and so it is not this
  * change's doing; and what to do about each kind — never file a known
  * failure again.
+ *
+ * `failuresRecorded`: whether the run printed under filed its failures as
+ * verdicts. A run inside the Agent Bash sandbox does not (a failure there may
+ * be the sandbox's doing), and is told so: the judgements then rest on other
+ * runs only, and "not failing on main" may mean "fails only in the sandbox".
  */
-export function standingLines(result: StandingResult): string[] {
+export function standingLines(
+  result: StandingResult,
+  run: { failuresRecorded: boolean },
+): string[] {
   const { standings, reportsError } = result;
   if (standings.length === 0) return [];
+  const recorded = run.failuresRecorded;
   const known = standings.filter((s) => s.judgement.kind === "pre-existing");
   const yours = standings.filter((s) => s.judgement.kind === "new");
   const lines = ["", "Where these failures stand on main:"];
@@ -166,7 +175,9 @@ export function standingLines(result: StandingResult): string[] {
       lines.push(
         s.report !== null
           ? `      ${reportLine(s.report)}`
-          : "      not reported yet: this run is recorded as evidence (main's test runner, when it is on, verifies it and files the report)",
+          : recorded
+            ? "      not reported yet: this run is recorded as evidence (main's test runner, when it is on, verifies it and files the report)"
+            : "      not reported yet",
       );
     }
   }
@@ -179,12 +190,24 @@ export function standingLines(result: StandingResult): string[] {
   }
   if (reportsError !== null)
     lines.push(`  (main's test reports could not be read: ${reportsError})`);
+  if (!recorded)
+    lines.push(
+      "",
+      "This run was inside the Agent Bash sandbox: a failure here may be the sandbox's doing, not the",
+      "code's (inside, a command cannot start ps or pgrep, signal a process it did not start, write",
+      "outside the session's write list, or start a browser). So this run's failures are NOT recorded as",
+      "evidence about main, and the lines above rest on other runs only.",
+    );
   if (known.length > 0)
     lines.push(
       "",
       "Do NOT file a task about a failure already failing on main: each one has (or gets) exactly one",
-      "report on main, routed to the supervisor of the Broken tests stream, and this run is already",
-      "recorded as evidence. Fix it only if it is in",
+      recorded
+        ? "report on main, routed to the supervisor of the Broken tests stream, and this run is already"
+        : "report on main, routed to the supervisor of the Broken tests stream, once a run outside the",
+      recorded
+        ? "recorded as evidence. Fix it only if it is in"
+        : "sandbox saw it fail. Fix it only if it is in",
       `your way, and land the fix with \`./${CLI_NAME} push --fixes-report <report id> --fix-level <level>\`.`,
     );
   return lines;

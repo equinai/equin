@@ -24,6 +24,7 @@
  *
  * Run: `./equin test plugins/infra/plugins/jobs/plugins/supervised-job`
  */
+import { processGroupSize } from "../testing";
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
@@ -255,9 +256,7 @@ async function awaitGroupGone(pgid: number): Promise<void> {
 /** Wait (bounded) until the group's sh has started its `sleep` child. */
 async function awaitGroupMembers(pgid: number, count: number): Promise<void> {
   for (let i = 0; i < 100; i++) {
-    const ps = Bun.spawnSync(["ps", "-o", "pid=", "-g", String(pgid)]);
-    const members = ps.stdout.toString().trim().split(/\s+/).filter(Boolean);
-    if (members.length >= count) return;
+    if (processGroupSize(pgid) >= count) return;
     await Bun.sleep(20);
   }
   throw new Error(`process group ${pgid} never reached ${count} members`);

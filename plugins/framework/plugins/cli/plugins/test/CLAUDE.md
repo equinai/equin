@@ -131,6 +131,11 @@ only the runner itself was reaped: on 2026-11-08 three helper servers a
 failing `socket-client.test` never connected to sat reparented to pid 1 for
 45 h.
 
+The group is listed from the kernel (`packages/proc-table`'s
+`readProcessGroup`), never with `ps`: inside the Agent Bash sandbox `ps`
+cannot be started, and a run ended there without a verdict whenever a file
+left a process behind (3 of 7 sandboxed runs, 2026-12-20).
+
 What was killed is printed (`<file> left N processes behind …`, pid and
 command line) and recorded per runner as `leftBehind` in the run's record.
 Not a failure — a helper a test is still tearing down can be caught mid-exit —
@@ -217,6 +222,21 @@ overwrite each other's verdict. `await` reads a run by its `opId`; the deps
 upgrade gates, which spawn `test` and never learn the id, read the newest
 (`readLatestTestStatus`). `toolchain upgrade` diffs two of these to tell a
 regression from a failure that was already there. Pruned to the newest 50.
+
+## A sandboxed run files only clean passes
+
+The harvest record (`cli/harvest.ts`, read by Debug → Tests and by
+`main-standing`) files each verdict under the test file's digest: "this code
+fails", for every checkout. A run inside the Agent Bash sandbox
+(`insideOsSandbox()`, `packages/os-sandbox`) can fail for the sandbox's own
+reasons (no `ps`, no signal to an outside process, no write outside the write
+list, no browser), so a file that failed or did not load there gets no row
+(`harvestable`) and the run says so. Measured 2026-12-20: one sandboxed run
+of a clean checkout filed 10 passing files as failing at the merge base's
+code. A pass is filed only when the file skipped no case: a suite that tests
+what the sandbox forbids skips there, and one pass at a digest clears the file
+for every checkout. The lines printed under the failing run say the same
+(`standingLines`'s `failuresRecorded`).
 
 ## Identical concurrent runs share one
 

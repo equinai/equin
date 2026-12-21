@@ -97,6 +97,28 @@ const script = (hostnames: string[], edge: DeploymentEdge = "direct") =>
     deployPublicKey: null,
   });
 
+// The scripts run on Linux hosts, whose GNU `mktemp -d` makes its dir under
+// $TMPDIR. macOS's ignores TMPDIR for the per-user temp dir
+// (/var/folders/…/T), outside this run's temp root — which leaks it past the
+// run and, inside Claude Code's Bash sandbox, is refused. So on macOS the
+// snippets get a `mktemp` that answers a bare `-d` as GNU's does.
+const gnuBin = join(tmp, "gnu-bin");
+if (process.platform === "darwin") {
+  const systemMktemp = Bun.which("mktemp");
+  if (systemMktemp === null) throw new Error("no mktemp on PATH");
+  mkdirSync(gnuBin);
+  writeFileSync(
+    join(gnuBin, "mktemp"),
+    `#!/bin/sh
+if [ "$#" -eq 1 ] && [ "$1" = "-d" ]; then
+  exec "${systemMktemp}" -d "\${TMPDIR:-/tmp}/tmp.XXXXXXXXXX"
+fi
+exec "${systemMktemp}" "$@"
+`,
+    { mode: 0o755 },
+  );
+}
+
 /** Run one bash snippet, returning its status and streams. */
 async function bash(
   source: string,
@@ -104,6 +126,10 @@ async function bash(
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const proc = Bun.spawn(["bash", "-c", source], {
     cwd: opts.cwd ?? tmp,
+    env:
+      process.platform === "darwin"
+        ? { ...process.env, PATH: `${gnuBin}:${process.env.PATH}` }
+        : process.env,
     stdout: "pipe",
     stderr: "pipe",
   });

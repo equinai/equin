@@ -42835,6 +42835,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `integrations/youtube/audio-fetch` (3 debt)
               - `packages/flock` (2 debt)
               - `packages/host-semaphore` (1 debt)
+              - `packages/os-sandbox` (1 debt)
               - `packages/owned-fd` (0 debt)
               - `packages/proc-rusage` (3 debt)
               - `packages/proc-table` (1 debt)
@@ -49532,6 +49533,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Test helpers:
             - Core: `@plugins/infra/plugins/jobs/plugins/supervised-job/core/testing`
               - `execContextForTests` — An `ExecContext` for tests: origin `cli`, admission that admits at once.
+              - `processGroupSize` — How many processes are in group `pgid` right now, zombies included (0 once it is empty). macOS: the kernel's table, read in-process — `ps` cannot be started inside Claude Code's Bash sandbox, where an agent's `./equin test` may run.
     - **`launcher`** — Boots and tears down the self-contained stack (Go gateway, embedded Postgres, PgBouncer) for ./equin start, serve-app and the release launcher, and keeps the gateway's launch spec in one place. In a running backend it attaches the gateway it runs behind as a long-lived process in Background activity.
       - Server:
         - Uses: 21 symbols — full list in [`plugins/infra/plugins/launcher/REFERENCE.md`](../plugins/infra/plugins/launcher/REFERENCE.md)
@@ -51498,6 +51500,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `packages/proc-rusage.PeakFootprint`
           - `packages/proc-rusage.peakFootprintReportEnv`
           - `packages/proc-rusage.readPeakFootprintReport`
+          - `packages/proc-table.readProcessGroup`
           - `packages/spawn-priority.spawnAtTier`
           - `packages/timed-fs.readdir`
           - `packages/timed-fs.readFile`
@@ -56472,6 +56475,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `parseMailbox`
           - `parseMimeMessage`
           - `signingDomains`
+    - **`os-sandbox`** — Whether this process runs inside an OS sandbox, asked of the kernel: insideOsSandbox() is true on macOS when a Seatbelt profile confines the process (sandbox_check — Claude Code's Bash sandbox around an agent's commands, the Agent Bash sandbox), false otherwise. For code whose result would mean something else inside one: a test run's failures there are not evidence about main, and a suite that tests exactly what the sandbox forbids (starting ps, a darwinbg demotion) has nothing to assert.
+      - Cross-plugin:
+        - Imported by: `framework/cli/test`
+      - Exemptions:
+        - Exempts itself from: `boundaries/no-platform-api` — `core/internal/os-sandbox.ts` (debt)
+      - Core:
+        - Exports (values): `insideOsSandbox`
     - **`owned-fd`** — Owned file descriptors: openOwnedFd / adoptFd return an OwnedFd whose close() closes its descriptor exactly once — a second close throws FdAlreadyClosedError naming where the first happened, instead of closing whatever reused the number. Opens through packages/timed-fs (so a read through the descriptor is counted, timed and guarded once per file, like a readFile), otherwise node:fs and the AppPath type only; enforced by the owned-fd/no-raw-fd-close lint (no fs.closeSync / fs.close outside it) and owned-fd/no-raw-spawn-stdio-fd (a spawn's stdio descriptor is an OwnedFd's .fd).
       - Core:
         - Uses:
@@ -56560,23 +56570,29 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/proc-rusage.ts`, `core/internal/proc-linux.ts`, `core/internal/peak-footprint.ts` (debt)
         - Exempted by: `debug/heap-snapshot` (0 debt)
-    - **`proc-table`** — Every process on the machine in one pass of syscalls, no spawn: readProcessTable() lists each process this account may read (pid, parent, uid, name, start time and CPU time in ns) through libproc on macOS; schedulingPriority(pid) the highest base priority of its threads (4 when darwinbg — the task's own priority misses darwinbg inherited across a spawn); processArgv0(pid) its argv[0]; processPath(pid) its executable's path; demoteToBackground(pid) puts another process of this account in darwinbg (setpriority PRIO_DARWIN_PROCESS) and reads the priority back. A `ps` spawn can block for many seconds on a machine whose cores are saturated; these calls do not spawn. Says so where it cannot tell (unsupported off macOS).
+    - **`proc-table`** — Every process on the machine in one pass of syscalls, no spawn: readProcessTable() lists each process this account may read (pid, parent, uid, name, start time and CPU time in ns) through libproc on macOS; schedulingPriority(pid) the highest base priority of its threads (4 when darwinbg — the task's own priority misses darwinbg inherited across a spawn); processArgv0(pid) its argv[0] and processArgv(pid) the whole command line; readProcessGroup(pgid) a process group's members, zombies included, in one sysctl (what `ps -g` reads); processPath(pid) its executable's path; demoteToBackground(pid) puts another process of this account in darwinbg (setpriority PRIO_DARWIN_PROCESS) and reads the priority back. A `ps` spawn can block for many seconds on a machine whose cores are saturated; these calls do not spawn. Says so where it cannot tell (unsupported off macOS).
       - Cross-plugin:
         - Imported by:
           - `debug/sentinel`
+          - `infra/git/fsmonitor`
           - `infra/secrets`
+          - `infra/spawn`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/proc-table.ts` (debt)
       - Core:
         - Exports (types):
           - `Demotion`
+          - `GroupProcess`
           - `ProcessEntry`
+          - `ProcessGroup`
           - `ProcessTable`
         - Exports (values):
           - `BACKGROUND_PRIORITY`
           - `demoteToBackground`
+          - `processArgv`
           - `processArgv0`
           - `processPath`
+          - `readProcessGroup`
           - `readProcessTable`
           - `schedulingPriority`
     - **`process-alive`** — Writer liveness by pid: isProcessAlive(pid) — kill(pid, 0), ESRCH dead, EPERM alive (another account's), anything else thrown, a non-pid refused; isProcessGroupAlive(pgid) the same for kill(-pgid, 0) — and isOrphanedTemp(name, pattern) / writerPidOf: a temp file whose name carries its writer's pid is orphaned exactly when that writer is gone, so a sweep never reaps a live writer's temp across a machine sleep the way an mtime-age grace does.
@@ -57082,6 +57098,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `leaveDarwinBackground`
           - `readDarwinBackground`
           - `withForegroundPriority`
+      - Test helpers:
+        - Core: `@plugins/packages/plugins/spawn-priority/core/testing`
+          - `canWriteOwnDarwinTier` — Whether THIS process may change its own darwinbg state — for suites (this plugin's, and any other that demotes a process for real) which assert real kernel transitions and have nothing to assert where the kernel refuses the write.
     - **`string-hash`** — Portable string hashes in plain JS (no node:crypto, no Bun.hash), so every host — the Bun server, central and a browser page — computes the same value: hash53 (cyrb53, a 53-bit number, optionally seeded), hashHex (two seeded cyrb53s, ~106 bits as hex), hash64 (a 64-bit bigint), fnv1a32 (32-bit FNV-1a, for seeding), sha256Hex (a synchronous SHA-256, identical to node:crypto's hex digest), createSha256 (the same SHA-256, incremental over strings and bytes) and sha1Hex (SHA-1 for values already stored as one).
       - Cross-plugin:
         - Imported by: 70 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)

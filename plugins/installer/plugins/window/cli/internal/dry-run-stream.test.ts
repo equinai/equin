@@ -24,6 +24,7 @@ import {
   type EnvKey,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import { installShBashes } from "@plugins/installer/deps/testing";
 
 /**
@@ -91,1075 +92,1103 @@ function runDir(home: string): string {
   return join(root, readlinkSync(join(root, "latest")));
 }
 
-describe.each(BASHES)("install.sh under %s", (_label, BASH) => {
-  /**
-   * Start the dry run as the window does: events on fd 3, decisions on fd 4.
-   * `onEvents` sees the stream so far after each chunk.
-   */
-  function startDryRun(
-    env: Partial<Record<EnvKey, string>>,
-    onEvents: (text: string, child: ChildProcess) => void = () => {},
-    home: string = tempHome(),
-  ): {
-    child: ChildProcess;
-    result: Promise<{ text: string; code: number | null }>;
-  } {
-    const child = spawn(
-      BASH,
-      [SCRIPT, "--dry-run", "--events-fd", "3", "--control-fd", "4"],
-      {
-        stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
-        env: {
-          ...process.env,
-          HOME: home,
-          ...envEntries({ INSTALL_DRY_RUN_PACE: "0", ...env }),
-        },
-      },
-    );
-    const events = child.stdio[3] as Readable;
-    let text = "";
-    events.setEncoding("utf8");
-    events.on("data", (chunk: string) => {
-      text += chunk;
-      onEvents(text, child);
-    });
-    const result = new Promise<{ text: string; code: number | null }>(
-      (resolve) => {
-        child.on("close", (code) => resolve({ text, code }));
-      },
-    );
-    return { child, result };
-  }
-
-  function parseAll(text: string): InstallEvent[] {
-    return text
-      .split("\n")
-      .filter((l) => l !== "")
-      .map((line) => {
-        const parsed = parseInstallEventLine(line);
-        if (!parsed.ok) throw new Error(`${parsed.error}\n${line}`);
-        return parsed.event;
-      });
-  }
-
-  /** Run the dry run with `decisions` written on fd 4, then fd 4 closed. */
-  async function dryRun(
-    decisions: string[],
-    env: Partial<Record<EnvKey, string>> = {},
-  ): Promise<{
-    events: InstallEvent[];
-    text: string;
-    code: number | null;
-    home: string;
-  }> {
-    const home = tempHome();
-    const { child, result } = startDryRun(env, undefined, home);
-    const control = child.stdio[4] as Writable;
-    control.end(decisions.map((d) => `${d}\n`).join(""));
-    const { text, code } = await result;
-    return { events: parseAll(text), text, code, home };
-  }
-
-  function stepStates(events: InstallEvent[], id: string): string[] {
-    return events.flatMap((e) =>
-      e.type === "step" && e.id === id ? [e.state] : [],
-    );
-  }
-
-  function pauses(
-    events: InstallEvent[],
-  ): Extract<InstallEvent, { type: "pause" }>[] {
-    return events.flatMap((e) => (e.type === "pause" ? [e] : []));
-  }
-
-  /**
-   * Run the dry run with decisions written on fd 4 one at a time, each once the
-   * stream holds `after` one more time (a pause, a notice…), then fd 4 closed.
-   */
-  async function answering(
-    steps: Array<{ after: string; decision: string }>,
-    env: Partial<Record<EnvKey, string>> = {},
-    wrap: string[] = [],
-  ): Promise<{ events: InstallEvent[]; code: number | null; home: string }> {
-    const home = tempHome();
-    let next = 0;
-    const child = spawn(
-      wrap[0] ?? BASH,
-      [
-        ...wrap.slice(1),
-        ...(wrap.length > 0 ? [BASH] : []),
-        SCRIPT,
-        "--dry-run",
-        "--events-fd",
-        "3",
-        "--control-fd",
-        "4",
-      ],
-      {
-        stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
-        env: {
-          ...process.env,
-          HOME: home,
-          ...envEntries({ INSTALL_DRY_RUN_PACE: "0", ...env }),
-        },
-      },
-    );
-    const control = child.stdio[4] as Writable;
-    let text = "";
-    (child.stdio[3] as Readable)
-      .setEncoding("utf8")
-      .on("data", (chunk: string) => {
-        text += chunk;
-        while (next < steps.length) {
-          const step = steps[next]!;
-          const seen = text.split(step.after).length - 1;
-          const needed = steps
-            .slice(0, next + 1)
-            .filter((s) => s.after === step.after).length;
-          if (seen < needed) break;
-          control.write(`${step.decision}\n`);
-          next++;
-        }
-        if (next === steps.length) control.end();
-      });
-    if (steps.length === 0) control.end();
-    const code = await new Promise<number | null>((resolve) =>
-      child.on("close", resolve),
-    );
-    return { events: parseAll(text), code, home };
-  }
-
-  describe("install.sh pauses: diagnosis, decisions, Fix with Claude", () => {
-    test("a failed step is paused with a diagnosis; retry resolves it and runs the step again", async () => {
-      const { events, code, home } = await answering(
-        [{ after: '"type":"pause"', decision: "retry" }],
-        { INSTALL_DRY_RUN_FAIL: "clone" },
-      );
-      expect(code).toBe(0);
-      const [pause] = pauses(events);
-      expect(pause).toMatchObject({
-        step: "clone",
-        kind: "unknown",
-        title: "Downloading equin didn't finish",
-        blocking: true,
-        optional: false,
-        manual: null,
-      });
-      expect(pause!.evidence).toContain(
-        "clone: failed (dry run, first attempt)",
-      );
-      expect(events.find((e) => e.type === "resolved")).toMatchObject({
-        how: "retry",
-      });
-      expect(stepStates(events, "clone")).toEqual([
-        "start",
-        "failed",
-        "start",
-        "done",
-      ]);
-      // What Fix with Claude and Report issue read, beside the log.
-      const dir = runDir(home);
-      const prompt = readFileSync(join(dir, "fix-prompt.md"), "utf8");
-      expect(prompt).toContain("**Downloading equin didn't finish**");
-      expect(prompt).toContain(
-        "Never disable, remove or get around security software",
-      );
-      expect(prompt).toContain(join(dir, "resume"));
-      expect(readFileSync(join(dir, "fix.command"), "utf8")).toContain(
-        "curl -fsSL https://claude.ai/install.sh | bash",
-      );
-      const url = new URL(readFileSync(join(dir, "report-url"), "utf8").trim());
-      expect(url.origin + url.pathname).toBe(
-        "https://github.com/equinai/equin/issues/new",
-      );
-      // The issue template that labels it for anyone (github-issues'
-      // ISSUE_TEMPLATES.install, whose file templates-in-sync holds).
-      expect(url.searchParams.get("template")).toBe("install.md");
-      expect(url.searchParams.get("labels")).toBe("install");
-      expect(url.searchParams.get("title")).toBe(
-        "Install: Downloading equin didn't finish",
-      );
-      const body = url.searchParams.get("body") ?? "";
-      expect(body).not.toContain(home);
-      // The facts about the machine and the folder, as table rows.
-      expect(body).toMatch(/^\| Release \| .+ \|$/m);
-      expect(body).toMatch(/^\| System \| .+ \|$/m);
-      expect(body).toMatch(
-        /^\| Stopped at \| clone \(attempt 1\) · unknown \|$/m,
-      );
-      // Every byte encoded right, those above 127 too (the paste line's ⬇ and ⌘).
-      expect(body).toContain(
-        "⬇ **Your install log is on your clipboard: paste it here (⌘V / Ctrl+V).**",
-      );
-      // Under GitHub's link limit (install.sh REPORT_URL_MAX).
-      expect(url.href.length).toBeLessThanOrEqual(7500);
-    });
-
-    test("skip is taken only on an optional step: it is recorded as skipped, never silently", async () => {
-      const optional = await answering(
-        [{ after: '"type":"pause"', decision: "skip" }],
-        {
-          INSTALL_DRY_RUN_FAIL: "toolchain",
-          INSTALL_DRY_RUN_OPTIONAL: "toolchain",
-        },
-      );
-      expect(optional.code).toBe(0);
-      expect(pauses(optional.events)[0]).toMatchObject({ optional: true });
-      expect(stepStates(optional.events, "toolchain")).toEqual([
-        "start",
-        "failed",
-        "skipped",
-      ]);
-      expect(optional.events.find((e) => e.type === "resolved")).toMatchObject({
-        how: "skip",
-      });
-
-      // Not optional: skip is ignored, quit ends it.
-      const required = await answering(
-        [{ after: '"type":"pause"', decision: "skip\nquit" }],
-        { INSTALL_DRY_RUN_FAIL: "toolchain" },
-      );
-      expect(required.code).toBe(1);
-      expect(stepStates(required.events, "toolchain")).toEqual([
-        "start",
-        "failed",
-      ]);
-    });
-
-    test("a step's own diagnosis of an optional part: its words, Skip runs the step again without the part", async () => {
-      const { events, code, home } = await answering(
-        [{ after: '"type":"pause"', decision: "skip" }],
-        { INSTALL_DRY_RUN_FAIL: "start:part" },
-      );
-      expect(code).toBe(0);
-      const [pause] = pauses(events);
-      expect(pause).toMatchObject({
-        step: "start",
-        kind: "unknown",
-        title: "equin couldn't add the equin icon in your menu bar",
-        optional: true,
-      });
-      expect(pause!.text).toContain("GTK and WebKitGTK");
-      expect(pause!.evidence).toEqual([
-        "dev.equin.menu-bar (menu-bar-helper): missing libgtk-3-dev (dry run)",
-      ]);
-      expect(events.find((e) => e.type === "resolved")).toMatchObject({
-        how: "skip",
-      });
-      // Not left out whole: started again without the part, and done.
-      expect(stepStates(events, "start")).toEqual([
-        "start",
-        "failed",
-        "start",
-        "done",
-      ]);
-      // The Skip is recorded right after it, before the step runs again: the
-      // part, in the person's words, and what leaving it out means.
-      const resolvedAt = events.findIndex((e) => e.type === "resolved");
-      expect(events[resolvedAt + 1]).toMatchObject({
-        type: "notice",
-        id: "dev.equin.menu-bar",
-        state: "skipped",
-        title: "Installed without the equin icon in your menu bar",
-        without: "the equin icon in your menu bar",
-      });
-      expect(events.at(-1)).toMatchObject({ type: "exit", code: 0 });
-      expect(
-        readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
-      ).toContain('"type":"done"');
-    }, 30_000);
-
-    test("Try again on an optional part keeps failing on it until it is skipped", async () => {
-      const retried = await answering(
-        [
-          { after: '"type":"pause"', decision: "retry" },
-          { after: '"type":"pause"', decision: "skip" },
-        ],
-        { INSTALL_DRY_RUN_FAIL: "start:part" },
-      );
-      expect(retried.code).toBe(0);
-      expect(stepStates(retried.events, "start")).toEqual([
-        "start",
-        "failed",
-        "start",
-        "failed",
-        "start",
-        "done",
-      ]);
-    }, 30_000);
-
-    test("the resume script (what Claude runs once it fixed it) answers the waiting install", async () => {
-      const home = tempHome();
-      const { child, result } = startDryRun(
-        { INSTALL_DRY_RUN_FAIL: "mise" },
-        (text) => {
-          if (text.includes('"type":"pause"') && !resumed) {
-            resumed = true;
-            spawn(BASH, [join(runDir(home), "resume")], { stdio: "ignore" });
-          }
-        },
-        home,
-      );
-      let resumed = false;
-      const { text, code } = await result;
-      (child.stdio[4] as Writable).end();
-      expect(code).toBe(0);
-      expect(stepStates(parseAll(text), "mise")).toEqual([
-        "start",
-        "failed",
-        "start",
-        "done",
-      ]);
-    });
-
-    test("the sandbox rule: killed outright, inside a protected shell", async () => {
-      if (process.platform !== "darwin") return; // sandbox-exec is macOS's
-      const { events, code } = await answering(
-        [
-          // The check before any step: a protected shell that may allow it — Skip tries anyway.
-          { after: '"type":"pause"', decision: "skip" },
-          { after: '"type":"pause"', decision: "quit" },
-        ],
-        { INSTALL_DRY_RUN_FAIL: "start:sigkill" },
-        ["sandbox-exec", "-p", "(version 1)(allow default)"],
-      );
-      expect(code).toBe(1);
-      const [before, failed] = pauses(events);
-      expect(before).toMatchObject({
-        step: null,
-        kind: "sandbox",
-        optional: true,
-        manual: { id: "continue-in-terminal" },
-      });
-      expect(failed).toMatchObject({
-        step: "start",
-        kind: "sandbox",
-        title: "Blocked by the app you started it from",
-      });
-      expect(failed!.evidence.join("\n")).toContain("step exit 137");
-    });
-
-    test("the same kill outside a protected shell is not called a sandbox", async () => {
-      const { events } = await answering(
-        [{ after: '"type":"pause"', decision: "quit" }],
-        { INSTALL_DRY_RUN_FAIL: "start:sigkill" },
-      );
-      expect(pauses(events).map((p) => p.kind)).toEqual(["unknown"]);
-    });
-
-    test("a program removed right after it was made, with no security product running, is unknown", async () => {
-      // (With one running — Jamf Protect, CrowdStrike… — it is `security`:
-      // reproduced by hand with a process named JamfProtect, see CLAUDE.md.)
-      const { events, home } = await answering(
-        [{ after: '"type":"pause"', decision: "quit" }],
-        { INSTALL_DRY_RUN_FAIL: "start:vanish" },
-      );
-      const [pause] = pauses(events);
-      expect(pause!.kind).toBe("unknown");
-      expect(
-        pause!.evidence.some((l) => l.includes("No such file or directory")),
-      ).toBe(true);
-      // The home folder is `~` in the evidence.
-      expect(pause!.evidence.some((l) => l.includes(home))).toBe(false);
-      expect(pause!.evidence.some((l) => l.includes("~/"))).toBe(true);
-    });
-
-    test("the watchdog: no output and no progress pauses without stopping the step, until it moves", async () => {
-      const { events, code } = await answering([], {
-        INSTALL_DRY_RUN_FAIL: "toolchain:quiet",
-        INSTALL_STALL_S: "1",
-      });
-      expect(code).toBe(0);
-      const [stall] = pauses(events);
-      expect(stall).toMatchObject({
-        step: "toolchain",
-        kind: "stall",
-        blocking: false,
-        title: "No progress for a second",
-      });
-      const at = events.indexOf(stall!);
-      expect(events.slice(at).find((e) => e.type === "resolved")).toMatchObject(
-        {
-          how: "progress",
-        },
-      );
-      expect(stepStates(events, "toolchain")).toEqual(["start", "done"]);
-      for (const line of events.filter((e) => e.type === "pause"))
-        expect(Buffer.byteLength(JSON.stringify(line))).toBeLessThan(512);
-      // The dry run's quiet stretch alone sleeps 3 s (twice the deadline, + 1).
-    }, 30_000);
-
-    test("a part left out: the notice, then Add it now opens the setting and adds it after the done", async () => {
-      const { events, code } = await answering(
-        [
-          { after: '"type":"done"', decision: "add-services" },
-          { after: '"state":"settings-opened"', decision: "add-services" },
-        ],
-        { INSTALL_DRY_RUN_NOTICE: "1" },
-      );
-      expect(code).toBe(0);
-      const notices = events.flatMap((e) =>
-        e.type === "notice" ? [e.state] : [],
-      );
-      expect(notices).toEqual(["skipped", "settings-opened", "added"]);
-      expect(events.findIndex((e) => e.type === "done")).toBeLessThan(
-        events.findIndex(
-          (e) => e.type === "notice" && e.state === "settings-opened",
-        ),
-      );
-    });
-
-    test("closing the window after the done (quit) ends a run waiting on Add it now, exit 0", async () => {
-      const { events, code } = await answering(
-        [{ after: '"type":"done"', decision: "quit" }],
-        { INSTALL_DRY_RUN_NOTICE: "1" },
-      );
-      expect(code).toBe(0);
-      expect(events.at(-1)).toMatchObject({ type: "exit", code: 0 });
-    });
-  });
-
-  describe("install.sh --dry-run event stream", () => {
-    test("every line is an event of the schema, plan first and exit last", async () => {
-      const asked = urlCalls();
-      const { events, code } = await dryRun([]);
-      expect(code).toBe(0);
-      expect(events[0]?.type).toBe("plan");
-      expect(events.at(-1)).toMatchObject({ type: "exit", code: 0 });
-      // The address is the checkout's answer, asked once.
-      expect(events.at(-2)).toMatchObject({ type: "done", url: ADDRESS });
-      expect(urlCalls() - asked).toBe(1);
-      const plan = events[0];
-      if (plan?.type !== "plan") throw new Error("no plan");
-      expect(plan.mode).toBe("window");
-      // Every step id exactly once, top-level steps and sub-steps together.
-      const planned: string[] = plan.steps.flatMap((s) => [
-        s.id,
-        ...(s.substeps ?? []).map((sub) => sub.id),
-      ]);
-      expect(planned).toEqual([...InstallStepId.options]);
-      // Every step's group is one the plan declares.
-      const groups = new Set(plan.groups.map((g) => g.id));
-      for (const s of plan.steps) expect(groups.has(s.group)).toBe(true);
-      expect(stepStates(events, "tools")).toEqual(["skipped"]);
-      for (const id of InstallStepId.options.slice(1))
-        expect(stepStates(events, id)).toEqual(["start", "done"]);
-    });
-
-    test("progress and waits arrive, the build's through the FIFO by path", async () => {
-      const { events } = await dryRun([]);
-      const progress = (id: string): number[] =>
-        events.flatMap((e) =>
-          e.type === "progress" && e.id === id ? [e.done] : [],
-        );
-      // git's CR-redrawn percentages, once per change.
-      expect(progress("clone")).toEqual([0, 12, 37, 64, 88, 100]);
-      expect(progress("start").at(-1)).toBe(312);
-      expect(progress("build.interface").at(-1)).toBe(1184);
-      const waits = events.flatMap((e) => (e.type === "wait" ? [e] : []));
-      expect(waits.map((w) => [w.step, w.state, w.on])).toEqual([
-        ["build.interface", "start", "host-grant"],
-        ["build.interface", "end", "host-grant"],
-      ]);
-      expect(waits[0]?.holder?.kind).toBe("check");
-      // A phase the step names itself, through the FIFO by path.
-      expect(
-        events.flatMap((e) => (e.type === "doing" ? [[e.step, e.text]] : [])),
-      ).toEqual([
-        [
-          "start",
-          "Installing the system libraries the Chromium browser runs on (dry run: nothing is installed)",
-        ],
-      ]);
-      // Only the last frame of each phase is kept as a log line.
-      const cloneLog = events.flatMap((e) =>
-        e.type === "log" && e.step === "clone" ? [e.line] : [],
-      );
-      expect(cloneLog.filter((l) => l.startsWith("Receiving objects"))).toEqual(
-        ["Receiving objects: 100% (4100/4100), 10.0 MiB | 2.0 MiB/s, done."],
-      );
-    });
-
-    test("events.jsonl holds what the window saw; timing.json is an InstallTiming", async () => {
-      const { text, home } = await dryRun([]);
-      const dir = runDir(home);
-      expect(readFileSync(join(dir, "events.jsonl"), "utf8")).toBe(text);
-      const timing = InstallTiming.parse(
-        JSON.parse(readFileSync(join(dir, "timing.json"), "utf8")),
-      );
-      expect(timing.dryRun).toBe(true);
-      // The view it was drawn in: what keeps each view's estimates apart.
-      expect(timing.mode).toBe("window");
-      // The estimate set the plan showed, which its times are measured into.
-      if (process.platform === "darwin")
-        expect(timing.estimates).toBe("macos-window");
-      else expect(timing.estimates).toMatch(/^linux(-desktop)?$/);
-      // In the order they finished: the build after its sub-steps.
-      const ran: string[] = InstallStepId.options.filter(
-        (id) => id !== "tools" && id !== "build",
-      );
-      expect(Object.keys(timing.steps)).toEqual([...ran, "build"]);
-      // The FIFOs and the pid are gone once the install ended; the log stays,
-      // a dry run's resume script lives in its own run dir, and `dry-run`
-      // marks it (only dry runs prune it).
-      expect(readdirSync(dir).sort()).toEqual([
-        "dry-run",
-        "events.jsonl",
-        "install.log",
-        "resume",
-        "timing.json",
-      ]);
-    });
-
-    test("every event but the plan is one write under PIPE_BUF; a long log line is cut", async () => {
-      const { events, text } = await dryRun([]);
-      const lines = text.split("\n").filter((l) => l !== "");
-      for (const line of lines.slice(1))
-        expect(Buffer.byteLength(`${line}\n`)).toBeLessThanOrEqual(512);
-      const long = events.flatMap((e) =>
-        e.type === "log" && e.line.startsWith("long: ") ? [e.line] : [],
-      );
-      expect(long).toHaveLength(1);
-      expect(long[0]!.length).toBeGreaterThan(20);
-    });
-
-    test("log lines survive escaping byte for byte", async () => {
-      const { events } = await dryRun([]);
-      const lines = events.flatMap((e) =>
-        e.type === "log" && e.step === "toolchain" ? [e.line] : [],
-      );
-      expect(lines).toContain('quotes "x", a backslash \\ and a tab:\tdone');
-      expect(lines).toContain("\u001b[32mcolour\u001b[0m codes");
-      expect(lines).toContain("unicode: é ✓ 漢字");
-      expect(lines).toContain("no trailing newline");
-      expect(lines).toContain("this line went to stderr");
-    });
-
-    test("a failed step waits for the decision on fd 4: retry runs it again", async () => {
-      const { events, code } = await dryRun(["retry"], {
-        INSTALL_DRY_RUN_FAIL: "clone",
-      });
-      expect(code).toBe(0);
-      expect(stepStates(events, "clone")).toEqual([
-        "start",
-        "failed",
-        "start",
-        "done",
-      ]);
-      expect(events.at(-1)).toMatchObject({ type: "exit", code: 0 });
-    });
-
-    test("quit stops the install: no done, exit 1", async () => {
-      const { events, code } = await dryRun(["quit"], {
-        INSTALL_DRY_RUN_FAIL: "toolchain",
-      });
-      expect(code).toBe(1);
-      expect(stepStates(events, "toolchain")).toEqual(["start", "failed"]);
-      expect(stepStates(events, "start")).toEqual([]);
-      expect(events.some((e) => e.type === "done")).toBe(false);
-      expect(events.at(-1)).toMatchObject({ type: "exit", code: 1 });
-    });
-
-    test("an unknown decision is ignored; the window closing (EOF) is quit", async () => {
-      const { events, code } = await dryRun(["maybe"], {
-        INSTALL_DRY_RUN_FAIL: "mise",
-      });
-      expect(code).toBe(1);
-      expect(stepStates(events, "mise")).toEqual(["start", "failed"]);
-    });
-
-    test("stopped by a signal while paused: the exit event says so", async () => {
-      // fd 4 stays open (no decision comes), as in a window that is closed.
-      // Signalled once the pause is out — the script waiting on its decision.
-      const { child, result } = startDryRun(
-        { INSTALL_DRY_RUN_FAIL: "clone" },
-        (text, c) => {
-          if (text.includes('"type":"pause"') && c.signalCode === null)
-            c.kill("SIGINT");
-        },
-      );
-      const { text, code } = await result;
-      (child.stdio[4] as Writable).end();
-      expect(code).toBe(130);
-      expect(parseAll(text).at(-1)).toMatchObject({ type: "exit", code: 130 });
-    });
-  });
-
-  /** The dry run with no window: stdout a pipe, so the terminal view is plain. */
-  async function plainDryRun(
-    env: Partial<Record<EnvKey, string>> = {},
-    args: string[] = [],
-  ): Promise<{ out: string; err: string; code: number | null; home: string }> {
-    const home = tempHome();
-    const child = spawn(BASH, [SCRIPT, "--dry-run", ...args], {
-      stdio: ["ignore", "pipe", "pipe"],
-      env: {
-        ...process.env,
-        HOME: home,
-        ...envEntries({ INSTALL_DRY_RUN_PACE: "0", ...env }),
-      },
-    });
-    let out = "";
-    let err = "";
-    (child.stdout as Readable)
-      .setEncoding("utf8")
-      .on("data", (c: string) => (out += c));
-    (child.stderr as Readable)
-      .setEncoding("utf8")
-      .on("data", (c: string) => (err += c));
-    const code = await new Promise<number | null>((resolve) =>
-      child.on("close", (c) => resolve(c)),
-    );
-    return { out, err, code, home };
-  }
-
-  describe("install.sh --dry-run, plain terminal view", () => {
-    test("timestamped [n/N] lines, then equin is ready", async () => {
-      const { out, code, home } = await plainDryRun();
-      expect(code).toBe(0);
-      const lines = out.split("\n").filter((l) => l !== "");
-      const stamped = lines.filter((l) => /^\d\d:\d\d:\d\d /.test(l));
-      expect(stamped.length).toBeGreaterThan(10);
-      expect(stamped).toContainEqual(
-        expect.stringMatching(
-          /^\d\d:\d\d:\d\d \[1\/5\] prepare your mac: already installed$/,
-        ),
-      );
-      // The number is the GROUP's ("Step 1 of 5" in the window), so the
-      // group's second step is named under it: two steps never read alike.
-      expect(stamped).toContainEqual(
-        expect.stringMatching(
-          /\[1\/5\] prepare your mac › install the tool manager: (started|done)/,
-        ),
-      );
-      expect(stamped).toContainEqual(
-        expect.stringMatching(
-          /\[5\/5\] build › build the interface: 25% \(296 of 1184 plugins built\)( · .+ left)?$/,
-        ),
-      );
-      expect(stamped).toContainEqual(
-        expect.stringMatching(
-          /\[5\/5\] build › build the interface: Waiting for another task to finish · a check started \d+ min ago$/,
-        ),
-      );
-      // A phase the step names itself (`say` inside it) gets its own line.
-      expect(stamped).toContainEqual(
-        expect.stringMatching(
-          /\] start equin's services: Installing the system libraries the Chromium browser runs on \(dry run: nothing is installed\)$/,
-        ),
-      );
-      // A step says how long it usually takes only when it has a measured
-      // estimate; no time left is shown while a remaining step has none.
-      const plan = parseAll(
-        readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
-      )[0];
-      if (plan?.type !== "plan")
-        throw new Error("the stream starts with its plan");
-      // The estimates the plan carried: this platform's and view's set.
-      const estimates = Object.fromEntries(
-        plan.steps.flatMap((step) => [
-          [step.id, step.est_s],
-          ...(step.substeps ?? []).map((sub) => [sub.id, sub.est_s]),
-        ]),
-      ) as Record<string, number | null>;
-      const saysUsually = (label: string) =>
-        stamped
-          .find((l) => l.includes(`] ${label}: started`))
-          ?.includes("(usually");
-      expect(saysUsually("download equin")).toBe(estimates.clone !== null);
-      expect(saysUsually("start equin's services")).toBe(
-        estimates.start !== null,
-      );
-      if (Object.values(estimates).includes(null))
-        expect(out).not.toContain("left");
-      expect(stamped.at(-2)).toMatch(
-        /^\d\d:\d\d:\d\d equin is ready · installed in \d+s · http:\/\/equin\.localhost:9000$/,
-      );
-      // Then when it comes back by itself (the done event's `starts`).
-      expect(stamped.at(-1)).toMatch(
-        /^\d\d:\d\d:\d\d equin (opens|starts) by itself whenever /,
-      );
-      // The same events were recorded.
-      const recorded = parseAll(
-        readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
-      );
-      expect(recorded[0]).toMatchObject({ type: "plan", mode: "plain" });
-      expect(recorded.at(-1)).toMatchObject({ type: "exit", code: 0 });
-    });
-
-    test("a failed step: its last lines, the diagnosis and what to run next, then it stops", async () => {
-      const { out, err, code } = await plainDryRun({
-        INSTALL_DRY_RUN_FAIL: "toolchain",
-      });
-      expect(code).toBe(1);
-      expect(out).toMatch(
-        /\[3\/5\] install bun, go and rust: failed after \d+s\n {2}> /,
-      );
-      expect(out).toContain("  > toolchain: failed (dry run, first attempt)");
-      expect(out).not.toContain("  > clone:");
-      expect(out).not.toContain("equin is ready");
-      expect(out).toContain(
-        "FAILED: Installing Bun, Go and Rust didn't finish",
-      );
-      expect(out).toMatch(/--fix {6}Claude Code reads the log/);
-      expect(out).toMatch(/--report {3}a GitHub issue/);
-      expect(out).toContain("diagnosis.json (unknown)");
-      // The pause said it all: no second message after it.
-      expect(err).not.toContain("dry run failed");
-    });
-  });
-
-  describe("install.sh under Windows (WSL): refused before any step, with the fix", () => {
+// install.sh refuses to run in a protected shell (its `sandboxed` check: `ps`
+// is refused), which is what the Agent Bash sandbox is: every case here would
+// read that refusal instead of the stream. Skipped there.
+describe.skipIf(insideOsSandbox()).each(BASHES)(
+  "install.sh under %s",
+  (_label, BASH) => {
     /**
-     * A stand-in system root (INSTALL_SYS_ROOT): /proc/version as WSL 1 or 2
-     * writes it, the service manager's run dir when it is on, and WSL's own
-     * settings file when given.
+     * Start the dry run as the window does: events on fd 3, decisions on fd 4.
+     * `onEvents` sees the stream so far after each chunk.
      */
-    function wslRoot(opts: {
-      wsl: 1 | 2;
-      systemd: boolean;
-      wslConf?: string;
-    }): string {
-      const root = tempHome();
-      mkdirSync(join(root, "proc/sys/fs/binfmt_misc"), { recursive: true });
-      writeFileSync(
-        join(root, "proc/sys/fs/binfmt_misc/WSLInterop"),
-        "enabled\n",
-      );
-      writeFileSync(
-        join(root, "proc/version"),
-        opts.wsl === 1
-          ? "Linux version 4.4.0-19041-Microsoft (Microsoft@Microsoft.com) (gcc version 5.4.0 (GCC) ) #1237-Microsoft Sat Sep 11 14:32:00 PST 2021\n"
-          : "Linux version 6.6.36.6-microsoft-standard-WSL2 (root@x) (gcc (GCC) 11.2.0, GNU ld (GNU Binutils) 2.37) #1 SMP PREEMPT_DYNAMIC\n",
-      );
-      if (opts.systemd)
-        mkdirSync(join(root, "run/systemd/system"), { recursive: true });
-      if (opts.wslConf !== undefined) {
-        mkdirSync(join(root, "etc"));
-        writeFileSync(join(root, "etc/wsl.conf"), opts.wslConf);
-      }
-      return root;
-    }
-
-    test("WSL 1: refused, with the command that converts it to WSL 2", async () => {
-      const { out, err, code } = await plainDryRun({
-        INSTALL_SYS_ROOT: wslRoot({ wsl: 1, systemd: false }),
-      });
-      expect(code).toBe(1);
-      expect(err).toContain("equin needs WSL 2 to run on Windows");
-      expect(err).toContain(
-        "run wsl --set-version <name> 2 (wsl -l -v lists the names)",
-      );
-      expect(err).toContain("details: WSL 1");
-      expect(out).not.toContain("prepare your");
-    });
-
-    test("WSL 2 without its service manager: refused, with the setting to add and the restart", async () => {
-      const { out, err, code } = await plainDryRun({
-        INSTALL_SYS_ROOT: wslRoot({ wsl: 2, systemd: false }),
-      });
-      expect(code).toBe(1);
-      expect(err).toContain("Linux's service manager (systemd)");
-      expect(err).toContain(
-        "run printf '[boot]\\nsystemd=true\\n' | sudo tee -a /etc/wsl.conf, then run wsl --shutdown in PowerShell on Windows",
-      );
-      expect(out).not.toContain("prepare your");
-      // A settings file with a [boot] section already: set it there.
-      const edited = await plainDryRun({
-        INSTALL_SYS_ROOT: wslRoot({
-          wsl: 2,
-          systemd: false,
-          wslConf: "[boot]\nsystemd=false\n",
-        }),
-      });
-      expect(edited.err).toContain(
-        "run sudo nano /etc/wsl.conf and, under [boot], set systemd=true, then",
-      );
-    });
-
-    test("a folder on a Windows drive (/mnt/…): refused, pointing to the Linux home folder", async () => {
-      const root = wslRoot({ wsl: 2, systemd: true });
-      const { err, code } = await plainDryRun({ INSTALL_SYS_ROOT: root }, [
-        "--dir",
-        join(root, "mnt", "c", "equin"),
-      ]);
-      expect(code).toBe(1);
-      expect(err).toContain("it is on a Windows drive");
-      expect(err).toContain("run the installer again without --dir");
-    });
-
-    // Linux only: on macOS the view, not the desktop, picks the set.
-    test.if(process.platform === "linux")(
-      "the plan shows linux estimates under WSL, linux-desktop with a desktop session to log into",
-      async () => {
-        const root = wslRoot({ wsl: 2, systemd: true });
-        const planSet = async (): Promise<string | undefined> => {
-          const { code, home } = await plainDryRun({ INSTALL_SYS_ROOT: root });
-          expect(code).toBe(0);
-          const plan = JSON.parse(
-            readFileSync(join(runDir(home), "events.jsonl"), "utf8").split(
-              "\n",
-            )[0]!,
-          ) as { estimates?: string };
-          return plan.estimates;
-        };
-        expect(await planSet()).toBe("linux");
-        mkdirSync(join(root, "usr/share/xsessions"), { recursive: true });
-        writeFileSync(join(root, "usr/share/xsessions/x.desktop"), "");
-        expect(await planSet()).toBe("linux-desktop");
-      },
-    );
-
-    test("WSL 2 with its service manager on: installs, naming the system Windows (WSL2)", async () => {
-      const { out, code } = await plainDryRun({
-        INSTALL_SYS_ROOT: wslRoot({ wsl: 2, systemd: true }),
-      });
-      expect(code).toBe(0);
-      expect(out).toMatch(/equin installer · Windows \(WSL2\) \S+ · /);
-      expect(out).toContain("equin is ready");
-    });
-  });
-
-  describe("install.sh under Windows (WSL): keeps equin running once its window closes", () => {
-    /**
-     * A WSL 2 root whose Windows answers through stand-in interop commands
-     * on PATH: `cmd.exe` prints the user folder as Windows does (\r\n),
-     * `wslpath -u` maps it into the root's mnt/c. `wslconfig` is the
-     * folder's .wslconfig, when given.
-     */
-    function windows(wslconfig?: string): {
-      env: Partial<Record<EnvKey, string>>;
-      path: string;
-      root: string;
+    function startDryRun(
+      env: Partial<Record<EnvKey, string>>,
+      onEvents: (text: string, child: ChildProcess) => void = () => {},
+      home: string = tempHome(),
+    ): {
+      child: ChildProcess;
+      result: Promise<{ text: string; code: number | null }>;
     } {
-      const root = tempHome();
-      mkdirSync(join(root, "proc/sys/fs/binfmt_misc"), { recursive: true });
-      writeFileSync(
-        join(root, "proc/sys/fs/binfmt_misc/WSLInterop"),
-        "enabled\n",
+      const child = spawn(
+        BASH,
+        [SCRIPT, "--dry-run", "--events-fd", "3", "--control-fd", "4"],
+        {
+          stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
+          env: {
+            ...process.env,
+            HOME: home,
+            ...envEntries({ INSTALL_DRY_RUN_PACE: "0", ...env }),
+          },
+        },
       );
-      writeFileSync(
-        join(root, "proc/version"),
-        "Linux version 6.6.36.6-microsoft-standard-WSL2 (root@x) #1 SMP\n",
+      const events = child.stdio[3] as Readable;
+      let text = "";
+      events.setEncoding("utf8");
+      events.on("data", (chunk: string) => {
+        text += chunk;
+        onEvents(text, child);
+      });
+      const result = new Promise<{ text: string; code: number | null }>(
+        (resolve) => {
+          child.on("close", (code) => resolve({ text, code }));
+        },
       );
-      mkdirSync(join(root, "run/systemd/system"), { recursive: true });
-      const user = join(root, "mnt", "c", "Users", "me");
-      mkdirSync(user, { recursive: true });
-      if (wslconfig !== undefined)
-        writeFileSync(join(user, ".wslconfig"), wslconfig);
-      const bin = join(root, "bin");
-      mkdirSync(bin);
-      writeFileSync(
-        join(bin, "cmd.exe"),
-        `#!/bin/sh\n[ "$*" = "/d /c echo %USERPROFILE%" ] || { echo "stand-in cmd.exe: not $*" >&2; exit 2; }\necho "UNC paths are not supported." >&2\nprintf 'C:\\\\Users\\\\me\\r\\n'\n`,
-        { mode: 0o755 },
-      );
-      writeFileSync(
-        join(bin, "wslpath"),
-        `#!/bin/sh\n[ "$1" = -u ] && [ "$2" = 'C:\\Users\\me' ] || { echo "stand-in wslpath: not $*" >&2; exit 2; }\necho "${user}"\n`,
-        { mode: 0o755 },
-      );
-      return {
-        env: { INSTALL_SYS_ROOT: root },
-        path: join(user, ".wslconfig"),
-        root,
-      };
+      return { child, result };
     }
 
-    /** The dry run with the stand-in interop commands first on PATH (read when it spawns, synchronously). */
-    function dryRunOn(win: ReturnType<typeof windows>) {
-      const prev = process.env.PATH;
-      process.env.PATH = `${join(win.root, "bin")}:${prev ?? ""}`;
-      const run = plainDryRun(win.env);
-      process.env.PATH = prev;
-      return run;
+    function parseAll(text: string): InstallEvent[] {
+      return text
+        .split("\n")
+        .filter((l) => l !== "")
+        .map((line) => {
+          const parsed = parseInstallEventLine(line);
+          if (!parsed.ok) throw new Error(`${parsed.error}\n${line}`);
+          return parsed.event;
+        });
     }
 
-    test("no .wslconfig: the setting it would get, said on the done screen, the file left alone", async () => {
-      const win = windows();
-      const { out, code, home } = await dryRunOn(win);
-      expect(code).toBe(0);
-      expect(out).toContain(
-        "Close every window of your Linux (this terminal and any other), wait a minute, then open your Linux again once: from then on equin keeps running after you close it. After Windows restarts, open your Linux once again",
-      );
-      expect(out).toContain(
-        "the installer changed one Windows setting for your account",
-      );
-      expect(readFileSync(join(runDir(home), "wslconfig"), "utf8")).toBe(
-        "[general]\ninstanceIdleTimeout=-1\n",
-      );
-      // A dry run: Windows' own file is not written.
-      expect(() => readFileSync(win.path)).toThrow();
-    });
-
-    test("a .wslconfig with [general] and Windows line ends: the key set there, the rest kept, the old one saved", async () => {
-      const before =
-        "[wsl2]\r\nmemory=8GB\r\n[general]\r\ninstanceIdleTimeout = 60000\r\nfoo=1\r\n";
-      const win = windows(before);
-      const { code, home } = await dryRunOn(win);
-      expect(code).toBe(0);
-      const run = runDir(home);
-      expect(readFileSync(join(run, "wslconfig"), "utf8")).toBe(
-        "[wsl2]\r\nmemory=8GB\r\n[general]\r\ninstanceIdleTimeout=-1\r\nfoo=1\r\n",
-      );
-      expect(readFileSync(join(run, "wslconfig.before"), "utf8")).toBe(before);
-      expect(readFileSync(win.path, "utf8")).toBe(before);
-    });
-
-    test("a [general] section without the key: added under its header; none at all: a section appended", async () => {
-      const added = windows("[general]\nfoo=1\n[wsl2]\nmemory=8GB\n");
-      const a = await dryRunOn(added);
-      expect(readFileSync(join(runDir(a.home), "wslconfig"), "utf8")).toBe(
-        "[general]\ninstanceIdleTimeout=-1\nfoo=1\n[wsl2]\nmemory=8GB\n",
-      );
-      const appended = windows("[wsl2]\nmemory=8GB");
-      const b = await dryRunOn(appended);
-      expect(readFileSync(join(runDir(b.home), "wslconfig"), "utf8")).toBe(
-        "[wsl2]\nmemory=8GB\n\n[general]\ninstanceIdleTimeout=-1\n",
-      );
-    });
-
-    /** Fakes when this Linux started: the kernel's boot time plus init's start (pid 1, in ticks of 1/100 s). */
-    function startedAt(root: string, epochS: number): void {
-      writeFileSync(
-        join(root, "proc/stat"),
-        `cpu  1 2 3\nbtime ${epochS - 50}\n`,
-      );
-      mkdirSync(join(root, "proc/1"), { recursive: true });
-      const fields = Array.from({ length: 19 }, (_, i) => String(i));
-      fields[19] = String(50 * 100);
-      writeFileSync(
-        join(root, "proc/1/stat"),
-        `1 (systemd (x)) S ${fields.slice(1).join(" ")}\n`,
-      );
-    }
-
-    test("set before this Linux started: in effect, and the done screen says nothing changed", async () => {
-      const win = windows("[General]\ninstanceIdleTimeout=-1\n");
-      startedAt(win.root, Math.floor(Date.now() / 1000) + 60);
-      const { out, code } = await dryRunOn(win);
-      expect(code).toBe(0);
-      expect(out).toContain(
-        "equin keeps running after you close the windows of your Linux",
-      );
-      expect(out).not.toContain("changed one Windows setting");
-      expect(out).not.toContain("open your Linux again once");
-    });
-
-    test("set since this Linux started (a retry, a re-run), or when is unknown: it must start again first", async () => {
-      const win = windows("[general]\ninstanceIdleTimeout=-1\n");
-      startedAt(win.root, Math.floor(Date.now() / 1000) - 3600);
-      const since = await dryRunOn(win);
-      expect(since.out).toContain("open your Linux again once");
-      // No /proc/stat to tell: the same, the safe words.
-      const unknown = await dryRunOn(
-        windows("[general]\ninstanceIdleTimeout=-1\n"),
-      );
-      expect(unknown.out).toContain("open your Linux again once");
-    });
-
-    test("a header with a comment, a BOM, a duplicate key: edited in place; UTF-16: left alone, said how to set it", async () => {
-      const bom = "\ufeff";
-      const a = await dryRunOn(
-        windows(
-          `${bom}[general] ; mine\ninstanceIdleTimeout=60000\ninstanceIdleTimeout=-1\n`,
-        ),
-      );
-      expect(readFileSync(join(runDir(a.home), "wslconfig"), "utf8")).toBe(
-        `${bom}[general] ; mine\ninstanceIdleTimeout=-1\ninstanceIdleTimeout=-1\n`,
-      );
-      const utf16 = windows();
-      writeFileSync(
-        utf16.path,
-        Buffer.from("\ufeff[wsl2]\r\nmemory=8GB\r\n", "utf16le"),
-      );
-      const b = await dryRunOn(utf16);
-      expect(b.code).toBe(0);
-      expect(b.out).toContain(
-        "saved in an encoding (UTF-16) the installer does not change",
-      );
-    });
-
-    test("Windows can't be asked (no interop): the done screen says how to set it by hand", async () => {
-      // The stand-ins left off PATH, as on a Linux with interop off.
-      const { out, code } = await plainDryRun(windows().env);
-      expect(code).toBe(0);
-      expect(out).toContain("equin runs while a window of your Linux is open");
-      expect(out).toContain("could not find your Windows user folder");
-      expect(out).toContain(
-        "add instanceIdleTimeout=-1 under [general] in the .wslconfig file",
-      );
-    });
-  });
-
-  describe("install.sh keeps its run dirs finite", () => {
-    test("a run removes the run dirs of its kind older than the newest 10, except one whose install still runs", async () => {
+    /** Run the dry run with `decisions` written on fd 4, then fd 4 closed. */
+    async function dryRun(
+      decisions: string[],
+      env: Partial<Record<EnvKey, string>> = {},
+    ): Promise<{
+      events: InstallEvent[];
+      text: string;
+      code: number | null;
+      home: string;
+    }> {
       const home = tempHome();
-      const root = join(home, ".equin", "logs", "install");
-      // 12 finished dry runs (no pid alive), the oldest one still running,
-      // and a real install's run older than all: a dry run never prunes it.
-      const real = "20190101T000000Z-1";
-      mkdirSync(join(root, real), { recursive: true });
-      writeFileSync(join(root, real, "install.log"), "x\n");
-      const old = Array.from(
-        { length: 12 },
-        (_, i) => `20200101T0000${String(i).padStart(2, "0")}Z-1`,
+      const { child, result } = startDryRun(env, undefined, home);
+      const control = child.stdio[4] as Writable;
+      control.end(decisions.map((d) => `${d}\n`).join(""));
+      const { text, code } = await result;
+      return { events: parseAll(text), text, code, home };
+    }
+
+    function stepStates(events: InstallEvent[], id: string): string[] {
+      return events.flatMap((e) =>
+        e.type === "step" && e.id === id ? [e.state] : [],
       );
-      for (const name of old) {
-        mkdirSync(join(root, name), { recursive: true });
-        writeFileSync(join(root, name, "install.log"), "x\n");
-        writeFileSync(join(root, name, "dry-run"), "");
+    }
+
+    function pauses(
+      events: InstallEvent[],
+    ): Extract<InstallEvent, { type: "pause" }>[] {
+      return events.flatMap((e) => (e.type === "pause" ? [e] : []));
+    }
+
+    /**
+     * Run the dry run with decisions written on fd 4 one at a time, each once the
+     * stream holds `after` one more time (a pause, a notice…), then fd 4 closed.
+     */
+    async function answering(
+      steps: Array<{ after: string; decision: string }>,
+      env: Partial<Record<EnvKey, string>> = {},
+      wrap: string[] = [],
+    ): Promise<{ events: InstallEvent[]; code: number | null; home: string }> {
+      const home = tempHome();
+      let next = 0;
+      const child = spawn(
+        wrap[0] ?? BASH,
+        [
+          ...wrap.slice(1),
+          ...(wrap.length > 0 ? [BASH] : []),
+          SCRIPT,
+          "--dry-run",
+          "--events-fd",
+          "3",
+          "--control-fd",
+          "4",
+        ],
+        {
+          stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
+          env: {
+            ...process.env,
+            HOME: home,
+            ...envEntries({ INSTALL_DRY_RUN_PACE: "0", ...env }),
+          },
+        },
+      );
+      const control = child.stdio[4] as Writable;
+      let text = "";
+      (child.stdio[3] as Readable)
+        .setEncoding("utf8")
+        .on("data", (chunk: string) => {
+          text += chunk;
+          while (next < steps.length) {
+            const step = steps[next]!;
+            const seen = text.split(step.after).length - 1;
+            const needed = steps
+              .slice(0, next + 1)
+              .filter((s) => s.after === step.after).length;
+            if (seen < needed) break;
+            control.write(`${step.decision}\n`);
+            next++;
+          }
+          if (next === steps.length) control.end();
+        });
+      if (steps.length === 0) control.end();
+      const code = await new Promise<number | null>((resolve) =>
+        child.on("close", resolve),
+      );
+      return { events: parseAll(text), code, home };
+    }
+
+    describe("install.sh pauses: diagnosis, decisions, Fix with Claude", () => {
+      test("a failed step is paused with a diagnosis; retry resolves it and runs the step again", async () => {
+        const { events, code, home } = await answering(
+          [{ after: '"type":"pause"', decision: "retry" }],
+          { INSTALL_DRY_RUN_FAIL: "clone" },
+        );
+        expect(code).toBe(0);
+        const [pause] = pauses(events);
+        expect(pause).toMatchObject({
+          step: "clone",
+          kind: "unknown",
+          title: "Downloading equin didn't finish",
+          blocking: true,
+          optional: false,
+          manual: null,
+        });
+        expect(pause!.evidence).toContain(
+          "clone: failed (dry run, first attempt)",
+        );
+        expect(events.find((e) => e.type === "resolved")).toMatchObject({
+          how: "retry",
+        });
+        expect(stepStates(events, "clone")).toEqual([
+          "start",
+          "failed",
+          "start",
+          "done",
+        ]);
+        // What Fix with Claude and Report issue read, beside the log.
+        const dir = runDir(home);
+        const prompt = readFileSync(join(dir, "fix-prompt.md"), "utf8");
+        expect(prompt).toContain("**Downloading equin didn't finish**");
+        expect(prompt).toContain(
+          "Never disable, remove or get around security software",
+        );
+        expect(prompt).toContain(join(dir, "resume"));
+        expect(readFileSync(join(dir, "fix.command"), "utf8")).toContain(
+          "curl -fsSL https://claude.ai/install.sh | bash",
+        );
+        const url = new URL(
+          readFileSync(join(dir, "report-url"), "utf8").trim(),
+        );
+        expect(url.origin + url.pathname).toBe(
+          "https://github.com/equinai/equin/issues/new",
+        );
+        // The issue template that labels it for anyone (github-issues'
+        // ISSUE_TEMPLATES.install, whose file templates-in-sync holds).
+        expect(url.searchParams.get("template")).toBe("install.md");
+        expect(url.searchParams.get("labels")).toBe("install");
+        expect(url.searchParams.get("title")).toBe(
+          "Install: Downloading equin didn't finish",
+        );
+        const body = url.searchParams.get("body") ?? "";
+        expect(body).not.toContain(home);
+        // The facts about the machine and the folder, as table rows.
+        expect(body).toMatch(/^\| Release \| .+ \|$/m);
+        expect(body).toMatch(/^\| System \| .+ \|$/m);
+        expect(body).toMatch(
+          /^\| Stopped at \| clone \(attempt 1\) · unknown \|$/m,
+        );
+        // Every byte encoded right, those above 127 too (the paste line's ⬇ and ⌘).
+        expect(body).toContain(
+          "⬇ **Your install log is on your clipboard: paste it here (⌘V / Ctrl+V).**",
+        );
+        // Under GitHub's link limit (install.sh REPORT_URL_MAX).
+        expect(url.href.length).toBeLessThanOrEqual(7500);
+      });
+
+      test("skip is taken only on an optional step: it is recorded as skipped, never silently", async () => {
+        const optional = await answering(
+          [{ after: '"type":"pause"', decision: "skip" }],
+          {
+            INSTALL_DRY_RUN_FAIL: "toolchain",
+            INSTALL_DRY_RUN_OPTIONAL: "toolchain",
+          },
+        );
+        expect(optional.code).toBe(0);
+        expect(pauses(optional.events)[0]).toMatchObject({ optional: true });
+        expect(stepStates(optional.events, "toolchain")).toEqual([
+          "start",
+          "failed",
+          "skipped",
+        ]);
+        expect(
+          optional.events.find((e) => e.type === "resolved"),
+        ).toMatchObject({
+          how: "skip",
+        });
+
+        // Not optional: skip is ignored, quit ends it.
+        const required = await answering(
+          [{ after: '"type":"pause"', decision: "skip\nquit" }],
+          { INSTALL_DRY_RUN_FAIL: "toolchain" },
+        );
+        expect(required.code).toBe(1);
+        expect(stepStates(required.events, "toolchain")).toEqual([
+          "start",
+          "failed",
+        ]);
+      });
+
+      test("a step's own diagnosis of an optional part: its words, Skip runs the step again without the part", async () => {
+        const { events, code, home } = await answering(
+          [{ after: '"type":"pause"', decision: "skip" }],
+          { INSTALL_DRY_RUN_FAIL: "start:part" },
+        );
+        expect(code).toBe(0);
+        const [pause] = pauses(events);
+        expect(pause).toMatchObject({
+          step: "start",
+          kind: "unknown",
+          title: "equin couldn't add the equin icon in your menu bar",
+          optional: true,
+        });
+        expect(pause!.text).toContain("GTK and WebKitGTK");
+        expect(pause!.evidence).toEqual([
+          "dev.equin.menu-bar (menu-bar-helper): missing libgtk-3-dev (dry run)",
+        ]);
+        expect(events.find((e) => e.type === "resolved")).toMatchObject({
+          how: "skip",
+        });
+        // Not left out whole: started again without the part, and done.
+        expect(stepStates(events, "start")).toEqual([
+          "start",
+          "failed",
+          "start",
+          "done",
+        ]);
+        // The Skip is recorded right after it, before the step runs again: the
+        // part, in the person's words, and what leaving it out means.
+        const resolvedAt = events.findIndex((e) => e.type === "resolved");
+        expect(events[resolvedAt + 1]).toMatchObject({
+          type: "notice",
+          id: "dev.equin.menu-bar",
+          state: "skipped",
+          title: "Installed without the equin icon in your menu bar",
+          without: "the equin icon in your menu bar",
+        });
+        expect(events.at(-1)).toMatchObject({ type: "exit", code: 0 });
+        expect(
+          readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
+        ).toContain('"type":"done"');
+      }, 30_000);
+
+      test("Try again on an optional part keeps failing on it until it is skipped", async () => {
+        const retried = await answering(
+          [
+            { after: '"type":"pause"', decision: "retry" },
+            { after: '"type":"pause"', decision: "skip" },
+          ],
+          { INSTALL_DRY_RUN_FAIL: "start:part" },
+        );
+        expect(retried.code).toBe(0);
+        expect(stepStates(retried.events, "start")).toEqual([
+          "start",
+          "failed",
+          "start",
+          "failed",
+          "start",
+          "done",
+        ]);
+      }, 30_000);
+
+      test("the resume script (what Claude runs once it fixed it) answers the waiting install", async () => {
+        const home = tempHome();
+        const { child, result } = startDryRun(
+          { INSTALL_DRY_RUN_FAIL: "mise" },
+          (text) => {
+            if (text.includes('"type":"pause"') && !resumed) {
+              resumed = true;
+              spawn(BASH, [join(runDir(home), "resume")], { stdio: "ignore" });
+            }
+          },
+          home,
+        );
+        let resumed = false;
+        const { text, code } = await result;
+        (child.stdio[4] as Writable).end();
+        expect(code).toBe(0);
+        expect(stepStates(parseAll(text), "mise")).toEqual([
+          "start",
+          "failed",
+          "start",
+          "done",
+        ]);
+      });
+
+      test("the sandbox rule: killed outright, inside a protected shell", async () => {
+        if (process.platform !== "darwin") return; // sandbox-exec is macOS's
+        const { events, code } = await answering(
+          [
+            // The check before any step: a protected shell that may allow it — Skip tries anyway.
+            { after: '"type":"pause"', decision: "skip" },
+            { after: '"type":"pause"', decision: "quit" },
+          ],
+          { INSTALL_DRY_RUN_FAIL: "start:sigkill" },
+          ["sandbox-exec", "-p", "(version 1)(allow default)"],
+        );
+        expect(code).toBe(1);
+        const [before, failed] = pauses(events);
+        expect(before).toMatchObject({
+          step: null,
+          kind: "sandbox",
+          optional: true,
+          manual: { id: "continue-in-terminal" },
+        });
+        expect(failed).toMatchObject({
+          step: "start",
+          kind: "sandbox",
+          title: "Blocked by the app you started it from",
+        });
+        expect(failed!.evidence.join("\n")).toContain("step exit 137");
+      });
+
+      test("the same kill outside a protected shell is not called a sandbox", async () => {
+        const { events } = await answering(
+          [{ after: '"type":"pause"', decision: "quit" }],
+          { INSTALL_DRY_RUN_FAIL: "start:sigkill" },
+        );
+        expect(pauses(events).map((p) => p.kind)).toEqual(["unknown"]);
+      });
+
+      test("a program removed right after it was made, with no security product running, is unknown", async () => {
+        // (With one running — Jamf Protect, CrowdStrike… — it is `security`:
+        // reproduced by hand with a process named JamfProtect, see CLAUDE.md.)
+        const { events, home } = await answering(
+          [{ after: '"type":"pause"', decision: "quit" }],
+          { INSTALL_DRY_RUN_FAIL: "start:vanish" },
+        );
+        const [pause] = pauses(events);
+        expect(pause!.kind).toBe("unknown");
+        expect(
+          pause!.evidence.some((l) => l.includes("No such file or directory")),
+        ).toBe(true);
+        // The home folder is `~` in the evidence.
+        expect(pause!.evidence.some((l) => l.includes(home))).toBe(false);
+        expect(pause!.evidence.some((l) => l.includes("~/"))).toBe(true);
+      });
+
+      test("the watchdog: no output and no progress pauses without stopping the step, until it moves", async () => {
+        const { events, code } = await answering([], {
+          INSTALL_DRY_RUN_FAIL: "toolchain:quiet",
+          INSTALL_STALL_S: "1",
+        });
+        expect(code).toBe(0);
+        const [stall] = pauses(events);
+        expect(stall).toMatchObject({
+          step: "toolchain",
+          kind: "stall",
+          blocking: false,
+          title: "No progress for a second",
+        });
+        const at = events.indexOf(stall!);
+        expect(
+          events.slice(at).find((e) => e.type === "resolved"),
+        ).toMatchObject({
+          how: "progress",
+        });
+        expect(stepStates(events, "toolchain")).toEqual(["start", "done"]);
+        for (const line of events.filter((e) => e.type === "pause"))
+          expect(Buffer.byteLength(JSON.stringify(line))).toBeLessThan(512);
+        // The dry run's quiet stretch alone sleeps 3 s (twice the deadline, + 1).
+      }, 30_000);
+
+      test("a part left out: the notice, then Add it now opens the setting and adds it after the done", async () => {
+        const { events, code } = await answering(
+          [
+            { after: '"type":"done"', decision: "add-services" },
+            { after: '"state":"settings-opened"', decision: "add-services" },
+          ],
+          { INSTALL_DRY_RUN_NOTICE: "1" },
+        );
+        expect(code).toBe(0);
+        const notices = events.flatMap((e) =>
+          e.type === "notice" ? [e.state] : [],
+        );
+        expect(notices).toEqual(["skipped", "settings-opened", "added"]);
+        expect(events.findIndex((e) => e.type === "done")).toBeLessThan(
+          events.findIndex(
+            (e) => e.type === "notice" && e.state === "settings-opened",
+          ),
+        );
+      });
+
+      test("closing the window after the done (quit) ends a run waiting on Add it now, exit 0", async () => {
+        const { events, code } = await answering(
+          [{ after: '"type":"done"', decision: "quit" }],
+          { INSTALL_DRY_RUN_NOTICE: "1" },
+        );
+        expect(code).toBe(0);
+        expect(events.at(-1)).toMatchObject({ type: "exit", code: 0 });
+      });
+    });
+
+    describe("install.sh --dry-run event stream", () => {
+      test("every line is an event of the schema, plan first and exit last", async () => {
+        const asked = urlCalls();
+        const { events, code } = await dryRun([]);
+        expect(code).toBe(0);
+        expect(events[0]?.type).toBe("plan");
+        expect(events.at(-1)).toMatchObject({ type: "exit", code: 0 });
+        // The address is the checkout's answer, asked once.
+        expect(events.at(-2)).toMatchObject({ type: "done", url: ADDRESS });
+        expect(urlCalls() - asked).toBe(1);
+        const plan = events[0];
+        if (plan?.type !== "plan") throw new Error("no plan");
+        expect(plan.mode).toBe("window");
+        // Every step id exactly once, top-level steps and sub-steps together.
+        const planned: string[] = plan.steps.flatMap((s) => [
+          s.id,
+          ...(s.substeps ?? []).map((sub) => sub.id),
+        ]);
+        expect(planned).toEqual([...InstallStepId.options]);
+        // Every step's group is one the plan declares.
+        const groups = new Set(plan.groups.map((g) => g.id));
+        for (const s of plan.steps) expect(groups.has(s.group)).toBe(true);
+        expect(stepStates(events, "tools")).toEqual(["skipped"]);
+        for (const id of InstallStepId.options.slice(1))
+          expect(stepStates(events, id)).toEqual(["start", "done"]);
+      });
+
+      test("progress and waits arrive, the build's through the FIFO by path", async () => {
+        const { events } = await dryRun([]);
+        const progress = (id: string): number[] =>
+          events.flatMap((e) =>
+            e.type === "progress" && e.id === id ? [e.done] : [],
+          );
+        // git's CR-redrawn percentages, once per change.
+        expect(progress("clone")).toEqual([0, 12, 37, 64, 88, 100]);
+        expect(progress("start").at(-1)).toBe(312);
+        expect(progress("build.interface").at(-1)).toBe(1184);
+        const waits = events.flatMap((e) => (e.type === "wait" ? [e] : []));
+        expect(waits.map((w) => [w.step, w.state, w.on])).toEqual([
+          ["build.interface", "start", "host-grant"],
+          ["build.interface", "end", "host-grant"],
+        ]);
+        expect(waits[0]?.holder?.kind).toBe("check");
+        // A phase the step names itself, through the FIFO by path.
+        expect(
+          events.flatMap((e) => (e.type === "doing" ? [[e.step, e.text]] : [])),
+        ).toEqual([
+          [
+            "start",
+            "Installing the system libraries the Chromium browser runs on (dry run: nothing is installed)",
+          ],
+        ]);
+        // Only the last frame of each phase is kept as a log line.
+        const cloneLog = events.flatMap((e) =>
+          e.type === "log" && e.step === "clone" ? [e.line] : [],
+        );
+        expect(
+          cloneLog.filter((l) => l.startsWith("Receiving objects")),
+        ).toEqual([
+          "Receiving objects: 100% (4100/4100), 10.0 MiB | 2.0 MiB/s, done.",
+        ]);
+      });
+
+      test("events.jsonl holds what the window saw; timing.json is an InstallTiming", async () => {
+        const { text, home } = await dryRun([]);
+        const dir = runDir(home);
+        expect(readFileSync(join(dir, "events.jsonl"), "utf8")).toBe(text);
+        const timing = InstallTiming.parse(
+          JSON.parse(readFileSync(join(dir, "timing.json"), "utf8")),
+        );
+        expect(timing.dryRun).toBe(true);
+        // The view it was drawn in: what keeps each view's estimates apart.
+        expect(timing.mode).toBe("window");
+        // The estimate set the plan showed, which its times are measured into.
+        if (process.platform === "darwin")
+          expect(timing.estimates).toBe("macos-window");
+        else expect(timing.estimates).toMatch(/^linux(-desktop)?$/);
+        // In the order they finished: the build after its sub-steps.
+        const ran: string[] = InstallStepId.options.filter(
+          (id) => id !== "tools" && id !== "build",
+        );
+        expect(Object.keys(timing.steps)).toEqual([...ran, "build"]);
+        // The FIFOs and the pid are gone once the install ended; the log stays,
+        // a dry run's resume script lives in its own run dir, and `dry-run`
+        // marks it (only dry runs prune it).
+        expect(readdirSync(dir).sort()).toEqual([
+          "dry-run",
+          "events.jsonl",
+          "install.log",
+          "resume",
+          "timing.json",
+        ]);
+      });
+
+      test("every event but the plan is one write under PIPE_BUF; a long log line is cut", async () => {
+        const { events, text } = await dryRun([]);
+        const lines = text.split("\n").filter((l) => l !== "");
+        for (const line of lines.slice(1))
+          expect(Buffer.byteLength(`${line}\n`)).toBeLessThanOrEqual(512);
+        const long = events.flatMap((e) =>
+          e.type === "log" && e.line.startsWith("long: ") ? [e.line] : [],
+        );
+        expect(long).toHaveLength(1);
+        expect(long[0]!.length).toBeGreaterThan(20);
+      });
+
+      test("log lines survive escaping byte for byte", async () => {
+        const { events } = await dryRun([]);
+        const lines = events.flatMap((e) =>
+          e.type === "log" && e.step === "toolchain" ? [e.line] : [],
+        );
+        expect(lines).toContain('quotes "x", a backslash \\ and a tab:\tdone');
+        expect(lines).toContain("\u001b[32mcolour\u001b[0m codes");
+        expect(lines).toContain("unicode: é ✓ 漢字");
+        expect(lines).toContain("no trailing newline");
+        expect(lines).toContain("this line went to stderr");
+      });
+
+      test("a failed step waits for the decision on fd 4: retry runs it again", async () => {
+        const { events, code } = await dryRun(["retry"], {
+          INSTALL_DRY_RUN_FAIL: "clone",
+        });
+        expect(code).toBe(0);
+        expect(stepStates(events, "clone")).toEqual([
+          "start",
+          "failed",
+          "start",
+          "done",
+        ]);
+        expect(events.at(-1)).toMatchObject({ type: "exit", code: 0 });
+      });
+
+      test("quit stops the install: no done, exit 1", async () => {
+        const { events, code } = await dryRun(["quit"], {
+          INSTALL_DRY_RUN_FAIL: "toolchain",
+        });
+        expect(code).toBe(1);
+        expect(stepStates(events, "toolchain")).toEqual(["start", "failed"]);
+        expect(stepStates(events, "start")).toEqual([]);
+        expect(events.some((e) => e.type === "done")).toBe(false);
+        expect(events.at(-1)).toMatchObject({ type: "exit", code: 1 });
+      });
+
+      test("an unknown decision is ignored; the window closing (EOF) is quit", async () => {
+        const { events, code } = await dryRun(["maybe"], {
+          INSTALL_DRY_RUN_FAIL: "mise",
+        });
+        expect(code).toBe(1);
+        expect(stepStates(events, "mise")).toEqual(["start", "failed"]);
+      });
+
+      test("stopped by a signal while paused: the exit event says so", async () => {
+        // fd 4 stays open (no decision comes), as in a window that is closed.
+        // Signalled once the pause is out — the script waiting on its decision.
+        const { child, result } = startDryRun(
+          { INSTALL_DRY_RUN_FAIL: "clone" },
+          (text, c) => {
+            if (text.includes('"type":"pause"') && c.signalCode === null)
+              c.kill("SIGINT");
+          },
+        );
+        const { text, code } = await result;
+        (child.stdio[4] as Writable).end();
+        expect(code).toBe(130);
+        expect(parseAll(text).at(-1)).toMatchObject({
+          type: "exit",
+          code: 130,
+        });
+      });
+    });
+
+    /** The dry run with no window: stdout a pipe, so the terminal view is plain. */
+    async function plainDryRun(
+      env: Partial<Record<EnvKey, string>> = {},
+      args: string[] = [],
+    ): Promise<{
+      out: string;
+      err: string;
+      code: number | null;
+      home: string;
+    }> {
+      const home = tempHome();
+      const child = spawn(BASH, [SCRIPT, "--dry-run", ...args], {
+        stdio: ["ignore", "pipe", "pipe"],
+        env: {
+          ...process.env,
+          HOME: home,
+          ...envEntries({ INSTALL_DRY_RUN_PACE: "0", ...env }),
+        },
+      });
+      let out = "";
+      let err = "";
+      (child.stdout as Readable)
+        .setEncoding("utf8")
+        .on("data", (c: string) => (out += c));
+      (child.stderr as Readable)
+        .setEncoding("utf8")
+        .on("data", (c: string) => (err += c));
+      const code = await new Promise<number | null>((resolve) =>
+        child.on("close", (c) => resolve(c)),
+      );
+      return { out, err, code, home };
+    }
+
+    describe("install.sh --dry-run, plain terminal view", () => {
+      test("timestamped [n/N] lines, then equin is ready", async () => {
+        const { out, code, home } = await plainDryRun();
+        expect(code).toBe(0);
+        const lines = out.split("\n").filter((l) => l !== "");
+        const stamped = lines.filter((l) => /^\d\d:\d\d:\d\d /.test(l));
+        expect(stamped.length).toBeGreaterThan(10);
+        expect(stamped).toContainEqual(
+          expect.stringMatching(
+            /^\d\d:\d\d:\d\d \[1\/5\] prepare your mac: already installed$/,
+          ),
+        );
+        // The number is the GROUP's ("Step 1 of 5" in the window), so the
+        // group's second step is named under it: two steps never read alike.
+        expect(stamped).toContainEqual(
+          expect.stringMatching(
+            /\[1\/5\] prepare your mac › install the tool manager: (started|done)/,
+          ),
+        );
+        expect(stamped).toContainEqual(
+          expect.stringMatching(
+            /\[5\/5\] build › build the interface: 25% \(296 of 1184 plugins built\)( · .+ left)?$/,
+          ),
+        );
+        expect(stamped).toContainEqual(
+          expect.stringMatching(
+            /\[5\/5\] build › build the interface: Waiting for another task to finish · a check started \d+ min ago$/,
+          ),
+        );
+        // A phase the step names itself (`say` inside it) gets its own line.
+        expect(stamped).toContainEqual(
+          expect.stringMatching(
+            /\] start equin's services: Installing the system libraries the Chromium browser runs on \(dry run: nothing is installed\)$/,
+          ),
+        );
+        // A step says how long it usually takes only when it has a measured
+        // estimate; no time left is shown while a remaining step has none.
+        const plan = parseAll(
+          readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
+        )[0];
+        if (plan?.type !== "plan")
+          throw new Error("the stream starts with its plan");
+        // The estimates the plan carried: this platform's and view's set.
+        const estimates = Object.fromEntries(
+          plan.steps.flatMap((step) => [
+            [step.id, step.est_s],
+            ...(step.substeps ?? []).map((sub) => [sub.id, sub.est_s]),
+          ]),
+        ) as Record<string, number | null>;
+        const saysUsually = (label: string) =>
+          stamped
+            .find((l) => l.includes(`] ${label}: started`))
+            ?.includes("(usually");
+        expect(saysUsually("download equin")).toBe(estimates.clone !== null);
+        expect(saysUsually("start equin's services")).toBe(
+          estimates.start !== null,
+        );
+        if (Object.values(estimates).includes(null))
+          expect(out).not.toContain("left");
+        expect(stamped.at(-2)).toMatch(
+          /^\d\d:\d\d:\d\d equin is ready · installed in \d+s · http:\/\/equin\.localhost:9000$/,
+        );
+        // Then when it comes back by itself (the done event's `starts`).
+        expect(stamped.at(-1)).toMatch(
+          /^\d\d:\d\d:\d\d equin (opens|starts) by itself whenever /,
+        );
+        // The same events were recorded.
+        const recorded = parseAll(
+          readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
+        );
+        expect(recorded[0]).toMatchObject({ type: "plan", mode: "plain" });
+        expect(recorded.at(-1)).toMatchObject({ type: "exit", code: 0 });
+      });
+
+      test("a failed step: its last lines, the diagnosis and what to run next, then it stops", async () => {
+        const { out, err, code } = await plainDryRun({
+          INSTALL_DRY_RUN_FAIL: "toolchain",
+        });
+        expect(code).toBe(1);
+        expect(out).toMatch(
+          /\[3\/5\] install bun, go and rust: failed after \d+s\n {2}> /,
+        );
+        expect(out).toContain("  > toolchain: failed (dry run, first attempt)");
+        expect(out).not.toContain("  > clone:");
+        expect(out).not.toContain("equin is ready");
+        expect(out).toContain(
+          "FAILED: Installing Bun, Go and Rust didn't finish",
+        );
+        expect(out).toMatch(/--fix {6}Claude Code reads the log/);
+        expect(out).toMatch(/--report {3}a GitHub issue/);
+        expect(out).toContain("diagnosis.json (unknown)");
+        // The pause said it all: no second message after it.
+        expect(err).not.toContain("dry run failed");
+      });
+    });
+
+    describe("install.sh under Windows (WSL): refused before any step, with the fix", () => {
+      /**
+       * A stand-in system root (INSTALL_SYS_ROOT): /proc/version as WSL 1 or 2
+       * writes it, the service manager's run dir when it is on, and WSL's own
+       * settings file when given.
+       */
+      function wslRoot(opts: {
+        wsl: 1 | 2;
+        systemd: boolean;
+        wslConf?: string;
+      }): string {
+        const root = tempHome();
+        mkdirSync(join(root, "proc/sys/fs/binfmt_misc"), { recursive: true });
+        writeFileSync(
+          join(root, "proc/sys/fs/binfmt_misc/WSLInterop"),
+          "enabled\n",
+        );
+        writeFileSync(
+          join(root, "proc/version"),
+          opts.wsl === 1
+            ? "Linux version 4.4.0-19041-Microsoft (Microsoft@Microsoft.com) (gcc version 5.4.0 (GCC) ) #1237-Microsoft Sat Sep 11 14:32:00 PST 2021\n"
+            : "Linux version 6.6.36.6-microsoft-standard-WSL2 (root@x) (gcc (GCC) 11.2.0, GNU ld (GNU Binutils) 2.37) #1 SMP PREEMPT_DYNAMIC\n",
+        );
+        if (opts.systemd)
+          mkdirSync(join(root, "run/systemd/system"), { recursive: true });
+        if (opts.wslConf !== undefined) {
+          mkdirSync(join(root, "etc"));
+          writeFileSync(join(root, "etc/wsl.conf"), opts.wslConf);
+        }
+        return root;
       }
-      writeFileSync(join(root, old[0]!, "pid"), `${process.pid}\n`);
-      const { child, result } = startDryRun({}, undefined, home);
-      (child.stdio[4] as Writable).end();
-      const { code } = await result;
-      expect(code).toBe(0);
-      const runs = readdirSync(root)
-        .filter((n) => /^\d{8}T\d{6}Z-\d+$/.test(n))
-        .sort();
-      const own = readlinkSync(join(root, "latest"));
-      // The real run, the running one, the newest 9 old ones, then this run.
-      expect(runs).toEqual([real, old[0]!, ...old.slice(3), own]);
-    }, 30_000);
-  });
 
-  describe("install.sh --dry-run, plain view, quiet and dying", () => {
-    test("a quiet stretch past the view's tick and the watchdog: the view keeps going, the install finishes", async () => {
-      const { out, code, home } = await plainDryRun({
-        INSTALL_DRY_RUN_FAIL: "toolchain:quiet",
-        INSTALL_STALL_S: "1",
+      test("WSL 1: refused, with the command that converts it to WSL 2", async () => {
+        const { out, err, code } = await plainDryRun({
+          INSTALL_SYS_ROOT: wslRoot({ wsl: 1, systemd: false }),
+        });
+        expect(code).toBe(1);
+        expect(err).toContain("equin needs WSL 2 to run on Windows");
+        expect(err).toContain(
+          "run wsl --set-version <name> 2 (wsl -l -v lists the names)",
+        );
+        expect(err).toContain("details: WSL 1");
+        expect(out).not.toContain("prepare your");
       });
-      expect(code).toBe(0);
-      expect(out).toMatch(/equin is ready · installed in \d+s/);
-      const recorded = parseAll(
-        readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
-      );
-      expect(pauses(recorded)[0]).toMatchObject({ kind: "stall" });
-      expect(stepStates(recorded, "toolchain")).toEqual(["start", "done"]);
-      expect(recorded.at(-1)).toMatchObject({ type: "exit", code: 0 });
-    }, 30_000);
 
-    test("a view that dies stops the install loudly: stderr, the exit event's cause, the failure message", async () => {
-      const { out, err, code, home } = await plainDryRun(
-        // toolchain: after the hand-off, so the attached install is stopped too.
-        { INSTALL_DRY_RUN_VIEW_EXIT: "toolchain" },
-      );
-      expect(code).toBe(143);
-      expect(out).not.toContain("equin is ready");
-      expect(err).toContain(
-        "install.sh: the terminal view stopped (status 7) while the install was running",
-      );
-      expect(err).toContain("The installer stopped: the terminal view stopped");
-      const recorded = parseAll(
-        readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
-      );
-      expect(recorded.at(-1)).toMatchObject({
-        type: "exit",
-        code: 143,
-        cause:
-          "the terminal view stopped (status 7) while the install was running",
+      test("WSL 2 without its service manager: refused, with the setting to add and the restart", async () => {
+        const { out, err, code } = await plainDryRun({
+          INSTALL_SYS_ROOT: wslRoot({ wsl: 2, systemd: false }),
+        });
+        expect(code).toBe(1);
+        expect(err).toContain("Linux's service manager (systemd)");
+        expect(err).toContain(
+          "run printf '[boot]\\nsystemd=true\\n' | sudo tee -a /etc/wsl.conf, then run wsl --shutdown in PowerShell on Windows",
+        );
+        expect(out).not.toContain("prepare your");
+        // A settings file with a [boot] section already: set it there.
+        const edited = await plainDryRun({
+          INSTALL_SYS_ROOT: wslRoot({
+            wsl: 2,
+            systemd: false,
+            wslConf: "[boot]\nsystemd=false\n",
+          }),
+        });
+        expect(edited.err).toContain(
+          "run sudo nano /etc/wsl.conf and, under [boot], set systemd=true, then",
+        );
       });
-    }, 30_000);
-  });
-});
+
+      test("a folder on a Windows drive (/mnt/…): refused, pointing to the Linux home folder", async () => {
+        const root = wslRoot({ wsl: 2, systemd: true });
+        const { err, code } = await plainDryRun({ INSTALL_SYS_ROOT: root }, [
+          "--dir",
+          join(root, "mnt", "c", "equin"),
+        ]);
+        expect(code).toBe(1);
+        expect(err).toContain("it is on a Windows drive");
+        expect(err).toContain("run the installer again without --dir");
+      });
+
+      // Linux only: on macOS the view, not the desktop, picks the set.
+      test.if(process.platform === "linux")(
+        "the plan shows linux estimates under WSL, linux-desktop with a desktop session to log into",
+        async () => {
+          const root = wslRoot({ wsl: 2, systemd: true });
+          const planSet = async (): Promise<string | undefined> => {
+            const { code, home } = await plainDryRun({
+              INSTALL_SYS_ROOT: root,
+            });
+            expect(code).toBe(0);
+            const plan = JSON.parse(
+              readFileSync(join(runDir(home), "events.jsonl"), "utf8").split(
+                "\n",
+              )[0]!,
+            ) as { estimates?: string };
+            return plan.estimates;
+          };
+          expect(await planSet()).toBe("linux");
+          mkdirSync(join(root, "usr/share/xsessions"), { recursive: true });
+          writeFileSync(join(root, "usr/share/xsessions/x.desktop"), "");
+          expect(await planSet()).toBe("linux-desktop");
+        },
+      );
+
+      test("WSL 2 with its service manager on: installs, naming the system Windows (WSL2)", async () => {
+        const { out, code } = await plainDryRun({
+          INSTALL_SYS_ROOT: wslRoot({ wsl: 2, systemd: true }),
+        });
+        expect(code).toBe(0);
+        expect(out).toMatch(/equin installer · Windows \(WSL2\) \S+ · /);
+        expect(out).toContain("equin is ready");
+      });
+    });
+
+    describe("install.sh under Windows (WSL): keeps equin running once its window closes", () => {
+      /**
+       * A WSL 2 root whose Windows answers through stand-in interop commands
+       * on PATH: `cmd.exe` prints the user folder as Windows does (\r\n),
+       * `wslpath -u` maps it into the root's mnt/c. `wslconfig` is the
+       * folder's .wslconfig, when given.
+       */
+      function windows(wslconfig?: string): {
+        env: Partial<Record<EnvKey, string>>;
+        path: string;
+        root: string;
+      } {
+        const root = tempHome();
+        mkdirSync(join(root, "proc/sys/fs/binfmt_misc"), { recursive: true });
+        writeFileSync(
+          join(root, "proc/sys/fs/binfmt_misc/WSLInterop"),
+          "enabled\n",
+        );
+        writeFileSync(
+          join(root, "proc/version"),
+          "Linux version 6.6.36.6-microsoft-standard-WSL2 (root@x) #1 SMP\n",
+        );
+        mkdirSync(join(root, "run/systemd/system"), { recursive: true });
+        const user = join(root, "mnt", "c", "Users", "me");
+        mkdirSync(user, { recursive: true });
+        if (wslconfig !== undefined)
+          writeFileSync(join(user, ".wslconfig"), wslconfig);
+        const bin = join(root, "bin");
+        mkdirSync(bin);
+        writeFileSync(
+          join(bin, "cmd.exe"),
+          `#!/bin/sh\n[ "$*" = "/d /c echo %USERPROFILE%" ] || { echo "stand-in cmd.exe: not $*" >&2; exit 2; }\necho "UNC paths are not supported." >&2\nprintf 'C:\\\\Users\\\\me\\r\\n'\n`,
+          { mode: 0o755 },
+        );
+        writeFileSync(
+          join(bin, "wslpath"),
+          `#!/bin/sh\n[ "$1" = -u ] && [ "$2" = 'C:\\Users\\me' ] || { echo "stand-in wslpath: not $*" >&2; exit 2; }\necho "${user}"\n`,
+          { mode: 0o755 },
+        );
+        return {
+          env: { INSTALL_SYS_ROOT: root },
+          path: join(user, ".wslconfig"),
+          root,
+        };
+      }
+
+      /** The dry run with the stand-in interop commands first on PATH (read when it spawns, synchronously). */
+      function dryRunOn(win: ReturnType<typeof windows>) {
+        const prev = process.env.PATH;
+        process.env.PATH = `${join(win.root, "bin")}:${prev ?? ""}`;
+        const run = plainDryRun(win.env);
+        process.env.PATH = prev;
+        return run;
+      }
+
+      test("no .wslconfig: the setting it would get, said on the done screen, the file left alone", async () => {
+        const win = windows();
+        const { out, code, home } = await dryRunOn(win);
+        expect(code).toBe(0);
+        expect(out).toContain(
+          "Close every window of your Linux (this terminal and any other), wait a minute, then open your Linux again once: from then on equin keeps running after you close it. After Windows restarts, open your Linux once again",
+        );
+        expect(out).toContain(
+          "the installer changed one Windows setting for your account",
+        );
+        expect(readFileSync(join(runDir(home), "wslconfig"), "utf8")).toBe(
+          "[general]\ninstanceIdleTimeout=-1\n",
+        );
+        // A dry run: Windows' own file is not written.
+        expect(() => readFileSync(win.path)).toThrow();
+      });
+
+      test("a .wslconfig with [general] and Windows line ends: the key set there, the rest kept, the old one saved", async () => {
+        const before =
+          "[wsl2]\r\nmemory=8GB\r\n[general]\r\ninstanceIdleTimeout = 60000\r\nfoo=1\r\n";
+        const win = windows(before);
+        const { code, home } = await dryRunOn(win);
+        expect(code).toBe(0);
+        const run = runDir(home);
+        expect(readFileSync(join(run, "wslconfig"), "utf8")).toBe(
+          "[wsl2]\r\nmemory=8GB\r\n[general]\r\ninstanceIdleTimeout=-1\r\nfoo=1\r\n",
+        );
+        expect(readFileSync(join(run, "wslconfig.before"), "utf8")).toBe(
+          before,
+        );
+        expect(readFileSync(win.path, "utf8")).toBe(before);
+      });
+
+      test("a [general] section without the key: added under its header; none at all: a section appended", async () => {
+        const added = windows("[general]\nfoo=1\n[wsl2]\nmemory=8GB\n");
+        const a = await dryRunOn(added);
+        expect(readFileSync(join(runDir(a.home), "wslconfig"), "utf8")).toBe(
+          "[general]\ninstanceIdleTimeout=-1\nfoo=1\n[wsl2]\nmemory=8GB\n",
+        );
+        const appended = windows("[wsl2]\nmemory=8GB");
+        const b = await dryRunOn(appended);
+        expect(readFileSync(join(runDir(b.home), "wslconfig"), "utf8")).toBe(
+          "[wsl2]\nmemory=8GB\n\n[general]\ninstanceIdleTimeout=-1\n",
+        );
+      });
+
+      /** Fakes when this Linux started: the kernel's boot time plus init's start (pid 1, in ticks of 1/100 s). */
+      function startedAt(root: string, epochS: number): void {
+        writeFileSync(
+          join(root, "proc/stat"),
+          `cpu  1 2 3\nbtime ${epochS - 50}\n`,
+        );
+        mkdirSync(join(root, "proc/1"), { recursive: true });
+        const fields = Array.from({ length: 19 }, (_, i) => String(i));
+        fields[19] = String(50 * 100);
+        writeFileSync(
+          join(root, "proc/1/stat"),
+          `1 (systemd (x)) S ${fields.slice(1).join(" ")}\n`,
+        );
+      }
+
+      test("set before this Linux started: in effect, and the done screen says nothing changed", async () => {
+        const win = windows("[General]\ninstanceIdleTimeout=-1\n");
+        startedAt(win.root, Math.floor(Date.now() / 1000) + 60);
+        const { out, code } = await dryRunOn(win);
+        expect(code).toBe(0);
+        expect(out).toContain(
+          "equin keeps running after you close the windows of your Linux",
+        );
+        expect(out).not.toContain("changed one Windows setting");
+        expect(out).not.toContain("open your Linux again once");
+      });
+
+      test("set since this Linux started (a retry, a re-run), or when is unknown: it must start again first", async () => {
+        const win = windows("[general]\ninstanceIdleTimeout=-1\n");
+        startedAt(win.root, Math.floor(Date.now() / 1000) - 3600);
+        const since = await dryRunOn(win);
+        expect(since.out).toContain("open your Linux again once");
+        // No /proc/stat to tell: the same, the safe words.
+        const unknown = await dryRunOn(
+          windows("[general]\ninstanceIdleTimeout=-1\n"),
+        );
+        expect(unknown.out).toContain("open your Linux again once");
+      });
+
+      test("a header with a comment, a BOM, a duplicate key: edited in place; UTF-16: left alone, said how to set it", async () => {
+        const bom = "\ufeff";
+        const a = await dryRunOn(
+          windows(
+            `${bom}[general] ; mine\ninstanceIdleTimeout=60000\ninstanceIdleTimeout=-1\n`,
+          ),
+        );
+        expect(readFileSync(join(runDir(a.home), "wslconfig"), "utf8")).toBe(
+          `${bom}[general] ; mine\ninstanceIdleTimeout=-1\ninstanceIdleTimeout=-1\n`,
+        );
+        const utf16 = windows();
+        writeFileSync(
+          utf16.path,
+          Buffer.from("\ufeff[wsl2]\r\nmemory=8GB\r\n", "utf16le"),
+        );
+        const b = await dryRunOn(utf16);
+        expect(b.code).toBe(0);
+        expect(b.out).toContain(
+          "saved in an encoding (UTF-16) the installer does not change",
+        );
+      });
+
+      test("Windows can't be asked (no interop): the done screen says how to set it by hand", async () => {
+        // The stand-ins left off PATH, as on a Linux with interop off.
+        const { out, code } = await plainDryRun(windows().env);
+        expect(code).toBe(0);
+        expect(out).toContain(
+          "equin runs while a window of your Linux is open",
+        );
+        expect(out).toContain("could not find your Windows user folder");
+        expect(out).toContain(
+          "add instanceIdleTimeout=-1 under [general] in the .wslconfig file",
+        );
+      });
+    });
+
+    describe("install.sh keeps its run dirs finite", () => {
+      test("a run removes the run dirs of its kind older than the newest 10, except one whose install still runs", async () => {
+        const home = tempHome();
+        const root = join(home, ".equin", "logs", "install");
+        // 12 finished dry runs (no pid alive), the oldest one still running,
+        // and a real install's run older than all: a dry run never prunes it.
+        const real = "20190101T000000Z-1";
+        mkdirSync(join(root, real), { recursive: true });
+        writeFileSync(join(root, real, "install.log"), "x\n");
+        const old = Array.from(
+          { length: 12 },
+          (_, i) => `20200101T0000${String(i).padStart(2, "0")}Z-1`,
+        );
+        for (const name of old) {
+          mkdirSync(join(root, name), { recursive: true });
+          writeFileSync(join(root, name, "install.log"), "x\n");
+          writeFileSync(join(root, name, "dry-run"), "");
+        }
+        writeFileSync(join(root, old[0]!, "pid"), `${process.pid}\n`);
+        const { child, result } = startDryRun({}, undefined, home);
+        (child.stdio[4] as Writable).end();
+        const { code } = await result;
+        expect(code).toBe(0);
+        const runs = readdirSync(root)
+          .filter((n) => /^\d{8}T\d{6}Z-\d+$/.test(n))
+          .sort();
+        const own = readlinkSync(join(root, "latest"));
+        // The real run, the running one, the newest 9 old ones, then this run.
+        expect(runs).toEqual([real, old[0]!, ...old.slice(3), own]);
+      }, 30_000);
+    });
+
+    describe("install.sh --dry-run, plain view, quiet and dying", () => {
+      test("a quiet stretch past the view's tick and the watchdog: the view keeps going, the install finishes", async () => {
+        const { out, code, home } = await plainDryRun({
+          INSTALL_DRY_RUN_FAIL: "toolchain:quiet",
+          INSTALL_STALL_S: "1",
+        });
+        expect(code).toBe(0);
+        expect(out).toMatch(/equin is ready · installed in \d+s/);
+        const recorded = parseAll(
+          readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
+        );
+        expect(pauses(recorded)[0]).toMatchObject({ kind: "stall" });
+        expect(stepStates(recorded, "toolchain")).toEqual(["start", "done"]);
+        expect(recorded.at(-1)).toMatchObject({ type: "exit", code: 0 });
+      }, 30_000);
+
+      test("a view that dies stops the install loudly: stderr, the exit event's cause, the failure message", async () => {
+        const { out, err, code, home } = await plainDryRun(
+          // toolchain: after the hand-off, so the attached install is stopped too.
+          { INSTALL_DRY_RUN_VIEW_EXIT: "toolchain" },
+        );
+        expect(code).toBe(143);
+        expect(out).not.toContain("equin is ready");
+        expect(err).toContain(
+          "install.sh: the terminal view stopped (status 7) while the install was running",
+        );
+        expect(err).toContain(
+          "The installer stopped: the terminal view stopped",
+        );
+        const recorded = parseAll(
+          readFileSync(join(runDir(home), "events.jsonl"), "utf8"),
+        );
+        expect(recorded.at(-1)).toMatchObject({
+          type: "exit",
+          code: 143,
+          cause:
+            "the terminal view stopped (status 7) while the install was running",
+        });
+      }, 30_000);
+    });
+  },
+);

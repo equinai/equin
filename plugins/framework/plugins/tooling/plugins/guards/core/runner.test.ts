@@ -1,15 +1,20 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REPEAT_TO_PROCEED, runHook, type HookOutput } from "./runner";
 
 // A workspace outside any repo: `rg foo ~` from it walks the home directory,
 // which `search-scope` refuses — with `allowOnRepeat`.
-const WORK = mkdtempSync(join(tmpdir(), "guard-runner-"));
+// Under a segment `shared-tmp` reads as unique: where the temp root is under
+// /tmp (inside the Agent Bash sandbox) a command run in a fixed-name folder
+// there is refused, and bun's mkdtemp suffix has one letter case only.
+const ROOT = mkdtempSync(join(tmpdir(), "guard-runner-"));
+const WORK = join(ROOT, "work-Xy12Zq");
+mkdirSync(WORK);
 const used: string[] = [];
 afterAll(() => {
-  rmSync(WORK, { recursive: true, force: true });
+  rmSync(ROOT, { recursive: true, force: true });
   // informed-once's per-session state file.
   for (const s of used)
     rmSync(join(tmpdir(), `guard-informed-once-${s}.json`), { force: true });

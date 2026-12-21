@@ -10,10 +10,16 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sharedBunDir } from "./shared-bun";
 
-const TMP = mkdtempSync(join("/var/tmp", "shared-bun-"));
+// The run's temp dir on macOS (never a fixed folder outside it: an agent's
+// sandboxed run cannot write `/var/tmp`); on Linux the disk-backed `/var/tmp`,
+// as process-name.test.ts (a tmpfs `/tmp` cannot hold a clone).
+const TMP = mkdtempSync(
+  join(process.platform === "linux" ? "/var/tmp" : tmpdir(), "shared-bun-"),
+);
 afterAll(() => {
   rmSync(TMP, { recursive: true, force: true });
 });

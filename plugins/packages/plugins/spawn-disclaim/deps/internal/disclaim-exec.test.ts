@@ -4,9 +4,14 @@
  * responsibility is only observable from another process.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+  processArgv,
+  processPath,
+} from "@plugins/packages/plugins/proc-table/core";
 
 const isDarwin = process.platform === "darwin";
 const SOURCE = join(import.meta.dir, "../../native/disclaim-exec.c");
@@ -17,6 +22,29 @@ let helper = "";
 let named = "";
 
 // Bun.spawnSync throughout: no stream to race (spawn-safety bans only async Bun.spawn).
+/**
+ * What `read` says of `argv`'s process once it has replaced itself (its
+ * executable is no longer `argv[0]`; a bounded wait for the test's own
+ * child). Read from the kernel (`packages/proc-table`), never with `ps`,
+ * which cannot be started inside Claude Code's Bash sandbox.
+ */
+async function whileRunning<T>(
+  argv: string[],
+  becomes: string,
+  read: (pid: number) => T,
+): Promise<T> {
+  const child = spawn(argv[0]!, argv.slice(1), { stdio: "ignore" });
+  try {
+    for (let i = 0; i < 200; i++) {
+      if (processPath(child.pid!) === becomes) return read(child.pid!);
+      await Bun.sleep(25);
+    }
+    throw new Error(`${argv[0]} never became ${becomes}`);
+  } finally {
+    child.kill("SIGKILL");
+  }
+}
+
 function sh(script: string, stdin?: string) {
   const r = Bun.spawnSync(["/bin/sh", "-c", script], {
     env: { ...process.env, H: helper, N: named },
@@ -81,11 +109,14 @@ describe.skipIf(!isDarwin)("disclaim-exec", () => {
     expect(r.responsible).not.toBe(r.parent);
   });
 
-  test("the program keeps the helper's pid (it is replaced in place)", () => {
-    const r = sh(
-      `"$H" /bin/sleep 5 & p=$!; sleep 0.3; ps -o comm= -p $p; kill $p`,
-    );
-    expect(r.out.trim()).toBe("/bin/sleep");
+  test("the program keeps the helper's pid (it is replaced in place)", async () => {
+    expect(
+      await whileRunning(
+        [helper, "/bin/sleep", "5"],
+        "/bin/sleep",
+        processPath,
+      ),
+    ).toBe("/bin/sleep");
   });
 
   test("stdio, environment and the exit code pass through", () => {
@@ -121,11 +152,18 @@ describe.skipIf(!isDarwin)("disclaim-exec", () => {
   });
 
   describe("--exec-named (a copy named for whoever the process works for)", () => {
-    test("becomes the program in place, argv[0] its own path", () => {
-      const r = sh(
-        `"$N" --exec-named /bin/sleep 5 & p=$!; sleep 0.3; ps -o args= -p $p; kill $p`,
-      );
-      expect(r.out.trim()).toBe(`${named} 5`);
+    test("becomes the program in place, argv[0] its own path", async () => {
+      const read = (pid: number) => ({
+        path: processPath(pid),
+        argv: processArgv(pid),
+      });
+      expect(
+        await whileRunning(
+          [named, "--exec-named", "/bin/sleep", "5"],
+          "/bin/sleep",
+          read,
+        ),
+      ).toEqual({ path: "/bin/sleep", argv: [named, "5"] });
     });
 
     test("stdio, environment and the exit code pass through", () => {

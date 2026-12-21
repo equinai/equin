@@ -26,6 +26,7 @@ import {
 } from "@plugins/framework/plugins/cli/plugins/test/plugins/record/core";
 import { testRunRecordsDir } from "../data-dirs";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 
 // A wedge-breaker for one metadata read, not a latency budget.
 const GIT_TIMEOUT_MS = 30_000;
@@ -96,6 +97,51 @@ export async function startHarvest(
   }
 }
 
+/**
+ * Whether this run's results are verdicts about the code. Not inside an OS
+ * sandbox (an agent's Bash under the Agent Bash sandbox,
+ * `infra/launcher/agent-sandbox`): a verdict is filed under the file's digest
+ * — "this code fails", "this code passes" — and read back by every checkout
+ * as evidence about main, while inside
+ * - a failure, or a file that did not load, may be the sandbox's own doing
+ *   (it refuses `ps`, signals to outside processes, writes outside the write
+ *   list, a browser). Measured 2026-12-20: one sandboxed run of a clean
+ *   checkout filed 10 passing files as failing at the merge base's code;
+ * - a pass with a skipped case may have skipped exactly what the sandbox
+ *   forbids (a suite's `skipIf(insideOsSandbox())`), and one pass at a
+ *   digest is what clears a file everywhere ("flaky, never a report").
+ */
+export function runIsEvidence(): boolean {
+  return !insideOsSandbox();
+}
+
+/**
+ * What a run may file of its per-file results: all of them, or — when the run
+ * is no evidence (`runIsEvidence`) — only the files that passed with no case
+ * skipped, which the sandbox cannot have changed. The others get no row at
+ * all, as the files of a runner that wedged.
+ */
+export function harvestable<
+  F extends { path: string; outcome: string },
+  C extends { path: string },
+>(
+  files: readonly F[],
+  failures: readonly C[],
+  run: { isEvidence: boolean; filesWithSkips: ReadonlySet<string> },
+): { files: F[]; failures: C[]; dropped: string[] } {
+  if (run.isEvidence)
+    return { files: [...files], failures: [...failures], dropped: [] };
+  const dropped = files
+    .filter((f) => f.outcome !== "passed" || run.filesWithSkips.has(f.path))
+    .map((f) => f.path);
+  const gone = new Set(dropped);
+  return {
+    files: files.filter((f) => !gone.has(f.path)),
+    failures: failures.filter((c) => !gone.has(c.path)),
+    dropped,
+  };
+}
+
 /** One runner, as the harvest sees it once it has run. */
 export interface HarvestRunner {
   runner: TestRunnerName;
@@ -134,13 +180,13 @@ export async function finishHarvest(opts: {
       );
       return;
     }
-    const files: TestRunRecord["files"] = [];
-    const failures: TestRunRecord["failures"] = [];
+    const allFiles: TestRunRecord["files"] = [];
+    const allFailures: TestRunRecord["failures"] = [];
     const runners: TestRunRecord["runners"] = [];
     for (const r of opts.runners) {
       const h = fileResults({ ...r, digests: start.digests });
-      files.push(...h.files);
-      failures.push(...h.failures);
+      allFiles.push(...h.files);
+      allFailures.push(...h.failures);
       runners.push({
         runner: r.runner,
         exitCode: r.exitCode,
@@ -148,6 +194,21 @@ export async function finishHarvest(opts: {
         unattributed: h.unattributed,
       });
     }
+    const filesWithSkips = new Set(
+      opts.runners.flatMap((r) =>
+        (r.report?.cases ?? [])
+          .filter((c) => c.outcome === "skipped")
+          .map((c) => c.file),
+      ),
+    );
+    const { files, failures, dropped } = harvestable(allFiles, allFailures, {
+      isEvidence: runIsEvidence(),
+      filesWithSkips,
+    });
+    if (dropped.length > 0)
+      console.log(
+        `(test harvest: this run was inside the Agent Bash sandbox, so ${dropped.length} file(s) that failed, did not load or skipped a case are not recorded — what happened to them here may be the sandbox's doing, and is no evidence about the code)`,
+      );
     const rev = await spawnCaptured(["git", "rev-parse", "HEAD"], {
       cwd: opts.root,
       env: process.env,

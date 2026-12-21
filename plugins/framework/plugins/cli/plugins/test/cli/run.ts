@@ -64,7 +64,12 @@ import {
 } from "@plugins/packages/plugins/timed-fs/core";
 import { tmpdirEnv, withRunTmpdir } from "./run-tmpdir";
 import { tmpChurnLines, watchTmpChurn, type TmpChurnWatch } from "./tmp-churn";
-import { finishHarvest, startHarvest, type HarvestRunner } from "./harvest";
+import {
+  runIsEvidence,
+  finishHarvest,
+  startHarvest,
+  type HarvestRunner,
+} from "./harvest";
 import {
   pruneVitestModuleCaches,
   retireCheckoutVitestCache,
@@ -560,7 +565,9 @@ async function printStanding(
   }
   if (failing.length === 0) return;
   const result = await standingOnMain(asAppPath(root), failing);
-  console.error(standingLines(result).join("\n"));
+  console.error(
+    standingLines(result, { failuresRecorded: runIsEvidence() }).join("\n"),
+  );
 }
 
 /**
@@ -581,7 +588,13 @@ function testFlight(
 ): DirectOpFlight<"test"> | undefined {
   if (treeHash === null) return undefined;
   return {
-    key: JSON.stringify({ files: [...files].sort(), treeHash }),
+    // A run inside the Agent Bash sandbox can fail for the sandbox's own
+    // reasons: one outside (the push gate's) never adopts its verdict.
+    key: JSON.stringify({
+      files: [...files].sort(),
+      treeHash,
+      sandboxed: !runIsEvidence(),
+    }),
     adopt: ({ outcome, leader }, ctx) => {
       const ago = Math.max(
         0,

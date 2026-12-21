@@ -778,7 +778,12 @@ async function printPreExisting(
     })),
     { baseDigests: base },
   );
-  const lines = ["Not blocking:", ...standingLines(standing)];
+  // The gate's runs are never sandboxed: `./equin push` is the one command
+  // the Agent Bash sandbox runs outside, and a push inside is refused first.
+  const lines = [
+    "Not blocking:",
+    ...standingLines(standing, { failuresRecorded: true }),
+  ];
   for (const i of items) {
     if (i.judgement.kind === "pre-existing" && i.judgement.newCases.length > 0)
       lines.push(

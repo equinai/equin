@@ -1,3 +1,4 @@
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
 import {
@@ -140,21 +141,28 @@ async function run(ending: Ending, wakeAfterArmS: number | null = null) {
 }
 
 describe("exit watchdog", () => {
-  test("an exit wedged after the pid file went is killed, the CLI with it, and reported", async () => {
-    const r = await run("wedged-exit");
-    expect(existsSync(join(r.dir, "pid"))).toBe(false);
-    expect(r.ended).toBe("SIGKILL");
-    expect(alive(r.pids.cli)).toBe(false);
-    expect(r.elapsedMs).toBeGreaterThanOrEqual(GRACE_S * 1000);
-    expect(r.out).toContain("exit watchdog: agent");
-    // Numbered past the file's last seq (7), above the floor (3).
-    expect(JSON.parse(r.events.at(-1)!)).toEqual({
-      seq: 8,
-      t: 1,
-      kind: "agent",
-      payload: { event: "exit_stalled", sampled: true },
-    });
-  }, 20_000);
+  // The watchdog ends the agent's children with `pkill -P`, which cannot list
+  // processes inside Claude Code's Bash sandbox ("Cannot get process list").
+  // The agent process it guards never runs there (only its Bash does).
+  test.skipIf(insideOsSandbox())(
+    "an exit wedged after the pid file went is killed, the CLI with it, and reported",
+    async () => {
+      const r = await run("wedged-exit");
+      expect(existsSync(join(r.dir, "pid"))).toBe(false);
+      expect(r.ended).toBe("SIGKILL");
+      expect(alive(r.pids.cli)).toBe(false);
+      expect(r.elapsedMs).toBeGreaterThanOrEqual(GRACE_S * 1000);
+      expect(r.out).toContain("exit watchdog: agent");
+      // Numbered past the file's last seq (7), above the floor (3).
+      expect(JSON.parse(r.events.at(-1)!)).toEqual({
+        seq: 8,
+        t: 1,
+        kind: "agent",
+        payload: { event: "exit_stalled", sampled: true },
+      });
+    },
+    20_000,
+  );
 
   test("a wake inside the grace restarts it: the nap is not stall time", async () => {
     // The kernel says the machine woke 3 s after the arm — past the 2 s grace

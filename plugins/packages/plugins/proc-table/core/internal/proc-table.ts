@@ -103,7 +103,7 @@ interface Binding {
   sysctl: (
     mib: unknown,
     count: number,
-    out: unknown,
+    out: unknown | null,
     size: unknown,
     newp: null,
     newlen: bigint,
@@ -261,26 +261,193 @@ export function schedulingPriority(pid: number): number | null {
   return readPriority(bind(), pid);
 }
 
-/**
- * `pid`'s argv[0] (sysctl KERN_PROCARGS2), or null when the kernel will not
- * say. The name a process gives itself — an agent's Claude Code process
- * carries its conversation id only here.
- */
-export function processArgv0(pid: number): string | null {
-  if (process.platform !== "darwin") return null;
-  const b = bind();
+const KERN_ARGMAX = 8;
+let argMax: number | null = null;
+/** The kernel's bound on a process's argument area (`kern.argmax`, 1 MB). */
+function readArgMax(b: Binding): number {
+  if (argMax !== null) return argMax;
+  const mib = new Int32Array([CTL_KERN, KERN_ARGMAX]);
+  const out = new Int32Array(1);
+  const size = new BigUint64Array([4n]);
+  if (
+    b.sysctl(ptr(mib), 2, ptr(out), ptr(size), null, 0n) !== 0 ||
+    out[0]! <= 0
+  )
+    throw new Error("[proc-table] sysctl kern.argmax failed");
+  return (argMax = out[0]!);
+}
+
+/** One KERN_PROCARGS2 read into `bytes` of room: the filled bytes, or null. */
+function readProcArgs(
+  b: Binding,
+  pid: number,
+  bytes: number,
+): Uint8Array | null {
   const mib = new Int32Array([CTL_KERN, KERN_PROCARGS2, pid]);
-  const buf = new Uint8Array(ARGS_BYTES);
+  const buf = new Uint8Array(bytes);
   const size = new BigUint64Array([BigInt(buf.length)]);
   if (b.sysctl(ptr(mib), 3, ptr(buf), ptr(size), null, 0n) !== 0) return null;
-  const end = Number(size[0]);
-  // { int argc; exec path\0; \0 padding; argv[0]\0; … }
+  return buf.subarray(0, Number(size[0]));
+}
+
+/**
+ * `pid`'s whole argv (sysctl KERN_PROCARGS2), or null when the kernel will
+ * not say (gone, a zombie, another account's, or — inside an OS sandbox — a
+ * process outside it).
+ *
+ * Read into 16 KB first, which holds nearly every process's arguments; a
+ * read that filled it is read again with the kernel's own bound
+ * (`kern.argmax`): into too little room the kernel copies other bytes of the
+ * area, not a prefix (measured 2026-12-20: a 17 KB command line read as
+ * `["t", "", "", ""]`). Never fewer arguments than `argc`: null instead.
+ *
+ * One ambiguity, which `ps` shares: the area is `argc`, the executable's
+ * path, NUL padding, then the strings — so an EMPTY argv[0] cannot be told
+ * from the padding, and every argument then reads one place early (the last
+ * one being the first environment string).
+ */
+export function processArgv(pid: number): string[] | null {
+  if (process.platform !== "darwin") return null;
+  const b = bind();
+  let area = readProcArgs(b, pid, ARGS_BYTES);
+  if (area !== null && area.length >= ARGS_BYTES)
+    area = readProcArgs(b, pid, readArgMax(b));
+  if (area === null || area.length < 4) return null;
+  const end = area.length;
+  // { int argc; exec path\0; \0 padding; argv[0]\0; argv[1]\0; … env }
+  const argc = new DataView(area.buffer, area.byteOffset).getInt32(0, true);
   let i = 4;
-  while (i < end && buf[i] !== 0) i++;
-  while (i < end && buf[i] === 0) i++;
-  let j = i;
-  while (j < end && buf[j] !== 0) j++;
-  return i >= end ? null : decoder.decode(buf.subarray(i, j));
+  while (i < end && area[i] !== 0) i++;
+  while (i < end && area[i] === 0) i++;
+  const argv: string[] = [];
+  while (argv.length < argc && i < end) {
+    let j = i;
+    while (j < end && area[j] !== 0) j++;
+    argv.push(decoder.decode(area.subarray(i, j)));
+    i = j + 1;
+  }
+  return argc <= 0 || argv.length < argc ? null : argv;
+}
+
+/**
+ * `pid`'s argv[0], or null when the kernel will not say. The name a process
+ * gives itself — an agent's Claude Code process carries its conversation id
+ * only here.
+ */
+export function processArgv0(pid: number): string | null {
+  return processArgv(pid)?.[0] ?? null;
+}
+
+/** One member of a process group. */
+export interface GroupProcess {
+  pid: number;
+  ppid: number;
+  /**
+   * Dead or dying: a zombie (exited, not yet reaped by its parent — it holds
+   * a pid and nothing else), or still inside its exit (`P_WEXIT`: it runs no
+   * more code, and the kernel is taking it apart — 43 ms for a 1.5 GB process,
+   * measured 2026-12-20). Neither can be signalled: a group of only such
+   * members answers `kill` with EPERM.
+   */
+  zombie: boolean;
+  /** The executable's name, cut by the kernel at 16 bytes. */
+  name: string;
+  /**
+   * Its command line (argv joined by spaces, as `ps -o command=` prints it);
+   * `(<name>)` for a zombie or a process whose argv the kernel will not give.
+   */
+  command: string;
+}
+
+export type ProcessGroup =
+  | { kind: "read"; members: GroupProcess[] }
+  | { kind: "unsupported"; reason: string };
+
+// sysctl kern.proc.pgrp.<pgid> fills an array of `struct kinfo_proc`
+// (sys/sysctl.h), 648 bytes each on a 64-bit kernel — what `ps -g` reads:
+//   32 kp_proc.p_flag  i32 (P_WEXIT 0x2000: inside its exit)
+//   36 kp_proc.p_stat  char (SZOMB 5)     243 kp_proc.p_comm  char[17]
+//   40 kp_proc.p_pid   i32                560 kp_eproc.e_ppid i32
+// Offsets checked against `ps` and libproc on macOS 27 (arm64), 2026-12-20.
+// Unlike libproc's per-pid reads, it lists zombies (proc_pidinfo answers
+// ESRCH for one) and it works inside Claude Code's Bash sandbox, where `ps`
+// (setuid) cannot be started.
+const KERN_PROC = 14;
+const KERN_PROC_PGRP = 2;
+const KINFO_BYTES = 648;
+const KINFO_PGID = 564;
+const KINFO_FLAG = 32;
+const P_WEXIT = 0x2000;
+const KINFO_STAT = 36;
+const KINFO_PID = 40;
+const KINFO_COMM = 243;
+const KINFO_COMM_BYTES = 17;
+const KINFO_PPID = 560;
+const SZOMB = 5;
+
+/**
+ * Every process in group `pgid`, zombies included, in one sysctl — no spawn
+ * (`ps -g` is a process to start: slow on a saturated machine, refused inside
+ * an OS sandbox). An empty group reads as no members.
+ */
+export function readProcessGroup(pgid: number): ProcessGroup {
+  if (process.platform !== "darwin") return unsupported();
+  if (!Number.isInteger(pgid) || pgid <= 0)
+    throw new Error(`[proc-table] not a process group id: ${pgid}`);
+  const b = bind();
+  const mib = new Int32Array([CTL_KERN, KERN_PROC, KERN_PROC_PGRP, pgid]);
+  const size = new BigUint64Array(1);
+  // The size is asked first (no buffer), then read into that plus headroom.
+  // A group that outgrew the headroom between the two calls fails the read
+  // (ENOMEM) and is asked again; a group cannot keep doing that.
+  for (let attempt = 0; ; attempt++) {
+    size[0] = 0n;
+    if (b.sysctl(ptr(mib), 4, null, ptr(size), null, 0n) !== 0)
+      throw new Error(
+        `[proc-table] sysctl kern.proc.pgrp.${pgid} (size) failed`,
+      );
+    const buf = new Uint8Array(Number(size[0]) + 16 * KINFO_BYTES);
+    size[0] = BigInt(buf.length);
+    if (b.sysctl(ptr(mib), 4, ptr(buf), ptr(size), null, 0n) !== 0) {
+      const errno = read.i32(b.errnoPtr() as number, 0);
+      if (attempt < 8) continue;
+      throw new Error(
+        `[proc-table] sysctl kern.proc.pgrp.${pgid} failed ${attempt + 1} times (last errno ${errno})`,
+      );
+    }
+    const bytes = Number(size[0]);
+    // The offsets below are this kernel ABI's: a layout that moved is said,
+    // never read as other pids.
+    if (bytes % KINFO_BYTES !== 0)
+      throw new Error(
+        `[proc-table] kern.proc.pgrp.${pgid} answered ${bytes} bytes, not a multiple of kinfo_proc (${KINFO_BYTES})`,
+      );
+    const view = new DataView(buf.buffer);
+    const members: GroupProcess[] = [];
+    for (let o = 0; o + KINFO_BYTES <= bytes; o += KINFO_BYTES) {
+      const pid = view.getInt32(o + KINFO_PID, true);
+      const entryPgid = view.getInt32(o + KINFO_PGID, true);
+      if (entryPgid !== pgid)
+        throw new Error(
+          `[proc-table] kern.proc.pgrp.${pgid} listed pid ${pid} with group ${entryPgid}: the kinfo_proc layout is not the one this reads`,
+        );
+      const zombie =
+        buf[o + KINFO_STAT] === SZOMB ||
+        (view.getInt32(o + KINFO_FLAG, true) & P_WEXIT) !== 0;
+      const name = cString(
+        buf.subarray(o + KINFO_COMM, o + KINFO_COMM + KINFO_COMM_BYTES),
+      );
+      const argv = zombie ? null : processArgv(pid);
+      members.push({
+        pid,
+        ppid: view.getInt32(o + KINFO_PPID, true),
+        zombie,
+        name,
+        command: argv === null ? `(${name})` : argv.join(" "),
+      });
+    }
+    return { kind: "read", members };
+  }
 }
 
 /**

@@ -6119,6 +6119,10 @@
       "name": "@equin/plugin-packages-mime",
       "version": "0.0.1",
     },
+    "plugins/packages/plugins/os-sandbox": {
+      "name": "@equin/plugin-packages-os-sandbox",
+      "version": "0.0.1",
+    },
     "plugins/packages/plugins/owned-fd": {
       "name": "@equin/plugin-packages-owned-fd",
       "version": "0.0.1",
@@ -12304,6 +12308,8 @@
     "@equin/plugin-packages-macrotask-yield": ["@equin/plugin-packages-macrotask-yield@workspace:plugins/packages/plugins/macrotask-yield"],
 
     "@equin/plugin-packages-mime": ["@equin/plugin-packages-mime@workspace:plugins/packages/plugins/mime"],
+
+    "@equin/plugin-packages-os-sandbox": ["@equin/plugin-packages-os-sandbox@workspace:plugins/packages/plugins/os-sandbox"],
 
     "@equin/plugin-packages-owned-fd": ["@equin/plugin-packages-owned-fd@workspace:plugins/packages/plugins/owned-fd"],
 

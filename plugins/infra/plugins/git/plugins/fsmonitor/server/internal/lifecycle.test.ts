@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { GIT } from "@plugins/infra/plugins/paths/server";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { isProcessAlive } from "@plugins/packages/plugins/process-alive/core";
+import { canWriteOwnDarwinTier } from "@plugins/packages/plugins/spawn-priority/core/testing";
 import { readIndexFsmonitorToken } from "@plugins/infra/plugins/git/plugins/index-refresh/core";
 import { ensureDepViaCli } from "@plugins/infra/plugins/deps/deps";
 import { fsmonitorGit, fsmonitorGitBinary } from "../../deps";
@@ -246,17 +247,22 @@ test("a token the running daemon no longer answers (same pid) is renewed; one ta
   expect(await daemonOf(wt.gitDir)).toBe(pid);
 });
 
-test("a daemon running throttled (auto-started from a background process) is restarted at foreground", async () => {
-  const wt = await addWorktree("wt-throttled");
-  await git(wt.path, "config", "--worktree", "core.fsmonitor", "true");
-  // As git auto-starts it for a background-tier reader: darwinbg.
-  const r = await spawnCaptured(
-    [GIT, "-C", wt.path, "fsmonitor--daemon", "start"],
-    { timeoutMs: 60_000, tier: "background" },
-  );
-  expect(r.exitCode).toBe(0);
-  const throttled = (await daemonOf(wt.gitDir))!;
-  expect((await listRunningDaemons()).get(throttled)?.throttled).toBe(true);
+// Starts a daemon in darwinbg for real, which needs a process the kernel lets
+// change a tier: not one inside Claude Code's Bash sandbox (its profile denies
+// setpriority, so no daemon can be made throttled there).
+test.skipIf(!canWriteOwnDarwinTier())(
+  "a daemon running throttled (auto-started from a background process) is restarted at foreground",
+  async () => {
+    const wt = await addWorktree("wt-throttled");
+    await git(wt.path, "config", "--worktree", "core.fsmonitor", "true");
+    // As git auto-starts it for a background-tier reader: darwinbg.
+    const r = await spawnCaptured(
+      [GIT, "-C", wt.path, "fsmonitor--daemon", "start"],
+      { timeoutMs: 60_000, tier: "background" },
+    );
+    expect(r.exitCode).toBe(0);
+    const throttled = (await daemonOf(wt.gitDir))!;
+    expect((await listRunningDaemons()).get(throttled)?.throttled).toBe(true);
 
   const done = await ensureCheckoutFsmonitor(wt.path, "background");
   expect(done.daemon).toBe("restarted");

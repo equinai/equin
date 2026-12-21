@@ -8,6 +8,7 @@
  * group whose leader alone was SIGKILLed — `isRunAlive` is not something a stub
  * can honestly answer.
  */
+import { processGroupSize } from "../testing";
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -51,15 +52,9 @@ afterEach(async () => {
   for (const path of created.splice(0)) if (existsSync(path)) rmSync(path);
 });
 
-/** How many processes are in group `pgid` right now (0 once it is empty). */
-function groupSize(pgid: number): number {
-  const ps = Bun.spawnSync(["ps", "-o", "pid=", "-g", String(pgid)]);
-  return ps.stdout.toString().trim().split(/\s+/).filter(Boolean).length;
-}
-
 /**
- * Whether the kernel reports group `pgid` gone (ESRCH). Not `groupSize() === 0`:
- * `ps` can already list nothing while a member still tearing down answers the
+ * Whether the kernel reports group `pgid` gone (ESRCH). Not `processGroupSize() === 0`:
+ * a listing can already show nothing while a member still tearing down answers the
  * group probe with EPERM for a few milliseconds.
  */
 function groupGone(pgid: number): boolean {
@@ -154,7 +149,7 @@ describe("observeRun", () => {
     });
     try {
       // Let `sh` fork its worker before the shim is taken out.
-      await waitFor(() => groupSize(shim.pid) >= 2);
+      await waitFor(() => processGroupSize(shim.pid) >= 2);
       shim.kill("SIGKILL");
       await shim.exited;
 

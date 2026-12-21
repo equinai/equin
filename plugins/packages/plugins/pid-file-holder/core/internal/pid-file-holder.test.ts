@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import {
   judgePidFile,
   psProbeArgv,
@@ -193,7 +194,9 @@ describe("readPsProbe", () => {
   });
 });
 
-describe("psProbeArgv against the real ps", () => {
+// Runs the real `ps`, which cannot be started inside Claude Code's Bash
+// sandbox (it is setuid: EPERM at exec). Nothing to assert there.
+describe.skipIf(insideOsSandbox())("psProbeArgv against the real ps", () => {
   function run(pid: number) {
     const [cmd, ...args] = psProbeArgv(pid);
     const r = spawnSync(cmd!, args, { encoding: "utf8" });

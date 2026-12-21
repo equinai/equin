@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import { dlopen } from "bun:ffi";
 import { readDarwinBackground } from "@plugins/packages/plugins/spawn-priority/core";
+import { canWriteOwnDarwinTier } from "@plugins/packages/plugins/spawn-priority/core/testing";
 import { slotFor } from "./slot";
 
 // Real kernel state, read by the child itself (the only trustworthy read — see
@@ -8,7 +9,9 @@ import { slotFor } from "./slot";
 // first, so it asserts the same thing whether the runner started in the
 // foreground or inside a darwinbg agent session.
 
-const isDarwin = process.platform === "darwin";
+// These tests set their own darwinbg state, which the Agent Bash sandbox
+// refuses (setpriority): skipped there, as spawn-priority's own tests are.
+const isDarwin = process.platform === "darwin" && canWriteOwnDarwinTier();
 const PRIO_DARWIN_PROCESS = 4;
 const PRIO_DARWIN_BG = 0x1000;
 const BOUND = { timeoutMs: 30_000 };

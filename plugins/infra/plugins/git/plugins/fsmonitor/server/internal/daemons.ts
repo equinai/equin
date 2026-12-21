@@ -2,6 +2,11 @@ import { dirname } from "node:path";
 import { LSOF, PS } from "@plugins/infra/plugins/paths/server";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { readProcRusage } from "@plugins/packages/plugins/proc-rusage/core";
+import {
+  processArgv,
+  readProcessTable,
+  schedulingPriority,
+} from "@plugins/packages/plugins/proc-table/core";
 
 /**
  * The socket a builtin fsmonitor daemon listens on, in its checkout's git dir
@@ -36,7 +41,7 @@ const DAEMON_COMMAND = /^(\S*?(?:^|\/)git) fsmonitor--daemon run(?:\s|$)/;
  */
 const THROTTLED_PRI = 4;
 
-/** A running daemon, as `ps` shows it. */
+/** A running daemon, as the process table (or `ps`) shows it. */
 export interface PsDaemon {
   /**
    * Started at background priority (darwinbg): a daemon inherits its
@@ -114,12 +119,42 @@ export function tokenDaemonPid(token: string | null): number | null {
 }
 
 /**
- * Every builtin fsmonitor daemon running on the machine, by pid: one `ps`,
- * then one usage-record read per daemon (a syscall each on macOS).
+ * The daemons among every process this account may read, from the kernel's
+ * table (`packages/proc-table`): no `ps` to start — it blocks for seconds on
+ * a saturated machine, and cannot be started at all inside Claude Code's Bash
+ * sandbox. Inside that sandbox only the daemons started inside are listed —
+ * the kernel shows a sandboxed process no other — so a caller there cannot
+ * tell "no daemon" from "a daemon started outside": checkouts' fsmonitors
+ * are managed by the backend, which is never sandboxed. Null where the table
+ * has no reader (off macOS).
  */
-export async function listRunningDaemons(
+function runningDaemonsFromTable(): Map<number, PsDaemon> | null {
+  const table = readProcessTable();
+  if (table.kind !== "read") return null;
+  const out = new Map<number, PsDaemon>();
+  for (const { pid, name } of table.processes) {
+    // Only a git can be the daemon (`DAEMON_COMMAND` wants an executable
+    // named `git`, and the kernel's name is the executable file's): the argv
+    // of the ~90 % of processes that are not one is never read. This runs on
+    // the backend's event loop.
+    if (!name.startsWith("git")) continue;
+    const argv = processArgv(pid);
+    const daemon = argv === null ? null : DAEMON_COMMAND.exec(argv.join(" "));
+    if (!daemon) continue;
+    // Gone between the two reads: not a running daemon.
+    const priority = schedulingPriority(pid);
+    if (priority === null) continue;
+    out.set(pid, {
+      throttled: priority <= THROTTLED_PRI,
+      executable: daemon[1]!,
+    });
+  }
+  return out;
+}
+
+async function runningDaemonsFromPs(
   signal?: AbortSignal,
-): Promise<ReadonlyMap<number, RunningDaemon>> {
+): Promise<Map<number, PsDaemon>> {
   const ps = await spawnCaptured([PS, "-axo", "pid=,pri=,command="], {
     timeoutMs: LIST_TIMEOUT_MS,
     ...(signal ? { signal } : {}),
@@ -127,8 +162,22 @@ export async function listRunningDaemons(
   if (ps.timedOut || ps.exitCode !== 0) {
     throw new Error(`[fsmonitor] ps failed (${ps.ended}): ${ps.stderr.trim()}`);
   }
+  return parseRunningDaemons(ps.stdout);
+}
+
+/**
+ * Every builtin fsmonitor daemon of this account running on the machine, by
+ * pid: one pass over the kernel's process table (macOS; one `ps` elsewhere),
+ * then one usage-record read per daemon (a syscall each on macOS).
+ */
+export async function listRunningDaemons(
+  signal?: AbortSignal,
+): Promise<ReadonlyMap<number, RunningDaemon>> {
+  signal?.throwIfAborted();
+  const daemons =
+    runningDaemonsFromTable() ?? (await runningDaemonsFromPs(signal));
   const out = new Map<number, RunningDaemon>();
-  for (const [pid, daemon] of parseRunningDaemons(ps.stdout)) {
+  for (const [pid, daemon] of daemons) {
     const usage = await readProcRusage(pid);
     out.set(pid, {
       ...daemon,

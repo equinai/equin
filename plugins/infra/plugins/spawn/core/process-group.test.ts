@@ -76,7 +76,10 @@ test("a group left holding only zombies ends cleanly and reports nothing", async
       [
         "/bin/sh",
         "-c",
-        `perl -MPOSIX -e 'my $c = fork(); exit 0 if $c == 0; POSIX::setsid() or die; until (\`ps -o stat= -p $c\` =~ /Z/) { select(undef, undef, undef, 0.02) } open(my $f, ">", "${pidFile}") or die; print $f "$$\\n"; close $f; sleep 600' &
+        // The parent learns its child exited from the pipe closing (no ps,
+        // which cannot run inside an OS sandbox), then gives the kernel a
+        // moment to finish the exit: the child is a zombie from then on.
+        `perl -MPOSIX -e 'pipe(my $r, my $w) or die; my $c = fork(); if ($c == 0) { close $r; exit 0 } close $w; POSIX::setsid() or die; my $eof = <$r>; select(undef, undef, undef, 0.2); open(my $f, ">", "${pidFile}") or die; print $f "$$\\n"; close $f; sleep 600' &
          until [ -s ${pidFile} ]; do sleep 0.02; done; exit 0`,
       ],
       { processGroup: "own" },

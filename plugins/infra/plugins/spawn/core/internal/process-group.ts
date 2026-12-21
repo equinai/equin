@@ -1,3 +1,4 @@
+import { readProcessGroup } from "@plugins/packages/plugins/proc-table/core";
 import { signalProcessGroup } from "./group-signal";
 import { spawnCaptured } from "./spawn-captured";
 import type { LeftBehindProcess } from "./types";
@@ -11,6 +12,12 @@ import type { LeftBehindProcess } from "./types";
  * group's id), so `-pgid` reaches exactly what the child left behind; once the
  * group is empty the kill meets ESRCH and nothing is signalled.
  *
+ * A member still inside its exit counts as a zombie here (it is one a moment
+ * later, and cannot be signalled either): on 2026-12-20 a test file's
+ * `esbuild`, caught between its kill and becoming a zombie, was read as a
+ * live process that cannot be signalled, and the whole `./equin test` run
+ * ended without a verdict at file 2,000 of 3,298.
+ *
  * Zombies are members too (macOS): a descendant that exited while its parent
  * — one that left the group with `setsid`, or one that just died, leaving it to
  * launchd — has not reaped it yet. They are already dead, so they are neither
@@ -19,10 +26,10 @@ import type { LeftBehindProcess } from "./types";
  * test passed. A member that is alive yet cannot be signalled is a leak this
  * call cannot end, and it throws naming it.
  *
- * The listing is `ps` (no change signal exists for "a group emptied"; this runs
- * once, after the leader's exit, never in a loop). The kill comes after it and
- * runs whatever the listing did — a `ps` that failed is thrown only once the
- * group is dead.
+ * The listing is one read of the kernel's table (no change signal exists for
+ * "a group emptied"; this runs once, after the leader's exit, never in a
+ * loop). The kill comes after it and runs whatever the listing did — a listing
+ * that failed is thrown only once the group is dead.
  */
 export async function endProcessGroup(
   pgid: number,
@@ -38,7 +45,7 @@ export async function endProcessGroup(
   const killed = signalProcessGroup(pgid, "SIGKILL");
   if (listed instanceof Error) throw listed;
   const alive = listed.filter((p) => !p.zombie);
-  // Nothing received the kill although `ps` saw a live member: either it died
+  // Nothing received the kill although the listing saw a live member: either it died
   // between the listing and the kill (a zombie now), or it really cannot be
   // signalled. Look again to tell which.
   if (killed === "none-signallable" && alive.length > 0) {
@@ -55,11 +62,30 @@ export async function endProcessGroup(
 }
 
 interface GroupMember extends LeftBehindProcess {
-  /** `ps` state `Z`: exited, not yet reaped by its parent. */
+  /** Exited (not yet reaped by its parent), or inside its exit. */
   zombie: boolean;
 }
 
+/**
+ * The group's members. macOS: `packages/proc-table`'s sysctl read — no
+ * process to start. `ps -g` was one, and inside Claude Code's Bash sandbox it
+ * cannot be started (EPERM: `ps` is setuid), which ended `./equin test` with
+ * no verdict whenever a test file left a process behind (3 of 7 sandboxed
+ * runs, 2026-12-20). Elsewhere (Linux, where proc-table has no reader yet):
+ * `ps`.
+ */
 async function listGroup(pgid: number): Promise<GroupMember[]> {
+  const group = readProcessGroup(pgid);
+  if (group.kind === "read")
+    return group.members.map(({ pid, zombie, command }) => ({
+      pid,
+      zombie,
+      command,
+    }));
+  return await listGroupByPs(pgid);
+}
+
+async function listGroupByPs(pgid: number): Promise<GroupMember[]> {
   const ps = await spawnCaptured(
     ["ps", "-o", "pid=,stat=,command=", "-g", String(pgid)],
     // A wedge-breaker for one `ps`, far above its milliseconds.

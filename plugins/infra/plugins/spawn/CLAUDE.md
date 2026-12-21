@@ -143,7 +143,7 @@ start helpers a failed or killed test never ends (2026-11-08: three
 leader of a process group of its own (`detached`, pgid = its pid). Every
 descendant stays in that group unless it starts a session of its own, so:
 
-- **The child exits:** whatever is still in its group is listed (`ps -g`),
+- **The child exits:** whatever is still in its group is listed (from the kernel on macOS, `packages/proc-table`; `ps -g` elsewhere),
   SIGKILLed, and returned as `leftBehind: { pid, command }[]` — the result
   type (`SpawnGroupResult`) has the field only in this mode (an overload).
   Zombies (exited, parent not yet reaping) are members on macOS but cannot
@@ -398,6 +398,7 @@ presence only — **no re-exports**; import from `core/`.
     - `packages/proc-rusage.PeakFootprint`
     - `packages/proc-rusage.peakFootprintReportEnv`
     - `packages/proc-rusage.readPeakFootprintReport`
+    - `packages/proc-table.readProcessGroup`
     - `packages/spawn-priority.spawnAtTier`
     - `packages/timed-fs.readdir`
     - `packages/timed-fs.readFile`

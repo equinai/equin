@@ -25,6 +25,7 @@
  * flushed everything the tail was still holding — which is also the sharper
  * test, since a tail stopped early publishes nothing at all afterwards.
  */
+import { processGroupSize } from "../../../core/testing";
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
@@ -227,15 +228,9 @@ describe("reconcileSupervisedRuns: a run the ledger stopped listing", () => {
   });
 });
 
-/** How many processes are in group `pgid` right now (0 once it is empty). */
-function groupSize(pgid: number): number {
-  const ps = Bun.spawnSync(["ps", "-o", "pid=", "-g", String(pgid)]);
-  return ps.stdout.toString().trim().split(/\s+/).filter(Boolean).length;
-}
-
 /**
- * Whether the kernel reports group `pgid` gone (ESRCH). Not `groupSize() === 0`:
- * `ps` can already list nothing while a member still tearing down answers the
+ * Whether the kernel reports group `pgid` gone (ESRCH). Not `processGroupSize() === 0`:
+ * a listing can already show nothing while a member still tearing down answers the
  * group probe with EPERM for a few milliseconds.
  */
 function groupGone(pgid: number): boolean {
@@ -288,7 +283,7 @@ describe("reconcileSupervisedRuns: a run whose shim alone was SIGKILLed", () => 
       await reconcileSupervisedRuns();
 
       // Let `sh` fork its worker, then take out the shim alone and reap it.
-      await waitUntil(() => groupSize(shim.pid) >= 2);
+      await waitUntil(() => processGroupSize(shim.pid) >= 2);
       shim.kill("SIGKILL");
       await shim.exited;
 

@@ -3,6 +3,7 @@
  * every case here drives `signal-origin.fixture.ts` as a real child and reads
  * back what it recorded. See that file for the on-disk protocol.
  */
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import {
   envEntries,
   envName,
@@ -107,7 +108,10 @@ function killFromShortLivedBinary(targetPid: number): Bun.Subprocess {
 }
 
 describe("armSignalOrigin / readSignalOrigin", () => {
-  test("records the pid, path and ancestry of the process that sent the signal", async () => {
+  // Two tests, one per side of the Agent Bash sandbox, so a run inside skips
+  // one: a sandboxed pass is then not filed as evidence for the walk that
+  // ends at pid 1 (the test harvest files only files that skipped nothing).
+  const recordsSender = async (ancestryErrno: number) => {
     const dir = scratch();
     const proc = spawnFixture("listener", dir);
     const victimPid = await awaitReady(dir, proc);
@@ -126,7 +130,9 @@ describe("armSignalOrigin / readSignalOrigin", () => {
     expect(origin?.senderPid).toBe(killerPid);
     expect(origin?.signal).toBe(15);
     expect(origin?.hits).toBe(1);
-    expect(origin?.ancestryErrno).toBe(0);
+    // The walk ends at pid 1 — or, inside Claude Code's Bash sandbox, at the
+    // first ancestor outside it, which the kernel will not describe (EPERM).
+    expect(origin?.ancestryErrno).toBe(ancestryErrno);
     // ancestry[0] IS the sender...
     expect(origin?.ancestry[0]?.pid).toBe(killerPid);
     // ...and its parent is this test process, which spawned the shell — the
@@ -145,7 +151,19 @@ describe("armSignalOrigin / readSignalOrigin", () => {
     expect(readJson<SignalOrigin | null>(dir, "origin-at-exit.json")).toEqual(
       origin,
     );
-  }, 60_000);
+  };
+
+  test.skipIf(insideOsSandbox())(
+    "records the pid, path and ancestry of the process that sent the signal",
+    () => recordsSender(0),
+    60_000,
+  );
+
+  test.skipIf(!insideOsSandbox())(
+    "inside an OS sandbox, the same record, its walk ending at the first ancestor outside (EPERM)",
+    () => recordsSender(1),
+    60_000,
+  );
 
   test("a sender reaped before delivery still yields its pid, and says why the chain is empty", async () => {
     // `sh -c 'exec /bin/kill …'` exits the instant it has signalled. Whether it

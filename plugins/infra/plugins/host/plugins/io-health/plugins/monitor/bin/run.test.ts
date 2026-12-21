@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -9,16 +10,20 @@ afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 describe("run", () => {
   // launchd gives a LaunchDaemon no locale; in C, ps writes `·` as `M-BM-7`.
-  test("ps names a process with a non-ASCII name in UTF-8, whatever this process's locale", () => {
-    const name = "equin · test · run";
-    const exe = join(tmp, name);
-    copyFileSync("/bin/sleep", exe);
-    const child = Bun.spawn([exe, "30"], { env: {} });
-    try {
-      const comm = run(["ps", "-o", "comm=", "-p", String(child.pid)]).trim();
-      expect(basename(comm)).toBe(name);
-    } finally {
-      child.kill();
-    }
-  });
+  // Runs the real `ps`, which cannot start inside the Agent Bash sandbox.
+  test.skipIf(insideOsSandbox())(
+    "ps names a process with a non-ASCII name in UTF-8, whatever this process's locale",
+    () => {
+      const name = "equin · test · run";
+      const exe = join(tmp, name);
+      copyFileSync("/bin/sleep", exe);
+      const child = Bun.spawn([exe, "30"], { env: {} });
+      try {
+        const comm = run(["ps", "-o", "comm=", "-p", String(child.pid)]).trim();
+        expect(basename(comm)).toBe(name);
+      } finally {
+        child.kill();
+      }
+    },
+  );
 });
