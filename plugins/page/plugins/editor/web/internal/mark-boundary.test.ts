@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the mark-boundary model.
- * Run with `bun test plugins/page/plugins/editor/`.
+ * Run with `./equin test plugins/page/plugins/editor/`.
  *
  * The load-bearing claim is the rule in `mark-boundary.ts`'s header: a boundary
  * has TWO caret states — the left run's marks and the right run's — the browser

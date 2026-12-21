@@ -5,6 +5,7 @@ import {
   readFileSync,
 } from "@plugins/packages/plugins/timed-fs/core";
 import { dirname } from "node:path";
+import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import { worktreeArtifacts } from "./paths";
 
@@ -80,8 +81,8 @@ function serialized<T>(
 export function writeDataDirsManifestSync(
   namespace: Namespace,
   sets: DeclaredSets,
+  path: AppPath = worktreeArtifacts.dataDirs(namespace),
 ): string {
-  const path = worktreeArtifacts.dataDirs(namespace);
   const manifest = buildManifest(namespace, sets);
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.tmp.${process.pid}.${++tmpSeq}`;
@@ -103,8 +104,8 @@ export function writeDataDirsManifest(
 async function writeDataDirsManifestUnserialized(
   namespace: Namespace,
   sets: DeclaredSets,
+  path: AppPath = worktreeArtifacts.dataDirs(namespace),
 ): Promise<string> {
-  const path = worktreeArtifacts.dataDirs(namespace);
   const manifest = buildManifest(namespace, sets);
   await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.tmp.${process.pid}.${++tmpSeq}`;
@@ -208,7 +209,9 @@ function absentAsUndefined(err: unknown): undefined {
  * lists (a manifest that cannot be read is replaced). For a process creating a
  * declared directory its namespace's last publication may not list: it runs
  * the checkout's source, not its last build (`./data-dir.ts`, § What a process
- * creates is published). Same atomic tmp + rename.
+ * creates is published). Same atomic tmp + rename. `path`: the manifest on
+ * another root than this process's (a test creating a directory of the
+ * machine's records it there).
  *
  * Serialized with every other write of this process's; across processes it is
  * read-modify-write without a lock: two processes recording at the same
@@ -219,14 +222,13 @@ function absentAsUndefined(err: unknown): undefined {
 export async function recordInDataDirsManifest(
   namespace: Namespace,
   add: ManifestRecord,
+  path: AppPath = worktreeArtifacts.dataDirs(namespace),
 ): Promise<void> {
   await serialized(namespace, async () => {
-    const raw = await readFile(
-      worktreeArtifacts.dataDirs(namespace),
-      "utf8",
-    ).catch(absentAsUndefined);
+    const raw = await readFile(path, "utf8").catch(absentAsUndefined);
     const next = withRecord(existingManifest(raw), add);
-    if (next !== null) await writeDataDirsManifestUnserialized(namespace, next);
+    if (next !== null)
+      await writeDataDirsManifestUnserialized(namespace, next, path);
   });
 }
 
@@ -234,13 +236,14 @@ export async function recordInDataDirsManifest(
 export function recordInDataDirsManifestSync(
   namespace: Namespace,
   add: ManifestRecord,
+  path: AppPath = worktreeArtifacts.dataDirs(namespace),
 ): void {
   let raw: string | undefined;
   try {
-    raw = readFileSync(worktreeArtifacts.dataDirs(namespace), "utf8");
+    raw = readFileSync(path, "utf8");
   } catch (err) {
     raw = absentAsUndefined(err);
   }
   const next = withRecord(existingManifest(raw), add);
-  if (next !== null) writeDataDirsManifestSync(namespace, next);
+  if (next !== null) writeDataDirsManifestSync(namespace, next, path);
 }

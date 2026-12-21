@@ -15,7 +15,7 @@
  *     against an existing table, so without the shape check a new column would
  *     never reach any DB that already had the rollup — i.e. every real one.
  *
- * Run: `bun test plugins/tasks/plugins/tasks-core`
+ * Run: `./equin test plugins/tasks/plugins/tasks-core`
  * (requires the running embedded cluster — `./equin build` first).
  */
 

@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the shared anchor→rank resolver (`internal/adjacent.ts`).
- * Run with `bun test plugins/primitives/plugins/rank/server/internal/adjacent.test.ts`.
+ * Run with `./equin test plugins/primitives/plugins/rank/server/internal/adjacent.test.ts`.
  *
  * Covers the sibling-list boundaries (`targetId === null`), positioning around a
  * middle target, `excludeIds` not bounding their own insertion, an unknown

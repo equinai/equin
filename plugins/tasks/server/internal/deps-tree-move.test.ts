@@ -19,7 +19,7 @@ import { applyDepsTreeMove } from "./deps-tree-move";
 //
 // Requires the running embedded cluster with this worktree's DB built
 // (`./equin build` first):
-//   bun test plugins/tasks/server/internal/deps-tree-move.test.ts
+//   ./equin test plugins/tasks/server/internal/deps-tree-move.test.ts
 
 const P = "dmt-"; // id prefix — isolates our reads from real tasks in the DB
 

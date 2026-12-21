@@ -1,6 +1,6 @@
 /**
  * Headless Lexical tests for the mark-delimiter DEPTH store.
- * Run with `bun test plugins/page/plugins/editor/web/internal/mark-depth.test.ts`.
+ * Run with `./equin test plugins/page/plugins/editor/web/internal/mark-depth.test.ts`.
  *
  * The store exists to make depth reachable ONLY through an explicit `markStep`,
  * because `selection.format` diverging from its node's bits is aliased by three

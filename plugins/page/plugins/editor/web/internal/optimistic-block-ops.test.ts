@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the optimistic block-overlay layer.
- * Run with `bun test plugins/page/plugins/editor/`.
+ * Run with `./equin test plugins/page/plugins/editor/`.
  *
  * Exercises the load-bearing invariants of `optimistic-block-ops.ts`: the single
  * `isReflected` predicate per effect kind, the `applyOverlayOp` round-trip

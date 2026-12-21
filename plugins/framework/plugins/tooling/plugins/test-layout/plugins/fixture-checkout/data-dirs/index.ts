@@ -14,6 +14,11 @@ export const fixtureCheckoutsDir = defineDataDir({
   description:
     "Persistent whole-repo clones tests lease (reset to the caller's HEAD per lease) instead of cloning the tree into a temp dir per run",
   reclaim: { kind: "safe" },
+  inTests: {
+    host: "write",
+    reason:
+      "the clones persist across runs for tests alone, each leased under a host-wide lock; a new one per run is a whole-tree clone",
+  },
 });
 
 export default [fixtureCheckoutsDir];

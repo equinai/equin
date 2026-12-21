@@ -211,7 +211,7 @@ set). Identical posture to `data_view_custom_values`.
   test** — the real stability gate: folding a random drag's `writes` into
   `persisted` and re-seeding reproduces the post-move display exactly, invariant
   intact.
-  `bun test plugins/primitives/plugins/data-view/plugins/view-order/core`
+  `./equin test plugins/primitives/plugins/data-view/plugins/view-order/core`
 - `server/internal/handle-set-row-order.test.ts` (bun:test, real DB via
   `db-test-fixture` + the real migration chain) — the bounded upsert: a key absent
   from a later write **survives** (nothing is deleted), rank-in-place update,

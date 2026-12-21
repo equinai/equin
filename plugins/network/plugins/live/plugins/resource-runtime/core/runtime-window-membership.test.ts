@@ -2,7 +2,7 @@
  * Bounded `membership` (window / point) — the generalization of M5
  * `scopedMembership` from
  * `research/2026-07-18-global-bounded-working-set-resource-contract.md`. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-window-membership.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-window-membership.test.ts`.
  *
  * A `membership: { kind: "window", windowIdsOf }` entry's value is a bounded
  * ordered window; a `membership: { kind: "point", idsOf }` entry's value is the

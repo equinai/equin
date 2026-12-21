@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the collapsed-caret pending-marks cue.
- * Run with `bun test plugins/page/plugins/editor/`.
+ * Run with `./equin test plugins/page/plugins/editor/`.
  *
  * The load-bearing claim is the two-armed rule in `caret-format-cue.ts`'s
  * header: say the pending set when the caret stands at a mark BOUNDARY, or when

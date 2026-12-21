@@ -33633,6 +33633,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sharedBuffersBytes`
           - `takeClusterLifecycleLock`
           - `writeClusterPointer`
+      - Test helpers:
+        - Server: `@plugins/database/plugins/embedded/server/testing`
+          - `runningClusterSocketDir` — The running durable cluster's socket directory, for a suite below `database`'s config reader that dials the cluster itself.
       - Plugins:
         - **`binaries`** — The postgres-binaries dependency: the embedded cluster's server binaries, an infra/deps package copy of this platform's @embedded-postgres package outside the checkout, run by the cluster's start script on the install main declares (falling back to the last one it started on), proven by a throwaway-cluster smoke test before an upgrade lands. A child of its own so no composition's closure reaches the deps engine through the database plugins.
           - Deps:
@@ -50695,10 +50698,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `readNdjson`
     - **`paths`** — Canonical machine paths, plus the boot-time publication of this namespace's declared data-dir set so an audit running in another checkout can tell one of this branch's directories from an orphan.
       - Core:
-        - Uses: 39 symbols — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+        - Uses: 40 symbols — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
           - `packages/timed-fs` ×11
           - `infra/namespace` ×9
-          - `infra/launcher/env-names` ×4
+          - `infra/launcher/env-names` ×5
           - `infra/host-fs/user-path` ×3
           - `framework/product-name` ×2
           - `framework/tooling/collected-dir` ×2
@@ -50723,6 +50726,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataRootView`
           - `DataRootWriteViolation`
           - `InProgressEntries`
+          - `InTests`
           - `LegacyMove`
           - `LogBound`
           - `LogClaim`
@@ -50798,6 +50802,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `stampCheckoutMinter`
           - `stampCheckoutMinterSync`
           - `stampMainSlot`
+          - `testDataRootEnv`
           - `toolchainPin`
           - `webGraphRecordPath`
           - `webGraphRecordsDir`
@@ -50915,8 +50920,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreesDir`
       - Test helpers:
         - Core: `@plugins/infra/plugins/paths/core/testing`
-          - `markTestProcessForDataDirs` — Called once by the `bun test` preload: from then on, a declaration made outside a `data-dirs/` module is a test's own and resolves only under a throwaway root.
-          - `throwawayDataRootForFile` — Point this test file's data root at a fresh temp dir (`EQUIN_DIR`, which the child processes it spawns inherit too) until the file's last test is done, then put the previous root back and delete the temp one.
+          - `assertTestDataRoot` — Refuse to run a test process on the real data root: only `./equin test` gives it one of its own.
+          - `hostDataPath` — A path inside `dir` on the MACHINE's data root, for a suite that dials a service the machine is running (a cluster's socket).
       - Plugins:
         - **`cache-sweep`** — The one cache-dir sweep: the daily main-only paths.cache-sweep job bounds every cache data dir that declares `sweep` — files unused past its age, then the least recently used past its size cap, and in-progress entries once their writer is dead.
           - Machine:

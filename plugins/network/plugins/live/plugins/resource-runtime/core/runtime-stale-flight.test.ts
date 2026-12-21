@@ -1,7 +1,7 @@
 /**
  * Flight freshness — a push may not be served by a read that began before the
  * change it is announcing. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-stale-flight.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-stale-flight.test.ts`.
  *
  * The 2026-08-08 incident: a page's freshly typed blocks vanished for ten minutes
  * under load. A push drain assigned `version = current + 1` and then COALESCED

@@ -1,6 +1,6 @@
 /**
  * Tests for the rank fractional-indexing core. Run with
- * `bun test plugins/primitives/plugins/rank/core/internal/rank.test.ts`.
+ * `./equin test plugins/primitives/plugins/rank/core/internal/rank.test.ts`.
  *
  * The load-bearing invariant: a rank produced by `Rank.between(a, b)` always
  * sorts STRICTLY between `a` and `b` under plain JS string `<` comparison (the

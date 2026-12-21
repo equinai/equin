@@ -205,8 +205,8 @@ Three layers, because the bug lived in state that neither tsc nor a pure test ca
 see:
 
 ```bash
-bun test plugins/primitives/plugins/text-editor/plugins/caret-trigger/web/internal
-bun run test:dom plugins/primitives/plugins/text-editor/plugins/caret-trigger
+./equin test plugins/primitives/plugins/text-editor/plugins/caret-trigger/web/internal
+./equin test plugins/primitives/plugins/text-editor/plugins/caret-trigger
 ./equin run plugins/primitives/plugins/text-editor/plugins/caret-trigger/e2e/caret-trigger-wedge.ts --origin http://<worktree>.localhost:<port>
 ```
 

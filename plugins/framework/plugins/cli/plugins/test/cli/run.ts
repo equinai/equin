@@ -31,6 +31,7 @@ import {
 import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { sealedTestEnv } from "./sealed-env";
 import {
+  testDataRootEnv,
   worktreeArtifacts,
   worktreeDataDir,
 } from "@plugins/infra/plugins/paths/core";
@@ -257,6 +258,9 @@ async function runBunFiles(
     const fileTmp = join(o.scratch, tmpName);
     mkdirSync(fileTmp);
     o.churn?.track(tmpName, file);
+    // And its own data root (infra/paths CLAUDE.md, § A test's data root).
+    const dataRoot = join(o.scratch, `root-${index}`);
+    mkdirSync(dataRoot);
     const armed: { watch: LoopWatch | null } = { watch: null };
     let result: { exitCode: number; leftBehind: LeftBehindProcess[] };
     try {
@@ -277,6 +281,7 @@ async function runBunFiles(
             ...o.env,
             ...share.env(),
             ...tmpdirEnv(fileTmp),
+            ...testDataRootEnv(asAppPath(dataRoot)),
             [envName("TEST_HEARTBEAT")]: heartbeatPath,
           },
           outputPath: asAppPath(output),
@@ -771,8 +776,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
               : null;
           const bunExit = bunRun?.exitCode ?? null;
           // `bun x vitest` resolves the repo's own vitest and honors its
-          // `#!/usr/bin/env node` shebang — the same runtime `bun run test:dom`
-          // gives it. `vitest run` picks up the root `vitest.config.ts` from `cwd`.
+          // `#!/usr/bin/env node` shebang — never Bun's runtime. `vitest run` picks up the root `vitest.config.ts` from `cwd`.
           // vitest has no exact-path argument: its files go in as the config's
           // `include`, from a list in the run's scratch root.
           const domList = join(scratch, "vitest-files.txt");
@@ -780,6 +784,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
           // vitest's workers share one process pool, so its files share one
           // TMPDIR and are counted together.
           const domTmp = join(scratch, "vitest-tmp");
+          const domDataRoot = join(scratch, "vitest-root");
           // vitest's module cache, outside the checkout (vitest-cache.ts):
           // its default under `node_modules` floods the checkout's watch.
           const domCache =
@@ -787,6 +792,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
           if (dom.length > 0) {
             await retireCheckoutVitestCache(root);
             mkdirSync(domTmp);
+            mkdirSync(domDataRoot);
             churn?.track(
               "vitest-tmp",
               `vitest (${dom.length} file${dom.length === 1 ? "" : "s"}, one dir)`,
@@ -816,6 +822,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
                         ...env,
                         ...share.env(),
                         ...tmpdirEnv(domTmp),
+                        ...testDataRootEnv(asAppPath(domDataRoot)),
                         [envName("TEST_DOM_FILES")]: domList,
                       },
                     ),

@@ -20,6 +20,11 @@ export const dbConfigDir = defineDataDir({
   // Regenerated from the embedded cluster's constants on every start; a missing file already falls back to "plain local Postgres, no
   // managed services", so losing it costs one start, never data.
   reclaim: { kind: "safe" },
+  inTests: {
+    host: "read",
+    reason:
+      "the address of the running clusters, where every database suite leases its database",
+  },
 });
 
 export default [dbConfigDir];

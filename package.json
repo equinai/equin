@@ -7,7 +7,6 @@
     "check": "bun plugins/framework/plugins/tooling/plugins/checks/plugins/type-check/scripts/bun-entry.ts check",
     "lint": "bun plugins/framework/plugins/tooling/plugins/checks/plugins/type-check/scripts/bun-entry.ts lint",
     "playwright": "playwright",
-    "test:dom": "vitest run",
     "postinstall": "bun plugins/framework/plugins/tooling/plugins/provision/scripts/run-provisions.ts"
   },
   "dependencies": {

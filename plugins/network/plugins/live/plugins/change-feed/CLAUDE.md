@@ -583,7 +583,7 @@ code (`server/testing/feed-layer.ts`). tasks-core's tree oracle does this for
 its suites (`createTreeOracle({ register(r, db) { … } })`).
 
 **Running:** these suites need a running cluster (started by `./equin
-build`) — run with a plain `bun test plugins/network/plugins/live/plugins/change-feed`.
+build`) — run with a plain `./equin test plugins/network/plugins/live/plugins/change-feed`.
 Nothing has to be set in the environment: the root `bunfig.toml` `[test]` preload
 (`test/bun-preload.ts`) declares the current checkout as the test process's
 runtime namespace. The

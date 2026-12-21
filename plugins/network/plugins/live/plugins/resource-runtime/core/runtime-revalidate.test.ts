@@ -1,6 +1,6 @@
 /**
  * Conditional revalidation (ETag / 304) — the read-path invariant. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-revalidate.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-revalidate.test.ts`.
  *
  * `revalidate` lets a resource answer "is what you already have still current?"
  * with a cheap content signature (an ETag) BEFORE running the full loader: on a

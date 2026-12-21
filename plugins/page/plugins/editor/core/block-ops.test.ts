@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the block-tree reducer (`applyBlockOp`).
- * Run with `bun test plugins/page/plugins/editor/`.
+ * Run with `./equin test plugins/page/plugins/editor/`.
  *
  * The server only diffs + persists; all tree/rank math lives here. These tests
  * exercise the load-bearing invariants (Notion-style outdent reparenting, split

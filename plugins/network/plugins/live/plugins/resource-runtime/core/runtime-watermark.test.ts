@@ -1,6 +1,6 @@
 /**
  * Commit watermark on the wire (Rule B′). Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-watermark.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-watermark.test.ts`.
  *
  * The flight that produces a FULL value co-produces its commit watermark
  * (`opts.captureWatermark`, captured by the STARTER before `timedLoad` — see

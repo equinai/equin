@@ -4,7 +4,6 @@ import { dlopen } from "bun:ffi";
 import { closeSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineDataDir, type DataDir } from "@plugins/infra/plugins/paths/core";
-import { throwawayDataRootForFile } from "@plugins/infra/plugins/paths/core/testing";
 import {
   createHostSemaphore as createRealHostSemaphore,
   type CapacityFeed,
@@ -85,11 +84,6 @@ const FIRST_ACQUIRE_FIXTURE = `
     process.exit(1);
   }
 `;
-
-// Every pool's slots live under a throwaway data root, never the real
-// `~/.equin/locks`: a pool a test leaves behind (a waiter's child still writing
-// after `afterEach`) would be an orphan there.
-throwawayDataRootForFile("host-semaphore");
 
 // A freshly DECLARED slot directory per pool, so parallel test runs (and the two
 // tests below) never collide on the same lock files. Declaring it — rather than

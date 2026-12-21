@@ -1,5 +1,8 @@
 import { defineDataDir, type DataDir } from "@plugins/infra/plugins/paths/core";
-import { HOST_POOLS } from "@plugins/infra/plugins/host/plugins/host-admission/core";
+import {
+  HOST_POOLS,
+  type HostPoolEntry,
+} from "@plugins/infra/plugins/host/plugins/host-admission/core";
 
 // Every host pool's flock slot files, declared HERE rather than derived inside
 // the primitive that uses them.
@@ -24,9 +27,14 @@ import { HOST_POOLS } from "@plugins/infra/plugins/host/plugins/host-admission/c
  */
 const CPU_POOL_ID = "cpu";
 
-const POOL_IDS: readonly string[] = [CPU_POOL_ID, ...Object.keys(HOST_POOLS)];
+const POOLS: readonly (readonly [id: string, testsShare?: string])[] = [
+  [CPU_POOL_ID],
+  ...Object.entries<HostPoolEntry>(HOST_POOLS).map(
+    ([id, { testsShare }]) => [id, testsShare] as const,
+  ),
+];
 
-function lockDir(id: string): DataDir {
+function lockDir(id: string, testsShare: string | undefined): DataDir {
   return defineDataDir({
     kind: "locks",
     name: id,
@@ -36,10 +44,15 @@ function lockDir(id: string): DataDir {
     // holder is gone, and flock releases on process death anyway. Reclaimable
     // the moment nothing on the box is running — never while it is.
     reclaim: { kind: "restart" },
+    ...(testsShare === undefined
+      ? {}
+      : { inTests: { host: "write", reason: testsShare } as const }),
   });
 }
 
-const byId = new Map<string, DataDir>(POOL_IDS.map((id) => [id, lockDir(id)]));
+const byId = new Map<string, DataDir>(
+  POOLS.map(([id, testsShare]) => [id, lockDir(id, testsShare)]),
+);
 
 /**
  * The lock directory for a host pool, or `undefined` when the id names no

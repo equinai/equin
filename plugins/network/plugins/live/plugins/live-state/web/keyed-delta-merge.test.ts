@@ -1,6 +1,6 @@
 /**
  * Tests for the keyed-delta merge core. Run with
- * `bun test plugins/network/plugins/live/plugins/live-state/`.
+ * `./equin test plugins/network/plugins/live/plugins/live-state/`.
  *
  * The load-bearing invariant under test: a merged array is NEVER returned with
  * a hole (`undefined`). When `order` names an id the client cannot resolve

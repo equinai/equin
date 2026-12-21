@@ -6,7 +6,7 @@
  * functions against a throwaway Postgres (db-test-fixture), and reads state
  * back through `xmlTextToRuns` to assert content.
  *
- * Run: `bun test plugins/page/plugins/editor-collab/server/internal`
+ * Run: `./equin test plugins/page/plugins/editor-collab/server/internal`
  * (requires the running embedded cluster — `./equin build` first).
  */
 

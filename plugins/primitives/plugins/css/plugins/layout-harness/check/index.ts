@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
-import { renameSync, writeFileSync } from "node:fs";
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { existsSync } from "@plugins/packages/plugins/timed-fs/core";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import { testDataRootEnv } from "@plugins/infra/plugins/paths/core";
 import { defineHostPool } from "@plugins/infra/plugins/host/plugins/host-admission/server";
 import { HOST_POOLS } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import {
@@ -139,6 +142,11 @@ const check: Check = {
         // historical "hook timed out / launch timeout" flake. The flag raises the
         // default for every hook AND test in the suite (the measures themselves stay
         // sub-second), so a slow-but-healthy setup never trips the gate.
+        //
+        // On a data root of its own, as `./equin test` gives every test file.
+        const dataRoot = asAppPath(
+          mkdtempSync(join(tmpdir(), "equin-layout-geometry-root-")),
+        );
         const { stdout, stderr, exitCode } = await spawnCaptured(
           ["bun", "test", "--timeout", "120000", resolve(root, SUITE_REL)],
           // Deliberately an order of magnitude above the suite's OWN 120 s
@@ -146,8 +154,12 @@ const check: Check = {
           // real bound on healthy-but-slow work, and this outer one exists only
           // for the case the inner one cannot cover — a `bun test` process that
           // is wedged rather than slow, and so never gets round to enforcing it.
-          { cwd: root, timeoutMs: 900_000 },
-        );
+          {
+            cwd: root,
+            env: { ...process.env, ...testDataRootEnv(dataRoot) },
+            timeoutMs: 900_000,
+          },
+        ).finally(() => rmSync(dataRoot, { recursive: true, force: true }));
 
         if (exitCode === 0) {
           // Record the pass atomically (write-temp + rename on the same fs).
@@ -180,14 +192,14 @@ const check: Check = {
             ok: false,
             inconclusive: true,
             message: `layout geometry suite timed out (environmental — cold Vite/Chromium under host load, not a geometry regression; exit ${exitCode}):\n${combined}`,
-            hint: `Re-run \`bun test --timeout 120000 ${SUITE_REL}\` on a quieter host to re-verify; the check retries automatically on the next build.`,
+            hint: `Re-run \`./equin test ${SUITE_REL}\` on a quieter host to re-verify; the check retries automatically on the next build.`,
           };
         }
 
         return {
           ok: false,
           message: `layout geometry suite failed (exit ${exitCode}):\n${combined}`,
-          hint: `A layout primitive geometry invariant regressed — run \`bun test --timeout 120000 ${SUITE_REL}\` to see which exhibit/slot collided.`,
+          hint: `A layout primitive geometry invariant regressed — run \`./equin test ${SUITE_REL}\` to see which exhibit/slot collided.`,
         };
       }),
     );

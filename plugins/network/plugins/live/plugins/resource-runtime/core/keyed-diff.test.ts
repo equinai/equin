@@ -1,6 +1,6 @@
 /**
  * Tests for the SERVER-side keyed-delta diff core. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/keyed-diff.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/keyed-diff.test.ts`.
  *
  * This is the producer of the `(upserts, deletes, order)` deltas the client
  * `mergeKeyedDelta` consumes. The round-trip property (producer ⟷ consumer

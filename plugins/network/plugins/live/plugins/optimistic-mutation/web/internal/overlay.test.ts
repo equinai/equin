@@ -1,6 +1,6 @@
 /**
  * Tests for the pure overlay/replay logic of the optimistic-mutation primitive.
- * Run with `bun test plugins/network/plugins/live/plugins/optimistic-mutation/web/internal`.
+ * Run with `./equin test plugins/network/plugins/live/plugins/optimistic-mutation/web/internal`.
  *
  * The hook (`use-optimistic-resource.ts`) is a thin React shell over these
  * functions; the WHOLE op lifecycle (dispatch → resolve/fail → confirm →

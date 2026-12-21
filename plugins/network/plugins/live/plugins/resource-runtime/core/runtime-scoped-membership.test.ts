@@ -1,6 +1,6 @@
 /**
  * M5 opt-in scoped membership (`scopedMembership`) — the runtime half. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-scoped-membership.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-scoped-membership.test.ts`.
  *
  * `scopedMembership` lets a keyed own-identity resource absorb row-level
  * INSERT/DELETE/where-flip changes INCREMENTALLY instead of FULL-recomputing:

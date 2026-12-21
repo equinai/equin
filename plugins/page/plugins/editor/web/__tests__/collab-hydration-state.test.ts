@@ -32,7 +32,7 @@
  *     `refetch()` re-reads the server into the live doc and moves nothing on
  *     screen. A doc that is merely behind the server gets the second one.
  *
- * Run with `bun run test:dom plugins/page/plugins/editor`.
+ * Run with `./equin test plugins/page/plugins/editor`.
  */
 
 import { afterEach, beforeEach, expect, test, vi } from "vitest";

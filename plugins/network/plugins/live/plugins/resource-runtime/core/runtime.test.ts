@@ -1,6 +1,6 @@
 /**
  * Tests for the level-parallel `flushNotifies` in the resource runtime. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime.test.ts`.
  *
  * The flush walks the dependsOn DAG grouped by longest-path depth: entries at the
  * same depth run concurrently (Promise.all), with a barrier between depths. These

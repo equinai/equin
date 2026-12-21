@@ -1,6 +1,6 @@
 /**
  * Round-trip property tests for the runs ↔ `Y.XmlText` bridge.
- * Run with `bun test plugins/page/plugins/editor/core/runs-yjs.test.ts`.
+ * Run with `./equin test plugins/page/plugins/editor/core/runs-yjs.test.ts`.
  *
  * Gate for the per-block CRDT plan's Stage 0
  * (`research/2026-07-07-page-per-block-crdt-plan-b.md`): `runs → xmlText → runs`

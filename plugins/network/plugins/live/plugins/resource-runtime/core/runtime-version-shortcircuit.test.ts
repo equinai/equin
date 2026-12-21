@@ -1,6 +1,6 @@
 /**
  * Version short-circuit (bootEpoch) — the replay-storm cure. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-version-shortcircuit.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-version-shortcircuit.test.ts`.
  *
  * A `sub` that echoes the (epoch, version) its cached value was produced under
  * is answered `up-to-date` from the in-memory per-pk version counter when the

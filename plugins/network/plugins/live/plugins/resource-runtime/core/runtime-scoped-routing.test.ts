@@ -1,6 +1,6 @@
 /**
  * Scoped-vs-FULL routing-table gaps. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-scoped-routing.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-scoped-routing.test.ts`.
  *
  * The scoped-recompute routing table decides, per resource per flush, whether a
  * change recomputes only the affected rows (`ctx.affectedIds`, a `WHERE id IN (…)`

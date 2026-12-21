@@ -126,9 +126,15 @@ export type {
   DataDirRef,
   DataDirSpec,
   InProgressEntries,
+  InTests,
   MovedFrom,
   ReclaimPolicy,
 } from "./internal/data-dir";
+
+// A test process runs on a data root of its own: the environment that puts it
+// there. What it still uses of the machine is named by `inTests` on a
+// declaration, or by `hostDataPath` (`core/testing`).
+export { testDataRootEnv } from "./internal/test-data-root";
 
 // Log claims: which log files a data dir holds and what bounds each, read by
 // `paths:logs-claimed` and published in each namespace's data-dirs manifest.

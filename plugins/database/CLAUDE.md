@@ -545,7 +545,7 @@ The lazy pool keeps *import* safe; a **`bun test` preload** (`test/bun-preload.t
 registered in the root `bunfig.toml` `[test]` section) then declares the current
 checkout as the test process's runtime namespace, so a suite that issues a real
 query — or that touches any other namespace-scoped throw (the per-worktree log
-dir, config_v2) — runs with a plain `bun test <path>` and nothing set in the
+dir, config_v2) — runs with a plain `./equin test <path>` and nothing set in the
 environment. The throws stay loud in production; only test runs get the default.
 
 ## Bootstrap

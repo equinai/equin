@@ -1,7 +1,7 @@
 /**
  * `op:"sub-batch"` + per-tab sub bookkeeping — one frame replays a tab's WHOLE
  * sub set, and the server's per-socket sub set is tagged by holding tab. Run
- * with `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-sub-batch.test.ts`.
+ * with `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-sub-batch.test.ts`.
  *
  * Pins:
  *   - a mixed batch answers all already-current entries in ONE

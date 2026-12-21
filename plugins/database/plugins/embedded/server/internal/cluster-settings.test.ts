@@ -20,7 +20,8 @@ import {
   IDLE_IN_TRANSACTION_TIMEOUT_MS,
   RETIRED_CLUSTER_SETTINGS,
 } from "../../shared/internal/cluster-settings";
-import { PG_PORT, PG_SOCKET_DIR, PG_USER } from "../../shared";
+import { PG_PORT, PG_USER } from "../../shared";
+import { runningClusterSocketDir } from "../testing";
 
 // Raw superuser sessions on the cluster's own socket, as the start script
 // opens them: this plugin sits below the admin pool and the test-db fixture
@@ -30,7 +31,7 @@ async function withSession<T>(
   fn: (client: Client) => Promise<T>,
 ): Promise<T> {
   const client = new Client({
-    host: PG_SOCKET_DIR,
+    host: runningClusterSocketDir(),
     port: PG_PORT,
     user: PG_USER,
     database,

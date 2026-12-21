@@ -5,7 +5,7 @@
  * demo (their flattened `selectedContributors` set-difference IS exactly the
  * self-improvement PACK, now pulled in via first-class `extends`). No generated
  * registry, no server. Run with:
- *   bun test plugins/plugin-meta/plugins/composition/core/config.test.ts
+ *   ./equin test plugins/plugin-meta/plugins/composition/core/config.test.ts
  */
 import { test, expect } from "bun:test";
 import { flattenManifest } from "@plugins/plugin-meta/plugins/closure/core";

@@ -23,7 +23,7 @@
  * straight from the exported declarations, so the SQL under test is byte-identical
  * to what `rebuildDerivedViews` / `rebuildDerivedTables` install at boot.
  *
- * Run: `bun test plugins/tasks/plugins/tasks-core/server/internal/views.test.ts`
+ * Run: `./equin test plugins/tasks/plugins/tasks-core/server/internal/views.test.ts`
  * (requires the running embedded cluster — `./equin build` first).
  */
 

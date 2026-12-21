@@ -1,6 +1,6 @@
 /**
  * Mutation-ack channel (`ackTx`) on the delta wire. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-ack-channel.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-ack-channel.test.ts`.
  *
  * A feed change carries its source transaction id (`xid`, the change-feed's
  * `pg_current_xact_id()`); the pending coalesces those into `sourceTx`, and the

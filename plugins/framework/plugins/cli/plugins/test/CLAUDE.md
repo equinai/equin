@@ -158,6 +158,14 @@ is gone). A test that hardcodes `/tmp` escapes this — use `os.tmpdir()`.
 Each bun:test file's `TMPDIR` is a subdir of its own (`file-<n>`); vitest's
 pool shares `vitest-tmp`.
 
+## A test runs on a data root of its own
+
+Each bun:test file gets an empty `root-<n>` of the run's scratch as its
+`EQUIN_DIR`, and vitest one for its pool, so nothing a suite does under the
+data root touches the one every running app uses. What a test still uses of the
+machine is declared where it is defined: infra/paths CLAUDE.md, § A test's data
+root. Both runners refuse to start without it.
+
 ## vitest's module cache lives outside the checkout
 
 vitest caches each transformed module on disk (`fsModuleCache`, on by default

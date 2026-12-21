@@ -1,6 +1,6 @@
 /**
  * H5 — the notify-vs-fresh-sub race. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-h5.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-h5.test.ts`.
  *
  * `research/2026-04-15-global-sse-lifecycle-mental-model-v3.md` §9 (H5) prescribes
  * "test by racing a `notify()` against a fresh `sub` in a unit test". A fresh

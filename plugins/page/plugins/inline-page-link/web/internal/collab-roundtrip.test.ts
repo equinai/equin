@@ -2,7 +2,7 @@
  * Stage-0 CRDT gate: the REAL inline page-link decorator node must round-trip
  * losslessly through the runs ↔ `Y.XmlText` bridge
  * (`research/2026-07-07-page-per-block-crdt-plan-b.md`).
- * Run with `bun test plugins/page/plugins/inline-page-link/web/internal/collab-roundtrip.test.ts`.
+ * Run with `./equin test plugins/page/plugins/inline-page-link/web/internal/collab-roundtrip.test.ts`.
  *
  * Imports the production extension registration (side-effect module), so the
  * pattern/serializer under test are exactly what the live editor uses. Headless

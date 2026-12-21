@@ -150,6 +150,10 @@ export const RUNTIME_WITHHELD_ENV = {
     "the instant (epoch ms) an agent's Bash call — foreground or background — is cut off at its time limit; the call-deadline PreToolUse guard exports it into that one command, every `./equin` command takes it out of its own env as it starts (takeCallDeadline), so nothing it spawns inherits it, and the CLI mapper runs a top-level hand-off op off the call when it was set (cli/call-handoff)",
   TEST_HEARTBEAT:
     "the file a bun:test process stamps with its awake clock every 30 s, set by `./equin test` for the runner it spawns so it can tell a run whose event loop stopped (cli/test run.ts, test/bun-preload.ts)",
+  TEST_DATA_ROOT:
+    "the data root of its own a test process runs on, set beside DIR (same value) by `./equin test` for the runners it spawns, so a suite that repoints DIR is told apart (paths/core test-data-root.ts); both runners refuse to start without it",
+  TEST_HOST_DATA_ROOT:
+    "the machine's data root, for a test process running on a root of its own: where the directories declared `inTests` resolve; set by `./equin test` for the runners it spawns (paths/core test-data-root.ts)",
   TEST_DOM_FILES:
     "the list file naming exactly the jsdom test files one vitest run executes, set by `./equin test` for the vitest it spawns and read by vitest.config.ts as its `include` — vitest has no exact-path argument (cli/test run.ts, test-layout core)",
   TEST_NO_STANDING:

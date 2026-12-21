@@ -2,7 +2,7 @@
  * Tests for `computeFlatReorder` — the flat (non-hierarchical) rank-reorder
  * arithmetic shared by `rank-reorder`, the data-view manual-order, and the
  * tree's sibling branches (`computeDrop` delegates here). Run with
- * `bun test plugins/primitives/plugins/rank/core/internal/flat-reorder.test.ts`.
+ * `./equin test plugins/primitives/plugins/rank/core/internal/flat-reorder.test.ts`.
  *
  * Contract: the returned rank places the dragged item strictly on the correct
  * side of the target relative to its NEW neighbors, with the dragged item

@@ -11,7 +11,7 @@
  * waiter, and an owner whose transport learns the block was purged stops
  * waiting on a `sync` that will never come.
  *
- * Run with `bun run test:dom plugins/page/plugins/editor`.
+ * Run with `./equin test plugins/page/plugins/editor`.
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";

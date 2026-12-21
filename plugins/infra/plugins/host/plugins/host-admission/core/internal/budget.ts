@@ -181,6 +181,12 @@ export interface HostPoolEntry {
    * the pool is not laned.
    */
   backgroundLimit?: number;
+  /**
+   * Why a test queues in the machine's pool rather than one on its own data
+   * root: the pool bounds load on a service tests share with the machine.
+   * Absent: a test's pool is its own.
+   */
+  testsShare?: string;
 }
 
 /**
@@ -211,7 +217,11 @@ export function hostPoolsFor(host: HostFacts) {
     "worktree-mutate": {
       size: Math.max(2, Math.floor(hostCpuCeiling(host) / 6)),
     },
-    "db-fork": { size: 2 },
+    "db-fork": {
+      size: 2,
+      testsShare:
+        "a test forks databases on the machine's own clusters, whose restore load this bounds",
+    },
     // A headless-Chromium page render. `size` is a CONSTANT (like `db-fork`, unlike
     // the `cpus()`-derived pools): a browser launch costs roughly the same on every
     // box, and the size names the flock slot files, so it must be identical in

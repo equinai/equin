@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the single keystroke intent step (`resolveKeystroke`).
- * Run with `bun test plugins/page/plugins/editor/`.
+ * Run with `./equin test plugins/page/plugins/editor/`.
  *
  * This module is the one place that maps (keystroke, caret, block context) → op,
  * so these tests pin every decision that used to be scattered across the keyboard

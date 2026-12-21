@@ -159,7 +159,7 @@ is the canonical `Line` + `Fill` + rigid `IconButton` row.
 
 ## Tests
 
-`bun test plugins/primitives/plugins/date-picker/core` — pure day math, labels
+`./equin test plugins/primitives/plugins/date-picker/core` — pure day math, labels
 and grid navigation: DST boundaries in both directions, `addMonths` clamping and
 rollover, `buildMonthGrid`'s 6×7 invariant and week-start alignment, `toISODay` /
 `fromISODay` round-trip over a full year, `relativeDayLabel` at local midnight
@@ -169,7 +169,7 @@ timezone-independent by construction and is run under `TZ=America/Los_Angeles`
 (a negative offset with DST — the configuration where the UTC bug class is
 visible at all).
 
-`bun run test:dom plugins/primitives/plugins/date-picker` — the rendered grid:
+`./equin test plugins/primitives/plugins/date-picker` — the rendered grid:
 role structure and counts, the single `tabIndex=0` (and that it never lands on a
 disabled day), arrow/Home/End/Page focus moves including the month page, the
 refused out-of-bounds move, and where `aria-selected` / `aria-current` land. The

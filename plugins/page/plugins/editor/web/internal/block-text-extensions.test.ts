@@ -1,6 +1,6 @@
 /**
  * Headless Lexical round-trip tests for the runs↔Lexical converter.
- * Run with `bun test plugins/page/plugins/editor/web/internal/block-text-extensions.test.ts`.
+ * Run with `./equin test plugins/page/plugins/editor/web/internal/block-text-extensions.test.ts`.
  *
  * Lexical can run without a DOM via `createEditor` + `editorState.read/update`.
  * We don't exercise decorator (page-link) round-trip here — that needs the

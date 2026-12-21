@@ -1,4 +1,5 @@
 import {
+  envName,
   readEnv,
   setEnv,
   unsetEnv,
@@ -26,7 +27,7 @@ import {
   runtimeNamespace,
 } from "@plugins/infra/plugins/runtime-identity/core";
 import { resetRuntimeNamespaceForTest } from "@plugins/infra/plugins/runtime-identity/core/testing";
-import { throwawayDataRootForFile } from "../testing";
+import { hostDataPath } from "../testing";
 import {
   dataRoot,
   defineAppDataDir,
@@ -34,10 +35,12 @@ import {
   getDataDirs,
   isDataDir,
   mayMoveSharedData,
+  relativeToDataRoot,
   settleDataDirMoves,
   DataDirMovesUndeclaredError,
   type DataDir,
 } from "./data-dir";
+import { testDataRootEnv } from "./test-data-root";
 
 // `defineDataDir`'s registry is module-global and never cleared — that is the
 // point of its exactly-once discipline — so every test below uses a fixture name
@@ -50,11 +53,6 @@ import {
 // `EQUIN_RELEASE`. The `bun test` preload declared this process's
 // namespace as the checkout it runs from, so each test puts that exact
 // declaration back rather than merely dropping it.
-// Before ORIGINAL_ENV is read, so every test's restore puts the throwaway root
-// back: the fixtures below are this file's own declarations, which resolve
-// only under one.
-const THROWAWAY_ROOT = throwawayDataRootForFile("data-dir-test");
-
 const ENV_KEYS: readonly EnvKey[] = ["DIR", "RELEASE", "DATA_DIR_MOVES"];
 const ORIGINAL_ENV = new Map<EnvKey, string | undefined>(
   ENV_KEYS.map((k) => [k, readEnv(k)] as const),
@@ -705,26 +703,67 @@ test("an old location moves to exactly one place, and cannot still be declared",
   ).toThrow(/records that it moved away/);
 });
 
-test("a test's own declaration resolves only under a throwaway root", () => {
-  const dir = defineDataDir(spec("test-only-real-root"));
-  expect(dir.path).toBe(
-    joinAppPath(THROWAWAY_ROOT, "cache", "test-only-real-root"),
+// ── A test's data root ──────────────────────────────────────────────────────
+
+/** The machine's root, as this file's runner declared it. */
+function hostRoot(): string {
+  return readEnv("TEST_HOST_DATA_ROOT")!;
+}
+
+test("a test resolves every directory on a root of its own, never the machine's", () => {
+  expect(dataRoot()).not.toBe(hostRoot());
+  expect(defineDataDir(spec("test-own-root")).path).toBe(
+    joinAppPath(dataRoot(), "cache", "test-own-root"),
   );
-  // The real root: no EQUIN_DIR, so the layout is the home's.
+  // Dropping the root does not fall back to the machine's.
   unsetEnv("DIR");
-  expect(() => dir.path).toThrow(/a test's own declaration/);
-  expect(() => dir.ensureSync()).toThrow(/a test's own declaration/);
-  expect(() => dir.subdir("area").path).toThrow(/a test's own declaration/);
+  expect(() => dataRoot()).toThrow(/data root undeclared/);
 });
 
-test("an owner's data-dirs/ declaration still resolves under the real root in a test", async () => {
-  const { orphanedDataDirs } = await import("../../data-dirs");
-  unsetEnv("DIR");
-  expect(orphanedDataDirs.path).toBe(
-    joinAppPath(
-      dataRoot(),
-      orphanedDataDirs.spec.kind,
-      orphanedDataDirs.spec.name,
-    ),
+test("a directory its owner declares the machine's in tests resolves there", () => {
+  const dir = defineDataDir({
+    ...spec("test-host-write"),
+    inTests: { host: "write", reason: "fixture" },
+  });
+  const at = join(hostRoot(), "cache", "test-host-write");
+  expect(dir.path).toBe(asAppPath(at));
+  expect(dir.subdir("area").file("f")).toBe(asAppPath(join(at, "area", "f")));
+  // Its place on a root is the same wherever it resolves.
+  expect(relativeToDataRoot(dir)).toBe("cache/test-host-write");
+
+  // A suite that repoints the root stands up an install of its own.
+  setEnv("DIR", "/tmp/test-host-own-install");
+  expect(dir.path).toBe(
+    asAppPath("/tmp/test-host-own-install/cache/test-host-write"),
   );
+  expect(() => hostDataPath(dir)).toThrow(/no data root of its own/);
+});
+
+test("the machine's read-only directory cannot be created from a test", async () => {
+  const dir = defineDataDir({
+    ...spec("test-host-read"),
+    inTests: { host: "read", reason: "fixture" },
+  });
+  expect(dir.path).toBe(asAppPath(join(hostRoot(), "cache", "test-host-read")));
+  expect(() => dir.ensureSync()).toThrow(/read-only: fixture/);
+  expect(() => dir.subdir("area").ensureSync()).toThrow(/read-only/);
+  await expect(dir.ensure()).rejects.toThrow(/read-only/);
+  await expect(dir.subdir("area").ensure()).rejects.toThrow(/read-only/);
+  expect(existsSync(dir.path)).toBe(false);
+});
+
+test("a suite names a running service's directory on the machine", () => {
+  const dir = defineDataDir(spec("test-host-named"));
+  expect(hostDataPath(dir, "sock")).toBe(
+    asAppPath(join(hostRoot(), "cache", "test-host-named", "sock")),
+  );
+});
+
+test("a test run started from a test keeps naming the machine's root", () => {
+  const env = testDataRootEnv(asAppPath("/tmp/nested-root"));
+  expect(env).toEqual({
+    [envName("DIR")]: "/tmp/nested-root",
+    [envName("TEST_DATA_ROOT")]: "/tmp/nested-root",
+    [envName("TEST_HOST_DATA_ROOT")]: hostRoot(),
+  });
 });

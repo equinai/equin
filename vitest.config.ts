@@ -30,7 +30,7 @@ export default defineConfig(async () => {
   // `./equin test` names its exact files: vitest reads every positional
   // argument as a substring filter (`…/live-state` also runs
   // `…/live-state-snapshot`), so an exact selection can only be an `include`.
-  // Unset — a bare `vitest` — the scope is the whole jsdom half of the split.
+  // Unset, the scope is the whole jsdom half of the split.
   const { domTestExactInclude } = await jiti.import<{
     domTestExactInclude: typeof DomTestExactInclude;
   }>(
@@ -65,6 +65,12 @@ export default defineConfig(async () => {
       "plugins/framework/plugins/font-import/core/index.ts",
     ),
   );
+  // As the bun:test preload: only `./equin test` gives a run a data root of its
+  // own, and without one a worker is on the root every running app uses.
+  if (readEnv("TEST_DATA_ROOT") === undefined)
+    throw new Error(
+      "[test] this vitest run has no data root of its own. Run tests with `./equin test [paths]`.",
+    );
   const exactList = readEnv("TEST_DOM_FILES");
   return {
     plugins: [

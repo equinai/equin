@@ -1,10 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { Client } from "pg";
-import {
-  PG_PORT,
-  PG_SOCKET_DIR,
-  PG_USER,
-} from "@plugins/database/plugins/embedded/server";
+import { PG_PORT, PG_USER } from "@plugins/database/plugins/embedded/server";
+import { runningClusterSocketDir } from "@plugins/database/plugins/embedded/server/testing";
 import { createDbClient, receivedSoFar } from "./client";
 
 // `receivedSoFar` against the REAL cluster, over its Unix socket — the path
@@ -13,7 +10,7 @@ import { createDbClient, receivedSoFar } from "./client";
 
 const client = createDbClient({
   name: "events-test",
-  connectionString: `postgres://${PG_USER}@/postgres?host=${encodeURIComponent(PG_SOCKET_DIR)}&port=${PG_PORT}`,
+  connectionString: `postgres://${PG_USER}@/postgres?host=${encodeURIComponent(runningClusterSocketDir())}&port=${PG_PORT}`,
 });
 await client.connect();
 

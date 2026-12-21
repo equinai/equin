@@ -9,8 +9,7 @@ import {
   PLUGINS_DIR,
   checkoutNamespace,
 } from "@plugins/infra/plugins/paths/core";
-import { declareDataRootLayoutSync } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
-import { markTestProcessForDataDirs } from "@plugins/infra/plugins/paths/core/testing";
+import { assertTestDataRoot } from "@plugins/infra/plugins/paths/core/testing";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import type { ServerContribution } from "@plugins/framework/plugins/server-core/core";
 import {
@@ -69,14 +68,10 @@ if (heartbeatPath !== undefined) {
 // That mint is async, hence the top-level await. A preload is an ES module, so
 // the whole preload is awaited before the first test file is imported — which
 // is the property that matters: no suite can observe an undeclared namespace.
-// The root of a `bun test` process tree: decide the data root before any suite
-// reads a path (infra/paths CLAUDE.md, § The data root). A suite that repoints
-// the root sets EQUIN_DIR, which wins over the declaration.
-declareDataRootLayoutSync();
-// A data dir a suite declares for itself resolves only under a throwaway root:
-// what a test leaves in the real one is an orphan every checkout reports
-// (infra/paths core/internal/data-dir.ts, § Declarations a test makes).
-markTestProcessForDataDirs();
+// The data root is the one `./equin test` gave this file (infra/paths CLAUDE.md,
+// § A test's data root). A `bun test` started any other way has none and is
+// refused here: it would run on the root every running app uses.
+assertTestDataRoot();
 declareRuntimeNamespace(await checkoutNamespace(REPO_ROOT));
 
 // A test process is also a HOST that never boots its plugin graph: suites call

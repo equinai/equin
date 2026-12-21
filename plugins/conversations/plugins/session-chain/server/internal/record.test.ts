@@ -4,7 +4,7 @@
  * prove nothing. Drives the db-parametrized functions against a throwaway
  * Postgres (db-test-fixture) seeded with the REAL migration chain.
  *
- * Run: `bun test plugins/conversations/plugins/session-chain/server/internal`
+ * Run: `./equin test plugins/conversations/plugins/session-chain/server/internal`
  * (requires the running embedded cluster — `./equin build` first).
  */
 

@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for THE forest serializer (`web/serialize-blocks.ts`).
- * Run with `bun test plugins/page/plugins/editor/web/serialize-blocks.test.ts`.
+ * Run with `./equin test plugins/page/plugins/editor/web/serialize-blocks.test.ts`.
  *
  * `serializeForest` is what copy and duplicate BOTH run, which is what makes
  * "duplicate ≡ copy + paste after each source" true by construction. These cases

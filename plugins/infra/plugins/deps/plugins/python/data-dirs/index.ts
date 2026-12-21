@@ -12,6 +12,11 @@ export const uvCacheDir = defineDataDir({
   description:
     "uv's package cache (wheels, built distributions) for the Python envs infra/deps installs",
   reclaim: { kind: "safe" },
+  inTests: {
+    host: "write",
+    reason:
+      "uv locks and keys it by content; an empty one downloads every wheel again",
+  },
 });
 
 /**
@@ -27,6 +32,10 @@ export const uvPythonDir = defineDataDir({
   description:
     "CPython builds uv downloaded for the Python envs infra/deps installs (never the system Python)",
   reclaim: { kind: "safe" },
+  inTests: {
+    host: "write",
+    reason: "the machine's Python envs (cache/deps) link into it",
+  },
 });
 
 export default [uvCacheDir, uvPythonDir];

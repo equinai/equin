@@ -2,7 +2,7 @@
  * Tests for the tree core — the pure DnD/hierarchy utilities every list plugin
  * leans on (`buildTree`, `isDescendant`, `selectionRoots`, `subtreeIds`,
  * `resolveDropParent`, `computeDrop`). Run with
- * `bun test plugins/primitives/plugins/tree/core/internal/tree.test.ts`.
+ * `./equin test plugins/primitives/plugins/tree/core/internal/tree.test.ts`.
  *
  * The load-bearing invariant: a DnD move must never create a cycle. Every
  * consumer guards the move with `isDescendant(rows, draggedId, targetId)`

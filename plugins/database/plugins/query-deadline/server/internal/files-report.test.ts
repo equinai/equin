@@ -9,11 +9,8 @@ import {
   startBlackHoleProxy,
   type BlackHoleProxy,
 } from "@plugins/database/plugins/connection/server/testing";
-import {
-  PG_PORT,
-  PG_SOCKET_DIR,
-  PG_USER,
-} from "@plugins/database/plugins/embedded/server";
+import { PG_PORT, PG_USER } from "@plugins/database/plugins/embedded/server";
+import { runningClusterSocketDir } from "@plugins/database/plugins/embedded/server/testing";
 import {
   installSpanContextRuntime,
   recordEntrySpan,
@@ -56,7 +53,7 @@ let proxy: BlackHoleProxy;
 
 beforeAll(async () => {
   proxy = await startBlackHoleProxy({
-    path: `${PG_SOCKET_DIR}/.s.PGSQL.${PG_PORT}`,
+    path: `${runningClusterSocketDir()}/.s.PGSQL.${PG_PORT}`,
   });
 });
 

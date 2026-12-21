@@ -1,7 +1,7 @@
 /**
  * Tests for the `no-adhoc-typography` lint rule. Run with `bun test`:
  *
- *   bun test plugins/primitives/plugins/text/lint/no-adhoc-typography.test.ts
+ *   ./equin test plugins/primitives/plugins/text/lint/no-adhoc-typography.test.ts
  *
  * The focus is the class-token walk's alias resolution: a banned
  * `text-*`/`leading-*` parked in a MAP indexed in a class context

@@ -118,7 +118,7 @@ Pure logic (interval mapping, overlap, severity, downsampling, in-flight
 builds) is co-located `bun:test`:
 
 ```bash
-bun test plugins/debug/plugins/timeline
+./equin test plugins/debug/plugins/timeline
 ```
 
 ## Agent access

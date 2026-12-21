@@ -1,7 +1,7 @@
 /**
  * Tests for the `no-adhoc-card-title-font` lint rule. Run with `bun test`:
  *
- *   bun test plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/lint/no-adhoc-card-title-font.test.ts
+ *   ./equin test plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/lint/no-adhoc-card-title-font.test.ts
  *
  * Proves the title-font boundary actually fires on a raw `<span className="font-mono">`
  * inside a `CollapsibleCard` `label=`/`note=` node, and stays quiet for the

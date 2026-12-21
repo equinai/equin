@@ -7,7 +7,7 @@
  * never become a persistent orphan, which is exactly why the
  * imperative-create-table-allowlisted check scopes itself to persistent tables.
  *
- * Run: `bun test plugins/infra/plugins/retention`
+ * Run: `./equin test plugins/infra/plugins/retention`
  * (requires the running embedded cluster — `./equin build` first).
  */
 

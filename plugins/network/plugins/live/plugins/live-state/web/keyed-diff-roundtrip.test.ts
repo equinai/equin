@@ -1,7 +1,7 @@
 /**
  * ROUND-TRIP property: the SERVER keyed-delta producer and the CLIENT merge
  * consumer agree on ONE contract. Run with
- * `bun test plugins/network/plugins/live/plugins/live-state/web/keyed-diff-roundtrip.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/live-state/web/keyed-diff-roundtrip.test.ts`.
  *
  * The server `diffKeyedFull` / `diffKeyedScoped`
  * (`@plugins/network/plugins/live/plugins/resource-runtime/core/testing`) emit `(upserts, deletes,

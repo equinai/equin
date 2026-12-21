@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the composite block store's composition helpers.
- * Run with `bun test plugins/page/plugins/editor/web/internal/composition.test.ts`.
+ * Run with `./equin test plugins/page/plugins/editor/web/internal/composition.test.ts`.
  *
  * Exercises the load-bearing invariants of `composition.ts`: the `deriveMounts`
  * BFS (nested expansion, collapsed exclusion, page-link mounts, the shared

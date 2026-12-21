@@ -1,7 +1,7 @@
 /**
  * Pure unit tests for the inline markdown delimiter matcher
  * (`inline-markdown.ts`).
- * Run with `bun test plugins/page/plugins/editor/core/inline-markdown.test.ts`.
+ * Run with `./equin test plugins/page/plugins/editor/core/inline-markdown.test.ts`.
  */
 
 import { test, expect, describe } from "bun:test";

@@ -56,7 +56,7 @@ split, it removes an inherited one instead. The roots:
 | a backend (main, worktree, central) | the first import of its serving entry (`server-core/bin/declare-data-root.ts`, `central-core/bin/declare-data-root.ts`) — before it listens, so a gateway that predates the declaration still leaves the backend's thread decided |
 | a Claude Code hook | `guards/bin/declare-data-root.ts`, first import of `hook.ts` / `stop-hook.ts` |
 | an SDK agent (and the claude it runs) | `runtime-sdk/bin/declare-data-root.ts`, first import of `agent.ts` — the backend starts it under `env -i` with the agent session's allowlist, so nothing reaches it from the gateway |
-| `bun test` | `test/bun-preload.ts` |
+| `./equin test` (each test file, and vitest) | `EQUIN_DIR`, a root of its own set by the runner (§ A test's data root) |
 | a release | `EQUIN_DIR`, set by the launcher before anything reads a path |
 
 **Why the environment of the tree, not just of the process.** A Bun child
@@ -90,6 +90,45 @@ links, and Claude Code's transcript dirs. History (logs, agent events,
 offset. Cache entries holding the old path are dropped. The link is removed
 once a scan finds nothing left. Finally it relabels the gateway's service and
 starts the app.
+
+## A test's data root
+
+A test never runs on the real root. `./equin test` starts each bun:test file
+(and vitest, once) with `EQUIN_DIR` at an empty directory of the run's scratch:
+what a suite, the code under it or a child it spawns writes under the data root
+dies with the run, and it reads nothing another process wrote. No fixture is
+needed for it. A suite that drops `EQUIN_DIR` has an undeclared root, which
+throws. A runner started any other way is refused (`test/bun-preload.ts`,
+`vitest.config.ts`).
+
+What a test uses of the machine is named (`core/internal/test-data-root.ts`):
+
+- **By the directory's owner**, `inTests: { host: "read" | "write", reason }`
+  on its declaration: in a test it resolves on the machine's root. `write` is
+  for a store keyed by content whose writers already exclude each other
+  host-wide (`cache/deps` and its locks, `cache/uv`, `cache/uv-python`,
+  `cache/test-fixture-checkouts`), or a lock bounding load on a service tests
+  share (`locks/db-fork`); `read` for a fact about the running machine
+  (`state/db-config`, the clusters' address), where `ensure()` throws. A store
+  left out still works, but is filled again by every test file that uses it:
+  with an empty `cache/deps`, two installer suites took 4–5 min against 20–90 s.
+- **By a suite**, `hostDataPath(dir, …)` (`core/testing`), to dial a service
+  through its directory (`database/embedded`'s `runningClusterSocketDir`).
+
+The run declares the machine's root beside `EQUIN_DIR`
+(`EQUIN_TEST_HOST_DATA_ROOT`), good only while `EQUIN_DIR` is the root it gave
+(`EQUIN_TEST_DATA_ROOT`): a suite that repoints
+`EQUIN_DIR` stands up an install of its own, where nothing is the machine's.
+Shared directories resolve to their real path, never through a link in the
+test's root: an install writes its own path into itself (a Python env does), so
+one made through a link would break when the run ends.
+
+Every other host pool (`locks/*`) is the test file's own, so a pool taken in a
+test bounds nothing on the machine; the run's CPU grant still does.
+
+Not covered: a suite that spells the home directory itself, or a child given an
+environment without `EQUIN_DIR` that declares its own root (`./equin`, a hook)
+under the user's HOME.
 
 ## Three questions that look alike
 
@@ -430,10 +469,10 @@ reaped namespaces' gateway logs were each found by accident, months in.
 
 - Description: Canonical machine paths, plus the boot-time publication of this namespace's declared data-dir set so an audit running in another checkout can tell one of this branch's directories from an orphan.
 - Core:
-  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `packages/timed-fs` ×11
     - `infra/namespace` ×9
-    - `infra/launcher/env-names` ×4
+    - `infra/launcher/env-names` ×5
     - `infra/host-fs/user-path` ×3
     - `framework/product-name` ×2
     - `framework/tooling/collected-dir` ×2
@@ -458,6 +497,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `DataRootView`
     - `DataRootWriteViolation`
     - `InProgressEntries`
+    - `InTests`
     - `LegacyMove`
     - `LogBound`
     - `LogClaim`
@@ -533,6 +573,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `stampCheckoutMinter`
     - `stampCheckoutMinterSync`
     - `stampMainSlot`
+    - `testDataRootEnv`
     - `toolchainPin`
     - `webGraphRecordPath`
     - `webGraphRecordsDir`
@@ -650,8 +691,8 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `worktreesDir`
 - Test helpers:
   - Core: `@plugins/infra/plugins/paths/core/testing`
-    - `markTestProcessForDataDirs` — Called once by the `bun test` preload: from then on, a declaration made outside a `data-dirs/` module is a test's own and resolves only under a throwaway root.
-    - `throwawayDataRootForFile` — Point this test file's data root at a fresh temp dir (`EQUIN_DIR`, which the child processes it spawns inherit too) until the file's last test is done, then put the previous root back and delete the temp one.
+    - `assertTestDataRoot` — Refuse to run a test process on the real data root: only `./equin test` gives it one of its own.
+    - `hostDataPath` — A path inside `dir` on the MACHINE's data root, for a suite that dials a service the machine is running (a cluster's socket).
 - Sub-plugins:
   - **`cache-sweep`** — The one cache-dir sweep: the daily main-only paths.cache-sweep job bounds every cache data dir that declares `sweep` — files unused past its age, then the least recently used past its size cap, and…
   - **`data-files`** [test helpers] [exempt] [1 sub-plugin] — Data files: the files app-owned data dirs hold, on whatever host runs — the DataFiles host service (the computer's disk on the desktop, memory in a browser host) behind defineFileRoot, a root…

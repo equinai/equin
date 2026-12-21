@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the structured runs model (`rich-text.ts`).
- * Run with `bun test plugins/page/plugins/editor/core/rich-text.test.ts`.
+ * Run with `./equin test plugins/page/plugins/editor/core/rich-text.test.ts`.
  */
 
 import { test, expect, describe } from "bun:test";

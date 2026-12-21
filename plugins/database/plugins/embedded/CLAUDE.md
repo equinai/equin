@@ -184,6 +184,9 @@ Worktree backends read connection params from `~/.equin/state/db-config/database
     - `sharedBuffersBytes`
     - `takeClusterLifecycleLock`
     - `writeClusterPointer`
+- Test helpers:
+  - Server: `@plugins/database/plugins/embedded/server/testing`
+    - `runningClusterSocketDir` — The running durable cluster's socket directory, for a suite below `database`'s config reader that dials the cluster itself.
 - Sub-plugins:
   - **`binaries`** — The postgres-binaries dependency: the embedded cluster's server binaries, an infra/deps package copy of this platform's @embedded-postgres package outside the checkout, run by the cluster's start…
   - **`major-upgrade`** [exempt] — The health report's Database cluster row: the embedded cluster's PostgreSQL major, info and pulsing while a major upgrade's window is open (its step), attention after a failed or blocked upgrade…

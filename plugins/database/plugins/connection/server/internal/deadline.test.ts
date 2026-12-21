@@ -12,11 +12,8 @@ import net from "node:net";
 import { Client, type ClientBase, type Pool, type PoolClient } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { sql } from "drizzle-orm";
-import {
-  PG_PORT,
-  PG_SOCKET_DIR,
-  PG_USER,
-} from "@plugins/database/plugins/embedded/server";
+import { PG_PORT, PG_USER } from "@plugins/database/plugins/embedded/server";
+import { runningClusterSocketDir } from "@plugins/database/plugins/embedded/server/testing";
 import {
   currentEntryLabel,
   installSpanContextRuntime,
@@ -65,7 +62,7 @@ installSpanContextRuntime({
 });
 
 function upstreamTarget(): net.NetConnectOpts {
-  return { path: `${PG_SOCKET_DIR}/.s.PGSQL.${PG_PORT}` };
+  return { path: `${runningClusterSocketDir()}/.s.PGSQL.${PG_PORT}` };
 }
 
 // ---------------------------------------------------------------------------
@@ -182,7 +179,7 @@ async function backendPidOf(client: ClientBase): Promise<number> {
 let observer: Client;
 beforeAll(async () => {
   observer = new Client({
-    host: PG_SOCKET_DIR,
+    host: runningClusterSocketDir(),
     port: PG_PORT,
     user: PG_USER,
     database: "postgres",

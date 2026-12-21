@@ -1,6 +1,6 @@
 /**
  * Headless Lexical ↔ Yjs bridge round-trip tests.
- * Run with `bun test plugins/primitives/plugins/collab-doc/core/internal/headless-collab.test.ts`.
+ * Run with `./equin test plugins/primitives/plugins/collab-doc/core/internal/headless-collab.test.ts`.
  *
  * Verifies the domain-agnostic seam: an editor state pushed into a `Y.Doc` via
  * `yDocFromLexical` hydrates back to an identical editor state via `readYDoc`,

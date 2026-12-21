@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the block diff (`reconcileBlocks`).
- * Run with `bun test plugins/page/plugins/editor/server/internal/reconcile.test.ts`.
+ * Run with `./equin test plugins/page/plugins/editor/server/internal/reconcile.test.ts`.
  *
  * The handler loads the page, runs the pure reducer, and persists the diff this
  * function produces. These tests pin the diff contract: ids only in `after` are

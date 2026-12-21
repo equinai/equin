@@ -1,6 +1,6 @@
 /**
  * Pure unit tests for the shared forest algebra (`core/block-forest.ts`).
- * Run with `bun test plugins/page/plugins/editor/core/block-forest.test.ts`.
+ * Run with `./equin test plugins/page/plugins/editor/core/block-forest.test.ts`.
  *
  * Covers `planForestInsert` id/rank minting + pageId inheritance (including under
  * a `type="page"` node) and `rankWindow` positioning. Serialization is the

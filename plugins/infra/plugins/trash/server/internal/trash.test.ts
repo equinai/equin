@@ -3,7 +3,7 @@
  * Headless: drives the db-parametrized `recordTrashEntry`/`consumeTrashEntry`
  * against a throwaway Postgres (db-test-fixture) with fake registered sources.
  *
- * Run: `bun test plugins/infra/plugins/trash`
+ * Run: `./equin test plugins/infra/plugins/trash`
  * (requires the running embedded cluster — `./equin build` first).
  */
 

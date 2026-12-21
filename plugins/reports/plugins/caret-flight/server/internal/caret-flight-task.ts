@@ -45,7 +45,7 @@ function renderDescription(row: ReportRow): string {
     `1. Read the invariant first: the "The caret authority (input follows the model, not the DOM)" section of \`plugins/page/plugins/editor/CLAUDE.md\`, and \`research/2026-07-31-page-caret-authority.md\`.`,
   );
   lines.push(
-    `2. The deterministic reproduction harness is \`plugins/page/plugins/editor/web/__tests__/caret-authority.test.tsx\` (\`bun run test:dom plugins/page/plugins/editor\`) — it can hold a flight open indefinitely by withholding the target's handle, which is the state this report describes.`,
+    `2. The deterministic reproduction harness is \`plugins/page/plugins/editor/web/__tests__/caret-authority.test.tsx\` (\`./equin test plugins/page/plugins/editor\`) — it can hold a flight open indefinitely by withholding the target's handle, which is the state this report describes.`,
   );
   lines.push(
     `3. The fast-path gate is \`bun plugins/page/plugins/editor/e2e/split-typing-verify.ts\` against a deployed worktree.`,

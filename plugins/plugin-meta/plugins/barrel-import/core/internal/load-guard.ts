@@ -54,7 +54,10 @@ import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core"
  * - the data root, its override `EQUIN_DIR` and its declared home layout
  *   `EQUIN_DATA_ROOT_LAYOUT` (infra/paths) — every data dir's path is
  *   resolved from them, and path constants are frozen at import by design
- *   (`database/embedded`'s cluster dir);
+ *   (`database/embedded`'s cluster dir) — and, for a test process, the root it
+ *   was given and the machine's (`EQUIN_TEST_DATA_ROOT`,
+ *   `EQUIN_TEST_HOST_DATA_ROOT`: where an `inTests` dir resolves), unset in
+ *   every other process;
  * - `EQUIN_PG_PORT` / `EQUIN_PG_SOCKET_DIR` — the cluster's address, and
  *   `EQUIN_MIGRATIONS_DIR` — a release's vendored migrations: the same kind of
  *   import-frozen constant, set by the launcher before anything loads.
@@ -67,6 +70,8 @@ const LOAD_ENV: ReadonlySet<string> = new Set([
   "NODE_ENV",
   envName("DIR"),
   envName("DATA_ROOT_LAYOUT"),
+  envName("TEST_DATA_ROOT"),
+  envName("TEST_HOST_DATA_ROOT"),
   envName("PG_PORT"),
   envName("PG_SOCKET_DIR"),
   envName("MIGRATIONS_DIR"),

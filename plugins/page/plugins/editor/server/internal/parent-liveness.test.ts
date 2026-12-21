@@ -17,7 +17,7 @@
  * The last block covers the cascade contract the guard completes, through the
  * real `deleteBlocksSubtree`.
  *
- * Run: `bun test plugins/page/plugins/editor/server/internal/parent-liveness.test.ts`
+ * Run: `./equin test plugins/page/plugins/editor/server/internal/parent-liveness.test.ts`
  * (requires the running embedded cluster — `./equin build` first).
  */
 

@@ -1,6 +1,6 @@
 /**
  * Over-replay idempotence + the L2 persist-hook calling contract. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-catchup.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-catchup.test.ts`.
  *
  * The L2 cold-boot catch-up (`live-state-snapshot/catch-up.ts`) replays changelog
  * rows through the SAME `routeChange` the live LISTEN consumer uses. Its safety

@@ -1,7 +1,7 @@
 /**
  * Gate-after-dedup — the read-admission gate is acquired INSIDE the read-path
  * single-flight, so only the STARTER of a flight occupies a slot. Run with
- * `bun test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-gate-dedup.test.ts`.
+ * `./equin test plugins/network/plugins/live/plugins/resource-runtime/core/runtime-gate-dedup.test.ts`.
  *
  * Before this, `gatedRead` admitted BEFORE the dedup: N replayed subs of one
  * (key, params) each burned a slot while N−1 of them would only coalesce — the

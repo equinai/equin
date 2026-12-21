@@ -1,7 +1,7 @@
 /**
  * Pure unit suite for the order-ops. No React, no DB.
  *
- * Run: `bun test plugins/primitives/plugins/data-view/plugins/view-order/core`
+ * Run: `./equin test plugins/primitives/plugins/data-view/plugins/view-order/core`
  */
 
 import { describe, test, expect } from "bun:test";

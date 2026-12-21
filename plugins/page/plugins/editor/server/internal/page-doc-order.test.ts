@@ -12,7 +12,7 @@
  * before it serves), then the loader. The writers' own maintenance of the
  * column is `doc-rank.test.ts`'s oracle.
  *
- * Run: `bun test plugins/page/plugins/editor/server/internal/page-doc-order.test.ts`
+ * Run: `./equin test plugins/page/plugins/editor/server/internal/page-doc-order.test.ts`
  * (requires the running embedded cluster — `./equin build` first).
  */
 

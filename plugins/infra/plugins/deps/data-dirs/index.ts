@@ -18,6 +18,11 @@ export const depsCacheDir = defineDataDir({
   description:
     "Installed on-demand dependencies (Python envs, …), one dir per dep id and identity; re-installed when missing",
   reclaim: { kind: "safe" },
+  inTests: {
+    host: "write",
+    reason:
+      "installs are keyed by content and made under a host-wide lock; a root of its own would install every dependency again (minutes, from the network)",
+  },
 });
 
 /**
@@ -32,6 +37,10 @@ export const depsLocksDir = defineDataDir({
   description:
     "flock files making one process on the machine install (or remove) a given dependency identity",
   reclaim: { kind: "restart" },
+  inTests: {
+    host: "write",
+    reason: "the locks of the machine's install store, which a test uses",
+  },
 });
 
 export default [depsCacheDir, depsLocksDir];

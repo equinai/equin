@@ -1,6 +1,6 @@
 /**
  * Provider-contract tests for `LiveStateYjsProvider` (per-block CRDT plan).
- * Run with `bun run test:dom plugins/page/plugins/editor`.
+ * Run with `./equin test plugins/page/plugins/editor`.
  *
  * These pin the four hardening invariants at the seam where they live:
  *

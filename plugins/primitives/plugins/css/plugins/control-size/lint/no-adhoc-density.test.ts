@@ -1,7 +1,7 @@
 /**
  * Tests for the `no-adhoc-density` lint rule. Run with `bun test`:
  *
- *   bun test plugins/primitives/plugins/css/plugins/control-size/lint/no-adhoc-density.test.ts
+ *   ./equin test plugins/primitives/plugins/css/plugins/control-size/lint/no-adhoc-density.test.ts
  *
  * Covers both per-instance density escapes: a `size=` prop and a fixed
  * `h-*`/`size-*`/`control-*` class on a density-participating primitive

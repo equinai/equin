@@ -9,10 +9,6 @@ import {
   writeDataDirsManifestSync,
 } from "./manifest-file";
 import { worktreeArtifacts } from "./paths";
-import { throwawayDataRootForFile } from "../testing";
-
-// The writers below write under the data root: a throwaway one.
-throwawayDataRootForFile("manifest-file-test");
 
 function read(ns: ReturnType<typeof asNamespace>) {
   const parsed = parseManifest(
