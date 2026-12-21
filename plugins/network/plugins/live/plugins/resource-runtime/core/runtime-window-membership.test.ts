@@ -57,6 +57,15 @@ import {
 
 const rowsSchema = z.array(z.object({ id: z.string(), n: z.number() }));
 const keyOf = (r: unknown) => (r as { id: string }).id;
+// A keyed descriptor for the refused registrations: a refused call starts on
+// one line, since TypeScript 6 reports a failed overload at the call and
+// TypeScript 7 at the argument it elaborates.
+const keyedInput = (key: string) => ({
+  key,
+  schema: rowsSchema,
+  keyed: { keyOf },
+  validateParams: () => {},
+});
 
 // A simulated identity table whose total order is ascending `n` (then id). The
 // window is the first `limit` members — `windowIdsOf` carries the LIMIT, exactly
@@ -1243,27 +1252,19 @@ describe("membership — registration guards", () => {
     const h = createHarness();
     expect(() =>
       // @ts-expect-error — `scopedMembership` and `membership` are mutually exclusive arms
-      h.runtime.defineResource(
-        {
-          key: "bad",
-          schema: rowsSchema,
-          keyed: { keyOf },
-          validateParams: () => {},
+      h.runtime.defineResource(keyedInput("bad"), {
+        routes: identityPlan("t"),
+        scopedMembership: {
+          orderOf: async () => [],
+          orderSignatureOf: () => "",
         },
-        {
-          routes: identityPlan("t"),
-          scopedMembership: {
-            orderOf: async () => [],
-            orderSignatureOf: () => "",
-          },
-          membership: {
-            kind: "window",
-            windowIdsOf: async () => [],
-            limitOf: () => 1,
-          },
-          loader: async () => [],
+        membership: {
+          kind: "window",
+          windowIdsOf: async () => [],
+          limitOf: () => 1,
         },
-      ),
+        loader: async () => [],
+      }),
     ).toThrow(/mutually exclusive/);
   });
 
@@ -1271,19 +1272,11 @@ describe("membership — registration guards", () => {
     const h = createHarness();
     expect(() =>
       // @ts-expect-error — a bounded window states its size (`limitOf`)
-      h.runtime.defineResource(
-        {
-          key: "nolimit",
-          schema: rowsSchema,
-          keyed: { keyOf },
-          validateParams: () => {},
-        },
-        {
-          routes: identityPlan("t"),
-          membership: { kind: "window", windowIdsOf: async () => [] },
-          loader: async () => [],
-        },
-      ),
+      h.runtime.defineResource(keyedInput("nolimit"), {
+        routes: identityPlan("t"),
+        membership: { kind: "window", windowIdsOf: async () => [] },
+        loader: async () => [],
+      }),
     ).toThrow(/requires limitOf/);
   });
 
@@ -1305,22 +1298,14 @@ describe("membership — registration guards", () => {
     const h = createHarness();
     expect(() =>
       // @ts-expect-error — every ScopePolicy arm requires `routes`
-      h.runtime.defineResource(
-        {
-          key: "bad3",
-          schema: rowsSchema,
-          keyed: { keyOf },
-          validateParams: () => {},
+      h.runtime.defineResource(keyedInput("bad3"), {
+        membership: {
+          kind: "window",
+          windowIdsOf: async () => [],
+          limitOf: () => 1,
         },
-        {
-          membership: {
-            kind: "window",
-            windowIdsOf: async () => [],
-            limitOf: () => 1,
-          },
-          loader: async () => [],
-        },
-      ),
+        loader: async () => [],
+      }),
     ).toThrow(/membership requires routes/);
   });
 
@@ -1330,15 +1315,10 @@ describe("membership — registration guards", () => {
     const h = createHarness();
     expect(() =>
       // @ts-expect-error — routes with no membership / scopedMembership
-      h.runtime.defineResource(
-        {
-          key: "bad4",
-          schema: rowsSchema,
-          keyed: { keyOf },
-          validateParams: () => {},
-        },
-        { routes: identityPlan("t"), loader: async () => [] },
-      ),
+      h.runtime.defineResource(keyedInput("bad4"), {
+        routes: identityPlan("t"),
+        loader: async () => [],
+      }),
     ).toThrow(/"routes" requires a membership/);
   });
 });

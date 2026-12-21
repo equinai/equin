@@ -301,15 +301,18 @@ describe("serveCollectionOn — a window collection", () => {
         window: () => initial,
         rows: () => [],
       });
-      // @ts-expect-error — not declared `count: true`: no `count`
-      serveCollectionOn(h.runtime, windowCollection(key("t")), {
+      // One line: TypeScript 6 reports a failed overload at the call,
+      // TypeScript 7 at the field.
+      const uncounted = windowCollection(key("t"));
+      const served = {
         source: "external",
         changes: "notified",
         keyText,
         window: () => initial,
         rows: () => [],
-        count: () => 0,
-      });
+      } as const;
+      // @ts-expect-error — not declared `count: true`: no `count`
+      serveCollectionOn(h.runtime, uncounted, { ...served, count: () => 0 });
     };
     expect(typeof typesOnly).toBe("function");
   });
@@ -503,16 +506,20 @@ describe("serveCollectionOn — whileSubscribed and throttleMs", () => {
 
   test("a silent collection takes neither hook — in its type, and at runtime", () => {
     const h = createHarness();
-    const typesOnly = () =>
-      // @ts-expect-error — no change signal to react to: `throttleMs` is a `"notified"` collection's
-      serveCollectionOn(h.runtime, windowCollection(key("silent-types")), {
+    const typesOnly = () => {
+      // One line: TypeScript 6 reports a failed overload at the call,
+      // TypeScript 7 at the field.
+      const silent = windowCollection(key("silent-types"));
+      const fixed = {
         source: "external",
         changes: { fixed: { reason: "a demo pack" } },
         keyText,
         window: () => [],
         rows: () => [],
-        throttleMs: 10,
-      });
+      } as const;
+      // @ts-expect-error — no change signal to react to: `throttleMs` is a `"notified"` collection's
+      serveCollectionOn(h.runtime, silent, { ...fixed, throttleMs: 10 });
+    };
     expect(typeof typesOnly).toBe("function");
     expect(() =>
       serveCollectionOn(h.runtime, windowCollection(key("silent")), {

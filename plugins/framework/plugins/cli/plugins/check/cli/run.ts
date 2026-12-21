@@ -406,6 +406,8 @@ const run: CliAction<
         console.log(
           `      whole-tree read (${w.kind === "debt" ? `debt, ${w.task}` : "sanctioned"}): ${w.reason}`,
         );
+      if (c.advisory !== undefined)
+        console.log(`      advisory (never fails the pass): ${c.advisory.why}`);
     }
     return;
   }
@@ -530,8 +532,10 @@ const run: CliAction<
         // Not `performance.timeOrigin + wallStartMs`, which would bake in
         // `timeOrigin`'s process-start capture error (~6ms under load) and
         // every nap since the process started.
-        onCheckDone: (id, durationMs, wallStartMs, result) => {
-          if (!result.ok) {
+        onCheckDone: (id, durationMs, wallStartMs, result, advisory) => {
+          // An advisory check's failure did not fail the pass: nothing to
+          // deliver, and no part of a killed-pass verdict.
+          if (!result.ok && !advisory) {
             if (result.inconclusive) inconclusive.push(id);
             else failures.push({ id, result });
           }

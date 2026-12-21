@@ -135,14 +135,12 @@ describe("liveCollection — the `arms` overload", () => {
         maxLimit: 30,
       } as const;
       // A union needs nothing beside `arms`: every window pages.
-      liveCollection("t.a", { ...spec, arms: { discriminator: "kind" } });
-      // Overload resolution reports some refusals at the call, not the field.
+      const union = { ...spec, arms: { discriminator: "kind" } } as const;
+      liveCollection("t.a", union);
+      // A refused call is one line: TypeScript 6 reports a failed overload at
+      // the call, TypeScript 7 at the field.
       // @ts-expect-error — a union's rows are no entity's
-      liveCollection("t.b", {
-        ...spec,
-        arms: { discriminator: "kind" },
-        from: entityRef("runs", RUN),
-      });
+      liveCollection("t.b", { ...union, from: entityRef("runs", RUN) });
       // Scoped columns (a surface's custom columns) join every arm.
       const scoped = liveCollection("t.c", {
         ...spec,
@@ -152,10 +150,7 @@ describe("liveCollection — the `arms` overload", () => {
       const _flag: true = scoped.scopedColumns;
       void _flag;
       // @ts-expect-error — the discriminator is a row field
-      liveCollection("t.d", {
-        ...spec,
-        arms: { discriminator: "nope" },
-      });
+      liveCollection("t.d", { ...spec, arms: { discriminator: "nope" } });
     };
     void _typesOnly;
   });

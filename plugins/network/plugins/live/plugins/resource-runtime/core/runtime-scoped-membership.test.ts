@@ -41,6 +41,15 @@ import { defineRoutedTable } from "./testing/routed-fixture";
 
 const rowsSchema = z.array(z.object({ id: z.string(), n: z.number() }));
 const keyOf = (r: unknown) => (r as { id: string }).id;
+// A keyed descriptor for the refused registrations: a refused call starts on
+// one line, since TypeScript 6 reports a failed overload at the call and
+// TypeScript 7 at the argument it elaborates.
+const keyedInput = (key: string) => ({
+  key,
+  schema: rowsSchema,
+  keyed: { keyOf },
+  validateParams: () => {},
+});
 
 // Every alias here is routed (its identity route, the shared fixture): scoped
 // changes reach an entry only through its routes since P8 step 23a.
@@ -901,21 +910,13 @@ describe("scopedMembership — registration guards", () => {
       // directive pins the type's behaviour as a test. The runtime guard below
       // is the backstop for a caller who casts past the type.
       // @ts-expect-error — every ScopePolicy arm requires `routes`
-      h.runtime.defineResource(
-        {
-          key: "bad2",
-          schema: rowsSchema,
-          keyed: { keyOf },
-          validateParams: () => {},
+      h.runtime.defineResource(keyedInput("bad2"), {
+        scopedMembership: {
+          orderOf: async () => [],
+          orderSignatureOf: () => "",
         },
-        {
-          scopedMembership: {
-            orderOf: async () => [],
-            orderSignatureOf: () => "",
-          },
-          loader: async () => [],
-        },
-      ),
+        loader: async () => [],
+      }),
     ).toThrow(/scopedMembership requires routes/);
   });
 });

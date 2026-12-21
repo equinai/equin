@@ -107,12 +107,15 @@ export interface RunChecksOptions {
    * its verdict — a cached or joined one included. The fourth argument is what a
    * caller needs to deliver the verdict somewhere other than the console (the
    * host audit files a report per failing check: `check --file-reports`).
+   * `advisory` is the check's `Check.advisory` declaration: its failure did not
+   * fail the run, so a caller delivering failures skips it.
    */
   onCheckDone?: (
     id: string,
     durationMs: number,
     wallStartMs: number,
     result: CheckResult,
+    advisory: boolean,
   ) => void;
   /**
    * How many checks may run at once. Omitted, the run is UNBOUNDED — every
@@ -960,6 +963,7 @@ export async function runChecks(
           if (outcome) {
             transcript?.record({
               checkId: check.id,
+              advisory: check.advisory !== undefined,
               result: outcome.result,
               cached: outcome.cached,
               sharedFrom: outcome.sharedFrom,
@@ -1053,6 +1057,7 @@ export async function runChecks(
 
   let allOk = true;
   let anyInconclusive = false;
+  let anyAdvisory = false;
   // Selection-ordered, deliberately unlike the transcript's completion order: a
   // terminal summary printed once is easier to read (and to diff across runs) in
   // the order the checks were named.
@@ -1065,7 +1070,13 @@ export async function runChecks(
     sharedFrom,
     observations,
   } of results) {
-    options?.onCheckDone?.(check.id, durationMs, wallStart, result);
+    options?.onCheckDone?.(
+      check.id,
+      durationMs,
+      wallStart,
+      result,
+      check.advisory !== undefined,
+    );
     if (result.ok) {
       log(`• ${check.id} ... ok${provenance(cached, sharedFrom)}`, "stdout");
       emitObservations(observations);
@@ -1077,6 +1088,16 @@ export async function runChecks(
       anyInconclusive = true;
       log(
         `⚠ ${check.id} ... inconclusive — ${result.message.split("\n")[0]}`,
+        "stdout",
+      );
+      emitObservations(observations);
+      emitDetail(check, result);
+    } else if (check.advisory) {
+      // Declared non-gating (`Check.advisory`): reported in full, allOk
+      // untouched. Not cached either — it stays `ok: false`.
+      anyAdvisory = true;
+      log(
+        `⚠ ${check.id} ... advisory${provenance(false, sharedFrom)}`,
         "stdout",
       );
       emitObservations(observations);
@@ -1118,6 +1139,13 @@ export async function runChecks(
     const note =
       "\nNote: some check(s) were inconclusive for environmental reasons (host-load timeout, " +
       "unlaunchable browser). They are non-fatal and NOT cached — they re-run and re-verify next build.";
+    log(note, "stdout");
+    trailer.push(note);
+  }
+  if (allOk && anyAdvisory) {
+    const note =
+      "\nNote: advisory check(s) above found something. They never fail the pass; " +
+      "each one's description and `advisory.why` (`./equin check --list`) say what it watches for.";
     log(note, "stdout");
     trailer.push(note);
   }

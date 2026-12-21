@@ -524,13 +524,9 @@ function useFormValues(
     // @ts-expect-error TS2322 — a count with a non-array columns
     columns: 1,
   });
+  // One line: TypeScript 6 reports this TS2769 at the call, TypeScript 7 at `nope`.
   // @ts-expect-error TS2769 — a nullable count's where with an unknown column (the collection signature and the nullable count are both candidates for a `C | null`; the count's chain names `nope`)
-  useLive(maybeCounted, {
-    count: true,
-    where: {
-      nope: 1,
-    },
-  });
+  useLive(maybeCounted, { count: true, where: { nope: 1 } });
   useLive(windowed, {
     where: { flag: true },
     // @ts-expect-error TS2322 — select on a window, beside where

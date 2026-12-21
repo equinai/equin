@@ -34,14 +34,15 @@ describe("central serveValue — recomputeOn (T15)", () => {
         loader: () => ({ n: 0 }),
         recomputeOn: [external],
       });
-      // An overloaded call reports it at the call.
-      // @ts-expect-error — a db value has no `notify`: not an upstream
-      serveValue(central, {
+      // One line: TypeScript 6 reports a failed overload at the call,
+      // TypeScript 7 at the argument.
+      const notified = {
         source: "external",
         changes: "notified",
         loader: () => ({ n: 0 }),
-        recomputeOn: [db],
-      });
+      } as const;
+      // @ts-expect-error — a db value has no `notify`: not an upstream
+      serveValue(central, { ...notified, recomputeOn: [db] });
     };
     expect(typeof typeOnly).toBe("function");
   });

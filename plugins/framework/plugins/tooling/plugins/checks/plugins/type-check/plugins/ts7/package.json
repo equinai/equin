@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-framework-tooling-checks-type-check-ts7",
+  "description": "The advisory ts7:bun-check check: Bun's own type checker (bun check, a TypeScript 7 port) over the root tsconfig, under the check run's host grant, so code that stops compiling under TypeScript 7 is reported on every pass while the repo still runs TypeScript 6. Never fails the pass.",
+  "version": "0.0.1",
+  "private": true
+}

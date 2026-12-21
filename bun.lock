@@ -4817,6 +4817,10 @@
       "name": "@equin/plugin-framework-tooling-checks-type-check-backstop",
       "version": "0.0.1",
     },
+    "plugins/framework/plugins/tooling/plugins/checks/plugins/type-check/plugins/ts7": {
+      "name": "@equin/plugin-framework-tooling-checks-type-check-ts7",
+      "version": "0.0.1",
+    },
     "plugins/framework/plugins/tooling/plugins/checks/plugins/unscoped-highlight-pseudo": {
       "name": "@equin/plugin-framework-tooling-checks-unscoped-highlight-pseudo",
       "version": "0.0.1",
@@ -11707,6 +11711,8 @@
     "@equin/plugin-framework-tooling-checks-type-check": ["@equin/plugin-framework-tooling-checks-type-check@workspace:plugins/framework/plugins/tooling/plugins/checks/plugins/type-check"],
 
     "@equin/plugin-framework-tooling-checks-type-check-backstop": ["@equin/plugin-framework-tooling-checks-type-check-backstop@workspace:plugins/framework/plugins/tooling/plugins/checks/plugins/type-check/plugins/backstop"],
+
+    "@equin/plugin-framework-tooling-checks-type-check-ts7": ["@equin/plugin-framework-tooling-checks-type-check-ts7@workspace:plugins/framework/plugins/tooling/plugins/checks/plugins/type-check/plugins/ts7"],
 
     "@equin/plugin-framework-tooling-checks-unscoped-highlight-pseudo": ["@equin/plugin-framework-tooling-checks-unscoped-highlight-pseudo@workspace:plugins/framework/plugins/tooling/plugins/checks/plugins/unscoped-highlight-pseudo"],
 

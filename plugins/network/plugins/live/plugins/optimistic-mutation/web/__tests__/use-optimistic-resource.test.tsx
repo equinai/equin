@@ -1526,32 +1526,25 @@ describe("useOptimisticResource — a scoped `all` set ({ where })", () => {
       apply: (rows: BlockRow[]) => rows,
       mutate: async () => {},
     };
+    const wholeOpts = {
+      apply: (rows: { id: string }[]) => rows,
+      mutate: async () => {},
+    };
+    const move = { label: "Page", describe: "move" };
+    const write = async () => {};
+    // Each refused call is one line: TypeScript 6 reports a failed overload at
+    // the call, TypeScript 7 at the argument.
+    const scoped = scopedBlocks;
     const useTypeOnly = () => {
-      useOptimisticResource(scopedBlocks, { where: { pageId: "p" } }, opts);
+      useOptimisticResource(scoped, { where: { pageId: "p" } }, opts);
       // @ts-expect-error — a scope names exactly the `by` fields
-      useOptimisticResource(scopedBlocks, { where: { id: "p" } }, opts);
+      useOptimisticResource(scoped, { where: { id: "p" } }, opts);
       // @ts-expect-error — no extra field beside the scope
-      useOptimisticResource(
-        scopedBlocks,
-        { where: { pageId: "p", text: "t" } },
-        opts,
-      );
+      useOptimisticResource(scoped, { where: { pageId: "p", text: "" } }, opts);
       // @ts-expect-error — a set declared without `by` has no scope
-      useOptimisticResource(
-        whole,
-        { where: { pageId: "p" } },
-        {
-          apply: (rows: { id: string }[]) => rows,
-          mutate: async () => {},
-        },
-      );
+      useOptimisticResource(whole, { where: { pageId: "p" } }, wholeOpts);
       // @ts-expect-error — the detached form takes the same scope
-      enqueueDetachedWrite(
-        scopedBlocks,
-        { pageId: "p" },
-        { label: "Page", describe: "move" },
-        async () => {},
-      );
+      enqueueDetachedWrite(scoped, { pageId: "p" }, move, write);
     };
     expect(typeof useTypeOnly).toBe("function");
   });

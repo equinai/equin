@@ -509,18 +509,21 @@ describe("liveCollection — tree", () => {
 
   test("tsc: the parent is a nullable field of the id's type; no tree on a lookup or `all` set", () => {
     // Never called — the assertions are the `@ts-expect-error`s.
+    const lookupTree = {
+      fields: T,
+      id: "id",
+      tree: { parent: "parentId", rank: "rank" },
+    } as const;
     const declare = () => [
       liveCollection("test.live-collection.tree-parent", {
         ...spec,
         // @ts-expect-error — `note` is not nullable: no root could be spelled
         tree: { parent: "note", rank: "rank" },
       }),
+      // One line: TypeScript 6 reports a failed overload at the call,
+      // TypeScript 7 at the argument.
       // @ts-expect-error — a tree is a window's (no overload takes it without `default`)
-      liveCollection("test.live-collection.tree-lookup", {
-        fields: T,
-        id: "id",
-        tree: { parent: "parentId", rank: "rank" },
-      }),
+      liveCollection("test.live-collection.tree-lookup", lookupTree),
     ];
     expect(typeof declare).toBe("function");
   });

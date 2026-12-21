@@ -14,6 +14,7 @@ import type { ThreadSummary } from "./thread-watch";
 function outcome(over: Partial<TranscriptOutcome>): TranscriptOutcome {
   return {
     checkId: "some:check",
+    advisory: false,
     result: { ok: true },
     cached: false,
     sharedFrom: null,
@@ -82,6 +83,21 @@ describe("renderOutcomeBlock", () => {
       "⚠ some:check ... inconclusive — host too loaded",
       "  host too loaded\n  detail",
       "  hint: retry",
+    ]);
+  });
+
+  test("an advisory check's failure is a ⚠ advisory line, never FAIL, with its full message", () => {
+    expect(
+      renderOutcomeBlock(
+        outcome({
+          advisory: true,
+          result: { ok: false, message: "drift\nmore", hint: "fix it" },
+        }),
+      ),
+    ).toEqual([
+      "⚠ some:check ... advisory",
+      "  drift\n  more",
+      "  hint: fix it",
     ]);
   });
 

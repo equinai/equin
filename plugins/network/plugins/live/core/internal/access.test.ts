@@ -28,34 +28,33 @@ describe("access — on the descriptor the runtime registers", () => {
   test("a collection refuses it — a type error, and a throw at declaration", () => {
     const refused =
       /`access` is not available on a collection.*per-tuple design first/;
+    // Each refused call is one line: TypeScript 6 reports a failed overload
+    // at the call or the field, TypeScript 7 at the field it chose.
+    const windowSpec = {
+      fields: F,
+      id: "id",
+      sortable: ["n"],
+      default: { orderBy: [["n", "asc"]], limit: 10 },
+      maxLimit: 50,
+      count: true,
+    } as const;
+    const allSpec = {
+      fields: F,
+      id: "id",
+      all: { orderBy: [["n", "asc"]], max: 10 },
+    } as const;
+    const lookupSpec = { fields: F, id: "id" } as const;
     expect(() =>
-      liveCollection("test.access.window", {
-        fields: F,
-        id: "id",
-        sortable: ["n"],
-        default: { orderBy: [["n", "asc"]], limit: 10 },
-        maxLimit: 50,
-        count: true,
-        // @ts-expect-error -- a collection declares no visitor access
-        access,
-      }),
+      // @ts-expect-error -- a collection declares no visitor access
+      liveCollection("test.access.window", { ...windowSpec, access }),
     ).toThrow(refused);
     expect(() =>
-      liveCollection("test.access.all", {
-        fields: F,
-        id: "id",
-        all: { orderBy: [["n", "asc"]], max: 10 },
-        // @ts-expect-error -- a collection declares no visitor access
-        access,
-      }),
+      // @ts-expect-error -- a collection declares no visitor access
+      liveCollection("test.access.all", { ...allSpec, access }),
     ).toThrow(refused);
     expect(() =>
-      liveCollection("test.access.lookup", {
-        fields: F,
-        id: "id",
-        // @ts-expect-error -- a collection declares no visitor access
-        access,
-      }),
+      // @ts-expect-error -- a collection declares no visitor access
+      liveCollection("test.access.lookup", { ...lookupSpec, access }),
     ).toThrow(refused);
     for (const k of [
       "test.access.window",

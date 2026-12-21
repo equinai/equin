@@ -446,37 +446,38 @@ export type _PresenceRow = Expect<
   Equal<z.infer<typeof boolPresence.exposure.row>, { starred: boolean }>
 >;
 // Type-only: refused declarations, never called (each would throw at runtime).
+// Each refused declaration is bound first and the call written on one line:
+// TypeScript 6 reports a failed overload at the call, TypeScript 7 at the
+// argument, and the `@ts-expect-error` must cover both.
 export const _refusedExposes = (): void => {
+  const parent = entityRef("tasks", {});
   // A server-only field cannot be exposed.
-  // @ts-expect-error — `hash` is server-only.
-  defineExtensionShape({
+  const serverOnlyExposed = {
     key: "taskId",
     fields: { track: enumTextField(["sidequest"] as const), hash: textField() },
     serverOnly: ["hash"],
-    exposes: {
-      parent: entityRef("tasks", {}),
-      name: "track",
-      fields: { hash: { label: "Hash" } },
-    },
-  });
+    exposes: { parent, name: "track", fields: { hash: { label: "Hash" } } },
+  } as const;
+  // @ts-expect-error — `hash` is server-only.
+  defineExtensionShape(serverOnlyExposed);
   // What a missing row reads is derived — `absent` no longer exists.
-  defineExtensionShape({
+  const absentAuthored = {
     key: "taskId",
     fields: { track: enumTextField(["main", "sidequest"] as const) },
-    // @ts-expect-error — `absent` is not authored.
     exposes: {
-      parent: entityRef("tasks", {}),
+      parent,
       name: "track",
       fields: { track: { label: "Track", absent: "main" } },
     },
-  });
+  } as const;
+  // @ts-expect-error — `absent` is not authored.
+  defineExtensionShape(absentAuthored);
   // Options name every value of the field.
-  // @ts-expect-error — "main" has no option.
-  defineExtensionShape({
+  const optionMissing = {
     key: "taskId",
     fields: { track: enumTextField(["main", "sidequest"] as const) },
     exposes: {
-      parent: entityRef("tasks", {}),
+      parent,
       name: "track",
       fields: {
         track: {
@@ -485,14 +486,15 @@ export const _refusedExposes = (): void => {
         },
       },
     },
-  });
+  } as const;
+  // @ts-expect-error — "main" has no option.
+  defineExtensionShape(optionMissing);
   // A boolean presence's options name "true" and "false".
-  // @ts-expect-error — "false" has no option.
-  defineExtensionShape({
+  const presenceOptionMissing = {
     key: "taskId",
     fields: {},
     exposes: {
-      parent: entityRef("tasks", {}),
+      parent,
       name: "starred",
       presence: {
         id: "starred",
@@ -500,14 +502,15 @@ export const _refusedExposes = (): void => {
         options: { true: { label: "Starred" } },
       },
     },
-  });
+  } as const;
+  // @ts-expect-error — "false" has no option.
+  defineExtensionShape(presenceOptionMissing);
   // A field a missing row reads as NULL labels "null" too.
-  // @ts-expect-error — "null" has no option.
-  defineExtensionShape({
+  const nullOptionMissing = {
     key: "taskId",
     fields: { ok: boolField({ label: "Status" }) },
     exposes: {
-      parent: entityRef("tasks", {}),
+      parent,
       name: "health",
       fields: {
         ok: {
@@ -515,7 +518,9 @@ export const _refusedExposes = (): void => {
         },
       },
     },
-  });
+  } as const;
+  // @ts-expect-error — "null" has no option.
+  defineExtensionShape(nullOptionMissing);
 };
 // Options over a nullable boolean: every value by its canonical spelling.
 const labelledVerdict = defineExtensionShape({

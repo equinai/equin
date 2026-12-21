@@ -26,6 +26,8 @@ import type { StallCpu, StallHeld, ThreadSummary } from "./thread-watch";
  */
 export interface TranscriptOutcome {
   checkId: string;
+  /** The check declares `Check.advisory`: a failure is reported, non-fatal. */
+  advisory: boolean;
   result: CheckResult;
   cached: boolean;
   /** The run this verdict was adopted from (`CheckOutcome.sharedFrom`). */
@@ -58,7 +60,8 @@ function indent(text: string): string {
  * console concern and the very reason this file exists. Nothing here is elided.
  */
 export function renderOutcomeBlock(outcome: TranscriptOutcome): string[] {
-  const { checkId, result, cached, sharedFrom, observations } = outcome;
+  const { checkId, advisory, result, cached, sharedFrom, observations } =
+    outcome;
   const lines: string[] = [];
 
   if (result.ok) {
@@ -67,6 +70,8 @@ export function renderOutcomeBlock(outcome: TranscriptOutcome): string[] {
     lines.push(
       `⚠ ${checkId} ... inconclusive — ${result.message.split("\n")[0]}`,
     );
+  } else if (advisory) {
+    lines.push(`⚠ ${checkId} ... advisory${provenance(false, sharedFrom)}`);
   } else {
     lines.push(`• ${checkId} ... FAIL${provenance(false, sharedFrom)}`);
   }

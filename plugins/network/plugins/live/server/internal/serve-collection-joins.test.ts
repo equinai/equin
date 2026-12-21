@@ -554,21 +554,24 @@ describe("serveCollection — default scopes", () => {
   });
 
   test("an `unless` naming no filterable column is a type error, and throws at module eval past a cast", () => {
+    // Over the base's own columns: no callback to type, and one line, so the
+    // directive covers TypeScript 6 (the call) and 7 (the argument) alike.
+    const own = liveCollection(`test.live.joins-${seq++}`, {
+      fields: {
+        id: SONG_FIELDS.id,
+        title: SONG_FIELDS.title,
+        createdAt: SONG_FIELDS.createdAt,
+      },
+      id: "id",
+      sortable: ["title"],
+      default: { orderBy: [["title", "asc"]], limit: 10 },
+      maxLimit: 50,
+    });
+    const defaults = [{ unless: "createdAt", where: sql`true` }] as const;
+    const db = recordingQueryDb().db;
     expect(() =>
       // @ts-expect-error — `unless` is typed to the collection's filterable names.
-      compileCollection(collection(), {
-        from: songs,
-        joins: [artistJoin(), labelJoin],
-        columns: {
-          lastPlayedAt: (j) => j.base.createdAt,
-          plays: (j) => j.base.createdAt,
-          artistName: (j) => j.artist.name,
-          labelName: (j) => j.label.name,
-          c1: (j) => j.base.title,
-        },
-        defaults: [{ unless: "createdAt", where: sql`true` }],
-        db: recordingQueryDb().db,
-      }),
+      compileCollection(own, { from: songs, defaults, db }),
     ).toThrow(/names no filterable column/);
   });
 });
@@ -1133,15 +1136,20 @@ describe("serveCollection with joins — A4 / T2", () => {
       id: "id",
     });
   const db = recordingQueryDb().db;
+  // A refused call is one line: TypeScript 6 reports a failed overload at the
+  // call, TypeScript 7 inside the argument.
+  const baseArtist = {
+    name: () => ({ from: "base" as const, col: artists.name }),
+  };
+  const playbackArtist = {
+    name: () => ({ from: "playback" as const, col: artists.name }),
+  };
 
   test("a base ColumnRef naming another table's column throws", () => {
+    const base = { from: songs, db };
     expect(() =>
       // @ts-expect-error — a hand-written ref naming another table's column (T2)
-      compileCollection(lookupOnly(), {
-        from: songs,
-        columns: { name: () => ({ from: "base", col: artists.name }) },
-        db,
-      }),
+      compileCollection(lookupOnly(), { ...base, columns: baseArtist }),
     ).toThrow(/is not a column of the base table "songs"/);
   });
 
@@ -1158,14 +1166,10 @@ describe("serveCollection with joins — A4 / T2", () => {
   });
 
   test("a join column that is not its table's throws", () => {
+    const joined = { from: songs, joins: [playbackJoin], db };
     expect(() =>
       // @ts-expect-error — a hand-written ref naming another table's column (T2)
-      compileCollection(lookupOnly(), {
-        from: songs,
-        joins: [playbackJoin],
-        columns: { name: () => ({ from: "playback", col: artists.name }) },
-        db,
-      }),
+      compileCollection(lookupOnly(), { ...joined, columns: playbackArtist }),
     ).toThrow(/is not a column of join "playback"/);
   });
 

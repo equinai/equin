@@ -389,6 +389,20 @@ export interface Check {
    */
   heavyChildren?: { what: string };
   /**
+   * DECLARES that this check's failure is reported but never fails the pass:
+   * a non-passing verdict prints as `⚠ <id> ... advisory`, with its full
+   * message, and the pass (and so `build` and `push`) still succeeds. `why`
+   * says why the check cannot gate — usually that it watches for drift the
+   * repo has decided not to block on yet (`ts7:bun-check`: errors under a
+   * TypeScript the repo does not run).
+   *
+   * A declaration, not a result flag, so a gating check has no way to return a
+   * soft failure, and `./equin check --list` can say which checks are
+   * advisory. Its failure is never cached (only a pass is), so it re-runs and
+   * stays visible until it is fixed.
+   */
+  advisory?: { why: string };
+  /**
    * Cache-signature contribution. Combined with the working-tree content hash
    * to key a recorded PASS, so an unchanged tree can reuse a prior green run
    * (e.g. `push` reusing `build`'s checks):

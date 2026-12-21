@@ -43453,6 +43453,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                     - Register: `defineSupervisedJob('type-check.backstop')`
                   - Cli:
                     - Uses: `framework/tooling/checks/type-check.readTypeCheckTree`
+                - **`ts7`** — The advisory ts7:bun-check check: Bun's own type checker (bun check, a TypeScript 7 port) over the root tsconfig, under the check run's host grant, so code that stops compiling under TypeScript 7 is reported on every pass while the repo still runs TypeScript 6. Never fails the pass.
             - **`unscoped-highlight-pseudo`**
         - **`codegen`** — Plugin doc generation and registry codegen
           - Core:
@@ -50723,9 +50724,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 176 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+        - Imported by: 177 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
           - `infra` ×44
-          - `framework` ×29
+          - `framework` ×30
           - `apps` ×26
           - `debug` ×16
           - `conversations` ×11

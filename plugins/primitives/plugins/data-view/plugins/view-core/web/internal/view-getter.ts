@@ -25,16 +25,12 @@ interface Entry {
 class ViewGetterCache {
   private readonly entries = new Map<string, Entry>();
 
-  get<I extends readonly unknown[], T>(
-    id: string,
-    inputs: I,
-    derive: (...inputs: I) => T,
-  ): T {
+  get<T>(id: string, inputs: readonly unknown[], derive: () => T): T {
     const hit = this.entries.get(id);
     if (hit !== undefined && sameInputs(hit.inputs, inputs)) {
       return hit.value as T;
     }
-    const value = derive(...inputs);
+    const value = derive();
     this.entries.set(id, { inputs, value });
     return value;
   }
@@ -46,6 +42,9 @@ function sameInputs(a: readonly unknown[], b: readonly unknown[]): boolean {
   return true;
 }
 
+/** A tuple's mutable form: what a function's parameter list is. */
+type Mutable<I extends readonly unknown[]> = { -readonly [K in keyof I]: I[K] };
+
 /**
  * Mint a `ViewGetter`. `inputsFor(id)` names the raw, already-stable slots the
  * value derives from (stored config value, stored ephemeral blob, a primitive),
@@ -53,14 +52,22 @@ function sameInputs(a: readonly unknown[], b: readonly unknown[]): boolean {
  * changed for that id. The getter's own identity follows `inputsFor`/`derive`,
  * but the values it returns stay put across those changes — that is the
  * contract.
+ *
+ * `inputsFor` returns `[a, b] as const`, a readonly tuple; `derive` takes
+ * it as its parameters (`(view, collapsed) => …`), a mutable tuple, which
+ * TypeScript 7 does not let a readonly one stand for. So `derive` is typed
+ * over the mutable form of `I`, and `I` is inferred from `inputsFor` alone.
  */
 export function useViewGetter<I extends readonly unknown[], T>(
   inputsFor: (id: string) => I,
-  derive: (...inputs: I) => T,
+  derive: (...inputs: NoInfer<Mutable<I>>) => T,
 ): ViewGetter<T> {
   const [cache] = useState(() => new ViewGetterCache());
   const get = useCallback(
-    (id: string): T => cache.get(id, inputsFor(id), derive),
+    (id: string): T => {
+      const inputs = inputsFor(id);
+      return cache.get(id, inputs, () => derive(...inputs));
+    },
     [cache, inputsFor, derive],
   );
   return get as ViewGetter<T>;
