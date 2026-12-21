@@ -18,13 +18,15 @@
  * invisible.
  *
  * MEASURED COST of the fresh-skip path on this repo: the walk of `plugins/` for
- * the inputs, plus their stats, plus one `git rev-parse` when `root` is
+ * the inputs and their fingerprints, plus one `git rev-parse` when `root` is
  * defaulted. A full readdir walk grew with the tree (4,044 dirs at ~126 ms on
- * 2026-07-30; 8,307 dirs at ~0.5 s, mostly sys, on 2026-11-06), so the walk
- * keeps each directory's listing under its stat stamp (`./dir-listing.ts`) and
- * re-reads only the directories that changed: ~40 ms of stats otherwise. The
- * walk is deliberately left correct rather than narrowed to the plugin-tree
- * convention:
+ * 2026-07-30; 8,307 dirs at ~0.5 s, mostly sys, on 2026-11-06); a stat of
+ * every directory against a kept listing still did (11,366 dirs at ~0.13 s CPU,
+ * 0.5–1 s wall under load, on 2026-12-21). So the walk asks the checkout's
+ * fsmonitor daemon what changed since its record (`./fsmonitor-changes.ts`)
+ * and looks again only at that (`./dir-listing.ts`), stat'ing every directory
+ * only when the daemon cannot say. The walk is deliberately left correct rather
+ * than narrowed to the plugin-tree convention:
  * `workspaces: ["plugins/**"]` admits a `package.json` at any depth, and missing
  * one would silently skip a needed install.
  *
@@ -56,7 +58,12 @@ import { installEventsOn } from "@plugins/installer/cli";
 import { PRODUCT_NAME } from "@plugins/framework/plugins/product-name/core";
 import { acquireCheckoutLock } from "./checkout-lock";
 import { assertHostPlatformPackages } from "./host-platform-packages";
-import { walkFilesWithListing } from "./dir-listing";
+import {
+  type ChangeSource,
+  fileFingerprint,
+  walkFilesWithListing,
+} from "./dir-listing";
+import { fsmonitorChangeSource } from "./fsmonitor-changes";
 
 /**
  * The freshness stamp, INSIDE `node_modules` on purpose: the stamp can never
@@ -173,6 +180,12 @@ export interface EnsureDepsOptions {
    * walked: measured cheaper than asking git for an untracked listing.
    */
   files?: readonly string[];
+  /**
+   * @internal TEST SEAM. What changed under the walked roots since the walk's
+   * record; production callers pass nothing and get the checkout's fsmonitor
+   * daemon (`./fsmonitor-changes.ts`).
+   */
+  changes?: ChangeSource;
   /**
    * @internal TEST SEAM. Overrides how the install is run, so the test suite can
    * exercise the freshness gate, the under-lock re-check and the failure wording
@@ -310,12 +323,27 @@ function isDepInput(rel: string, walkRoots: readonly string[]): boolean {
 }
 
 /**
+ * The dep inputs: every path, repo-relative, and the fingerprints the walk
+ * already holds for the workspace-side ones it served (current as of the
+ * change source's answer, so the fast path need not stat them again).
+ */
+interface DepInputs {
+  rels: string[];
+  known: ReadonlyMap<string, string>;
+}
+
+/**
  * Every dep input's path, repo-relative: the root manifests, the patches they
  * apply, plus the workspace-side inputs — filtered out of `files` when the caller holds the
- * checkout's set, walked otherwise — reading only the directories that changed
- * since the last walk (`walkFilesWithListing`).
+ * checkout's set, walked otherwise — looking only at what changed since the
+ * last walk (`walkFilesWithListing`).
  */
-function listDepInputs(root: string, files?: readonly string[]): string[] {
+async function listDepInputs(
+  root: string,
+  files: readonly string[] | undefined,
+  changes: ChangeSource,
+): Promise<DepInputs> {
+  const known = new Map<string, string>();
   const rels = new Set<string>([
     "bun.lock",
     "package.json",
@@ -326,17 +354,21 @@ function listDepInputs(root: string, files?: readonly string[]): string[] {
   if (files) {
     for (const rel of files) if (isDepInput(rel, walkRoots)) rels.add(rel);
   } else {
-    const walked = walkFilesWithListing(
+    const walked = await walkFilesWithListing(
       root,
       walkRoots,
       SKIP_DIRS,
       INPUT_NAMES,
       join(root, LISTING_REL),
+      changes,
     );
-    for (const rel of walked.files)
-      if (isDepInput(rel, walkRoots)) rels.add(rel);
+    for (const { rel, fingerprint } of walked.files) {
+      if (!isDepInput(rel, walkRoots)) continue;
+      rels.add(rel);
+      known.set(rel, fingerprint);
+    }
   }
-  return [...rels].sort();
+  return { rels: [...rels].sort(), known };
 }
 
 /**
@@ -352,14 +384,17 @@ function listDepInputs(root: string, files?: readonly string[]): string[] {
 function computeDepSignature(
   root: string,
   inputs: readonly string[],
+  known: ReadonlyMap<string, string> = new Map(),
 ): DepSignature {
   const lines = inputs.map((rel) => {
+    const held = known.get(rel);
+    if (held !== undefined) return `${rel}\t${held}`;
     // `throwIfNoEntry: false` narrows the tolerated error to ENOENT; EACCES and
     // friends still throw. Absent is a legitimate INPUT STATE (no provision
     // registry yet, no `bun.lock` in a hand-made checkout), recorded as its own
     // marker so both appearing and disappearing move the signature.
     const st = statSync(join(root, rel), { throwIfNoEntry: false });
-    return st ? `${rel}\t${st.mtimeMs}\t${st.size}` : `${rel}\t-`;
+    return st ? `${rel}\t${fileFingerprint(st)}` : `${rel}\t-`;
   });
   return {
     hash: createHash("sha256").update(lines.join("\n")).digest("hex"),
@@ -532,12 +567,20 @@ export async function ensureDeps(
   const stampPath = join(root, STAMP_REL);
 
   // Listed once per call: the SET of inputs does not change under an install
-  // (bun writes no workspace manifest); their stats are re-read each time.
-  const inputs = listDepInputs(root, opts.files);
+  // (bun writes no workspace manifest); past the fast path their stats are
+  // re-read each time.
+  const inputs = await listDepInputs(
+    root,
+    opts.files,
+    opts.changes ?? fsmonitorChangeSource(root, (line) => console.error(line)),
+  );
 
   // Fast path: no lock, no subprocess, no output.
   if (
-    freshness(readStamp(stampPath), computeDepSignature(root, inputs)).fresh
+    freshness(
+      readStamp(stampPath),
+      computeDepSignature(root, inputs.rels, inputs.known),
+    ).fresh
   ) {
     return { kind: "fresh" };
   }
@@ -569,7 +612,7 @@ export async function ensureDeps(
     // (see `EnsureDepsResult`).
     const state = freshness(
       readStamp(stampPath),
-      computeDepSignature(root, inputs),
+      computeDepSignature(root, inputs.rels),
     );
     if (state.fresh) return { kind: "installed-by-other" };
 
@@ -589,7 +632,7 @@ export async function ensureDeps(
 
     // Recompute AFTER the install: it rewrites `bun.lock`, and its postinstall
     // provisions can rewrite the provision registry.
-    writeStamp(stampPath, computeDepSignature(root, inputs));
+    writeStamp(stampPath, computeDepSignature(root, inputs.rels));
     return { kind: "installed" };
   } finally {
     release();

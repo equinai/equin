@@ -147,8 +147,11 @@ schema drift — main changing `schema.ts` without a migration is one-sided;
 
 `ensureDeps()` owns "this checkout's `node_modules` is correct for its inputs":
 freshness-gated on a `(mtimeMs,size)` signature stamped in
-`node_modules/.equin-deps` (so the common case is ~0.1 s and silent: the
-walk for its inputs re-lists only directories whose stat stamp moved,
+`node_modules/.equin-deps` (so the common case is silent and costs what
+changed, not what exists: the walk for its inputs asks the checkout's git
+fsmonitor daemon what moved since its record, `plugins/bootstrap/cli/fsmonitor-changes.ts`,
+and looks only there — stat'ing every directory and re-listing those whose
+stat stamp moved only when the daemon cannot say,
 `plugins/bootstrap/cli/dir-listing.ts`),
 serialized on `.install.lock`, and **loud** — it runs `bun install` with output
 passed through and throws a message naming the phase on failure. A `bun install`

@@ -15,6 +15,7 @@ import os from "node:os";
 import { dirname, join } from "path";
 import { flockTry } from "@plugins/packages/plugins/flock/server";
 import { acquireCheckoutLock } from "./checkout-lock";
+import { type ChangeSource, NO_CHANGE_SOURCE } from "./dir-listing";
 import { ensureDeps, type InstallOutcome } from "./ensure-deps";
 
 const STAMP_REL = join("node_modules", ".equin-deps");
@@ -398,11 +399,21 @@ test("the under-lock re-check skips an install the lock holder already did — a
   });
 
   const rec = recordingInstaller();
+  let asked!: () => void;
+  const firstLook = new Promise<void>((resolve) => (asked = resolve));
   const pending = ensureDeps({
     root: dir,
     log: silent,
     installer: rec.installer,
+    changes: (token) => {
+      asked();
+      return NO_CHANGE_SOURCE(token);
+    },
   });
+  // The waiter's first look is done (and found no stamp) once its walk got
+  // its answer and every microtask after it ran: it now waits on the lock.
+  await firstLook;
+  await new Promise((resolve) => setImmediate(resolve));
 
   // The "holder" completes its install while the waiter is blocked on the lock.
   mkdirSync(join(dir, "node_modules"), { recursive: true });
@@ -480,4 +491,53 @@ test("a root without a workspaces field is a loud error, never a vacuous pass", 
   );
 
   expect(message).toContain('has no "workspaces" array');
+});
+
+/**
+ * A change source that names exactly what a test says changed since the last
+ * answer, as git's fsmonitor daemon does for a real checkout.
+ */
+function namingSource(): {
+  changes: ChangeSource;
+  changed: (...paths: string[]) => void;
+} {
+  let seq = 0;
+  let pending: string[] = [];
+  const changes: ChangeSource = (token) => {
+    const issued = token === `builtin:t:${seq}`;
+    seq += 1;
+    const paths = pending;
+    pending = [];
+    return Promise.resolve(
+      issued
+        ? { kind: "since", token: `builtin:t:${seq}`, paths }
+        : { kind: "unknown", token: `builtin:t:${seq}` },
+    );
+  };
+  return { changes, changed: (...paths) => pending.push(...paths) };
+}
+
+test("with a change source: the record serves what it did not name, and a named manifest edit installs", async () => {
+  const dir = await seeded();
+  const source = namingSource();
+  const run = async () => {
+    const rec = recordingInstaller();
+    const result = await ensureDeps({
+      root: dir,
+      log: silent,
+      installer: rec.installer,
+      changes: source.changes,
+    });
+    return result.kind;
+  };
+  // The first answer is "unknown": a full stat, and the record takes its token.
+  expect(await run()).toBe("fresh");
+  expect(await run()).toBe("fresh");
+  touch(join(dir, "packages/alpha/package.json"), '{"name":"alpha2"}');
+  source.changed("packages/alpha/package.json");
+  expect(await run()).toBe("installed");
+  expect(await run()).toBe("fresh");
+  touch(join(dir, "packages/delta/package.json"), '{"name":"delta"}');
+  source.changed("packages/delta/", "packages/delta/package.json");
+  expect(await run()).toBe("installed");
 });
