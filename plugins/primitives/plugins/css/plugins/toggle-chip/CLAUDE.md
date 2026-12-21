@@ -47,7 +47,9 @@ label). Its colours are color-palette tokens — `segmentTrackFill` /
 `segmentTrackBorder`, `segmentOnFill` / `segmentOnRing` (defaults `muted` /
 `border`, `background` / `border`), and the picked segment's drop shadow the
 shadow group's `shadow-segment-on` (default none); its corners the shape group's
-`radiusSegmentTrack` (default the control's). A theme drawing it off a mockup
+`radiusSegmentTrack` (default the control's), its edge and padding density's
+`segmentTrackEdge` / `segmentTrackPad` (1px, `2xs`; a track drawn with no
+line sets `0px`, not only a transparent border). A theme drawing it off a mockup
 sets the segments too — `radiusSegment` (shape), `segmentHeight` /
 `segmentPadX` (density) — each applied only when set, else the segment's
 control size's own. For a value whose
@@ -103,9 +105,9 @@ filter rule reads as "custom").
     - `SegmentedControl`
     - `ToggleChip`
 - Cross-plugin:
-  - Uses tokens: 45 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 47 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/color-palette` ×17
-    - `ui/tokens/density` ×15
+    - `ui/tokens/density` ×17
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/shape` ×5
     - `ui/tokens/shadow --shadow-segment-on`

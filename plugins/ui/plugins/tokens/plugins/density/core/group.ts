@@ -119,6 +119,14 @@ export const densityGroup = defineTokenGroup("density", {
   // setting them restyles each track it paints, compact or not.
   segmentHeight: { default: "initial", label: "Segment height" },
   segmentPadX: { default: "initial", label: "Segment padding" },
+  // The track itself: its edge (the hairline `segmentTrackBorder` paints,
+  // 1px — a mock whose track has no line sets `0px`, so the box is not
+  // 2px larger than its segments) and the room around its segments (`2xs`).
+  segmentTrackEdge: { default: "1px", label: "Segmented track edge" },
+  segmentTrackPad: {
+    default: "var(--space-2xs)",
+    label: "Segmented track padding",
+  },
   // A segment's count (`SegmentedOption.count`, every `SegmentedControl`
   // look): a filled primary pill (`badge`, the look it always had) or a
   // quiet number — no fill, no padding, the caption rung at the normal

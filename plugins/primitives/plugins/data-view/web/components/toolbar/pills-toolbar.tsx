@@ -400,6 +400,20 @@ export function PillDivider(): ReactNode {
 export type PillsToolbarProps = ToolbarParts & PillsLayoutProps;
 
 /**
+ * `toolbarSpan: column`: the band's rows centred on the surface's reading
+ * column (`--dv-measure`, published on the band by a `measure`), as wide as
+ * the column the body is drawn in. Without a column (`none`, or no measure)
+ * the cap is no cap, so the rows run across the surface as by default
+ * (`pane`). A grid item with auto margins no longer stretches, hence the
+ * full width under the cap.
+ */
+const TOOLBAR_SPAN_CLASS = cn(
+  "[@container_style(--toolbar-span:column)]:mx-auto",
+  "[@container_style(--toolbar-span:column)]:w-full",
+  "[@container_style(--toolbar-span:column)]:max-w-(--dv-measure)",
+);
+
+/**
  * The DataView toolbar's wide layout: one row of
  *
  *     [title] [views pill: the editable switcher strip, "+" on its hover]
@@ -430,7 +444,9 @@ export function PillsToolbar({
   return (
     <PillsRow
       overlay={overlay}
-      className={className}
+      // In flow, the rows may run on the surface's reading column
+      // (`toolbarSpan: column`); a floating band's pills float over the view.
+      className={cn(className ?? "py-toolbar", !overlay && TOOLBAR_SPAN_CLASS)}
       style={style}
       lead={
         surfaceLead == null ? (

@@ -479,6 +479,23 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     default: "initial",
     label: "Picked quick filter border",
   },
+  // A quick filter chip's box, picked or not: its height, inline padding and
+  // edge (the border's width). Unset (`initial`), the chip's own control
+  // size (`control-*`, `px-control-*`, 1px) — a theme drawing a mock's
+  // filter chips sets them (`quick-filter-chips`, applied behind a style
+  // query, so an unset one changes nothing).
+  quickFilterChipHeight: {
+    default: "initial",
+    label: "Quick filter chip height",
+  },
+  quickFilterChipPadX: {
+    default: "initial",
+    label: "Quick filter chip padding",
+  },
+  quickFilterChipEdge: {
+    default: "initial",
+    label: "Quick filter chip edge",
+  },
   // An inactive view chip's inset ring (none) — an outlined chip, as a
   // strip of source pills.
   viewChipRing: { default: "transparent", label: "Inactive view ring" },
@@ -524,6 +541,17 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     default: "flat",
     label: "Toolbar pill surface",
     values: ["flat", "float"] as const,
+  },
+  // How wide the in-flow band's rows run on a surface with a reading column
+  // (`DataViewProps.measure` / `viewOptions[type].measure`): across the
+  // whole surface (`pane`, the default) or centred on that column with the
+  // rows under it (`column`: a mock whose toolbar sits over its list). No
+  // column (no measure, or a layout without one): the whole surface either
+  // way. An arrangement of its own (Mail's) centres itself.
+  toolbarSpan: {
+    default: "pane",
+    label: "Toolbar span",
+    values: ["pane", "column"] as const,
   },
   // The row's block padding (`py-sm`) and the gap between its pills
   // (`gap-sm`); the room under the band (the fade tail's runway).
@@ -598,6 +626,25 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   toolbarPickerValueInk: {
     default: "currentColor",
     label: "Toolbar picker value ink",
+  },
+  // The labelled picker's glyph and chevron: the control's own glyph before
+  // its words (`shown`; `hidden` by default — the words alone), the chevron
+  // after them (`shown` by default; `hidden`: a mock's chip that opens a menu
+  // with no ▾), and its cells' inline padding (unset: `sm`, the value cell
+  // `sm` / `xs`).
+  toolbarPickerGlyph: {
+    default: "hidden",
+    label: "Toolbar picker glyph",
+    values: ["hidden", "shown"] as const,
+  },
+  toolbarPickerChevron: {
+    default: "shown",
+    label: "Toolbar picker chevron",
+    values: ["shown", "hidden"] as const,
+  },
+  toolbarPickerPadX: {
+    default: "initial",
+    label: "Toolbar picker padding",
   },
   // The widest the value cell grows ("Status is Done, Priority is High +2")
   // before it ellipsizes, so a long summary never widens the bar. Read as a

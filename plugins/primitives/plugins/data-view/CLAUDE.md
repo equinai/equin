@@ -1588,6 +1588,18 @@ new plugin (`capsule-toolbar`, `floating-toolbar`).
 - **Narrow stage**: below `NARROW_BREAKPOINT` (760, measured, not `@container` — a
   size-contained band loses intrinsic width) the theme may narrow search / drop
   create words; no-op by default.
+- **Where the rows run** is the theme's `toolbarSpan`: across the surface
+  (`pane`, default) or centred on its reading column (`column`: max
+  `--dv-measure`, the body's column, so a mock's toolbar over its list
+  lines up with it; no column = the whole surface either way). In-flow
+  `PillsToolbar` only (an overlay band floats; Mail's own arrangement
+  centres itself). The narrow / compact stages are still read from the
+  band's width, not the capped row's.
+- **Quick filter chips' box** is the theme's `quickFilterChipHeight` /
+  `quickFilterChipPadX` / `quickFilterChipEdge` (unset: the chip's control
+  size and 1px edge), worn by `quick-filter-chips` behind a style query.
+  `quickFilterChipPadX` is the whole inline padding: it replaces the
+  pill's rounded-end extra (`pillPadExtra`) too.
 - **A rule under the band** is the theme's `toolbarRuleBottom` /
   `toolbarRuleInk` (none by default), drawn on the in-flow pinned band itself so
   it stays under the bar while it sticks (an `overlay` arrangement's floating
@@ -1603,7 +1615,10 @@ new plugin (`capsule-toolbar`, `floating-toolbar`).
   `labelled` — every panel trigger (Filter, Sort, a promoted setting such
   as `data-view.group-by`) drawn as a picker: its name in a label cell, then
   what it is set to and a chevron ("Group by │ Genre ▾"; at rest the name
-  alone, "Filter ▾"), one outlined box (`toolbarPicker*` tokens). ONE button
+  alone, "Filter ▾"), one outlined box (`toolbarPicker*` tokens; the
+  control's glyph before the words with `toolbarPickerGlyph: shown`, no
+  chevron with `toolbarPickerChevron: hidden`, the cells' padding
+  `toolbarPickerPadX`). ONE button
   either way — the style query swaps the glyph for the cells
   (`control-trigger.tsx`), so the popover keeps its one trigger. An action
   control and an inline promoted setting keep their own form; the compact
@@ -4044,8 +4059,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `visibleSections`
     - `windowsSurface`
 - Cross-plugin:
-  - Uses tokens: 131 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×80
+  - Uses tokens: 135 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×84
     - `ui/tokens/density` ×17
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/categorical` ×10

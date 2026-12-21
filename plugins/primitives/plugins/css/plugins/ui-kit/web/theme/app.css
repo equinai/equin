@@ -844,6 +844,10 @@
 @utility rounded-segment-track { border-radius: var(--radius-segment-track); } /* twmerge: extend rounded */
 @utility rounded-segment { border-radius: var(--radius-segment); } /* twmerge: extend rounded */
 @utility h-segment { height: var(--segment-height); } /* twmerge: extend h */
+/* The track's edge and the room around its segments (density
+ * `segmentTrackEdge` / `segmentTrackPad`, 1px and `2xs` by default). */
+@utility border-segment-track { border-width: var(--segment-track-edge); } /* twmerge: extend border-w */
+@utility p-segment-track { padding: var(--segment-track-pad); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend p */
 /* The track's picked segment's drop shadow (shadow group `shadow-segment-on`,
  * default none) — under its `segmentOnRing` inset ring, a lift off the track.
  * Spelled like `shadow-popover`, for the same tailwind-merge reason. */
@@ -939,6 +943,9 @@
 /* A labelled toolbar picker's corners (`toolbarPickerRadius`), and a row
  * view's outlined term chip's corners and inline padding (`rowTermChip*`). */
 @utility rounded-toolbar-picker { border-radius: var(--toolbar-picker-radius); } /* twmerge: extend rounded */
+/* A labelled toolbar picker's cells' inline padding (`toolbarPickerPadX`),
+ * worn behind a style query: unset, the cells keep `px-sm` / `pl-sm pr-xs`. */
+@utility px-toolbar-picker { padding-inline: var(--toolbar-picker-pad-x); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */
 @utility rounded-row-term-chip { border-radius: var(--row-term-chip-radius); } /* twmerge: extend rounded */
 @utility px-row-term-chip { padding-inline: var(--row-term-chip-pad-x); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */
 /* A labelled create button's inline padding: `createPadStart/End`, unset =
@@ -1006,6 +1013,18 @@
   --toggle-chip-on-fill: var(--quick-filter-active-fill);
   --toggle-chip-on-ink: var(--quick-filter-active-ink);
   --toggle-chip-on-border: var(--quick-filter-active-border);
+  /* The chips' box (`quickFilterChipHeight` / `PadX` / `Edge`), each only
+   * once a theme sets it: unset (`initial`), the chip keeps its control
+   * size's own height, padding and 1px edge. */
+  @container not style(--quick-filter-chip-height: initial) {
+    & [data-slot="segmented-control-item"] { height: var(--quick-filter-chip-height); }
+  }
+  @container not style(--quick-filter-chip-pad-x: initial) {
+    & [data-slot="segmented-control-item"] { padding-inline: var(--quick-filter-chip-pad-x); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; }
+  }
+  @container not style(--quick-filter-chip-edge: initial) {
+    & [data-slot="segmented-control-item"] { border-width: var(--quick-filter-chip-edge); }
+  }
 }
 /* The `pill` group header style's label padding. */
 @utility px-group-pill { padding-inline: var(--group-pill-pad-x); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */

@@ -401,7 +401,9 @@ export function SegmentedControl<T extends SegmentedValue>({
         aria-label={label}
         data-slot="segmented-control"
         className={cn(
-          "inline-flex max-w-full gap-2xs rounded-segment-track border border-segment-track-border bg-segment-track-fill p-2xs",
+          // Its edge and padding are density's `segmentTrackEdge` /
+          // `segmentTrackPad` (1px and `2xs` by default).
+          "inline-flex max-w-full gap-2xs rounded-segment-track border-segment-track border-segment-track-border bg-segment-track-fill p-segment-track",
           wrap ? "flex-wrap" : "flex-nowrap",
           className,
         )}

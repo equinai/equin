@@ -65152,9 +65152,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SegmentedControl`
               - `ToggleChip`
           - Cross-plugin:
-            - Uses tokens: 45 vars — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
+            - Uses tokens: 47 vars — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
               - `ui/tokens/color-palette` ×17
-              - `ui/tokens/density` ×15
+              - `ui/tokens/density` ×17
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/shape` ×5
               - `ui/tokens/shadow --shadow-segment-on`
@@ -65376,9 +65376,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 511 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `ui/tokens/data-view` ×138
-              - `ui/tokens/density` ×108
+            - Uses tokens: 517 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `ui/tokens/data-view` ×142
+              - `ui/tokens/density` ×110
               - `ui/tokens/color-palette` ×82
               - `ui/tokens/type-scale` ×56
               - `ui/tokens/sidebar-metrics` ×25
@@ -66325,8 +66325,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `visibleSections`
           - `windowsSurface`
       - Cross-plugin:
-        - Uses tokens: 131 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ui/tokens/data-view` ×80
+        - Uses tokens: 135 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ui/tokens/data-view` ×84
           - `ui/tokens/density` ×17
           - `ui/tokens/color-palette` ×11
           - `ui/tokens/categorical` ×10

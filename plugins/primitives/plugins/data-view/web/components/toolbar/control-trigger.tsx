@@ -32,6 +32,13 @@ const LABELLED_TRIGGER = cn(
 );
 
 /**
+ * A labelled picker cell's inline padding, once the theme sets
+ * `toolbarPickerPadX` (unset: the cell's own `px-sm` / `pl-sm pr-xs`).
+ */
+const PICKER_PAD =
+  "[@container_not_style(--toolbar-picker-pad-x:initial)]:px-toolbar-picker";
+
+/**
  * What a panel trigger draws inside its button: the control's glyph (the
  * icon form) and the labelled picker — the name in a label cell, then what it
  * is set to and a chevron, in one outlined box (`toolbarControlForm:
@@ -71,6 +78,7 @@ function TriggerGlyph({
                 as="span"
                 className={cn(
                   "h-full px-sm bg-toolbar-picker-label-fill text-toolbar-picker-label-ink",
+                  PICKER_PAD,
                   words,
                 )}
               >
@@ -81,12 +89,20 @@ function TriggerGlyph({
               as="span"
               className={cn(
                 "h-full max-w-(--toolbar-picker-value-max) gap-2xs pl-sm pr-xs bg-toolbar-picker-value-fill text-toolbar-picker-value-ink",
+                PICKER_PAD,
                 words,
               )}
             >
+              {/* The control's glyph before its words, once the theme
+                  shows it (`toolbarPickerGlyph: shown`). */}
+              <span className="hidden [@container_style(--toolbar-picker-glyph:shown)]:contents">
+                <Icon icon={icon} />
+              </span>
               {/* The button's tooltip already says it in full: no second native one. */}
               <Text title="">{value ?? label}</Text>
-              <Icon icon={symbol("expand-more")} className="size-3.5" />
+              <span className="contents [@container_style(--toolbar-picker-chevron:hidden)]:hidden">
+                <Icon icon={symbol("expand-more")} className="size-3.5" />
+              </span>
             </Line>
           </Line>
         </Clip>
