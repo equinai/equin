@@ -3,6 +3,7 @@ import { createPortal } from "@plugins/primitives/plugins/dom/plugins/focus-grou
 import {
   Button,
   ControlSizeProvider,
+  SingleLineProvider,
   cn,
   trackInputModality,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -276,30 +277,40 @@ function LiveMediaPlayer({
         </Theme>
       )}
       {createPortal(
-        <Player
-          rootRef={(r) => {
-            rootRef.current = r;
-          }}
-          kind={kind}
-          src={src}
-          label={label}
-          autoPlay={autoPlay}
-          silent={silent}
-          keep={keep}
-          poster={poster}
-          onError={onError}
-          onPlay={onPlay}
-          onEnded={onEnded}
-          className={className}
-          pip={
-            kind === "video" && offered
-              ? { open: win !== null, toggle: () => void toggle() }
-              : null
-          }
-          mediaRef={(m) => {
-            mediaRef.current = m;
-          }}
-        />,
+        // The player is a fresh flow root, like a floating panel: its geometry
+        // is its own (media-player.css), written for flow text at the default
+        // density. It resets what the host's containers declare (a line
+        // container would make every <Text> a truncating block, an `xs` one
+        // would shrink it), so it draws the same in a page, a pane and the
+        // viewer.
+        <SingleLineProvider value={false}>
+          <ControlSizeProvider size="md">
+            <Player
+              rootRef={(r) => {
+                rootRef.current = r;
+              }}
+              kind={kind}
+              src={src}
+              label={label}
+              autoPlay={autoPlay}
+              silent={silent}
+              keep={keep}
+              poster={poster}
+              onError={onError}
+              onPlay={onPlay}
+              onEnded={onEnded}
+              className={className}
+              pip={
+                kind === "video" && offered
+                  ? { open: win !== null, toggle: () => void toggle() }
+                  : null
+              }
+              mediaRef={(m) => {
+                mediaRef.current = m;
+              }}
+            />
+          </ControlSizeProvider>
+        </SingleLineProvider>,
         host,
       )}
     </>

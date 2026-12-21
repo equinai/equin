@@ -54410,8 +54410,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ThemeEngine.FixedTheme` "Media player controls"
           - `ThemeEngine.SubTheme` "Media player settings panel"
           - `ThemeEngine.SubTheme` "Media player volume"
-        - Uses: 33 symbols — full list in [`plugins/media/plugins/player/REFERENCE.md`](../plugins/media/plugins/player/REFERENCE.md)
-          - `primitives/css/ui-kit` ×7
+        - Uses: 34 symbols — full list in [`plugins/media/plugins/player/REFERENCE.md`](../plugins/media/plugins/player/REFERENCE.md)
+          - `primitives/css/ui-kit` ×8
           - `primitives/shortcuts` ×3
           - `primitives/dom/media-element` ×2
           - `primitives/kept-state` ×2
@@ -54465,6 +54465,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/overlay/image-viewer`
       - Exemptions:
         - Exempts itself from:
+          - `line/no-raw-single-line-provider` — `web/components/media-player.tsx` (sanctioned)
           - `react-compiler:no-silent-skips` — `web/components/media-player.tsx` (debt)
           - `surface-parts/no-spacing-in-feature` — `.` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
@@ -64047,6 +64048,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Exemptions:
             - Exempts itself from: `line/no-raw-single-line-provider` — `web/internal/line.tsx` (sanctioned)
             - Exempted by:
+              - `media/player` (0 debt)
               - `primitives/adaptive-bar` (0 debt)
               - `primitives/collapsible` (0 debt)
               - `primitives/css/column` (0 debt)

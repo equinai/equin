@@ -58,6 +58,7 @@ attribute type carries.
 - Exemptions:
   - Exempts itself from: `line/no-raw-single-line-provider` — `web/internal/line.tsx` (sanctioned)
   - Exempted by:
+    - `media/player` (0 debt)
     - `primitives/adaptive-bar` (0 debt)
     - `primitives/collapsible` (0 debt)
     - `primitives/css/column` (0 debt)

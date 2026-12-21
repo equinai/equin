@@ -2,6 +2,13 @@ import type { Exemptions } from "@plugins/framework/plugins/tooling/plugins/exem
 
 export default [
   {
+    rule: "line/no-raw-single-line-provider",
+    paths: ["web/components/media-player.tsx"],
+    kind: "sanctioned",
+    reason:
+      "The player is a fresh flow root with its own box (media-player.css), like a floating panel: it resets the host's single-line contract to false at its root, never asserts a line.",
+  },
+  {
     rule: "react-compiler:no-silent-skips",
     paths: ["web/components/media-player.tsx"],
     kind: "debt",

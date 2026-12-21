@@ -464,6 +464,12 @@ html[data-pip] .mp-fs {
   margin-top: calc(6px * var(--k));
 }
 .mp-chip {
+  /* Centres its label as a box, trimmed to the digits (cap height to
+     baseline): centring the line box leaves them above the middle, by the
+     font's descent. A browser without `text-box` keeps the line-box centring. */
+  display: grid;
+  place-items: center;
+  min-width: 0;
   flex: 1;
   height: calc(28px * var(--k));
   border: 0;
@@ -474,6 +480,9 @@ html[data-pip] .mp-fs {
   transition:
     background 0.12s ease,
     color 0.12s ease;
+}
+.mp-chip > * {
+  text-box: trim-both cap alphabetic;
 }
 .mp-chip:hover {
   background: color-mix(in oklab, var(--fg-tint) 16%, transparent);

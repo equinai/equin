@@ -189,8 +189,8 @@ so a size or glass option later is one set switched as a whole.
     - `ThemeEngine.FixedTheme` "Media player controls"
     - `ThemeEngine.SubTheme` "Media player settings panel"
     - `ThemeEngine.SubTheme` "Media player volume"
-  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×7
+  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×8
     - `primitives/shortcuts` ×3
     - `primitives/dom/media-element` ×2
     - `primitives/kept-state` ×2
@@ -244,6 +244,7 @@ so a size or glass option later is one set switched as a whole.
     - `primitives/overlay/image-viewer`
 - Exemptions:
   - Exempts itself from:
+    - `line/no-raw-single-line-provider` — `web/components/media-player.tsx` (sanctioned)
     - `react-compiler:no-silent-skips` — `web/components/media-player.tsx` (debt)
     - `surface-parts/no-spacing-in-feature` — `.` (debt)
     - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
