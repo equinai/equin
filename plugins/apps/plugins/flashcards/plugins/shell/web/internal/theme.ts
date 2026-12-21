@@ -281,6 +281,11 @@ const dataView = dataViewGroup.fragment(
     listTitleRole: "subheading",
     listTitleEmphasis: "medium",
     listTitleFamily: "serif",
+    // A row's English after its word (`.cr .en`: 14.5px muted — the body
+    // rung's 14px here — set apart by the row's own 16px gap, no middot).
+    listSubtitleRole: "body",
+    listSubtitleEmphasis: "normal",
+    listSubtitleLead: "gap",
     cardTitleRole: "subheading",
     cardTitleEmphasis: "medium",
     cardTitleFamily: "serif",

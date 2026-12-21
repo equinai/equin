@@ -65526,8 +65526,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 517 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `ui/tokens/data-view` ×142
+            - Uses tokens: 518 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `ui/tokens/data-view` ×143
               - `ui/tokens/density` ×110
               - `ui/tokens/color-palette` ×82
               - `ui/tokens/type-scale` ×56
@@ -66475,8 +66475,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `visibleSections`
           - `windowsSurface`
       - Cross-plugin:
-        - Uses tokens: 135 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ui/tokens/data-view` ×84
+        - Uses tokens: 136 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ui/tokens/data-view` ×85
           - `ui/tokens/density` ×17
           - `ui/tokens/color-palette` ×11
           - `ui/tokens/categorical` ×10

@@ -45,6 +45,26 @@ export interface SubtitleRunProps {
 }
 
 /**
+ * What sets a text run apart from a text title before it: ` · ` while the
+ * theme's `listSubtitleLead` is `middot` (the default), or an empty box
+ * `listSubtitleLeadGap` wide while it is `gap` — one of the two drawn, by the
+ * theme's style query.
+ */
+function SubtitleLead(): ReactNode {
+  return (
+    <>
+      <span className="[@container_style(--list-subtitle-lead:gap)]:hidden">
+        {" · "}
+      </span>
+      <span
+        aria-hidden
+        className="hidden w-list-subtitle-lead [@container_style(--list-subtitle-lead:gap)]:inline-block"
+      />
+    </>
+  );
+}
+
+/**
  * A row's subtitle run — the list row's subtitle, a soft table's title-cell
  * second line: each drawn term with its separator, as inline content for ONE
  * truncating `<Text>` leaf the caller draws around it (so the whole run
@@ -57,6 +77,8 @@ export interface SubtitleRunProps {
  * `name · [Web page] · [Daily] · [Failed]`, middots glued to pills. The
  * spacing is a literal space in the flow, not a flex `gap` — a flex container
  * here would make each chip its own leaf and take the truncation with it.
+ * The middot before the first term, after a text title (`seam`), is the
+ * theme's (`SubtitleLead`).
  */
 export function SubtitleRun({
   fields,
@@ -72,8 +94,12 @@ export function SubtitleRun({
     // neighbour is the previous non-empty term; the first term's is the seam.
     const prevIsChip =
       i > 0 ? isChip[terms[i - 1]!]! : seam === null ? null : seam === "chip";
-    const separator =
+    const between =
       prevIsChip === null ? null : prevIsChip || isChip[fi] ? " " : " · ";
+    // The run's first text term after a text title takes the theme's lead
+    // (`listSubtitleLead`): its middot, or space alone. A chip on either side
+    // is set apart by space, whatever the theme.
+    const separator = i === 0 && between === " · " ? <SubtitleLead /> : between;
     const field = fields[fi]!;
     const cell = (
       <FieldCell

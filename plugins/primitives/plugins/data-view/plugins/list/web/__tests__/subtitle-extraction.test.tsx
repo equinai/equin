@@ -173,10 +173,15 @@ function legacyHtml(titleSeam: boolean): string {
 afterEach(cleanup);
 
 describe("data-view list subtitle after the SubtitleRun extraction", () => {
-  it("draws the one-line run (title seam) exactly as before", () => {
+  it("draws the one-line run (title seam) exactly as before, its lead aside", () => {
     const html = listSubtitleHtml({ lines: 1 });
-    expect(html).toBe(legacyHtml(true));
-    expect(html).toContain(" · ");
+    // The separator after the title is the theme's (`listSubtitleLead`): the
+    // middot, shown unless the theme picks `gap`, then an empty gap box.
+    const lead =
+      '<span class="[@container_style(--list-subtitle-lead:gap)]:hidden"> · </span>' +
+      '<span aria-hidden="true" class="hidden w-list-subtitle-lead [@container_style(--list-subtitle-lead:gap)]:inline-block"></span>';
+    expect(html).toContain(lead);
+    expect(html.replace(lead, " · ")).toBe(legacyHtml(true));
   });
 
   // The stacked shape no longer draws one run: a chip takes a line of its own

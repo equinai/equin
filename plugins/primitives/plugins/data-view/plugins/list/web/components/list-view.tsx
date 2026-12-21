@@ -2792,7 +2792,7 @@ function listRowNode(
               <Text
                 key={line[0]}
                 as="div"
-                variant="caption"
+                pick={DATA_VIEW_PICKS.listSubtitle}
                 className="truncate text-muted-foreground"
               >
                 <SubtitleRun
@@ -2856,7 +2856,10 @@ function listRowNode(
             : null}
           {marks}
           {terms.length > 0 ? (
-            <Text variant="caption" className="text-muted-foreground">
+            <Text
+              pick={DATA_VIEW_PICKS.listSubtitle}
+              className="text-muted-foreground"
+            >
               <SubtitleRun
                 fields={config.subtitleFields}
                 isChip={config.subtitleIsChip}

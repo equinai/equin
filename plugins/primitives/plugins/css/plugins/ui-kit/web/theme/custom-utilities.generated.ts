@@ -40,7 +40,7 @@ export const CUSTOM_UTILITY_REGISTRY = [
   { classes: ["gap-pill"], extend: "gap" },
   { classes: ["h-pill-divider"], extend: "h" },
   { classes: ["px-pill-divider"], extend: "px" },
-  { classes: ["w-search", "w-toolbar-slider", "w-search-narrow"], extend: "w" },
+  { classes: ["w-search", "w-toolbar-slider", "w-list-subtitle-lead", "w-search-narrow"], extend: "w" },
   { classes: ["rounded-search"], extend: "rounded" },
   { classes: ["control-search"], group: "sg-control-height", excludes: ["h"], under: [] },
   { classes: ["size-search-icon"], group: "sg-dv-size", excludes: ["size", "h", "w"], under: [] },

@@ -33,6 +33,7 @@ const PICKED_PARTS = {
   cell: "caption",
   cellNumeric: "caption",
   listTitle: "label",
+  listSubtitle: "caption",
   toolbarPicker: "caption",
   tally: "caption",
 } as const satisfies Record<string, PickRung>;
@@ -365,6 +366,24 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   listTitleFamily: {
     default: "role",
     label: "List title family",
+    values: PICK_FAMILIES,
+  },
+  // A list row's subtitle run (the `line2` fields: after the title on one
+  // line, or each line under it in the stacked shape): the caption it always
+  // was.
+  listSubtitleRole: {
+    default: "caption",
+    label: "List subtitle type role",
+    values: PICK_RUNGS,
+  },
+  listSubtitleEmphasis: {
+    default: "role",
+    label: "List subtitle emphasis",
+    values: PICK_EMPHASES,
+  },
+  listSubtitleFamily: {
+    default: "role",
+    label: "List subtitle family",
     values: PICK_FAMILIES,
   },
   // A labelled toolbar picker's words (`toolbarControlForm: labelled`): caption.
@@ -1033,6 +1052,20 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     values: ["show", "hide"] as const,
   },
   listSlotGap: { default: "var(--space-md)", label: "List slot gap" },
+  // What sets a one-line row's subtitle run apart from the title before it:
+  // a middot (`middot`: "li · marks the verb"), or space alone (`gap`: the
+  // row's own gap plus `listSubtitleLeadGap`). Between the run's own terms
+  // the middot stays (it is punctuation inside the run); a chip title is
+  // always set apart by space.
+  listSubtitleLead: {
+    default: "middot",
+    label: "List subtitle lead",
+    values: ["middot", "gap"] as const,
+  },
+  listSubtitleLeadGap: {
+    default: "0px",
+    label: "List subtitle lead gap",
+  },
   listTimeInk: {
     default: "var(--faint-foreground)",
     label: "List time ink",

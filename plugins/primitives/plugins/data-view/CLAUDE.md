@@ -4060,8 +4060,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `visibleSections`
     - `windowsSurface`
 - Cross-plugin:
-  - Uses tokens: 135 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×84
+  - Uses tokens: 136 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×85
     - `ui/tokens/density` ×17
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/categorical` ×10

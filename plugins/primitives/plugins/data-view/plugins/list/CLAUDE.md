@@ -113,8 +113,10 @@ CLAUDE.md, "Placement"):
 
 - **`title`** → the title (`Text variant="label"`, truncating), then the
   **`afterTitle`** marks as rigid cells right after it.
-- **`line2`** → the muted subtitle run (`Text variant="caption"`, truncating),
-  joined with `·` — but see "Chips are not middot-ed" below. A term whose value
+- **`line2`** → the muted subtitle run (the `listSubtitle` pick, caption unless
+  the theme picks another; truncating), joined with `·` — but see "Chips are
+  not middot-ed" below. On one line, what sets it apart from the title is the
+  theme's `listSubtitleLead` (` · ` by default, or space alone). A term whose value
   is empty (`isFieldValueEmpty`) is **left out of the run**, separator and all.
   The row is two lines when `line2` holds anything (`lines`, below).
 - **`trail`** then **`edge`** → an always-visible trailing region, right of the

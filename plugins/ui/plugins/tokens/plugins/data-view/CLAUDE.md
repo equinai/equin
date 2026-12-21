@@ -44,6 +44,7 @@ Parts (default rung / emphasis): `viewChip` caption / parent · `search` caption
 caption · `cardTokenNumeric` code · `groupLabel` group · `groupCount` code ·
 `columnHeader` 3xs / medium · `titleCell` caption · `titleCellSubtitle` caption
 · `cell` caption · `listTitle` label (a list row's title, one-line or stacked)
+· `listSubtitle` caption (its subtitle run, after the title or each stacked line)
 (families all `role`). Inside a compact (`xs`) region a pick
 steps to its rung's compact form like `<Text variant>` — a grid table cell's
 consumer must account for that.
@@ -77,6 +78,10 @@ consumer must account for that.
   widest before it ellipsizes `toolbarPickerValueMax` (12rem, read as a var), its
   words the `toolbarPicker` pick (caption); the tally's `tallyInk` (faint)
   and `tally` pick (caption).
+- **List subtitle lead**: `listSubtitleLead` middot|gap (middot) — what sets a
+  one-line row's subtitle run apart from a text title: ` · `, or space alone
+  (the row's own gap plus `listSubtitleLeadGap`, `w-list-subtitle-lead`;
+  0px). The run's own terms keep their middots.
 - **Row terms** (`QuietOption`, a row view's tags and statuses):
   `rowTermForm` dot|chip (dot), the chip's `rowTermChipBorder`,
   `rowTermChipRadius` (`rounded-row-term-chip`; `--radius-control-xs`),

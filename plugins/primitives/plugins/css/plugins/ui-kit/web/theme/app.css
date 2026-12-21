@@ -924,6 +924,9 @@
 @utility px-pill-divider { padding-inline: var(--pill-divider-pad-x); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */
 @utility w-search { width: var(--search-width); } /* twmerge: extend w */
 @utility w-toolbar-slider { width: var(--toolbar-slider-width); } /* twmerge: extend w */
+/* A list row's subtitle lead in the gap form (`listSubtitleLeadGap`): the
+ * space it adds after the row's own gap, before the run's first term. */
+@utility w-list-subtitle-lead { width: var(--list-subtitle-lead-gap); } /* twmerge: extend w */
 @utility w-search-narrow { width: var(--search-width-narrow, 8rem); } /* twmerge: extend w */
 /* The search well's corners, glyph size and where its text starts (the
  * `filled` field's `rounded-lg`, `size-3.5` glyph and `pl-xl`), and a view
