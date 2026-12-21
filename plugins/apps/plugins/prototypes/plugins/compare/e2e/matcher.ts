@@ -37,6 +37,7 @@
 // equally, in order.
 
 import type { ElementTree, NodeRole, TreeNode } from "./tree";
+import { colorDistance } from "./values";
 
 export type How =
   "root" | "pin" | "region" | "text" | "name" | "group" | "order" | "contents";
@@ -72,6 +73,13 @@ export interface GroupPair {
   app: number[];
   rep: { mock: number; app: number };
   area: string;
+  /**
+   * Its members are labels, not content: every member of one side pairs by
+   * its words (a nav list, a tag list), so a member the other side does not
+   * say is an item of its own — reported missing or extra, never folded in
+   * as the same part with other content.
+   */
+  labels?: true;
 }
 
 export interface Leftover {
@@ -123,6 +131,8 @@ interface Side {
 type NodeBoxLike = { x: number; y: number; w: number; h: number };
 
 const MIN_GROUP = 3;
+/** How much closer in fill (ΔE) an inner box must be than the outer one to take its pair. */
+const NESTED_MARGIN_DE = 3;
 
 function indexSide(tree: ElementTree): Side {
   const nodes = tree.nodes;
@@ -280,6 +290,12 @@ export function matchTrees(arg: {
   const groupPairs: GroupPair[] = [];
   const pairedGroupsM = new Set<number>();
   const pairedGroupsA = new Set<number>();
+  /** Members of a label group no word paired: they and their insides are never paired by position alone. */
+  const distinctM = new Set<number>();
+  const distinctA = new Set<number>();
+  const howOfM = new Map<number, How>();
+  /** Whether a label group's paired members pair by their words (else by name). */
+  const labelsByWords = new Map<GroupPair, boolean>();
   const splits = (arg.corrections ?? []).filter((c) => c.split);
   const forbidden = (m: number, a: number): boolean =>
     splits.some((s) => s.mock === m && (s.app === null || s.app === a));
@@ -303,6 +319,7 @@ export function matchTrees(arg: {
     m2a.set(m, a);
     a2m.set(a, m);
     pairs.push({ mock: m, app: a, how, area: M.area[m]! });
+    howOfM.set(m, how);
     queue.push([m, a]);
   };
 
@@ -410,6 +427,98 @@ export function matchTrees(arg: {
   }
   foldSiblingGroups(M, m2a, coveredM, pairedGroupsM, "mock");
   foldSiblingGroups(A, a2m, coveredA, pairedGroupsA, "app");
+  pairNestedBoxes();
+
+  /**
+   * One box on one side, two nested on the other (a bar the mock draws as
+   * its fill alone, the app as a track holding a fill): the pair by order or
+   * contents took the outer one. Of the nested boxes — each the single
+   * drawn child of the one before, saying no words — the one painted
+   * closest to the lone box pairs (fill ΔE; with no fill on either, the
+   * outer one stays): the track is then what the app draws more, extra.
+   */
+  function pairNestedBoxes(): void {
+    const chain = (
+      side: Side,
+      paired: Map<number, number>,
+      covered: Set<number>,
+      id: number,
+    ): number[] => {
+      const out = [id];
+      const role = side.nodes[id]!.role;
+      if (role !== "box") return out;
+      for (let cur = id; ;) {
+        const ks = side.kids[cur]!.filter((k) => !covered.has(k));
+        if (ks.length !== 1) return out;
+        const k = ks[0]!;
+        const n = side.nodes[k]!;
+        if (paired.has(k) || n.role !== role) return out;
+        if (n.names.some((x) => x.from === "words")) return out;
+        out.push(k);
+        cur = k;
+      }
+    };
+    /** How far two boxes' paint is: the same when neither fills, ΔE when both do. */
+    const fillGap = (x: TreeNode, y: TreeNode): number => {
+      const fx = x.look?.fill ?? null;
+      const fy = y.look?.fill ?? null;
+      if (fx === null && fy === null) return 0;
+      if (fx === null || fy === null) return 1000;
+      return colorDistance(fx, fy) ?? 1000;
+    };
+    /** `inner` lies inside `outer` and shares its height or its width (a fill in its track). */
+    const subBox = (inner: TreeNode["box"], outer: TreeNode["box"]): boolean =>
+      inner.x >= outer.x - 1 &&
+      inner.y >= outer.y - 1 &&
+      inner.x + inner.w <= outer.x + outer.w + 1 &&
+      inner.y + inner.h <= outer.y + outer.h + 1 &&
+      (Math.abs(inner.h - outer.h) <= 1 || Math.abs(inner.w - outer.w) <= 1);
+    for (const p of pairs) {
+      if (p.how !== "order" && p.how !== "contents") continue;
+      const cm = chain(M, m2a, coveredM, p.mock);
+      const ca = chain(A, a2m, coveredA, p.app);
+      if (cm.length > 1 === ca.length > 1) continue;
+      const [lone, many, loneSide, manySide] =
+        cm.length > 1
+          ? ([p.app, cm, A, M] as const)
+          : ([p.mock, ca, M, A] as const);
+      if (loneSide.nodes[lone]!.role !== "box") continue;
+      let best = many[0]!;
+      let bestGap = fillGap(loneSide.nodes[lone]!, manySide.nodes[best]!);
+      for (let i = 1; i < many.length; i++) {
+        const c = many[i]!;
+        if (!subBox(manySide.nodes[c]!.box, manySide.nodes[many[i - 1]!]!.box))
+          break;
+        const g = fillGap(loneSide.nodes[lone]!, manySide.nodes[c]!);
+        const ok = manySide === A ? !forbidden(lone, c) : !forbidden(c, lone);
+        // Clearly closer, past what tells two colours apart at all.
+        if (ok && g + NESTED_MARGIN_DE < bestGap) [best, bestGap] = [c, g];
+      }
+      if (best === many[0]) continue;
+      const was = manySide === A ? p.app : p.mock;
+      if (manySide === A) {
+        a2m.delete(p.app);
+        p.app = best;
+        a2m.set(best, p.mock);
+        m2a.set(p.mock, best);
+      } else {
+        m2a.delete(p.mock);
+        p.mock = best;
+        m2a.set(best, p.app);
+        a2m.set(p.app, best);
+        if (howOfM.has(was)) {
+          howOfM.set(best, howOfM.get(was)!);
+          howOfM.delete(was);
+        }
+      }
+      // A group whose representative or member moved follows it.
+      const key = manySide === A ? "app" : "mock";
+      for (const g of groupPairs) {
+        if (g.rep[key] === was) g.rep = { ...g.rep, [key]: best };
+        g[key] = g[key].map((id) => (id === was ? best : id));
+      }
+    }
+  }
 
   /**
    * A repeated group split over several containers (a heat map's rows, each
@@ -459,10 +568,70 @@ export function matchTrees(arg: {
       const gp = [...votes].sort((p, q) => q[1] - p[1])[0]?.[0];
       if (gp === undefined) continue;
       pairedGroups.add(gi);
+      // Labels: a named member no word paired is an item of its own, left
+      // uncovered to be reported (pairing is over: nothing pairs it now);
+      // the rest join the group as its content.
+      if (gp.labels) {
+        const [, rest] = splitWorded(side, members, labelsByWords.get(gp)!);
+        if (name === "mock") gp.mock = [...gp.mock, ...rest];
+        else gp.app = [...gp.app, ...rest];
+        coverGroup(side, covered, paired, rest, -1);
+        continue;
+      }
       if (name === "mock") gp.mock = [...gp.mock, ...members];
       else gp.app = [...gp.app, ...members];
       coverGroup(side, covered, paired, members, -1);
     }
+  }
+
+  /**
+   * A label group's unpaired members: those named the way its paired members
+   * are — by words when they pair by their words (a nav row "Most played"),
+   * by any name when they pair by name (an icon-only "Settings" among
+   * icon-only rows) — are items of their own; the rest (a heat map's cells,
+   * named only by an aria-label, sharing the row labels' element) are its
+   * content.
+   */
+  function splitWorded(
+    side: Side,
+    ids: number[],
+    byWords: boolean,
+  ): [number[], number[]] {
+    const worded = (id: number): boolean =>
+      side.nodes[id]!.names.some(
+        (x) => (!byWords || x.from === "words") && nameKey(x.text) !== null,
+      );
+    return [ids.filter(worded), ids.filter((id) => !worded(id))];
+  }
+
+  function markDistinct(_side: Side, set: Set<number>, ids: number[]): void {
+    for (const id of ids) set.add(id);
+  }
+
+  /** Inside a label group's member no word paired (itself included, while it stays unpaired). */
+  function inDistinct(
+    side: Side,
+    paired: Map<number, number>,
+    roots: Set<number>,
+    id: number,
+  ): boolean {
+    for (let p: number | null = id; p !== null; p = side.nodes[p]!.parent) {
+      if (roots.has(p)) return !paired.has(p);
+      if (paired.has(p) && p !== id) return false;
+    }
+    return false;
+  }
+
+  /** Every member of one side's group pairs by its words (text or name). */
+  function isLabelGroup(gi: number, gj: number): boolean {
+    const byWords = (h: How | undefined): boolean =>
+      h === "text" || h === "name";
+    const mockAll = M.groups[gi]!.every((id) => byWords(howOfM.get(id)));
+    const appAll = A.groups[gj]!.every((id) => {
+      const m = a2m.get(id);
+      return m !== undefined && byWords(howOfM.get(m));
+    });
+    return mockAll || appAll;
   }
 
   function byName(sm: number, sa: number): void {
@@ -588,19 +757,41 @@ export function matchTrees(arg: {
       gi: number,
       gj: number,
       rep: { mock: number; app: number },
+      labels: boolean,
     ): void => {
       pairedGroupsM.add(gi);
       pairedGroupsA.add(gj);
       takeA.add(gj);
       if (!m2a.has(rep.mock)) pair(rep.mock, rep.app, "group");
-      coverGroup(M, coveredM, m2a, M.groups[gi]!, rep.mock);
-      coverGroup(A, coveredA, a2m, A.groups[gj]!, rep.app);
-      groupPairs.push({
-        mock: M.groups[gi]!,
-        app: A.groups[gj]!,
+      const byWords = M.groups[gi]!.some((id) => howOfM.get(id) === "text");
+      if (labels) {
+        const [wm, restM] = splitWorded(
+          M,
+          M.groups[gi]!.filter((id) => !m2a.has(id)),
+          byWords,
+        );
+        const [wa, restA] = splitWorded(
+          A,
+          A.groups[gj]!.filter((id) => !a2m.has(id)),
+          byWords,
+        );
+        markDistinct(M, distinctM, wm);
+        markDistinct(A, distinctA, wa);
+        coverGroup(M, coveredM, m2a, restM, rep.mock);
+        coverGroup(A, coveredA, a2m, restA, rep.app);
+      } else {
+        coverGroup(M, coveredM, m2a, M.groups[gi]!, rep.mock);
+        coverGroup(A, coveredA, a2m, A.groups[gj]!, rep.app);
+      }
+      const gp: GroupPair = {
+        mock: M.groups[gi]!.filter((id) => !distinctM.has(id)),
+        app: A.groups[gj]!.filter((id) => !distinctA.has(id)),
         rep,
         area: M.area[rep.mock]!,
-      });
+        ...(labels ? { labels: true as const } : {}),
+      };
+      groupPairs.push(gp);
+      if (labels) labelsByWords.set(gp, byWords);
     };
     // Linked by a member already paired (by its words).
     for (const gi of gm) {
@@ -609,7 +800,7 @@ export function matchTrees(arg: {
         if (am === undefined) continue;
         const gj = A.groupOf.get(am);
         if (gj === undefined || !ga.includes(gj) || takeA.has(gj)) continue;
-        link(gi, gj, { mock: mm, app: am });
+        link(gi, gj, { mock: mm, app: am }, isLabelGroup(gi, gj));
         break;
       }
     }
@@ -624,6 +815,11 @@ export function matchTrees(arg: {
         if (takeA.has(gj)) continue;
         const y = A.nodes[A.groups[gj]![0]!]!;
         if (!sameArea(x.id, y.id) || forbidden(x.id, y.id)) continue;
+        if (
+          inDistinct(M, m2a, distinctM, x.id) ||
+          inDistinct(A, a2m, distinctA, y.id)
+        )
+          continue;
         const shape = shapeCost(x.box, y.box);
         const place =
           Math.abs(
@@ -664,7 +860,7 @@ export function matchTrees(arg: {
               (id) => !m2a.has(id) && !coveredM.has(id) && !forbidden(id, ra),
             );
       if (rm === undefined || ra === undefined) continue;
-      link(c.gi, c.gj, { mock: rm, app: ra });
+      link(c.gi, c.gj, { mock: rm, app: ra }, false);
     }
   }
 
@@ -787,6 +983,8 @@ export function matchTrees(arg: {
       for (const [x, y] of lcsBy(segM, segA, (x, y) =>
         M.nodes[x]!.role === A.nodes[y]!.role &&
         M.nodes[x]!.role !== "group" &&
+        !inDistinct(M, m2a, distinctM, x) &&
+        !inDistinct(A, a2m, distinctA, y) &&
         free(x, y) &&
         sameArea(x, y)
           ? near(x, y)
@@ -846,6 +1044,8 @@ export function matchTrees(arg: {
       const scope = m2a.get(scopeOf(M, m2a, m))!;
       if (!isUnder(A, a, scope) || a === scope) continue;
       if (!free(m, a)) continue;
+      if (inDistinct(M, m2a, distinctM, m) || inDistinct(A, a2m, distinctA, a))
+        continue;
       pair(m, a, "contents");
       any = true;
     }

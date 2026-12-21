@@ -104,6 +104,24 @@ function colorDelta(a: Rgba, b: Rgba): number {
   );
 }
 
+/** ΔE between two resolved colours (the worse composite, as values compare); null when either could not be resolved. */
+export function colorDistance(a: RawColor, b: RawColor): number | null {
+  if (!a.rgba || !b.rgba) return null;
+  const [ar, ag, ab, aa] = a.rgba;
+  const [br, bg, bb, ba] = b.rgba;
+  return colorDelta(
+    { r: ar, g: ag, b: ab, a: aa },
+    { r: br, g: bg, b: bb, a: ba },
+  );
+}
+
+/** A resolved colour as `#rrggbb` (with `/alpha` when not opaque). */
+export function colorHex(c: RawColor): string {
+  if (!c.rgba) return c.css;
+  const [r, g, b, a] = c.rgba;
+  return fmtColor({ r, g, b, a });
+}
+
 /**
  * One family, however its font file or @font-face names it: case-folded, the
  * variable-font suffix dropped — "Inter Variable", "Inter VF" and "Inter" are

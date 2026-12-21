@@ -1,0 +1,717 @@
+// A verdict per pair the matcher (./matcher.ts) made: same or different, and
+// which aspects differ — shape, icon, colour, spacing, size, type, label —
+// each with the values that differ; and per layout area a roll-up, its
+// missing and extra elements included:
+//
+//   bottom bar: different (Play [order]: shape, icon; Autoplay [name]: label) · 2 extra
+//
+// Every verdict keeps how its pair was made (`[order]`): a wrong pair gives
+// believable differences, so a reader weighs a pair by position alone below
+// one by its words, and opens its crop (compare-diff writes one per pair).
+//
+// A pure function over the two element trees and the match, so it is tested
+// on trees dumped from saved builds.
+
+import {
+  familyKey,
+  colorDistance,
+  colorHex,
+  fmtNum,
+  type Tolerance,
+} from "./values";
+import {
+  nameKey,
+  nodeText,
+  type How,
+  type Leftover,
+  type MatchResult,
+} from "./matcher";
+import type { ElementTree, NodeBox, NodeLook, TreeNode } from "./tree";
+
+export type Aspect =
+  "shape" | "icon" | "colour" | "spacing" | "size" | "type" | "label";
+
+/** In the order a reader weighs them: what the part is before how it is set. */
+export const ASPECTS: readonly Aspect[] = [
+  "shape",
+  "icon",
+  "label",
+  "colour",
+  "size",
+  "spacing",
+  "type",
+];
+
+export interface Difference {
+  aspect: Aspect;
+  /** What differs, mock → app: `radius 22 → 0`, `icon ▶ → play-arrow`. */
+  what: string;
+}
+
+export interface PairVerdict {
+  mock: number;
+  app: number;
+  how: How;
+  area: string;
+  /** A repeated group's representative: how many instances each side draws. */
+  group?: { mock: number; app: number };
+  /** Empty: the same. */
+  differences: Difference[];
+  /** A side's look was not read (a tree dumped before looks were): only the label, icon and size were compared. */
+  unread: boolean;
+}
+
+/** Geometry under this is layout rounding, not a difference a person sees. */
+const MIN_GEOMETRY_PX = 1;
+
+// --- the trees, as the verdicts read them --------------------------------------
+
+interface SideIndex {
+  nodes: readonly TreeNode[];
+  /** Each node's nearest paired proper ancestor (null: none). */
+  scope: (number | null)[];
+  /** Paired nodes by their nearest paired ancestor. */
+  pairedIn: Map<number, number[]>;
+  /** Node → its pair's node on the other side. */
+  pairOf: Map<number, number>;
+  /** Nodes read with a pair: the matcher's absorbed glyphs, words and wrappers, by the paired node owning them on this side. */
+  readWith: Map<number, number[]>;
+}
+
+function indexSides(
+  r: MatchResult,
+  mock: ElementTree,
+  app: ElementTree,
+): { M: SideIndex; A: SideIndex } {
+  const m2a = new Map<number, number>([[0, 0]]);
+  const a2m = new Map<number, number>([[0, 0]]);
+  for (const p of r.pairs) {
+    m2a.set(p.mock, p.app);
+    a2m.set(p.app, p.mock);
+  }
+  const scopes = (nodes: readonly TreeNode[], paired: Map<number, number>) => {
+    const out: (number | null)[] = [];
+    for (const n of nodes)
+      out.push(
+        n.parent === null
+          ? null
+          : paired.has(n.parent)
+            ? n.parent
+            : out[n.parent]!,
+      );
+    return out;
+  };
+  const side = (
+    nodes: readonly TreeNode[],
+    paired: Map<number, number>,
+  ): SideIndex => {
+    const scope = scopes(nodes, paired);
+    const pairedIn = new Map<number, number[]>();
+    for (const id of paired.keys()) {
+      const sc = scope[id];
+      if (sc === null || sc === undefined) continue;
+      pairedIn.set(sc, [...(pairedIn.get(sc) ?? []), id]);
+    }
+    return { nodes, pairOf: paired, readWith: new Map(), scope, pairedIn };
+  };
+  const M = side(mock.nodes, m2a);
+  const A = side(app.nodes, a2m);
+  for (const a of r.absorbed) {
+    const side = a.side === "mock" ? M : A;
+    const owner = side.scope[a.id] ?? null;
+    if (owner === null) continue;
+    side.readWith.set(owner, [...(side.readWith.get(owner) ?? []), a.id]);
+  }
+  return { M, A };
+}
+
+/** The node and what is read with it (an icon button's svg, a pill's own `≡`, a panel's surface on its own box). */
+function withReadWith(side: SideIndex, id: number): TreeNode[] {
+  return [
+    side.nodes[id]!,
+    ...(side.readWith.get(id) ?? []).map((k) => side.nodes[k]!),
+  ];
+}
+
+/** Roles that say words or show a glyph as what they are: their type, ink and icon are theirs. */
+const SPEAKS = new Set<string>([
+  "button",
+  "link",
+  "heading",
+  "tab",
+  "menuitem",
+  "option",
+  "checkbox",
+  "radio",
+  "switch",
+  "text",
+  "icon",
+  "textbox",
+  "select",
+]);
+const speaks = (n: TreeNode): boolean =>
+  SPEAKS.has(n.role) || n.draws.includes("text") || n.draws.includes("icon");
+
+/** Its painted box: its own, else a surface read with it on its own box (a sidebar's inner panel). */
+function paintOf(side: SideIndex, id: number): NodeLook | null {
+  const n = side.nodes[id]!;
+  if (n.look === undefined) return null;
+  if (paintsBox(n.look)) return n.look;
+  for (const k of side.readWith.get(id) ?? []) {
+    const w = side.nodes[k]!;
+    if (w.look && paintsBox(w.look) && sameBox(w.box, n.box)) return w.look;
+  }
+  return n.look;
+}
+
+function sameBox(p: NodeBox, q: NodeBox): boolean {
+  const w = Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x));
+  const h = Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
+  const union = p.w * p.h + q.w * q.h - w * h;
+  return union > 0 && (w * h) / union >= 0.9;
+}
+
+/** A glyph as compared: case and separators folded (`play_arrow` = `play-arrow`). */
+const glyphKey = (g: string): string => g.toLowerCase().replace(/[\s_-]+/g, "");
+
+function glyphsOf(side: SideIndex, id: number): string[] {
+  const out: string[] = [];
+  for (const n of withReadWith(side, id))
+    if (n.glyph !== undefined && !out.includes(n.glyph)) out.push(n.glyph);
+  return out;
+}
+
+/** Its visible words (the first `words` name), folded, numbers dropped (a count is content, not a label). */
+function labelKey(n: TreeNode): string {
+  const words = n.names.find((x) => x.from === "words")?.text ?? "";
+  return words
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}]+/gu, " ")
+    .trim();
+}
+
+function shownWords(n: TreeNode): string | null {
+  return n.names.find((x) => x.from === "words")?.text ?? null;
+}
+
+/** The first look among the node and what is read with it that has `pick` set. */
+function lookOf<K extends keyof NodeLook>(
+  side: SideIndex,
+  id: number,
+  key: K,
+): NodeLook[K] | null {
+  for (const n of withReadWith(side, id)) {
+    const v = n.look?.[key];
+    if (v !== undefined && v !== null) return v;
+  }
+  return null;
+}
+
+const paintsBox = (l: NodeLook): boolean =>
+  l.fill !== null || l.fillImage || l.border !== null || l.shadow;
+
+function paintText(l: NodeLook): string {
+  const parts: string[] = [];
+  if (l.fill) parts.push(`fill ${colorHex(l.fill)}`);
+  if (l.fillImage) parts.push("image fill");
+  if (l.border) parts.push(`border ${fmtNum(l.border.width)}`);
+  if (l.shadow) parts.push("shadow");
+  if (l.radius > 0) parts.push(`radius ${fmtNum(l.radius)}`);
+  return parts.join(", ");
+}
+
+const signed = (d: number): string =>
+  `${d > 0 ? "+" : ""}${fmtNum(Math.round(d * 10) / 10)}`;
+
+// --- the verdicts ----------------------------------------------------------------
+
+/** Each pair judged (the root aside), in the match's pair order; a repeated group's representative carries its counts. */
+export function judgePairs(arg: {
+  result: MatchResult;
+  mock: ElementTree;
+  app: ElementTree;
+  tol: Tolerance;
+}): PairVerdict[] {
+  const { result: r, mock, app, tol } = arg;
+  const { M, A } = indexSides(r, mock, app);
+  const geo = Math.max(tol.px, MIN_GEOMETRY_PX);
+  const groupOfRep = new Map(
+    r.groups.map((g) => [`${g.rep.mock}:${g.rep.app}`, g] as const),
+  );
+  /** Group representatives on the mock side: a pair inside one compares content, not labels. */
+  const reps = new Set(r.groups.map((g) => g.rep.mock));
+  const inRepeated = (id: number): boolean => {
+    for (let p: number | null = id; p !== null; p = mock.nodes[p]!.parent)
+      if (reps.has(p)) return true;
+    return false;
+  };
+  return r.pairs.map((p) => {
+    const m = mock.nodes[p.mock]!;
+    const a = app.nodes[p.app]!;
+    const diffs: Difference[] = [];
+    const add = (aspect: Aspect, what: string): void => {
+      diffs.push({ aspect, what });
+    };
+    const content =
+      inRepeated(p.mock) || m.sample === true || a.sample === true;
+
+    // Label: the words a person reads (an aria-label alone is not shown).
+    const wm = labelKey(m);
+    const wa = labelKey(a);
+    if (!content && wm !== wa) {
+      const sm = shownWords(m);
+      const sa = shownWords(a);
+      const hidden = (n: TreeNode): string => {
+        const named = n.names.find((x) => x.from !== "words");
+        return named
+          ? ` (named only by its ${named.from} "${named.text}")`
+          : "";
+      };
+      add(
+        "label",
+        `${sm === null || wm === "" ? `no words${hidden(m)}` : `"${sm}"`} → ${sa === null || wa === "" ? `no words${hidden(a)}` : `"${sa}"`}`,
+      );
+    }
+
+    // Icon: the glyph drawn, its own or read with it (a container's
+    // glyphs are its children's: paired, or reported).
+    const talks = speaks(m) || speaks(a);
+    const gm = talks ? glyphsOf(M, p.mock) : [];
+    const ga = talks ? glyphsOf(A, p.app) : [];
+    const km = gm.map(glyphKey).sort().join(" ");
+    const ka = ga.map(glyphKey).sort().join(" ");
+    if (km !== ka)
+      add(
+        "icon",
+        `${gm.length === 0 ? "none" : gm.join(" ")} → ${ga.length === 0 ? "none" : ga.join(" ")}`,
+      );
+
+    // Size: what draws a box of its own (a text's box is its words, a
+    // plain container's its contents). Width only when the words agree.
+    const sized =
+      m.role !== "group" && m.role !== "text" && m.role !== "heading";
+    if (sized && a.role !== "group") {
+      const dh = a.box.h - m.box.h;
+      const dw = a.box.w - m.box.w;
+      const words = wm === wa && !content;
+      const parts: string[] = [];
+      if (words && Math.abs(dw) > geo)
+        parts.push(
+          `width ${fmtNum(m.box.w)} → ${fmtNum(a.box.w)} (${signed(dw)})`,
+        );
+      if (Math.abs(dh) > geo)
+        parts.push(
+          `height ${fmtNum(m.box.h)} → ${fmtNum(a.box.h)} (${signed(dh)})`,
+        );
+      if (parts.length > 0) add("size", parts.join(", "));
+    }
+
+    // Spacing: where it sits — from the paired element before it, else
+    // from its paired container's edge — so a shifted ancestor moves
+    // nothing here.
+    for (const s of insetDiffs(M, A, p.mock, p.app, geo)) add("spacing", s);
+
+    const lm0 = paintOf(M, p.mock);
+    const la0 = paintOf(A, p.app);
+    // A fill the same as what is under it on one side only (a white card on
+    // a white page, against one on grey): its own fill is what compares —
+    // the backdrop's difference is the backdrop's pair.
+    const [lm, la] =
+      lm0 && la0 && (lm0.fill === null) !== (la0.fill === null)
+        ? [
+            lm0.fill === null && lm0.ownFill
+              ? { ...lm0, fill: lm0.ownFill }
+              : lm0,
+            la0.fill === null && la0.ownFill
+              ? { ...la0, fill: la0.ownFill }
+              : la0,
+          ]
+        : [lm0, la0];
+    const unread = lm === null || la === null;
+    if (lm !== null && la !== null) {
+      // Shape: whether it paints a box, and its corners, edge and shadow.
+      const pm = paintsBox(lm);
+      const pa = paintsBox(la);
+      if (pm !== pa)
+        add(
+          "shape",
+          `${pm ? `a box (${paintText(lm)})` : "no box"} → ${pa ? `a box (${paintText(la)})` : "no box"}`,
+        );
+      else if (pm && pa) {
+        if (Math.abs(lm.radius - la.radius) > geo)
+          add("shape", `radius ${fmtNum(lm.radius)} → ${fmtNum(la.radius)}`);
+        if ((lm.border === null) !== (la.border === null))
+          add(
+            "shape",
+            `border ${lm.border ? fmtNum(lm.border.width) : "none"} → ${la.border ? fmtNum(la.border.width) : "none"}`,
+          );
+        else if (
+          lm.border &&
+          la.border &&
+          Math.abs(lm.border.width - la.border.width) > tol.px
+        )
+          add(
+            "shape",
+            `border ${fmtNum(lm.border.width)} → ${fmtNum(la.border.width)}`,
+          );
+        if (lm.shadow !== la.shadow)
+          add(
+            "shape",
+            `shadow ${lm.shadow ? "drawn" : "none"} → ${la.shadow ? "drawn" : "none"}`,
+          );
+        if ((lm.fill === null) !== (la.fill === null))
+          add(
+            "shape",
+            `fill ${lm.fill ? colorHex(lm.fill) : "none"} → ${la.fill ? colorHex(la.fill) : "none"}`,
+          );
+      }
+      // Colour: fill, edge and ink where both draw them.
+      const de = (
+        x: Parameters<typeof colorDistance>[0],
+        y: Parameters<typeof colorDistance>[0],
+        what: string,
+      ): void => {
+        const d = colorDistance(x, y);
+        if (d !== null && d > tol.de)
+          add(
+            "colour",
+            `${what} ${colorHex(x)} → ${colorHex(y)} (ΔE ${d.toFixed(1)})`,
+          );
+      };
+      if (lm.fill && la.fill) de(lm.fill, la.fill, "fill");
+      if (lm.border && la.border)
+        de(lm.border.color, la.border.color, "border");
+      const im = talks ? lookOf(M, p.mock, "ink") : null;
+      const ia = talks ? lookOf(A, p.app, "ink") : null;
+      if (im && ia) de(im, ia, gm.length > 0 && wm === "" ? "icon" : "text");
+
+      // Spacing inside: padding where both paint the edge it is measured
+      // from (elsewhere what it holds is placed by its insets, above), and
+      // the gap between what it holds.
+      const sides = ["top", "right", "bottom", "left"] as const;
+      const pads =
+        pm && pa
+          ? sides
+              .map((s, i) => ({
+                s,
+                d: la.padding[i]! - lm.padding[i]!,
+                m: lm.padding[i]!,
+                a: la.padding[i]!,
+              }))
+              .filter((x) => Math.abs(x.d) > geo)
+          : [];
+      if (pads.length > 0)
+        add(
+          "spacing",
+          `padding ${pads.map((x) => `${x.s} ${fmtNum(x.m)} → ${fmtNum(x.a)}`).join(", ")}`,
+        );
+      if (
+        lm.gap !== null &&
+        la.gap !== null &&
+        (lm.flowKids ?? 2) >= 2 &&
+        (la.flowKids ?? 2) >= 2 &&
+        Math.abs(lm.gap - la.gap) > geo
+      )
+        add("spacing", `gap ${fmtNum(lm.gap)} → ${fmtNum(la.gap)}`);
+
+      // Type: of the words each side draws.
+      const tm = talks ? lookOf(M, p.mock, "type") : null;
+      const ta = talks ? lookOf(A, p.app, "type") : null;
+      if (tm && ta) {
+        const t: string[] = [];
+        if (Math.abs(tm.size - ta.size) > tol.px)
+          t.push(`size ${fmtNum(tm.size)} → ${fmtNum(ta.size)}`);
+        if (Math.abs(tm.weight - ta.weight) > tol.weight)
+          t.push(`weight ${tm.weight} → ${ta.weight}`);
+        if (Math.abs(tm.lineHeight - ta.lineHeight) > geo)
+          t.push(
+            `line height ${fmtNum(tm.lineHeight)} → ${fmtNum(ta.lineHeight)}`,
+          );
+        if (familyKey(tm.family) !== familyKey(ta.family))
+          t.push(`family ${tm.family} → ${ta.family}`);
+        if (Math.abs(tm.tracking - ta.tracking) > tol.px)
+          t.push(`tracking ${fmtNum(tm.tracking)} → ${fmtNum(ta.tracking)}`);
+        if (tm.case !== ta.case) t.push(`case ${tm.case} → ${ta.case}`);
+        if (t.length > 0) add("type", t.join(", "));
+      }
+    }
+
+    const g = groupOfRep.get(`${p.mock}:${p.app}`);
+    return {
+      mock: p.mock,
+      app: p.app,
+      how: p.how,
+      area: p.area,
+      ...(g ? { group: { mock: g.mock.length, app: g.app.length } } : {}),
+      // In the order a reader weighs them (stable within an aspect).
+      differences: diffs.sort(
+        (x, y) => ASPECTS.indexOf(x.aspect) - ASPECTS.indexOf(y.aspect),
+      ),
+      unread,
+    };
+  });
+}
+
+/**
+ * Where a paired element sits, on each axis: from the paired element before
+ * it in its paired container (to its left on the same line, else above it),
+ * else from that container's edge — read the same way on both sides.
+ */
+function insetDiffs(
+  M: SideIndex,
+  A: SideIndex,
+  m: number,
+  a: number,
+  geo: number,
+): string[] {
+  const sm = M.scope[m] ?? null;
+  if (sm === null) return [];
+  const sa = M.pairOf.get(sm)!;
+  // The app element must sit in its counterpart's container for an inset to mean anything.
+  let under = false;
+  for (let p = A.nodes[a]!.parent; p !== null; p = A.nodes[p]!.parent)
+    if (p === sa) under = true;
+  if (!under) return [];
+  const bm = M.nodes[m]!.box;
+  const ba = A.nodes[a]!.box;
+  // The pairs in the same container, both sides.
+  const siblings: number[] = [];
+  for (const x of M.pairedIn.get(sm) ?? []) {
+    const y = M.pairOf.get(x)!;
+    if (x === m) continue;
+    if (M.scope[x] !== sm) continue;
+    if (A.scope[y] !== sa) continue;
+    siblings.push(x);
+  }
+  const sameLine = (p: NodeBox, q: NodeBox): boolean =>
+    Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) >
+    0.5 * Math.min(p.h, q.h);
+  const before = (axis: "x" | "y"): number | null => {
+    let best: number | null = null;
+    let bestEdge = -Infinity;
+    for (const x of siblings) {
+      const b = M.nodes[x]!.box;
+      const ok =
+        axis === "x"
+          ? sameLine(b, bm) && b.x + b.w <= bm.x + 1
+          : b.y + b.h <= bm.y + 1 &&
+            Math.min(b.x + b.w, bm.x + bm.w) - Math.max(b.x, bm.x) > 0;
+      const edge = axis === "x" ? b.x + b.w : b.y + b.h;
+      if (ok && edge > bestEdge) [best, bestEdge] = [x, edge];
+    }
+    return best;
+  };
+  const out: string[] = [];
+  for (const axis of ["x", "y"] as const) {
+    const size = axis === "x" ? "w" : "h";
+    const prev = before(axis);
+    let dm: number;
+    let da: number;
+    let from: string;
+    if (prev !== null) {
+      const pm = M.nodes[prev]!.box;
+      const pa = A.nodes[M.pairOf.get(prev)!]!.box;
+      dm = bm[axis] - (pm[axis] + pm[size]);
+      da = ba[axis] - (pa[axis] + pa[size]);
+      from = `after ${partName(M.nodes[prev]!, A.nodes[M.pairOf.get(prev)!]!)}`;
+    } else {
+      dm = bm[axis] - M.nodes[sm]!.box[axis];
+      da = ba[axis] - A.nodes[sa]!.box[axis];
+      from = `from ${axis === "x" ? "the left of" : "the top of"} ${partName(M.nodes[sm]!, A.nodes[sa]!)}`;
+    }
+    if (Math.abs(da - dm) > geo)
+      out.push(
+        `${axis === "x" ? "across" : "down"} ${fmtNum(Math.round(dm * 10) / 10)} → ${fmtNum(Math.round(da * 10) / 10)} ${from}`,
+      );
+  }
+  return out;
+}
+
+/** What a reader calls a pair: its words or name on either side, else its glyph, else the mock's element. */
+export function partName(m: TreeNode, a?: TreeNode): string {
+  for (const n of a ? [m, a] : [m])
+    for (const x of n.names)
+      if (nameKey(x.text) !== null)
+        return x.text.length > 28 ? `${x.text.slice(0, 27)}…` : x.text;
+  if (m.glyph !== undefined) return `${m.el} ${m.glyph}`;
+  return m.el;
+}
+
+// --- the roll-up -----------------------------------------------------------------
+
+/** Pairs judged different for one cause: the same elements on both sides (by signature), the same aspects. */
+export interface PartVerdict {
+  name: string;
+  how: How[];
+  aspects: Aspect[];
+  verdicts: PairVerdict[];
+}
+
+export interface AreaVerdict {
+  area: string;
+  pairs: number;
+  different: PartVerdict[];
+  missing: Leftover[];
+  extra: Leftover[];
+}
+
+export function rollUp(arg: {
+  verdicts: readonly PairVerdict[];
+  result: MatchResult;
+  mock: ElementTree;
+  app: ElementTree;
+}): AreaVerdict[] {
+  const { verdicts, result: r, mock, app } = arg;
+  const areas = [
+    ...new Set([
+      ...mock.areas.map((a) => a.name),
+      ...verdicts.map((v) => v.area),
+      ...r.missing.map((l) => l.area),
+      ...r.extra.map((l) => l.area),
+    ]),
+  ];
+  return areas
+    .map((area) => {
+      const here = verdicts.filter((v) => v.area === area);
+      const parts = new Map<string, PartVerdict>();
+      for (const v of here) {
+        if (v.differences.length === 0) continue;
+        const aspects = ASPECTS.filter((x) =>
+          v.differences.some((d) => d.aspect === x),
+        );
+        const m = mock.nodes[v.mock]!;
+        const a = app.nodes[v.app]!;
+        const key = `${m.sig}|${a.sig}|${aspects.join(",")}`;
+        const part = parts.get(key);
+        if (part) {
+          part.verdicts.push(v);
+          if (!part.how.includes(v.how)) part.how.push(v.how);
+        } else
+          parts.set(key, {
+            name: partName(m, a),
+            how: [v.how],
+            aspects,
+            verdicts: [v],
+          });
+      }
+      // One name for a collapsed part: its element when its members say different words.
+      for (const p of parts.values())
+        if (p.verdicts.length > 1) {
+          const names = new Set(
+            p.verdicts.map((v) =>
+              partName(mock.nodes[v.mock]!, app.nodes[v.app]!),
+            ),
+          );
+          if (names.size > 1) p.name = mock.nodes[p.verdicts[0]!.mock]!.el;
+        }
+      return {
+        area,
+        pairs: here.length,
+        // In document order: a reader goes down the area as it is drawn.
+        different: [...parts.values()].sort(
+          (x, y) => x.verdicts[0]!.mock - y.verdicts[0]!.mock,
+        ),
+        missing: r.missing.filter((l) => l.area === area),
+        extra: r.extra.filter((l) => l.area === area),
+      };
+    })
+    .filter((a) => a.pairs + a.missing.length + a.extra.length > 0);
+}
+
+const partLabel = (p: PartVerdict): string =>
+  `${p.name}${p.verdicts.length > 1 ? ` ×${p.verdicts.length}` : ""} [${p.how.join("/")}]`;
+
+/** `bottom bar: different (Play [order]: shape, icon; …) · 2 extra` — the first `shown` parts. */
+export function areaLine(a: AreaVerdict, shown = Infinity): string {
+  const same =
+    a.different.length === 0 && a.missing.length === 0 && a.extra.length === 0;
+  const parts = a.different
+    .slice(0, shown)
+    .map((p) => `${partLabel(p)}: ${p.aspects.join(", ")}`);
+  if (a.different.length > shown)
+    parts.push(`… +${a.different.length - shown} more`);
+  const left = [
+    ...(a.missing.length > 0 ? [`${a.missing.length} missing`] : []),
+    ...(a.extra.length > 0 ? [`${a.extra.length} extra`] : []),
+  ];
+  return `${a.area}: ${same ? "same" : "different"}${parts.length > 0 ? ` (${parts.join("; ")})` : ""} — ${a.pairs} pair(s), ${a.pairs - a.different.reduce((n, p) => n + p.verdicts.length, 0)} same${left.length > 0 ? ` · ${left.join(" · ")}` : ""}`;
+}
+
+/**
+ * The verdict block: per area its roll-up line, then each differing part with
+ * its differences (the first instance's values) and its crops; `full` lists
+ * the same pairs too, for the file.
+ */
+export function verdictText(arg: {
+  areas: readonly AreaVerdict[];
+  mock: ElementTree;
+  app: ElementTree;
+  crops?: ReadonlyMap<PairVerdict, string>;
+  /** Every verdict, so `full` lists the pairs judged the same too. */
+  same?: readonly PairVerdict[];
+  shown?: number;
+  full?: boolean;
+  files?: string;
+}): string {
+  const { areas, mock, app } = arg;
+  const shown = arg.shown ?? Infinity;
+  const all = areas.flatMap((a) => a.different);
+  const pairs = areas.reduce((n, a) => n + a.pairs, 0);
+  const diffPairs = all.reduce((n, p) => n + p.verdicts.length, 0);
+  const out = [
+    `pair verdicts (mock → app, how each pair was made in [ ]${arg.files ? `; ${arg.files}` : ""}):`,
+    `  ${pairs} pair(s): ${pairs - diffPairs} same, ${diffPairs} different in ${all.length} part(s)`,
+  ];
+  if (
+    areas.some((a) => a.different.some((p) => p.verdicts.some((v) => v.unread)))
+  )
+    out.push(
+      "  (some looks were not read: shape, colour, spacing inside and type unjudged for those)",
+    );
+  for (const a of areas) {
+    out.push(`  ${areaLine(a, shown)}`);
+    for (const p of a.different.slice(0, shown)) {
+      const v = p.verdicts[0]!;
+      out.push(
+        `    ✗ ${partLabel(p)}  ${nodeText(mock.nodes[v.mock]!)}  ↔  ${nodeText(app.nodes[v.app]!)}${v.group ? `  (group ×${v.group.mock} ↔ ×${v.group.app})` : ""}`,
+      );
+      for (const d of v.differences)
+        out.push(`        ${d.aspect.padEnd(8)} ${d.what}`);
+      const crop = arg.crops?.get(v);
+      if (crop)
+        out.push(
+          `        crop     ${crop}${p.verdicts.length > 1 ? ` (+${p.verdicts.length - 1} more in the file)` : ""}`,
+        );
+      if (arg.full)
+        for (const w of p.verdicts.slice(1)) {
+          out.push(
+            `      also ${nodeText(mock.nodes[w.mock]!)}  ↔  ${nodeText(app.nodes[w.app]!)}`,
+          );
+          for (const d of w.differences)
+            out.push(`        ${d.aspect.padEnd(8)} ${d.what}`);
+          const c = arg.crops?.get(w);
+          if (c) out.push(`        crop     ${c}`);
+        }
+    }
+    if (arg.full && arg.same)
+      for (const v of arg.same.filter(
+        (x) => x.area === a.area && x.differences.length === 0,
+      )) {
+        const c = arg.crops?.get(v);
+        out.push(
+          `    = ${partName(mock.nodes[v.mock]!, app.nodes[v.app]!)} [${v.how}]  ${nodeText(mock.nodes[v.mock]!)}  ↔  ${nodeText(app.nodes[v.app]!)}${v.unread ? "  (look unread)" : ""}${c ? `  crop ${c}` : ""}`,
+        );
+      }
+  }
+  return out.join("\n");
+}
+
+/** The roll-up as the run's closing summary: one line per area. */
+export function rollUpLines(
+  areas: readonly AreaVerdict[],
+  shown = 6,
+): string[] {
+  return areas.map((a) => areaLine(a, shown));
+}

@@ -14,6 +14,7 @@
 import type { Frame } from "playwright";
 import { readAreasInPage, type Area } from "./areas";
 import { installPageKit, MAX_CHILDREN_IN_PAGE, type PageKit } from "./page-kit";
+import type { RawColor } from "./values";
 
 /**
  * What a node is to a reader, the matcher's unit of "same kind": the role it
@@ -48,6 +49,44 @@ export interface NodeBox {
   h: number;
 }
 
+/**
+ * How a node looks, as the pair verdicts (./verdicts.ts) compare it: its own
+ * painting (fill, edge, corners, shadow), its spacing (padding, gap) and its
+ * words' type and ink — read off the element drawing its words (a button's
+ * label span), so a button and its label compare as one.
+ */
+export interface NodeLook {
+  /** Effective top-left corner radius, clamped to min(w, h)/2 (any pill reads the same). */
+  radius: number;
+  /** Its visible fill (null: clear, or the same as the fill under it). */
+  fill: RawColor | null;
+  /** Its own background colour when not clear, even the same as under it (a white card on a white page). */
+  ownFill: RawColor | null;
+  /** A background image or gradient. */
+  fillImage: boolean;
+  /** Its widest visible border side; null: none. */
+  border: { width: number; color: RawColor } | null;
+  /** It casts a visible shadow. */
+  shadow: boolean;
+  /** Top, right, bottom, left. */
+  padding: [number, number, number, number];
+  /** A flex or grid container's gap along its main axis; null: not one. */
+  gap: number | null;
+  /** Its visible in-flow children (not absolutely placed): a gap spaces something only between two. */
+  flowKids: number;
+  /** The colour its words, glyph or svg are drawn in (an svg's own fill or stroke when not currentColor); null: it draws none. */
+  ink: RawColor | null;
+  /** Its words' type (null: no words in it); `family` is the first declared family. */
+  type: {
+    size: number;
+    weight: number;
+    lineHeight: number;
+    family: string;
+    tracking: number;
+    case: string;
+  } | null;
+}
+
 export interface TreeNode {
   id: number;
   /** The nearest ancestor kept in the tree; null for the root. */
@@ -76,6 +115,8 @@ export interface TreeNode {
   decided?: { selector: string; root: boolean };
   /** Indexes into the pin list whose selector picked this element. */
   pins?: number[];
+  /** How it looks (absent in a tree dumped before looks were read). */
+  look?: NodeLook;
 }
 
 export interface ElementTree {
@@ -231,6 +272,154 @@ export function elementTreeInPage(arg: {
   const hookOf = (el: Element): string | null =>
     el.getAttribute("data-part") ?? el.getAttribute("data-slot");
 
+  // One probe per font: `line-height: normal` laid out (the kit's rule).
+  const normalMemo = new Map<string, number>();
+  const px = (v: string): number => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+  };
+  const SIDES = ["top", "right", "bottom", "left"] as const;
+  const lookOf = (
+    el: Element,
+    draws: string[],
+    role: TreeNode["role"],
+  ): TreeNode["look"] => {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const paints = draws.includes("box");
+    const fillRaw = kit.color(cs.backgroundColor);
+    const opaque = fillRaw.rgba !== null && fillRaw.rgba[3] >= 1;
+    const under = (() => {
+      if (!opaque) return null;
+      for (let e = el.parentElement; e; e = e.parentElement) {
+        const c = kit.color(getComputedStyle(e).backgroundColor);
+        if (c.rgba && c.rgba[3] > 0) return c;
+      }
+      return null;
+    })();
+    const sameAsUnder =
+      fillRaw.rgba !== null &&
+      under?.rgba != null &&
+      fillRaw.rgba[3] >= 1 &&
+      under.rgba[3] >= 1 &&
+      fillRaw.rgba.every((v, i) => Math.abs(v - under.rgba![i]!) <= 0.5);
+    const fill =
+      fillRaw.rgba !== null && fillRaw.rgba[3] > 0 && !sameAsUnder
+        ? fillRaw
+        : null;
+    let border: NonNullable<TreeNode["look"]>["border"] = null;
+    for (const side of SIDES) {
+      const w = px(cs.getPropertyValue(`border-${side}-width`));
+      if (w <= 0 || cs.getPropertyValue(`border-${side}-style`) === "none")
+        continue;
+      const color = kit.color(cs.getPropertyValue(`border-${side}-color`));
+      if (!color.rgba || color.rgba[3] === 0) continue;
+      if (border === null || w > border.width) border = { width: w, color };
+    }
+    const radius = Math.min(
+      px(cs.borderTopLeftRadius),
+      Math.min(r.width, r.height) / 2,
+    );
+    // Visible layers only: Tailwind's `rgba(0,0,0,0) 0 0 0 0` ring placeholders are none.
+    const shadow =
+      cs.boxShadow !== "none" &&
+      (
+        cs.boxShadow.match(
+          /(?:rgba?|color|oklch|oklab|lab|lch|hsla?)\([^()]*\)/g,
+        ) ?? []
+      ).some((c) => (kit.color(c).rgba?.[3] ?? 1) > 0);
+    const flex = cs.display.includes("flex");
+    const grid = cs.display.includes("grid");
+    const gap =
+      flex || grid
+        ? px(
+            flex && cs.flexDirection.startsWith("column")
+              ? cs.rowGap
+              : flex
+                ? cs.columnGap
+                : cs.rowGap,
+          )
+        : null;
+    // Words a container holds are its children's: read off what says them.
+    const says =
+      draws.includes("text") ||
+      NAMED_BY_CONTENT.has(role) ||
+      role === "heading" ||
+      role === "textbox" ||
+      role === "select";
+    const wordsEl =
+      !says || (draws.includes("icon") && !draws.includes("text"))
+        ? null
+        : kit.wordsOf(el);
+    let type: NonNullable<TreeNode["look"]>["type"] = null;
+    if (wordsEl) {
+      const ws = getComputedStyle(wordsEl);
+      let lh = parseFloat(ws.lineHeight);
+      if (!Number.isFinite(lh)) {
+        const key = `${ws.fontFamily}|${ws.fontSize}|${ws.fontWeight}|${ws.fontStyle}`;
+        let n = normalMemo.get(key);
+        if (n === undefined) {
+          n = kit.normalLineHeight(wordsEl);
+          normalMemo.set(key, n);
+        }
+        lh = n;
+      }
+      type = {
+        size: px(ws.fontSize),
+        weight: Number(ws.fontWeight) || 400,
+        lineHeight: Math.round(lh * 100) / 100,
+        family: (ws.fontFamily.split(",")[0] ?? "").replace(/["']/g, "").trim(),
+        tracking: ws.letterSpacing === "normal" ? 0 : px(ws.letterSpacing),
+        case: ws.textTransform,
+      };
+    }
+    const inkEl = wordsEl ?? el;
+    /** An svg draws in its first painted shape's fill (else stroke), unless that is currentColor. */
+    const svgInk = (): RawColor | null => {
+      for (const shape of el.querySelectorAll(
+        "path, circle, rect, polygon, ellipse, line, polyline, use",
+      )) {
+        const ss = getComputedStyle(shape);
+        for (const paint of [ss.fill, ss.stroke]) {
+          if (paint === "none" || paint.startsWith("url(")) continue;
+          const c = kit.color(paint);
+          if (c.rgba && c.rgba[3] > 0) return c;
+        }
+      }
+      return null;
+    };
+    const ink =
+      el.tagName.toLowerCase() === "svg"
+        ? (svgInk() ?? kit.color(cs.color))
+        : wordsEl !== null || draws.includes("icon") || draws.includes("text")
+          ? kit.color(getComputedStyle(inkEl).color)
+          : null;
+    let flowKids = 0;
+    for (const c of el.children) {
+      if (!kit.visible(c)) continue;
+      const pos = getComputedStyle(c).position;
+      if (pos !== "absolute" && pos !== "fixed") flowKids++;
+    }
+    return {
+      radius: paints ? Math.round(radius * 100) / 100 : 0,
+      fill,
+      ownFill: fillRaw.rgba !== null && fillRaw.rgba[3] > 0 ? fillRaw : null,
+      fillImage: cs.backgroundImage !== "none",
+      border,
+      shadow,
+      padding: [
+        px(cs.paddingTop),
+        px(cs.paddingRight),
+        px(cs.paddingBottom),
+        px(cs.paddingLeft),
+      ],
+      gap,
+      flowKids,
+      ink,
+      type,
+    };
+  };
+
   const nodes: TreeNode[] = [];
   /**
    * Walk `el`: the kept nodes of its subtree, as (element, children) — an
@@ -356,6 +545,7 @@ export function elementTreeInPage(arg: {
         ? {}
         : { decided: { selector: dec.selector, root: own !== undefined } }),
       ...(pinsOf.has(el) ? { pins: pinsOf.get(el)! } : {}),
+      look: lookOf(el, b.draws, b.role),
     });
     for (const k of b.kids) emit(k, id, dec);
   };

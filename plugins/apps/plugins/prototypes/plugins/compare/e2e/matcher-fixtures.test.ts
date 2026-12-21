@@ -125,6 +125,12 @@ describe("round 4 B, Explore", () => {
     ).toBe(true);
   });
 
+  test("the sidebar's views are labels: the app's Most played views are extra, not the mock's rows with other content", () => {
+    const { app } = run("round-4b", "explore");
+    const extra = result.extra.map((l) => app.nodes[l.id]!.names[0]?.text);
+    expect(extra).toContain("Most played 10");
+  });
+
   test("the heat map's cells are one group though the app lays them out in rows", () => {
     const { app } = run("round-4b", "explore");
     const heat = result.groups.find(

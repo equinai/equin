@@ -145,7 +145,7 @@ matching nothing, the counterpart not resolving) fails under its own
 `[<state>]` line and the run goes on to the next state: the verdict stays
 red, and every other state is still measured.
 
-`--scene <name>` opens that one state only — frame A's `;scene=` — for
+`--scene <name>` (or `--scene start`, the page with no scene) opens that one state only — frame A's `;scene=` — for
 iterating on it; it checks the mock's `location.hash` is that scene's
 fragment before the capture, and an undeclared name refuses the run. The app
 gets to the same state through the mapping's `appSetup` steps for that scene
@@ -470,9 +470,16 @@ which rule made it:
 | `region` | each of the mock's layout areas (`e2e/areas.ts`) with the app element on the same box (overlap ≥ 0.6): the app's layout need not tile for its sidebar to be found |
 | `text` | the same words on both sides (case, accents and symbols folded: `≡ Queue` = `Queue`) |
 | `name` | the same name where a side names it by `aria-label`, `title` or `alt` — the mock's `≡ Queue` pill and the app's icon button labelled Queue |
-| `group` | repeated siblings (3 or more, one tag, class and hook): the groups pair (rows ×40 ↔ rows ×20; two unlike roles — a chip and an image — only when they hold a role in common, a plain box against any role) and their first instances are compared, the rest are the same part with other content and are neither missing nor extra. A group split over several containers (a heat map's cells drawn row by row) joins the paired group of its signature under the same paired ancestor — the closest in size when several are |
+| `group` | repeated siblings (3 or more, one tag, class and hook): the groups pair (rows ×40 ↔ rows ×20; two unlike roles — a chip and an image — only when they hold a role in common, a plain box against any role) and their first instances are compared, the rest are the same part with other content and are neither missing nor extra. A group split over several containers (a heat map's cells drawn row by row) joins the paired group of its signature under the same paired ancestor — the closest in size when several are. **Labels are not content**: when every member of one side's group pairs by its words or name (a nav list, a tag list, an icon rail), a member of the other side named the same way that nothing paired (the app's "Most played" view) is an item of its own — reported missing or extra, and never paired by position or contents (it, or what it holds); a member named otherwise (a heat map's cells, only aria-labelled, sharing the row labels' element) stays the group's content |
 | `order` | inside a paired container, between elements already paired, the ones left pair in order — same role only, at about the same place in their containers (within 15% across, 50% down): the Play disc between Previous and Next pairs with the app's Play button between its own |
 | `contents` | a container whose paired elements all sit in one container on the other side (the closest in size among those holding nothing else paired) |
+
+**One box against two nested** (a bar the mock draws as its fill alone, the
+app as a track holding a fill): a pair by `order` or `contents` of a plain box
+whose other side is a chain of boxes — each the single wordless child of the
+one before, inside it and as tall or as wide — pairs the box of that chain
+painted closest to the lone box (fill ΔE, closer by more than 3); the track is
+then extra. Two clear boxes paint the same, so the outer one stays.
 
 Each rule but `pin` pairs only inside a pair already made (a node with a node under its
 nearest paired ancestor's counterpart); `text`, `name`, `group` and `order` also only in the same region. Words
@@ -508,8 +515,59 @@ mock element unpaired; `when` / `scene` as elsewhere. A correction whose selecto
 
 Under `--fail-on-metrics` a missing or extra area no decision covers is a
 FAIL (`every visible area is paired, or decided`), counted in the gate.
-Pairing does not yet compare a pair's looks (shape, icon, label, colour,
-spacing per pair): the metrics still read only mapped entries.
+
+#### A verdict per pair, and per area (`e2e/verdicts.ts`, `e2e/crops.ts`)
+
+Each tree node carries its **look** (`tree.ts` `NodeLook`, read in the same
+pass): its fill (none when clear or the same as under it — its own colour is
+kept too, and compared when only one side's matches what is under it),
+border, effective radius, shadow, padding, flex / grid gap and its in-flow
+children, and — for what says words or shows a glyph (a button, a link, a
+heading, a text, an icon; never a container, whose words are its
+children's) — its ink (an svg's own fill or stroke, unless currentColor) and
+its words' type (size, weight, line height with `normal` laid out, first
+declared family, tracking, case). Every pair is then judged **same** or **different**, by
+aspect, each with its values (mock → app):
+
+| Aspect | Compares |
+| --- | --- |
+| `shape` | whether it paints a box (a disc against a bare icon), and where both do: radius, border, shadow, fill present |
+| `icon` | the glyph drawn — its own, or the one read with it (an icon button's svg); names folded (`play_arrow` = `play-arrow`), so `⌂ → home` is a difference: a stand-in glyph needs a decision |
+| `label` | the words a person reads, numbers dropped (a count is content); a side named only by an `aria-label` says so |
+| `colour` | fill, border and ink where both draw them, as ΔE against `--metrics-tolerance` `de` |
+| `size` | width and height of what draws a box (not a text or a plain container); width only when the words agree |
+| `spacing` | where it sits — from the paired element before it in its paired container (to its left on the line, else above), else from that container's edge, so a shifted ancestor moves nothing inside — padding where both paint the edge it is read from, and the gap where both hold two or more in-flow children |
+| `type` | size, weight, line height, family (`Inter Variable` = `Inter`), tracking, case |
+
+Geometry under 1px (or `px`, if larger) is layout rounding. A repeated
+group's representative compares looks, never its sample words (`label` and a
+text's width are skipped inside it); a pair whose look was not read (a tree
+dumped before looks were) says `unread`.
+
+The transcript prints, per state, **per area**: `same`, or `different` with
+each differing part, how it was paired in `[ ]` (`[order]` is the least sure)
+and its aspects — parts with the same elements on both sides and the same
+aspects collapse into one, counted:
+
+```
+pair verdicts (mock → app, how each pair was made in [ ]; …):
+  bottom bar: different (Play [order]: shape, icon; ≡ Queue [name]: shape, icon, label; …) — 13 pair(s), 3 same · 2 extra
+    ✗ Play [order]  button.play "▶"  ↔  button[Play]
+        shape    a box (fill #8b7cf6, radius 20) → no box
+        icon     ▶ → play-arrow
+        crop     <out>-pairs-bottom-bar.png #4
+```
+
+and the run closes with every state's area lines (`areas (mock → app; …)`).
+`<out>-match.txt` holds every pair's verdict, same ones included;
+`<out>-match.json` the verdicts with their crops. **Crops**: per area one
+picture sheet, `<out>-pairs-<area>.png` (120 rows a sheet), a row per pair —
+the mock's element (left) beside the app's, captioned `#n [how] name — same /
+different: aspects`. Open it when a difference looks wrong: two unrelated
+elements side by side is a wrong pair; correct it with a `match` pin or split.
+
+Verdicts are read, not gated: the gate stays the mapped metrics, the
+leftovers and the decisions.
 
 What it cannot pair: the insides of an image, canvas or chart path,
 pseudo-elements, and two elements nothing ties together — no shared words or

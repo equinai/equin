@@ -184,7 +184,16 @@ import {
   type Undecided,
 } from "./decisions";
 import { readRefFacts } from "./decision-refs";
-import { readTree, type PinSelector } from "./tree";
+import { readTree, type ElementTree, type PinSelector } from "./tree";
+import { cropSheet, type CropRow } from "./crops";
+import {
+  judgePairs,
+  partName,
+  rollUp,
+  rollUpLines,
+  verdictText,
+  type PairVerdict,
+} from "./verdicts";
 import {
   matchText,
   matchTrees,
@@ -374,21 +383,22 @@ if (meta.scenes.some((s) => s.name === START_STATE)) {
   );
 }
 
-/** `--scene menu`: a scene the page declares, or a refusal naming the ones it does. */
-function readScene(): Scene | null {
+/** `--scene menu`: a scene the page declares, or `start` (the page with no scene) — else a refusal naming them. */
+function readScene(): { name: string; scene: Scene | null } | null {
   const raw = arg("scene");
   if (raw === undefined) return null;
+  if (raw === START_STATE) return { name: START_STATE, scene: null };
   const found = meta.scenes.find((s) => s.name === raw);
   if (!found) {
     usage(
-      `--scene ${raw}: ${meta.title} declares ${
+      `--scene ${raw}: ${meta.title} declares ${START_STATE} and ${
         meta.scenes.length === 0
           ? "no scenes"
           : `the scenes ${meta.scenes.map((s) => s.name).join(", ")}`
       }`,
     );
   }
-  return found;
+  return { name: found.name, scene: found };
 }
 
 const onlyScene = readScene();
@@ -522,7 +532,7 @@ const skipped = new Map<string, string>([
   ),
 ]);
 const wanted = onlyScene
-  ? [{ name: onlyScene.name, scene: onlyScene }]
+  ? [onlyScene]
   : declaredStates.filter((s) => !skipped.has(s.name));
 const states: RunState[] = wanted.map((s) => ({
   ...s,
@@ -753,6 +763,9 @@ async function runSetup(
   }
   return "done";
 }
+
+/** Each matched state's area roll-up lines, for the closing block. */
+const areaVerdicts: { state: string; lines: string[] }[] = [];
 
 /** Each measured state's raw count of values off, for the closing line. */
 const rawCounts: { state: string; off: number; total: number }[] = [];
@@ -1258,6 +1271,15 @@ async function runMatch(
       unresolved.length === 0 && result.conflicts.length === 0,
       [...unresolved, ...result.conflicts].join("; "),
     );
+  // A verdict per pair, its crops, and the area roll-up.
+  const verdicts = judgePairs({
+    result,
+    mock: mock.tree,
+    app: app.tree,
+    tol: metricsTolerance,
+  });
+  const areas = rollUp({ verdicts, result, mock: mock.tree, app: app.tree });
+  const crops = await writeCropSheets(page, st, mock.tree, app.tree, verdicts);
   const jsonPath = `${st.out}-match.json`;
   const txtPath = `${st.out}-match.txt`;
   writeFileSync(
@@ -1270,6 +1292,7 @@ async function runMatch(
         mock: mock.tree,
         app: app.tree,
         result,
+        verdicts: verdicts.map((v) => ({ ...v, crop: crops.get(v) })),
       },
       null,
       1,
@@ -1277,7 +1300,16 @@ async function runMatch(
   );
   writeFileSync(
     txtPath,
-    matchText({ result, mock: mock.tree, app: app.tree, full: true }) + "\n",
+    `${matchText({ result, mock: mock.tree, app: app.tree, full: true })}\n\n${verdictText(
+      {
+        areas,
+        mock: mock.tree,
+        app: app.tree,
+        crops,
+        same: verdicts,
+        full: true,
+      },
+    )}\n`,
   );
   console.log(
     matchText({
@@ -1288,6 +1320,17 @@ async function runMatch(
       files: `every pair in ${txtPath}, both trees in ${jsonPath}`,
     }),
   );
+  console.log(
+    verdictText({
+      areas,
+      mock: mock.tree,
+      app: app.tree,
+      crops,
+      shown: 10,
+      files: `every pair's verdict in ${txtPath}, one picture sheet per area: ${st.out}-pairs-<area>.png`,
+    }),
+  );
+  areaVerdicts.push({ state: st.name, lines: rollUpLines(areas) });
   // What each decision on one side met: its own elements, paired or not.
   for (const [side, tree, partnerOf] of [
     ["mock", mock.tree, new Map(result.pairs.map((p) => [p.mock, p]))],
@@ -1358,6 +1401,72 @@ async function runMatch(
       `${tag(st, "")}${open.length} area(s) missing or extra, not decided — pass --fail-on-metrics to make it a verdict`,
     );
   }
+}
+
+/** Rows per picture sheet: a canvas stays under the browser's size limit. */
+const SHEET_ROWS = 120;
+
+/**
+ * Each area's pairs as a picture sheet (./crops.ts): the mock's element beside
+ * the app's, captioned with its number, how it was paired and its verdict.
+ * Each side is captured once (its frame's iframe, or the inline counterpart's
+ * box), so the crops are of the state the trees were read in. Returns where
+ * each pair is drawn (`<sheet> #<row>`).
+ */
+async function writeCropSheets(
+  page: Page,
+  st: RunState,
+  mock: ElementTree,
+  app: ElementTree,
+  verdicts: readonly PairVerdict[],
+): Promise<Map<PairVerdict, string>> {
+  const out = new Map<PairVerdict, string>();
+  const mockShot = await screen(page, "A")
+    .locator("iframe:not([aria-hidden])")
+    .screenshot({ timeout: 15_000 });
+  const appHost = page.locator(appSelector("found"));
+  const appIframe = appHost.locator("iframe:not([aria-hidden])");
+  const appShot = await (
+    (await appIframe.count()) > 0 ? appIframe : appHost
+  ).screenshot({ timeout: 15_000 });
+  const areas = [...new Set(verdicts.map((v) => v.area))];
+  const slugs = new Map<string, string>();
+  for (const area of areas) {
+    const here = verdicts.filter((v) => v.area === area);
+    const slug = area.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+    const taken = slugs.get(slug);
+    if (taken !== undefined)
+      throw new Error(
+        `crop sheets: the areas "${taken}" and "${area}" would write one file (${slug})`,
+      );
+    slugs.set(slug, area);
+    for (let part = 0; part * SHEET_ROWS < here.length; part++) {
+      const chunk = here.slice(part * SHEET_ROWS, (part + 1) * SHEET_ROWS);
+      const file = `${st.out}-pairs-${slug}${part > 0 ? `-${part + 1}` : ""}.png`;
+      const rows: CropRow[] = chunk.map((v, i) => {
+        const n = part * SHEET_ROWS + i + 1;
+        const aspects = [...new Set(v.differences.map((d) => d.aspect))];
+        return {
+          caption: `#${n} [${v.how}] ${partName(mock.nodes[v.mock]!, app.nodes[v.app]!)} — ${aspects.length === 0 ? "same" : `different: ${aspects.join(", ")}`}`,
+          mock: mock.nodes[v.mock]!.box,
+          app: app.nodes[v.app]!.box,
+          different: aspects.length > 0,
+        };
+      });
+      const png = await cropSheet(
+        page,
+        { png: mockShot, view: mock.view },
+        { png: appShot, view: app.view },
+        rows,
+        `${st.name} · ${area}${part > 0 ? ` (${part + 1})` : ""}`,
+      );
+      writeFileSync(file, png);
+      chunk.forEach((v, i) =>
+        out.set(v, `${file} #${part * SHEET_ROWS + i + 1}`),
+      );
+    }
+  }
+  return out;
 }
 
 /**
@@ -1897,6 +2006,17 @@ await withBrowser(async (h) => {
     );
   } else {
     await runViews(h, r, mockDoc);
+  }
+  if (areaVerdicts.length > 0) {
+    console.log(
+      [
+        "areas (mock → app; per pair in each state's <out>-match.txt, pictures in <out>-pairs-<area>.png):",
+        ...areaVerdicts.flatMap((a) => [
+          `  [${a.state}]`,
+          ...a.lines.map((l) => `    ${l}`),
+        ]),
+      ].join("\n"),
+    );
   }
   const left = accountForText();
   if (left !== null) console.log(left);
