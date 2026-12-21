@@ -154,6 +154,15 @@ step reaches its state — app setup click <sel>: locator.click: Timeout 5000ms
 exceeded. — <div class="fc-deck-modes">…</div> intercepts pointer events`);
 any other error keeps its stack.
 
+**Every state starts from the same data.** A setup click can save the user's
+durable data — a DataView's Properties, layout or quick filter are written to
+its config at once. Before each state after the first, the run restores every
+write its earlier states made (`Harness.restoreWrites`, the agent-write ledger
+the run's start and end already revert; `e2e/state-runs.ts`), so a state's
+`appSetup` reaches its state from the app's defaults (turning fields on for
+one scene never reaches the next), and a `--scene` run starts from the same
+data as a full run. A setup step never has to undo another state's.
+
 `--scene <name>` (or `--scene start`, the page with no scene) opens that one state only — frame A's `;scene=` — for
 iterating on it; it checks the mock's `location.hash` is that scene's
 fragment before the capture, and an undeclared name refuses the run. The app

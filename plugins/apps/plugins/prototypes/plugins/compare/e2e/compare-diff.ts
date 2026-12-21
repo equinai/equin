@@ -217,6 +217,7 @@ import {
   type How,
 } from "./matcher";
 import { MappingSchema } from "./part-metrics";
+import { runEachFromBaseline } from "./state-runs";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
 
@@ -2221,10 +2222,14 @@ await withBrowser(async (h) => {
   let mockDoc: MockDoc | undefined;
   /** States the run opened and could not measure: their failures are above. */
   const unmeasured: string[] = [];
-  for (const st of states) {
-    const outcome = await runState(h, r, st);
+  // Each state starts from the same data: what one state's setup saved (a
+  // DataView's fields, its layout) is put back before the next one opens.
+  const outcomes = await runEachFromBaseline(states, h.restoreWrites, (st) =>
+    runState(h, r, st),
+  );
+  for (const [i, outcome] of outcomes.entries()) {
     if (outcome.kind === "measured") mockDoc = outcome.doc;
-    else unmeasured.push(st.name);
+    else unmeasured.push(states[i]!.name);
   }
   if (mockDoc === undefined) {
     r.note(

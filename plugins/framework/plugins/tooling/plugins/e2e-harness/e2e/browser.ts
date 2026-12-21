@@ -129,6 +129,21 @@ export interface Harness {
   browser: Browser;
   /** A fresh context + page (own cookies, own storage, own websocket). */
   session(opts?: SessionOptions): Promise<Session>;
+  /**
+   * Put back every durable write the run's sessions made so far (a DataView's
+   * saved fields or layout, a picks record, … — every agent-write ledger, as
+   * the run's start and end do), so the next session starts from the same
+   * data the run's first one did. For a run of independent sessions (one per
+   * state, as compare-diff's), where a write one makes would otherwise reach
+   * every later one and a run of one state would start elsewhere than a full
+   * run.
+   *
+   * Every session must be closed first, and it throws otherwise: a pending
+   * write lives in a timer inside its page, so only a closed context bounds
+   * what can still arrive. Refused with `--attach` (the writes are the agent
+   * session's, kept on purpose); nothing to do on a public site (no ledger).
+   */
+  restoreWrites(): Promise<void>;
 }
 
 /**
@@ -438,6 +453,17 @@ async function runBrowser<T>(
     () =>
       fn({
         browser,
+        async restoreWrites(): Promise<void> {
+          const open = browser.contexts().length;
+          if (open > 0) {
+            throw new Error(
+              `[e2e] restoreWrites: ${open} session(s) still open — close each one first, or a write still pending in its page lands after the restore.`,
+            );
+          }
+          if (!repairs) return;
+          await settleAgentWrites();
+          await repairAgentWrites("between");
+        },
         async session(opts: SessionOptions = {}): Promise<Session> {
           const context = await browser.newContext({
             viewport: opts.viewport ?? { ...DEFAULT_VIEWPORT },
@@ -586,6 +612,13 @@ async function withAttachedBrowser<T>(
     () =>
       fn({
         browser,
+        restoreWrites(): Promise<void> {
+          return Promise.reject(
+            new Error(
+              "--attach drives the agent session's own state, which this script would restore mid-run. Run it without --attach.",
+            ),
+          );
+        },
         async session(opts: SessionOptions = {}): Promise<Session> {
           if (handedOut) {
             throw new Error(

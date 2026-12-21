@@ -13,7 +13,8 @@
  * agent-origin header overwrites, in one ledger per domain (`withBrowser` stamps
  * that header on every context, so every script and every ad-hoc
  * `screenshot.ts --click` drive is marked). This module is the harness half:
- * ask for every e2e run's writes back, at both ends of every run. It names no domain — the
+ * ask for every e2e run's writes back, at both ends of every run (and between
+ * its sessions, when a script asks: `Harness.restoreWrites`). It names no domain — the
  * two routes aggregate every registered ledger, so a new one is covered here
  * with no change.
  *
@@ -112,7 +113,9 @@ export async function settleAgentWrites(): Promise<void> {
  * thing after the agent did, so the server deliberately left their edit alone —
  * the script did nothing wrong, and a diagnostic is the honest report.
  */
-export async function repairAgentWrites(phase: "start" | "end"): Promise<void> {
+export async function repairAgentWrites(
+  phase: "start" | "between" | "end",
+): Promise<void> {
   const out = await callEndpoint(
     revertAgentWrites,
     `${phase} revert`,
@@ -138,10 +141,12 @@ export async function repairAgentWrites(phase: "start" | "end"): Promise<void> {
   // revert, which is exactly the case a teardown could never have covered.
   if (out.reverted.length > 0) {
     const what = out.reverted.map((r) => `${r.label}: ${r.key}`).join(", ");
-    console.log(
-      phase === "start"
-        ? `      repaired ${out.reverted.length} agent write(s) left by a previous run: ${what}`
-        : `      reverted ${out.reverted.length} agent write(s) made by this run: ${what}`,
-    );
+    const by = {
+      start: "repaired %n agent write(s) left by a previous run",
+      between:
+        "reverted %n agent write(s) made by the sessions before this one",
+      end: "reverted %n agent write(s) made by this run",
+    }[phase].replace("%n", String(out.reverted.length));
+    console.log(`      ${by}: ${what}`);
   }
 }
