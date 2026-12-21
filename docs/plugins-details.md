@@ -49148,7 +49148,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `plugin-meta/token-usage` (0 debt)
               - `reports/engine` (0 debt)
               - `reports/outbox` (0 debt)
-        - **`image`** — Host images' desktop half: file-systems' GET /api/files/computer/image/resized (a copy with a long edge from a closed set, EXIF-rotated, never enlarged — JPEG, or WebP with transparency — made with sharp, cached host-wide and served immutable for the file version the URL names; 415 when undecodable), and file-systems' files.computer.image-sizes live value — the upright pixel size of each resizable image in a folder, key-range-paged by name, only the read pages' headers measured, pushed from a watch of the folder while read.
+        - **`image`** — Host images' desktop half: file-systems' GET /api/files/computer/image/resized (a copy with a long edge from a closed set, EXIF-rotated, never enlarged — JPEG for a JPEG, WebP for every other format — made with Bun.Image, cached host-wide and served immutable for the file version the URL names; 415 when undecodable), and file-systems' files.computer.image-sizes live value — the upright pixel size of each resizable image in a folder, key-range-paged by name, only the read pages' headers measured, pushed from a watch of the folder while read.
           - Server:
             - Contributes: `resource.declare` "files.computer.image-sizes"
             - Resources: `files.computer.image-sizes` (keyed, window, notified)

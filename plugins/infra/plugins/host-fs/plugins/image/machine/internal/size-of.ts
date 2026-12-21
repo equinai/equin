@@ -5,7 +5,7 @@ import {
   type ImageSize,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import type { UserPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { loadSharp } from "./sharp";
+import { isUndecodable } from "./resize";
 
 /** Header reads are a few ms each; bounded so a big folder cannot open hundreds of files at once. */
 const reads = createSemaphore(8);
@@ -24,39 +24,24 @@ function remember(key: string, size: ImageSize): ImageSize {
   return size;
 }
 
-/** EXIF orientations 5–8 turn the image a quarter: width and height swap. */
-export function uprightSize(meta: {
-  width?: number;
-  height?: number;
-  orientation?: number;
-}): ImageSize {
-  if (meta.width === undefined || meta.height === undefined)
-    return { kind: "unreadable" };
-  const turned = (meta.orientation ?? 1) >= 5;
-  return {
-    kind: "known",
-    width: turned ? meta.height : meta.width,
-    height: turned ? meta.width : meta.height,
-  };
-}
-
-/** The upright size of one image, or `null` when it vanished meanwhile. */
+/**
+ * The upright size of one image (Bun.Image applies EXIF orientation before it
+ * answers), or `null` when it vanished meanwhile.
+ */
 export async function sizeOf(path: UserPath): Promise<ImageSize | null> {
   const file = await openHostFile(path);
   if (file.kind !== "ok") return null;
   const key = `${file.path}\0${resizedVersion(file)}`;
   const known = memo.get(key);
   if (known) return known;
-  const sharp = await loadSharp();
   return reads.run(async () => {
     try {
-      const meta = await sharp(file.onDisk ? file.path : await file.read(), {
-        failOn: "none",
-      }).metadata();
-      return remember(key, uprightSize(meta));
+      const { width, height } = await new Bun.Image(
+        file.onDisk ? file.path : await file.read(),
+      ).metadata();
+      return remember(key, { kind: "known", width, height });
     } catch (err) {
-      // sharp reports an undecodable header as a plain Error.
-      if (err instanceof Error) return remember(key, { kind: "unreadable" });
+      if (isUndecodable(err)) return remember(key, { kind: "unreadable" });
       throw err;
     }
   });

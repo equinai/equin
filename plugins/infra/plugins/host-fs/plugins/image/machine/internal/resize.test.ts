@@ -8,9 +8,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import sharp from "sharp";
+import { deflateSync } from "node:zlib";
 import { makeResizedHandler } from "./resize";
-import { sizeOf, uprightSize } from "./size-of";
+import { sizeOf } from "./size-of";
 import {
   asAppPath,
   asUserPath,
@@ -22,15 +22,60 @@ let root: AppPath;
 let cache: AppPath;
 const handle = makeResizedHandler(() => cache);
 
-/** A 400×200 JPEG whose EXIF says "turn a quarter" (shown 200×400). */
-async function turnedJpeg(): Promise<Buffer> {
-  return sharp({
-    create: { width: 400, height: 200, channels: 3, background: "#c33" },
-  })
-    .jpeg()
-    .withMetadata({ orientation: 6 })
-    .toBuffer();
+/** A PNG of `width`×`height` filled with one RGBA colour, written by hand. */
+function solidPng(
+  width: number,
+  height: number,
+  rgba: [number, number, number, number],
+): Uint8Array {
+  const chunk = (type: string, data: Uint8Array) => {
+    const body = new Uint8Array([...new TextEncoder().encode(type), ...data]);
+    const out = new DataView(new ArrayBuffer(body.length + 8));
+    out.setUint32(0, data.length);
+    new Uint8Array(out.buffer).set(body, 4);
+    out.setUint32(body.length + 4, Bun.hash.crc32(body));
+    return new Uint8Array(out.buffer);
+  };
+  const ihdr = new DataView(new ArrayBuffer(13));
+  ihdr.setUint32(0, width);
+  ihdr.setUint32(4, height);
+  ihdr.setUint8(8, 8); // bit depth
+  ihdr.setUint8(9, 6); // RGBA
+  const row = [0, ...Array.from({ length: width }, () => rgba).flat()];
+  const raw = new Uint8Array(Array.from({ length: height }, () => row).flat());
+  return new Uint8Array([
+    ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    ...chunk("IHDR", new Uint8Array(ihdr.buffer)),
+    ...chunk("IDAT", deflateSync(raw)),
+    ...chunk("IEND", new Uint8Array()),
+  ]);
 }
+
+/**
+ * A 400×200 JPEG whose EXIF says "turn a quarter" (shown 200×400): an APP1
+ * segment holding one IFD entry, Orientation = 6, put right after the SOI.
+ */
+async function turnedJpeg(): Promise<Uint8Array> {
+  const jpeg = await new Bun.Image(solidPng(400, 200, [204, 51, 51, 255]))
+    .jpeg()
+    .bytes();
+  // prettier-ignore
+  const tiff = [
+    0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, // big-endian TIFF header, IFD at 8
+    0, 1, // one entry
+    0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, // Orientation, SHORT, 1, 6
+    0, 0, 0, 0, // no next IFD
+  ];
+  const body = [...new TextEncoder().encode("Exif\0\0"), ...tiff];
+  const len = body.length + 2;
+  const app1 = [0xff, 0xe1, len >> 8, len & 0xff, ...body];
+  return new Uint8Array([...jpeg.subarray(0, 2), ...app1, ...jpeg.subarray(2)]);
+}
+
+const size = async (res: Response) => {
+  const { width, height } = await new Bun.Image(await res.bytes()).metadata();
+  return [width, height];
+};
 
 function get(path: string, edge: number | string, v = "x") {
   const q = new URLSearchParams({ path, edge: String(edge), v });
@@ -45,16 +90,7 @@ beforeAll(async () => {
   writeFileSync(joinAppPath(root, "turned.jpg"), await turnedJpeg());
   writeFileSync(
     joinAppPath(root, "alpha.png"),
-    await sharp({
-      create: {
-        width: 50,
-        height: 50,
-        channels: 4,
-        background: { r: 0, g: 0, b: 0, alpha: 0.5 },
-      },
-    })
-      .png()
-      .toBuffer(),
+    solidPng(50, 50, [0, 0, 0, 128]),
   );
   writeFileSync(joinAppPath(root, "garbage.jpg"), "not an image");
   writeFileSync(joinAppPath(root, "notes.txt"), "hello");
@@ -66,19 +102,18 @@ describe("resized", () => {
     const res = await get(joinAppPath(root, "turned.jpg"), 160);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/jpeg");
-    const meta = await sharp(await res.bytes()).metadata();
-    expect([meta.width, meta.height]).toEqual([80, 160]);
+    expect(await size(res)).toEqual([80, 160]);
   });
 
   test("never enlarges", async () => {
     const res = await get(joinAppPath(root, "turned.jpg"), 2560);
-    const meta = await sharp(await res.bytes()).metadata();
-    expect([meta.width, meta.height]).toEqual([200, 400]);
+    expect(await size(res)).toEqual([200, 400]);
   });
 
   test("keeps transparency as WebP", async () => {
     const res = await get(joinAppPath(root, "alpha.png"), 160);
     expect(res.headers.get("content-type")).toBe("image/webp");
+    expect(await size(res)).toEqual([50, 50]);
   });
 
   test("a second request is a cache hit; a new version is a new copy", async () => {
@@ -130,14 +165,5 @@ describe("sizes", () => {
 
   test("a missing file has no size", async () => {
     expect(await sizeOf(asUserPath(joinAppPath(root, "nope.jpg")))).toBeNull();
-  });
-
-  test("uprightSize", () => {
-    expect(uprightSize({ width: 3, height: 2, orientation: 8 })).toEqual({
-      kind: "known",
-      width: 2,
-      height: 3,
-    });
-    expect(uprightSize({ width: 3 })).toEqual({ kind: "unreadable" });
   });
 });

@@ -22,7 +22,6 @@ import {
   type ResizedEdge,
 } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { asUserPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { loadSharp } from "./sharp";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 
 /** JPEG / WebP quality of a resized copy: invisible loss at thumbnail and screen sizes. */
@@ -59,32 +58,55 @@ async function cached(dir: AppPath, key: string): Promise<Copy | null> {
   return null;
 }
 
-/** Decode, rotate upright, shrink, encode — the whole of a resize. */
+/**
+ * The failures that are the bytes, not the code: the client falls back to the
+ * original. `ERR_IMAGE_FORMAT_UNSUPPORTED` is a format this host has no codec
+ * for (TIFF and AVIF on Linux, which decodes them only through the OS).
+ * Anything else (out of memory, an encode failure) is thrown as is.
+ */
+const UNDECODABLE: ReadonlySet<string> = new Set([
+  "ERR_IMAGE_UNKNOWN_FORMAT",
+  "ERR_IMAGE_DECODE_FAILED",
+  "ERR_IMAGE_FORMAT_UNSUPPORTED",
+  "ERR_IMAGE_TOO_MANY_PIXELS",
+] satisfies Bun.Image.ErrorCode[]);
+
+/** Whether `err` is Bun.Image refusing the bytes themselves. */
+export function isUndecodable(err: unknown): err is Error {
+  return (
+    err instanceof Error &&
+    UNDECODABLE.has((err as NodeJS.ErrnoException).code ?? "")
+  );
+}
+
+/**
+ * Decode, rotate upright (Bun.Image applies EXIF orientation by default),
+ * shrink, encode — the whole of a resize. A JPEG source stays JPEG; every
+ * other format may carry transparency (Bun.Image does not say whether it
+ * does), so it becomes WebP, which keeps it.
+ */
 export async function resizeBytes(
   bytes: Uint8Array,
   edge: ResizedEdge,
-): Promise<{ data: Buffer; type: Copy["type"] }> {
-  const sharp = await loadSharp();
-  const image = sharp(bytes, { failOn: "none" });
-  const { hasAlpha } = await image.metadata();
-  const pipeline = image.rotate().resize({
-    width: edge,
-    height: edge,
+): Promise<{ data: Uint8Array; type: Copy["type"] }> {
+  const image = new Bun.Image(bytes);
+  const { format } = await image.metadata();
+  const pipeline = image.resize(edge, edge, {
     fit: "inside",
     withoutEnlargement: true,
   });
-  return hasAlpha
+  return format === "jpeg"
     ? {
-        data: await pipeline.webp({ quality: QUALITY }).toBuffer(),
-        type: "image/webp",
+        data: await pipeline.jpeg({ quality: QUALITY }).bytes(),
+        type: "image/jpeg",
       }
     : {
-        data: await pipeline.jpeg({ quality: QUALITY }).toBuffer(),
-        type: "image/jpeg",
+        data: await pipeline.webp({ quality: QUALITY }).bytes(),
+        type: "image/webp",
       };
 }
 
-/** Thrown when sharp cannot decode the bytes: the client falls back to the original. */
+/** Thrown when the bytes cannot be decoded: the client falls back to the original. */
 class UndecodableImageError extends Error {}
 
 async function build(
@@ -101,9 +123,7 @@ async function build(
     try {
       out = await resizeBytes(bytes, edge);
     } catch (err) {
-      // sharp reports every decode failure as a plain Error; the read above
-      // already succeeded, so an error here is the bytes, not the disk.
-      if (err instanceof Error)
+      if (isUndecodable(err))
         throw new UndecodableImageError(`${file.path}: ${err.message}`);
       throw err;
     }
