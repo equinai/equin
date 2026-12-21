@@ -67,6 +67,7 @@ const EMPHASIS_WEIGHT: Record<PickEmphasis, string | "rung"> = {
 const FAMILY_FONT: Record<PickFamily, string | "rung"> = {
   role: "rung",
   sans: "var(--font-sans)",
+  serif: "var(--font-serif)",
   mono: "var(--font-mono)",
 };
 

@@ -95,6 +95,7 @@ export type ColorTokenRef =
   | "--scrim"
   | "--secondary"
   | "--secondary-foreground"
+  | "--segment-count-ink"
   | "--segment-on-fill"
   | "--segment-on-ring"
   | "--segment-track-border"

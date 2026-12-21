@@ -80,6 +80,8 @@ function SegmentedQuickFilterControl({
   return (
     <SegmentedControl
       label={qf.label}
+      // Publishes the picked chip's colours (the `quickFilterActive*` tokens).
+      className="quick-filter-chips"
       options={options}
       value={activeQuickOption(filter.filter, qf)}
       onChange={(id) => {

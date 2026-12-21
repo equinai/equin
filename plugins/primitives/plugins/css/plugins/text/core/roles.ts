@@ -153,7 +153,8 @@ export function roleTokenKeys(): string[] {
  *   the words sit in (a chip's `font-tag`, a header row's `font-medium`) — what
  *   a part whose weight is its container's today picks to stay identical.
  * - `PICK_FAMILIES` — `role` keeps the rung's own family (mono for `code`);
- *   `sans` / `mono` force one.
+ *   `sans` / `serif` / `mono` force one (the font-family group's
+ *   `fontSans` / `fontSerif` / `fontMono`).
  *
  * The type-scale check (rule 6b) holds every `…Role` / `…Emphasis` / `…Family`
  * token's declared `values` equal to these lists, and the role-pick
@@ -178,7 +179,7 @@ export const PICK_EMPHASES = [
 ] as const;
 export type PickEmphasis = (typeof PICK_EMPHASES)[number];
 
-export const PICK_FAMILIES = ["role", "sans", "mono"] as const;
+export const PICK_FAMILIES = ["role", "sans", "serif", "mono"] as const;
 export type PickFamily = (typeof PICK_FAMILIES)[number];
 
 /**
@@ -204,9 +205,12 @@ export interface RolePart {
   /** The `…Step` token (`PICK_STEPS`); absent = `ambient` — a compact region
    *  steps the pick down, as `<Text variant>` does. */
   step?: `--${string}`;
-  /** Another part's emphasis token an unset (`initial`) `emphasis` falls back
-   *  to — a state's pick that follows its base part unless a theme sets it
-   *  (the active view chip's weight over the chip's). Absent: `role`. */
-  emphasisFallback?: `--${string}`;
+  /** The part this one follows: each of its tokens left unset (`initial`)
+   *  takes that part's token instead — a state's or a nesting's pick that
+   *  follows its base part unless a theme sets it apart (the active view
+   *  chip's weight over the chip's; a sub-group's label over the group
+   *  label's). An axis it does not name, or absent: an unset token takes
+   *  `fallback` / `role`. */
+  follows?: Partial<Pick<RolePart, "role" | "emphasis" | "family">>;
   fallback: PickRung;
 }

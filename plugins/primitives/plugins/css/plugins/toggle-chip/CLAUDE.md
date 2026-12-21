@@ -24,8 +24,20 @@ group's `border-b` hairline, muted until selected; the selected one's underline
 is a decorative child bar pulled `-bottom-px` onto that hairline, so the two
 read as one rule (a child, not `::after`: `no-adhoc-control` reads a pseudo's
 `after:h-* after:rounded-*` as the button's own geometry). Its height sits one notch above the control scale for the ambient
-density (`md` → `control-lg`). A segment's optional `count` draws a filled
-`Badge` pill after the label in every variant.
+density (`md` → `control-lg`). A segment's optional `count` draws after the label in every variant, in the
+look the density group's `segmentCount` token picks: a filled primary `Badge`
+pill (`badge`, the default) or a quiet number (`quiet`: no fill, no padding,
+caption at the normal weight, in color-palette's `segmentCountInk`, default
+the segment's own ink).
+
+## The solid chip's on colours are the region's
+
+`variant="solid"` (the default) fills an on chip with the colours its region
+publishes — `--toggle-chip-on-fill` / `-ink` / `-border`, primary while unset
+(app.css). A region whose picks a theme styles publishes them from its own
+tokens, never a prop on the chip: a DataView's segmented quick filter wears
+`quick-filter-chips` (data-view group `quickFilterActiveFill` / `Ink` /
+`Border`, unset: primary).
 
 ## `SegmentedControl variant="track"` is one control, not a row of chips
 
@@ -33,7 +45,8 @@ The classic segmented control: borderless segments inside ONE tinted, bordered
 track, the selected one raised onto the surface (a hairline ring, semibold
 label). Its colours are color-palette tokens — `segmentTrackFill` /
 `segmentTrackBorder`, `segmentOnFill` / `segmentOnRing` (defaults `muted` /
-`border`, `background` / `border`); its corners the shape group's
+`border`, `background` / `border`), and the picked segment's drop shadow the
+shadow group's `shadow-segment-on` (default none); its corners the shape group's
 `radiusSegmentTrack` (default the control's). A theme drawing it off a mockup
 sets the segments too — `radiusSegment` (shape), `segmentHeight` /
 `segmentPadX` (density) — each applied only when set, else the segment's
@@ -90,11 +103,12 @@ filter rule reads as "custom").
     - `SegmentedControl`
     - `ToggleChip`
 - Cross-plugin:
-  - Uses tokens: 43 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/color-palette` ×16
+  - Uses tokens: 45 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×17
     - `ui/tokens/density` ×15
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/shape` ×5
+    - `ui/tokens/shadow --shadow-segment-on`
   - Imported by: 64 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×27
     - `primitives` ×8

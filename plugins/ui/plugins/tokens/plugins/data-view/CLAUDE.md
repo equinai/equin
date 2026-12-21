@@ -16,7 +16,7 @@ consumer's `var(--x, <today>)` fallback applies (`searchWidthNarrow`,
 Each part has three enumerated tokens — `<part>Role` (a rung of the closed
 ladder, or 2xs / 3xs: `PICK_RUNGS`), `<part>Emphasis` (`role` = the rung's own
 weight, a shared weight, or `parent` = the weight of the control it sits in:
-`PICK_EMPHASES`) and `<part>Family` (`role` / `sans` / `mono`:
+`PICK_EMPHASES`) and `<part>Family` (`role` / `sans` / `serif` / `mono`:
 `PICK_FAMILIES`). The type-scale group still owns every metric, `--font-scale`
 still scales them, and the type-scale check (rule 6b) holds each `values` list
 to the vocabulary. A component reads a part through its `RolePart`:
@@ -28,7 +28,16 @@ import { DATA_VIEW_PICKS } from "@plugins/ui/plugins/tokens/plugins/data-view/co
 ```
 
 The active view chip reads `DATA_VIEW_ACTIVE_CHIP_PICK`: the chip's pick with
-its weight from `viewChipActiveEmphasis` (unset: the chip's; `RolePart.emphasisFallback`).
+its weight from `viewChipActiveEmphasis` (unset: the chip's; `RolePart.follows`).
+A nested sub-group's label (depth 1 or more) reads
+`DATA_VIEW_SUBGROUP_LABEL_PICK`: `subgroupLabelRole` / `subgroupLabelFamily`
+(unset: the group label's) and `subgroupLabelEmphasis` (default medium, the
+step down sub-groups always drew), its ink `subgroupLabelInk` (unset: the
+group label's).
+
+A segmented quick filter's picked chip wears `quickFilterActiveFill` / `Ink`
+/ `Border` (unset: the solid chip's primary fill), published to its chips by
+`quick-filter-chips` (see toggle-chip's CLAUDE.md).
 
 Parts (default rung / emphasis): `viewChip` caption / parent · `search` caption ·
 `create` control · `cardTitle` label · `cardSubtitle` caption · `cardToken`
@@ -137,6 +146,7 @@ The pane's shared content inset is not here: it is density's `contentInset`
   - Exports (values):
     - `DATA_VIEW_ACTIVE_CHIP_PICK`
     - `DATA_VIEW_PICKS`
+    - `DATA_VIEW_SUBGROUP_LABEL_PICK`
     - `dataViewGroup`
 - Cross-plugin:
   - Uses tokens: 24 vars — full list in [REFERENCE.md](./REFERENCE.md)

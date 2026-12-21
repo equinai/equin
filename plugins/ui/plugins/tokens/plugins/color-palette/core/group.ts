@@ -314,6 +314,10 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
     label: "Selected segment fill",
   },
   segmentOnRing: { default: "var(--border)", label: "Selected segment ring" },
+  // A segment's count drawn quiet (density `segmentCount: quiet`): its ink.
+  // Default = the segment's own ink, so it reads on a picked chip as on the
+  // rest.
+  segmentCountInk: { default: "currentColor", label: "Segment count ink" },
   // A switch (`css/switch`): its OFF track, and its knob off and on (the ON
   // track is `primary`). Defaults = the `input` track (at 80% in dark mode),
   // `background` knob and `primary-foreground` on-knob it always wore.

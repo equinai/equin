@@ -83,6 +83,14 @@ const group = defineTokenGroup("shadow", {
     default: "var(--shadow-cover)",
     label: "Shadow primary action",
   },
+  // A track segmented control's picked segment (`shadow-segment-on`), under
+  // its `segmentOnRing`. Default none (a transparent zero shadow, so it
+  // composes in a shadow list): the pick sits flush in the track; a theme
+  // lifts it off.
+  "shadow-segment-on": {
+    default: "0 0 #0000",
+    label: "Shadow picked segment",
+  },
   // A slider's knob (`css/slider`), under its halo. Default none (a
   // transparent zero shadow, so it composes in a shadow list): a knob on a
   // plain track sits flat; one floated over a picture (the media player's

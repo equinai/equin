@@ -15,7 +15,10 @@ import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
-import { DATA_VIEW_PICKS } from "@plugins/ui/plugins/tokens/plugins/data-view/core";
+import {
+  DATA_VIEW_PICKS,
+  DATA_VIEW_SUBGROUP_LABEL_PICK,
+} from "@plugins/ui/plugins/tokens/plugins/data-view/core";
 import {
   dataPart,
   formatSectionCount,
@@ -168,14 +171,17 @@ const PILL_LABEL =
 
 /**
  * The label: the `groupLabel` part, whose default rung is the row's own
- * `group`. `step="base"`: the label inherited the row's non-compact
- * `text-group` before it was picked, so it does not step down in a compact
- * region (a gallery's cards) either.
+ * `group` — or, for a nested sub-section (`sub`), the sub-group's
+ * (`DATA_VIEW_SUBGROUP_LABEL_PICK`: the group label's rung and family unless
+ * a theme sets them apart, medium weight). `step="base"`: the label inherited
+ * the row's non-compact `text-group` before it was picked, so it does not
+ * step down in a compact region (a gallery's cards) either.
  *
- * Its ink is `groupLabelInk` whether the section is open or shut — a shut
- * section is marked by its chevron, shown at rest, never by a dimmed name
- * (a faded label read as disabled). Inside a `pill` it reads at the
- * foreground, as the pill's fill already sets it apart.
+ * Its ink is `groupLabelInk` (a sub-section's `subgroupLabelInk`, the same
+ * unless set) whether the section is open or shut — a shut section is marked
+ * by its chevron, shown at rest, never by a dimmed name (a faded label read
+ * as disabled). Inside a `pill` it reads at the foreground, as the pill's
+ * fill already sets it apart.
  */
 function GroupLabel({
   label,
@@ -186,15 +192,12 @@ function GroupLabel({
 }): ReactNode {
   return (
     <Text
-      pick={DATA_VIEW_PICKS.groupLabel}
+      pick={sub ? DATA_VIEW_SUBGROUP_LABEL_PICK : DATA_VIEW_PICKS.groupLabel}
       step="base"
-      // A nested sub-section's label steps down to medium; important so it
-      // beats the picked rung's own weight (a theme's emphasis pick, also
-      // important and later in the sheet, still wins).
       className={cn(
-        "text-group-label-ink [@container_style(--group-header-style:pill)]:text-foreground",
+        sub ? "text-subgroup-label-ink" : "text-group-label-ink",
+        "[@container_style(--group-header-style:pill)]:text-foreground",
         PILL_LABEL,
-        sub && "font-medium!",
       )}
       {...dataPart("dv.group-label")}
     >

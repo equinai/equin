@@ -319,10 +319,10 @@ placement to reconcile them; they never needed reconciling.
     - `textVariantClass`
     - `useTextVariantClass`
 - Cross-plugin:
-  - Uses tokens: 60 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 61 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/type-scale` ×52
     - `ui/tokens/color-palette` ×6
-    - `ui/tokens/font-family` ×2
+    - `ui/tokens/font-family` ×3
   - Imported by: 516 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×150
     - `conversations` ×91

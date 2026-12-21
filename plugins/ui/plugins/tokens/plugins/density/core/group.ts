@@ -119,6 +119,15 @@ export const densityGroup = defineTokenGroup("density", {
   // setting them restyles each track it paints, compact or not.
   segmentHeight: { default: "initial", label: "Segment height" },
   segmentPadX: { default: "initial", label: "Segment padding" },
+  // A segment's count (`SegmentedOption.count`, every `SegmentedControl`
+  // look): a filled primary pill (`badge`, the look it always had) or a
+  // quiet number — no fill, no padding, the caption rung at the normal
+  // weight in `segmentCountInk` (`quiet`).
+  segmentCount: {
+    default: "badge",
+    label: "Segment count",
+    values: ["badge", "quiet"] as const,
+  },
   // A slider's geometry (`css/slider`): the track's thickness and the knob's
   // diameter. Defaults = the 3px track and 11px knob it always drew.
   sliderTrackH: { default: "0.1875rem", label: "Slider track height" },

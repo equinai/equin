@@ -123,14 +123,19 @@ export function rolePickClass(fallback: PickRung, compact = false): string {
  * `role` emphasis / family), so a pick never inherits an outer one.
  */
 export function rolePickScope(part: RolePart): CSSProperties {
+  // An unset own token takes the followed part's (when it is another token),
+  // then the last resort.
+  const read = (axis: "role" | "emphasis" | "family", last: string): string => {
+    const own = part[axis];
+    const base = part.follows?.[axis];
+    return base === undefined || base === own
+      ? `var(${own}, ${last})`
+      : `var(${own}, var(${base}, ${last}))`;
+  };
   return {
-    ...rolePickVar.style(`var(${part.role}, ${part.fallback})`),
-    ...roleEmphasisVar.style(
-      part.emphasisFallback === undefined
-        ? `var(${part.emphasis}, role)`
-        : `var(${part.emphasis}, var(${part.emphasisFallback}, role))`,
-    ),
-    ...roleFamilyVar.style(`var(${part.family}, role)`),
+    ...rolePickVar.style(read("role", part.fallback)),
+    ...roleEmphasisVar.style(read("emphasis", "role")),
+    ...roleFamilyVar.style(read("family", "role")),
     // Always set (`ambient` when the part has no step token), so the compact
     // class's two exclusive conditions cover every case.
     ...roleStepVar.style(

@@ -4027,13 +4027,13 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `visibleSections`
     - `windowsSurface`
 - Cross-plugin:
-  - Uses tokens: 128 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×76
+  - Uses tokens: 131 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×80
     - `ui/tokens/density` ×17
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/categorical` ×10
-    - `ui/tokens/type-scale` ×6
     - `ui/tokens/shadow` ×5
+    - `ui/tokens/type-scale` ×5
     - `ui/tokens/shape` ×3
   - Imported by: 153 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×46

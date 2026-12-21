@@ -61,6 +61,8 @@ export function buildShadowTiers(p: ShadowParams): ShadowTokenValues {
     "shadow-primary-action": "var(--shadow-cover)",
     // Nor this: a slider's knob casts none unless a theme gives it one.
     "shadow-slider-knob": "0 0 #0000",
+    // Nor this: a track's picked segment casts none unless a theme lifts it.
+    "shadow-segment-on": "0 0 #0000",
   };
 }
 

@@ -43,10 +43,13 @@ const VARIANT_CLASS: Record<
   ToggleChipVariant,
   { active: PaintClass; inactive: PaintClass }
 > = {
-  // stats look: filled primary when on, bordered background when off
+  // stats look: filled primary when on, bordered background when off. The
+  // on colours are the ones the region publishes (`--toggle-chip-on-fill` /
+  // `-ink` / `-border`, app.css), primary while unset: a DataView's quick
+  // filter publishes its `quickFilterActive*` tokens there.
   solid: {
     active: paintClass(
-      "border border-primary bg-primary text-primary-foreground",
+      "border border-toggle-chip-on-border bg-toggle-chip-on-fill text-toggle-chip-on-ink",
     ),
     inactive: BORDERED_OFF,
   },
@@ -256,12 +259,21 @@ export interface SegmentedControlProps<
   wrap?: boolean;
 }
 
-/** The count pill a segment carries after its label. */
+/**
+ * The count a segment carries after its label, in the look the density
+ * group's `segmentCount` token picks: a filled primary pill (`badge`), or a
+ * quiet number (`quiet`: no fill, no padding, the caption rung at the normal
+ * weight, in `segmentCountInk`). Read with a style query (the token is
+ * inherited from the theme scope), so no wrapper is needed.
+ */
 function CountBadge({ count }: { count: number }) {
   return (
     <Badge
       shape="pill"
-      colorClass={paintClass("bg-primary text-primary-foreground")}
+      colorClass={paintClass(
+        "bg-primary text-primary-foreground [@container_style(--segment-count:quiet)]:bg-transparent [@container_style(--segment-count:quiet)]:text-segment-count-ink",
+      )}
+      className="[@container_style(--segment-count:quiet)]:p-none [@container_style(--segment-count:quiet)]:text-caption [@container_style(--segment-count:quiet)]:font-normal"
     >
       {count}
     </Badge>
@@ -488,8 +500,9 @@ const SEGMENT_THEMED_CLASS =
  * One segment of the `"track"` variant: a borderless button inside the track,
  * muted until selected; the selected one is raised onto the surface (its fill
  * and ring the `segmentOn*` tokens: the page's background and a hairline by
- * default), its label in the foreground — so the pick reads as a part of one
- * control lifted out of it.
+ * default; its drop shadow `shadow-segment-on`, none by default), its label
+ * in the foreground — so the pick reads as a part of one control lifted out
+ * of it.
  */
 function TrackSegment({
   active,
@@ -519,7 +532,7 @@ function TrackSegment({
             : "control-sm px-control-sm gap-control-sm rounded-control-sm",
           SEGMENT_THEMED_CLASS,
           active
-            ? "bg-segment-on-fill text-foreground inset-ring inset-ring-segment-on-ring"
+            ? "bg-segment-on-fill text-foreground inset-ring inset-ring-segment-on-ring shadow-segment-on"
             : "text-muted-foreground hover:text-foreground",
         )}
       >

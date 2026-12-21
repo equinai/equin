@@ -235,6 +235,25 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     label: "Group label family",
     values: PICK_FAMILIES,
   },
+  // A nested sub-group's label (depth 1 or more,
+  // `DATA_VIEW_SUBGROUP_LABEL_PICK`): its rung and family unset (`initial`)
+  // — the group label's; its weight medium, the step down it always drew
+  // whatever the group label's weight.
+  subgroupLabelRole: {
+    default: "initial",
+    label: "Sub-group label type role",
+    values: PICK_RUNGS,
+  },
+  subgroupLabelEmphasis: {
+    default: "medium",
+    label: "Sub-group label emphasis",
+    values: PICK_EMPHASES,
+  },
+  subgroupLabelFamily: {
+    default: "initial",
+    label: "Sub-group label family",
+    values: PICK_FAMILIES,
+  },
   groupCountRole: {
     default: "group",
     label: "Group count type role",
@@ -416,6 +435,8 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     default: "var(--muted-foreground)",
     label: "Group label ink",
   },
+  // A nested sub-group's label: unset (`initial`), the group label's ink.
+  subgroupLabelInk: { default: "initial", label: "Sub-group label ink" },
   // A soft row's cells (default: the row's own ink, inherited).
   cellInk: { default: "currentColor", label: "Cell ink" },
   groupCountInk: {
@@ -442,6 +463,22 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     label: "Active view ink",
   },
   viewChipActiveRing: { default: "transparent", label: "Active view ring" },
+  // A segmented quick filter's picked chip (`quick-filter-chips`): its fill,
+  // ink and border. Unset (`initial`): the solid chip's own primary fill,
+  // resolved at the chip — so a sub-theme that sets only `primary` reaches
+  // it, which a `var(--primary)` default here (another group) would not.
+  quickFilterActiveFill: {
+    default: "initial",
+    label: "Picked quick filter fill",
+  },
+  quickFilterActiveInk: {
+    default: "initial",
+    label: "Picked quick filter ink",
+  },
+  quickFilterActiveBorder: {
+    default: "initial",
+    label: "Picked quick filter border",
+  },
   // An inactive view chip's inset ring (none) — an outlined chip, as a
   // strip of source pills.
   viewChipRing: { default: "transparent", label: "Inactive view ring" },
@@ -984,5 +1021,25 @@ export const DATA_VIEW_PICKS = Object.fromEntries(
 export const DATA_VIEW_ACTIVE_CHIP_PICK: RolePart = {
   ...DATA_VIEW_PICKS.viewChip,
   emphasis: tokenVarName("viewChipActiveEmphasis"),
-  emphasisFallback: DATA_VIEW_PICKS.viewChip.emphasis,
+  follows: DATA_VIEW_PICKS.viewChip,
+};
+
+/**
+ * A nested sub-group's label (a group header at depth 1 or more): its own
+ * `subgroupLabel*` tokens — its rung and family following the group label's
+ * while unset, so a theme sets the nesting apart (a smaller rung, another
+ * family) or leaves it the top groups' type; its weight its own
+ * (`subgroupLabelEmphasis`, default medium: a sub-group always stepped down
+ * to medium, whatever the top groups' weight).
+ */
+export const DATA_VIEW_SUBGROUP_LABEL_PICK: RolePart = {
+  role: tokenVarName("subgroupLabelRole"),
+  emphasis: tokenVarName("subgroupLabelEmphasis"),
+  family: tokenVarName("subgroupLabelFamily"),
+  step: tokenVarName("pickStep"),
+  fallback: PICKED_PARTS.groupLabel,
+  follows: {
+    role: DATA_VIEW_PICKS.groupLabel.role,
+    family: DATA_VIEW_PICKS.groupLabel.family,
+  },
 };
