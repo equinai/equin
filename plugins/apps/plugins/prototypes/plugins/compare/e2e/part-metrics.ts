@@ -41,6 +41,7 @@ import type { CDPSession, Frame, Locator, Page } from "playwright";
 import { z } from "zod";
 import { usage } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { waitForNetworkIdle } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
+import { pageLifecycleScript } from "@plugins/infra/plugins/mcp/plugins/browser/core";
 import { compareChildren, type ChildReading } from "./children";
 import { positionParents, type Box, type Placed } from "./positions";
 import {
@@ -1098,8 +1099,39 @@ const PAUSE_FN = "__partMetricsPause";
  * Playwright's evaluates wait for the pause to end, so `work` evaluates
  * through the paused call frame (`evaluate`). In-process frames share the
  * thread, so the page around the frame is paused too.
+ *
+ * Every document the pause holds is told first (`freeze`, then `resume`
+ * once it runs again; `pageLifecycleScript`), as the agent-browser host's
+ * idle freeze tells its tabs. The Real app frame is in the canvas page's
+ * process, so a pause of it holds the whole equin page for the measuring
+ * pass: unannounced, each run's pause (9–33 s) was filed as a frozen main
+ * thread (report-1797814988-vf59gq, "unattributed", no JS sampled) and every
+ * live update held behind it as a slow-op.
  */
 async function whileFramePaused<T>(
+  page: Page,
+  frame: Frame,
+  work: (cdp: CDPSession, evaluate: PausedEvaluate) => Promise<T>,
+): Promise<T> {
+  const documents = await framesHeldWith(page, frame);
+  let result: T;
+  try {
+    // Inside the try: a freeze that reached some documents before another
+    // failed still owes them their resume.
+    await announce(documents, "freeze");
+    result = await pauseFrame(page, frame, work);
+  } catch (err) {
+    // This error is the one thrown: a resume that fails too must not
+    // replace it.
+    await Promise.allSettled([announce(documents, "resume")]);
+    throw err;
+  }
+  await announce(documents, "resume");
+  return result;
+}
+
+/** The pause itself, unannounced: only through {@link whileFramePaused}. */
+async function pauseFrame<T>(
   page: Page,
   frame: Frame,
   work: (cdp: CDPSession, evaluate: PausedEvaluate) => Promise<T>,
@@ -1186,6 +1218,70 @@ async function whileFramePaused<T>(
   } finally {
     await cdp.detach();
   }
+}
+
+/**
+ * Tell each document a pause from outside begins (`freeze`) or ended
+ * (`resume`). A frame gone since has nothing left to tell.
+ */
+async function announce(
+  documents: readonly Frame[],
+  event: "freeze" | "resume",
+): Promise<void> {
+  await Promise.all(
+    documents
+      .filter((f) => !f.isDetached())
+      .map((f) => f.evaluate(pageLifecycleScript(event))),
+  );
+}
+
+/**
+ * Every frame a pause of `frame`'s scripts holds: the frames run by the same
+ * renderer target as `frame` (the page's, for an in-process frame; a frame's
+ * own, out of process). Two targets of one site may share a process too,
+ * which no protocol call names: those are not told.
+ */
+async function framesHeldWith(page: Page, frame: Frame): Promise<Frame[]> {
+  const own = new Map<Frame, boolean>();
+  const hasOwnTarget = async (f: Frame): Promise<boolean> => {
+    if (f === page.mainFrame()) return true;
+    const known = own.get(f);
+    if (known !== undefined) return known;
+    const session = await page
+      .context()
+      .newCDPSession(f)
+      .catch((err: unknown) => {
+        if (
+          err instanceof Error &&
+          err.message.includes("does not have a separate CDP session")
+        ) {
+          return null;
+        }
+        throw err;
+      });
+    if (session) await session.detach();
+    own.set(f, session !== null);
+    return session !== null;
+  };
+  const targetOf = async (f: Frame): Promise<Frame> => {
+    let at = f;
+    while (!(await hasOwnTarget(at))) {
+      const parent = at.parentFrame();
+      if (!parent)
+        throw new Error(
+          `frame ${at.url()} has no target of its own and no parent`,
+        );
+      at = parent;
+    }
+    return at;
+  };
+  const target = await targetOf(frame);
+  const held: Frame[] = [];
+  for (const f of page.frames()) {
+    if (f.isDetached()) continue;
+    if ((await targetOf(f)) === target) held.push(f);
+  }
+  return held;
 }
 
 let ownersMemo: Promise<Map<string, TokenOwner>> | undefined;

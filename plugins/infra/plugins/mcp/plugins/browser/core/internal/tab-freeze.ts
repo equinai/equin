@@ -2,6 +2,8 @@
 // commands it sends — shared by the host (`bin/host-session.ts`) and the
 // e2e flow proving a frozen tab is not reported as a frozen main thread
 // (`reports/main-thread-stall/e2e/freeze.ts`), so the two cannot drift.
+// Any other code that pauses a page from outside announces it with the same
+// `pageLifecycleScript`.
 
 /** The CDP commands a freeze sends; Playwright's `CDPSession` is one. */
 export interface TabFreezeCdp {
@@ -49,12 +51,25 @@ export async function thawTab(cdp: TabFreezeCdp): Promise<void> {
   await dispatchLifecycle(cdp, "resume");
 }
 
+/**
+ * The script that tells a document its scripts are about to be paused from
+ * outside (`freeze`), or run again (`resume`) — the Page Lifecycle events
+ * Chromium sends a page it freezes itself. Its listeners (the main-thread
+ * stall watchdog, page-pauses) run before the pause, so the silence that
+ * follows is not filed as a frozen main thread. Every pause the page does not
+ * cause owes each document it holds this pair: a same-process frame paused
+ * holds its parent's and siblings' thread too.
+ */
+export function pageLifecycleScript(event: "freeze" | "resume"): string {
+  return `document.dispatchEvent(new Event(${JSON.stringify(event)}))`;
+}
+
 async function dispatchLifecycle(
   cdp: TabFreezeCdp,
   event: "freeze" | "resume",
 ): Promise<void> {
   const { exceptionDetails } = await cdp.send("Runtime.evaluate", {
-    expression: `document.dispatchEvent(new Event(${JSON.stringify(event)}))`,
+    expression: pageLifecycleScript(event),
   });
   if (exceptionDetails)
     throw new Error(

@@ -50308,12 +50308,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MAX_HOST_ERRORS`
               - `MAX_SESSIONS`
               - `MAX_TABS`
+              - `pageLifecycleScript`
               - `thawTab`
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/color-palette --muted-foreground`
               - `ui/tokens/color-palette --warning`
             - Imported by:
+              - `apps/prototypes/compare`
               - `conversations/before-after`
               - `debug/sentinel/machine-usage`
               - `framework/tooling/e2e-harness`

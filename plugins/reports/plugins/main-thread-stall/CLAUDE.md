@@ -41,7 +41,10 @@ All rules live (and are tested) there:
   events: the agent-browser host's idle freeze (`Debugger.pause`, which
   Chromium never announces) does (`infra/mcp/browser` core `freezeTab`), so
   its idle tabs are not filed (the 35.8 s and 254.9 s "stalls" of 2026-11-15;
-  `e2e/freeze.ts` case 1c).
+  `e2e/freeze.ts` case 1c). So does compare-diff's measuring pause
+  (`prototypes/compare/e2e/part-metrics.ts` `whileFramePaused`), to every
+  document it holds (a same-process frame's pause holds its whole page). Both
+  send the events through `pageLifecycleScript` (`infra/mcp/browser` core).
 - **Sleep**: a worker tick > 3 s late resets every tab and drops open stalls
   — the first tick after the clock starts included: the start is its
   reference (`clock-started`). A phone resuming a tab after hours hidden
