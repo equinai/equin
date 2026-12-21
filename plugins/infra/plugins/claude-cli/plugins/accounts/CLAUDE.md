@@ -46,6 +46,8 @@ The Claude accounts agents can run on, and which one new agents launch on.
     - `readSystemLogin`
     - `selectClaudeAccountById`
     - `watchClaudeAccounts`
+    - `watchSystemLogin`
+  - Register: `defineFileWatcher('claude-accounts.system-login')`
   - Routes:
     - `POST /api/claude-accounts/add`
     - `POST /api/claude-accounts/remove`

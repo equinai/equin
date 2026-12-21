@@ -45855,6 +45855,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `readSystemLogin`
               - `selectClaudeAccountById`
               - `watchClaudeAccounts`
+              - `watchSystemLogin`
+            - Register: `defineFileWatcher('claude-accounts.system-login')`
             - Routes:
               - `POST /api/claude-accounts/add`
               - `POST /api/claude-accounts/remove`
@@ -45933,6 +45935,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Machine:
             - Uses:
               - `infra/claude-cli/accounts.watchClaudeAccounts`
+              - `infra/claude-cli/accounts.watchSystemLogin`
               - `infra/endpoints.implementMachine`
               - `network/live.serveValue`
             - Routes: `POST /api/claude-code/recheck`

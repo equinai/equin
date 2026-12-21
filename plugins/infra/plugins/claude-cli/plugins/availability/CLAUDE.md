@@ -69,7 +69,8 @@ the launch endpoint's own availability). It is re-asked:
   the login can change outside the app);
 - when an in-app sign-in finishes (`claude-cli/sign-in` calls
   `recheckClaudeCodeNow()`);
-- after evidence: a one-shot generation failing (`noteClaudeCodeFailure`).
+- after evidence: a one-shot generation failing (`noteClaudeCodeFailure`);
+- when the computer's login becomes another one (below).
 
 A `ready` answer is never re-probed for its age. The probe reads one
 `initialize` answer, and every agent's own Claude Code answers the same
@@ -81,8 +82,18 @@ front. A TTL re-probe here started a second Claude Code (1–4 s) on every
 launch and resume after five quiet minutes, to ask what the agent was about to
 answer anyway.
 
-`~/.claude.json` is deliberately not watched: every running agent rewrites it
-constantly, and login state lives in the macOS Keychain anyway.
+**A login swapped for another is probed too** (`machine/internal/system-login-watch.ts`,
+over accounts' `watchSystemLogin`). Signing in as another claude.ai account
+leaves Claude Code `ready` from start to end, so none of the triggers above
+fires — and everything that rides a probe (runtime-sdk's usage limits and
+quota watch, model discovery) kept the previous login's answer. The accounts
+plugin follows `~/.claude.json` (the one file naming the login; every running
+agent rewrites it, so one look per burst, and a callback only when
+`oauthAccount.accountUuid` moved), and a change runs `recheckClaudeCodeNow()`.
+The credential itself lives in the macOS Keychain; the file is only the change
+signal. Before (2026-12-20): agents stopped at login A's weekly limit, the
+user signed in as B, and "Resume all" stayed disabled on A's 100% until a new
+conversation's agent wrote B's first reading.
 
 ## The launch gate asks about the launch's account
 
@@ -170,6 +181,7 @@ computer's login — that is what they are about.
 - Machine:
   - Uses:
     - `infra/claude-cli/accounts.watchClaudeAccounts`
+    - `infra/claude-cli/accounts.watchSystemLogin`
     - `infra/endpoints.implementMachine`
     - `network/live.serveValue`
   - Routes: `POST /api/claude-code/recheck`

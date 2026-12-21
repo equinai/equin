@@ -414,9 +414,13 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   reached limit). A name, not a stamp inside one shared file: with the stamp,
   agents started before it kept rewriting the file unstamped, and the sidebar
   foot flickered between the quota and "No usage reading yet" (2026-12-01).
-  The value is re-read after every Claude Code probe, the moment a new login
-  is seen. Not watched: a login changed in a terminal with no probe since —
-  `~/.claude.json` is rewritten by every agent (claude-cli/availability).
+  The value is re-read after every Claude Code probe, and a login that
+  becomes another one is itself probed (claude-cli/availability's
+  system-login watch), wherever the sign-in happened: the served value, the
+  quota watch and the on-probe usage read all follow the new login at once.
+  Until 2026-12-21 they waited for a probe that a `ready` → `ready` swap never
+  asked for, so the previous login's reached limit held "Resume all" until an
+  agent started under the new login wrote a reading.
 - **Work held at a usage limit wakes when quota is back**
   (`machine/internal/limit-hold.ts`, `quota-watch.ts`). `heldAtClaudeLimit`
   waits (`ctx.waitFor`) on `claude.quota-available` (server barrel), bounded
