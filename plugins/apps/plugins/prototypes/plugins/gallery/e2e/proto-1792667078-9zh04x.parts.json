@@ -547,5 +547,627 @@
       "appNth": 2,
       "note": "appNth: the app's cover and title cells are dv.cell too; x residual (columns differ)"
     }
+  ],
+  "decisions": [
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · shape on 5 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Search",
+        "div.row.lhead",
+        "div.th",
+        "Gallery",
+        "Recently edited"
+      ],
+      "aspect": "shape",
+      "against": [
+        "radius 7 → 0",
+        "no box → a box (fill #09090b)",
+        "shadow drawn → none",
+        "a box (fill #fffcf8/0.07, shadow, radius 8) → no box",
+        "no box → a box (fill #ffffff/0.07, shadow, radius 8)"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · icon on svg.i (svg) — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": "icon",
+      "against": [
+        "(svg) → add",
+        "(svg) → dashboard-customize",
+        "(svg) → filter-list",
+        "(svg) → tune"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · label on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Name",
+        "Edited",
+        "Versions"
+      ],
+      "aspect": "label",
+      "against": [
+        "\"Name\" → \"Title\"",
+        "\"Edited\" → \"Versions\"",
+        "\"Versions\" → \"Edited\""
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: colour text #63615e → #5f5f66 on 7 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Name",
+        "Edited",
+        "8h ago",
+        "10d ago",
+        "1d ago",
+        "Versions",
+        "v76"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #63615e → #5f5f66"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · colour on 4 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Gallery",
+        "Recently edited",
+        "svg.i (svg)",
+        "Pages of equin.ai in the da…"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #eeedeb → #93939a",
+        "text #9a9894 → #ededef",
+        "icon #63615e → #5f5f66",
+        "text #9a9894 → #93939a",
+        "icon #9a9894 → #93939a",
+        "icon #9a9894 → #ededef"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · size on 4 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Tools",
+        "div.list.float",
+        "Apps",
+        "svg.i (svg)"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 475 → 462",
+        "width 1328 → 1440, height 2274.4 → 15162.9",
+        "width 30 → 35",
+        "width 15 → 20, height 15 → 20"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing padding top 0 → 5, bottom 0 → 5 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Views",
+        "Tools"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "padding top 0 → 5, bottom 0 → 5"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing across 1 → 54.2 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "New view",
+        "Recently edited"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 1 → 54.2"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing gap 16 → 0 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "div.row.lhead",
+        "Jukebox — save from YouTube…"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "gap 16 → 0"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing order moved in div.list.float on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "equin website",
+        "Pages of equin.ai in the da…",
+        "10d ago"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "order moved in div.list.float"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · spacing on 11 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "header.phead",
+        "Tools",
+        "Search",
+        "The Mist redesign of the ag…",
+        "8h ago",
+        "Apps",
+        "equin website",
+        "10d ago",
+        "1d ago",
+        "Versions",
+        "v76"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "gap 4 → 8",
+        "content inset left 16 → 8.5",
+        "across 634.7 → 542.3",
+        "padding right 8 → 24, left 8 → 30",
+        "down 2 → 0",
+        "across 16 → 66.2",
+        "content inset top 7.5 → 5",
+        "down 347.2 → 946.2",
+        "across 1058 → 1237.7",
+        "across 1058 → 1244.6",
+        "across 16 → 42.6",
+        "across 16 → 39.7"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: type line height 15.4 → 14 on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Name",
+        "Edited",
+        "Versions"
+      ],
+      "aspect": "type",
+      "against": [
+        "line height 15.4 → 14"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · shape on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Gallery",
+        "Search"
+      ],
+      "aspect": "shape",
+      "against": [
+        "a box (fill #fffcf8/0.07, shadow, radius 8) → no box",
+        "radius 7 → 0"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · icon on svg.i (svg) — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": "icon",
+      "against": [
+        "(svg) → history",
+        "(svg) → add",
+        "(svg) → dashboard-customize",
+        "(svg) → tune"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · label on 11 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Recently edited",
+        "App 25",
+        "Pinned",
+        "Bridge Trainer Learn bridge…",
+        "Agent manager designs",
+        "The Mist redesign of the ag…",
+        "8h ago",
+        "Main",
+        "App gallery",
+        "Modern diagrams",
+        "What an agent's diagram cou…"
+      ],
+      "aspect": "label",
+      "against": [
+        "\"Recently edited\" → \"Done\"",
+        "no words → \"App 25\"",
+        "\"Pinned\" → \"App\"",
+        "no words → \"Bridge Trainer Learn bridge at an immersive card table against AI opponents wit…\"",
+        "\"Agent manager designs\" → no words",
+        "\"The Mist redesign of the agent manager: sidebar, conversation thread and compos…\" → no words",
+        "\"8h ago\" → no words",
+        "no words → \"Main\"",
+        "\"App gallery\" → no words (named only by its title \"10\")",
+        "\"Modern diagrams\" → \"Place\"",
+        "\"What an agent's diagram could look like drawn natively (HTML + SVG from a small…\" → \"Agent manager\""
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: colour text #9a9894 → #93939a on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Recently edited",
+        "The infra page as an iceber…",
+        "Pages of equin.ai in the da…"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #9a9894 → #93939a"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: colour text #63615e → #5f5f66 on 4 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "span.n",
+        "v19",
+        "16m ago",
+        "3d ago"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #63615e → #5f5f66"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: colour text #9a9894 → #ededef on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Modern diagrams",
+        "What an agent's diagram cou…"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #9a9894 → #ededef"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · colour on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "svg.i (svg)",
+        "Main",
+        "App gallery"
+      ],
+      "aspect": "colour",
+      "against": [
+        "icon #63615e → #5f5f66",
+        "icon #9a9894 → #93939a",
+        "icon #9a9894 → #ededef",
+        "text #63615e → #ededef",
+        "text #9a9894 → #5f5f66"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: size height 195.3 → 191.6 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "div.shot",
+        "img"
+      ],
+      "aspect": "size",
+      "against": [
+        "height 195.3 → 191.6"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · size on 6 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Recently edited",
+        "Gallery",
+        "Tools",
+        "Apps",
+        "img",
+        "svg.i (svg)"
+      ],
+      "aspect": "size",
+      "against": [
+        "height 30 → 17",
+        "width 61.8 → 41.8, height 30 → 17",
+        "width 475 → 462",
+        "width 30 → 35",
+        "width 312.5 → 306.5, height 195.3 → 191.6",
+        "width 15 → 20, height 15 → 20"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing padding top 0 → 5, bottom 0 → 5 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Views",
+        "Tools"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "padding top 0 → 5, bottom 0 → 5"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing down 0 → 6 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Recently edited",
+        "Gallery"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "down 0 → 6"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing across 4 → 24 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Bridge Trainer Learn bridge…",
+        "Infra iceberg The infra pag…"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 4 → 24"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing across 2 → 19 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "16m ago",
+        "3d ago"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 2 → 19"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing across 6 → 32 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Modern diagrams",
+        "What an agent's diagram cou…"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 6 → 32"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · spacing on 12 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "header.phead",
+        "Tools",
+        "Search",
+        "App 25",
+        "div.toks",
+        "8h ago",
+        "Infra iceberg The infra pag…",
+        "Apps",
+        "div.wrap",
+        "nav.views",
+        "Main",
+        "What an agent's diagram cou…"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "gap 4 → 8",
+        "content inset left 16 → 8.5",
+        "across 634.7 → 542.3",
+        "padding right 8 → 24, left 8 → 30",
+        "content inset left 4 → 8",
+        "content inset top 0 → 1.5",
+        "content inset top 2.5 → 1",
+        "order moved in div.wrap",
+        "content inset top 7.5 → 5",
+        "content inset left -4 → 56",
+        "content inset left 0 → 10",
+        "across 43.5 → 32",
+        "down 988.7 → 61.7",
+        "down 3.1 → 368.8"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · type on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Main",
+        "App gallery",
+        "What an agent's diagram cou…"
+      ],
+      "aspect": "type",
+      "against": [
+        "size 11.5 → 13, weight 400 → 500, line height 15 → 18, family Geist Mono → Geist",
+        "size 13.5 → 11.5, weight 500 → 400, line height 18.9 → 16, family Geist → Geist Mono",
+        "weight 400 → 500"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    }
   ]
 }

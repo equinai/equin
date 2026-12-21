@@ -172,12 +172,15 @@ import {
   backingProblem,
   citedIds,
   coveringDecision,
+  coveringPairDecision,
   DECISION_KINDS,
   decisionsText,
   emptySighting,
   gateVerdict,
   isAbout,
+  isAboutPair,
   judge,
+  pairInScope,
   type Decision,
   type RefFacts,
   type Sighting,
@@ -192,8 +195,15 @@ import {
   rollUp,
   rollUpLines,
   verdictText,
+  type Aspect,
   type PairVerdict,
 } from "./verdicts";
+import {
+  aspectsMeasured,
+  openEntries,
+  pairDifferences,
+  type PairDifference,
+} from "./pair-differences";
 import {
   matchText,
   matchTrees,
@@ -237,6 +247,10 @@ const metricsPath = arg("metrics");
 const metricsTolerance = parseTolerance(arg("metrics-tolerance"));
 const metricsOnly = flag("metrics-only");
 const failOnMetrics = flag("fail-on-metrics");
+/** Append an `open` decision for every differing aspect no decision covers to the mapping file (the run measuring every view). */
+const addOpenDecisions = flag("add-open-decisions");
+if (addOpenDecisions && arg("metrics") === undefined)
+  usage("--add-open-decisions needs --metrics <file.parts.json>");
 if (metricsPath === undefined && (metricsOnly || failOnMetrics)) {
   usage("--metrics-only / --fail-on-metrics need --metrics <file.parts.json>");
 }
@@ -466,8 +480,11 @@ const undecided: Undecided = {
   appParts: 0,
   tokenGroups: 0,
   unpaired: 0,
+  pairAspects: 0,
   views: [],
 };
+/** Every differing aspect of a paired element no decision covers, over the run's states: the open entries to paste. */
+const undecidedPairs: PairDifference[] = [];
 
 /**
  * Declared states another mapping of this prototype measures: that mapping
@@ -1194,6 +1211,8 @@ async function runMatch(
     what: string;
     /** A `match` correction: nothing else checks that its selectors find an element drawn here. */
     correction: boolean;
+    /** A mapping entry: the properties its values measure. */
+    props: readonly string[];
   }[] = [];
   for (const t of mapping?.targets ?? []) {
     if (t.hover) continue;
@@ -1203,6 +1222,7 @@ async function runMatch(
       split: false,
       what: `entry ${t.key}`,
       correction: false,
+      props: t.props,
     });
     pinsM.push({ selector: t.mock.selector, nth: t.mock.nth });
     pinsA.push({ selector: t.app.selector, nth: t.app.nth });
@@ -1215,6 +1235,7 @@ async function runMatch(
       split: c.split,
       what: `match ${c.mock.selector}${c.app ? ` ↔ ${c.app.selector}` : ""}`,
       correction: true,
+      props: [],
     });
     pinsM.push(c.mock);
     if (c.app !== null) pinsA.push(c.app);
@@ -1246,9 +1267,13 @@ async function runMatch(
   const pa = nodeOfPin(app.tree.nodes);
   const corrections: Correction[] = [];
   const unresolved: string[] = [];
+  /** By `"<mock>:<app>"`: the aspects a mapping entry pinning that pair measures by its values. */
+  const measuredAspects = new Map<string, Aspect[]>();
   for (const w of wanted) {
     const m = pm.get(w.m);
     const a = w.a === null ? null : pa.get(w.a);
+    if (!w.correction && m !== undefined && a !== undefined && a !== null)
+      measuredAspects.set(`${m}:${a}`, aspectsMeasured(w.props));
     if (m === undefined || a === undefined) {
       // A mapping entry matching nothing fails the metrics pass by its
       // selector; a `match` correction is checked nowhere else.
@@ -1331,6 +1356,8 @@ async function runMatch(
     }),
   );
   areaVerdicts.push({ state: st.name, lines: rollUpLines(areas) });
+  if (mapping)
+    judgePairDifferences(r, st, verdicts, mock.tree, app.tree, measuredAspects);
   // What each decision on one side met: its own elements, paired or not.
   for (const [side, tree, partnerOf] of [
     ["mock", mock.tree, new Map(result.pairs.map((p) => [p.mock, p]))],
@@ -1401,6 +1428,87 @@ async function runMatch(
       `${tag(st, "")}${open.length} area(s) missing or extra, not decided — pass --fail-on-metrics to make it a verdict`,
     );
   }
+}
+
+/**
+ * Every aspect a paired element differs in, against the mapping's decisions
+ * on pairs: each is covered (decided, or open), or left undecided — failing
+ * the run under --fail-on-metrics, and collected for the open entries the
+ * close prints. An aspect a pinning entry measures by its values is the
+ * value gate's, not asked twice.
+ */
+function judgePairDifferences(
+  r: ReturnType<typeof report>,
+  st: RunState,
+  verdicts: readonly PairVerdict[],
+  mock: ElementTree,
+  app: ElementTree,
+  measured: ReadonlyMap<string, readonly Aspect[]>,
+): void {
+  const diffs = pairDifferences({
+    state: st.name,
+    verdicts,
+    mock,
+    app,
+    skip: measured,
+  });
+  const here = (st.mapping?.decisions ?? []).filter(
+    (d) => d.target.on === "pair",
+  );
+  const usable = here.filter(covers);
+  const scopes = verdicts.map((v) => ({
+    area: v.area,
+    part: partName(mock.nodes[v.mock]!, app.nodes[v.app]!),
+    el: mock.nodes[v.mock]!.el,
+  }));
+  for (const d of here) {
+    const t = d.target;
+    if (t.on !== "pair") continue;
+    const seen = sighting(d);
+    seen.states.push(st.name);
+    seen.pairsInScope += scopes.filter((x) => pairInScope(t, x)).length;
+  }
+  const left: PairDifference[] = [];
+  let decided = 0;
+  for (const diff of diffs) {
+    const by = coveringPairDecision(diff, usable);
+    if (by === null) left.push(diff);
+    else decided++;
+    for (const d of here)
+      if (d.target.on === "pair" && isAboutPair(d.target, diff))
+        sighting(d).pairDiffs.push({
+          diff,
+          covered: by === d,
+          decided: by !== null,
+        });
+  }
+  undecided.pairAspects += left.length;
+  undecidedPairs.push(...left);
+  const skipped = verdicts.reduce(
+    (n, v) =>
+      n +
+      v.differences.filter((x) =>
+        (measured.get(`${v.mock}:${v.app}`) ?? []).includes(x.aspect),
+      ).length,
+    0,
+  );
+  console.log(
+    `pair differences: ${diffs.length} differing aspect(s) to decide — ${decided} covered by a decision, ${left.length} not${skipped > 0 ? `; ${skipped} more measured by a mapping entry's values (the value gate's)` : ""}`,
+  );
+  for (const x of left.slice(0, 12))
+    console.log(
+      `    UNDECIDED ${x.area} · ${x.part} [${x.how}] ${x.aspect}: ${x.what}`,
+    );
+  if (left.length > 12)
+    console.log(
+      `    … +${left.length - 12} more — the open entries to paste are printed at the end`,
+    );
+  if (failOnMetrics)
+    r.ok(
+      tag(st, "every differing aspect of a paired element is decided"),
+      left.length === 0,
+      `${left.length} differing aspect(s) no decision covers — make the app match, correct a wrong pair (the mapping's "match": pin or split), or decide each (a decision on: pair; the open entries are printed at the end)`,
+    );
 }
 
 /** Rows per picture sheet: a canvas stays under the browser's size limit. */
@@ -1934,13 +2042,17 @@ function closeDecisions(r: Report, unmeasured: readonly string[]): void {
   const viewsDecidedHere = new Set(
     (mapping0All?.decisions ?? []).map((d) => d.at),
   );
+  /** The run measured every view it opens: a pair decision's verdicts seen nowhere are gone. */
+  const everyView = onlyScene === null && unmeasured.length === 0;
   const standings = allDecisions.map((d) => ({
     d,
     s: judge(
       d,
       sighting(d),
       backing.get(d.at) ?? null,
-      onlyScene === null && viewsDecidedHere.has(d.at),
+      d.target.on === "pair"
+        ? everyView
+        : onlyScene === null && viewsDecidedHere.has(d.at),
     ),
   }));
   if (metricsPath === undefined) return;
@@ -1987,6 +2099,51 @@ function closeDecisions(r: Report, unmeasured: readonly string[]): void {
     if (open.length > 0) r.note(openWhy);
   }
   r.note(`decisions gate: ${gate.line}`);
+  closeOpenPairs(r, everyView);
+}
+
+/**
+ * The open entries for every differing aspect no decision covers, collapsed
+ * by cause (./pair-differences.ts): printed, written to `<out>-open-decisions.json`
+ * and, under --add-open-decisions on a run measuring every view, appended
+ * to the mapping's `decisions` — open items, never an invented decision.
+ */
+function closeOpenPairs(r: Report, everyView: boolean): void {
+  if (metricsPath === undefined || undecidedPairs.length === 0) return;
+  // Made under the run's own picks: an entry applies to that variant only
+  // (another variant's verdicts would read it resolved).
+  const when = Object.keys(picks).length > 0 ? { when: { ...picks } } : {};
+  const entries = openEntries(undecidedPairs).map((e) => ({ ...e, ...when }));
+  const file = `${out}-open-decisions.json`;
+  writeFileSync(file, JSON.stringify(entries, null, 2) + "\n");
+  writeFileSync(
+    `${out}-pair-differences.json`,
+    JSON.stringify(undecidedPairs, null, 1) + "\n",
+  );
+  console.log(
+    [
+      `undecided pair differences: ${undecidedPairs.length} aspect(s) in ${entries.length} cause(s) — each an open entry to paste into the mapping's decisions and decide (${file}${addOpenDecisions ? "" : "; --add-open-decisions appends them"}):`,
+      ...entries.map((e) => `  ${JSON.stringify(e)}`),
+    ].join("\n"),
+  );
+  if (!addOpenDecisions) return;
+  if (!everyView) {
+    r.fail(
+      "--add-open-decisions appends to the mapping",
+      onlyScene !== null
+        ? "a --scene run sees one view: run it on every view, so an entry is not written for one view and missed for the others"
+        : "a view was not measured (its FAIL is above): fix it and run again, so no view's differences are missed",
+    );
+    return;
+  }
+  const raw = JSON.parse(readFileSync(metricsPath, "utf8")) as {
+    decisions?: unknown[];
+  };
+  raw.decisions = [...(raw.decisions ?? []), ...entries];
+  writeFileSync(metricsPath, JSON.stringify(raw, null, 2) + "\n");
+  r.note(
+    `appended ${entries.length} open decision(s) on pairs to ${metricsPath}: decide each (a kind, its backing and a reason), or fix what it names`,
+  );
 }
 
 await withBrowser(async (h) => {

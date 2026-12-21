@@ -16,11 +16,15 @@
  *   defaults;
  * - `value` — off values: parts (row keys), the row properties (one, or the
  *   sides a merged line names: `padding-right`, `padding-left`) and the mock
- *   and app values it was decided against.
+ *   and app values it was decided against;
+ * - `pair` — an aspect a paired element differs in (./verdicts.ts): the
+ *   aspect, optionally the area and the parts (as the verdict names them),
+ *   and the verdicts it was decided against (`against`) — one entry may
+ *   cover one cause on many parts, or an area's aspect.
  *
  * It goes stale, and fails the run, when what it was made against is gone:
  * the difference resolved, the mock's value changed, the app's value changed
- * under a kind the user set, the task it cites closed, its target matching
+ * under a kind the user set, a pair's verdict changed, the task it cites closed, its target matching
  * nothing. A difference nobody has decided yet is written `open` — kept in
  * the file for the next reader, always failing the gate.
  *
@@ -34,6 +38,12 @@ import { taskIdKind } from "@plugins/tasks/plugins/task-ids/core";
 import { decisionIdKind } from "@plugins/tasks/plugins/decisions/core";
 import type { MetricRow } from "./values";
 import { valueKey } from "./report";
+import { ASPECTS, type Aspect } from "./verdicts";
+import {
+  sameVerdict,
+  verdictKey,
+  type PairDifference,
+} from "./pair-differences";
 
 // --- the closed set of kinds ------------------------------------------------
 
@@ -98,7 +108,14 @@ const KIND_NAMES = Object.keys(DECISION_KINDS) as [
   ...DecisionKind[],
 ];
 
-const TARGETS = ["view", "mock", "app", "token-group", "value"] as const;
+const TARGETS = [
+  "view",
+  "mock",
+  "app",
+  "token-group",
+  "value",
+  "pair",
+] as const;
 export type TargetKind = (typeof TARGETS)[number];
 
 // --- the file's shape -------------------------------------------------------
@@ -129,8 +146,23 @@ export const DecisionEntrySchema = z
     app: z.string().min(1).optional(),
     /** token-group: the group. */
     group: z.string().min(1).optional(),
-    /** value: the row keys (`part`, `part › 2 text`), as the report names them. */
+    /**
+     * value: the row keys (`part`, `part › 2 text`), as the report names them.
+     * pair: the parts, as the verdict names them (`Play`, or the element of
+     * a collapsed part: `span.ico`); absent, any part (in `area`, if named).
+     */
     parts: z.array(z.string().min(1)).min(1).optional(),
+    /** pair: the layout area (`sidebar`, `bottom bar`), as the verdict names it. */
+    area: z.string().min(1).optional(),
+    /** pair: the aspect, or several (`shape`, `icon`, …). */
+    aspect: z
+      .union([
+        z.enum(ASPECTS as [Aspect, ...Aspect[]]),
+        z.array(z.enum(ASPECTS as [Aspect, ...Aspect[]])).min(1),
+      ])
+      .optional(),
+    /** pair: the verdicts it was decided against, as the run prints them (`radius 22 → 0`). */
+    against: z.array(z.string().min(1)).min(1).optional(),
     /**
      * value: the row property, or several (the sides a merged line names —
      * `["padding-right", "padding-left"]`). Never a family name: a family
@@ -159,6 +191,13 @@ export type Target =
       props: string[];
       mockValue: string;
       appValue: string;
+    }
+  | {
+      on: "pair";
+      area?: string;
+      parts?: string[];
+      aspects: Aspect[];
+      against: string[];
     };
 
 /** One decision, read and shape-checked. */
@@ -182,6 +221,7 @@ const FIELDS_OF: Record<TargetKind, readonly (keyof DecisionEntry)[]> = {
   app: ["app", "scene"],
   "token-group": ["group", "scene"],
   value: ["parts", "prop", "mockValue", "appValue", "scene"],
+  pair: ["area", "parts", "aspect", "against", "scene"],
 };
 const TARGET_FIELDS = [
   "scene",
@@ -193,6 +233,9 @@ const TARGET_FIELDS = [
   "prop",
   "mockValue",
   "appValue",
+  "area",
+  "aspect",
+  "against",
 ] as const;
 
 /**
@@ -285,6 +328,21 @@ export function parseDecisions(
             props: typeof e.prop === "string" ? [e.prop] : e.prop,
             mockValue: e.mockValue,
             appValue: e.appValue,
+          };
+        }
+        break;
+      case "pair":
+        if (e.aspect === undefined || e.against === undefined) {
+          own.push(
+            `a decision on pairs records what it was made against: "aspect" and "against" (each verdict as the run prints it), with "area" and "parts" to narrow it`,
+          );
+        } else {
+          target = {
+            on: "pair",
+            ...(e.area !== undefined ? { area: e.area } : {}),
+            ...(e.parts !== undefined ? { parts: e.parts } : {}),
+            aspects: typeof e.aspect === "string" ? [e.aspect] : e.aspect,
+            against: e.against,
           };
         }
         break;
@@ -417,6 +475,46 @@ export function coveringDecision(
   return null;
 }
 
+// --- pairs -------------------------------------------------------------------
+
+/** The pair is in this decision's scope (its area and parts), whatever it differs in. */
+export function pairInScope(
+  t: Extract<Target, { on: "pair" }>,
+  p: Pick<PairDifference, "area" | "part" | "el">,
+): boolean {
+  return (
+    (t.area === undefined || t.area === p.area) &&
+    (t.parts === undefined ||
+      t.parts.includes(p.part) ||
+      t.parts.includes(p.el))
+  );
+}
+
+/** The difference is one this pair decision is about (its scope and aspects), whatever its values. */
+export function isAboutPair(
+  t: Extract<Target, { on: "pair" }>,
+  d: PairDifference,
+): boolean {
+  return t.aspects.includes(d.aspect) && pairInScope(t, d);
+}
+
+/**
+ * The decision covering a pair's differing aspect, or null: one about it
+ * that was decided against this verdict. `usable` as for values (backed, or
+ * open: an open item covers its difference as known and undecided).
+ */
+export function coveringPairDecision(
+  d: PairDifference,
+  usable: readonly Decision[],
+): Decision | null {
+  for (const x of usable) {
+    if (x.target.on !== "pair" || !isAboutPair(x.target, d)) continue;
+    if (x.target.against.some((a) => sameVerdict(d.aspect, a, d.what)))
+      return x;
+  }
+  return null;
+}
+
 // --- what each decision met, across the run's states ----------------------
 
 /** What the run saw of one decision, gathered state by state. */
@@ -433,6 +531,13 @@ export interface Sighting {
   unpaired: number;
   /** token-group: states where the group read at its defaults. */
   atDefaults: string[];
+  /** pair: pairs in its scope (its area and parts), whatever they differ in. */
+  pairsInScope: number;
+  /**
+   * pair: every difference it is about (its scope and aspects): whether it
+   * covers it, and whether any decision does.
+   */
+  pairDiffs: { diff: PairDifference; covered: boolean; decided: boolean }[];
 }
 
 export const emptySighting = (): Sighting => ({
@@ -442,6 +547,8 @@ export const emptySighting = (): Sighting => ({
   paired: [],
   unpaired: 0,
   atDefaults: [],
+  pairsInScope: 0,
+  pairDiffs: [],
 });
 
 /** How one decision stands at the end of the run. */
@@ -475,15 +582,62 @@ export function judge(
     return d.kind === "open" ? { kind: "open" } : { kind: "holds", notes: [] };
   }
   if (seen.states.length === 0) return { kind: "not-checked" };
-  const stale = staleWhy(d, seen);
+  const stale = staleWhy(d, seen, runOpensViews);
   if (stale !== null) return { kind: "stale", why: stale.why };
   if (d.kind === "open") return { kind: "open" };
   return { kind: "holds", notes: notesOf(d, seen) };
 }
 
-function staleWhy(d: Decision, seen: Sighting): { why: string } | null {
+function staleWhy(
+  d: Decision,
+  seen: Sighting,
+  /** The run measured every state: a verdict seen nowhere is gone, not elsewhere. */
+  complete: boolean,
+): { why: string } | null {
   const t = d.target;
   switch (t.on) {
+    case "pair": {
+      const scope = `${t.parts ? list(t.parts, 3) : "any part"}${t.area ? ` in ${t.area}` : ""}`;
+      // Absence is judged only on a run that measured every view: on one
+      // view, the rest may hold it.
+      if (seen.pairsInScope === 0)
+        return complete
+          ? {
+              why: `orphaned: no measured pair is ${scope} — remove it, or name the area and parts as the verdict does`,
+            }
+          : null;
+      const unmet = t.against.filter(
+        (a) =>
+          !seen.pairDiffs.some(
+            (x) => x.covered && sameVerdict(x.diff.aspect, a, x.diff.what),
+          ),
+      );
+      if (unmet.length === 0) return null;
+      // On one view, a verdict not seen may be drawn by another: nothing to say.
+      if (!complete) return null;
+      // The verdict changed: a difference it is about that no decision
+      // covers, of the same aspect, on a part it names (or, naming none,
+      // that it covers elsewhere) — never another decision's difference.
+      const coveredParts = new Set(
+        seen.pairDiffs.filter((x) => x.covered).map((x) => x.diff.part),
+      );
+      const changed = seen.pairDiffs.find(
+        (x) =>
+          !x.decided &&
+          (t.parts !== undefined || coveredParts.has(x.diff.part)),
+      );
+      if (changed)
+        return {
+          why: `void, the verdict changed: ${changed.diff.part} ${changed.diff.aspect} is "${verdictKey(changed.diff.aspect, changed.diff.what)}" now [${changed.diff.state}] (decided against ${unmet.map((u) => `"${u}"`).join(", ")}) — decide it again`,
+        };
+      return unmet.length === t.against.length
+        ? {
+            why: `resolved: ${scope} no longer differs in ${t.aspects.join(", ")} as decided — remove it`,
+          }
+        : {
+            why: `resolved in part: ${unmet.map((u) => `"${u}"`).join(", ")} seen nowhere now — drop ${unmet.length === 1 ? "it" : "them"} from "against"`,
+          };
+    }
     case "view":
       return null;
     case "mock":
@@ -583,6 +737,8 @@ export function targetText(t: Target): string {
       return `token group ${t.group} at its defaults`;
     case "value":
       return `${t.props.join(", ")} ${t.mockValue} → ${t.appValue} on ${list(t.parts, 3)}`;
+    case "pair":
+      return `${t.aspects.join(", ")} ${list(t.against, 2)} on ${t.parts ? list(t.parts, 3) : "any part"}${t.area ? ` in ${t.area}` : ""}`;
   }
 }
 
@@ -604,6 +760,8 @@ export interface Undecided {
   tokenGroups: number;
   /** Areas the matcher left missing or extra that no decision covers. */
   unpaired: number;
+  /** Aspects paired elements differ in that no decision covers. */
+  pairAspects: number;
   views: string[];
 }
 
@@ -628,6 +786,8 @@ export function gateVerdict(
     left.tokenGroups > 0 && `${left.tokenGroups} token group(s) at defaults`,
     left.unpaired > 0 &&
       `${left.unpaired} area(s) missing or extra (the matcher's leftovers)`,
+    left.pairAspects > 0 &&
+      `${left.pairAspects} differing aspect(s) of paired elements`,
     left.views.length > 0 &&
       `${left.views.length} view(s) neither measured nor decided (${list(left.views)})`,
   ].filter((x): x is string => typeof x === "string");

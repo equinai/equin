@@ -182,8 +182,13 @@ A theme is one way to close a difference, never the whole job.
      decided is written `open`, and fails the run until it is; a decision
      gone stale (its difference gone, its task closed) fails it too. Never a
      user's kind without their answer, never an old note carried over.
-     The run does not fail on a differing pair yet and has no pair target:
-     map the pair and decide its off values.
+     A differing pair is decided `on: "pair"`: its aspect and the verdicts
+     it was decided against, narrowed by area and parts. The run prints
+     what is undecided as `open` entries collapsed by cause (one change on
+     many parts is one entry), and `--add-open-decisions` appends them to
+     the mapping. Decide each, or fix what it names. A wrong pair is
+     corrected with a `match` pin or split, and changing words the app
+     shows (the track it plays) are `sampleContent`, never decisions.
    - A mock value no token, part or setting reaches (steps 3–4): `add_task`
      to the UI Design background supervisor (`background_supervisor:
      "srole-1796404424-6pdu1o"`, `start: "manual"`), naming the component,

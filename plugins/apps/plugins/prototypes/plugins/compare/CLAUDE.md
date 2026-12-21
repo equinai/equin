@@ -541,7 +541,7 @@ aspect, each with its values (mock → app):
 | `label` | the words a person reads, numbers dropped (a count is content); a side named only by an `aria-label` says so |
 | `colour` | fill, border and ink where both draw them, as ΔE against `--metrics-tolerance` `de` |
 | `size` | width and height of what draws a box (not a text or a plain container); width only when the words agree |
-| `spacing` | where it sits — from the paired element before it in its paired container (to its left on the line, else above), else from that container's edge, so a shifted ancestor moves nothing inside — padding where both paint the edge it is read from, and the gap where both hold two or more in-flow children |
+| `spacing` | where it sits — from the paired element before it in its paired container (to its left on the line, else above), else from where that container's content starts, so a shifted ancestor moves nothing inside — padding where both paint the edge it is read from, the gap where both hold two or more in-flow children, and a container's **content inset** (where what it holds starts from its left and top edge, whatever wrapper pads it), said once on the container and never again on each element it moves; and its **order**: `order moved in Row` on each element outside the longest run of what its container holds that keeps its reading order on both sides (one element moved is one, never every one after it). No gap is compared after an element one side does not draw before it (a swap, said as the order, or a line wrapping elsewhere), nor one holding something one side draws alone (said as missing or extra); after an element whose own size differs on that axis the gap differs only when the pitch (start to start) differs too, so content narrower than its fixed cell, or a wider element in a flow row, says only its size |
 | `type` | size, weight, line height, family (`Inter Variable` = `Inter`), tracking, case |
 
 Geometry under 1px (or `px`, if larger) is layout rounding. A repeated
@@ -572,9 +572,18 @@ different: aspects`. Open it when a difference looks wrong: two unrelated
 elements side by side is a wrong pair; correct it with a `match` pin or split.
 
 A differing pair is a difference like any other: fixed, or decided (the
-guide's step 7). The run does not fail on a verdict yet — the gate is still
-the mapped values, the leftovers and the decisions — so until it does, map
-the pair and decide its off values.
+guide's step 7). Each aspect a pair differs in is one item to decide
+(`e2e/pair-differences.ts`), except an aspect a mapping entry pinning that
+pair measures by its values (every property the aspect needs among the
+entry's `props`: `shape` the radius, border widths, shadow and background;
+`colour` the background, border colour and colour; `size` width and height;
+`spacing` x, y, padding and gaps; `type` the type group) — the value gate
+decides those, never twice. `icon` and `label` are never values. Per state
+the run prints `pair differences: N differing aspect(s) to decide — n
+covered by a decision, m not`, the first undecided ones as `UNDECIDED <area>
+· <part> [how] <aspect>: <what>`, and under `--fail-on-metrics` FAILS
+`every differing aspect of a paired element is decided`; the gate counts
+them.
 
 What it cannot pair: the insides of an image, canvas or chart path,
 pseudo-elements, and two elements nothing ties together — no shared words or
@@ -698,6 +707,17 @@ and a `scene`, and is `on` one target:
 - `mock` / `app` (a selector) — what one side draws and the other does not;
   its whole subtree leaves that side's coverage.
 - `token-group` (`group`) — a group the view reads at its schema defaults.
+- `pair` (`aspect`: one or a list; `against`: the verdicts it was decided
+  against, as the run prints them — `radius 22 → 0`, `⌂ → home`; optional
+  `area` and `parts`, the part names the verdict prints or a collapsed
+  part's element, `span.ico`; absent, any part, in the area if named) —
+  covers each differing aspect in its scope whose verdict is one of
+  `against`. Verdicts compare as a reader reads them: a spacing's reference
+  (`after Previous`, `from the top of X's content`) and a bracketed `(ΔE …)`
+  or `(+3)` are dropped, and numbers agree to 1px (`114.1` = `114.2`);
+  words and colours compare exactly. One entry decides one cause — one
+  change on many parts, or one area's aspect — so the list stays tens of
+  lines.
 - `value` (`parts`: row keys as the report names them; `prop`: the row
   property, or a list — the sides a merged line names, `["padding-right",
   "padding-left"]`, never a family, which would claim sides never off;
@@ -720,12 +740,19 @@ applies to (`orphaned`) — nothing of it on screen, by the coverage rule above:
 a target clipped away or covered whole matches nothing; a `mock` / `app` decision whose every element the
 matcher (below) now pairs by a pin, or by its words or name with an element of the same role (`resolved`: the
 other side draws it — remove it, or split the pair if the pairing is wrong;
-a pair by position alone does not count). A decision applying to no measured state (a
+a pair by position alone does not count); a `pair` decision whose scope
+is judged only on a run that measured every view (no `--scene`, no view
+failed): one whose scope holds a differing aspect no decision covers, on a
+part it names (or covers elsewhere), while a verdict it records is seen
+nowhere (`void, the verdict changed` — decide it again); whose verdicts are all seen nowhere (`resolved` —
+remove it; one of several: `resolved in part`, drop it from `against`), or
+whose area and parts pair nothing (`orphaned`). A decision applying to no measured state (a
 `--scene` run elsewhere) is listed `not checked`. A decision whose backing
 fails covers nothing, so its difference also fails where it is measured.
 
 **The gate**: a pass needs every view measured or decided, every visible
-kind measured or decided on both sides, every off value covered, every token
+kind measured or decided on both sides, every off value covered, every
+differing aspect of a paired element covered, every token
 group set or decided, no open item (`no open item is left`), no stale
 decision, and no other check failed (a state not measured, a selector
 matching nothing: the gate line counts them). The closing `decisions` block lists every decided difference by
@@ -733,6 +760,19 @@ kind with its reason and backing, the open items, the stale ones with what
 to do, then `gate: pass, clean` / `gate: pass, with N decided differences` /
 `gate: not a pass — …` (also a verdict note). The raw count of values off is
 still printed beside it.
+
+**What nobody decided, to paste**: the run closes with `undecided pair
+differences: N aspect(s) in M cause(s)`, each an `open` entry (one JSON line
+each), collapsed by cause — a change seen on two parts or more is one entry
+wherever it is (every part named: an entry is never open-ended), the rest one
+entry per area and aspect naming its parts — written to
+`<out>-open-decisions.json` (and every undecided aspect to
+`<out>-pair-differences.json`). `--add-open-decisions` appends them to the
+mapping's `decisions` (on a run measuring every view only — a `--scene` run,
+or one where a view failed, would miss the others: it FAILS instead): open items, never an invented decision. A run under
+picks (`--options`, a forced scheme) stamps them `when` those picks: another
+variant draws other verdicts. Then decide
+each (a kind, its backing, a reason), fix what it names, or correct the pair.
 
 When a difference can't be fixed now: file the task (`add_task` to the
 supervisor the kind names) and write the agent's kind, or ask the user with a

@@ -43,7 +43,7 @@
         "font-family",
         "color"
       ],
-      "note": "line box differs (mock line-height 1, app the rung's 20px) \u2014 both centred in the 48px header"
+      "note": "line box differs (mock line-height 1, app the rung's 20px) — both centred in the 48px header"
     },
     {
       "part": "dv.toolbar",
@@ -51,7 +51,7 @@
       "props": [
         "box"
       ],
-      "note": "the mock pads .top; the app pads the pill row inside the band \u2014 compare the band's box, the pills' positions say the rest"
+      "note": "the mock pads .top; the app pads the pill row inside the band — compare the band's box, the pills' positions say the rest"
     },
     {
       "part": "dv.views-pill",
@@ -63,7 +63,7 @@
         "border",
         "paint"
       ],
-      "note": "the mock centres 32px items in a 40px pill (padding 0 3px); the app pads 3px all round \u2014 same geometry"
+      "note": "the mock centres 32px items in a 40px pill (padding 0 3px); the app pads 3px all round — same geometry"
     },
     {
       "part": "dv.view-chip",
@@ -133,7 +133,7 @@
         "border",
         "paint"
       ],
-      "note": "the mock centres 32px items in a 40px pill (padding 0 3px); the app pads 3px all round \u2014 same geometry"
+      "note": "the mock centres 32px items in a 40px pill (padding 0 3px); the app pads 3px all round — same geometry"
     },
     {
       "part": "dv.search",
@@ -146,7 +146,7 @@
         "font-weight",
         "font-family"
       ],
-      "note": "the mock's label pads its glyph in; the app pins it over the input's start padding \u2014 the input box is the well"
+      "note": "the mock's label pads its glyph in; the app pins it over the input's start padding — the input box is the well"
     },
     {
       "part": "dv.pill-divider",
@@ -188,7 +188,7 @@
         "y",
         "height"
       ],
-      "note": "the app's header spans the band and pays the inset as padding; the mock's sits inside the inset \u2014 visible pieces compared below; gallery only: the mock groups its All list by source, the user's saved All view is ungrouped (a saved-view setting the pass leaves as the user has it)",
+      "note": "the app's header spans the band and pays the inset as padding; the mock's sits inside the inset — visible pieces compared below; gallery only: the mock groups its All list by source, the user's saved All view is ungrouped (a saved-view setting the pass leaves as the user has it)",
       "when": {
         "layout": "gallery"
       }
@@ -335,7 +335,7 @@
         "color"
       ],
       "nth": 3,
-      "note": "nth 3: the mock's first three cards carry a 'fresh' dot before the title (no counterpart); width is the title's own (data); app side is the words' own run \u2014 the title's box also holds the hover pencil (inline-flex), taller than the line",
+      "note": "nth 3: the mock's first three cards carry a 'fresh' dot before the title (no counterpart); width is the title's own (data); app side is the words' own run — the title's box also holds the hover pencil (inline-flex), taller than the line",
       "app": "[data-part~=\"dv.card-title\"] .contents > .truncate"
     },
     {
@@ -375,7 +375,7 @@
       "props": [
         "x"
       ],
-      "note": "x only: the mock's .tok stretches to its 18px line, the app's token centres in it \u2014 the words line up"
+      "note": "x only: the mock's .tok stretches to its 18px line, the app's token centres in it — the words line up"
     },
     {
       "part": "dv.card-token",
@@ -469,7 +469,7 @@
         "padding-right",
         "border-radius"
       ],
-      "note": "the mock centres in a fixed 56px row, the app pads 8px inside a 56px minimum \u2014 same box; y residual: the mock groups its All list (a MIDI files header above the rows), the user's All view is ungrouped"
+      "note": "the mock centres in a fixed 56px row, the app pads 8px inside a 56px minimum — same box; y residual: the mock groups its All list (a MIDI files header above the rows), the user's All view is ungrouped"
     },
     {
       "part": "dv.row",
@@ -571,6 +571,606 @@
       ],
       "appNth": 3,
       "note": "; width: the mock's .cell is the grid track, the app's is the words' box inside it"
+    }
+  ],
+  "decisions": [
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · shape on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Search",
+        "div.lthumb"
+      ],
+      "aspect": "shape",
+      "against": [
+        "radius 16 → 0",
+        "border 1 → none"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · icon on svg.i (svg) — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": "icon",
+      "against": [
+        "(svg) → grid-view",
+        "(svg) → library-music",
+        "(svg) → add",
+        "(svg) → piano",
+        "(svg) → timer",
+        "(svg) → music-note",
+        "(svg) → history",
+        "(svg) → filter-list",
+        "(svg) → tune"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · label on Title — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Title"
+      ],
+      "aspect": "label",
+      "against": [
+        "\"Title\" → \"Source\""
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · colour on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Title",
+        "2 tr",
+        "svg.i (svg)"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #f1efea → #f1efea/0.36",
+        "text #f1efea/0.6 → #f1efea/0.36",
+        "icon #f1efea/0.6 → #f1efea"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · size on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Sonata",
+        "svg.i (svg)"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 34 → 32, height 34 → 28",
+        "width 18 → 20, height 18 → 20"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing padding top 0 → 3, bottom 0 → 3 on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Views",
+        "All",
+        "Tools"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "padding top 0 → 3, bottom 0 → 3"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing gap 14 → 0 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "div.lrow.lhead",
+        "MIDI File 64833a_nocturne_o…"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "gap 14 → 0"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing down 8.5 → 5 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "MIDI",
+        "div.cell.r"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "down 8.5 → 5"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing order moved in div.wrap on 5 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Ave maria schubert liszt",
+        "Avid - 86 Eighty Six",
+        "BosaNova Modern-37182 (clea…",
+        "Blues",
+        "C · C/E · F · C"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "order moved in div.wrap"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing across 74 → 164 on 9 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Ave maria schubert liszt",
+        "Avid - 86 Eighty Six",
+        "BosaNova Modern-37182 (clea…",
+        "7th",
+        "Blues",
+        "A Star Is Born - Shallow",
+        "All You Need Is Love",
+        "Au Clair De La Lune",
+        "Autumn Leaves"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 74 → 164"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing across 74 → 245 on 4 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Misc Soundtrack",
+        "The Beatles",
+        "Misc Children",
+        "Eric Clapton"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 74 → 245"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing down 22 → 37 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "All You Need Is Love",
+        "Au Clair De La Lune"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "down 22 → 37"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · spacing on 11 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "header.phead",
+        "Search",
+        "div.lrow.lhead",
+        "MIDI",
+        "C · C/E · F · C",
+        "Autumn Leaves",
+        "Sonata",
+        "Plays",
+        "Tracks",
+        "1 track",
+        "div.wrap"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "content inset left 16 → 10",
+        "content inset top 7 → 10",
+        "padding right 10 → 8, left 8 → 30",
+        "content inset left 74 → 22",
+        "across 208 → 104",
+        "across 74 → 649",
+        "down 22 → 93",
+        "content inset left 8 → 6",
+        "content inset top 8 → 4",
+        "across 14 → 161.8",
+        "across 110 → 353.5",
+        "down 9 → 7",
+        "across 21 → 0"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: type weight 400 → 500, line height 15.53 → 20 on 6 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Dm9 · Gm9 · C9 · Fmaj9",
+        "C · C/E · F · C",
+        "Misc Soundtrack",
+        "The Beatles",
+        "Misc Children",
+        "Eric Clapton"
+      ],
+      "aspect": "type",
+      "against": [
+        "weight 400 → 500, line height 15.53 → 20"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · type on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "1 track",
+        "2 tr"
+      ],
+      "aspect": "type",
+      "against": [
+        "line height 16 → 20",
+        "line height 16 → 20, family JetBrains Mono → Manrope"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "list"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · shape on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Search",
+        "div.cover",
+        "Key B"
+      ],
+      "aspect": "shape",
+      "against": [
+        "radius 16 → 0",
+        "border 1 → none",
+        "radius 6 → 8"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · icon on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "svg.i.chev (svg)",
+        "svg.i (svg)",
+        "svg (svg)"
+      ],
+      "aspect": "icon",
+      "against": [
+        "(svg) → chevron-right",
+        "(svg) → grid-view",
+        "(svg) → music-note",
+        "(svg) → pick",
+        "(svg) → library-music",
+        "(svg) → add",
+        "(svg) → piano",
+        "(svg) → timer",
+        "(svg) → history",
+        "(svg) → filter-list",
+        "(svg) → swap-vert",
+        "(svg) → tune"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · label on 9 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Chord Grid 14",
+        "MIDI files",
+        "D m9 i E ø7 ii A 7(♭9) V D …",
+        "Am7 · G7 · C · A♭maj7",
+        "Quelque Chose De Tennessee",
+        "Rachmaninoff - Piano Concer…",
+        "just now",
+        "MIDI File 40",
+        "Key B"
+      ],
+      "aspect": "label",
+      "against": [
+        "no words → \"Chord Grid 14\"",
+        "\"MIDI files\" → \"Chord Grid\"",
+        "no words → \"D m9 i E ø7 ii A 7(♭9) V D m9 i E ø7 ii A 7(♭9) V New Chord Grid Dm9 · Eø7 · A7…\"",
+        "\"Am7 · G7 · C · A♭maj7\" → \"MusicXML\"",
+        "\"Quelque Chose De Tennessee\" → \"Ultimate Guitar\"",
+        "\"Rachmaninoff - Piano Concerto No.2 Mvt.1 Piano Part\" → \"New Chord Grid\"",
+        "\"just now\" → no words",
+        "no words → \"MIDI File 40\"",
+        "\"Key B\" → no words"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · colour on 4 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Am7 · G7 · C · A♭maj7",
+        "svg.i (svg)",
+        "svg (svg)",
+        "Key B"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #f1efea/0.6 → #f1efea",
+        "icon #e2b23a → #3aa4d0",
+        "icon #f1efea/0.36 → #7fb685",
+        "icon #ff3b30 → #de6a9a",
+        "icon #6f9df0 → #e2b23a",
+        "icon #f1efea/0.6 → #f1efea",
+        "fill #0a0a10/0.6 → #ffffff/0.06"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: size width 12 → 15, height 12 → 15 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "svg.i (svg)",
+        "svg (svg)"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 12 → 15, height 12 → 15"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · size on 4 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "span.line",
+        "Sonata",
+        "svg.i (svg)",
+        "Key B"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 486.1 → 502.1",
+        "width 466 → 495.3",
+        "width 519.5 → 450.5",
+        "width 34 → 32, height 34 → 28",
+        "width 497.5 → 483.9",
+        "width 18 → 20, height 18 → 20",
+        "height 20 → 26"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing padding top 0 → 3, bottom 0 → 3 on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Views",
+        "Cards",
+        "Tools"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "padding top 0 → 3, bottom 0 → 3"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing order moved in div.wrap on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Fable impro chords",
+        "Virtual Insanity",
+        "MIDI File 40"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "order moved in div.wrap"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing down 1495.5 → 5553 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "span.n",
+        "svg.i.chev (svg)"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "down 1495.5 → 5553"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · spacing on 12 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "header.phead",
+        "Search",
+        "div.toks",
+        "E7 · C6 · Dm · G7",
+        "Virtual Insanity",
+        "article.card",
+        "svg.i.chev (svg)",
+        "svg.i (svg)",
+        "Sonata",
+        "Rachmaninoff - Piano Concer…",
+        "div.wrap",
+        "Key B"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "content inset left 16 → 10",
+        "content inset top 7 → 10",
+        "padding right 10 → 8, left 8 → 30",
+        "down 24.3 → 5",
+        "across 2 → 19",
+        "across 340 → 2",
+        "across 338 → 0",
+        "down 14 → 17",
+        "down 1504 → 611",
+        "across 2 → 5.5",
+        "content inset left 8 → 6",
+        "content inset top 8 → 4",
+        "across 12 → 0",
+        "across 21 → 0",
+        "content inset left 0 → 21",
+        "across 10 → 0",
+        "padding right 7 → 0, left 5 → 0",
+        "content inset top 4 → 5.5"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · type on 4 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "E7 · C6 · Dm · G7",
+        "Am7 · G7 · C · A♭maj7",
+        "Quelque Chose De Tennessee",
+        "just now"
+      ],
+      "aspect": "type",
+      "against": [
+        "weight 400 → 600",
+        "size 12 → 15, weight 400 → 700, line height 16.2 → 20",
+        "size 13.5 → 15, weight 600 → 700, line height 17.55 → 20",
+        "weight 600 → 500, family Manrope → JetBrains Mono"
+      ],
+      "when": {
+        "header": "split",
+        "layout": "gallery"
+      }
     }
   ]
 }

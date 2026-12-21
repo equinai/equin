@@ -3,6 +3,7 @@ import type { z } from "zod";
 import {
   backingProblem,
   coveringDecision,
+  coveringPairDecision,
   DecisionEntrySchema,
   decisionsText,
   emptySighting,
@@ -15,6 +16,7 @@ import {
   type Undecided,
 } from "./decisions";
 import type { MetricRow } from "./values";
+import type { PairDifference } from "./pair-differences";
 
 const STATES = ["start", "explore", "menu"];
 const TASK = "task-1797768059-0dp7qq";
@@ -288,6 +290,172 @@ describe("judge", () => {
   });
 });
 
+describe("decisions on pairs", () => {
+  const disc = (over: Partial<DecisionEntry> = {}): DecisionEntry => ({
+    on: "pair",
+    kind: "primitive-gap",
+    task: TASK,
+    reason: "the player has no round primary button",
+    area: "bottom bar",
+    parts: ["Play"],
+    aspect: "shape",
+    against: ["a box (fill #ececf1, radius 19) → no box"],
+    ...over,
+  });
+  const diff = (over: Partial<PairDifference> = {}): PairDifference => ({
+    state: "start",
+    area: "bottom bar",
+    part: "Play",
+    el: "button.play",
+    aspect: "shape",
+    what: "a box (fill #ececf1, radius 19) → no box",
+    how: "order",
+    ...over,
+  });
+  const seen = (
+    diffs: { diff: PairDifference; covered: boolean; decided?: boolean }[],
+    inScope = 1,
+  ): Sighting => ({
+    ...emptySighting(),
+    states: ["start"],
+    pairsInScope: inScope,
+    pairDiffs: diffs.map((x) => ({ ...x, decided: x.decided ?? x.covered })),
+  });
+
+  test("records what it was made against, and takes no other target's fields", () => {
+    const { problems } = parse([
+      { on: "pair", aspect: "shape", kind: "open", reason: "x" },
+      {
+        on: "pair",
+        aspect: "shape",
+        against: ["x"],
+        mock: ".x",
+        kind: "open",
+        reason: "x",
+      },
+    ]);
+    expect(problems).toEqual([
+      'decisions.0: a decision on pairs records what it was made against: "aspect" and "against" (each verdict as the run prints it), with "area" and "parts" to narrow it',
+      'decisions.1: "mock" is not a field of a decision on pair',
+    ]);
+  });
+
+  test("covers a differing aspect of its scope at a verdict it was decided against, by the part's name or element", () => {
+    const d = one(disc());
+    expect(coveringPairDecision(diff(), [d])).toBe(d);
+    const byEl = one(disc({ parts: ["button.play"] }));
+    expect(coveringPairDecision(diff({ part: "▶" }), [byEl])).toBe(byEl);
+    expect(coveringPairDecision(diff({ aspect: "icon" }), [d])).toBeNull();
+    expect(coveringPairDecision(diff({ area: "main" }), [d])).toBeNull();
+    expect(
+      coveringPairDecision(
+        diff({ what: "a box (fill #ececf1, radius 12) → no box" }),
+        [d],
+      ),
+    ).toBeNull();
+    // No parts: any part in its area, at its verdict.
+    const any = one(
+      disc({
+        parts: undefined,
+        aspect: "type",
+        against: ["line height 17 → 24"],
+      }),
+    );
+    expect(
+      coveringPairDecision(
+        diff({ part: "Films", aspect: "type", what: "line height 17.4 → 24" }),
+        [any],
+      ),
+    ).toBe(any);
+  });
+
+  test("holds while its verdicts are seen; stale when the verdict changed, resolved, or orphaned", () => {
+    const d = one(disc());
+    expect(
+      judge(d, seen([{ diff: diff(), covered: true }]), null, true).kind,
+    ).toBe("holds");
+    const moved = seen([
+      {
+        diff: diff({ what: "a box (fill #ececf1, radius 12) → no box" }),
+        covered: false,
+      },
+    ]);
+    // On one view, the recorded verdict may be another view's.
+    expect(judge(d, moved, null, false).kind).toBe("holds");
+    const changed = judge(d, moved, null, true);
+    expect(changed).toEqual({
+      kind: "stale",
+      why: expect.stringContaining(
+        'void, the verdict changed: Play shape is "a box (fill #ececf1, radius 12) → no box" now [start]',
+      ),
+    });
+    expect(judge(d, seen([]), null, true)).toEqual({
+      kind: "stale",
+      why: expect.stringContaining("resolved:"),
+    });
+    // On a run seeing one view, a verdict seen nowhere may be in another.
+    expect(judge(d, seen([]), null, false).kind).toBe("holds");
+    expect(judge(d, seen([], 0), null, true)).toEqual({
+      kind: "stale",
+      why: expect.stringContaining("orphaned"),
+    });
+    expect(judge(d, seen([], 0), null, false).kind).toBe("holds");
+    // Another decision's difference in its scope is not this one changing.
+    const other = diff({ what: "radius 19 → 4" });
+    expect(
+      judge(
+        d,
+        seen([{ diff: other, covered: false, decided: true }]),
+        null,
+        false,
+      ).kind,
+    ).toBe("holds");
+    // An unscoped decision: an undecided difference on a part it never covered is not its change.
+    const wide = one(disc({ parts: undefined }));
+    expect(
+      judge(
+        wide,
+        seen([
+          { diff: diff(), covered: true },
+          {
+            diff: diff({ part: "Queue", what: "radius 4 → 0" }),
+            covered: false,
+          },
+        ]),
+        null,
+        false,
+      ).kind,
+    ).toBe("holds");
+    const two = one(
+      disc({
+        against: ["a box (fill #ececf1, radius 19) → no box", "radius 19 → 4"],
+      }),
+    );
+    expect(
+      judge(two, seen([{ diff: diff(), covered: true }]), null, true),
+    ).toEqual({
+      kind: "stale",
+      why: expect.stringContaining('resolved in part: "radius 19 → 4"'),
+    });
+  });
+
+  test("an undecided pair aspect keeps the gate from a pass", () => {
+    const none: Undecided = {
+      values: 0,
+      differences: 0,
+      mockParts: 0,
+      appParts: 0,
+      tokenGroups: 0,
+      unpaired: 0,
+      pairAspects: 3,
+      views: [],
+    };
+    expect(gateVerdict([], none).line).toBe(
+      "not a pass — 3 differing aspect(s) of paired elements",
+    );
+  });
+});
+
 describe("the gate", () => {
   const none: Undecided = {
     values: 0,
@@ -296,6 +464,7 @@ describe("the gate", () => {
     appParts: 0,
     tokenGroups: 0,
     unpaired: 0,
+    pairAspects: 0,
     views: [],
   };
   test("clean, with decided differences, or not a pass", () => {

@@ -17,6 +17,723 @@
       "app": "[data-part~=\"dv.control\"][aria-label=\"View settings\"]",
       "kind": "open",
       "reason": "not decided (no user decision says the app may draw it): the shared DataView's View settings control (properties, group by, fold): every DataView draws it and the mock has no counterpart — the gallery needs it for Group by and the thumbnail size on narrow bars"
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: main · shape on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "main",
+      "parts": [
+        "div.tile",
+        "div.col"
+      ],
+      "aspect": "shape",
+      "against": [
+        "radius 8 → 10",
+        "no box → a box (fill #1b1b1f, radius 10)",
+        "radius 12 → 10",
+        "shadow drawn → none"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: shape border 1 → none on 6 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "All 15",
+        "Mine 6",
+        "From agents 9",
+        "Trash 0",
+        "All 19",
+        "Mine 10"
+      ],
+      "aspect": "shape",
+      "against": [
+        "border 1 → none"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: shape shadow none → drawn on 6 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "All 15",
+        "Mine 6",
+        "From agents 9",
+        "Trash 0",
+        "All 19",
+        "Mine 10"
+      ],
+      "aspect": "shape",
+      "against": [
+        "shadow none → drawn"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: shape a box (fill #1b1b1f, radius 8) → no box on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "2 models",
+        "Nano Banana 3",
+        "4 models"
+      ],
+      "aspect": "shape",
+      "against": [
+        "a box (fill #1b1b1f, radius 8) → no box"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · shape on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "label.search",
+        "Sort: newest first",
+        "Cost by account"
+      ],
+      "aspect": "shape",
+      "against": [
+        "radius 8 → 0",
+        "no box → a box (fill #1b1b1f, radius 8)",
+        "a box (fill #1b1b1f, radius 6) → no box"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · icon on span.ms view-agenda — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "span.ms view-agenda"
+      ],
+      "aspect": "icon",
+      "against": [
+        "view-agenda → grid-view"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: top strip · icon on span.ms arrow-back — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "top strip",
+      "parts": [
+        "span.ms arrow-back"
+      ],
+      "aspect": "icon",
+      "against": [
+        "arrow-back → imagesmode"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: main · label on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "main",
+      "parts": [
+        "Today",
+        "Thu 10 Dec"
+      ],
+      "aspect": "label",
+      "against": [
+        "\"Today\" → \"Thu 10 Dec 97\"",
+        "no words → \"Thu 10 Dec\""
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · label on 8 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Nano Banana 3 default $0.034",
+        "Nano Banana Pro $0.13",
+        "GPT Image 2.6 $0.032",
+        "FLUX 3 $0.048",
+        "Nano Banana 3 $0.034",
+        "2 models",
+        "4 models",
+        "GPT Image 2.6 · High"
+      ],
+      "aspect": "label",
+      "against": [
+        "no words → \"Nano Banana 3 default $0.034\"",
+        "no words → \"Nano Banana Pro $0.13\"",
+        "no words → \"GPT Image 2.6 $0.032\"",
+        "no words → \"FLUX 3 $0.048\"",
+        "no words → \"Nano Banana 3 $0.034\"",
+        "\"2 models\" → \"Nano Banana 3\"",
+        "\"4 models\" → \"Nano Banana 3\"",
+        "\"GPT Image 2.6 · High\" → \"Nano Banana 3\""
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: top strip · label on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "top strip",
+      "parts": [
+        "Gallery",
+        "Lighthouse at dawn, compared"
+      ],
+      "aspect": "label",
+      "against": [
+        "\"Gallery\" → no words (named only by its label \"All apps\")",
+        "\"Lighthouse at dawn, compared\" → \"Image Studio\""
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: main · colour on Thu 10 Dec — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "main",
+      "parts": [
+        "Thu 10 Dec"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #6c6c76 → #ececef"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: colour text #ececef → #a0a0aa on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "2 models",
+        "Nano Banana 3",
+        "4 models"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #ececef → #a0a0aa"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · colour on 5 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "span.n",
+        "span.ms swap-vert",
+        "span.ms chevron-right",
+        "Cost by account",
+        "span.ms neurology"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #1a1208 → #1a1208/0.7",
+        "text #a0a0aa → #a0a0aa/0.7",
+        "icon #a0a0aa → #ececef",
+        "icon #6c6c76 → #a0a0aa",
+        "text #a0a0aa → #6c6c76",
+        "icon #ececef → #a0a0aa",
+        "text #ececef → #6c6c76"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: size height 410.4 → 257 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "main",
+      "parts": [
+        "div.tile",
+        "Edit the FIRST image (a cro…"
+      ],
+      "aspect": "size",
+      "against": [
+        "height 410.4 → 257"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: main · size on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "main",
+      "parts": [
+        "div.tile",
+        "Edit the FIRST image (a cro…"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 497 → 343, height 340 → 257",
+        "height 340 → 257",
+        "height 236 → 257",
+        "height 230.5 → 257",
+        "width 713.2 → 342, height 713.2 → 257",
+        "height 713.2 → 257"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: size width 61 → 65.6 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "All 15",
+        "All 19"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 61 → 65.6"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: size height 26 → 16 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Estimated cost",
+        "Cost by account"
+      ],
+      "aspect": "size",
+      "against": [
+        "height 26 → 16"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: size width 316 → 320 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "div.mm-g",
+        "div.mm-foot"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 316 → 320"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · size on 5 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "From agents 9",
+        "Trash 0",
+        "Image models",
+        "span.ms chevron-right",
+        "Done"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 115 → 126",
+        "width 73 → 71",
+        "height 266.4 → 261.6",
+        "width 16 → 14.9, height 16 → 14.9",
+        "width 38 → 36"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: top strip · size on span.ms arrow-back — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "top strip",
+      "parts": [
+        "span.ms arrow-back"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 18 → 20, height 18 → 20"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: main · spacing on 7 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "main",
+      "parts": [
+        "Places: empty-state art",
+        "Today",
+        "div.tile",
+        "span.n",
+        "div.lane",
+        "div.feed",
+        "div.canvas"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "down 7 → 8.5",
+        "content inset left 46 → 0",
+        "content inset top 4 → 0",
+        "down 200.4 → 11",
+        "across 70 → 75.7",
+        "down 250 → 7975",
+        "order moved in div.feed",
+        "across 200 → 0",
+        "content inset top 39.9 → 0",
+        "across 281.6 → 0",
+        "down 482 → 11",
+        "content inset left 28 → 20"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing padding top 0 → 2, bottom 0 → 2 on 6 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "All 15",
+        "Mine 6",
+        "From agents 9",
+        "Trash 0",
+        "All 19",
+        "Mine 10"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "padding top 0 → 2, bottom 0 → 2"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing content inset top 10 → 8.5 on 6 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "All 15",
+        "Mine 6",
+        "From agents 9",
+        "Trash 0",
+        "All 19",
+        "Mine 10"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "content inset top 10 → 8.5"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing across 10 → 2 on 3 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Layout",
+        "Filter",
+        "Sort: newest first"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 10 → 2"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing padding right 0 → 7, left 0 → 7 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Grid",
+        "Feed"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "padding right 0 → 7, left 0 → 7"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing across 4 → 2 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "input",
+        "span.ms photo-size-select-large"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 4 → 2"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing down 3 → 8 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "Estimated cost",
+        "Cost by account"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "down 3 → 8"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: spacing down 2.6 → 0 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "span.pr",
+        "Medium"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "down 2.6 → 0"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: page · spacing on 12 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "div.head",
+        "label.search",
+        "Images per model",
+        "Estimated cost",
+        "div.bar",
+        "Thumbnail size  ⌘-scroll / …",
+        "From agents 9",
+        "Image models",
+        "span.pr",
+        "One image from each",
+        "Cost by account",
+        "Trash 0"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "gap 10 → 8",
+        "across 524.2 → 550.5",
+        "padding right 10 → 24, left 10 → 34",
+        "across 81.2 → 59.8",
+        "across 357.3 → 378.4",
+        "content inset top 12 → 1",
+        "gap 4 → 2",
+        "content inset left 95.3 → 94.2",
+        "across 359.8 → 378.4",
+        "down 7 → 12",
+        "padding top 6 → 4, right 6 → 4, bottom 6 → 4, left 6 → 4",
+        "across 8 → 146.6",
+        "across 8 → 140.5",
+        "across 8 → 195",
+        "across 167.3 → 171.5",
+        "across 388.3 → 378.4",
+        "across 369.9 → 378.4",
+        "across 326 → 378.4",
+        "across 367.4 → 378.4",
+        "across 663.6 → 550.5",
+        "content inset left 53.4 → 52.4",
+        "across 517.6 → 550.5"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: top strip · spacing on div.cv-top — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "top strip",
+      "parts": [
+        "div.cv-top"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "content inset left 16 → 13",
+        "content inset top 12 → 7"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: type line height 13 → 16 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "parts": [
+        "span.n",
+        "One image from each"
+      ],
+      "aspect": "type",
+      "against": [
+        "line height 13 → 16"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: main · type on Thu 10 Dec — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "main",
+      "parts": [
+        "Thu 10 Dec"
+      ],
+      "aspect": "type",
+      "against": [
+        "size 11 → 13, weight 400 → 500, line height 13 → 18.13, family ui-monospace → Inter Variable"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: type line height 28 → 18.13 on 6 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "All 15",
+        "Mine 6",
+        "From agents 9",
+        "Trash 0",
+        "All 19",
+        "Mine 10"
+      ],
+      "aspect": "type",
+      "against": [
+        "line height 28 → 18.13"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: type line height 13 → 18.13 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "span.pr",
+        "Medium"
+      ],
+      "aspect": "type",
+      "against": [
+        "line height 13 → 18.13"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: type line height 17.4 → 16 on 2 parts — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "page",
+      "parts": [
+        "1 model",
+        "Done"
+      ],
+      "aspect": "type",
+      "against": [
+        "line height 17.4 → 16"
+      ],
+      "when": {
+        "theme": "dark"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "not decided: top strip · type on Lighthouse at dawn, compared — fix it, correct a wrong pair (the mapping's \"match\"), or decide it",
+      "area": "top strip",
+      "parts": [
+        "Lighthouse at dawn, compared"
+      ],
+      "aspect": "type",
+      "against": [
+        "size 13 → 14, weight 500 → 600, line height 18.85 → 20.3"
+      ],
+      "when": {
+        "theme": "dark"
+      }
     }
   ],
   "parts": [

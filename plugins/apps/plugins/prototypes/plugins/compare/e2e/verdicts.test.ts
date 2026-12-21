@@ -563,4 +563,102 @@ describe("review guards", () => {
       "Settings",
     ]);
   });
+
+  test("a padding that differs is said once, as the container's content inset, never on each element it moves", () => {
+    // The mock's page pads its content by 28; the app's paired page draws it flush.
+    const page = (pad: number): Spec => ({
+      role: "box",
+      words: "Page",
+      box: [0, 0, 600, 300],
+      kids: [
+        { role: "heading", words: "Stations", box: [pad, 10, 100, 20] },
+        { role: "heading", words: "Recent", box: [pad, 60, 100, 20] },
+        { role: "heading", words: "Gems", box: [pad, 110, 100, 20] },
+      ],
+    });
+    const mock = tree({ box: [0, 0, 600, 300], kids: [page(28)] });
+    const app = tree({ box: [0, 0, 600, 300], kids: [page(0)] });
+    const { verdicts } = judge(mock, app);
+    expect(of(verdicts, node(mock, "Page")).differences).toEqual([
+      { aspect: "spacing", what: "content inset left 28 → 0" },
+    ]);
+    for (const w of ["Stations", "Recent", "Gems"])
+      expect(of(verdicts, node(mock, w)).differences).toEqual([]);
+  });
+
+  test("a gap holding something one side draws alone is that leftover's, not a spacing difference", () => {
+    const mock = tree({
+      box: [0, 0, 400, 200],
+      kids: [
+        { role: "heading", words: "Title", box: [0, 0, 100, 20] },
+        { role: "button", words: "Go", box: [0, 30, 60, 20] },
+      ],
+    });
+    // The app draws a subtitle between them: Go sits 40 lower.
+    const app = tree({
+      box: [0, 0, 400, 200],
+      kids: [
+        { role: "heading", words: "Title", box: [0, 0, 100, 20] },
+        { role: "text", words: "A subtitle here", box: [0, 30, 200, 30] },
+        { role: "button", words: "Go", box: [0, 70, 60, 20] },
+      ],
+    });
+    const { verdicts, result } = judge(mock, app);
+    expect(result.extra).toHaveLength(1);
+    expect(of(verdicts, node(mock, "Go")).differences).toEqual([]);
+  });
+
+  test("swapped siblings are said as an order moved, never as gaps", () => {
+    const row = (a: string, b: string): Spec => ({
+      role: "group",
+      box: [0, 0, 400, 20],
+      kids: [
+        { role: "button", words: a, box: [0, 0, 60, 20] },
+        { role: "button", words: b, box: [100, 0, 60, 20] },
+      ],
+    });
+    const mock = tree({ box: [0, 0, 400, 20], kids: [row("Alpha", "Beta")] });
+    const app = tree({ box: [0, 0, 400, 20], kids: [row("Beta", "Alpha")] });
+    const { verdicts } = judge(mock, app);
+    // Two swapped: one of them moved, said once.
+    const said = [node(mock, "Alpha"), node(mock, "Beta")].flatMap(
+      (id) => of(verdicts, id).differences,
+    );
+    expect(said).toEqual([
+      { aspect: "spacing", what: expect.stringMatching(/^order moved in /) },
+    ]);
+  });
+
+  test("after an element whose own size differs, a gap differs only when the pitch does too: a fixed cell and a flow row say nothing, a wider gap does", () => {
+    const row = (w: number, gap: number, cell = 0): Spec => ({
+      role: "group",
+      box: [0, 0, 400, 20],
+      kids: [
+        { role: "button", words: "Wide", box: [0, 0, w, 20] },
+        { role: "button", words: "Next", box: [(cell || w) + gap, 0, 60, 20] },
+      ],
+    });
+    // A 150 cell: the mock's element fills it, the app's is 40 wide.
+    let { verdicts } = judge(
+      tree({ box: [0, 0, 400, 20], kids: [row(150, 10)] }),
+      tree({ box: [0, 0, 400, 20], kids: [row(40, 10, 150)] }),
+    );
+    const mock = tree({ box: [0, 0, 400, 20], kids: [row(150, 10)] });
+    expect(aspects(of(verdicts, node(mock, "Wide")))).toEqual(["size"]);
+    expect(of(verdicts, node(mock, "Next")).differences).toEqual([]);
+    // Wider and further apart: the gap grew too.
+    ({ verdicts } = judge(
+      tree({ box: [0, 0, 400, 20], kids: [row(100, 8)] }),
+      tree({ box: [0, 0, 400, 20], kids: [row(120, 24)] }),
+    ));
+    expect(of(verdicts, node(mock, "Next")).differences).toEqual([
+      { aspect: "spacing", what: "across 8 → 24 after Wide" },
+    ]);
+    // A flow row: wider, the same gap — only the width differs.
+    ({ verdicts } = judge(
+      tree({ box: [0, 0, 400, 20], kids: [row(100, 8)] }),
+      tree({ box: [0, 0, 400, 20], kids: [row(120, 8)] }),
+    ));
+    expect(of(verdicts, node(mock, "Next")).differences).toEqual([]);
+  });
 });

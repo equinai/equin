@@ -76,6 +76,8 @@ interface SideIndex {
   pairOf: Map<number, number>;
   /** Nodes read with a pair: the matcher's absorbed glyphs, words and wrappers, by the paired node owning them on this side. */
   readWith: Map<number, number[]>;
+  /** What this side draws and the other not (the matcher's missing or extra): every instance's node. */
+  leftovers: number[];
 }
 
 function indexSides(
@@ -112,10 +114,19 @@ function indexSides(
       if (sc === null || sc === undefined) continue;
       pairedIn.set(sc, [...(pairedIn.get(sc) ?? []), id]);
     }
-    return { nodes, pairOf: paired, readWith: new Map(), scope, pairedIn };
+    return {
+      nodes,
+      pairOf: paired,
+      readWith: new Map(),
+      scope,
+      pairedIn,
+      leftovers: [],
+    };
   };
   const M = side(mock.nodes, m2a);
   const A = side(app.nodes, a2m);
+  M.leftovers = r.missing.flatMap((l) => l.ids);
+  A.leftovers = r.extra.flatMap((l) => l.ids);
   for (const a of r.absorbed) {
     const side = a.side === "mock" ? M : A;
     const owner = side.scope[a.id] ?? null;
@@ -330,6 +341,11 @@ export function judgePairs(arg: {
           ]
         : [lm0, la0];
     const unread = lm === null || la === null;
+    /** The left and top padding differences said below (mock, app): a content inset they explain is not said again. */
+    const saidPadding: {
+      x: [number, number] | null;
+      y: [number, number] | null;
+    } = { x: null, y: null };
     if (lm !== null && la !== null) {
       // Shape: whether it paints a box, and its corners, edge and shadow.
       const pm = paintsBox(lm);
@@ -407,6 +423,10 @@ export function judgePairs(arg: {
           "spacing",
           `padding ${pads.map((x) => `${x.s} ${fmtNum(x.m)} → ${fmtNum(x.a)}`).join(", ")}`,
         );
+      for (const x of pads) {
+        if (x.s === "left") saidPadding.x = [x.m, x.a];
+        if (x.s === "top") saidPadding.y = [x.m, x.a];
+      }
       if (
         lm.gap !== null &&
         la.gap !== null &&
@@ -438,6 +458,9 @@ export function judgePairs(arg: {
       }
     }
 
+    for (const x of contentInsetDiffs(M, A, p.mock, p.app, geo, saidPadding))
+      add("spacing", x);
+
     const g = groupOfRep.get(`${p.mock}:${p.app}`);
     return {
       mock: p.mock,
@@ -455,9 +478,176 @@ export function judgePairs(arg: {
 }
 
 /**
+ * The pairs held by a paired container on both sides: mock ids whose nearest
+ * paired ancestor is `sm` and whose pair's is `sa`.
+ */
+function heldPairs(
+  M: SideIndex,
+  A: SideIndex,
+  sm: number,
+  sa: number,
+): number[] {
+  return (M.pairedIn.get(sm) ?? []).filter(
+    (x) => M.scope[x] === sm && A.scope[M.pairOf.get(x)!] === sa,
+  );
+}
+
+type Axis = "x" | "y";
+const SIZE = { x: "w", y: "h" } as const;
+
+/** Whether `id` is `anc` or inside it. */
+function inside(side: SideIndex, id: number, anc: number): boolean {
+  for (let p: number | null = id; p !== null; p = side.nodes[p]!.parent)
+    if (p === anc) return true;
+  return false;
+}
+
+/**
+ * Whether something this side draws alone (a leftover) sits inside `scope`
+ * between `from` and `to` on `axis`, beside `cross` on the other axis: a gap
+ * that holds it is that leftover's difference, already reported missing or
+ * extra — not a spacing difference.
+ */
+function leftoverBetween(
+  side: SideIndex,
+  scope: number,
+  axis: Axis,
+  from: number,
+  to: number,
+  cross: NodeBox,
+): boolean {
+  const other: Axis = axis === "x" ? "y" : "x";
+  for (const id of side.leftovers) {
+    const b = side.nodes[id]!.box;
+    if (b[SIZE[axis]] <= 0) continue;
+    if (b[axis] < from - 1 || b[axis] + b[SIZE[axis]] > to + 1) continue;
+    const overlap =
+      Math.min(b[other] + b[SIZE[other]], cross[other] + cross[SIZE[other]]) -
+      Math.max(b[other], cross[other]);
+    if (overlap <= 0) continue;
+    if (inside(side, id, scope)) return true;
+  }
+  return false;
+}
+
+/**
+ * Where a container's content starts, each side: the least offset of what it
+ * holds from its own edge on `axis` — its padding as drawn, whatever wrapper
+ * carries it. Null when it holds no pair, or when something one side draws
+ * alone comes before its content there (that leftover is the difference).
+ */
+function contentStart(
+  M: SideIndex,
+  A: SideIndex,
+  sm: number,
+  sa: number,
+  held: readonly number[],
+  axis: Axis,
+): { m: number; a: number } | null {
+  if (held.length === 0) return null;
+  const cm = M.nodes[sm]!.box;
+  const ca = A.nodes[sa]!.box;
+  let m = Infinity;
+  let a = Infinity;
+  for (const x of held) {
+    m = Math.min(m, M.nodes[x]!.box[axis] - cm[axis]);
+    a = Math.min(a, A.nodes[M.pairOf.get(x)!]!.box[axis] - ca[axis]);
+  }
+  if (
+    leftoverBetween(M, sm, axis, cm[axis], cm[axis] + m, cm) ||
+    leftoverBetween(A, sa, axis, ca[axis], ca[axis] + a, ca)
+  )
+    return null;
+  return { m, a };
+}
+
+/**
+ * Reading order of boxes, as a rank each (0 first, every rank distinct):
+ * lines top to bottom — a box joins the line it overlaps by half its height,
+ * else starts the next — each line left to right, ties by the given order.
+ */
+function readingOrder(boxes: readonly NodeBox[]): number[] {
+  const byY = boxes
+    .map((_, i) => i)
+    .sort(
+      (i, j) =>
+        boxes[i]!.y + boxes[i]!.h / 2 - (boxes[j]!.y + boxes[j]!.h / 2) ||
+        i - j,
+    );
+  const lines: number[][] = [];
+  for (const i of byY) {
+    const b = boxes[i]!;
+    const last = lines.at(-1);
+    const head = last === undefined ? undefined : boxes[last[0]!]!;
+    if (
+      head !== undefined &&
+      Math.min(head.y + head.h, b.y + b.h) - Math.max(head.y, b.y) >
+        0.5 * Math.min(head.h, b.h)
+    )
+      last!.push(i);
+    else lines.push([i]);
+  }
+  const rank: number[] = new Array(boxes.length).fill(0);
+  let r = 0;
+  for (const line of lines)
+    for (const i of line.sort((a, b) => boxes[a]!.x - boxes[b]!.x || a - b))
+      rank[i] = r++;
+  return rank;
+}
+
+/**
+ * The mock ids among `held` that moved: outside the longest run keeping its
+ * reading order on both sides (so one element moved is one, not every one
+ * after it).
+ */
+function movedIn(
+  M: SideIndex,
+  A: SideIndex,
+  sm: number,
+  sa: number,
+  held: readonly number[],
+): ReadonlySet<number> {
+  const key = `${sm}:${sa}`;
+  const hit = MOVED.get(M)?.get(key);
+  if (hit) return hit;
+  const rm = readingOrder(held.map((x) => M.nodes[x]!.box));
+  const ra = readingOrder(held.map((x) => A.nodes[M.pairOf.get(x)!]!.box));
+  const order = held.map((_, i) => i).sort((i, j) => rm[i]! - rm[j]! || i - j);
+  // Longest strictly increasing run of app ranks, in mock order (O(n log n)).
+  const tails: number[] = [];
+  const tailIdx: number[] = [];
+  const prevOf: number[] = new Array(order.length).fill(-1);
+  order.forEach((i, k) => {
+    const v = ra[i]!;
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (tails[mid]! < v) lo = mid + 1;
+      else hi = mid;
+    }
+    tails[lo] = v;
+    tailIdx[lo] = k;
+    prevOf[k] = lo > 0 ? tailIdx[lo - 1]! : -1;
+  });
+  const keep = new Set<number>();
+  for (let k = tailIdx[tails.length - 1] ?? -1; k >= 0; k = prevOf[k]!)
+    keep.add(held[order[k]!]!);
+  const moved = new Set(held.filter((x) => !keep.has(x)));
+  if (!MOVED.has(M)) MOVED.set(M, new Map());
+  MOVED.get(M)!.set(key, moved);
+  return moved;
+}
+const MOVED = new WeakMap<SideIndex, Map<string, ReadonlySet<number>>>();
+
+/**
  * Where a paired element sits, on each axis: from the paired element before
  * it in its paired container (to its left on the same line, else above it),
- * else from that container's edge — read the same way on both sides.
+ * else from where that container's content starts — read the same way on
+ * both sides. The content start itself is the container's own spacing
+ * (`content inset`, on its own verdict), so a padding that differs is said
+ * once, never again on every element it moves. A gap holding something one
+ * side draws alone is that leftover's, not a spacing difference.
  */
 function insetDiffs(
   M: SideIndex,
@@ -469,62 +659,111 @@ function insetDiffs(
   const sm = M.scope[m] ?? null;
   if (sm === null) return [];
   const sa = M.pairOf.get(sm)!;
-  // The app element must sit in its counterpart's container for an inset to mean anything.
-  let under = false;
-  for (let p = A.nodes[a]!.parent; p !== null; p = A.nodes[p]!.parent)
-    if (p === sa) under = true;
-  if (!under) return [];
+  if (A.scope[a] !== sa) return [];
   const bm = M.nodes[m]!.box;
   const ba = A.nodes[a]!.box;
-  // The pairs in the same container, both sides.
-  const siblings: number[] = [];
-  for (const x of M.pairedIn.get(sm) ?? []) {
-    const y = M.pairOf.get(x)!;
-    if (x === m) continue;
-    if (M.scope[x] !== sm) continue;
-    if (A.scope[y] !== sa) continue;
-    siblings.push(x);
-  }
+  const held = heldPairs(M, A, sm, sa);
+  const siblings = held.filter((x) => x !== m);
   const sameLine = (p: NodeBox, q: NodeBox): boolean =>
     Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) >
     0.5 * Math.min(p.h, q.h);
-  const before = (axis: "x" | "y"): number | null => {
+  /** The paired element before `own` on `axis` among `among` (to its left on its line, else above it), on one side. */
+  const before = (
+    side: SideIndex,
+    own: NodeBox,
+    among: readonly number[],
+    axis: Axis,
+  ): number | null => {
     let best: number | null = null;
     let bestEdge = -Infinity;
-    for (const x of siblings) {
-      const b = M.nodes[x]!.box;
+    for (const x of among) {
+      const b = side.nodes[x]!.box;
       const ok =
         axis === "x"
-          ? sameLine(b, bm) && b.x + b.w <= bm.x + 1
-          : b.y + b.h <= bm.y + 1 &&
-            Math.min(b.x + b.w, bm.x + bm.w) - Math.max(b.x, bm.x) > 0;
+          ? sameLine(b, own) && b.x + b.w <= own.x + 1
+          : b.y + b.h <= own.y + 1 &&
+            Math.min(b.x + b.w, own.x + own.w) - Math.max(b.x, own.x) > 0;
       const edge = axis === "x" ? b.x + b.w : b.y + b.h;
       if (ok && edge > bestEdge) [best, bestEdge] = [x, edge];
     }
     return best;
   };
+  const siblingsA = siblings.map((x) => M.pairOf.get(x)!);
   const out: string[] = [];
+  // Moved: outside the longest run of what the container holds that keeps
+  // its reading order on both sides — a swap is said here, once, never as gaps.
+  if (movedIn(M, A, sm, sa, held).has(m))
+    out.push(`order moved in ${partName(M.nodes[sm]!, A.nodes[sa]!)}`);
   for (const axis of ["x", "y"] as const) {
-    const size = axis === "x" ? "w" : "h";
-    const prev = before(axis);
+    const size = SIZE[axis];
+    const prev = before(M, bm, siblings, axis);
+    const prevA = before(A, ba, siblingsA, axis);
+    // Another element before it on one side (the order differs — said
+    // above — or a line wraps elsewhere): no gap to compare on this axis.
+    if ((prev === null ? null : M.pairOf.get(prev)!) !== prevA) continue;
     let dm: number;
     let da: number;
     let from: string;
     if (prev !== null) {
       const pm = M.nodes[prev]!.box;
       const pa = A.nodes[M.pairOf.get(prev)!]!.box;
+      // After an element whose own size differs on this axis (said on its
+      // own verdict), the gap is a difference only when the pitch (start to
+      // start) differs too: content narrower than a fixed cell moves the gap
+      // and keeps the pitch; a flow row keeps the gap and moves the pitch.
+      const resized = Math.abs(pa[size] - pm[size]) > geo;
+      if (
+        leftoverBetween(M, sm, axis, pm[axis] + pm[size], bm[axis], bm) ||
+        leftoverBetween(A, sa, axis, pa[axis] + pa[size], ba[axis], ba)
+      )
+        continue;
+      if (
+        resized &&
+        Math.abs(ba[axis] - pa[axis] - (bm[axis] - pm[axis])) <= geo
+      )
+        continue;
       dm = bm[axis] - (pm[axis] + pm[size]);
       da = ba[axis] - (pa[axis] + pa[size]);
       from = `after ${partName(M.nodes[prev]!, A.nodes[M.pairOf.get(prev)!]!)}`;
     } else {
-      dm = bm[axis] - M.nodes[sm]!.box[axis];
-      da = ba[axis] - A.nodes[sa]!.box[axis];
-      from = `from ${axis === "x" ? "the left of" : "the top of"} ${partName(M.nodes[sm]!, A.nodes[sa]!)}`;
+      const start = contentStart(M, A, sm, sa, held, axis);
+      if (start === null) continue;
+      dm = bm[axis] - M.nodes[sm]!.box[axis] - start.m;
+      da = ba[axis] - A.nodes[sa]!.box[axis] - start.a;
+      from = `from the ${axis === "x" ? "left" : "top"} of ${partName(M.nodes[sm]!, A.nodes[sa]!)}'s content`;
     }
     if (Math.abs(da - dm) > geo)
       out.push(
         `${axis === "x" ? "across" : "down"} ${fmtNum(Math.round(dm * 10) / 10)} → ${fmtNum(Math.round(da * 10) / 10)} ${from}`,
       );
+  }
+  return out;
+}
+
+/**
+ * A container's own content inset that differs, on each axis: where what it
+ * holds starts from its left and top edge. Said here once — never on each
+ * element it moves — and not when its padding already says it.
+ */
+function contentInsetDiffs(
+  M: SideIndex,
+  A: SideIndex,
+  m: number,
+  a: number,
+  geo: number,
+  /** The left and top padding differences already reported (mock, app). */
+  saidPadding: { x: [number, number] | null; y: [number, number] | null },
+): string[] {
+  const held = heldPairs(M, A, m, a);
+  const out: string[] = [];
+  for (const axis of ["x", "y"] as const) {
+    const s = contentStart(M, A, m, a, held, axis);
+    if (s === null || Math.abs(s.a - s.m) <= geo) continue;
+    const pad = saidPadding[axis];
+    if (pad && Math.abs(pad[1] - pad[0] - (s.a - s.m)) <= geo) continue;
+    out.push(
+      `content inset ${axis === "x" ? "left" : "top"} ${fmtNum(Math.round(s.m * 10) / 10)} → ${fmtNum(Math.round(s.a * 10) / 10)}`,
+    );
   }
   return out;
 }
