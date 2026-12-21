@@ -1,3 +1,5 @@
+import type { TranscriptImage } from "@plugins/conversations/plugins/transcript-source/core";
+
 /**
  * What a conversation made, changed, or looked at.
  *
@@ -43,6 +45,14 @@ export interface ArtifactHit {
   key: string;
   relation: Relation;
   at: string;
+  /**
+   * The picture this sighting showed, as the transcript holds it (a Read of a
+   * screenshot: the bytes the tool handed the model). Drawn from the
+   * transcript, it outlives the file it was read from — a scratch dir swept
+   * since (report-1797870810-8lqwgp). Absent for a kind that is no picture,
+   * or a result whose image the transcript did not keep.
+   */
+  image?: TranscriptImage;
 }
 
 /**
@@ -56,4 +66,6 @@ export interface ArtifactItem {
   relation: Relation;
   firstAt: string;
   lastAt: string;
+  /** The latest sighting's {@link ArtifactHit.image} — what the key showed last. */
+  image?: TranscriptImage;
 }

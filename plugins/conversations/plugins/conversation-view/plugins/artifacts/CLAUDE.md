@@ -202,6 +202,8 @@ here.
   - Exports (values): `ConversationArtifactExtractor`
 - Core:
   - Uses:
+    - `conversations/transcript-source.JsonlEvent`
+    - `conversations/transcript-source.TranscriptImageSchema`
     - `network/live.liveValue`
     - `packages/list-bound.wholeList`
     - `packages/list-bound.wholeRecord`

@@ -5,7 +5,10 @@ import {
   wholeRecord,
 } from "@plugins/packages/plugins/list-bound/core";
 import { mergeHits } from "./merge";
-import type { JsonlEvent } from "@plugins/conversations/plugins/transcript-source/core";
+import {
+  TranscriptImageSchema,
+  type JsonlEvent,
+} from "@plugins/conversations/plugins/transcript-source/core";
 import type { ArtifactHit } from "./contract";
 
 /** What the extraction pass needs of a registered kind. */
@@ -21,6 +24,7 @@ export const ArtifactItemSchema = z.object({
   relation: z.enum(["created", "edited", "referenced"]),
   firstAt: z.string(),
   lastAt: z.string(),
+  image: TranscriptImageSchema.optional(),
 });
 
 /**

@@ -83,6 +83,32 @@ describe("extractScreenshots", () => {
   });
 });
 
+describe("extractScreenshots — the picture the transcript kept", () => {
+  const withResult = (result: object): JsonlEvent =>
+    ({
+      ...read("/tmp/equin-scratch/c/shots/r7-before.png"),
+      result: { content: "", isError: false, ...result },
+    }) as JsonlEvent;
+
+  test("a Read whose result kept its image carries it, so the grid outlives the file", () => {
+    const image = { key: "line-7-0", mime: "image/png", width: 10, height: 5 };
+    const hits = extractScreenshots(withResult({ images: [image] }));
+    expect(hits[0]?.image).toEqual(image);
+  });
+
+  test("a result without one, or an error, carries none (the grid reads the file)", () => {
+    expect(extractScreenshots(withResult({}))[0]?.image).toBeUndefined();
+    expect(
+      extractScreenshots(
+        withResult({
+          isError: true,
+          images: [{ key: "k", mime: "image/png" }],
+        }),
+      )[0]?.image,
+    ).toBeUndefined();
+  });
+});
+
 describe("screenshotName", () => {
   test("the caption is the file name", () => {
     expect(screenshotName("/tmp/compare/shot-after.png")).toBe(

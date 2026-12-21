@@ -7,6 +7,7 @@ import {
 } from "@plugins/primitives/plugins/overlay/plugins/image-viewer/web";
 import { locationForPath } from "@plugins/primitives/plugins/file-viewer/core";
 import { fileUrl } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
+import { transcriptImage } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/core";
 import { useConversationById } from "@plugins/conversations/web";
 import { conversationPane } from "@plugins/conversations/plugins/conversation-view/web";
 import type { ArtifactItem } from "@plugins/conversations/plugins/conversation-view/plugins/artifacts/core";
@@ -53,11 +54,17 @@ export function ScreenshotSection({ items }: { items: ArtifactItem[] }) {
           return (
             <span key={item.key} title={item.key} className="block">
               <AssetThumbnail
-                asset={fileUrl(
-                  locationForPath(conversation.attemptId, item.key, {
-                    root: conversation.worktreePath,
-                  }),
-                )}
+                asset={
+                  // The transcript's own copy when it kept one (it outlives
+                  // the file — a swept scratch dir); else the file itself.
+                  item.image !== undefined
+                    ? transcriptImage(item.image.key)
+                    : fileUrl(
+                        locationForPath(conversation.attemptId, item.key, {
+                          root: conversation.worktreePath,
+                        }),
+                      )
+                }
                 image={{ name, sourceLabel: "Screenshot" }}
                 size="chip"
               />

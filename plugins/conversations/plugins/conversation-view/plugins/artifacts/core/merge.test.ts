@@ -98,3 +98,42 @@ describe("mergeHits", () => {
     expect(merged.get("skill")?.map((i) => i.key)).toEqual(["plan", "css"]);
   });
 });
+
+describe("mergeHits — a picture's image", () => {
+  const img = (key: string) => ({ key, mime: "image/png" });
+
+  test("the item shows the newest sighting's picture (a path read again after it was rewritten)", () => {
+    const [item] =
+      mergeHits([
+        {
+          ...hit("screenshot", "/tmp/a.png", "created", "2026-09-19T10:00:00Z"),
+          image: img("old"),
+        },
+        {
+          ...hit("screenshot", "/tmp/a.png", "created", "2026-09-19T10:05:00Z"),
+          image: img("new"),
+        },
+      ]).get("screenshot") ?? [];
+    expect(item?.image).toEqual(img("new"));
+  });
+
+  test("a later sighting without one keeps the picture an earlier one had", () => {
+    const [item] =
+      mergeHits([
+        {
+          ...hit("screenshot", "/tmp/a.png", "created", "2026-09-19T10:00:00Z"),
+          image: img("kept"),
+        },
+        hit("screenshot", "/tmp/a.png", "created", "2026-09-19T10:05:00Z"),
+      ]).get("screenshot") ?? [];
+    expect(item?.image).toEqual(img("kept"));
+  });
+
+  test("a kind that is no picture gets no image field at all", () => {
+    const [item] =
+      mergeHits([
+        hit("prototype", "proto-1", "created", "2026-09-19T10:00:00Z"),
+      ]).get("prototype") ?? [];
+    expect(item && "image" in item).toBe(false);
+  });
+});

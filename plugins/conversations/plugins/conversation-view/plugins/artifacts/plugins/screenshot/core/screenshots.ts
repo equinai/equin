@@ -40,6 +40,10 @@ export function isImagePath(filePath: string): boolean {
  * brought it here is a read. The key is the path exactly as the tool got it,
  * which is what file-viewer's `locationForPath` takes: screenshots usually land
  * in a temp directory, outside any worktree, and are then read from the host.
+ *
+ * The hit carries the picture the result handed the model (`result.images`),
+ * so the grid draws it from the transcript, not the file: a screenshot in a
+ * scratch dir is swept long before the conversation is (report-1797870810-8lqwgp).
  */
 export function extractScreenshots(event: JsonlEvent): ArtifactHit[] {
   if (event.kind !== "tool-call" || event.name !== "Read") return [];
@@ -48,8 +52,15 @@ export function extractScreenshots(event: JsonlEvent): ArtifactHit[] {
   const filePath = input?.file_path;
   if (typeof filePath !== "string" || !isImagePath(filePath)) return [];
 
+  const image = event.result?.isError ? undefined : event.result?.images?.[0];
   return [
-    { kind: SCREENSHOT_KIND, key: filePath, relation: "created", at: event.at },
+    {
+      kind: SCREENSHOT_KIND,
+      key: filePath,
+      relation: "created",
+      at: event.at,
+      ...(image === undefined ? {} : { image }),
+    },
   ];
 }
 

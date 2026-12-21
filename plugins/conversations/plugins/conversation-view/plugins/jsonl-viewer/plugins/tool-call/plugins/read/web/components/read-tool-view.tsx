@@ -101,6 +101,7 @@ export function ReadToolView({
                   worktree={row.attemptId}
                   worktreePath={row.worktreePath}
                   filePath={file_path}
+                  image={event.result?.images?.[0]}
                   size={event.result?.imageSize}
                 />
               )}

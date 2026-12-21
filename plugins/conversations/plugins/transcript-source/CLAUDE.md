@@ -164,6 +164,7 @@ Design: `research/2026-10-19-global-demo-story-from-browser-worker.md` §3.
     - `backup/sources/transcripts`
     - `conversations`
     - `conversations/agent-thread`
+    - `conversations/conversation-view/artifacts`
     - `conversations/conversation-view/jsonl-viewer`
     - `conversations/conversation-view/jsonl-viewer/api-request`
     - `conversations/conversation-view/jsonl-viewer/background-shells`

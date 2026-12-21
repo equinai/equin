@@ -26149,6 +26149,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `ConversationArtifactExtractor`
           - Core:
             - Uses:
+              - `conversations/transcript-source.JsonlEvent`
+              - `conversations/transcript-source.TranscriptImageSchema`
               - `network/live.liveValue`
               - `packages/list-bound.wholeList`
               - `packages/list-bound.wholeRecord`
@@ -26844,8 +26846,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by: 57 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
-              - `conversations` ×53
+            - Imported by: 59 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
+              - `conversations` ×55
               - `active-data/plugin-link`
               - `apps/places/places-map`
               - `network/live`
@@ -32034,6 +32036,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `backup/sources/transcripts`
           - `conversations`
           - `conversations/agent-thread`
+          - `conversations/conversation-view/artifacts`
           - `conversations/conversation-view/jsonl-viewer`
           - `conversations/conversation-view/jsonl-viewer/api-request`
           - `conversations/conversation-view/jsonl-viewer/background-shells`

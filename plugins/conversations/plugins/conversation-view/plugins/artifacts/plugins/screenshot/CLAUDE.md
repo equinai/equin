@@ -11,6 +11,13 @@ land in a temp directory, outside any worktree. `locationForPath`
 inside the conversation's worktree in the checkout (file-systems' `computer` /
 `checkout` file systems).
 
+The grid draws the picture the transcript kept, not the file: each hit
+carries its Read result's image (`ArtifactHit.image`, the newest sighting's
+winning in the merge), loaded by `transcriptImage(key)`. A screenshot in a
+scratch dir is swept long before its conversation is read again
+(report-1797870810-8lqwgp). Only a hit without one (a backup-restored
+transcript) reads the path, and a file gone since draws the missing-image box.
+
 The kind is `origin: "consumed"` all the same, and the two are about different
 things. The relation says how this conversation came by one picture; `origin`
 says whether pictures belong in the number on the closed button. They do not: a
