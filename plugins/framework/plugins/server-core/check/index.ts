@@ -22,9 +22,10 @@ import { serverPortabilityOf } from "@plugins/framework/plugins/tooling/plugins/
 import {
   hostServicesByName,
   parseHostServiceDeclarations,
-  providedServiceNames,
   type HostServiceDecl,
 } from "@plugins/plugin-meta/plugins/parse-utils/core";
+import { foldRepoFiles } from "@plugins/plugin-meta/plugins/plugin-records/core";
+import { providedServicesFold } from "./provided-services.scan";
 
 const BARREL_RE =
   /^plugins\/[^/]+(?:\/plugins\/[^/]+)*\/(server|machine)\/index\.ts$/;
@@ -81,12 +82,18 @@ const check: Check = {
     const machine = new Map<string, string[]>();
     const browser = new Map<string, string[]>();
     const problems: string[] = [];
-    for (const path of repo.all()) {
-      const m = BARREL_RE.exec(path);
-      if (m === null) continue;
-      const src = (await repo.read(path)) ?? "";
-      const names = providedServiceNames(src);
-      if (names.length === 0) continue;
+    // Which barrels call `.provide(`, folded along the directory tree
+    // (./provided-services.scan.ts): a pass after an edit reads only the
+    // edited barrels, never every `server/` and `machine/` one.
+    const barrels = repo.all().filter((path) => BARREL_RE.test(path));
+    const provides = await foldRepoFiles(
+      repo,
+      barrels,
+      providedServicesFold,
+      null,
+    );
+    for (const { path, names } of provides) {
+      const m = BARREL_RE.exec(path)!;
       const services = names
         .map((n) => byName.get(n))
         .filter((d) => d !== undefined);

@@ -75,6 +75,9 @@ fold's result, are the context of the reads fold).
 `sql-writes:fit` folds its per-file sites with `foldRepoFiles` directly: a
 few of its holes name another file, followed after the fold through the
 source analysis (what they name, never the tree).
+`host-services:provider-placement` folds the `.provide(` bindings of every
+`server/` and `machine/` barrel with `foldRepoFiles` inside its `run()` (its
+other inputs are shared memos): 959 own reads per pass before, 11 after.
 
 ## A check's own O(tree) work is declared, or it fails (`wholeTreeRead`)
 

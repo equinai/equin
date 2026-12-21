@@ -24,7 +24,7 @@ export default [
   },
   {
     rule: "source-read-safety/no-text-source-read",
-    paths: ["check/index.ts"],
+    paths: ["check/index.ts", "check/provided-services.scan.ts"],
     kind: "debt",
     task: "task-1794623832-1sr8c7",
     reason:

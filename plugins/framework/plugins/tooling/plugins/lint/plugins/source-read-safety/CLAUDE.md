@@ -29,7 +29,7 @@ through regexes over masked text (`checks/CLAUDE.md`, "Reading code:
 - Description: source-read-safety lint rule: no-text-source-read (check/ code reads code through checks/core's fail-closed sourceAnalysis(ctx), never through parse-utils' regex-over-masked-text helpers — maskSource, matchBracket, findImports, findMarkerCalls, … — nor checks/core's maskedSource)
 - Exemptions:
   - Exempted by:
-    - `framework/server-core` (1 debt)
+    - `framework/server-core` (2 debt)
     - `framework/tooling/boundaries` (2 debt)
     - `framework/tooling/checks/css-vars-single-owner` (1 debt)
     - `framework/tooling/checks/inherited-theme-defaults-scoped` (1 debt)

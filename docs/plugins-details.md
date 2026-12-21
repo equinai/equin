@@ -42639,7 +42639,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `detached-work-safety/no-raw-set-interval` — `bin/serve.ts` (sanctioned)
           - `live/no-legacy-resource-spelling` — `.` (sanctioned)
           - `server-core/no-process-crash-listener` — `core/process-crash-listeners.ts` (sanctioned)
-          - `source-read-safety/no-text-source-read` — `check/index.ts` (debt)
+          - `source-read-safety/no-text-source-read` — `check/index.ts`, `check/provided-services.scan.ts` (debt)
           - `product-name:legacy-id` — `core/web-list-entries.generated.json` (sanctioned)
         - Exempted by:
           - `debug/boot-events` (0 debt)
@@ -44317,7 +44317,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`source-read-safety`** — source-read-safety lint rule: no-text-source-read (check/ code reads code through checks/core's fail-closed sourceAnalysis(ctx), never through parse-utils' regex-over-masked-text helpers — maskSource, matchBracket, findImports, findMarkerCalls, … — nor checks/core's maskedSource)
               - Exemptions:
                 - Exempted by:
-                  - `framework/server-core` (1 debt)
+                  - `framework/server-core` (2 debt)
                   - `framework/tooling/boundaries` (2 debt)
                   - `framework/tooling/checks/css-vars-single-owner` (1 debt)
                   - `framework/tooling/checks/inherited-theme-defaults-scoped` (1 debt)
