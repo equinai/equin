@@ -995,8 +995,8 @@ remaining allocations are one flat band array per completed entry span, and what
     - `VARIANT_COUNT_CAP`
     - `waitSplit`
 - Cross-plugin:
-  - Imported by: 94 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `infra` ×27
+  - Imported by: 95 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra` ×28
     - `debug` ×24
     - `apps` ×13
     - `conversations` ×6

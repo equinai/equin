@@ -225,6 +225,7 @@ proven by hand:
     - `companions/browser-extension/recorder`
     - `debug/profiling/tab-memory`
     - `framework/tooling/e2e-harness`
+    - `infra/launcher/agent-sandbox/outside-browser`
     - `infra/mcp/browser`
 - Core:
   - Exports (types):

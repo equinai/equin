@@ -339,6 +339,21 @@ chromium` child — its progress on this terminal, ~280 MB, once per machine per
 with the playwright that ran (and where it resolved from), the install dir and
 the executables it recorded.
 
+## Inside the Agent Bash sandbox the browser is started outside it
+
+Chromium cannot start inside the sandbox (macOS refuses the Mach service it
+registers). So when the script's process is sandboxed (`insideOsSandbox()`),
+`withBrowser` asks the backend that launched the agent for a Chromium started
+outside, for this run alone, and connects to it
+([`outside-browser`](../../../../../infra/plugins/launcher/plugins/agent-sandbox/plugins/outside-browser/CLAUDE.md)).
+Nothing to pass, and everything else is the same: sessions, the agent mark,
+the recording, the write repairs, `--headed`.
+
+What a script meets there: the browser's files come back as streams
+(`video.saveAs()`, never `video.path()`), a launch of its own
+(`launchPersistentChromium`: the extension probes) is refused at once, and
+`render-env` prints the scheduling tier as `unknown`.
+
 ## No window on the user's screen
 
 `browserDisplay()` (`e2e/args.ts`) picks how the run's Chromium shows itself,

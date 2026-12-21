@@ -112,7 +112,7 @@ export const RUNTIME_WITHHELD_ENV = {
   AGENT_BROWSER_MARK:
     "the agent mark (request-origin agentBrowserMark: headers + page-mark init script, as JSON) every browser context a Playwright in one agent's process tree creates is stamped with, by the repo's playwright-core patch (patches/playwright-core@*.patch); delivered into that agent's own process environment by the agent launcher, so an agent script that launches its own browser is never read as the user",
   PARENT_URL:
-    "the origin (namespaceUrl) an agent's MCP client and hooks dial back to; delivered into that agent's own process environment by the agent launcher",
+    "the origin (namespaceUrl) an agent's MCP client and hooks dial back to; delivered into that agent's own process environment by the agent launcher. Inside the Agent Bash sandbox the sealed test environment passes it on by name (framework/cli/test sealed-env.ts): a suite's browser is asked of that backend (agent-sandbox/outside-browser)",
   PARENT_HOST:
     "TEMPORARY, two readers: (1) a checkout branched before EQUIN_PARENT_URL (dfa921078f, 2026-10-31) whose .mcp.json builds its MCP host from EQUIN_PARENT_HOST — the launcher still delivers it, as the host LABEL (namespaceLabel); (2) the stop-gate and compaction-context hooks' fallback for an agent launched before EQUIN_PARENT_URL. Delete it, the launcher's value and the hooks' fallback once no checkout's .mcp.json names it and no running agent lacks EQUIN_PARENT_URL (rename track, Step 9)",
   GUARDS_ROOT:

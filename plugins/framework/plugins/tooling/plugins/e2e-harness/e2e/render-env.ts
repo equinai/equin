@@ -22,6 +22,7 @@
 
 import type { Page } from "playwright";
 import { readDarwinBackground } from "@plugins/packages/plugins/spawn-priority/core";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import { arg, browserDisplay } from "./args";
 
 export interface RenderEnv {
@@ -74,7 +75,12 @@ export async function describeRenderEnv(page: Page): Promise<RenderEnv> {
     headless: browserDisplay() === "headless-shell",
     ...inPage,
     softwareGpu: /swiftshader|llvmpipe|software/i.test(inPage.gpu),
-    tier: arg("attach") !== undefined ? "unknown" : readDarwinBackground().kind,
+    // Not this process's Chromium: an attached session's, or (inside the
+    // Agent Bash sandbox) one the launching backend started outside it.
+    tier:
+      arg("attach") !== undefined || insideOsSandbox()
+        ? "unknown"
+        : readDarwinBackground().kind,
   };
 }
 
@@ -91,7 +97,9 @@ export function renderEnvLines(env: RenderEnv): string[] {
       ? ["darwinbg CPU (frame times are mostly scheduler waits)"]
       : []),
     ...(env.tier === "unknown"
-      ? ["attached browser of unknown scheduling tier"]
+      ? [
+          "a browser this process did not launch (attached, or started outside the sandbox), of unknown scheduling tier",
+        ]
       : []),
   ];
   if (caveats.length > 0) {

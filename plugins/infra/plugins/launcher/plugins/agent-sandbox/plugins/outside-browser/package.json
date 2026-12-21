@@ -1,0 +1,9 @@
+{
+  "name": "@equin/plugin-infra-launcher-agent-sandbox-outside-browser",
+  "private": true,
+  "version": "0.0.1",
+  "description": "A browser for a script inside the Agent Bash sandbox, where Chromium cannot start: leaseOutsideBrowser asks the backend that launched the agent for one, the backend starts a detached lease process outside the sandbox that serves a Chromium of its own as a Playwright browser server on loopback, and the script connects to it. The browser lives exactly as long as the script holds its lease (a Unix socket the script listens on), and the script chooses nothing about the launch but the display.",
+  "dependencies": {
+    "playwright": "^1.66.1"
+  }
+}

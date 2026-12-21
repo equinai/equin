@@ -118,6 +118,7 @@ const headed = await launchChromium(ready, { headless: false });  // headed bina
     - `companions/browser-extension/recorder`
     - `debug/profiling/tab-memory`
     - `framework/tooling/e2e-harness`
+    - `infra/launcher/agent-sandbox/outside-browser`
     - `infra/mcp/browser`
     - `infra/safe-fetch/browser-fetch`
     - `primitives/css/layout-harness`
@@ -131,6 +132,7 @@ const headed = await launchChromium(ready, { headless: false });  // headed bina
     - `BarePersistentChromiumLaunchOptions`
     - `ChromiumAudio`
     - `ChromiumLaunchOptions`
+    - `ChromiumServerLaunchOptions`
     - `ChromiumSignalOwner`
     - `PersistentChromiumLaunchOptions`
     - `PlaywrightBrowserName`
@@ -139,6 +141,7 @@ const headed = await launchChromium(ready, { headless: false });  // headed bina
     - `connectChromium`
     - `launchBarePersistentChromium`
     - `launchChromium`
+    - `launchChromiumServer`
     - `launchPersistentChromium`
     - `PLAYWRIGHT_BUNDLE_EXTERNAL`
     - `playwrightBrowser`

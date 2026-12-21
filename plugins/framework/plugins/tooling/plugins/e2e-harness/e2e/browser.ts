@@ -27,6 +27,11 @@ import {
   decodeAttachTicket,
   type AttachTicket,
 } from "@plugins/infra/plugins/mcp/plugins/browser/core";
+import {
+  leaseOutsideBrowser,
+  type OutsideBrowserLease,
+} from "@plugins/infra/plugins/launcher/plugins/agent-sandbox/plugins/outside-browser/core";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import { arg, browserDisplay, displayLaunchOptions, flag, usage } from "./args";
 import { capture, type Captured } from "./capture";
 import { detectOsColorScheme, type ColorScheme } from "./color-scheme";
@@ -288,7 +293,8 @@ async function keepOriginHeadersOnTarget(
 }
 
 /**
- * Launch chromium, run `fn`, and always close the browser. The default
+ * Launch chromium (inside the Agent Bash sandbox: get one started outside
+ * it, `outsideChromium`), run `fn`, and always close the browser. The default
  * headless shell draws on the GPU (`launchChromium`); `--headed` runs the
  * real Chrome binary (extensions) without a window; `--watch` opens a
  * visible one, for a person at a terminal only (`browserDisplay`).
@@ -388,32 +394,12 @@ async function runBrowser<T>(
   const repairs = targetIsLocalGateway();
   if (repairs) await repairAgentWrites("start");
 
-  // Chromium is an on-demand dependency: the first run on a machine installs
-  // it (~280 MB, progress on this terminal) in a `./equin deps install`
-  // child — this script holds no ExecContext of its own — and every run after
-  // finds it with one read.
-  const installed = await ensureDepViaCli(chromium, {
-    stdio: "inherit",
-    grant: null,
-  });
-
-  let browser: Browser;
-  try {
-    // The headless shell by default, the real Chrome binary windowless with
-    // `--headed`, a visible window only with `--watch` (see `browserDisplay`).
-    // Each draws on the machine's GPU (`launchChromium`).
-    const display = displayLaunchOptions(browserDisplay());
-    browser = await launchChromium(installed, {
-      // A script with no shutdown of its own: a Ctrl-C closes the browser
-      // through Playwright's handlers.
-      signals: "playwright",
-      headless: display.headless,
-      args: display.args,
-      audio: display.audio,
-    });
-  } catch (err) {
-    throw launchFailure(err, installed);
-  }
+  // Inside the Agent Bash sandbox Chromium cannot start: the browser is one
+  // the launching backend starts outside it (`outsideChromium`). Everything
+  // below — sessions, the agent mark, the recording, the repairs — is the same.
+  const { browser, lease } = insideOsSandbox()
+    ? await outsideChromium()
+    : { browser: await ownChromium(), lease: null };
 
   // Every run is recorded: each API call the script makes is a step, filmed
   // at full resolution, filed under the Bash tool call that launched the
@@ -441,6 +427,8 @@ async function runBrowser<T>(
     // bounds what can still reach the server to what is already dispatched.
     // Then drain those. Only then revert, or the revert races a write.
     await browser.close();
+    // Gives an outside browser back: its lease process closes it and exits.
+    await lease?.release();
     if (repairs) {
       await settleAgentWrites();
       await repairAgentWrites("end");
@@ -516,6 +504,69 @@ async function runBrowser<T>(
       }),
     teardown,
   );
+}
+
+/** Install (once per machine) and launch this run's own Chromium. */
+async function ownChromium(): Promise<Browser> {
+  // Chromium is an on-demand dependency: the first run on a machine installs
+  // it (~280 MB, progress on this terminal) in a `./equin deps install`
+  // child — this script holds no ExecContext of its own — and every run after
+  // finds it with one read.
+  const installed = await ensureDepViaCli(chromium, {
+    stdio: "inherit",
+    grant: null,
+  });
+  try {
+    // The headless shell by default, the real Chrome binary windowless with
+    // `--headed`, a visible window only with `--watch` (see `browserDisplay`).
+    // Each draws on the machine's GPU (`launchChromium`).
+    const display = displayLaunchOptions(browserDisplay());
+    return await launchChromium(installed, {
+      // A script with no shutdown of its own: a Ctrl-C closes the browser
+      // through Playwright's handlers.
+      signals: "playwright",
+      headless: display.headless,
+      args: display.args,
+      audio: display.audio,
+    });
+  } catch (err) {
+    throw launchFailure(err, installed);
+  }
+}
+
+/**
+ * This run's Chromium when the script runs inside the Agent Bash sandbox,
+ * where none can start: one the backend that launched the agent starts
+ * outside it, for this run alone (`leaseOutsideBrowser`), driven over a
+ * Playwright connection. Same binary and switches as {@link ownChromium} for
+ * the display; the script's contexts are created through this process's
+ * Playwright, so they carry the agent mark like any other.
+ *
+ * What differs for a script: the browser's files (a video, a trace, a
+ * download) come back as streams — `video.saveAs()`, never `video.path()` —
+ * and nothing launches on a persistent profile.
+ */
+async function outsideChromium(): Promise<{
+  browser: Browser;
+  lease: OutsideBrowserLease;
+}> {
+  const display = browserDisplay();
+  // Unreachable today (`--watch` needs a terminal, an agent's shell has none);
+  // kept so the display handed over is one of the two windowless ones by type.
+  if (display === "window")
+    usage(
+      "--watch opens a window from this process; inside the Agent Bash sandbox the browser is started outside it, windowless.",
+    );
+  const lease = await leaseOutsideBrowser({ display });
+  try {
+    return { browser: await connectChromium(lease.endpoint), lease };
+  } catch (err) {
+    await lease.release();
+    throw new Error(
+      `Could not connect to the browser started outside the sandbox at ${lease.endpoint} (${err instanceof Error ? err.message : String(err)}).`,
+      { cause: err },
+    );
+  }
 }
 
 /**

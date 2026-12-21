@@ -347,6 +347,7 @@ takes a `debt` exemption on the check's id.
     - `infra/jobs` (2 debt)
     - `infra/jobs/supervised-job` (3 debt)
     - `infra/launcher` (2 debt)
+    - `infra/launcher/agent-sandbox/outside-browser` (0 debt)
     - `infra/mcp/browser` (2 debt)
     - `infra/paths` (11 debt)
     - `infra/paths/data-root-layout` (2 debt)

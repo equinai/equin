@@ -134,6 +134,7 @@ on Bun's bundler threads. `bundle.json`'s `buildMs` records each bundle's own.
 - Cross-plugin:
   - Imported by:
     - `apps/browser/engine`
+    - `infra/launcher/agent-sandbox/outside-browser`
     - `infra/mcp/browser`
 - Exemptions:
   - Exempts itself from: `boundaries/no-platform-api` — `server/internal/bundle.ts` (debt)

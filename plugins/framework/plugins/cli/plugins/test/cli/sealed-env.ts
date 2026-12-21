@@ -1,6 +1,7 @@
 import { pickRuntimeEnv } from "@plugins/infra/plugins/launcher/plugins/runtime-env/core";
 import { toolchainPin } from "@plugins/infra/plugins/paths/core";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 
 /**
  * How a test run's output is drawn — the caller's choice, which changes no
@@ -16,6 +17,15 @@ const OUTPUT_ENV = ["TERM", "NO_COLOR", "FORCE_COLOR", "CI"] as const;
  * it every suite that reads the sleep clock throws inside the sandbox.
  */
 const SANDBOX_HOST_FACTS = [envName("BOOT_SESSION")] as const;
+
+/**
+ * What a suite inside the Agent Bash sandbox needs to do what it does by
+ * itself everywhere else, and only there: the backend that launched the
+ * agent, which starts the browser a suite cannot start inside
+ * (`agent-sandbox/outside-browser`: the layout geometry suite). Passed inside
+ * the sandbox only, so outside it a run still carries nothing of its caller.
+ */
+const SANDBOX_ONLY = [envName("PARENT_URL")] as const;
 
 /**
  * The environment every test process starts from: the runtime tree's declared
@@ -44,7 +54,12 @@ export function sealedTestEnv(
   source: Record<string, string | undefined>,
 ): Record<string, string> {
   const passed: Record<string, string> = {};
-  for (const name of [...OUTPUT_ENV, ...SANDBOX_HOST_FACTS]) {
+  const names = [
+    ...OUTPUT_ENV,
+    ...SANDBOX_HOST_FACTS,
+    ...(insideOsSandbox() ? SANDBOX_ONLY : []),
+  ];
+  for (const name of names) {
     const value = source[name];
     if (value !== undefined) passed[name] = value;
   }

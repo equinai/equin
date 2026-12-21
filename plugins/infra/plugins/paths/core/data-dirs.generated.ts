@@ -72,6 +72,7 @@ export const dataDirsEntries: CollectedEntry[] = [
   { pluginPath: "infra/plugins/host/plugins/host-admission", id: "infra.host.host-admission", loader: () => import("@plugins/infra/plugins/host/plugins/host-admission/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "infra/plugins/jobs", id: "infra.jobs", loader: () => import("@plugins/infra/plugins/jobs/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "infra/plugins/launcher", id: "infra.launcher", loader: () => import("@plugins/infra/plugins/launcher/data-dirs"), dependsOn: ["infra/plugins/paths"] },
+  { pluginPath: "infra/plugins/launcher/plugins/agent-sandbox/plugins/outside-browser", id: "infra.launcher.agent-sandbox.outside-browser", loader: () => import("@plugins/infra/plugins/launcher/plugins/agent-sandbox/plugins/outside-browser/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "infra/plugins/launcher/plugins/gateway-drift", id: "infra.launcher.gateway-drift", loader: () => import("@plugins/infra/plugins/launcher/plugins/gateway-drift/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "infra/plugins/launcher/plugins/gateway-logs", id: "infra.launcher.gateway-logs", loader: () => import("@plugins/infra/plugins/launcher/plugins/gateway-logs/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "infra/plugins/launcher/plugins/gateway-port", id: "infra.launcher.gateway-port", loader: () => import("@plugins/infra/plugins/launcher/plugins/gateway-port/data-dirs"), dependsOn: ["infra/plugins/paths"] },

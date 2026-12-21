@@ -5584,6 +5584,13 @@
       "name": "@equin/plugin-infra-launcher-agent-sandbox",
       "version": "0.0.1",
     },
+    "plugins/infra/plugins/launcher/plugins/agent-sandbox/plugins/outside-browser": {
+      "name": "@equin/plugin-infra-launcher-agent-sandbox-outside-browser",
+      "version": "0.0.1",
+      "dependencies": {
+        "playwright": "^1.66.1",
+      },
+    },
     "plugins/infra/plugins/launcher/plugins/agent-scratch": {
       "name": "@equin/plugin-infra-launcher-agent-scratch",
       "version": "0.0.1",
@@ -12061,6 +12068,8 @@
     "@equin/plugin-infra-launcher-agent-output-resolve": ["@equin/plugin-infra-launcher-agent-output-resolve@workspace:plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve"],
 
     "@equin/plugin-infra-launcher-agent-sandbox": ["@equin/plugin-infra-launcher-agent-sandbox@workspace:plugins/infra/plugins/launcher/plugins/agent-sandbox"],
+
+    "@equin/plugin-infra-launcher-agent-sandbox-outside-browser": ["@equin/plugin-infra-launcher-agent-sandbox-outside-browser@workspace:plugins/infra/plugins/launcher/plugins/agent-sandbox/plugins/outside-browser"],
 
     "@equin/plugin-infra-launcher-agent-scratch": ["@equin/plugin-infra-launcher-agent-scratch@workspace:plugins/infra/plugins/launcher/plugins/agent-scratch"],
 

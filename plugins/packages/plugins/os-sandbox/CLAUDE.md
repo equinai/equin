@@ -27,7 +27,11 @@ insideOsSandbox(); // true under a Seatbelt profile (macOS), false otherwise
 
 - Description: Whether this process runs inside an OS sandbox, asked of the kernel: insideOsSandbox() is true on macOS when a Seatbelt profile confines the process (sandbox_check — Claude Code's Bash sandbox around an agent's commands, the Agent Bash sandbox), false otherwise. For code whose result would mean something else inside one: a test run's failures there are not evidence about main, and a suite that tests exactly what the sandbox forbids (starting ps, a darwinbg demotion) has nothing to assert.
 - Cross-plugin:
-  - Imported by: `framework/cli/test`
+  - Imported by:
+    - `framework/cli/test`
+    - `framework/tooling/e2e-harness`
+    - `infra/deps/playwright-browser`
+    - `primitives/css/layout-harness`
 - Exemptions:
   - Exempts itself from: `boundaries/no-platform-api` — `core/internal/os-sandbox.ts` (debt)
 - Core:

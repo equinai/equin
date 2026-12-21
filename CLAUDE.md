@@ -132,7 +132,7 @@ Take the **highest rung** that can express the constraint, even if it churns cal
 
 - **Search:** never unbounded `find` (has crashed macOS) — `rg --files -g`, `fd`, or `find -maxdepth`. `rg` is recursive; never pass `-r` (it means `--replace`).
 - **Where files go.** Your worktree for repo changes. `$EQUIN_SCRATCH` for anything only this session needs (logs, probes, screenshots, test fixtures), never a fixed `/tmp/<name>`. `$EQUIN_OUTPUT/<topic>/` for anything meant to last (films, exports, generated documents) — reuse the topic's folder if it exists. Nowhere else in `~`: the write is refused.
-  - **In the Agent Bash sandbox** (when a refused command says so): Bash and everything it starts write only to those places, a folder outside them needs the user, and `ps`, `pgrep`, signalling a process the command did not start and launching a browser do not work (drive one with `browser_attach` + `--attach`).
+  - **In the Agent Bash sandbox** (when a refused command says so): Bash and everything it starts write only to those places, a folder outside them needs the user, and `ps`, `pgrep` and signalling a process the command did not start do not work. An e2e script's browser is started outside the sandbox for it, with nothing to pass; a persistent-profile or extension launch fails there.
 - **Scripts:** `./equin run <file>.ts`, never bare `bun <file>.ts`.
 - **Subagents:** pass `model: "opus"` for real work; `model: "sonnet"` only for lookups and mechanical refactors.
 - **On breakage**, rebase first (`git fetch origin main && git rebase origin/main`; uncommitted work goes in a temporary commit first, never `git stash`) — it may be fixed.

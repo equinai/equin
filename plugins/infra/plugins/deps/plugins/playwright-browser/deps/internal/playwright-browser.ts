@@ -6,9 +6,11 @@ import { dirname, join } from "node:path";
 import type {
   Browser,
   BrowserContext,
+  BrowserServer,
   BrowserType,
   LaunchOptions,
 } from "playwright";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import {
   spawnCaptured,
   spawnExpectOk,
@@ -445,6 +447,7 @@ export async function launchChromium(
   ready: Ready<PlaywrightBrowserSource>,
   opts: ChromiumLaunchOptions,
 ): Promise<Browser> {
+  refuseInsideOsSandbox();
   const read = await readBrowserExecutables(ready.dir);
   if (!read.ok) {
     throw new Error(
@@ -468,6 +471,77 @@ export async function launchChromium(
     executablePath: headless
       ? read.executables.headlessShell
       : read.executables.headed,
+  });
+}
+
+/**
+ * Chromium cannot start inside an OS sandbox (Claude Code's Bash sandbox, on
+ * macOS): it registers a Mach service at start and the profile refuses it
+ * (`bootstrap_check_in …MachPortRendezvousServer: Permission denied (1100)`),
+ * which Playwright reports minutes later as a launch that timed out. Say so
+ * at once, with where a sandboxed script's browser comes from.
+ *
+ * No flaw: whether this process is confined is the kernel's answer, read
+ * here; the launch's signature cannot carry it.
+ */
+function refuseInsideOsSandbox(): void {
+  if (!insideOsSandbox()) return;
+  throw new Error(
+    "Chromium cannot start inside the Agent Bash sandbox (macOS refuses the Mach service it registers at start). " +
+      "A script gets its browser from outside the sandbox: the e2e harness's withBrowser does it by itself " +
+      "(infra/launcher/agent-sandbox/outside-browser's leaseOutsideBrowser), and so does the layout geometry suite. " +
+      "A launch on a persistent profile or with an extension has no outside path: it needs an unsandboxed session.",
+  );
+}
+
+/** What a served launch may choose: the binary's mode and the switches of {@link launchChromium}. */
+export type ChromiumServerLaunchOptions = Pick<
+  ChromiumLaunchOptions,
+  "signals" | "audio" | "headless" | "args" | "timeout"
+>;
+
+/**
+ * Launch the installed Chromium as a Playwright browser server on loopback:
+ * another process drives it with {@link connectChromium} on the returned
+ * server's `wsEndpoint()`. The binary and switches are {@link launchChromium}'s.
+ *
+ * What a connected client cannot choose is the point: the launch (binary,
+ * arguments, profile, downloads and traces folders) is this process's, a
+ * client's `recordVideo.dir` is dropped by Playwright's server, and video,
+ * trace, HAR and download files are written in this process's artifacts
+ * folder and streamed to the client, which saves them itself. The contexts a
+ * client created are closed when it disconnects; the browser stays until the
+ * server is closed.
+ */
+export async function launchChromiumServer(
+  ready: Ready<PlaywrightBrowserSource>,
+  opts: ChromiumServerLaunchOptions,
+): Promise<BrowserServer> {
+  refuseInsideOsSandbox();
+  const read = await readBrowserExecutables(ready.dir);
+  if (!read.ok) {
+    throw new Error(
+      `${ready.dep.id} is no longer intact (${read.reason}) — reinstall it: ./equin deps install ${ready.dep.id}`,
+    );
+  }
+  const { signals, audio, ...launch } = opts;
+  const headless = launch.headless ?? true;
+  const { chromium } = await import("playwright");
+  return chromium.launchServer({
+    ...launch,
+    ...signalHandling(signals),
+    args: [
+      ...(launch.args ?? []),
+      ...(headless ? HEADLESS_GPU_ARGS : []),
+      ...audioArgs(audio),
+    ],
+    headless,
+    executablePath: headless
+      ? read.executables.headlessShell
+      : read.executables.headed,
+    // Loopback by number: "localhost" resolves to ::1 first on macOS, and a
+    // client that resolves it to 127.0.0.1 would find nothing.
+    host: "127.0.0.1",
   });
 }
 
@@ -509,6 +583,7 @@ export async function launchPersistentChromium(
   userDataDir: string,
   opts: PersistentChromiumLaunchOptions,
 ): Promise<BrowserContext> {
+  refuseInsideOsSandbox();
   const read = await readBrowserExecutables(ready.dir);
   if (!read.ok) {
     throw new Error(

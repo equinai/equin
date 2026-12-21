@@ -214,6 +214,7 @@ declaration (tsc): nothing here can respawn what it is not the parent of.
     - `debug/sentinel`
     - `debug/sentinel/machine-usage`
     - `infra/launcher`
+    - `infra/launcher/agent-sandbox/outside-browser`
     - `infra/mcp/browser`
     - `infra/paths/root-migration`
     - `infra/spawn/daemon/background-arm`

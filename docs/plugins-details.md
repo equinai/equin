@@ -43018,6 +43018,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/jobs` (2 debt)
               - `infra/jobs/supervised-job` (3 debt)
               - `infra/launcher` (2 debt)
+              - `infra/launcher/agent-sandbox/outside-browser` (0 debt)
               - `infra/mcp/browser` (2 debt)
               - `infra/paths` (11 debt)
               - `infra/paths/data-root-layout` (2 debt)
@@ -46548,8 +46549,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/font-family --font-mono`
-        - Imported by: 53 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
-          - `infra` ×20
+        - Imported by: 54 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
+          - `infra` ×21
           - `apps` ×6
           - `framework` ×6
           - `companions` ×4
@@ -46920,6 +46921,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `companions/browser-extension/recorder`
               - `debug/profiling/tab-memory`
               - `framework/tooling/e2e-harness`
+              - `infra/launcher/agent-sandbox/outside-browser`
               - `infra/mcp/browser`
               - `infra/safe-fetch/browser-fetch`
               - `primitives/css/layout-harness`
@@ -46933,6 +46935,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `BarePersistentChromiumLaunchOptions`
               - `ChromiumAudio`
               - `ChromiumLaunchOptions`
+              - `ChromiumServerLaunchOptions`
               - `ChromiumSignalOwner`
               - `PersistentChromiumLaunchOptions`
               - `PlaywrightBrowserName`
@@ -46941,6 +46944,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `connectChromium`
               - `launchBarePersistentChromium`
               - `launchChromium`
+              - `launchChromiumServer`
               - `launchPersistentChromium`
               - `PLAYWRIGHT_BUNDLE_EXTERNAL`
               - `playwrightBrowser`
@@ -47253,10 +47257,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 344 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+        - Imported by: 345 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
           - `apps` ×121
           - `conversations` ×41
-          - `infra` ×25
+          - `infra` ×26
           - `tasks` ×24
           - `debug` ×23
           - `page` ×18
@@ -47304,6 +47308,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/endpoints` (0 debt)
           - `infra/health` (0 debt)
           - `infra/health/backend-held` (0 debt)
+          - `infra/launcher/agent-sandbox/outside-browser` (0 debt)
           - `infra/mcp/browser` (0 debt)
           - `infra/ndjson-stream` (0 debt)
           - `network/live/boot-snapshot` (0 debt)
@@ -49944,6 +49949,39 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `sandboxRefusalOf`
           - Cross-plugin:
             - Imported by: `conversations/runtime-sdk`
+          - Plugins:
+            - **`outside-browser`** — The outside browser's backend half: POST /api/agent-sandbox/outside-browsers starts one detached lease process outside the Agent Bash sandbox — a bundle of bin/lease.ts serving the installed Chromium as a Playwright browser server on loopback — for the sandboxed script that asked, which holds it through a Unix socket it listens on. At most 8 leases per backend; each ends with its script.
+              - Machine:
+                - Uses: `infra/endpoints.implementMachine`
+                - Register: `defineDaemon('agent-sandbox.outside-browser')`
+                - Routes: `POST /api/agent-sandbox/outside-browsers`
+              - Core:
+                - Uses:
+                  - `infra/endpoints.defineEndpoint`
+                  - `infra/endpoints.readEndpointResponse`
+                  - `infra/endpoints.sendEndpointRequest`
+                  - `infra/launcher/env-names.envName`
+                  - `infra/launcher/env-names.readEnv`
+                  - `infra/namespace.asNamespaceOrigin`
+                  - `packages/deadline.awakeTimeoutSignal`
+                  - `packages/deadline.withDeadline`
+                - Exports (types):
+                  - `LeaseGreeting`
+                  - `OutsideBrowserDisplay`
+                  - `OutsideBrowserLease`
+                - Exports (values):
+                  - `LeaseGreetingSchema`
+                  - `leaseOutsideBrowser`
+                  - `OutsideBrowserDisplaySchema`
+                  - `startOutsideBrowser`
+              - Cross-plugin:
+                - Imported by:
+                  - `framework/tooling/e2e-harness`
+                  - `primitives/css/layout-harness`
+              - Exemptions:
+                - Exempts itself from:
+                  - `boundaries/no-platform-api` — `core/internal/lease.ts` (sanctioned)
+                  - `endpoints/no-raw-web-fetch` — `core/internal/lease.ts` (sanctioned)
         - **`agent-scratch`** — Where an agent session keeps its scratch files: agentScratchDir(owner) — one private directory per session (/tmp/equin-scratch/<conversation or Claude session id>), delivered to an app-launched agent's shell as EQUIN_SCRATCH — and foreignTempPath(path), which says whether an absolute path names a fixed file in a temp directory every session shares (/tmp, /var/tmp) outside that session's own. A leaf with no imports, so the guard (before anything is installed) and the agent launcher read the same rule.
           - Cross-plugin:
             - Imported by:
@@ -49994,9 +50032,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `setEnvDefault`
               - `unsetEnv`
           - Cross-plugin:
-            - Imported by: 65 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
+            - Imported by: 66 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
               - `framework` ×21
-              - `infra` ×17
+              - `infra` ×18
               - `packages` ×7
               - `debug` ×5
               - `database` ×4
@@ -50564,10 +50602,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 106 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+        - Imported by: 107 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
           - `framework` ×22
           - `apps` ×16
-          - `infra` ×13
+          - `infra` ×14
           - `debug` ×12
           - `conversations` ×10
           - `build` ×6
@@ -50723,8 +50761,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 177 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
-          - `infra` ×44
+        - Imported by: 178 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+          - `infra` ×45
           - `framework` ×30
           - `apps` ×26
           - `debug` ×16
@@ -51500,8 +51538,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `VARIANT_COUNT_CAP`
           - `waitSplit`
       - Cross-plugin:
-        - Imported by: 94 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
-          - `infra` ×27
+        - Imported by: 95 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
+          - `infra` ×28
           - `debug` ×24
           - `apps` ×13
           - `conversations` ×6
@@ -51590,6 +51628,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `companions/browser-extension/recorder`
               - `debug/profiling/tab-memory`
               - `framework/tooling/e2e-harness`
+              - `infra/launcher/agent-sandbox/outside-browser`
               - `infra/mcp/browser`
           - Core:
             - Exports (types):
@@ -51870,6 +51909,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/sentinel`
               - `debug/sentinel/machine-usage`
               - `infra/launcher`
+              - `infra/launcher/agent-sandbox/outside-browser`
               - `infra/mcp/browser`
               - `infra/paths/root-migration`
               - `infra/spawn/daemon/background-arm`
@@ -51900,6 +51940,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Cross-plugin:
                 - Imported by:
                   - `apps/browser/engine`
+                  - `infra/launcher/agent-sandbox/outside-browser`
                   - `infra/mcp/browser`
               - Exemptions:
                 - Exempts itself from: `boundaries/no-platform-api` — `server/internal/bundle.ts` (debt)
@@ -56425,8 +56466,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 125 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
-          - `infra` ×30
+        - Imported by: 126 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+          - `infra` ×31
           - `apps` ×25
           - `debug` ×15
           - `framework` ×14
@@ -56781,7 +56822,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `signingDomains`
     - **`os-sandbox`** — Whether this process runs inside an OS sandbox, asked of the kernel: insideOsSandbox() is true on macOS when a Seatbelt profile confines the process (sandbox_check — Claude Code's Bash sandbox around an agent's commands, the Agent Bash sandbox), false otherwise. For code whose result would mean something else inside one: a test run's failures there are not evidence about main, and a suite that tests exactly what the sandbox forbids (starting ps, a darwinbg demotion) has nothing to assert.
       - Cross-plugin:
-        - Imported by: `framework/cli/test`
+        - Imported by:
+          - `framework/cli/test`
+          - `framework/tooling/e2e-harness`
+          - `infra/deps/playwright-browser`
+          - `primitives/css/layout-harness`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/os-sandbox.ts` (debt)
       - Core:
@@ -56798,8 +56843,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `openOwnedFd`
           - `openOwnedFdSync`
       - Cross-plugin:
-        - Imported by: 38 plugins — full list in [`plugins/packages/plugins/owned-fd/REFERENCE.md`](../plugins/packages/plugins/owned-fd/REFERENCE.md)
-          - `infra` ×17
+        - Imported by: 39 plugins — full list in [`plugins/packages/plugins/owned-fd/REFERENCE.md`](../plugins/packages/plugins/owned-fd/REFERENCE.md)
+          - `infra` ×18
           - `framework` ×8
           - `packages` ×4
           - `database` ×2

@@ -8,6 +8,8 @@ import {
   spawnCaptured,
 } from "@plugins/infra/plugins/spawn/core";
 import { readBrowserExecutablesSync } from "@plugins/infra/plugins/deps/plugins/playwright-browser/core";
+import { leaseOutsideBrowser } from "@plugins/infra/plugins/launcher/plugins/agent-sandbox/plugins/outside-browser/core";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import type { FixtureMutation } from "@plugins/primitives/plugins/css/plugins/layout-harness/plugins/geometry/core";
 import type { HarnessWindow } from "./harness-window";
 import type { MeasuredFixture } from "@plugins/primitives/plugins/css/plugins/layout-harness/core";
@@ -123,17 +125,55 @@ async function installedHeadlessChromium(): Promise<string> {
   return read.executables.headlessShell;
 }
 
-export async function openMeasurer(outDir: string): Promise<Measurer> {
+/**
+ * The suite's headless Chromium, and how to give it back.
+ *
+ * Inside the Agent Bash sandbox Chromium cannot start (macOS refuses the Mach
+ * service it registers), so the browser is one the backend that launched the
+ * agent starts outside it, for this suite alone (`leaseOutsideBrowser`): the
+ * same headless shell, driven over a Playwright connection. It loads the page
+ * from this process's loopback server like a local one would.
+ */
+async function measurerBrowser(): Promise<{
+  browser: Browser;
+  close: () => Promise<void>;
+}> {
+  if (insideOsSandbox()) {
+    const lease = await leaseOutsideBrowser({ display: "headless-shell" });
+    try {
+      const browser = await chromium.connect(lease.endpoint);
+      return {
+        browser,
+        close: async () => {
+          await browser.close();
+          await lease.release();
+        },
+      };
+    } catch (err) {
+      await lease.release();
+      throw err;
+    }
+  }
   const executablePath = await installedHeadlessChromium();
-  const srv = serveDir(outDir);
   // Playwright's default launch timeout is 30s. Under host load (a CI box or a
   // box running several worktree servers) cold Chromium startup can briefly
   // exceed that even when serialized — a slow launch is not a real failure, so
   // give it generous headroom rather than flaking the geometry gate.
-  const browser: Browser = await chromium.launch({
+  const browser = await chromium.launch({
     executablePath,
     timeout: 120_000,
   });
+  return { browser, close: () => browser.close() };
+}
+
+export async function openMeasurer(outDir: string): Promise<Measurer> {
+  const srv = serveDir(outDir);
+  const { browser, close: closeBrowser } = await measurerBrowser().catch(
+    (err: unknown) => {
+      srv.stop();
+      throw err;
+    },
+  );
   const page: Page = await browser.newPage();
 
   // A fixture that CRASHES must fail the gate, and until this listener existed
@@ -238,7 +278,7 @@ export async function openMeasurer(outDir: string): Promise<Measurer> {
       return pageErrors.splice(0, pageErrors.length);
     },
     async close() {
-      await browser.close();
+      await closeBrowser();
       srv.stop();
     },
   };
