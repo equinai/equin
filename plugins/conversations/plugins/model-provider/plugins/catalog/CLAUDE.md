@@ -35,6 +35,7 @@ The host-global model catalog — which model versions this machine knows, which
     - `apps/sonata/transcription`
     - `conversations`
     - `conversations/agents`
+    - `conversations/conversation-view/model`
     - `conversations/conversation-view/push-and-exit/handoff`
     - `conversations/model-provider/catalog/baseline`
     - `conversations/summary`

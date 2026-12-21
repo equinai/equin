@@ -4,14 +4,41 @@
 
 ## Plugin reference
 
-- Description: Displays the conversation model as a colored chip in the toolbar.
+- Description: The conversation's model as a header chip whose menu switches it, and upgrades every open conversation of its family to the family's current version. Switches conversations to another model (one, or every open one of a family): writes the model their agents' next start runs, which the runtime applies at the next message.
 - Web:
-  - Contributes: `conversationPane.Actions` "model" → `ModelBadge`
+  - Contributes: `conversationPane.Actions` "model" → `ModelChip`
   - Uses:
+    - `conversations.useActiveConversations`
     - `conversations.useConversationById`
     - `conversations/conversation-view.conversationPane`
     - `conversations/conversation-view/header.HeaderChip`
+    - `conversations/model-provider.ModelChoiceLabel`
+    - `conversations/model-provider.useModelCatalog`
+    - `conversations/model-provider.useVisibleModels`
+    - `infra/endpoints.useEndpointMutation`
     - `network/live.rowOrStale`
+    - `primitives/css/ui-kit.DropdownMenu`
+    - `primitives/css/ui-kit.DropdownMenuCheckboxItem`
+    - `primitives/css/ui-kit.DropdownMenuContent`
+    - `primitives/css/ui-kit.DropdownMenuItem`
+    - `primitives/css/ui-kit.DropdownMenuSeparator`
+    - `primitives/css/ui-kit.DropdownMenuTrigger`
+    - `shell/notifications.useToast`
+- Server:
+  - Uses:
+    - `conversations/model-provider/catalog.getModelCatalog`
+    - `infra/endpoints.implement`
+    - `tasks/tasks-core.setConversationsModel`
+  - Routes: `POST /api/conversations/switch-model`
+- Core:
+  - Uses:
+    - `conversations/model-provider.ConversationModelSchema`
+    - `conversations/model-provider.ModelChoiceSchema`
+    - `infra/endpoints.defineEndpoint`
+    - `packages/list-bound.cappedList`
+  - Exports (values):
+    - `SWITCH_MODEL_MAX`
+    - `switchConversationsModel`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --border`

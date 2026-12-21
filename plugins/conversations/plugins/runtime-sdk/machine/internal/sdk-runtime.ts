@@ -11,7 +11,11 @@ import type {
   RuntimeSignal,
 } from "@plugins/conversations/server";
 import type { LaunchFragment } from "@plugins/conversations/plugins/workspace/server";
-import type { ConversationModel } from "@plugins/conversations/plugins/model-provider/core";
+import {
+  cliFlagFor,
+  type ConversationModel,
+} from "@plugins/conversations/plugins/model-provider/core";
+import { getConversationRuntime } from "@plugins/tasks/plugins/tasks-core/server";
 import type { EffortLevel } from "@plugins/conversations/plugins/effort-provider/core";
 import { compactionHookEntry } from "@plugins/conversations/plugins/compaction-context/machine";
 import { stopGateHookEntry } from "@plugins/conversations/plugins/stop-gate/machine";
@@ -570,10 +574,27 @@ async function interruptSettled(
 }
 
 /**
- * A running agent keeps the account it started on until its process restarts
- * (the launch picks the account). So before a turn reaches an idle agent,
- * restart it on its session's end when a launch now would pick another
- * account — the user switched account — so every turn (typed, Resume, Resume all) runs where a launch runs now.
+ * The launch a running agent is relaunched with: its last one, on the model
+ * its conversation is set to now. The row is the one authority on the model
+ * (the user can switch it while the agent runs); the options file only says
+ * what the running process was started with.
+ */
+async function nextLaunchOptions(id: string): Promise<AgentLaunchIntent> {
+  const [previous, row] = await Promise.all([
+    readAgentOptions(id),
+    getConversationRuntime(id),
+  ]);
+  if (!row)
+    throw new Error(`SDK agent ${id}: relaunched without a conversation row`);
+  return { ...previous, model: cliFlagFor(row.model) };
+}
+
+/**
+ * Before a turn reaches a running idle agent (no turn, no background tasks):
+ * restart it on its session's end when a launch now would run it differently
+ * — on another account (the user switched account) or on another model (the
+ * user switched the conversation's) — so every turn (typed, Resume, Resume
+ * all) runs as a launch runs now.
  * When no account has room, the launch account is the agent's own: the turn
  * goes to it as is and the CLI answers with its limit notice.
  *
@@ -581,27 +602,35 @@ async function interruptSettled(
  * before its account ran out (waiting on the user) would otherwise take the
  * user's next message on the spent account, answer with the limit notice, and
  * move only on Resume (2026-11-11). An agent mid-turn or with background
- * tasks in flight is never restarted under them; the turn goes to it as is.
+ * tasks in flight is never restarted under them; the turn goes to it as is,
+ * and the first turn after they end moves it.
+ *
+ * A model is moved by a restart, not the SDK's live `setModel`: a process
+ * keeps the Claude Code build it started with, which may predate the model.
  *
  * Which account the agent is on is read from its own pid file, never from the
  * stop row's copy: a stale copy naming the launch account would keep the
  * agent on its spent one, every Resume answered by the limit notice again
  * (conv-1793965643-wr9rnk, 2026-11-10). An agent not running has nothing to
- * move — its next launch picks the account.
+ * move — its next launch picks both.
  */
-async function moveToLaunchAccount(id: string): Promise<void> {
+async function moveToNextLaunch(id: string): Promise<void> {
   await catchUpNow(id);
   const row = await currentAgentRow(id);
   if (!row?.sessionId || row.working || row.backgroundTasks > 0) return;
   const agent = await runningAgentAccount(id);
   if (agent.kind === "not-running") return;
-  if ((await nextLaunchAccount()) === agent.account) return;
-  const previous = await readAgentOptions(id);
+  const [running, next, account] = await Promise.all([
+    readAgentOptions(id),
+    nextLaunchOptions(id),
+    nextLaunchAccount(),
+  ]);
+  if (account === agent.account && next.model === running.model) return;
   // A session the agent started fresh that has written nothing yet is started
   // over again, never resumed: Claude Code has no conversation under it, and a
   // failed `--resume` here would also leave launch.json naming a resume of it.
-  const relaunch = relaunchOptions(previous, {
-    kind: (await isUnwrittenFreshSession(id, previous.cwd, row.sessionId))
+  const relaunch = relaunchOptions(next, {
+    kind: (await isUnwrittenFreshSession(id, next.cwd, row.sessionId))
       ? "start-over"
       : "resume",
     id: row.sessionId,
@@ -773,7 +802,7 @@ async function createSession(
 }
 
 async function sendTurn(id: string, turn: OutgoingTurn): Promise<void> {
-  await moveToLaunchAccount(id);
+  await moveToNextLaunch(id);
   await commandAgent(
     id,
     { type: "turn", turnId: turn.turnId, text: turn.text },
@@ -940,7 +969,7 @@ export const sdkRuntime: ConversationRuntime = {
         `SDK agent ${id}: cannot take the stopped turn back — no session id yet`,
       );
     }
-    const previous = await readAgentOptions(id);
+    const previous = await nextLaunchOptions(id);
     const anchorUuid = await rewindAnchorUuid(
       previous.cwd,
       settled.sessionId,

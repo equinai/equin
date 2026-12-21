@@ -217,7 +217,9 @@ const conversationsEntity = defineEntity(conversationsEntityRef, {
       attemptId: false,
       title: true,
       titleByUser: false,
-      model: true,
+      // Switching the model is a setting, not activity: an upgrade of every
+      // open conversation must not reorder the lists sorted by this.
+      model: false,
       status: { into: ["working", "done"], outOf: ["working"] },
       runtime: false,
       kind: false,

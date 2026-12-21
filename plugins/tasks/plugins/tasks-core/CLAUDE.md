@@ -642,6 +642,7 @@ serves them.
     - `removeTaskDependency`
     - `runtimeOfConversationLookup`
     - `setConversationHibernated`
+    - `setConversationsModel`
     - `setConversationTitleByUser`
     - `setMandate`
     - `taskAttachments`
@@ -861,8 +862,8 @@ serves them.
     - `TrackFilingGrantSchema`
     - `TRAILER_LOG_FORMAT`
 - Cross-plugin:
-  - Imported by: 144 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×57
+  - Imported by: 145 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×58
     - `tasks` ×48
     - `debug` ×6
     - `active-data` ×5

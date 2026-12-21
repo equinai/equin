@@ -1,11 +1,11 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { conversationPane } from "@plugins/conversations/plugins/conversation-view/web";
-import { ModelBadge } from "./components/model-badge";
+import { ModelChip } from "./components/model-chip";
 
 export default {
   description:
-    "Displays the conversation model as a colored chip in the toolbar.",
+    "The conversation's model as a header chip whose menu switches it, and upgrades every open conversation of its family to the family's current version.",
   contributions: [
-    conversationPane.Actions({ id: "model", component: ModelBadge }),
+    conversationPane.Actions({ id: "model", component: ModelChip }),
   ],
 } satisfies PluginDefinition;

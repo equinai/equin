@@ -384,11 +384,16 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   `CLAUDE_CODE_OAUTH_TOKEN` in the SDK's `env`. A running agent keeps its
   account until its process restarts — so a turn to an idle agent (no turn,
   no background task in flight) running on another account than a launch
-  picks now restarts it on its session's end first (`moveToLaunchAccount`):
+  picks now restarts it on its session's end first (`moveToNextLaunch`):
   after a switch, the user's next message goes through on the new account,
   never answered by the old one's limit notice. Which account a running agent is on is
   read from its pid file (`runningAgentAccount`), never from the stop row's
   `account` copy, which can be stale.
+- Model: `conversations.model` is what every agent start runs on. Switching it
+  (the header's model chip) writes the row only; the same `moveToNextLaunch`
+  restarts an idle agent on it at its next turn, and a hibernated or closed one
+  resumes on it. An agent mid-turn, or with background tasks in flight, stays
+  on the model it was started with until the first turn after they end.
 - Usage limits: every agent turn's `rate_limit_event` carries
   `rate_limit_info.unifiedWindows` (`five_hour`, `seven_day`: utilization and
   reset) — not in the SDK's types, so `core/claude-usage.ts` parses it. The

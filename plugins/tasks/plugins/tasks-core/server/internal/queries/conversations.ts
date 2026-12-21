@@ -214,6 +214,8 @@ export async function getConversation(
 export async function getConversationRuntime(id: string): Promise<{
   status: Conversation["status"];
   runtime: string;
+  /** The model its agent's next start runs. */
+  model: Conversation["model"];
   claudeSessionId: string | null;
   waitingFor: string | null;
   createdAt: Date;
@@ -222,6 +224,7 @@ export async function getConversationRuntime(id: string): Promise<{
     .select({
       status: _conversations.status,
       runtime: _conversations.runtime,
+      model: _conversations.model,
       claudeSessionId: _conversations.claudeSessionId,
       waitingFor: _conversations.waitingFor,
       createdAt: _conversations.createdAt,

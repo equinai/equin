@@ -29462,14 +29462,41 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-caption`
             - Imported by: `apps/browser/page-pane`
-        - **`model`** — Displays the conversation model as a colored chip in the toolbar.
+        - **`model`** — The conversation's model as a header chip whose menu switches it, and upgrades every open conversation of its family to the family's current version. Switches conversations to another model (one, or every open one of a family): writes the model their agents' next start runs, which the runtime applies at the next message.
           - Web:
-            - Contributes: `conversationPane.Actions` "model" → `ModelBadge`
+            - Contributes: `conversationPane.Actions` "model" → `ModelChip`
             - Uses:
+              - `conversations.useActiveConversations`
               - `conversations.useConversationById`
               - `conversations/conversation-view.conversationPane`
               - `conversations/conversation-view/header.HeaderChip`
+              - `conversations/model-provider.ModelChoiceLabel`
+              - `conversations/model-provider.useModelCatalog`
+              - `conversations/model-provider.useVisibleModels`
+              - `infra/endpoints.useEndpointMutation`
               - `network/live.rowOrStale`
+              - `primitives/css/ui-kit.DropdownMenu`
+              - `primitives/css/ui-kit.DropdownMenuCheckboxItem`
+              - `primitives/css/ui-kit.DropdownMenuContent`
+              - `primitives/css/ui-kit.DropdownMenuItem`
+              - `primitives/css/ui-kit.DropdownMenuSeparator`
+              - `primitives/css/ui-kit.DropdownMenuTrigger`
+              - `shell/notifications.useToast`
+          - Server:
+            - Uses:
+              - `conversations/model-provider/catalog.getModelCatalog`
+              - `infra/endpoints.implement`
+              - `tasks/tasks-core.setConversationsModel`
+            - Routes: `POST /api/conversations/switch-model`
+          - Core:
+            - Uses:
+              - `conversations/model-provider.ConversationModelSchema`
+              - `conversations/model-provider.ModelChoiceSchema`
+              - `infra/endpoints.defineEndpoint`
+              - `packages/list-bound.cappedList`
+            - Exports (values):
+              - `SWITCH_MODEL_MAX`
+              - `switchConversationsModel`
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/color-palette --border`
@@ -31117,6 +31144,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata/transcription`
               - `conversations`
               - `conversations/agents`
+              - `conversations/conversation-view/model`
               - `conversations/conversation-view/push-and-exit/handoff`
               - `conversations/model-provider/catalog/baseline`
               - `conversations/summary`
@@ -47257,9 +47285,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 345 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+        - Imported by: 346 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
           - `apps` ×121
-          - `conversations` ×41
+          - `conversations` ×42
           - `infra` ×26
           - `tasks` ×24
           - `debug` ×23
@@ -56739,10 +56767,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wholeRecord`
           - `wholeTuple`
       - Cross-plugin:
-        - Imported by: 175 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
+        - Imported by: 176 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
           - `apps` ×52
           - `debug` ×21
-          - `conversations` ×19
+          - `conversations` ×20
           - `infra` ×18
           - `tasks` ×10
           - `build` ×5
@@ -65612,10 +65640,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×5
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 547 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 548 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×150
               - `primitives` ×124
-              - `conversations` ×55
+              - `conversations` ×56
               - `page` ×27
               - `debug` ×26
               - `ui` ×23
@@ -77124,9 +77152,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×8
           - `ui/tokens/density` ×6
           - `ui/tokens/shape` ×2
-        - Imported by: 99 plugins — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
+        - Imported by: 100 plugins — full list in [`plugins/shell/plugins/notifications/REFERENCE.md`](../plugins/shell/plugins/notifications/REFERENCE.md)
           - `apps` ×27
-          - `conversations` ×20
+          - `conversations` ×21
           - `tasks` ×14
           - `debug` ×5
           - `config_v2` ×4
@@ -81993,6 +82021,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `removeTaskDependency`
           - `runtimeOfConversationLookup`
           - `setConversationHibernated`
+          - `setConversationsModel`
           - `setConversationTitleByUser`
           - `setMandate`
           - `taskAttachments`
@@ -82212,8 +82241,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TrackFilingGrantSchema`
           - `TRAILER_LOG_FORMAT`
       - Cross-plugin:
-        - Imported by: 144 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
-          - `conversations` ×57
+        - Imported by: 145 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+          - `conversations` ×58
           - `tasks` ×48
           - `debug` ×6
           - `active-data` ×5

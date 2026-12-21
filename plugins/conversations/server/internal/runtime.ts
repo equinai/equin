@@ -305,8 +305,8 @@ export function serializeLifecycle(
       agentLifecycles.run(id, () => runtime.create(id, ...rest)),
     delete: (id) => agentLifecycles.run(id, () => runtime.delete(id)),
     stop: (id) => agentLifecycles.run(id, () => runtime.stop(id)),
-    // A send may restart the agent on another account (the sdk runtime's
-    // `moveToLaunchAccount`), and either way must not reach a process that is
+    // A send may restart the agent on another account or model (the sdk
+    // runtime's `moveToNextLaunch`), and either way must not reach a process that is
     // mid-start or mid-stop.
     send: (id, turn) => agentLifecycles.run(id, () => runtime.send(id, turn)),
     answerPrompt: (id, turn, opts) =>

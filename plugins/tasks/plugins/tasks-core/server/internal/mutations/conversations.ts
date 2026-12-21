@@ -4,6 +4,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  ne,
   notInArray,
   or,
   sql,
@@ -376,6 +377,29 @@ export async function setConversationTitleByUser(
     .where(eq(_conversations.id, id))
     .returning({ id: _conversations.id });
   if (rows.length === 0) throw new UnknownConversationError(id);
+}
+
+/**
+ * Set the model these conversations run on from their agents' next start (the
+ * runtime moves an idle agent at its next turn). Resolves with how many moved:
+ * one already on `model`, or not found, is not counted.
+ */
+export async function setConversationsModel(
+  ids: readonly string[],
+  model: ConversationModel,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  const rows = await db
+    .update(_conversations)
+    .set({ model })
+    .where(
+      and(
+        inArray(_conversations.id, [...ids]),
+        ne(_conversations.model, model),
+      ),
+    )
+    .returning({ id: _conversations.id });
+  return rows.length;
 }
 
 /** A write named a conversation that does not exist. */

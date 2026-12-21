@@ -235,6 +235,7 @@ export {
   updateConversation,
   updateConversationsTitleForTask,
   setConversationTitleByUser,
+  setConversationsModel,
   UnknownConversationError,
   deleteConversationRow,
   moveConversationToAttempt,
