@@ -4,6 +4,8 @@ import {
   CloudflareApiError,
   listZones,
   readEmailRouting,
+  resolveMxOverHttps,
+  resolveTxtOverHttps,
   zoneOfHostname,
 } from "@plugins/integrations/plugins/cloudflare/server";
 import {
@@ -20,7 +22,6 @@ import {
   type MxRead,
 } from "../../core";
 import type { SiteMailRoutingPayload } from "./report-kinds";
-import { resolveMxOverHttps, resolveTxtOverHttps } from "./doh";
 
 /** What a routing check reads the world through — real DNS and Cloudflare, or a test's. */
 export interface RoutingDeps {

@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 import { z } from "zod";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { defaultSnapshotPath, reloadIpCountry } from "./lookup";
+import { dbIpService } from "./service";
 import {
   SNAPSHOT_HEADER_BYTES,
   buildSnapshot,
@@ -85,7 +86,7 @@ export async function refreshSnapshot(opts: {
   ]);
   for (const month of candidateMonths(now)) {
     const url = monthUrl(month);
-    const res = await fetch(url, { signal: deadline });
+    const res = await dbIpService.fetch(new Request(url, { signal: deadline }));
     if (res.status === 404) continue;
     if (!res.ok) {
       throw new Error(`ip-country: ${url} answered ${res.status}`);

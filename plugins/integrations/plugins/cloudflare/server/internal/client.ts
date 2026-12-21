@@ -4,6 +4,8 @@ import {
   EmailRoutingSettingsSchema,
   type EmailRouting,
 } from "../../core";
+import { ServiceUnreachable } from "@plugins/integrations/plugins/billing/server";
+import { cloudflareService } from "./service";
 
 /** Root of Cloudflare's v4 REST API. Every call here hangs off it. */
 export const CLOUDFLARE_API_BASE = "https://api.cloudflare.com/client/v4";
@@ -35,10 +37,11 @@ export class CloudflareApiError extends Error {
 /**
  * One Cloudflare call with a bearer token, its `result` parsed with `schema`.
  *
- * Plain `fetch`: `api.cloudflare.com` is a fixed host written here, never a URL
- * a user supplied, so `safe-fetch`'s SSRF guard buys nothing. No retry: every
- * caller is a deploy step a person watches, and a visible refusal beats a
- * silent backoff.
+ * Sent through the `cloudflare` service's client (a refusal for rate is
+ * recorded there): `api.cloudflare.com` is a fixed host written here, never a
+ * URL a user supplied, so `safe-fetch`'s SSRF guard buys nothing. No retry:
+ * every caller is a deploy step a person watches, and a visible refusal beats
+ * a silent backoff.
  */
 async function cloudflareCall<T>(
   token: string,
@@ -47,22 +50,26 @@ async function cloudflareCall<T>(
   init: { method: "GET" | "POST" | "PUT"; body?: unknown },
   schema: z.ZodType<T>,
 ): Promise<T> {
-  const res = await fetch(`${CLOUDFLARE_API_BASE}${path}`, {
-    method: init.method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(init.body === undefined
-        ? {}
-        : { "Content-Type": "application/json" }),
-    },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  }).catch((err: unknown) => {
-    throw new Error(
-      `Could not reach Cloudflare's API for ${what} — check this machine's internet connection. (${
-        err instanceof Error ? err.message : String(err)
-      })`,
-    );
-  });
+  const res = await cloudflareService
+    .fetch(
+      new Request(`${CLOUDFLARE_API_BASE}${path}`, {
+        method: init.method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(init.body === undefined
+            ? {}
+            : { "Content-Type": "application/json" }),
+        },
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      }),
+    )
+    .catch((err: unknown) => {
+      if (!(err instanceof ServiceUnreachable)) throw err;
+      throw new Error(
+        `Could not reach Cloudflare's API for ${what} — check this machine's internet connection. (${err.message})`,
+        { cause: err },
+      );
+    });
   const raw = await res.text();
   let body: unknown;
   try {

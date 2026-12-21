@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { bimiRecordName, isSafeBimiSvg, parseBimiRecords } from "./bimi";
-import { txtChunks } from "./dns";
 
 describe("parseBimiRecords", () => {
   test("the l= tag of the one v=BIMI1 record", () => {
@@ -33,11 +32,8 @@ describe("parseBimiRecords", () => {
     ).toEqual({ kind: "none" });
   });
 
-  test("where the record lives, and quoted TXT chunks joined", () => {
+  test("where the record lives", () => {
     expect(bimiRecordName("paypal.com")).toBe("default._bimi.paypal.com");
-    expect(txtChunks('"v=BIMI1; l=https://x" ".com/l.svg"').join("")).toBe(
-      "v=BIMI1; l=https://x.com/l.svg",
-    );
   });
 });
 

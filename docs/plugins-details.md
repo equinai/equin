@@ -5195,25 +5195,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `resource.declare` "site-mail-flow.state"
                   - `mail.row-deriver` "Site mail checks"
                   - `site-mirror-sink` "site_mail_sends"
-                - Uses:
+                - Uses: 21 symbols — full list in [`plugins/apps/plugins/deploy/plugins/site-messages/plugins/mail-flow/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/site-messages/plugins/mail-flow/REFERENCE.md)
+                  - `integrations/cloudflare` ×6
+                  - `apps/mail/cache` ×3
+                  - `database/sql-column` ×2
+                  - `reports` ×2
                   - `apps/deploy/host-query.hostOnlyWriteOverSsh`
                   - `apps/deploy/site-mirror/pull.SiteMirrorSink`
-                  - `apps/mail/cache.defineMailRowDeriver`
-                  - `apps/mail/cache.mailCache`
-                  - `apps/mail/cache.MailRowDerivers`
                   - `auth.getTokenFromCentral`
                   - `database.db`
-                  - `database/sql-column.parsedJson`
-                  - `database/sql-column.parsedText`
                   - `infra/endpoints.implement`
                   - `infra/jobs.defineJob`
-                  - `integrations/cloudflare.CloudflareApiError`
-                  - `integrations/cloudflare.listZones`
-                  - `integrations/cloudflare.readEmailRouting`
-                  - `integrations/cloudflare.zoneOfHostname`
                   - `network/live.serveValue`
-                  - `reports.ReportKind`
-                  - `reports.ReportRow`
                   - `reports/engine.recordReport`
                 - DB schema: `plugins/apps/plugins/deploy/plugins/site-messages/plugins/mail-flow/server/internal/tables.ts`
                 - Register:
@@ -52588,7 +52581,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `installer`
           - `map/google`
           - `primitives/file-viewer/office`
-    - **`cloudflare`** — Stateless Cloudflare API client: listZones(token) (the zones a token can read), zoneOfHostname(zones, hostname) (the zone a hostname belongs to) and purgeCacheTags(token, zone, tags) (drop what the edge cached under a Cache-Tag) readEmailRouting(token, zone) (a zone's Email Routing settings, address rules and catch-all), and readCacheRules / writeCacheRules(token, zone, rules) (a zone's Cache Rules, read in order or replaced whole), every answer's v4 envelope zod-parsed and a refusal thrown in Cloudflare's own words. Takes the token per call. Declares Cloudflare's API (cloudflare) and its public DNS-over-HTTPS resolver (cloudflare-dns) in the external-service catalogue, both free.
+    - **`cloudflare`** — Stateless Cloudflare API client: listZones(token) (the zones a token can read), zoneOfHostname(zones, hostname) (the zone a hostname belongs to) and purgeCacheTags(token, zone, tags) (drop what the edge cached under a Cache-Tag) readEmailRouting(token, zone) (a zone's Email Routing settings, address rules and catch-all), and readCacheRules / writeCacheRules(token, zone, rules) (a zone's Cache Rules, read in order or replaced whole), every answer's v4 envelope zod-parsed and a refusal thrown in Cloudflare's own words, sent through the cloudflare service's client. Takes the token per call. resolveMxOverHttps(domain) / resolveTxtOverHttps(name): DNS asked over HTTPS of Cloudflare's public resolver through the cloudflare-dns service's client (a record's TXT chunks unquoted, none for NXDOMAIN, any other RCODE thrown). Declares Cloudflare's API (cloudflare) and its public DNS-over-HTTPS resolver (cloudflare-dns) in the external-service catalogue, both free.
       - Server:
         - Contributes:
           - `external-services` "cloudflare"
@@ -52596,6 +52589,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `integrations/billing.defineExternalService`
           - `integrations/billing.ExternalService`
+          - `integrations/billing.ServiceUnreachable`
         - Exports (types):
           - `CloudflareCacheRule`
           - `CloudflareCacheRuleInput`
@@ -52607,11 +52601,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `purgeCacheTags`
           - `readCacheRules`
           - `readEmailRouting`
+          - `resolveMxOverHttps`
+          - `resolveTxtOverHttps`
           - `writeCacheRules`
           - `zoneOfHostname`
       - Cross-plugin:
         - Imported by:
           - `apps/deploy/site-messages/mail-flow`
+          - `apps/mail/avatars`
           - `framework/cli/deploy`
       - Core:
         - Exports (types):
@@ -56257,15 +56254,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by: 119 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×29
-          - `apps` ×21
+          - `apps` ×20
           - `debug` ×15
           - `framework` ×14
           - `conversations` ×7
           - `media` ×5
           - `auth` ×4
           - `database` ×4
+          - `integrations` ×4
           - `packages` ×4
-          - `integrations` ×3
           - `network` ×3
           - `tasks` ×2
           - `backup/targets/google-drive`

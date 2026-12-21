@@ -28,7 +28,7 @@ check, Resend's webhook — `../intake/CLAUDE.md`). Design:
   delivered (or still retries), or a Mail app that can't look, files
   nothing: the step says unknown.
 - **Routing** — `site-mail-flow.check-routing` (`routing.ts`): the contact
-  domain's MX and SPF (DNS over HTTPS, `doh.ts`: `server/` runs on every host), and Cloudflare Email Routing's rule for
+  domain's MX and SPF (DNS over HTTPS, integrations/cloudflare's `resolveMxOverHttps` / `resolveTxtOverHttps`: `server/` runs on every host), and Cloudflare Email Routing's rule for
   the address (`integrations/cloudflare`'s `readEmailRouting`, the token of
   Settings → Accounts — it needs `Email Routing Rules · Read` and
   `Zone Settings · Read`; a refusal is shown in Cloudflare's words as
@@ -131,25 +131,18 @@ Run `./equin test plugins/apps/plugins/deploy/plugins/site-messages/plugins/mail
     - `resource.declare` "site-mail-flow.state"
     - `mail.row-deriver` "Site mail checks"
     - `site-mirror-sink` "site_mail_sends"
-  - Uses:
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `integrations/cloudflare` ×6
+    - `apps/mail/cache` ×3
+    - `database/sql-column` ×2
+    - `reports` ×2
     - `apps/deploy/host-query.hostOnlyWriteOverSsh`
     - `apps/deploy/site-mirror/pull.SiteMirrorSink`
-    - `apps/mail/cache.defineMailRowDeriver`
-    - `apps/mail/cache.mailCache`
-    - `apps/mail/cache.MailRowDerivers`
     - `auth.getTokenFromCentral`
     - `database.db`
-    - `database/sql-column.parsedJson`
-    - `database/sql-column.parsedText`
     - `infra/endpoints.implement`
     - `infra/jobs.defineJob`
-    - `integrations/cloudflare.CloudflareApiError`
-    - `integrations/cloudflare.listZones`
-    - `integrations/cloudflare.readEmailRouting`
-    - `integrations/cloudflare.zoneOfHostname`
     - `network/live.serveValue`
-    - `reports.ReportKind`
-    - `reports.ReportRow`
     - `reports/engine.recordReport`
   - DB schema: `plugins/apps/plugins/deploy/plugins/site-messages/plugins/mail-flow/server/internal/tables.ts`
   - Register:

@@ -16,14 +16,15 @@ export const cloudflareService = defineExternalService({
   },
   limits: {
     uncounted:
-      "Cloudflare allows 1,200 API requests per five minutes per user (429 past it); equin's zone, Email Routing and cache calls are a handful per deploy, and their callers do not send through this client yet, so no meter counts them.",
+      "Cloudflare allows 1,200 API requests per five minutes per user (429 past it); equin's zone, Email Routing and cache calls are a handful per deploy, so no meter counts them (a 429 is still recorded by this client).",
   },
 });
 
 /**
- * Cloudflare's public DNS-over-HTTPS resolver (1.1.1.1's JSON API), read by
- * the code that asks DNS from `server/` or `machine/` (the site mail check's
- * MX and SPF, Mail's BIMI lookups). Public answers about public names; no
+ * Cloudflare's public DNS-over-HTTPS resolver (1.1.1.1's JSON API), read
+ * through this plugin's `resolveMxOverHttps` / `resolveTxtOverHttps` by the
+ * code that asks DNS from `server/` or `machine/` (the site mail check's MX
+ * and SPF, Mail's BIMI lookups). Public answers about public names; no
  * account.
  */
 export const cloudflareDnsService = defineExternalService({

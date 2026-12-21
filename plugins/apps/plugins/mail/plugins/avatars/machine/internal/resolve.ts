@@ -27,7 +27,7 @@ import {
   type MailAvatarSyncOutcome,
 } from "../../server";
 import { bimiRecordName, isSafeBimiSvg, parseBimiRecords } from "./bimi";
-import { resolveTxt } from "./dns";
+import { resolveTxtOverHttps } from "@plugins/integrations/plugins/cloudflare/server";
 import { photoUrlAtSize, type DirectoryEntry } from "./people";
 
 /** Addresses resolved per run: each may take a photo fetch, a DNS read and a logo fetch (10 s bounds each), inside `seconds`' 2 minutes. */
@@ -251,7 +251,11 @@ async function domainLogo(domain: string): Promise<string | null> {
     wallNow("expiry") - known.checkedAt.getTime() < BIMI_RECHECK_MS
   )
     return knownLogo;
-  const record = parseBimiRecords(await resolveTxt(bimiRecordName(domain)));
+  const record = parseBimiRecords(
+    (await resolveTxtOverHttps(bimiRecordName(domain))).map((chunks) =>
+      chunks.join(""),
+    ),
+  );
   const logoUrl = record.kind === "logo" ? record.url : null;
   const attachmentId =
     logoUrl === null

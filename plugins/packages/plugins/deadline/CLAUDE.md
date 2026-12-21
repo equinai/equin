@@ -87,15 +87,15 @@ Used by `infra/safe-fetch/browser-fetch` (the Playwright import) and
 - Cross-plugin:
   - Imported by: 119 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×29
-    - `apps` ×21
+    - `apps` ×20
     - `debug` ×15
     - `framework` ×14
     - `conversations` ×7
     - `media` ×5
     - `auth` ×4
     - `database` ×4
+    - `integrations` ×4
     - `packages` ×4
-    - `integrations` ×3
     - `network` ×3
     - `tasks` ×2
     - `backup/targets/google-drive`

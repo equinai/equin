@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
-import type { MxRecord } from "@plugins/integrations/plugins/cloudflare/core";
+import type { MxRecord } from "../../core";
+import { cloudflareDnsService } from "./service";
 
 /**
- * DNS read over HTTPS (Cloudflare's public resolver, the JSON API): `server/`
- * code runs on every host, the browser included, so it asks DNS through
- * `fetch` rather than the platform resolver. A public answer about a public
- * domain — nothing private is sent.
+ * DNS read over HTTPS (Cloudflare's public resolver, the JSON API), through
+ * the `cloudflare-dns` service's client: `server/` code runs on every host,
+ * the browser included, so it asks DNS through `fetch` rather than the
+ * platform resolver. A public answer about a public domain — nothing private
+ * is sent. The one DoH reader: the site mail check (MX, SPF) and Mail's BIMI
+ * lookups both read through it.
  */
 const DOH_URL = "https://cloudflare-dns.com/dns-query";
 
@@ -24,10 +27,12 @@ const TYPE = { MX: 15, TXT: 16 } as const;
 
 async function query(name: string, type: keyof typeof TYPE): Promise<string[]> {
   const url = `${DOH_URL}?name=${encodeURIComponent(name)}&type=${type}`;
-  const res = await fetch(url, {
-    headers: { accept: "application/dns-json" },
-    signal: awakeTimeoutSignal(10_000),
-  });
+  const res = await cloudflareDnsService.fetch(
+    new Request(url, {
+      headers: { accept: "application/dns-json" },
+      signal: awakeTimeoutSignal(10_000),
+    }),
+  );
   if (!res.ok)
     throw new Error(
       `DNS over HTTPS answered ${res.status} for ${type} ${name}`,
@@ -60,10 +65,12 @@ export function parseTxt(data: string): string[] {
   return chunks.length > 0 ? chunks : [data];
 }
 
+/** Every MX record of `domain`; none when the name does not exist. */
 export async function resolveMxOverHttps(domain: string): Promise<MxRecord[]> {
   return (await query(domain, "MX")).map(parseMx);
 }
 
+/** Every TXT record at `name`, each as its unquoted chunks; none when the name does not exist. */
 export async function resolveTxtOverHttps(domain: string): Promise<string[][]> {
   return (await query(domain, "TXT")).map(parseTxt);
 }

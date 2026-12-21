@@ -34,6 +34,7 @@ import {
   sizeText,
   sizesText,
 } from "./upload-plan";
+import { discordService } from "./service";
 
 type DiscordConfig = { webhookUrl: string; uploadLimitMb: number };
 
@@ -139,22 +140,20 @@ async function send(
   message: PreparedMessage | null,
   signal: AbortSignal,
 ): Promise<DiscordAnswer> {
-  const res = await fetch(url, {
-    method,
-    signal,
-    ...(message === null
-      ? {}
-      : {
-          body: discordForm(
-            message.content,
-            message.files.map((f) => ({
-              filename: f.filename,
-              mime: f.mime,
-              blob: Bun.file(f.path, { type: f.mime }),
-            })),
-          ),
-        }),
-  });
+  const body =
+    message === null
+      ? undefined
+      : discordForm(
+          message.content,
+          message.files.map((f) => ({
+            filename: f.filename,
+            mime: f.mime,
+            blob: Bun.file(f.path, { type: f.mime }),
+          })),
+        );
+  const res = await discordService.fetch(
+    new Request(url, { method, signal, body }),
+  );
   return parseDiscordResponse(
     res.status,
     await res.text(),
@@ -188,7 +187,9 @@ async function postMessage(
   message: PreparedMessage,
   signal: AbortSignal,
 ): Promise<SyndicationPostResult> {
-  const infoRes = await fetch(webhookInfoUrl(hook), { signal });
+  const infoRes = await discordService.fetch(
+    new Request(webhookInfoUrl(hook), { signal }),
+  );
   const info = parseWebhookInfo(infoRes.status, await infoRes.text());
   const result = asPostResult(
     await send("POST", executeWebhookUrl(hook), message, signal),
