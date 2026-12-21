@@ -4391,6 +4391,10 @@
       "name": "@equin/plugin-framework-cli-check",
       "version": "0.0.1",
     },
+    "plugins/framework/plugins/cli/plugins/cli-crash": {
+      "name": "@equin/plugin-framework-cli-cli-crash",
+      "version": "0.0.1",
+    },
     "plugins/framework/plugins/cli/plugins/cli-name": {
       "name": "@equin/plugin-framework-cli-cli-name",
       "version": "0.0.1",
@@ -11500,6 +11504,8 @@
     "@equin/plugin-framework-cli-call-handoff": ["@equin/plugin-framework-cli-call-handoff@workspace:plugins/framework/plugins/cli/plugins/call-handoff"],
 
     "@equin/plugin-framework-cli-check": ["@equin/plugin-framework-cli-check@workspace:plugins/framework/plugins/cli/plugins/check"],
+
+    "@equin/plugin-framework-cli-cli-crash": ["@equin/plugin-framework-cli-cli-crash@workspace:plugins/framework/plugins/cli/plugins/cli-crash"],
 
     "@equin/plugin-framework-cli-cli-name": ["@equin/plugin-framework-cli-cli-name@workspace:plugins/framework/plugins/cli/plugins/cli-name"],
 

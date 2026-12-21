@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-framework-cli-cli-crash",
+  "private": true,
+  "version": "0.0.1",
+  "description": "The one record of the exception ending a CLI process: recordCliCrash (runCli's way out), readCliCrash (the build's verdict guard, at exit) and claimRunErrorFile (a supervised run's child also writes it to the run's error file). A leaf, apart from op-runtime, because the CLI host loads it on every ./equin call."
+}

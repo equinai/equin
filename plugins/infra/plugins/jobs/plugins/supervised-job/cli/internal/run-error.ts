@@ -12,7 +12,7 @@
 //
 // So the shim names a file (`RUN_ERROR_ENV`, `worktreeArtifacts.runError`), the
 // dying command writes its uncaught exception there (`runCli`, through
-// op-runtime's `recordCliCrash` and this plugin's `cli/` writer), and the ledger
+// cli-crash's `recordCliCrash` and this plugin's `cli/` writer), and the ledger
 // reads it (`readRunError`, `server/internal/run/tail.ts`) before falling back to
 // the transcript.
 

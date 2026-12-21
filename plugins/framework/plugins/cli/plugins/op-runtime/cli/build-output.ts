@@ -210,7 +210,7 @@ export interface VerdictGuardCtx {
   /**
    * The unhandled exception that is ending this process, if one is. Read LAZILY at
    * exit time for the same reason `termination` is: the throw happens long after the
-   * guard is installed. Supplied by build.ts from `cli-crash.ts`, whose record
+   * guard is installed. Supplied by build.ts from the `cli-crash` sibling, whose record
    * `runCli` writes on its way out.
    */
   crash?: () => string | null;

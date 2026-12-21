@@ -2,7 +2,7 @@ import type { Command } from "commander";
 import {
   claimRunErrorFile,
   recordCliCrash,
-} from "@plugins/framework/plugins/cli/plugins/op-runtime/cli";
+} from "@plugins/framework/plugins/cli/plugins/cli-crash/cli";
 
 /**
  * Process-boundary harness for the CLI. Commander's async actions reject
@@ -15,7 +15,7 @@ import {
  * spawned the CLI — for an auto-build that is a backend that streams them to a
  * log channel and is itself restarted moments later — so a printed-only error is
  * routinely the one copy nobody can find afterwards. The record is what lets the
- * build's exit-time verdict name its own cause in `build.log`; see ./cli-crash.ts.
+ * build's exit-time verdict name its own cause in `build.log`; see the `cli-crash` plugin.
  */
 export async function runCli(
   program: Command,

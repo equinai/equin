@@ -6,8 +6,10 @@ The machinery an **op command** runs on — the shared half of `build`, `check`,
 Broadcasts, the deploy receipt, fatal-signal exits, signal-origin attribution,
 lane classification, the op profiler (its spans feed the `build-progress`
 sibling's durable log), the duress
-gate (`admission-valve.ts`), the nested-check subprocess, build-output rendering, crash
-recording — and the whole lifecycle of a **direct op**.
+gate (`admission-valve.ts`), the nested-check subprocess, build-output rendering
+— and the whole lifecycle of a **direct op**. (The crash record is the
+`cli-crash` sibling's: the CLI host loads it on every call, so it is no part
+of this barrel.)
 
 ## `withDirectOp` — one lifecycle for the ops whose only ticket is the host grant
 
@@ -206,8 +208,6 @@ the shared Playwright harness.
     - `framework/cli/build-progress.buildProgressSpanEnd`
     - `framework/cli/build-progress.buildProgressSpanStart`
     - `infra/jobs/supervised-job.cliExecContext`
-    - `infra/jobs/supervised-job.takeRunErrorPath`
-    - `infra/jobs/supervised-job.writeRunErrorSync`
     - `installer.enterBuildSubStep`
     - `tasks/task-track.checkoutTrack`
   - Exports (types):
@@ -241,7 +241,6 @@ the shared Playwright harness.
     - `buildProfilerStart`
     - `checkBroadcasts`
     - `checkValveGuard`
-    - `claimRunErrorFile`
     - `createValveDeps`
     - `emitVerdict`
     - `FATAL_SIGNAL_EXITS`
@@ -256,8 +255,6 @@ the shared Playwright harness.
     - `publishLane`
     - `pushBuildSpan`
     - `readBuildReceiptSync`
-    - `readCliCrash`
-    - `recordCliCrash`
     - `renderVerdict`
     - `reportInterruptedPredecessorSync`
     - `resolveBuildReceiptSync`

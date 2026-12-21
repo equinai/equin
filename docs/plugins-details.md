@@ -41620,7 +41620,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`build`** — `./equin build` — the deploy command: codegen, migrations, web dist and backend restart for this checkout, or a composition's hermetic artifact set.
           - Cli:
             - Uses: 78 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
-              - `framework/cli/op-runtime` ×30
+              - `framework/cli/op-runtime` ×29
               - `installer` ×5
               - `framework/cli/bootstrap` ×4
               - `framework/cli/build-progress` ×4
@@ -41638,6 +41638,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `build/run-ledger.createBuildRunRecorder`
               - `build/step-baseline.judgeBuildSteps`
               - `framework/cli/build/build-steps.runBuildSteps`
+              - `framework/cli/cli-crash.readCliCrash`
               - `framework/cli/doctor.assertPrerequisites`
               - `framework/cli/git-artifacts.registerMergeDrivers`
               - `framework/tooling/checks/type-check.readTypeCheckTree`
@@ -41752,6 +41753,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `plugin-meta/plugin-records.verifyRecordsAgainst`
           - Exemptions:
             - Exempts itself from: `check-runner-safety/no-adhoc-check-runner` — `cli/run.ts` (sanctioned)
+        - **`cli-crash`** — The one record of the exception ending a CLI process: recordCliCrash (runCli's way out), readCliCrash (the build's verdict guard, at exit) and claimRunErrorFile (a supervised run's child also writes it to the run's error file). A leaf, apart from op-runtime, because the CLI host loads it on every ./equin call.
+          - Cli:
+            - Uses:
+              - `infra/jobs/supervised-job.takeRunErrorPath`
+              - `infra/jobs/supervised-job.writeRunErrorSync`
+            - Exports (values):
+              - `claimRunErrorFile`
+              - `readCliCrash`
+              - `recordCliCrash`
+          - Cross-plugin:
+            - Imported by: `framework/cli/build`
         - **`cli-name`** — The CLI's own name, as data: CLI_NAME (`equin`, what agents type and the CLI calls itself), CLI_NAMES (every repo-root executable that runs it, the legacy shim included), isCliName and CLI_NAME_PATTERN for matchers over command text. A dependency-free leaf, so a guard, a spawn site or a browser bundle can import it.
           - Core:
             - Uses: `framework/product-name.LEGACY_IDS`
@@ -41882,8 +41894,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/build-progress.buildProgressSpanEnd`
               - `framework/cli/build-progress.buildProgressSpanStart`
               - `infra/jobs/supervised-job.cliExecContext`
-              - `infra/jobs/supervised-job.takeRunErrorPath`
-              - `infra/jobs/supervised-job.writeRunErrorSync`
               - `installer.enterBuildSubStep`
               - `tasks/task-track.checkoutTrack`
             - Exports (types):
@@ -41917,7 +41927,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `buildProfilerStart`
               - `checkBroadcasts`
               - `checkValveGuard`
-              - `claimRunErrorFile`
               - `createValveDeps`
               - `emitVerdict`
               - `FATAL_SIGNAL_EXITS`
@@ -41932,8 +41941,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `publishLane`
               - `pushBuildSpan`
               - `readBuildReceiptSync`
-              - `readCliCrash`
-              - `recordCliCrash`
               - `renderVerdict`
               - `reportInterruptedPredecessorSync`
               - `resolveBuildReceiptSync`
@@ -49719,8 +49726,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `takeRunErrorPath`
               - `writeRunErrorSync`
           - Cross-plugin:
-            - Imported by: 45 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
-              - `framework` ×12
+            - Imported by: 46 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
+              - `framework` ×13
               - `apps` ×8
               - `infra` ×8
               - `build` ×3

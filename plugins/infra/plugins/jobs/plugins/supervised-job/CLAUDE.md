@@ -100,7 +100,7 @@ the `@ts-expect-error` for each.
     "crashed".
   - **The run's error file** (`worktreeArtifacts.runError`, named to the child
     as `SUPERVISED_RUN_ERROR` by the shim's env): an `./equin` command's
-    `runCli` writes its uncaught exception there (op-runtime's
+    `runCli` writes its uncaught exception there (cli-crash's
     `recordCliCrash`), message first and head-capped, and takes the variable
     out of its environment at start so a command it spawns cannot write over
     it. Without it, an `argv` child's error was the transcript's last 2 KB —
@@ -985,8 +985,8 @@ construction, and the job and the body it spawns cannot drift apart.
     - `takeRunErrorPath`
     - `writeRunErrorSync`
 - Cross-plugin:
-  - Imported by: 45 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `framework` ×12
+  - Imported by: 46 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `framework` ×13
     - `apps` ×8
     - `infra` ×8
     - `build` ×3

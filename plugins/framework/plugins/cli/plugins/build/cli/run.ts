@@ -96,7 +96,6 @@ import {
   printStepBlocks,
   publishLane,
   pushBuildSpan,
-  readCliCrash,
   reportInterruptedPredecessorSync,
   runCheckSubprocess,
   signalOriginTap,
@@ -110,6 +109,7 @@ import {
   type ValveDeps,
   type Verdict,
 } from "@plugins/framework/plugins/cli/plugins/op-runtime/cli";
+import { readCliCrash } from "@plugins/framework/plugins/cli/plugins/cli-crash/cli";
 import {
   getWorktreeRoot,
   spawnCaptured,

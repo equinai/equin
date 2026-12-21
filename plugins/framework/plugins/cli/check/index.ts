@@ -535,6 +535,66 @@ const declarationsLightCheck: Check = {
 };
 
 /**
+ * The CLI host's OWN eager closure — `bin/cli.ts` with every `import()` cut, so
+ * the command declarations (measured one by one above) and every command body
+ * are left out — may reach no npm package but {@link HOST_PACKAGES}.
+ *
+ * No flaw: one barrel per runtime is the boundary design, and evaluating a
+ * barrel evaluates everything it re-exports, whatever symbol an importer names.
+ * What a process may load at start is a budget on its closure, which no import
+ * site can state; this check is that budget for the host. The host is loaded by
+ * every `./equin` call, `--help` included, so one barrel import for one helper
+ * moves that barrel's whole machinery onto every call. It did: `bin/run-cli.ts`
+ * imported the crash record from `op-runtime/cli`, whose barrel reaches host
+ * admission, the check runner and the task-track read: 177 → 773 modules, plus
+ * lexical, drizzle-orm, jsonc-parser, @noble/hashes and fractional-indexing —
+ * ~0.4 s CPU and ~30 MB RSS of every call, half the CLI's start (measured
+ * 2026-12-21; the crash record is now the `cli-crash` leaf). An npm package is
+ * the measurable trace of such a closure: the op machinery always reaches one.
+ */
+const HOST_PACKAGES: ReadonlySet<string> = new Set([
+  // The CLI's parser: the host is the one place that builds the program.
+  "commander",
+  // Validation, reached by the host's own small helpers (call hand-off); ~25 ms.
+  "zod",
+]);
+
+const hostLightCheck: Check = {
+  id: "cli:host-light",
+  description:
+    "the CLI host (bin/cli.ts, every import() cut) must reach no npm package but commander and zod — it loads on every ./equin invocation, so a barrel it imports for one helper is paid by every command",
+  async run(ctx) {
+    const { external, importChain } = await fileSetImportClosures(
+      await ctx.repo(),
+      [CLI_BODY],
+      { dynamicImports: "cut" },
+    );
+    const offenders = [...external]
+      .filter(
+        ([spec]) =>
+          !resolvesWithoutNodeModules(spec) && !HOST_PACKAGES.has(spec),
+      )
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([spec, importers]) => {
+        const via = importChain([...importers].sort()[0]!);
+        return `${spec}\n        via ${via.join("\n          → ")}`;
+      });
+    if (offenders.length === 0) return { ok: true };
+    return {
+      ok: false,
+      message:
+        `${CLI_BODY} eagerly reaches ${offenders.length} npm package(s) beyond ` +
+        `${[...HOST_PACKAGES].join(", ")}, paid by every ./equin call:\n    ` +
+        offenders.join("\n    "),
+      hint:
+        "Import the one thing the host needs from a leaf plugin whose barrel carries only it (as " +
+        "`cli-crash` does for the crash record), or load it with `await import()` where it is used. " +
+        "Do not widen HOST_PACKAGES for a package the host only reaches through a barrel.",
+    };
+  },
+};
+
+/**
  * No two plugins may claim the same verb.
  *
  * The failure this prevents is silent, which is why it is worth a check rather
@@ -616,5 +676,6 @@ export default [
   manifestFreezeCheck,
   bootstrapPackageFreeCheck,
   declarationsLightCheck,
+  hostLightCheck,
   commandNamesUniqueCheck,
 ];
