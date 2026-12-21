@@ -243,7 +243,14 @@ async function pingCurrentStart(repo: string): Promise<void> {
   const secret = f.secret;
   // Stamped before asking: an answer read after a sleep proves nothing of it.
   const asked = clockStampNow().sleep;
-  const ping = await pingForwarderHook(pingGh, repo);
+  // A hook not active yet is this start's, mid-activation (`pingForwarderHook`)
+  // — unless a sleep that can cost a hook has passed since it was last known
+  // held: then it is a loss, never revived.
+  const ping = await pingForwarderHook(
+    pingGh,
+    repo,
+    !sleptEnoughToLoseHook(f.heldAt, asked),
+  );
   // Still this start's: a respawn mints a new secret first.
   if (f.secret !== secret) return;
   if (ping.kind === "pinged") {

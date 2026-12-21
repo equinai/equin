@@ -60,16 +60,14 @@ through `githubWatches()` / `watchedRepos()` / `watchFor()` /
   2 s sleep / 5 s dark-wake loop otherwise listed every repo's hooks every
   ~10 s (report-1797731100-ddiyia). And a ping that finds no hook answers
   `no-hook` instead of throwing. Either way a start with no hook, or with
-  its hook deactivated, is ended and started again at once
+  its hook inactive after such a sleep, is ended and started again at once
   (`replaceNow`, `infra/spawn/daemon`): logged, and on the health row as
   `reconnecting` with why. A fresh start that finds no hook again right
   after a replacement, with no sleep between, is reported rather than
   replaced again (something else removes the hook; no replace loop).
 - **No forwarder work runs in a dark wake.** A lid-shut Mac dark-wakes for
-  ~2 s every ~15 min; a start made there has its hook deactivated as the
-  machine sleeps again, before any sleep is measurable, so the guard above
-  filed a crash at every dark wake (report-1797732519-qui1in,
-  report-1797738255-qsaxgd, report-1797746555-z474zb). Pings, hook checks,
+  ~2 s every ~15 min; a start made there loses its socket as the machine
+  sleeps again, before any sleep is measurable. Pings, hook checks,
   replacements and catch-ups are held while the sleep clock reads a dark wake
   (`heldByDarkWake`, the ledger's `held`): they stay owed and run at the next
   full wake — a wake from sleep, or a dark wake turning full with no sleep
@@ -108,7 +106,14 @@ to the `github-events` log channel beside it.
   that ping can land on no listener (relay 404) and is never sent again. Once
   the extension writes `FORWARDER_READY_LINE` (its socket is open; again after
   each reconnect it makes itself), `pingForwarderHook` asks GitHub for another
-  (`POST repos/<r>/hooks/<id>/pings`). And any delivery the current forwarder
+  (`POST repos/<r>/hooks/<id>/pings`). **It activates the hook first**: the
+  extension creates its hook `active: false` and PATCHes it active only
+  AFTER that line, so a ping reading it in between must not take inactive
+  for a loss. The same idempotent PATCH makes it active whichever lands
+  first — unless a hook-costing sleep passed since the start (a ping still
+  owed at a wake): then inactive is a loss, replaced. The wake's hook check still
+  reads `active`: it only sees hooks a ping or delivery named, already
+  active. And any delivery the current forwarder
   signed also marks it `connected` (owing the catch-up a ping would have).
   **The ping is owed until GitHub accepts one** (`forwarderPings`, the same
   owed-work ledger as the catch-up): until then the forwarder stays
