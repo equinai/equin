@@ -62,6 +62,15 @@ capability (the `capability` leaf sub-plugin, so mandate presets reached from
   - Register:
     - `defineJob('self-compact.send')`
     - `mcpTool('compact_context')`
+- Cross-plugin:
+  - Imported by: `conversations/conversation-view/jsonl-viewer/tool-call/compact-context`
+- Core:
+  - Exports (types):
+    - `CompactContextAnswer`
+    - `ReadCompactContextAnswer`
+  - Exports (values):
+    - `formatCompactContextAnswer`
+    - `readCompactContextAnswer`
 - Sub-plugins:
   - **`capability`** — The context.compact mandate capability as plain data. A leaf, so a mandate author (mandate-presets, reached from conversations) can grant it without a cycle through self-compact, which imports…
 

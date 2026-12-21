@@ -616,3 +616,40 @@ describe("buildJsonlEvents — a cross-session message", () => {
     expect(events.map((e) => e.kind)).toEqual(["meta-prompt"]);
   });
 });
+
+describe("call-started lines", () => {
+  test("are not drawn: the call is already its tool_use's row", async () => {
+    const events = await buildJsonlEvents(
+      [
+        toolUse,
+        {
+          type: "call-started",
+          sessionId: "s1",
+          timestamp: AT,
+          toolUseId: "toolu_1",
+          name: "Bash",
+          input: {},
+          promptUuid: "p1",
+          lastRowUuid: "a1",
+        },
+      ],
+      noImages,
+    );
+    expect(events.map((e) => e.kind)).toEqual(["tool-call"]);
+  });
+
+  test("a line type the parser does not know is still an unknown event", async () => {
+    const events = await buildJsonlEvents(
+      [{ type: "brand-new-line", timestamp: AT }],
+      noImages,
+    );
+    expect(events).toEqual([
+      {
+        kind: "unknown",
+        at: AT,
+        type: "brand-new-line",
+        raw: { type: "brand-new-line", timestamp: AT },
+      },
+    ]);
+  });
+});

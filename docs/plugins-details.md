@@ -26688,8 +26688,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `JsonlViewer.ContextRole`
               - `JsonlViewer.Overlay`
               - `JsonlViewer.TranscriptEnd`
-            - Slot contributors: 60 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
-              - `JsonlViewer.ContextRole` ×32
+            - Slot contributors: 61 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
+              - `JsonlViewer.ContextRole` ×33
               - `JsonlViewer.EventRenderer` ×18
               - `JsonlViewer.Overlay` ×4
               - `JsonlViewer.EventFilter` ×3
@@ -26811,11 +26811,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.liveValue`
               - `packages/list-bound.wholeList`
             - Exports (types):
+              - `EventRendererKey`
               - `JsonlEventsQuery`
               - `TranscriptEventRow`
               - `TranscriptMeta`
             - Exports (values):
               - `eventKey`
+              - `eventRendererKey`
               - `getTranscriptImage`
               - `JSONL_EVENTS_MAX`
               - `JSONL_EVENTS_PAGE`
@@ -26842,8 +26844,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by: 56 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
-              - `conversations` ×52
+            - Imported by: 57 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
+              - `conversations` ×53
               - `active-data/plugin-link`
               - `apps/places/places-map`
               - `network/live`
@@ -26942,8 +26944,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`attachment`** — Renders attachment JSONL events with subtype dispatch to per-attachment renderer plugins.
               - Web:
                 - Slots: `JsonlViewerAttachment.Renderer`
-                - Slot contributors: 28 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md)
-                  - `JsonlViewerAttachment.Renderer` ×28
+                - Slot contributors: 29 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md)
+                  - `JsonlViewerAttachment.Renderer` ×29
                 - Contributes:
                   - `JsonlViewer.EventRenderer` "attachment" → `AttachmentRow`
                   - `JsonlViewer.ContextRole` "attachment:unrendered"
@@ -26964,8 +26966,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/color-palette --muted-foreground`
                   - `ui/tokens/font-family --font-mono`
                   - `ui/tokens/shape --spacing`
-                - Imported by: 28 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md)
-                  - `conversations` ×28
+                - Imported by: 29 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md)
+                  - `conversations` ×29
               - Core:
                 - Exports (types):
                   - `AttachmentEvent`
@@ -27436,6 +27438,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                     - Uses tokens:
                       - `ui/tokens/color-palette --foreground`
                       - `ui/tokens/shape --spacing`
+                - **`thinking-drop`** — Renders the thinking_drop attachment — a model request that dropped earlier thinking blocks from the context — as one quiet line in the context fold: how many blocks were dropped and from how many turns, why (prefix mismatch, other…), and how many the request still sent.
+                  - Web:
+                    - Contributes:
+                      - `JsonlViewerAttachment.Renderer` "thinking_drop" → `ThinkingDropView`
+                      - `JsonlViewer.ContextRole` "attachment:thinking_drop"
+                    - Uses:
+                      - `conversations/conversation-view/jsonl-viewer.EventLine`
+                      - `conversations/conversation-view/jsonl-viewer/attachment.attachmentRenderer`
+                      - `ui/icons.Icon`
+                  - Cross-plugin:
+                    - Uses tokens:
+                      - `ui/tokens/color-palette --foreground`
+                      - `ui/tokens/shape --spacing`
+                  - Core:
+                    - Exports (types): `ThinkingDrop`
+                    - Exports (values): `readThinkingDrop`
                 - **`tool-output-notice`** — Renders the harness's notes about a tool's output — a Read that came back partial, and a Bash command whose output only the agent saw.
                   - Web:
                     - Contributes:
@@ -28126,8 +28144,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Slots:
                   - `renderer`
                   - `JsonlViewerTool.Footer`
-                - Slot contributors: 35 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/REFERENCE.md)
-                  - `renderer` ×34
+                - Slot contributors: 36 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/REFERENCE.md)
+                  - `renderer` ×35
                   - `JsonlViewerTool.Footer` ← `debug.browser-recordings`
                 - Contributes:
                   - `JsonlViewer.EventRenderer` "tool-call" → `ToolCallRow`
@@ -28211,8 +28229,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/type-scale --font-weight-medium`
                   - `ui/tokens/type-scale --font-weight-normal`
                   - `ui/tokens/type-scale --line-height-caption`
-                - Imported by: 39 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/REFERENCE.md)
-                  - `conversations` ×35
+                - Imported by: 40 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/REFERENCE.md)
+                  - `conversations` ×36
                   - `apps` ×2
                   - `debug/browser-recordings`
                   - `reports/tool-input-drift`
@@ -28413,6 +28431,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `ui/tokens/color-palette --muted-foreground`
                       - `ui/tokens/color-palette --primary-text`
                       - `ui/tokens/font-family --font-mono`
+                      - `ui/tokens/type-scale --font-scale`
+                      - `ui/tokens/type-scale --font-size-caption`
+                      - `ui/tokens/type-scale --font-weight-normal`
+                      - `ui/tokens/type-scale --line-height-caption`
+                - **`compact-context`** — Renders compact_context MCP tool calls as one line: what the agent continues with once compacted, and · queued once the request was recorded; inside, what the summary must keep and the continuation, as markdown.
+                  - Web:
+                    - Contributes: `renderer` "__compact_context$" → `ParsedToolView`
+                    - Uses:
+                      - `conversations/conversation-view/jsonl-viewer/tool-call.JsonlViewerTool`
+                      - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallCard`
+                      - `conversations/conversation-view/jsonl-viewer/tool-call.ToolSection`
+                      - `primitives/css/spacing.Stack`
+                      - `primitives/css/text.Text`
+                      - `primitives/markdown.Markdown`
+                  - Cross-plugin:
+                    - Uses tokens:
+                      - `ui/tokens/color-palette --destructive`
+                      - `ui/tokens/color-palette --muted-foreground`
                       - `ui/tokens/type-scale --font-scale`
                       - `ui/tokens/type-scale --font-size-caption`
                       - `ui/tokens/type-scale --font-weight-normal`
@@ -31557,6 +31593,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Register:
           - `defineJob('self-compact.send')`
           - `mcpTool('compact_context')`
+      - Cross-plugin:
+        - Imported by: `conversations/conversation-view/jsonl-viewer/tool-call/compact-context`
+      - Core:
+        - Exports (types):
+          - `CompactContextAnswer`
+          - `ReadCompactContextAnswer`
+        - Exports (values):
+          - `formatCompactContextAnswer`
+          - `readCompactContextAnswer`
       - Plugins:
         - **`capability`** — The context.compact mandate capability as plain data. A leaf, so a mandate author (mandate-presets, reached from conversations) can grant it without a cycle through self-compact, which imports conversations.
           - Core:
@@ -64653,9 +64698,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 536 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 537 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×145
-              - `conversations` ×85
+              - `conversations` ×86
               - `primitives` ×63
               - `debug` ×39
               - `ui` ×36
@@ -65022,9 +65067,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×52
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×3
-            - Imported by: 516 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 517 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×150
-              - `conversations` ×91
+              - `conversations` ×92
               - `primitives` ×55
               - `debug` ×40
               - `page` ×26
@@ -69889,8 +69934,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×4
           - `ui/tokens/shape` ×3
           - `ui/tokens/font-family --font-mono`
-        - Imported by: 28 plugins — full list in [`plugins/primitives/plugins/markdown/REFERENCE.md`](../plugins/primitives/plugins/markdown/REFERENCE.md)
-          - `conversations` ×15
+        - Imported by: 29 plugins — full list in [`plugins/primitives/plugins/markdown/REFERENCE.md`](../plugins/primitives/plugins/markdown/REFERENCE.md)
+          - `conversations` ×16
           - `tasks` ×5
           - `active-data` ×2
           - `debug` ×2
@@ -82214,9 +82259,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 688 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 690 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×201
-          - `conversations` ×131
+          - `conversations` ×133
           - `primitives` ×62
           - `page` ×51
           - `fields` ×45
@@ -83591,9 +83636,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `colorPaletteGroup`
               - `DEFAULT_DARK_PRIMARY_TEXT`
           - Cross-plugin:
-            - Tokens used by: 627 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 629 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×154
-              - `conversations` ×97
+              - `conversations` ×99
               - `primitives` ×93
               - `debug` ×45
               - `page` ×34
@@ -84296,9 +84341,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 455 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 456 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `apps` ×98
-              - `conversations` ×96
+              - `conversations` ×97
               - `primitives` ×67
               - `page` ×36
               - `debug` ×28
@@ -84614,9 +84659,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 261 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+            - Tokens used by: 262 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
               - `apps` ×77
-              - `conversations` ×41
+              - `conversations` ×42
               - `primitives` ×40
               - `debug` ×15
               - `plugin-meta` ×14

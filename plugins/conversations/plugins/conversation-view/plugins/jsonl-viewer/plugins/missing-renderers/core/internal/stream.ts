@@ -14,7 +14,7 @@ export type MissingRendererKind = (typeof MISSING_RENDERER_KINDS)[number];
 
 export const ReportMissingRendererBodySchema = z.object({
   kind: z.enum(MISSING_RENDERER_KINDS),
-  /** The dispatch key nothing matched: a tool name, an event kind, an attachment subtype. */
+  /** The dispatch key nothing matched: a tool name, an event kind (`unknown:<line type>` for a line the parser does not know), an attachment subtype. */
   key: z.string().min(1).max(200),
   /** The conversation the row was seen in, when the transcript has one. */
   conversationId: z.string().min(1).nullable(),

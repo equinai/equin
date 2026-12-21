@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Mcp } from "@plugins/infra/plugins/mcp/server";
 import { granted } from "@plugins/tasks/plugins/orchestration/plugins/mandate/server";
 import { contextCompact } from "@plugins/conversations/plugins/self-compact/plugins/capability/core";
+import { formatCompactContextAnswer } from "../../core";
 import { requestCompaction } from "./compaction";
 
 export const compactContextTool = Mcp.tool({
@@ -30,7 +31,7 @@ Call it, then end your turn. Calling it again before then replaces the earlier r
       content: [
         {
           type: "text",
-          text: "Compaction queued: it runs once this turn ends. End your turn now.",
+          text: formatCompactContextAnswer({ kind: "queued" }),
         },
       ],
     };

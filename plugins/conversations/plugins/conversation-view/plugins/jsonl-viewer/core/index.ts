@@ -16,3 +16,5 @@ export type {
 } from "./protocol";
 export { eventKey } from "./event-key";
 export { getTranscriptImage, transcriptImage } from "./image-url";
+export { eventRendererKey } from "./renderer-key";
+export type { EventRendererKey } from "./renderer-key";

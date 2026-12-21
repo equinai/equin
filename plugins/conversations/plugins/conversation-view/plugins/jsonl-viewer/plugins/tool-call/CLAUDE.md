@@ -30,8 +30,8 @@ JsonlViewerTool.Renderer({ match, icon?, input: Schema, partialInput?: PartialSc
   - Slots:
     - `renderer`
     - `JsonlViewerTool.Footer`
-  - Slot contributors: 35 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `renderer` ×34
+  - Slot contributors: 36 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `renderer` ×35
     - `JsonlViewerTool.Footer` ← `debug.browser-recordings`
   - Contributes:
     - `JsonlViewer.EventRenderer` "tool-call" → `ToolCallRow`
@@ -115,8 +115,8 @@ JsonlViewerTool.Renderer({ match, icon?, input: Schema, partialInput?: PartialSc
     - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --line-height-caption`
-  - Imported by: 39 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×35
+  - Imported by: 40 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×36
     - `apps` ×2
     - `debug/browser-recordings`
     - `reports/tool-input-drift`
@@ -126,6 +126,7 @@ JsonlViewerTool.Renderer({ match, icon?, input: Schema, partialInput?: PartialSc
   - **`ask-user-question`** [exempt] — Renders AskUserQuestion tool calls with question headers, option lists, and answer highlights.
   - **`bash`** — Renders Bash tool calls with a syntax-highlighted command, optional description label, and ANSI-stripped output.
   - **`browser-tools`** — Renders browser calls — the agent browser's browser_* MCP tools and the Claude in Chrome extension's tools (computer, navigate, tabs, read_page, …, any of them) — as the salient input (URL with an…
+  - **`compact-context`** — Renders compact_context MCP tool calls as one line: what the agent continues with once compacted, and · queued once the request was recorded; inside, what the summary must keep and the continuation…
   - **`edit`** — Renders Edit and MultiEdit tool calls as side-by-side syntax-highlighted diffs.
   - **`exit-clean`** — Renders exit_clean MCP tool calls from the call's typed result (exit-precondition's readExitCleanResult): an accepted close is one quiet line (all smooth); a refusal reads Close refused, the…
   - **`flag-raise`** — Renders flag_raise MCP tool calls as a warning banner: the items the user must act on, and the details folded under them (or, for a flag raised before the split, its one reason).

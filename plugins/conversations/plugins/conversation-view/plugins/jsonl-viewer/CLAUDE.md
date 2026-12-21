@@ -172,8 +172,8 @@ back.
     - `JsonlViewer.ContextRole`
     - `JsonlViewer.Overlay`
     - `JsonlViewer.TranscriptEnd`
-  - Slot contributors: 60 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `JsonlViewer.ContextRole` ×32
+  - Slot contributors: 61 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `JsonlViewer.ContextRole` ×33
     - `JsonlViewer.EventRenderer` ×18
     - `JsonlViewer.Overlay` ×4
     - `JsonlViewer.EventFilter` ×3
@@ -295,11 +295,13 @@ back.
     - `network/live.liveValue`
     - `packages/list-bound.wholeList`
   - Exports (types):
+    - `EventRendererKey`
     - `JsonlEventsQuery`
     - `TranscriptEventRow`
     - `TranscriptMeta`
   - Exports (values):
     - `eventKey`
+    - `eventRendererKey`
     - `getTranscriptImage`
     - `JSONL_EVENTS_MAX`
     - `JSONL_EVENTS_PAGE`
@@ -326,8 +328,8 @@ back.
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --measure-reading`
-  - Imported by: 56 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×52
+  - Imported by: 57 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×53
     - `active-data/plugin-link`
     - `apps/places/places-map`
     - `network/live`
@@ -341,7 +343,7 @@ back.
   - **`api-request`** — Renders the model API call settings Claude Code logs (model, effort, thinking, max tokens, permission mode, betas, tool set) as a change log: the first call's settings, then one row per call that…
   - **`assistant-text`** — Renders assistant text events in the JSONL viewer, with optional markdown rendering; a text block the agent is still writing (a jsonl-viewer streaming stand-in) is revealed at a steady pace with a…
   - **`assistant-thinking`** — Renders assistant thinking blocks in the JSONL viewer as collapsible sections.
-  - **`attachment`** [exempt] [28 sub-plugins] — Renders attachment JSONL events with subtype dispatch to per-attachment renderer plugins.
+  - **`attachment`** [exempt] [29 sub-plugins] — Renders attachment JSONL events with subtype dispatch to per-attachment renderer plugins.
   - **`background-shells`** — The background-shell surfaces: every background Bash shell of a conversation and its state (useConversationShells, folded from the transcript the view already holds), its live output tail…
   - **`code-listing`** — Renders `cat -n` tool output (`CatNListing`) as a syntax-highlighted, line-numbered listing: parses the gutter off and hands the code to syntax-highlight's `CodeListing`.
   - **`collapsible-card`** — Disclosure-card primitive: the whole header row is the toggle (no chevron; aria-expanded + an Expand/Collapse label carry the state), optional interactive sibling aside (never nested), and a…
@@ -364,7 +366,7 @@ back.
   - **`system`** — Renders system events in the JSONL viewer; an informational notice folds with the harness context around it.
   - **`task-notification`** [exempt] — Renders background task completion notifications in the JSONL viewer, with a button onto the finished task that the owning plugin contributes through TaskNotification.Open (first claim wins).
   - **`teammate-message`** — Renders messages from other Claude sessions (<teammate-message> blocks, and cross-session messages: the sender's task as a chip opening its conversation, the message open) distinctly from human user…
-  - **`tool-call`** [exempt] [32 sub-plugins] — Renders paired tool-call events with exact/pattern/fallback dispatch to per-tool renderer plugins.
+  - **`tool-call`** [exempt] [33 sub-plugins] — Renders paired tool-call events with exact/pattern/fallback dispatch to per-tool renderer plugins.
   - **`transcript-stats`** [4 sub-plugins] — The transcript's status strip: the readings pinned at the foot of the conversation, and the TranscriptStats.Item slot they come from. Owns the reading position — the strip reports the transcript as…
   - **`user-image`** — Renders inline image thumbnails for user-image events.
   - **`user-text`** — Renders user text events in the JSONL viewer.

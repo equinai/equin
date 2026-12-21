@@ -1318,6 +1318,14 @@ export class JsonlEventBuilder {
         continue;
       }
 
+      if (type === "call-started") {
+        // Not drawn on purpose: Claude Code's mark that a tool call began
+        // running (its toolUseId, name and input), written beside the
+        // assistant line that already carries the same tool_use — so the call
+        // is its row already. A second row would repeat it.
+        continue;
+      }
+
       if (type === "file-history-delta") {
         const delta = FileHistoryDeltaSchema.safeParse(obj);
         if (delta.success) {

@@ -8,6 +8,7 @@ import type { JsonlEvent } from "@plugins/conversations/plugins/transcript-sourc
 import type { Conversation } from "@plugins/tasks/plugins/tasks-core/core";
 import { UnknownEventRow } from "./components/unknown-event-row";
 import { PendingContentIndicator } from "./components/pending-content-indicator";
+import { eventRendererKey, type EventRendererKey } from "../core";
 
 /**
  * Pinned beside a transcript's scroller. Takes no props: read the transcript
@@ -93,10 +94,10 @@ export interface EventRendererMeta {
 export const JsonlViewer = {
   EventRenderer: defineDispatchSlot<
     { event: JsonlEvent },
-    JsonlEvent["kind"],
+    EventRendererKey,
     EventRendererMeta
   >({
-    key: (p) => p.event.kind,
+    key: (p) => eventRendererKey(p.event),
     fallback: UnknownEventRow,
     fallbackIs: "stand-in",
     docLabel: (c) => String(c.match),

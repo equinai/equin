@@ -2664,6 +2664,10 @@
       "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-team-context",
       "version": "0.0.1",
     },
+    "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/thinking-drop": {
+      "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-thinking-drop",
+      "version": "0.0.1",
+    },
     "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/tool-output-notice": {
       "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-tool-output-notice",
       "version": "0.0.1",
@@ -2778,6 +2782,10 @@
     },
     "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/browser-tools": {
       "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-browser-tools",
+      "version": "0.0.1",
+    },
+    "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/compact-context": {
+      "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-compact-context",
       "version": "0.0.1",
     },
     "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/edit": {
@@ -10647,6 +10655,8 @@
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-team-context": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-team-context@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/team-context"],
 
+    "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-thinking-drop": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-thinking-drop@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/thinking-drop"],
+
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-tool-output-notice": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-tool-output-notice@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/tool-output-notice"],
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-background-shells": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-background-shells@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells"],
@@ -10704,6 +10714,8 @@
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-bash": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-bash@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/bash"],
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-browser-tools": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-browser-tools@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/browser-tools"],
+
+    "@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-compact-context": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-compact-context@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/compact-context"],
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-edit": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-tool-call-edit@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/edit"],
 
