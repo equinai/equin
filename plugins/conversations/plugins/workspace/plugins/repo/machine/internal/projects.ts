@@ -104,6 +104,7 @@ async function addProjectNow(
     id: uniqueId(slugOf(name), projects),
     name,
     path: asUserPath(real),
+    writePlaces: [],
   };
   await registry.write([...projects, project]);
   return {

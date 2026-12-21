@@ -522,13 +522,15 @@ agents without tmux, per-namespace paths, the Claude Code health row:
 - **The Agent Bash sandbox is decided at every start** (`bashSandboxOf`,
   `machine/internal/agent-process.ts`): when the switch
   (`infra/launcher/agent-sandbox`, this backend's setting) is on, the launch's
-  workspace lets it decide (`bashSandboxBySwitch`: a worktree) and the launch
+  workspace lets it decide (`bashSandboxBySwitch`: a worktree, a registered
+  repository — launch.json's `bashSandboxWorkspace` keeps whether push runs
+  outside and the repository's declared folders) and the launch
   carries no `sandbox` of its own, launch.json gets `bashSandbox` — the CLI's
   `sandbox` settings built from the write list the session's environment
   delivers (decoded back from `EQUIN_WRITE_PLACES`: the value the Write/Edit
   guard reads), and the scratch, output and home folders. A per-start field,
   never carried over: the switch off unsandboxes an agent at its next start
-  (a running CLI never re-reads its sandbox). On another system than macOS
+  (a running CLI never re-reads its launch's settings; the user's own settings file it does, see agent-sandbox). On another system than macOS
   the launch is refused with the reason. `bin/agent.ts` merges it into the
   settings and adds one in-process hook on `PostToolUse` and
   `PostToolUseFailure` (a refused write shows only the tool's "Operation not

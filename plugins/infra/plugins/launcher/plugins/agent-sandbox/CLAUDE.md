@@ -1,7 +1,7 @@
 # agent-sandbox
 
 The Agent Bash sandbox: Claude Code's OS sandbox (Seatbelt) around the Bash of
-every worktree agent, so a command **and everything it starts** (a test, a
+every worktree agent and every agent in a registered repository, so a command **and everything it starts** (a test, a
 probe script) can write only to the launch's write list. Reads stay open.
 Plan and measurements:
 [`research/2026-12-19-global-agent-output-location.md`](../../../../../../research/2026-12-19-global-agent-output-location.md)
@@ -21,7 +21,51 @@ Plan and measurements:
 - **Only `./equin push` runs outside** (`SANDBOX_EXCLUDED_COMMANDS`), matched
   by the CLI on the exact call: `./equin push -m "…"` as the whole Bash call.
   Not `build`, `test`, `check`, `run` or e2e scripts: `~/films` was made by a
-  test.
+  test. In a worktree only (`pushOutside`): a registered repository runs
+  nothing outside (it lands through the `land` tool, run by the backend).
+- **A registered repository** (the `repo` workspace) gets the same list —
+  its checkout, its repository's git dir, scratch and temp, the output
+  folder, the caches — plus the folders the user declared for it (Settings →
+  Config → projects → Folders its tools write). Measured on a Godot project:
+  git and a headless import work inside; the project's check fails until
+  Godot's data folder (`~/Library/Application Support/Godot`) is declared.
+- **Nothing of `~/.claude` is writable inside, and the user's settings file
+  cannot weaken a session.** Measured with Claude Code 2.1.345 and a
+  throwaway home (task-1797786288-aqkydx):
+  - `~/.claude/settings.json` is a settings source of every session, read
+    live. Written there (from outside), `sandbox.filesystem.allowWrite` and
+    `sandbox.excludedCommands` ADD to a launch's own, and
+    `sandbox.filesystem.disabled: true` turned a running session's sandbox
+    off at its next command. `enabled: false` and `allowUnsandboxedCommands:
+    true` there change nothing; `permissions.additionalDirectories` and
+    `Edit(…)` allow rules neither.
+  - The checkout's own `.claude/settings.json` and `settings.local.json`
+    (which an agent's Write/Edit can reach) are read — an `env` set there
+    arrives — but their `sandbox` lists, `filesystem.disabled`,
+    `additionalDirectories` and `Edit(…)` rules change nothing: Claude Code
+    drops a repository's entries under `allowUnsandboxedCommands: false`.
+  - Claude Code itself refuses a sandboxed command's writes to that file
+    (append, overwrite, `rm`, `mv` over it, a symlink, a hard link, renaming
+    `~/.claude`), to `~/.claude.json` and to most of `~/.claude` (`skills`,
+    `commands`, `agents`, `plugins`, `hooks`, `projects`, `CLAUDE.md`), even
+    with the folder on the write list. Other names there (`plans`, `tasks`,
+    `teams`, `cache`, `keybindings.json`, any new one) were writable.
+  - So the list no longer holds `~/.claude` nor `~/.claude.json`
+    (agent-write-places): Bash needs neither — the CLI writes its own state
+    from outside the sandbox, a command's working files are under
+    `/tmp/claude-<uid>` — and every switch that weakens the sandbox is set
+    strict in the launch's settings (`STRICT_SWITCHES`), which outrank the
+    user file for a single value. The lists cannot be closed that way: they
+    are the user's to write, and no tool of an agent can (the Write/Edit
+    guard reads the `files` places only).
+- **Not a wall against an agent that means to get out.** The data root is on
+  the list (builds, the database), and with it this switch's own config file,
+  each agent's launch.json and the database; a worktree's guards and
+  `./equin` (which `push` runs outside) are files of its own checkout, and a
+  hook written into a checkout's `.claude/settings.local.json` runs outside
+  like every hook. The
+  sandbox stops code that writes where it should not, by mistake or by
+  habit; it does not contain a hostile one.
 - **macOS only** (`agentSandboxSupport`): elsewhere a launch with the switch
   on is refused with the reason, never started unsandboxed. On Linux a
   sandboxed command cannot reach the gateway on localhost (docs, not measured).
@@ -31,6 +75,17 @@ Plan and measurements:
   (`$EQUIN_SCRATCH`, `$EQUIN_OUTPUT/<topic>/`) and that a folder outside the
   list needs the user. Each refusal is recorded as an `agent-sandbox-refusal`
   report (Debug → Reports), one row per folder aimed at (`refusalPlaceOf`).
+- **A refusal whose output the command discarded is not seen**
+  (`mkdir ~/x 2>/dev/null`): the write is still refused, but there is no
+  hint and no report. It can be seen: `log stream --predicate 'sender ==
+  "Sandbox"'` (no privilege needed) prints each denial with its operation,
+  path, process name and pid, and a tag Claude Code puts in its profile
+  (`CMD64_<hash>_END__<id>_SBX`, the id per CLI process). Not built: the log
+  is the whole machine's (about 14 denials a second with two agents idle,
+  most of them every sandboxed command's startup noise); telling whose
+  denial it is needs either that undocumented tag or the parents of a
+  process that has usually exited; and it is one more long-lived child per
+  agent. Worth it only if Claude Code hands the denials to a hook itself.
 - **Known limits inside** (Claude Code 2.1.345): Chromium cannot start
   (`layout-geometry`, e2e scripts launching their own browser; `--attach` to a
   browser started outside works); `ps`, `pgrep` and signals to outside
@@ -43,7 +98,7 @@ Plan and measurements:
 
 ## Plugin reference
 
-- Description: Registers the Agent Bash sandbox switch for Settings → Config. Registers the Agent Bash sandbox switch (Settings → Config): run every worktree agent's Bash inside Claude Code's OS sandbox, writing only to the launch's declared write list. Off by default.
+- Description: Registers the Agent Bash sandbox switch for Settings → Config. Registers the Agent Bash sandbox switch (Settings → Config): run the Bash of every agent in a worktree or a registered repository inside Claude Code's OS sandbox, writing only to the launch's declared write list. Off by default.
 - Web:
   - Contributes: `ConfigV2.WebRegister` "agent-sandbox"
   - Uses: `config_v2.ConfigV2`

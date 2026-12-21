@@ -6,11 +6,14 @@ import type { WritePlace } from "@plugins/infra/plugins/launcher/plugins/agent-w
 // Part 0).
 
 /**
- * The one command run outside the sandbox: it fast-forwards the main checkout
- * and talks to the remote, and allowing the main checkout would allow every
- * worktree. Matched by the CLI on the exact shape of the call: only
- * `./equin push …` as the WHOLE Bash call runs outside — behind `cd … &&`,
- * with a `$(…)`, a redirection or a full path it stays inside, and fails.
+ * The one command run outside the sandbox, in a workspace that lands by push
+ * (a worktree): it fast-forwards the main checkout and talks to the remote,
+ * and allowing the main checkout would allow every worktree. Matched by the
+ * CLI on the exact shape of the call: only `./equin push …` as the WHOLE Bash
+ * call runs outside — behind `cd … &&`, with a `$(…)`, a redirection or a
+ * full path it stays inside, and fails. No other workspace gets it: a
+ * registered repository lands through the `land` tool, and a file named
+ * `equin` in its checkout would run outside.
  */
 export const SANDBOX_EXCLUDED_COMMANDS: readonly string[] = ["./equin push *"];
 
@@ -32,9 +35,45 @@ const SOCKET_ONLY_PLACES: readonly string[] = [
  */
 const MACH_LOOKUPS: readonly string[] = ["com.apple.FSEvents"];
 
-/** macOS spells `/tmp` as a link to `/private/tmp`; the profile matches real paths. */
+/**
+ * Every switch that weakens the sandbox, set to its strict value. The
+ * launch's settings outrank the user's own settings file for a single value,
+ * so set here none of them can be turned on from `~/.claude/settings.json` —
+ * which every session loads and re-reads live. Left unset, the user file's
+ * value applies: measured with Claude Code 2.1.345 (task-1797786288-aqkydx),
+ * `sandbox.filesystem.disabled: true` written there mid-session let the
+ * session's next command write anywhere, and no longer once `false` is set
+ * here. The others are set on the same rule (accepted by 2.1.345, each one's
+ * effect not measured). `enabled` and `allowUnsandboxedCommands` are set
+ * below: the user file's values for them were measured to change nothing.
+ *
+ * Not closable this way: the lists. Claude Code ADDS the user file's
+ * `filesystem.allowWrite` and `excludedCommands` to the launch's (measured:
+ * both widen a session). Those are the user's to write; an agent cannot,
+ * because nothing of `~/.claude` is on its write list (agent-write-places)
+ * nor open to its Write/Edit tools (`main-edits`). The settings files of
+ * the checkout itself, which an agent can edit, add nothing: measured, their
+ * `sandbox` lists and `filesystem.disabled` are dropped under
+ * `allowUnsandboxedCommands: false` (their `env` is read).
+ */
+const STRICT_SWITCHES = {
+  enableWeakerNestedSandbox: false,
+  enableWeakerNetworkIsolation: false,
+  allowAppleEvents: false,
+  allowNestedUserNamespaces: false,
+  allowNewRepositories: false,
+} as const;
+
+/**
+ * macOS spells `/tmp` and `/var` as links into `/private`; the profile
+ * matches real paths, a command names either.
+ */
 function spellings(path: string): string[] {
-  return path === "/tmp" ? ["/tmp", "/private/tmp"] : [path];
+  if (path === "/tmp") return ["/tmp", "/private/tmp"];
+  if (path.startsWith("/private/var/"))
+    return [path, path.slice("/private".length)];
+  // A folder the user declared as they type it (`/var/tmp/x`).
+  return path.startsWith("/var/") ? [path, `/private${path}`] : [path];
 }
 
 /** Where the sandbox can run. */
@@ -93,10 +132,15 @@ export function agentSandboxDecision(at: {
  * - localhost: listen and connect (the gateway, a test's own server). Other
  *   hosts go through the sandbox's proxy, allowed by the bypass permission
  *   mode agents run in;
- * - Mach lookups: the file events service ({@link MACH_LOOKUPS}).
+ * - Mach lookups: the file events service ({@link MACH_LOOKUPS});
+ * - nothing weaker from the user's settings file ({@link STRICT_SWITCHES}).
  */
 export function agentSandboxSettings(
   places: readonly WritePlace[],
+  at: {
+    /** The workspace lands by `./equin push` (a worktree): {@link SANDBOX_EXCLUDED_COMMANDS} run outside. */
+    pushOutside: boolean;
+  },
 ): Record<string, unknown> {
   const allowWrite = places.flatMap((p) => spellings(p.path));
   return {
@@ -104,10 +148,12 @@ export function agentSandboxSettings(
     failIfUnavailable: true,
     autoAllowBashIfSandboxed: true,
     allowUnsandboxedCommands: false,
-    excludedCommands: [...SANDBOX_EXCLUDED_COMMANDS],
-    filesystem: { allowWrite },
+    ...STRICT_SWITCHES,
+    excludedCommands: at.pushOutside ? [...SANDBOX_EXCLUDED_COMMANDS] : [],
+    filesystem: { allowWrite, disabled: false },
     network: {
       allowLocalBinding: true,
+      allowAllUnixSockets: false,
       allowUnixSockets: [...allowWrite, ...SOCKET_ONLY_PLACES],
       allowMachLookup: [...MACH_LOOKUPS],
     },

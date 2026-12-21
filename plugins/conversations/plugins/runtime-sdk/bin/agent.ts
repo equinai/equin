@@ -369,6 +369,7 @@ const sandboxRefusalHook: HookCallback = (input) => {
         places: box.writePlaces,
         scratchDir: box.scratchDir,
         outputDir: box.outputDir,
+        pushOutside: box.pushOutside,
       }),
     },
   });

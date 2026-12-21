@@ -470,12 +470,25 @@ export const AgentLaunchOptionsSchema = z.preprocess(
     /**
      * The workspace lets the Agent Bash sandbox switch decide whether this
      * agent's Bash is sandboxed (`LaunchFragment.bashSandboxBySwitch`: a
-     * worktree). A launch that is not asked (scratch, an external
-     * repository) is never sandboxed by the switch; a scratch profile's own
+     * worktree, a registered repository). A launch that is not asked
+     * (scratch) is never sandboxed by the switch; a scratch profile's own
      * `sandbox` rides `settings`. For an options file written before the
      * field: see `defaultLegacyFields`.
      */
     bashSandboxBySwitch: z.boolean(),
+    /**
+     * What the workspace says about its sandbox (the fragment's
+     * `pushOutside` and `toolPlaces`). `toolPlaces` join the launch's write
+     * list whether or not the switch is on. Defaulted for an options file
+     * written before the field (Dec 2026), when only a worktree was
+     * sandboxed by the switch: push outside, no folder of its own.
+     */
+    bashSandboxWorkspace: z
+      .object({
+        pushOutside: z.boolean(),
+        toolPlaces: z.array(z.string()),
+      })
+      .default({ pushOutside: true, toolPlaces: [] }),
     /**
      * The Agent Bash sandbox of THIS start, or null when the session's Bash
      * is not sandboxed by the switch: the CLI's `sandbox` settings built
@@ -495,6 +508,8 @@ export const AgentLaunchOptionsSchema = z.preprocess(
         scratchDir: z.string(),
         outputDir: z.string(),
         home: z.string(),
+        /** `./equin push` runs outside (a worktree) — what the refusal hint may say. Defaulted for a file written before the field, when only a worktree was sandboxed. */
+        pushOutside: z.boolean().default(true),
       })
       .nullable()
       .default(null),

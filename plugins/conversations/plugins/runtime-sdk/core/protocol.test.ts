@@ -52,4 +52,18 @@ describe("AgentLaunchOptionsSchema", () => {
     ).toBe(false);
     expect(AgentLaunchOptionsSchema.parse(file).bashSandbox).toBeNull();
   });
+
+  test("a file written before workspaces described their sandbox was a worktree's: push outside, no folder of its own", () => {
+    expect(
+      AgentLaunchOptionsSchema.parse({ ...file, guardsRoot: "/w" })
+        .bashSandboxWorkspace,
+    ).toEqual({ pushOutside: true, toolPlaces: [] });
+    expect(
+      AgentLaunchOptionsSchema.parse({
+        ...file,
+        bashSandboxBySwitch: true,
+        bashSandboxWorkspace: { pushOutside: false, toolPlaces: ["/g"] },
+      }).bashSandboxWorkspace,
+    ).toEqual({ pushOutside: false, toolPlaces: ["/g"] });
+  });
 });

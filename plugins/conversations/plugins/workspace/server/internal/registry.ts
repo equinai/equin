@@ -38,10 +38,22 @@ export interface LaunchFragment {
    * this agent's Bash runs sandboxed, with the launch's write list — read at
    * every start of the agent, so it is no part of `settings`. For a workspace
    * whose commands are known to work inside (a worktree: build, test, check,
-   * commit and rebase were measured there). Absent: the switch does not
-   * apply.
+   * commit and rebase were measured there; a registered repository: git, and
+   * its tools once the folders they write are declared). Absent: the switch
+   * does not apply.
+   *
+   * - `pushOutside` — the workspace lands by `./equin push`, which then runs
+   *   outside the sandbox (a worktree). False anywhere else: a file named
+   *   `equin` in another repository's checkout would run outside.
+   * - `toolPlaces` — folders outside the launch's standard write list that
+   *   the workspace's tools keep state in, absolute, as the USER declared
+   *   them (a registered repository's `writePlaces`). Never read from the
+   *   workspace's own files: an agent edits those.
    */
-  bashSandboxBySwitch?: true;
+  bashSandboxBySwitch?: {
+    pushOutside: boolean;
+    toolPlaces: readonly string[];
+  };
 }
 
 /**

@@ -55,6 +55,7 @@ export type {
 } from "../core/internal/data-dir";
 
 export {
+  GETCONF,
   GIT,
   LSAPPINFO,
   LSOF,

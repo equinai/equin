@@ -8,12 +8,19 @@
 // cannot disagree.
 //
 // Each place says what it is for. `files` is where the agent puts its own
-// files: its workspace, scratch, the output folder. `tools` is state its
-// commands keep (the data root, the repository's git dir, caches, the CLI's
-// own settings): the sandbox must let a build or a commit write there, but a
-// hand edit of `~/.claude/settings.json` or of main's config is not something
-// the list is meant to open — so the Write/Edit guard reads the `files` places
-// only, from the same value.
+// files: its workspace, scratch, the temp folders, the output folder. `tools`
+// is state its commands keep (the data root, the repository's git dir,
+// caches, the folders a registered repository's tools write): the sandbox must
+// let a build or a commit write there, but a hand edit of main's config is not
+// something the list is meant to open — so the Write/Edit guard reads the
+// `files` places only, from the same value.
+//
+// Claude Code's own folder (`~/.claude`, `~/.claude.json`) is on NEITHER list:
+// the CLI writes its state itself, outside the sandbox, and no command an
+// agent runs needs to (see `HOME_TOOL_PLACES`). Its user settings there are a
+// settings source of every session on the machine, read live: a `sandbox`
+// block in them adds to every agent's write list, so a place that held them
+// would let an agent widen its own.
 //
 // Plain data, no imports: the guard hook reads this before anything is
 // installed.
@@ -36,11 +43,34 @@ export interface AgentLaunchPlaces {
   repoGitDir: string | null;
   /** The account's home directory. */
   home: string;
+  /**
+   * The account's own temp folder when it is not `/tmp` (macOS:
+   * `/var/folders/…/T`, where `mktemp` and system frameworks put temp files
+   * whatever `TMPDIR` says), or `null`.
+   */
+  userTempDir: string | null;
+  /**
+   * Folders outside the standard list that the workspace's own tools keep
+   * state in, as the USER declared them (a registered repository's
+   * `writePlaces`: Godot's data folder) — absolute. Never something the
+   * agent or its workspace's files can name.
+   */
+  workspaceToolPlaces: readonly string[];
 }
 
 /**
- * Tool caches and state under the home directory: what a build, an install or
- * the agent's own CLI writes there. Relative to the home.
+ * Tool caches and state under the home directory: what a build or an install
+ * writes there. Relative to the home.
+ *
+ * Not `.claude` nor `.claude.json` (on the list until 2026-12-20). Measured
+ * with Claude Code 2.1.345 (task-1797786288-aqkydx): with neither on the
+ * list, a sandboxed session's Bash works unchanged — the CLI keeps its own
+ * state from outside the sandbox (transcripts, a large output's file, the
+ * shell snapshot), and a command's working files (its background output, its
+ * cwd record) are under `/tmp/claude-<uid>`. With them on the list a command
+ * could write whatever Claude Code's own built-in write protection of that
+ * folder does not name — and the user settings file there, were that
+ * protection ever to miss a spelling, widens every agent's sandbox.
  */
 export const HOME_TOOL_PLACES: readonly string[] = [
   ".cache",
@@ -51,8 +81,6 @@ export const HOME_TOOL_PLACES: readonly string[] = [
   ".local",
   "go",
   "Library/Caches",
-  ".claude",
-  ".claude.json",
 ];
 
 /** One place on the list: a directory (it and everything below it) or a single file, absolute, as spelled. */
@@ -75,11 +103,16 @@ export function agentWritePlaces(launch: AgentLaunchPlaces): WritePlace[] {
     files(launch.workspaceRoot),
     files(launch.scratchDir),
     files("/tmp"),
+    ...(launch.userTempDir === null ? [] : [files(launch.userTempDir)]),
     files(launch.outputDir),
     tools(launch.dataRoot),
     ...(launch.repoGitDir === null ? [] : [tools(launch.repoGitDir)]),
     ...HOME_TOOL_PLACES.map((rel) => tools(`${launch.home}/${rel}`)),
+    ...launch.workspaceToolPlaces.map(tools),
   ];
+  for (const p of places)
+    if (!p.path.startsWith("/"))
+      throw new Error(`write places: "${p.path}" is not an absolute path`);
   // A path named twice keeps its first use (`files` before `tools`).
   const seen = new Set<string>();
   return places.filter((p) => {

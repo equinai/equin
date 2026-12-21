@@ -164,7 +164,11 @@ export function sdkLaunchOptions(input: SdkLaunchInput): AgentLaunchIntent {
     settingSources,
     mcpServers: launch.mcpServers ? { ...launch.mcpServers } : null,
     strictMcpConfig: launch.strictMcpConfig ?? false,
-    bashSandboxBySwitch: launch.bashSandboxBySwitch === true,
+    bashSandboxBySwitch: launch.bashSandboxBySwitch !== undefined,
+    bashSandboxWorkspace: {
+      pushOutside: launch.bashSandboxBySwitch?.pushOutside ?? false,
+      toolPlaces: [...(launch.bashSandboxBySwitch?.toolPlaces ?? [])],
+    },
     ...sessionFields(input.session),
     prompt: input.prompt && input.prompt.text.length > 0 ? input.prompt : null,
     appendSystemPrompt: input.appendSystemPrompt || null,

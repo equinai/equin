@@ -23,8 +23,8 @@ export const mainEditsGuard = defineGuard<FileInput>({
     if (landing.kind === "workspace") return null;
     const workRoot = ctx.workRoot;
 
-    // Before the allowances: the plans folder sits inside `~/.claude`, which
-    // a launch's write list holds.
+    // Before the allowances, so a plan file gets this message and not the
+    // general refusal (nothing of `~/.claude` is on a launch's write list).
     if (f.startsWith(`${HOME_DIR}/.claude/plans/`)) {
       return {
         blocked: `Do not edit plan files directly (${f}).`,
@@ -37,7 +37,7 @@ export const mainEditsGuard = defineGuard<FileInput>({
       // The launch's own write list (`GuardContext.launchPlaces`), the one
       // value the Bash sandbox is given too — its `files` places: scratch,
       // `/tmp`, the output folder. Not its `tools` places (the data root, the
-      // git dir, `~/.claude`): commands write there, a hand edit does not.
+      // git dir, tool caches): commands write there, a hand edit does not.
       // Compared by real path, each place resolved the same way (`/tmp` is
       // `/private/tmp`).
       if (ctx.launchPlaces?.holdsFile(landing.real)) return null;

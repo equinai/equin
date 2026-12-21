@@ -9,7 +9,12 @@ import { memberOf } from "./member";
 const root = mkdtempSync(join(tmpdir(), "projects-member-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const project = { id: "game", name: "game", path: asUserPath(root) };
+const project = {
+  id: "game",
+  name: "game",
+  path: asUserPath(root),
+  writePlaces: [],
+};
 
 function manifest(
   app: { dir: string; name?: string } | null,

@@ -69,7 +69,7 @@ afterAll(() => {
 
 const refuse = commitInfo.refuse;
 const projects = (): Project[] => [
-  { id: "game", name: "Game", path: asUserPath(game) },
+  { id: "game", name: "Game", path: asUserPath(game), writePlaces: [] },
 ];
 const attempt = (
   workspace: WorkspaceSpec,

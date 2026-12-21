@@ -41,6 +41,18 @@ export const projectsConfig = defineConfig({
         }),
         name: textField({ label: "Name" }),
         path: dirPathField({ label: "Repository folder (absolute)" }),
+        // Yours to declare, never read from the repository's own files (an
+        // agent edits those): each folder joins the write list of every
+        // agent launched in this repository (launcher/agent-write-places).
+        writePlaces: listField({
+          label: "Folders its tools write",
+          description:
+            "Folders outside the repository that its tools keep state in (absolute; for a Godot project, ~/Library/Application Support/Godot spelled in full). With the Agent Bash sandbox on, an agent working in this repository can write only to its checkout, its scratch and temp folders, the Agent output folder, the usual tool caches and these.",
+          itemFields: {
+            path: dirPathField({ label: "Folder (absolute)" }),
+          },
+          default: [],
+        }),
       },
       default: [],
     }),

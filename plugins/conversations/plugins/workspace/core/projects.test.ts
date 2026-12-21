@@ -12,6 +12,7 @@ const project = (id: string, name: string): Project => ({
   id,
   name,
   path: asUserPath(`/repos/${name}`),
+  writePlaces: [],
 });
 
 describe("project ids", () => {

@@ -55,3 +55,11 @@ export const SYSTEM_ZIP: string | null = Bun.which("zip", { PATH: "/usr/bin" });
 export const NOTIFYUTIL: string | null = Bun.which("notifyutil", {
   PATH: "/usr/bin",
 });
+/**
+ * macOS's `getconf`: reads a system configuration value (the account's own
+ * temp folder, `DARWIN_USER_TEMP_DIR`). Looked up in the system's own bin
+ * folder only; `null` where it is not there.
+ */
+export const GETCONF: string | null = Bun.which("getconf", {
+  PATH: "/usr/bin",
+});

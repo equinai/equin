@@ -10,6 +10,8 @@ const base = {
   dataRoot: "/h/u/.equin",
   outputDir: "/h/u/equin-agents",
   home: "/h/u",
+  userTempDir: null,
+  workspaceToolPlaces: [],
 };
 
 describe("agentWritePlaces", () => {
@@ -38,9 +40,51 @@ describe("agentWritePlaces", () => {
       "/h/u/.local",
       "/h/u/go",
       "/h/u/Library/Caches",
-      "/h/u/.claude",
-      "/h/u/.claude.json",
     ]);
+  });
+
+  test("nothing of Claude Code's own folder: its user settings widen every agent's sandbox", () => {
+    const places = agentWritePlaces({
+      ...base,
+      workspaceRoot: "/h/u/repo/.claude/worktrees/att-1",
+      repoGitDir: "/h/u/repo/.git",
+    });
+    for (const p of places) {
+      expect(p.path).not.toBe("/h/u/.claude.json");
+      expect(
+        "/h/u/.claude/settings.json".startsWith(`${p.path}/`) ||
+          p.path === "/h/u/.claude",
+      ).toBe(false);
+    }
+  });
+
+  test("the account's temp folder is the agent's own; a repository's declared folders are tool state", () => {
+    const places = agentWritePlaces({
+      ...base,
+      workspaceRoot: "/h/u/.equin/state/repo-workspaces/att-1",
+      repoGitDir: "/h/u/dev/game/.git",
+      userTempDir: "/private/var/folders/aa/bb/T",
+      workspaceToolPlaces: ["/h/u/Library/Application Support/Godot"],
+    });
+    expect(places).toContainEqual({
+      path: "/private/var/folders/aa/bb/T",
+      use: "files",
+    });
+    expect(places.at(-1)).toEqual({
+      path: "/h/u/Library/Application Support/Godot",
+      use: "tools",
+    });
+  });
+
+  test("a declared folder that is not absolute refuses the launch", () => {
+    expect(() =>
+      agentWritePlaces({
+        ...base,
+        workspaceRoot: "/h/u/dev/game",
+        repoGitDir: null,
+        workspaceToolPlaces: ["~/Library/Application Support/Godot"],
+      }),
+    ).toThrow(/not an absolute path/);
   });
 
   test("a project launch in its own folder: no git dir outside the workspace", () => {

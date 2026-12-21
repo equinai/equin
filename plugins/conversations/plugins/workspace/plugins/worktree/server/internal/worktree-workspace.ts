@@ -112,7 +112,7 @@ export const worktreeWorkspace: WorkspaceImpl<"worktree"> = {
     return {
       guards: { from: "checkout" },
       settings: {},
-      bashSandboxBySwitch: true,
+      bashSandboxBySwitch: { pushOutside: true, toolPlaces: [] },
     };
   },
 

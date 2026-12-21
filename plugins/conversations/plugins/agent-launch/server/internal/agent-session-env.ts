@@ -129,6 +129,9 @@ export function agentSessionEnv(
     dataRoot: string;
     home: string;
     repoGitDir: string | null;
+    /** The account's own temp folder when it is not `/tmp`, and the folders the user declared for the workspace's tools (`AgentLaunchPlaces`). */
+    userTempDir: string | null;
+    workspaceToolPlaces: readonly string[];
   },
 ): AgentSessionEnv {
   const scratchDir = agentScratchDir(conversationId);
@@ -149,6 +152,8 @@ export function agentSessionEnv(
           outputDir: roots.outputDir,
           repoGitDir: roots.repoGitDir,
           home: roots.home,
+          userTempDir: roots.userTempDir,
+          workspaceToolPlaces: roots.workspaceToolPlaces,
         }),
       ),
       AGENT_BROWSER_MARK: JSON.stringify(

@@ -1,4 +1,5 @@
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { realpath } from "@plugins/packages/plugins/timed-fs/core";
 import { armAwakeDeadline } from "@plugins/packages/plugins/deadline/core";
 import { openOwnedFd } from "@plugins/packages/plugins/owned-fd/core";
 import {
@@ -36,7 +37,7 @@ import {
 } from "@plugins/infra/plugins/claude-cli/plugins/accounts/machine";
 import { SYSTEM_ACCOUNT_ID } from "@plugins/infra/plugins/claude-cli/plugins/accounts/core";
 import { acquireDirWatch } from "@plugins/infra/plugins/file-watcher/server";
-import { GIT, PGREP, PS } from "@plugins/infra/plugins/paths/server";
+import { GETCONF, GIT, PGREP, PS } from "@plugins/infra/plugins/paths/server";
 import { recordReport } from "@plugins/reports/plugins/engine/server";
 import { bundledClaudeBin } from "@plugins/infra/plugins/claude-cli/plugins/sdk/machine";
 import { getConfig } from "@plugins/config_v2/server";
@@ -241,6 +242,8 @@ export async function startAgentProcess(
     dataRoot: dataRoot(),
     home: HOME_DIR,
     repoGitDir: await repoGitDirOf(intent.cwd),
+    userTempDir: await userTempDirOf(),
+    workspaceToolPlaces: intent.bashSandboxWorkspace.toolPlaces,
   });
   const options: AgentLaunchOptions = {
     ...intent,
@@ -367,12 +370,49 @@ function bashSandboxOf(
     );
   const writePlaces = decodeWritePlaces(delivered);
   return {
-    settings: agentSandboxSettings(writePlaces),
+    settings: agentSandboxSettings(writePlaces, {
+      pushOutside: intent.bashSandboxWorkspace.pushOutside,
+    }),
     writePlaces,
     scratchDir: agentScratchDir(id),
     outputDir,
     home: HOME_DIR,
+    pushOutside: intent.bashSandboxWorkspace.pushOutside,
   };
+}
+
+/**
+ * The account's own temp folder on macOS (`/var/folders/…/T`, by real path)
+ * — where `mktemp` and the system's frameworks put temp files whatever
+ * `TMPDIR` says, so a sandboxed script's `mktemp -d` needs it on the write
+ * list — or `null` on another system, whose temp folder is `/tmp`.
+ */
+function userTempDirOf(): Promise<string | null> {
+  // One read per backend: the folder is the account's, fixed for the boot. A
+  // failed read is not kept, so the next start asks again.
+  userTempDir ??= readUserTempDir().catch((err: unknown) => {
+    userTempDir = null;
+    throw err;
+  });
+  return userTempDir;
+}
+let userTempDir: Promise<string | null> | null = null;
+
+async function readUserTempDir(): Promise<string | null> {
+  if (process.platform !== "darwin") return null;
+  if (GETCONF === null)
+    throw new Error(
+      "no getconf on this Mac: the account's temp folder cannot be read",
+    );
+  const result = await spawnCaptured([GETCONF, "DARWIN_USER_TEMP_DIR"], {
+    timeoutMs: PROCESS_QUERY_TIMEOUT_MS,
+  });
+  const dir = result.stdout.trim().replace(/\/+$/, "");
+  if (result.exitCode !== 0 || !dir.startsWith("/"))
+    throw new Error(
+      `getconf DARWIN_USER_TEMP_DIR failed (exit ${String(result.exitCode)}): ${result.stderr.trim() || result.stdout.trim()}`,
+    );
+  return realpath(dir);
 }
 
 /**

@@ -608,6 +608,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `dataRoot`
     - `defineAppDataDir`
     - `defineDataDir`
+    - `GETCONF`
     - `getDataDirs`
     - `GIT`
     - `isHostSingleton`

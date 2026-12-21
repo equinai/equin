@@ -24,7 +24,9 @@ failure was exactly a launch that left the delivered values out).
   of the options file (`bashSandbox`, runtime-sdk's `startAgentProcess`),
   built from the write list this environment delivers (`EQUIN_WRITE_PLACES`,
   decoded back — one value for the Write/Edit guard and the sandbox). A
-  workspace opts in with `LaunchFragment.bashSandboxBySwitch` (worktrees).
+  workspace opts in with `LaunchFragment.bashSandboxBySwitch` (worktrees, and
+  registered repositories, which run nothing outside it and add the folders
+  the user declared for them, `toolPlaces`).
   What a sandboxed agent must know — `./equin push -m "…"` as the whole Bash
   call, no `ps` / `pgrep` / signals to outside processes, no browser launch —
   is in the root `CLAUDE.md` and in the hint its refused call gets.

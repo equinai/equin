@@ -395,7 +395,9 @@ export const agentSandboxRefusalKind = ReportKind({
           "needs (a cache, a toolchain's state folder) belongs on the " +
           "write list: `agentWritePlaces` / `HOME_TOOL_PLACES` " +
           "(`plugins/infra/plugins/launcher/plugins/agent-write-places`), " +
-          "the one list the sandbox and the Write/Edit guard both read. " +
+          "the one list the sandbox and the Write/Edit guard both read " +
+          "(a registered repository's own tool folder: its Folders its " +
+          "tools write, Settings → Config → projects). " +
           "Repo code writing into the home directory should write " +
           "elsewhere. The switch is Settings → Config → Agent Bash sandbox.",
         "",

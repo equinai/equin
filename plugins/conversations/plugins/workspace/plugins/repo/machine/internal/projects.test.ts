@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "bun";
 import type { Project } from "@plugins/conversations/plugins/workspace/core";
+import { asUserPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { addProject, slugOf, type ProjectRegistry } from "./projects";
 
 function git(cwd: string, ...args: string[]): void {
@@ -55,7 +56,12 @@ describe("addProject", () => {
     const outcome = await addProject({ path, name: "" }, registry);
     expect(outcome).toEqual({
       kind: "added",
-      project: { id: "my-game", name: "My Game", path } as Project,
+      project: {
+        id: "my-game",
+        name: "My Game",
+        path: asUserPath(path),
+        writePlaces: [],
+      },
       spec: { kind: "repo", project: "my-game" },
     });
     expect(projects.map((p) => p.id)).toEqual(["my-game"]);

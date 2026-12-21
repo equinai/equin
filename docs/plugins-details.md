@@ -49677,7 +49677,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `conversations/runtime-sdk`
               - Machine:
                 - Exports (values): `agentOutputDir`
-        - **`agent-sandbox`** — Registers the Agent Bash sandbox switch for Settings → Config. Registers the Agent Bash sandbox switch (Settings → Config): run every worktree agent's Bash inside Claude Code's OS sandbox, writing only to the launch's declared write list. Off by default.
+        - **`agent-sandbox`** — Registers the Agent Bash sandbox switch for Settings → Config. Registers the Agent Bash sandbox switch (Settings → Config): run the Bash of every agent in a worktree or a registered repository inside Claude Code's OS sandbox, writing only to the launch's declared write list. Off by default.
           - Web:
             - Contributes: `ConfigV2.WebRegister` "agent-sandbox"
             - Uses: `config_v2.ConfigV2`
@@ -50549,6 +50549,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `dataRoot`
           - `defineAppDataDir`
           - `defineDataDir`
+          - `GETCONF`
           - `getDataDirs`
           - `GIT`
           - `isHostSingleton`

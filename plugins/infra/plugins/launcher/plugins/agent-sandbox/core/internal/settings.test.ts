@@ -13,17 +13,20 @@ const places = agentWritePlaces({
   outputDir: "/h/u/agents",
   repoGitDir: "/h/u/repo/.git",
   home: "/h/u",
+  userTempDir: "/private/var/folders/aa/bb/T",
+  workspaceToolPlaces: [],
 });
 
 describe("agentSandboxSettings", () => {
-  const s = agentSandboxSettings(places) as {
+  const s = agentSandboxSettings(places, { pushOutside: true }) as {
     enabled: boolean;
     failIfUnavailable: boolean;
     allowUnsandboxedCommands: boolean;
     excludedCommands: string[];
-    filesystem: { allowWrite: string[] };
+    filesystem: { allowWrite: string[]; disabled: boolean };
     network: {
       allowLocalBinding: boolean;
+      allowAllUnixSockets: boolean;
       allowUnixSockets: string[];
       allowMachLookup: string[];
     };
@@ -36,15 +39,49 @@ describe("agentSandboxSettings", () => {
     expect(s.excludedCommands).toEqual(["./equin push *"]);
   });
 
-  test("the write list is the launch's list, every place of it, /tmp in both spellings", () => {
+  test("a workspace that does not land by push runs nothing outside", () => {
+    expect(
+      agentSandboxSettings(places, { pushOutside: false }).excludedCommands,
+    ).toEqual([]);
+  });
+
+  test("every weakening switch is set strict, so the user's settings file cannot turn one on", () => {
+    expect(s.filesystem.disabled).toBe(false);
+    expect(s.network.allowAllUnixSockets).toBe(false);
+    expect(s).toMatchObject({
+      enableWeakerNestedSandbox: false,
+      enableWeakerNetworkIsolation: false,
+      allowAppleEvents: false,
+      allowNestedUserNamespaces: false,
+      allowNewRepositories: false,
+    });
+  });
+
+  test("the write list is the launch's list, every place of it, /tmp and /var in both spellings", () => {
     expect(s.filesystem.allowWrite).toEqual([
       ...places.flatMap((p) =>
-        p.path === "/tmp" ? ["/tmp", "/private/tmp"] : [p.path],
+        p.path === "/tmp"
+          ? ["/tmp", "/private/tmp"]
+          : p.path === "/private/var/folders/aa/bb/T"
+            ? [p.path, "/var/folders/aa/bb/T"]
+            : [p.path],
       ),
     ]);
+    expect(s.filesystem.allowWrite).not.toContain("/h/u/.claude");
+    expect(s.filesystem.allowWrite).not.toContain("/h/u/.claude.json");
     for (const p of places) expect(s.filesystem.allowWrite).toContain(p.path);
     expect(s.filesystem.allowWrite).not.toContain("/h/u");
     expect(s.filesystem.allowWrite).not.toContain("/h/u/repo");
+  });
+
+  test("a declared folder under /var is allowed by its real path too", () => {
+    const s2 = agentSandboxSettings([{ path: "/var/tmp/x", use: "tools" }], {
+      pushOutside: false,
+    }) as { filesystem: { allowWrite: string[] } };
+    expect(s2.filesystem.allowWrite).toEqual([
+      "/var/tmp/x",
+      "/private/var/tmp/x",
+    ]);
   });
 
   test("sockets: the same places plus the per-user temp dir; localhost open", () => {

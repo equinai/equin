@@ -336,8 +336,8 @@ entries (`zz-probe/`, `tcc-spike/`, `cache/gw-spike/`, `state/config-archive/`, 
   command-reading guard cannot see what a script or a test writes (two of
   three stray home folders were made that way), so there is no `home-writes`
   guard. With Settings → Config → Agent Bash sandbox on
-  (`infra/launcher/agent-sandbox`, off by default, macOS only), a worktree
-  agent's Bash, and everything it starts, writes only to the launch's write
+  (`infra/launcher/agent-sandbox`, off by default, macOS only), the Bash of
+  an agent in a worktree or a registered repository, and everything it starts, writes only to the launch's write
   list — the same `EQUIN_WRITE_PLACES` value `main-edits` reads for
   Write/Edit (its `files` places; the sandbox allows `tools` places too). A
   refused call is answered by the agent process, not a guard: it adds where

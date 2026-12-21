@@ -69,8 +69,14 @@ One pure function, `agentWritePlaces(launch)`, returns the list for one launch:
 - the data root `~/.equin`
 - the output folder
 - the main checkout's `.git` folder (a worktree's commits and rebases write there)
+- the account's own temp folder (`/var/folders/…/T` on macOS: `mktemp` goes there whatever
+  `TMPDIR` says)
 - tool caches and state: `~/.cache`, `~/.bun`, `~/.npm`, `~/.cargo`, `~/.rustup`, `~/.local`,
-  `~/go`, `~/Library/Caches`, `~/.claude`, `~/.claude.json`
+  `~/go`, `~/Library/Caches`
+- for a registered repository: the folders the user declared for it (`writePlaces`)
+
+Not `~/.claude` nor `~/.claude.json` (on it until task-1797786288-aqkydx): no command needs
+them, and the user settings file there widens every agent's sandbox (Part 2b).
 
 Not on it: `~/Downloads`, `~/Documents`, `~/Movies`, `~/Desktop`, the rest of `~`, the main
 checkout's working tree, other worktrees.
@@ -261,11 +267,67 @@ A sandboxed run of a clean checkout records these as failing runs of main's code
 failing at the merge base"), which main's test runner then has to verify.
 
 **Before the default flips:** the Chromium decision (D2); the runner's `ps` (list the group
-from `packages/proc-table`, which needs no spawn) and the suites above; the `repo` workspace
-kind; Linux; whether a `sandbox` block in the user's own `~/.claude/settings.json` (writable
-inside) widens the list at the next start (not measured); a checkout older than this change
+from `packages/proc-table`, which needs no spawn) and the suites above; Linux; a checkout older than this change
 cannot push while sandboxed (its guard still exports in front of the push) until rebased;
 the asking tool of Part 4.
+
+## Part 2b: the three gaps left by Part 2 (task-1797786288-aqkydx, 2026-12-20)
+
+Measured with Claude Code 2.1.345 in a throwaway home (`HOME` in the session's scratch, a
+stand-in for the model API answering scripted Bash calls), so the user's real `~/.claude` was
+never written.
+
+**1. `~/.claude` on the write list.**
+
+- The user settings file is a settings source of every session and is read live. Written from
+  outside the sandbox: `sandbox.filesystem.allowWrite` and `sandbox.excludedCommands` add to
+  the launch's own (a session started afterwards wrote the added folder, and ran the added
+  command outside); `sandbox.filesystem.disabled: true` written mid-session let the session's
+  next command write anywhere. `sandbox.enabled: false`, `allowUnsandboxedCommands: true`,
+  `permissions.additionalDirectories` and `Edit(…)` allow rules changed nothing.
+- A sandboxed command cannot write that file: Claude Code refuses it itself, with `~/.claude`
+  on the list (append, overwrite, `rm`, `mv` over it, a symlink, a hard link, renaming
+  `~/.claude`). Also refused: `~/.claude.json`, `settings.local.json`, `remote-settings.json`,
+  `CLAUDE.md`, and `skills`, `commands`, `agents`, `plugins`, `hooks`, `projects`, `sessions`,
+  `shell-snapshots`, `session-env`. Written: `plans`, `tasks`, `teams`, `cache`, `telemetry`,
+  `keybindings.json`, `history.jsonl` and any name Claude Code does not know.
+- Bash needs nothing there: with neither on the list, commands run, keep their working
+  directory, run in the background and return large outputs (the CLI writes its own state
+  from outside the sandbox; a command's working files are under `/tmp/claude-<uid>`).
+- Landed: both are off the list; the launch's settings set every weakening switch to its
+  strict value (`filesystem.disabled: false` measured to hold against the user file).
+- The checkout's own `.claude/settings.json` and `settings.local.json` are read (an `env`
+  set there arrives) but their `sandbox` lists, `filesystem.disabled`,
+  `additionalDirectories` and `Edit(…)` rules change nothing.
+- Left, by design: the user file's lists add to every agent's. They are the user's.
+
+**2. The `repo` workspace kind** is sandboxed by the same switch: the standard list, the
+folders the user declared for the repository (Settings → Config → projects), and no command
+run outside (a `./equin` file in a foreign checkout would be one). Measured on the Godot
+project of the 2026-12-10 sessions: a headless import runs inside; its check script fails at
+`mktemp -d` until the account's temp folder is on the list (now it is, for every launch), and
+then at Godot's own data folder until that is declared.
+
+**3. A refusal whose output was discarded** can be seen in the OS log (`log stream`, no
+privilege: operation, path, process, pid and Claude Code's own per-process tag). Not built:
+attribution to a conversation needs that undocumented tag or the parents of a process that
+has exited, on a machine-wide stream.
+
+**Verified through the app** (three agents launched from this worktree's build with the
+switch on, 2026-12-20): a worktree agent was refused `~/.claude/settings.json`,
+`~/.claude/plans/…`, `~/.claude.json` and a new folder in `~`, each with the hint; its
+`mktemp -d`, a `cd` kept across calls, a commit, a 458 KB output and `./equin test` on
+`infra/launcher` (29 files) and `tag-tree` passed. Two agents in a throwaway registered
+repository: git status and a commit worked; a stand-in `./equin push` ran INSIDE (its write
+outside the list was refused); the folder declared for the repository was written and an
+undeclared sibling refused; `ps` and `~` refused with the hint (no push text). Four
+`agent-sandbox-refusal` rows. The user's real `~/.claude/settings.json` was never written
+(same bytes and mtime after).
+
+**Not a wall.** The data root is on the list, and with it the switch's config file, every
+agent's launch.json and the database; a worktree's guards and its `./equin` (run outside by
+`push`) are the agent's own files, and so is a hook in a checkout's `.claude/settings.local.json`. The sandbox stops stray writes, not an agent that means
+to get out.
 
 ## Part 3: repo code stops writing into `~`
 

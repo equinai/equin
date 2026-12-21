@@ -81,8 +81,9 @@ export function createRepoWorkspace(deps: {
     // it is gone: nothing else is reclaimed.
     async onResume() {},
 
-    launch(_at, { conversationId }) {
+    launch({ spec }, { conversationId }) {
       return repoLaunchFragment({
+        toolPlaces: declaredToolPlaces(deps.projectOf(spec.project)),
         mcpUrl: namespaceUrl(
           runtimeNamespace(),
           endpointPath(mcpRequest, { conversationId }),
@@ -132,3 +133,20 @@ export const repoWorkspace = createRepoWorkspace({
   assertGuards: assertCheckoutGuards,
   projectOf,
 });
+
+/**
+ * The folders the user declared for `project`'s tools, each without a
+ * trailing slash. One that is not absolute refuses the launch by name: the
+ * write list holds whole paths, and a `~/…` or an empty row would otherwise
+ * fail deep in the launch with no setting to look at.
+ */
+export function declaredToolPlaces(project: Project): string[] {
+  return project.writePlaces.map(({ path }) => {
+    const folder = path.length > 1 ? path.replace(/\/+$/, "") : path;
+    if (!folder.startsWith("/"))
+      throw new Error(
+        `Repository "${project.name}" (Settings → Config → projects → Folders its tools write): "${path}" is not an absolute folder — spell it in full, from /.`,
+      );
+    return folder;
+  });
+}

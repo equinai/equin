@@ -20,6 +20,7 @@ const at = {
   places,
   scratchDir: "/tmp/equin-scratch/conv-1",
   outputDir: "/h/u/agents",
+  pushOutside: true,
 };
 
 describe("sandboxRefusalOf", () => {
@@ -163,5 +164,42 @@ describe("review additions", () => {
     expect(sandboxRefusalHint({ ...at, refusal })).not.toContain(
       "whole Bash call",
     );
+  });
+
+  test("a workspace that does not land by push is told nothing about push", () => {
+    const repo = { ...at, pushOutside: false };
+    expect(
+      sandboxRefusalHint({ ...repo, refusal: { paths: [], line: "x" } }),
+    ).not.toContain("equin push");
+    expect(
+      sandboxRefusalHint({
+        ...repo,
+        refusal: { paths: ["/h/u/x"], line: "x" },
+        command: "./equin push -m x",
+      }),
+    ).not.toContain("whole Bash call");
+  });
+
+  test("a path in the account's temp folder is inside the list in either spelling", () => {
+    const withTemp: WritePlace[] = [
+      ...places,
+      { path: "/private/var/folders/aa/bb/T", use: "files" },
+    ];
+    const refusal = { paths: ["/var/folders/aa/bb/T/x"], line: "x" };
+    expect(refusedWrites(refusal, withTemp)).toEqual([]);
+    expect(
+      refusedWrites({ paths: ["/var/folders/aa/bb/C/x"], line: "x" }, withTemp),
+    ).toEqual(["/var/folders/aa/bb/C/x"]);
+  });
+
+  test("a refused write to Claude Code's settings is a write outside the list", () => {
+    const refusal = sandboxRefusalOf(
+      "(eval):1: operation not permitted: /h/u/.claude/settings.json",
+      true,
+    )!;
+    expect(refusedWrites(refusal, places)).toEqual([
+      "/h/u/.claude/settings.json",
+    ]);
+    expect(refusalPlaceOf(refusal, places, "/h/u")).toBe("~/.claude");
   });
 });

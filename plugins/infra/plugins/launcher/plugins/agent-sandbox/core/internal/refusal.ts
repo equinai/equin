@@ -70,9 +70,15 @@ function within(path: string, dir: string): boolean {
   return path === dir || path.startsWith(`${dir}/`);
 }
 
-/** `path` as the write list spells it (`/private/tmp` is `/tmp`). */
+/**
+ * One spelling for a path and for a place of the list: macOS's `/tmp` and
+ * `/var` are links into `/private`, the list holds the temp folder by its
+ * real path and a command names it either way.
+ */
 function listSpelling(path: string): string {
-  return within(path, "/private/tmp") ? path.slice("/private".length) : path;
+  return within(path, "/private/tmp") || within(path, "/private/var")
+    ? path.slice("/private".length)
+    : path;
 }
 
 /** The paths of `refusal` that no place of `places` holds: the refused writes. */
@@ -99,6 +105,8 @@ export function sandboxRefusalHint(at: {
   places: readonly WritePlace[];
   scratchDir: string;
   outputDir: string;
+  /** The session's workspace lands by `./equin push`, run outside (a worktree). */
+  pushOutside: boolean;
 }): string {
   const writes = refusedWrites(at.refusal, at.places);
   const where =
@@ -110,12 +118,12 @@ export function sandboxRefusalHint(at: {
   if (writes.length > 0)
     return (
       `Agent Bash sandbox: this session's Bash commands, and everything they start, can write only to the session's write list, and ${writes.join(", ")} is outside it (if the command only read it: a folder macOS privacy protects). ` +
-      (/\bequin push\b/.test(at.command) ? push : "") +
+      (at.pushOutside && /\bequin push\b/.test(at.command) ? push : "") +
       `${where} ${list}`
     );
   return (
     "Agent Bash sandbox: this session's Bash commands run sandboxed, and \"Operation not permitted\" usually comes from it. Inside, a command cannot: write outside the session's write list; run ps or pgrep, or signal a process it did not start; start its own browser (use a script's --attach with browser_attach). " +
-    push +
+    (at.pushOutside ? push : "") +
     `${where} ${list}`
   );
 }
