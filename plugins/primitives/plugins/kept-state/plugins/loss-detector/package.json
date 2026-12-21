@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.1",
   "devDependencies": {
-    "@babel/core": "^7.29.19",
+    "@babel/core": "^7.29.20",
     "@types/babel__core": "^7.20.5"
   }
 }

@@ -4,18 +4,18 @@
   "private": true,
   "description": "Per-plugin web build artifacts: content-addressed vite lib-mode builds composed via an import map",
   "dependencies": {
-    "@babel/core": "^7.29.19",
+    "@babel/core": "^7.29.20",
     "@electric-sql/pglite": "^0.5.12",
     "@tailwindcss/node": "^4.3.5",
     "@tailwindcss/oxide": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^5.2.0",
     "cjs-module-lexer": "^2.3.0",
-    "es-module-lexer": "^3.0.5",
+    "es-module-lexer": "^3.0.6",
     "esbuild": "^0.28.2",
-    "rolldown": "~1.5.0",
+    "rolldown": "~1.5.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.2"
+    "vite": "^8.4.4"
   },
   "devDependencies": {
     "@types/babel__core": "^7.20.5"

@@ -1,7 +1,7 @@
 {
   "repo": "uBlockOrigin/uBOL-home",
   "asset": "uBOLite_{tag}.chromium.zip",
-  "tag": "2026.1210.1510",
-  "publishedAt": "2026-12-10T15:11:14.000Z",
-  "sha256": "6e2ed87cd6b6eb7570105260a705dd365a7ce082f7087bc52997b530b5d1f13c"
+  "tag": "2026.1214.1444",
+  "publishedAt": "2026-12-14T14:45:49.000Z",
+  "sha256": "44d797ceb216896ee5bc61534f04fea7c147ab64b6fc216883499e92000c8fda"
 }

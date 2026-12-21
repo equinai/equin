@@ -3,6 +3,6 @@
   "private": true,
   "version": "0.0.1",
   "dependencies": {
-    "vexflow": "^5.11.0"
+    "vexflow": "^5.12.0"
   }
 }
