@@ -6,5 +6,6 @@ export {
   knownIntermittence,
 } from "./internal/intermittent";
 export type { Intermittence, MainReport } from "./internal/intermittent";
+export { ownRunDigest } from "./internal/own-run";
 export { reproducesSuspect } from "./internal/suspect";
 export type { CaseSuspicion } from "./internal/suspect";

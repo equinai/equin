@@ -51,6 +51,7 @@ import {
   flakedAtOtherCode,
   INTERMITTENT_RERUNS,
   knownIntermittence,
+  ownRunDigest,
   reproducesSuspect,
   type CaseSuspicion,
   type Intermittence,
@@ -121,10 +122,10 @@ async function runTests(
 /**
  * `files` run at `commit`: `./equin test` in a throwaway detached checkout of
  * it, removed afterwards. Its harvest records each file under the digest of
- * that commit's code — exactly the key `judgeFailure` reads the merge base's
- * verdicts by, so the judgement then rests on the base itself. `slug` is the
- * checkout's namespace, which its run's records carry: the gate judges on
- * those alone.
+ * that commit's code on that checkout's own runtime — which is NOT the key the
+ * gate computes for the merge base when the toolchain moved (the digest folds
+ * in the Bun that computed it), so the gate reads the run by `slug` (the
+ * checkout's unique namespace, which its run's records carry) and judges each file under the digest the run recorded (`ownRunDigest`).
  *
  * Its database is a fork of main's, whose ledger is main's last boot's: it
  * holds the merge base's migrations unless main's build has not applied them
@@ -457,7 +458,19 @@ async function judge(
     );
     for (const f of unsettled) {
       const recorded = f.judgement;
-      f.judgement = judgeFailure(f.file, base.get(f.file), f.headCases, fresh);
+      // Judged under the digest that run recorded, never re-found under the
+      // one computed here: the scratch checkout runs the merge base's own
+      // Bun, which a toolchain change makes another key (ownRunDigest).
+      const ranAt = ownRunDigest(fresh, f.file);
+      if (ranAt === null) {
+        unknownAtBase.push(f.file);
+        continue;
+      }
+      if (ranAt !== base.get(f.file))
+        console.log(
+          `Test gate: ${f.file} — the merge base runs on another runtime than this checkout (its digest differs from the one computed here); judged on that run's own verdict.`,
+        );
+      f.judgement = judgeFailure(f.file, ranAt, f.headCases, fresh);
       if (
         recorded.reason === "passed-at-base" &&
         f.judgement.kind === "pre-existing"

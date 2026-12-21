@@ -41920,6 +41920,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `flakedAtOtherCode`
                   - `INTERMITTENT_RERUNS`
                   - `knownIntermittence`
+                  - `ownRunDigest`
                   - `reproducesSuspect`
         - **`regen-generated`** — `./equin regen-generated` — the repo-tree half of build's codegen standalone (registries, barrels, plugin docs, manifests, config origins), for the post-rebase normalize step in `push`.
           - Cli:
