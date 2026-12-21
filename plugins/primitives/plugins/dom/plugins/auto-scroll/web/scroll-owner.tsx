@@ -52,6 +52,8 @@ import {
   SCROLL_ROOM_ATTR,
 } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/plugins/owned-mark/core";
 import { announceNavigation, listenForNavigation } from "./announce-navigation";
+import { useKeptScroll } from "./kept-scroll-content";
+import type { KeptInstances } from "./use-scroll-across-reload";
 import { findScrollParent } from "./internal/find-scroll-parent";
 import {
   scrollChildIntoView,
@@ -1645,22 +1647,50 @@ function childOf(scroller: Element, el: Element): Element | null {
  * An owned `<Scroll>`'s first child: the end room's marker, and the owner of
  * its parent scroller for as long as it is mounted. Rendered by css/scroll
  * (every vertical `<Scroll>` not declared unowned); anything else uses `useScrollOwner`.
+ *
+ * `keep` names the scroller's offset kept across a reload and a return to
+ * its place (`useKeptScroll`; `instances` as there): the keep runs here, on
+ * the owner this room attached — so only an owned scroller can ask for one,
+ * and the keep never meets a scroller whose owner is gone
+ * (report-1797879151-elraud: run on the element from `<Scroll>`, it met the
+ * one React had just swapped out). The owner attaches in a child
+ * (`AttachedOwner`): its layout effect runs before the keep's at mount, and
+ * after the keep's cleanup at unmount and on hide (a keep leaving
+ * mid-restore is told apart from one whose owner ended the hold). An owner
+ * replaced while the room stays mounted would detach first (an update runs
+ * a child's cleanup before its parent's), but none is: the owner is made
+ * from the marker, which lives exactly as long as the room.
  */
-export function OwnedScrollRoom(): ReactNode {
+export function OwnedScrollRoom({
+  keep,
+  instances,
+}: {
+  keep?: string;
+  instances?: KeptInstances;
+}): ReactNode {
   const [marker, setMarker] = useState<HTMLDivElement | null>(null);
   const owner = useMemo(() => {
     const scroller = marker?.parentElement;
     return marker && scroller ? new Owner(scroller, marker) : null;
   }, [marker]);
-  useOwner(owner);
+  useKeptScroll(owner, keep, instances);
   return (
-    <div
-      ref={setMarker}
-      aria-hidden="true"
-      {...{ [SCROLL_ROOM_ATTR]: "" }}
-      style={MARKER_STYLE}
-    />
+    <>
+      <div
+        ref={setMarker}
+        aria-hidden="true"
+        {...{ [SCROLL_ROOM_ATTR]: "" }}
+        style={MARKER_STYLE}
+      />
+      <AttachedOwner owner={owner} />
+    </>
   );
+}
+
+/** Attaches `owner` (see `OwnedScrollRoom`); draws nothing. */
+function AttachedOwner({ owner }: { owner: Owner | null }): null {
+  useOwner(owner);
+  return null;
 }
 
 /**

@@ -229,7 +229,6 @@ whether Chrome moves the focus then.
     - `primitives/css/ui-kit.SidewaysScrollProvider`
     - `primitives/dom/auto-scroll.OwnedScrollRoom`
     - `primitives/dom/auto-scroll.SCROLLER_ATTR`
-    - `primitives/dom/auto-scroll.useKeptScroll`
     - `primitives/dom/input-mode.isPhysicalTouch`
     - `primitives/overlay/popup-open.useInPopupSurface`
   - Exports (types):

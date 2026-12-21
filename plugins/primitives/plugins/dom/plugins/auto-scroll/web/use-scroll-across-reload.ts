@@ -1,5 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { ownerOfScroller } from "./scroll-owner";
+import { useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
   defineKept,
@@ -57,23 +56,39 @@ export const scrollOffset = defineKept({
 const SAVE_DEBOUNCE_MS = 150;
 
 /**
+ * The scroller's owner, as the keep needs it: the scroller it owns and its
+ * offset mode. The keep is given the owner itself, never an element to look
+ * one up by — so a keep of a scroller no owner holds has no spelling.
+ */
+export interface KeptScrollOwner {
+  readonly scroller: HTMLElement;
+  restore(px: number, options?: { onEnd?: () => void }): () => void;
+}
+
+/**
  * Keep a scroller's offset across every unmount of it — a reload of the page,
  * an unloaded tab shown again, a pane left and returned to (Back, a parent's
  * back button): the browser's own scroll restoration only knows the
  * document's scroller, never an inner one, and it gives up before async
  * content has arrived anyway.
  *
- * Returns a callback ref for the scroller. `key` names the scroller among the
- * live ones (place, content, name), stable across a reload, and `slot` is its
- * entry of view state (`undefined` / `null`: nothing is kept). The offset is saved as the
- * reader scrolls (trailing debounce), when the scroller unmounts and when the
- * page hides. The scroller is owned (the scroll owner is its one writer):
- * whenever it mounts with an entry under its key, this keep
+ * `owner` is the scroller's owner (the scroll owner is its one writer): the
+ * keep runs inside the owner's room (`OwnedScrollRoom`), on the owner it
+ * attached, so it never meets a scroller whose owner is gone. Before
+ * (report-1797879151-elraud), `<Scroll>` ran it on its element and looked
+ * the owner up: a render that swapped the scroller's element (a code
+ * listing's `<pre>` for a `<div>`) while the keep re-ran for another reason
+ * ran it on the element React had just replaced, whose owner had detached.
+ * `key` names the scroller among the live ones (place, content, name),
+ * stable across a reload, and `slot` is its entry of view state
+ * (`undefined` / `null`: nothing is kept). The offset is saved as the
+ * reader scrolls (trailing debounce), when the scroller unmounts and when
+ * the page hides. Whenever it mounts with an entry under its key, this keep
  * hands the saved offset to the owner (`restore`, its offset mode — held as
  * content arrives, the browser's anchoring off, until the reader takes over)
- * and only saves. The owner attaches first (`OwnedScrollRoom` is rendered
- * inside the scroller, so its layout effect runs before this one). A
- * scroller with no owner keeps nothing: `<Scroll>` keeps only an owned one
+ * and only saves. The owner attaches first (`OwnedScrollRoom` attaches it in
+ * a child of its own, whose layout effect runs before this one), and on
+ * unmount this keep leaves first. A scroller with no owner keeps nothing
  * (the unowned keep that wrote the offset itself went at stage 3,
  * task-1797538775-gp8lt5). A restore is a compensation, not a navigation: it
  * announces nothing.
@@ -89,13 +104,13 @@ const SAVE_DEBOUNCE_MS = 150;
  * the row that shows.
  */
 export function useScrollAcrossReload(
+  owner: KeptScrollOwner | null,
   key: string | undefined,
   slot: KeptSlot<{ top: number }> | null,
   instances: KeptInstances = "one",
   succession?: KeptSuccession,
-): (el: HTMLElement | null) => void {
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  const ref = useCallback((node: HTMLElement | null) => setEl(node), []);
+): void {
+  const el = owner?.scroller ?? null;
   // A shared key (`many`): whether this scroller is its only live carrier,
   // so keeps under it. The carrying outlives the keeping (first effect); the
   // keeping follows it (second effect, in the same commit at attach — a
@@ -125,20 +140,12 @@ export function useScrollAcrossReload(
   }, [el, key, instances, slot]);
 
   useLayoutEffect(() => {
-    if (!el || key === undefined || slot === null) return;
+    if (owner === null || key === undefined || slot === null) return;
     if (instances === "many" && !aloneRef.current) return;
+    const el = owner.scroller;
     // The offset is written by the scroller's owner alone: the saved offset
     // is handed to it (`restore`, the owner's offset mode) and this keep only
-    // saves. An owned `<Scroll>`'s owner attaches before this (its marker is
-    // inside the scroller: a child's layout effect runs first).
-    const owner = ownerOfScroller(el);
-    // Compensates for: `useKeptScroll` takes any element, so a keep can be
-    // asked of a scroller no owner holds (a second writer); `<Scroll>`, its
-    // one caller, asks it only of an owned one (task-1797538775-gp8lt5).
-    if (owner === undefined)
-      throw new Error(
-        "useScrollAcrossReload: the scroller is not owned by the scroll owner — only an owned <Scroll> keeps its offset across a reload",
-      );
+    // saves. The owner is attached: this runs in its room, after it.
     // `one`: throws when another live scroller keeps under this key (see
     // claimKeptKey). `many`: kept only while no other live scroller carries
     // it (the effect above).
@@ -262,7 +269,5 @@ export function useScrollAcrossReload(
       if (instances === "many" && !restoring)
         succession?.set(key, new WeakRef(el));
     };
-  }, [el, key, instances, slot, succession, turn]);
-
-  return ref;
+  }, [owner, key, instances, slot, succession, turn]);
 }

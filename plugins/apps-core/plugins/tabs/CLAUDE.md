@@ -164,7 +164,7 @@ pane store (route, pane instance uuids), its container and its title reporter
 (`tab-surface`), so the tab bar keeps its name. Only the app subtree unmounts.
 Focusing it mounts the app again from its store, as a reload would: drafts come
 back through `kept-state`, a conversation's reading position through its
-sticky-scroll `persist`, and every `PaneScroll` through auto-scroll's `useKeptScroll` (view state too)
+sticky-scroll `persist`, and every `PaneScroll` through auto-scroll's kept scroll (`<Scroll keep>`) (view state too)
 (a kept scroller restores whenever it mounts with a saved entry). Whatever an
 app holds only in memory (undo history, a playing sound) does not survive.
 

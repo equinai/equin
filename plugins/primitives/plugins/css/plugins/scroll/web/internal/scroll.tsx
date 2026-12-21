@@ -6,7 +6,6 @@ import {
 import {
   OwnedScrollRoom,
   SCROLLER_ATTR,
-  useKeptScroll,
 } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
 import type { Transient } from "@plugins/primitives/plugins/kept-state/core";
 import {
@@ -16,7 +15,7 @@ import {
 import { isPhysicalTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import type { ScrollSite } from "../../core";
 import { useInPopupSurface } from "@plugins/primitives/plugins/overlay/plugins/popup-open/web";
-import { useMemo, type Ref, type RefCallback } from "react";
+import { useMemo } from "react";
 import type React from "react";
 import { pressOnScrollbar } from "./scrollbar-press";
 import "./scroll.css";
@@ -385,18 +384,15 @@ export function Scroll({
   // A sideways scroller (a wide table) is never owned: the owner keeps a
   // vertical offset.
   const owned = unowned === undefined && axis !== "x";
-  // Kept through the owner: the keep hands the saved offset to it (its
-  // offset mode). A declared unowned scroller keeps nothing.
+  // Kept through the owner: its room runs the keep, which hands the saved
+  // offset to it (its offset mode). A declared unowned scroller keeps
+  // nothing: it has no room to ask in.
   const { name, instances, transientReason } = keptName(
     keep,
     axis,
     useInPopupSurface(),
     unowned,
   );
-  const keptRef = useKeptScroll(name, instances);
-  // Stable across renders: a new callback ref would detach and re-attach the
-  // scroller on every render.
-  const scrollRef = useMemo(() => bothRefs(keptRef, ref), [keptRef, ref]);
   // Takes the focus on a press, and stays the browser's own Tab stop at rest:
   // see `pressFocusHandlers`. A caller that states a `tabIndex` decides for
   // itself (and draws or hides its own outline).
@@ -411,7 +407,7 @@ export function Scroll({
   );
   const scroller = (
     <As
-      ref={scrollRef}
+      ref={ref}
       className={cn(
         scrollClasses({ axis, fill, hideScrollbar, isolate, bleed }),
         takesPress ? PRESS_FOCUS_OUTLINE : null,
@@ -437,7 +433,7 @@ export function Scroll({
       {...press}
     >
       {/* The owner's room marker must be the scroller's first child. */}
-      {owned ? <OwnedScrollRoom /> : null}
+      {owned ? <OwnedScrollRoom keep={name} instances={instances} /> : null}
       {axis === "y" ? (
         <SidewaysScrollProvider value={true}>{children}</SidewaysScrollProvider>
       ) : bleeds ? (
@@ -456,15 +452,4 @@ export function Scroll({
   ) : (
     scroller
   );
-}
-
-function bothRefs(
-  own: RefCallback<HTMLElement>,
-  theirs: Ref<HTMLElement> | undefined,
-): RefCallback<HTMLElement> {
-  return (el) => {
-    own(el);
-    if (typeof theirs === "function") theirs(el);
-    else if (theirs) theirs.current = el;
-  };
 }

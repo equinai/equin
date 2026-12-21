@@ -14,6 +14,7 @@ import {
   scrollOffset,
   useScrollAcrossReload,
   type KeptInstances,
+  type KeptScrollOwner,
   type KeptSuccession,
 } from "./use-scroll-across-reload";
 
@@ -74,7 +75,7 @@ export function KeptScrollContent({
 }
 
 /**
- * A callback ref keeping its scroller's offset across a reload and a return
+ * Keeps the offset of `owner`'s scroller across a reload and a return
  * to its place ({@link useScrollAcrossReload}), as view state of the ambient
  * `KeepScope` under the enclosing {@link KeptScrollContent} and `name` — what
  * this scroller is among that content's scrollers, so two kept scrollers of
@@ -86,9 +87,10 @@ export function KeptScrollContent({
  * second does, instead of the second throwing.
  */
 export function useKeptScroll(
+  owner: KeptScrollOwner | null,
   name: string | undefined,
   instances: KeptInstances = "one",
-): (el: HTMLElement | null) => void {
+): void {
   const shown = useContext(KeptScrollContentContext);
   const place = useKeepScope();
   const content = shown?.content;
@@ -99,7 +101,8 @@ export function useKeptScroll(
     scrollOffset,
     kept ? `${hash53(content).toString(36)}.${name}` : null,
   );
-  return useScrollAcrossReload(
+  useScrollAcrossReload(
+    owner,
     // Which live scrollers share an entry, readable in the DOM mark.
     kept ? `${place}|${content}#${name}` : undefined,
     slot,

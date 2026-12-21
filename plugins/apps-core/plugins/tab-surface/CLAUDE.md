@@ -14,7 +14,7 @@ unmount. The title reporter sits right inside the pane provider, not inside the
 app, so an unloaded tab is still named in the tab bar. Mounted again, the app's
 kept scrollers restore the offsets they saved when it unloaded, with nothing
 written here: a kept scroller restores whenever it mounts with a saved entry
-(auto-scroll's `useKeptScroll`: view state of the tab's `KeepScope`, like the rest).
+(auto-scroll's kept scroll (`<Scroll keep>`): view state of the tab's `KeepScope`, like the rest).
 
 ## The surface box is the overlay host
 

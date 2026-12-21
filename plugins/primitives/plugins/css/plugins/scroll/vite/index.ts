@@ -1,8 +1,8 @@
 // scroll's build-time contribution: every scroller is kept across a reload by
 // default, under where it is written.
 //
-// A `<Scroll>` keeps its offset across a reload only under a name (auto-scroll's
-// `useKeptScroll`, as view state of the pane instance's place). Asking each call site
+// A `<Scroll>` keeps its offset across a reload only under a name (its `keep`, run by auto-scroll's
+// `OwnedScrollRoom`, as view state of the pane instance's place). Asking each call site
 // to write one meant every forgotten one lost the reader's place, found only
 // after the fact by the dev loss detector (7 scrollers, 13 losses in two days).
 // The name a scroller needs is where it is written, which the build knows: on
