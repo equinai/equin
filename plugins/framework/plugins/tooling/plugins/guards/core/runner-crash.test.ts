@@ -43,6 +43,8 @@ describe("a guard that throws", () => {
             return false;
           },
         }),
+        bypassSink: () =>
+          Promise.reject(new Error("no bypass is used in this test")),
       },
     );
     await expect(run).rejects.toThrow(

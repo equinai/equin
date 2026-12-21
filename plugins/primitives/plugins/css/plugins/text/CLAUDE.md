@@ -323,7 +323,7 @@ placement to reconcile them; they never needed reconciling.
     - `ui/tokens/type-scale` ×52
     - `ui/tokens/color-palette` ×6
     - `ui/tokens/font-family` ×3
-  - Imported by: 517 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 518 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×150
     - `conversations` ×92
     - `primitives` ×55
@@ -333,7 +333,7 @@ placement to reconcile them; they never needed reconciling.
     - `ui` ×20
     - `plugin-meta` ×15
     - `fields` ×13
-    - `auth` ×10
+    - `auth` ×11
     - `infra` ×10
     - `stats` ×7
     - `companions` ×6

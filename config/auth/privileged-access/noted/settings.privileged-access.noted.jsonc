@@ -1,0 +1,22 @@
+// @hash 6ec84829688d
+{
+  "views": [
+    // The question the log answers: which guards agents bypass, and how often.
+    // Grouped by permission (guard.<guard>), each group with its count over
+    // every kept row; the newest bypass first inside a group.
+    {
+      "id": "by-guard",
+      "name": "By guard",
+      "view": {
+        "type": "table",
+        "sort": [{ "fieldId": "at", "direction": "desc" }],
+        "groupBy": { "fieldId": "permission", "groupingId": "value" }
+      }
+    },
+    // The log as it happened, newest first.
+    { "id": "recent", "name": "Recent", "view": { "type": "list", "sort": [{ "fieldId": "at", "direction": "desc" }] } }
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": []
+}

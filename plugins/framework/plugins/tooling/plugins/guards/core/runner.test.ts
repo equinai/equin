@@ -2,7 +2,12 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { REPEAT_TO_PROCEED, runHook, type HookOutput } from "./runner";
+import {
+  REPEAT_TO_PROCEED,
+  runHook,
+  type HookOutput,
+  type UsedBypass,
+} from "./runner";
 
 // A workspace outside any repo: `rg foo ~` from it walks the home directory,
 // which `search-scope` refuses — with `allowOnRepeat`.
@@ -17,8 +22,14 @@ afterAll(() => {
   rmSync(ROOT, { recursive: true, force: true });
   // informed-once's per-session state file.
   for (const s of used)
-    rmSync(join(tmpdir(), `guard-informed-once-${s}.json`), { force: true });
+    for (const store of ["guard-informed-once", "guard-bypasses"])
+      rmSync(join(tmpdir(), `${store}-${s}.json`), { force: true });
 });
+
+/** Every bypass the runner noted, in order: the fake of the hook's outbox sink. */
+const noted: UsedBypass[] = [];
+/** While true the sink cannot even be loaded (a checkout mid-edit). */
+let sinkBroken = false;
 
 /** A fresh session per test: the repeat memory is per session, in tmpdir. */
 function newSession(): string {
@@ -49,6 +60,15 @@ function bash(
       // No guard crashes here; one that did must not file a real report.
       crashSink: () =>
         Promise.reject(new Error("no guard crashes in this test")),
+      bypassSink: async () => {
+        if (sinkBroken) throw new Error("the sink's module does not load");
+        return {
+          async note(bypass) {
+            noted.push(bypass);
+            return { recorded: true };
+          },
+        };
+      },
     },
   );
 }
@@ -135,6 +155,54 @@ describe("a guard bypass (postgres, a hard denial)", () => {
     expect(denial(retry)).toBeNull();
     expect(JSON.stringify(retry)).toContain("was bypassed for this call");
     expect(denial(await bash(s, "psql -l"))).not.toBeNull();
+  });
+
+  test("a used bypass is noted once, with its reason and the call it let through", async () => {
+    const s = newSession();
+    const id = idOf(denial(await bash(s, "psql -l")));
+    await bash(s, `./equin guard bypass ${id} ${REASON}`);
+    // Asked for, not used yet: nothing to note.
+    expect(noted.filter((n) => n.sessionId === s)).toEqual([]);
+    await bash(s, "psql -l");
+    await bash(s, "psql -l");
+    expect(noted.filter((n) => n.sessionId === s)).toEqual([
+      {
+        guard: "postgres",
+        id,
+        reason: expect.stringContaining("read-only"),
+        tool: "Bash",
+        input: { command: "psql -l" },
+        cwd: WORK,
+        sessionId: s,
+        agentId: null,
+      },
+    ]);
+  });
+
+  test("a sink that cannot load does not refuse the call: the bypass stands, said unrecorded", async () => {
+    const s = newSession();
+    const id = idOf(denial(await bash(s, "psql -l")));
+    await bash(s, `./equin guard bypass ${id} ${REASON}`);
+    sinkBroken = true;
+    try {
+      const retry = await bash(s, "psql -l");
+      expect(denial(retry)).toBeNull();
+      expect(JSON.stringify(retry)).toContain(
+        "could not be recorded for the user (the sink's module does not load)",
+      );
+    } finally {
+      sinkBroken = false;
+    }
+    // Used up all the same.
+    expect(denial(await bash(s, "psql -l"))).not.toBeNull();
+  });
+
+  test("a bypass asked for a call never made is not noted", async () => {
+    const s = newSession();
+    const id = idOf(denial(await bash(s, "psql -l")));
+    await bash(s, `./equin guard bypass ${id} ${REASON}`);
+    await bash(s, "psql -c 'select 1'");
+    expect(noted.filter((n) => n.sessionId === s)).toEqual([]);
   });
 
   test("covers only the call it names", async () => {

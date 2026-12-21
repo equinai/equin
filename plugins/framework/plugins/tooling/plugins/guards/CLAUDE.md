@@ -538,8 +538,23 @@ by the hook — only the hook knows the session and agent; the CLI verb
 agent goes through that one guard, once, with a note saying so. It is never a
 standing permission: nothing is bypassed by default, a changed call is judged
 afresh, another agent's bypass does not count, and the reason (≥ 20 chars)
-stays in the transcript for review. The denial asks the agent to use it only
-when it is SURE the call is safe, and to stop and ask the user otherwise.
+is kept with the bypass (`recordBypass` in `core/informed-once.ts`). The denial asks the agent to
+use it only when it is SURE the call is safe, and to stop and ask the user
+otherwise.
+
+**Every bypass used is recorded for the user.** Once the call goes through
+(no other guard refused it), the runner uses its bypasses up and notes them
+(`HookOptions.bypassSink`, loaded only then): the hook's
+sink (`bin/bypass-sink.ts`) writes one Noted record into the report outbox —
+permission `guard.<guard>`, the bypass id, the call in one line, the reason,
+the conversation, session and subagent — which main's drain keeps in
+`privileged_noted` ([`privileged-access/noted`](../../../../../auth/plugins/privileged-access/plugins/noted/CLAUDE.md)),
+listed in Settings → Privileged access grouped by guard with counts. No server
+is asked: with main down the entry waits in the outbox. Recording never holds
+the call: when the outbox refuses (it already holds 500 entries of any kind),
+the write fails or the sink cannot load, the bypass stands and the agent is
+told it went unrecorded. A bypass asked for and never used, or for a call
+another guard then refused, is not recorded and stays usable.
 
 It replaced the `.allow-*` files (2026-11-14): a checkout-wide file that, once
 created, let every later call through until someone remembered to delete it —

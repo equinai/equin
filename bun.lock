@@ -2102,6 +2102,14 @@
       "name": "@equin/plugin-auth-privileged-access",
       "version": "0.0.1",
     },
+    "plugins/auth/plugins/privileged-access/plugins/noted": {
+      "name": "@equin/plugin-auth-privileged-access-noted",
+      "version": "0.0.1",
+    },
+    "plugins/auth/plugins/privileged-access/plugins/noted/plugins/record": {
+      "name": "@equin/plugin-auth-privileged-access-noted-record",
+      "version": "0.0.1",
+    },
     "plugins/auth/plugins/runware": {
       "name": "@equin/plugin-auth-runware",
       "version": "0.0.1",
@@ -8295,6 +8303,10 @@
       "name": "@equin/plugin-reports-outbox",
       "version": "0.0.1",
     },
+    "plugins/reports/plugins/outbox/plugins/consumer": {
+      "name": "@equin/plugin-reports-outbox-consumer",
+      "version": "0.0.1",
+    },
     "plugins/reports/plugins/outbox/plugins/file": {
       "name": "@equin/plugin-reports-outbox-file",
       "version": "0.0.1",
@@ -10372,6 +10384,10 @@
     "@equin/plugin-auth-permissions-health": ["@equin/plugin-auth-permissions-health@workspace:plugins/auth/plugins/permissions-health"],
 
     "@equin/plugin-auth-privileged-access": ["@equin/plugin-auth-privileged-access@workspace:plugins/auth/plugins/privileged-access"],
+
+    "@equin/plugin-auth-privileged-access-noted": ["@equin/plugin-auth-privileged-access-noted@workspace:plugins/auth/plugins/privileged-access/plugins/noted"],
+
+    "@equin/plugin-auth-privileged-access-noted-record": ["@equin/plugin-auth-privileged-access-noted-record@workspace:plugins/auth/plugins/privileged-access/plugins/noted/plugins/record"],
 
     "@equin/plugin-auth-runware": ["@equin/plugin-auth-runware@workspace:plugins/auth/plugins/runware"],
 
@@ -13306,6 +13322,8 @@
     "@equin/plugin-reports-optimistic-rejection": ["@equin/plugin-reports-optimistic-rejection@workspace:plugins/reports/plugins/optimistic-rejection"],
 
     "@equin/plugin-reports-outbox": ["@equin/plugin-reports-outbox@workspace:plugins/reports/plugins/outbox"],
+
+    "@equin/plugin-reports-outbox-consumer": ["@equin/plugin-reports-outbox-consumer@workspace:plugins/reports/plugins/outbox/plugins/consumer"],
 
     "@equin/plugin-reports-outbox-file": ["@equin/plugin-reports-outbox-file@workspace:plugins/reports/plugins/outbox/plugins/file"],
 

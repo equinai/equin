@@ -64,6 +64,8 @@ export async function guardHook(raw: string): Promise<string> {
     // Loaded on a crash only: the outbox writer and spawn stay off every call.
     crashSink: async () =>
       (await import("./crash-sink")).outboxCrashSink(REPO_ROOT),
+    // Loaded when a bypass is used only, for the same reason.
+    bypassSink: async () => (await import("./bypass-sink")).outboxBypassSink(),
   });
   return output === null ? "" : JSON.stringify(output);
 }

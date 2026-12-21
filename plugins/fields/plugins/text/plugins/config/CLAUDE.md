@@ -44,7 +44,7 @@ Shared `FieldHeader` / `useLocalValue` come from the slot owner
     - `textField`
     - `textSample`
 - Cross-plugin:
-  - Imported by: 144 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 145 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×47
     - `conversations` ×26
     - `tasks` ×19
@@ -52,8 +52,8 @@ Shared `FieldHeader` / `useLocalValue` come from the slot owner
     - `page` ×8
     - `primitives` ×6
     - `debug` ×5
+    - `auth` ×3
     - `apps-core` ×2
-    - `auth` ×2
     - `build` ×2
     - `fields` ×2
     - `integrations` ×2

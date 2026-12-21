@@ -40,12 +40,12 @@ recognition against real mints.
     - `conversationIdKind`
     - `taskIdKind`
 - Cross-plugin:
-  - Imported by: 24 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 25 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks` ×8
     - `apps` ×4
     - `active-data` ×3
     - `conversations` ×3
-    - `auth/privileged-access`
+    - `auth` ×2
     - `build`
     - `debug/read-set`
     - `framework/cli/push`

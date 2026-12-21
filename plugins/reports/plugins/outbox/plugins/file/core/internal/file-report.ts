@@ -44,7 +44,7 @@ export async function repositoryOf(root: string): Promise<string> {
 /** What became of one `fileReportFromProcess` call. */
 export type FileReportOutcome =
   | { outcome: "written"; path: string }
-  /** The outbox already holds `OUTBOX_MAX_PENDING` entries. */
+  /** The outbox already holds the writer's cap (`OUTBOX_MAX_PENDING`, or its own lower `maxPending`). */
   | { outcome: "refused"; pending: number }
   | { outcome: "failed"; error: unknown };
 
@@ -65,12 +65,27 @@ export type FileReportOutcome =
  */
 export async function fileReportFromProcess(
   report: ProcessReport,
-  opts: { dir?: string; now?: number } = {},
+  opts: {
+    dir?: string;
+    now?: number;
+    /**
+     * A lower cap for this writer alone: refuse once the outbox holds this
+     * many entries, leaving the rest of `OUTBOX_MAX_PENDING` to others. For a
+     * high-volume record that must never crowd out a crash report while main
+     * is down.
+     */
+    maxPending?: number;
+  } = {},
 ): Promise<FileReportOutcome> {
   const dir = opts.dir ?? reportOutboxDir.path;
   try {
     await mkdir(dir, { recursive: true });
-    const refused = refusal(report, dir, await readdir(dir));
+    const refused = refusal(
+      report,
+      dir,
+      await readdir(dir),
+      Math.min(opts.maxPending ?? OUTBOX_MAX_PENDING, OUTBOX_MAX_PENDING),
+    );
     if (refused) return refused;
     const now = opts.now ?? Date.now();
     const commit =
@@ -143,12 +158,13 @@ function refusal(
   report: ProcessReport,
   dir: string,
   names: readonly string[],
+  cap: number = OUTBOX_MAX_PENDING,
 ): FileReportOutcome | undefined {
   const pending = names.filter(isOutboxEntryName).length;
-  if (pending < OUTBOX_MAX_PENDING) return undefined;
+  if (pending < cap) return undefined;
   console.error(
     `[report-outbox] refused a "${report.kind}" report: ${dir} already holds ` +
-      `${pending} undrained entries (cap ${OUTBOX_MAX_PENDING}). Main's backend ` +
+      `${pending} undrained entries (cap ${cap}). Main's backend ` +
       "drains this directory — is it running?",
   );
   return { outcome: "refused", pending };

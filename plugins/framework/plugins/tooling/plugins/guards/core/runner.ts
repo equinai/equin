@@ -1,8 +1,10 @@
 import { loadGuards } from "./load-guards";
 import {
-  consumeInformed,
+  askedBypass,
+  recordBypass,
   recordInformed,
   repeatKey,
+  spendBypasses,
   wasInformed,
 } from "./informed-once";
 import { createContext } from "./context";
@@ -102,6 +104,66 @@ export interface HookOptions {
    * (`bin/crash-sink.ts` in the hook, a fake in a test).
    */
   crashSink: () => Promise<CrashReportSink>;
+  /**
+   * Where a used bypass is noted for the user, loaded only once one is used
+   * (`bin/bypass-sink.ts` in the hook, a fake in a test).
+   */
+  bypassSink: () => Promise<BypassSink>;
+}
+
+/** A bypass an agent used: one call let through one guard, on its own word. */
+export interface UsedBypass {
+  guard: string;
+  /** The bypass id, `<guard>#<hash of the call>`. */
+  id: string;
+  reason: string;
+  tool: string;
+  /** The call as the guard judged it (after any rewrite). */
+  input: Readonly<Record<string, unknown>>;
+  cwd: string;
+  sessionId: string;
+  /** The subagent that made the call; `null` for the conversation's own agent. */
+  agentId: string | null;
+}
+
+/**
+ * Records a used bypass where the user can see it (main's Noted log), and
+ * says whether it could: the hook works with main down, and the bypass stands
+ * either way — the runner tells the agent when one went unrecorded.
+ */
+export interface BypassSink {
+  note(
+    bypass: UsedBypass,
+  ): Promise<{ recorded: true } | { recorded: false; why: string }>;
+}
+
+/**
+ * Note each bypass the call used. Never throws and never holds the call: a
+ * bypass the agent was granted stands whether or not its record could be
+ * written. Returns one line per bypass that went unrecorded, for the agent
+ * (the hook's stderr is read by nobody).
+ */
+async function noteBypasses(
+  used: readonly UsedBypass[],
+  loadSink: () => Promise<BypassSink>,
+): Promise<string[]> {
+  const unrecorded: string[] = [];
+  for (const bypass of used) {
+    let why: string | null;
+    try {
+      const noted = await (await loadSink()).note(bypass);
+      why = noted.recorded ? null : noted.why;
+    } catch (error) {
+      // Deliberately caught, and said below: a sink that cannot load (a
+      // checkout mid-edit) must not turn a granted bypass into a refusal.
+      why = error instanceof Error ? error.message : String(error);
+    }
+    if (why !== null)
+      unrecorded.push(
+        `The bypass of \`${bypass.guard}\` could not be recorded for the user (${why}). The call runs; say in your report that you bypassed \`${bypass.guard}\` and why.`,
+      );
+  }
+  return unrecorded;
 }
 
 /**
@@ -144,15 +206,12 @@ export const REPEAT_TO_PROCEED =
  * per call, with a reason, after reading why it was refused.
  */
 export function bypassToProceed(guard: string, id: string): string {
-  return `Bypass — only if you are SURE this is a false positive and this exact call is safe (never by default, never to save a step; when in doubt, stop and ask the user): run \`${bypassCommand(id)}\` as its OWN tool call, then retry this call unchanged. That lets this one call through \`${guard}\` once; your reason stays in the transcript for review. A changed call is judged afresh.`;
+  return `Bypass — only if you are SURE this is a false positive and this exact call is safe (never by default, never to save a step; when in doubt, stop and ask the user): run \`${bypassCommand(id)}\` as its OWN tool call, then retry this call unchanged. That lets this one call through \`${guard}\` once; your reason is recorded for the user. A changed call is judged afresh.`;
 }
-
-/** The informed-once record of a bypass the agent asked for. */
-const bypassRecord = (id: string): string => `bypass:${id}`;
 
 type BypassStep =
   | { kind: "none" }
-  | { kind: "asked"; id: string }
+  | { kind: "asked"; id: string; reason: string }
   | { kind: "refused"; why: string };
 
 /**
@@ -179,7 +238,11 @@ function bypassStep(
   const parsed = parseBypassArgs(asks[0]!.args);
   if (!parsed.ok)
     return { kind: "refused", why: `Bypass not recorded: ${parsed.why}.` };
-  return { kind: "asked", id: parsed.request.id };
+  return {
+    kind: "asked",
+    id: parsed.request.id,
+    reason: parsed.request.reason,
+  };
 }
 
 export async function runHook(
@@ -221,7 +284,7 @@ export async function runHook(
     };
   }
   if (bypass.kind === "asked")
-    recordInformed(ctx.sessionId, agent, [bypassRecord(bypass.id)]);
+    recordBypass(ctx.sessionId, agent, bypass.id, bypass.reason);
 
   const guards = (await loadGuards()).filter(
     (g) =>
@@ -236,6 +299,8 @@ export async function runHook(
   // what will actually run — and a later denial still wins over the rewrite.
   let current = toolInput;
   let rewritten = false;
+  // The bypasses this call goes through on, if no other guard refuses it.
+  const bypassed: UsedBypass[] = [];
   for (const guard of guards) {
     const verdict = await judge(
       guard,
@@ -258,7 +323,20 @@ export async function runHook(
     if (verdict.kind === "deny") {
       const key = repeatKey(guard.name, tool, cwd, current);
       // The agent asked to bypass exactly this call: used up here, once.
-      if (consumeInformed(ctx.sessionId, agent, bypassRecord(key))) {
+      const asked = askedBypass(ctx.sessionId, agent, key);
+      if (asked !== null) {
+        // Used up and noted for the user below, once the call really goes
+        // through: a later guard may still refuse it.
+        bypassed.push({
+          guard: guard.name,
+          id: key,
+          reason: asked.reason,
+          tool,
+          input: current,
+          cwd,
+          sessionId: ctx.sessionId,
+          agentId: ctx.agent?.id ?? null,
+        });
         informs.push(
           `\`${guard.name}\` was bypassed for this call, as you asked — it would otherwise have been refused.`,
         );
@@ -292,6 +370,15 @@ export async function runHook(
   // Recorded only when the call goes through: a denial above returns without telling the
   // agent anything, so a `once` inform must still be pending for its retry.
   recordInformed(ctx.sessionId, agent, informedOnce);
+  // The call goes through: its bypasses are used up, and noted for the user
+  // with the call they let through (until now the reason lived in the
+  // transcript alone).
+  spendBypasses(
+    ctx.sessionId,
+    agent,
+    bypassed.map((b) => b.id),
+  );
+  informs.push(...(await noteBypasses(bypassed, options.bypassSink)));
   if (informs.length > 0 || rewritten) {
     return {
         hookSpecificOutput: {

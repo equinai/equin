@@ -12,6 +12,7 @@ import { getMainRepoRoot } from "@plugins/infra/plugins/spawn/core";
 import { isReportKindRegistered } from "@plugins/reports/server";
 import { recordReport } from "@plugins/reports/plugins/engine/server";
 import { repositoryOf } from "@plugins/reports/plugins/outbox/plugins/file/core";
+import { outboxConsumerOf } from "@plugins/reports/plugins/outbox/plugins/consumer/server";
 import { reportOutboxDir } from "@plugins/reports/plugins/outbox/plugins/file/data-dirs";
 import { drainOutbox, type DrainDeps } from "./drain";
 import {
@@ -34,6 +35,12 @@ async function productionDeps(): Promise<DrainDeps> {
     dir: reportOutboxDir.path,
     repo: await repositoryOf(REPO_ROOT),
     record: async (entry) => {
+      // A kind a plugin consumes is its own record, never a report.
+      const consumer = outboxConsumerOf(entry.kind);
+      if (consumer) {
+        await consumer.record(entry);
+        return;
+      }
       await recordReport({
         kind: entry.kind,
         source: "cli",
@@ -52,7 +59,8 @@ async function productionDeps(): Promise<DrainDeps> {
         data: crashFieldsOf(error),
       });
     },
-    isKnownKind: isReportKindRegistered,
+    isKnownKind: (kind) =>
+      outboxConsumerOf(kind) !== undefined || isReportKindRegistered(kind),
     checkStaleness: (code) => checkStaleness(code, { root, mainRef: "main" }),
     log: (line) => console.warn(line),
   };

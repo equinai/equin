@@ -20,6 +20,7 @@ import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
+import { NotedView } from "@plugins/auth/plugins/privileged-access/plugins/noted/web";
 import {
   changeApprovers,
   GATE_ROW_ID,
@@ -122,6 +123,7 @@ export function PrivilegedAccessView(): ReactElement {
         defaultView="table"
         emptyState="Nothing yet"
       />
+      <NotedView />
       <MainWriteWatchView />
     </Stack>
   );

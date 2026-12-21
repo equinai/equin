@@ -21478,7 +21478,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Core.Root` → `LiveWritesBanner`
           - `HealthReport.Row` "Privileged windows" → `OpenWindowDetail`
           - `Settings.Sidebar` "Privileged access"
-        - Uses: 41 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+        - Uses: 42 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
           - `primitives/pane` ×5
           - `shell/health-report` ×5
           - `primitives/data-view` ×4
@@ -21486,6 +21486,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `network/live` ×2
           - `primitives/relative-time` ×2
           - `apps/settings/shell.Settings`
+          - `auth/privileged-access/noted.NotedView`
           - `fields/date/format.useDateFormatter`
           - `ids.IdKinds`
           - `infra/endpoints.useEndpointMutation`
@@ -21751,6 +21752,79 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
           - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
+      - Plugins:
+        - **`noted`** — The Noted log's list in Settings → Privileged access (NotedView): every guard bypass an agent used — the guard, the call, the agent's reason, the conversation and when — as a bounded live DataView grouped by guard with counts. The Noted log (step 1 of the one permission system): every guard bypass an agent used, as the guard hook wrote it into the report outbox (kind permission.noted), kept by main's drain in privileged_noted (permission guard.<guard>, the call's bypass id, the call in one line, the agent's reason, conversation, session, subagent, checkout) and served live (privileged-access.noted). Never a report. Kept 90 days and at most 100,000 rows.
+          - Web:
+            - Contributes: `IdKinds.Kind` "pno"
+            - Uses:
+              - `ids.IdKinds`
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/text.Text`
+              - `primitives/data-view.DataView`
+              - `primitives/data-view.defineDataView`
+              - `primitives/data-view.fieldOverrides`
+              - `primitives/data-view.liveDataSource`
+              - `primitives/relative-time.RelativeTime`
+            - Exports (values): `NotedView`
+          - Server:
+            - Contributes:
+              - `resource.declare` "privileged-access.noted"
+              - `resource.declare` "privileged-access.noted:groups"
+              - `resource.declare` "privileged-access.noted:rows"
+              - `ids.kind` "pno"
+              - `report-outbox-consumer` "permission.noted"
+              - `fork-data-exclusion` "privileged_noted"
+            - Uses:
+              - `database.db`
+              - `ids.IdKinds`
+              - `infra/entities.defaultNow`
+              - `infra/entities.defineEntity`
+              - `infra/retention.defineRetention`
+              - `network/live.serveCollection`
+              - `reports/outbox/consumer.OutboxConsumer`
+            - DB schema: `plugins/auth/plugins/privileged-access/plugins/noted/server/internal/tables.ts`
+            - Exports (values): `recordNoted`
+            - Register: `defineJob('retention.privileged_noted')`
+            - Resources:
+              - `privileged-access.noted` (keyed, window)
+              - `privileged-access.noted:groups` (push)
+              - `privileged-access.noted:rows` (keyed, point)
+          - Core:
+            - Uses:
+              - `fields.FieldsRecord`
+              - `fields.nullable`
+              - `fields/date/config.dateField`
+              - `fields/text/config.textField`
+              - `ids.defineIdKind`
+              - `ids.idKindField`
+              - `infra/entities.entityRef`
+              - `network/live.liveCollection`
+              - `network/live.LiveRowsCollection`
+              - `tasks/task-ids.conversationIdKind`
+            - Exports (types): `PrivilegedNotedRow`
+            - Exports (values):
+              - `NOTED_MAX_ROWS`
+              - `NOTED_TTL_DAYS`
+              - `notedFields`
+              - `notedIdKind`
+              - `privilegedNoted`
+              - `privilegedNotedEntityRef`
+          - Cross-plugin:
+            - Uses tokens: `ui/tokens/font-family --font-mono`
+            - Imported by: `auth/privileged-access`
+          - Plugins:
+            - **`record`**
+              - Cross-plugin:
+                - Imported by: `auth/privileged-access/noted`
+              - Core:
+                - Exports (types): `NotedRecord`
+                - Exports (values):
+                  - `guardBypassRecord`
+                  - `NOTED_MAX_PENDING`
+                  - `NOTED_OUTBOX_KIND`
+                  - `NOTED_REASON_MAX`
+                  - `NOTED_SUBJECT_MAX`
+                  - `NotedRecordSchema`
     - **`runware`** — Runware Accounts row: create an API key, add funds, and paste the key, inline in its Accounts pane; central accepts it only once Runware knows it. Runware API-key provider. The key is stored in the central auth token store (encrypted, shared across worktrees), accepted only once Runware knows it (an account read, nothing generated), and handed to worktree builds too (cannot-write: it spends the Runware balance and reads only its own Runware workspace's account), so a worktree can test generation.
       - Web:
         - Contributes: `Auth.Provider` "Runware"
@@ -32897,7 +32971,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `readDatabaseConfigSync`
       - `sortsByCodePoint`
   - Cross-plugin:
-    - Imported by: 246 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+    - Imported by: 247 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
       - `apps` ×77
       - `tasks` ×27
       - `conversations` ×24
@@ -32914,10 +32988,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `media` ×3
       - `network` ×3
       - `apps-core` ×2
+      - `auth` ×2
       - `backup` ×2
       - `reports` ×2
       - `shell` ×2
-      - `auth/privileged-access`
       - `code-explorer`
       - `companions/browser-extension/recorder`
       - `config_v2`
@@ -33021,7 +33095,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `revertLocaleMove`
           - `SettleOnFork`
       - Cross-plugin:
-        - Imported by: 62 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
+        - Imported by: 63 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
           - `debug` ×14
           - `apps` ×8
           - `framework` ×7
@@ -33029,10 +33103,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database` ×6
           - `conversations` ×4
           - `page` ×3
+          - `auth` ×2
           - `build` ×2
           - `network` ×2
           - `tasks` ×2
-          - `auth/privileged-access`
           - `backup/sources/databases`
           - `history/engine`
           - `reports/engine`
@@ -38595,7 +38669,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Fields.Identity` ×37
     - Exports (values): `Fields`
   - Cross-plugin:
-    - Imported by: 172 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
+    - Imported by: 173 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
       - `fields` ×68
       - `apps` ×40
       - `conversations` ×14
@@ -38605,11 +38679,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `page` ×4
       - `primitives` ×4
       - `apps-core` ×2
+      - `auth` ×2
       - `backup` ×2
       - `build` ×2
       - `integrations` ×2
       - `shell` ×2
-      - `auth/privileged-access`
       - `config_v2`
       - `hints`
       - `history/engine`
@@ -39041,7 +39115,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `DateFieldDef`
             - Exports (values): `dateField`
           - Cross-plugin:
-            - Imported by: 89 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
+            - Imported by: 90 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
               - `apps` ×31
               - `conversations` ×13
               - `tasks` ×9
@@ -39049,10 +39123,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug` ×5
               - `page` ×5
               - `primitives` ×3
+              - `auth` ×2
               - `shell` ×2
               - `active-data`
               - `apps-core/app-category`
-              - `auth/privileged-access`
               - `backup`
               - `build/run-ledger`
               - `hints`
@@ -41019,7 +41093,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 144 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+            - Imported by: 145 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
               - `apps` ×47
               - `conversations` ×26
               - `tasks` ×19
@@ -41027,8 +41101,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `page` ×8
               - `primitives` ×6
               - `debug` ×5
+              - `auth` ×3
               - `apps-core` ×2
-              - `auth` ×2
               - `build` ×2
               - `fields` ×2
               - `integrations` ×2
@@ -42610,14 +42684,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `webListFacts`
           - `whenReplaySettled`
       - Cross-plugin:
-        - Imported by: 148 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+        - Imported by: 149 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
           - `apps` ×21
           - `debug` ×17
           - `tasks` ×16
           - `conversations` ×14
           - `database` ×10
-          - `reports` ×6
+          - `reports` ×7
           - `framework` ×5
           - `network` ×5
           - `integrations` ×4
@@ -45230,8 +45304,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Slots:
       - `IdKinds.Kind`
       - `IdKinds.Presenter`
-    - Slot contributors: 68 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `IdKinds.Kind` ×54
+    - Slot contributors: 69 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `IdKinds.Kind` ×55
       - `IdKinds.Presenter` ×14
     - Exports (types):
       - `IdPresenter`
@@ -45288,20 +45362,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `storedIdSchema`
       - `UUID_BODY`
   - Cross-plugin:
-    - Imported by: 85 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+    - Imported by: 86 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
       - `apps` ×36
       - `conversations` ×10
       - `tasks` ×9
       - `infra` ×4
       - `primitives` ×3
       - `active-data` ×2
+      - `auth` ×2
       - `build` ×2
       - `integrations` ×2
       - `page` ×2
       - `release` ×2
       - `reports` ×2
       - `apps-core/app-category`
-      - `auth/privileged-access`
       - `code-explorer/commit-detail`
       - `companions/browser-extension/recorder`
       - `database/table-mirror/replica`
@@ -47279,7 +47353,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `entityRef`
           - `wireSchema`
       - Cross-plugin:
-        - Imported by: 74 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
+        - Imported by: 75 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
           - `apps` ×22
           - `conversations` ×10
           - `infra` ×7
@@ -47287,10 +47361,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks` ×6
           - `debug` ×5
           - `primitives` ×3
+          - `auth` ×2
           - `shell` ×2
           - `active-data`
           - `apps-core/app-category`
-          - `auth/privileged-access`
           - `backup`
           - `build/run-ledger`
           - `hints`
@@ -51258,14 +51332,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `getTableGrowthBounds`
           - `markCascadeBounded`
       - Cross-plugin:
-        - Imported by: 38 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
+        - Imported by: 39 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
           - `apps` ×12
           - `debug` ×9
           - `infra` ×4
           - `conversations` ×3
           - `page` ×3
+          - `auth` ×2
           - `apps-core/app-usage`
-          - `auth/privileged-access`
           - `companions/browser-extension/recorder`
           - `history/engine`
           - `integrations/github-events`
@@ -55221,7 +55295,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 440 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 441 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×135
           - `conversations` ×78
           - `tasks` ×39
@@ -55233,8 +55307,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `build` ×10
           - `integrations` ×6
           - `stats` ×6
+          - `auth` ×5
           - `apps-core` ×4
-          - `auth` ×4
           - `code-explorer` ×4
           - `companions` ×4
           - `review` ×4
@@ -64722,7 +64796,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 538 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 539 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×145
               - `conversations` ×87
               - `primitives` ×63
@@ -64732,7 +64806,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks` ×22
               - `plugin-meta` ×16
               - `fields` ×15
-              - `auth` ×10
+              - `auth` ×11
               - `infra` ×10
               - `apps-core` ×7
               - `companions` ×7
@@ -65091,7 +65165,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×52
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×3
-            - Imported by: 517 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 518 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×150
               - `conversations` ×92
               - `primitives` ×55
@@ -65101,7 +65175,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui` ×20
               - `plugin-meta` ×15
               - `fields` ×13
-              - `auth` ×10
+              - `auth` ×11
               - `infra` ×10
               - `stats` ×7
               - `companions` ×6
@@ -65801,8 +65875,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 166 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×155
+        - Contributes: 167 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×156
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -66154,8 +66228,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wearsTimeInk`
           - `withRowReadCells`
       - Server:
-        - Contributes: 157 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×155
+        - Contributes: 158 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×156
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -66409,7 +66483,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shadow` ×5
           - `ui/tokens/type-scale` ×5
           - `ui/tokens/shape` ×3
-        - Imported by: 153 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Imported by: 154 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `apps` ×46
           - `fields` ×40
           - `debug` ×18
@@ -66417,7 +66491,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations` ×10
           - `tasks` ×9
           - `infra` ×4
-          - `auth` ×2
+          - `auth` ×3
           - `apps-core/app-launcher`
           - `build/build-logs`
           - `code-explorer/commit-detail`
@@ -72039,7 +72113,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from: `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
     - **`relative-time`** — Formats a Date as a human-readable relative string (just now, Nm ago, Nh ago, Nd ago — or the short now / Nm / Nh / Nd), and a running duration as a clock (m:ss). Exposes formatRelativeTime(), <RelativeTime date={…} />, formatElapsed(), useNow() and <ElapsedTime since={…} />.
       - Cross-plugin:
-        - Imported by: 95 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
+        - Imported by: 96 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
           - `apps` ×40
           - `debug` ×16
           - `conversations` ×11
@@ -72047,9 +72121,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra` ×4
           - `build` ×3
           - `shell` ×3
+          - `auth` ×2
           - `primitives` ×2
           - `active-data/commit-link`
-          - `auth/privileged-access`
           - `code-explorer/commit-detail`
           - `companions/browser-extension/accounts-row`
           - `config_v2/auto-merge`
@@ -75329,12 +75403,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reports/engine.reportOutboxFatalSink`
           - `reports/engine.reportOutboxSink`
           - `reports/engine.ReportOutboxWriter`
+          - `reports/outbox/consumer.outboxConsumerOf`
         - Register: `defineFileWatcher('reports-outbox.outbox-dir')`
       - Exemptions:
         - Exempts itself from:
           - `boundaries/no-platform-api` — `server/internal/drain.ts` (debt)
           - `blocking-fs/no-sync-fs` — `server/internal/writer.ts` (sanctioned)
       - Plugins:
+        - **`consumer`** — The report outbox's consumer kind: OutboxConsumer({ kind, description, record }) claims an outbox entry kind that is not a report, so main's drain hands each such entry to the plugin's own record() instead of the reports engine (the guard hook's bypass notes). A leaf, so a contributor does not import the drain.
+          - Cross-plugin:
+            - Imported by:
+              - `auth/privileged-access/noted`
+              - `reports/outbox`
+          - Server:
+            - Exports (types): `OutboxConsumerSpec`
+            - Exports (values):
+              - `OutboxConsumer`
+              - `outboxConsumerOf`
         - **`file`** — Writing a report into the report outbox, for a process with no server (a CLI run, a supervised child, a backend before it is ready): fileReportFromProcess / fileReportFromProcessSync, the entry format the drain reads, and the outbox's data-dir declaration. Core-only and light, so a writer bundles the writer and never the drain (reports/outbox's server, which reaches the reports engine).
           - Core:
             - Uses:
@@ -80815,12 +80900,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversationIdKind`
           - `taskIdKind`
       - Cross-plugin:
-        - Imported by: 24 plugins — full list in [`plugins/tasks/plugins/task-ids/REFERENCE.md`](../plugins/tasks/plugins/task-ids/REFERENCE.md)
+        - Imported by: 25 plugins — full list in [`plugins/tasks/plugins/task-ids/REFERENCE.md`](../plugins/tasks/plugins/task-ids/REFERENCE.md)
           - `tasks` ×8
           - `apps` ×4
           - `active-data` ×3
           - `conversations` ×3
-          - `auth/privileged-access`
+          - `auth` ×2
           - `build`
           - `debug/read-set`
           - `framework/cli/push`
@@ -83944,7 +84029,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `FontFamilyTokenValues`
             - Exports (values): `fontFamilyGroup`
           - Cross-plugin:
-            - Tokens used by: 178 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
+            - Tokens used by: 179 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
               - `conversations` ×40
               - `apps` ×37
               - `plugin-meta` ×23
@@ -83954,7 +84039,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `reports` ×7
               - `infra` ×5
               - `tasks` ×5
-              - `auth` ×3
+              - `auth` ×4
               - `page` ×3
               - `ui` ×3
               - `build` ×2
