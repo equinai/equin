@@ -12,7 +12,7 @@ export interface TreeLine {
   depth: number;
   taskId: string;
   title: string;
-  /** The task's status, then every annotation (track, armed / manual,
+  /** The task's status, then every annotation (track, armed on which model / manual,
    *  report…), in line order. */
   words: readonly string[];
   /** The reading agent's own task. */

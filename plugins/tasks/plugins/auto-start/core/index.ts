@@ -12,4 +12,5 @@ export {
   autoStartDecision,
   statusesDeciding,
 } from "./internal/decision";
+export { AUTO_START_CONTROL, pickedByPerson } from "./internal/person-pick";
 export type { AutoStartDecision } from "./internal/decision";

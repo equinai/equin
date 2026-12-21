@@ -13,6 +13,10 @@ import {
   getTaskAutoStart,
   setTaskAutoStart,
 } from "@plugins/tasks/plugins/auto-start/server";
+import {
+  AUTO_START_CONTROL,
+  pickedByPerson,
+} from "@plugins/tasks/plugins/auto-start/core";
 import { tasksManageUnowned } from "@plugins/tasks/plugins/task-mandate/plugins/manage-grant/core";
 import {
   grantHeld,
@@ -152,6 +156,12 @@ const ports: ManageTasksPorts = {
   },
   trackOf: getTaskTrack,
   armed: async (taskId) => (await getTaskAutoStart(taskId)) !== undefined,
+  async personPick(taskId) {
+    const marker = await getTaskAutoStart(taskId);
+    return marker !== undefined && pickedByPerson(marker.armedFrom)
+      ? marker.autoStartModel
+      : null;
+  },
   async activeDependents(taskId) {
     // Dropping a task unblocks its DIRECT dependents (a further one still
     // waits on its own).
@@ -220,7 +230,9 @@ const ports: ManageTasksPorts = {
       await armTaskAutoStart({
         taskId: edit.taskId,
         model: edit.start.model,
-        armedFrom: asPluginId("tasks"),
+        armedFrom: edit.start.keptPick
+          ? AUTO_START_CONTROL
+          : asPluginId("tasks"),
       });
     else if (edit.start?.kind === "manual")
       await setTaskAutoStart(edit.taskId, null);
@@ -302,7 +314,7 @@ Editing a task whose agent already launched does not reach that agent — messag
         '"armed": launch on its own once nothing it runs after is pending. "manual": disarm — a person starts it.',
       ),
     model: ModelChoiceSchema.optional().describe(
-      'The model an armed task launches with (only with start "armed"); absent = your filing default for its track (the new one, with `track`).',
+      'The model an armed task launches with (only with start "armed"); absent = the model a person picked on the task, if one did, else your filing default for its track (the new one, with `track`).',
     ),
     track: z
       .enum(TASK_TRACKS)

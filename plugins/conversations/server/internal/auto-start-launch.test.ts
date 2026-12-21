@@ -214,7 +214,15 @@ function launch(
     // node-postgres transaction every mutation takes.
     const exec = tx as unknown as DbExecutor;
     const launched = await runStatusBatchOn(exec, (batchTx) =>
-      launchArmedTask(batchTx, taskId, p, { ifAlreadyStarted }),
+      launchArmedTask(batchTx, taskId, p, {
+        ifAlreadyStarted,
+        // As `seedArmedTask` arms it.
+        marker: {
+          autoStartModel: DEFAULT_MODEL_CHOICE,
+          autoStartPrompt: null,
+          armedFrom: "tasks",
+        },
+      }),
     );
     if (beforeCommit) await beforeCommit();
     return launched;
@@ -274,6 +282,24 @@ describe("launchArmedTask", () => {
     expect(await conversationCount(taskId)).toBe(1);
     // database.fork + conversations.spawn.
     expect(await launchJobCount(p.target.attemptId)).toBe(2);
+  });
+
+  test("a model re-picked while the launch was prepared is neither launched over nor consumed", async () => {
+    const taskId = await seedArmedTask();
+    const p = prepared(taskId);
+    await t.db.execute(sql`
+      UPDATE tasks_ext_auto_start
+         SET auto_start_model = 'fable', armed_from = 'tasks.auto-start.launch-option'
+       WHERE parent_id = ${taskId}
+    `);
+
+    expect(await launch(taskId, p)).toBe(false);
+
+    expect(await attemptCount(taskId)).toBe(0);
+    const { rows } = await t.db.execute(sql`
+      SELECT auto_start_model AS model FROM tasks_ext_auto_start WHERE parent_id = ${taskId}
+    `);
+    expect(rows).toEqual([{ model: "fable" }]);
   });
 
   test("two racing runners: the first commits, the blocked second launches nothing", async () => {

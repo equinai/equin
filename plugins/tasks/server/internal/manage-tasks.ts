@@ -84,7 +84,14 @@ export interface TaskEdit {
   addAfter: string[];
   removeAfter: string[];
   /** Arm with this model, or disarm; absent = how it starts is unchanged. */
-  start?: { kind: "armed"; model: ModelChoice } | { kind: "manual" };
+  start?:
+    | {
+        kind: "armed";
+        model: ModelChoice;
+        /** The model is the one a person picked on the task, kept. */
+        keptPick?: true;
+      }
+    | { kind: "manual" };
   /** The track to set; absent = unchanged. */
   track?: TaskTrack;
   /** The audit records of the ids it touches under a grant (none without). */
@@ -164,6 +171,9 @@ export interface ManageTasksPorts {
   trackOf: (taskId: string) => Promise<TaskTrack>;
   /** Whether the task is armed to launch on its own. */
   armed: (taskId: string) => Promise<boolean>;
+  /** The model a person picked on the armed task itself, or null (not armed,
+   * or armed with what an agent asked for). */
+  personPick: (taskId: string) => Promise<ModelChoice | null>;
   /** How many active (unsettled) tasks depend on it, transitively. */
   activeDependents: (taskId: string) => Promise<number>;
   /** The model an armed task on `track` launches with when the caller names
@@ -439,8 +449,13 @@ export async function editTask(
         "not-armable",
         `${taskId} already has an open attempt — message its agent with \`message_agent\` instead.`,
       );
+    // A person's pick outlives an edit that names no model: only a model the
+    // caller names replaces it, never its default.
+    const pick =
+      input.model === undefined ? await ports.personPick(taskId) : null;
     const model =
       input.model ??
+      pick ??
       (await ports.defaultModel(
         conversationId,
         input.track ?? (await ports.trackOf(taskId)),
@@ -448,7 +463,11 @@ export async function editTask(
     // The schema checks only the id grammar: whether this machine can run the
     // version is the live catalog's answer, listed in the refusal.
     assertChoiceLaunchable(model, ports.modelCatalog());
-    start = { kind: "armed", model };
+    start = {
+      kind: "armed",
+      model,
+      ...(pick !== null ? { keptPick: true as const } : {}),
+    };
   } else if (input.start === "manual") {
     start = { kind: "manual" };
   }

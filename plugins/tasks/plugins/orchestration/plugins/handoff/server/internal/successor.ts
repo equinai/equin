@@ -1,5 +1,4 @@
 import { defineServerContribution } from "@plugins/framework/plugins/server-core/core";
-import type { ModelChoice } from "@plugins/conversations/plugins/model-provider/core";
 import { CarryToken } from "./carry";
 
 /** How a claimed task's successor is launched. */
@@ -8,9 +7,10 @@ export interface HandoffSuccessor {
    * Launch the task that continues `fromTaskId`'s work, taking its pending
    * hand-off (`pendingHandoffOf` + `consumeHandoff`, on the launch's
    * transaction) — or do nothing when another launch took it first. Runs
-   * once the ending task settled.
+   * once the ending task settled. The model it launches with is the taken
+   * hand-off's (`TakenHandoff.model`), so no launcher can pass another.
    */
-  open: (fromTaskId: string, model: ModelChoice) => Promise<void>;
+  open: (fromTaskId: string) => Promise<void>;
 }
 
 /**

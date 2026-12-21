@@ -115,16 +115,16 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `report-kind` "conversation-stuck-turn"
     - `report-kind` "held-turn-undelivered"
     - `resource.declare` "conversations.partial-message"
-  - Uses: 98 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 101 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/tasks-core` ×30
     - `conversations/turn-ledger` ×17
     - `conversations/transcript-watcher` ×7
+    - `tasks/auto-start` ×6
     - `conversations/conversation-preprompt` ×3
     - `conversations/launch-timeline` ×3
     - `conversations/spawn-failure` ×3
     - `conversations/workspace` ×3
     - `infra/claude-cli/availability` ×3
-    - `tasks/auto-start` ×3
     - `database` ×2
     - `infra/endpoints` ×2
     - `infra/events` ×2

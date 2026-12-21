@@ -73,6 +73,7 @@ Design: `research/2026-11-30-tasks-unified-handoff-new-task.md`.
     - `claimOf`
     - `consumeHandoff`
     - `continuedMandateOf`
+    - `handedModelOf`
     - `Handoff`
     - `handoffBrief`
     - `handoffCarries`

@@ -18,12 +18,25 @@ import {
   TreeDigest,
 } from "@plugins/tasks/plugins/orchestration/plugins/tree-digest/server";
 import { listSidequestIds } from "@plugins/tasks/plugins/task-track/server";
-import { listArmedTaskIds } from "@plugins/tasks/plugins/auto-start/server";
+import { listArmedIn } from "@plugins/tasks/plugins/auto-start/server";
+import { pickedByPerson } from "@plugins/tasks/plugins/auto-start/core";
+
+/** An armed task's word: the model it launches with, and whose pick it is.
+ * No comma: a tree line is read back by splitting its words on them. */
+export function armedWord(marker: {
+  model: string;
+  armedFrom: string;
+}): string {
+  return pickedByPerson(marker.armedFrom)
+    ? `armed on ${marker.model} (picked by a person)`
+    : `armed on ${marker.model}`;
+}
 
 /**
  * What a digest line says beyond id, title and status — the words the generic
  * digest cannot know: the track, and whether a not-yet-started task will
- * launch on its own (`armed`) or waits for a person (`manual`).
+ * launch on its own (`armed on <model>`, and whether a person picked that
+ * model on the task) or waits for a person (`manual`).
  */
 export const tasksDigestAnnotation = TreeDigest.Annotation({
   id: "tasks",
@@ -31,13 +44,14 @@ export const tasksDigestAnnotation = TreeDigest.Annotation({
   const ids = tasks.map((t) => t.id);
   const [sidequests, armed] = await Promise.all([
     listSidequestIds(ids),
-    listArmedTaskIds().then((all) => new Set(all)),
+      listArmedIn(ids).then((all) => new Map(all.map((m) => [m.taskId, m]))),
   ]);
   return new Map(
     tasks.map((t) => {
       const words = [sidequests.has(t.id) ? "sidequest" : "main"];
       const status = TaskStatusSchema.parse(t.status);
-      if (armed.has(t.id)) words.push("armed");
+        const marker = armed.get(t.id);
+        if (marker !== undefined) words.push(armedWord(marker));
       else if (status === "new" || isBlockedStatus(status))
         words.push("manual");
       return [t.id, words];
@@ -57,7 +71,7 @@ export const taskTreeTool = Mcp.tool({
   name: "task_tree",
   when: granted(tasksFile),
   description:
-    "Read the whole task tree your mandate covers: one line per task (id, title, status, track, armed / manual), indented by nesting, your own task marked. Read-only. `add_task` results already carry what changed since you last looked; call this when that digest was cut short, or to re-read the whole tree.",
+    "Read the whole task tree your mandate covers: one line per task (id, title, status, track, armed on which model / manual), indented by nesting, your own task marked. Read-only. `add_task` results already carry what changed since you last looked; call this when that digest was cut short, or to re-read the whole tree.",
   inputSchema: {},
   async handler(_input, { conversationId }) {
     const text = await taskTree({ conversationId });

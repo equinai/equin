@@ -1,5 +1,51 @@
 import { describe, expect, test } from "bun:test";
-import { settledEvents, stoppedEvents } from "./watch-sources";
+import { AUTO_START_CONTROL } from "@plugins/tasks/plugins/auto-start/core";
+import { armedWord } from "./tree-digest";
+import { settledEvents, startedEvents, stoppedEvents } from "./watch-sources";
+
+describe("a model a person picked on the task", () => {
+  const start = {
+    taskId: "task-1",
+    conversationId: "conv-1",
+    model: "opus-5-6",
+    launchCause: "unblocked" as const,
+  };
+
+  test("the started event says the pick is a person's", () => {
+    expect(
+      startedEvents({ ...start, launchedFrom: AUTO_START_CONTROL })[0]?.summary,
+    ).toBe(
+      "an agent started (conv-1, opus-5-6 — a person picked the model on the task)",
+    );
+  });
+
+  test("a direct launch says where it came from", () => {
+    expect(
+      startedEvents({
+        ...start,
+        launchCause: "direct",
+        launchedFrom: "tasks.task-description",
+      })[0]?.summary,
+    ).toBe(
+      "an agent started (conv-1, opus-5-6 — launched directly from tasks.task-description, not by auto-start)",
+    );
+  });
+
+  test("a model an agent filed with is said plainly", () => {
+    expect(startedEvents({ ...start, launchedFrom: "tasks" })[0]?.summary).toBe(
+      "an agent started (conv-1, opus-5-6)",
+    );
+  });
+
+  test("the tree line of an armed task says its model and whose pick it is", () => {
+    expect(armedWord({ model: "fable", armedFrom: "tasks" })).toBe(
+      "armed on fable",
+    );
+    expect(armedWord({ model: "opus", armedFrom: AUTO_START_CONTROL })).toBe(
+      "armed on opus (picked by a person)",
+    );
+  });
+});
 
 describe("stoppedEvents", () => {
   test("entering attempted is `stopped`", () => {

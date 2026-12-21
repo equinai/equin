@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   BASELINE_MODELS,
   ModelChoiceSchema,
+  type ModelChoice,
   ModelUnavailableError,
 } from "@plugins/conversations/plugins/model-provider/core";
 import {
@@ -88,6 +89,7 @@ function store(
     callerTask?: string | null;
     handOffRefused?: string;
     grantGone?: boolean;
+    picks?: Record<string, ModelChoice>;
   } = {},
 ) {
   const applied: Omit<TaskEdit, "unowned">[] = [];
@@ -135,6 +137,7 @@ function store(
     launched: async (id) => launched.has(id),
     trackOf: async (id) => tracks[id] ?? "main",
     armed: async (id) => armed.has(id),
+    personPick: async (id) => opts.picks?.[id] ?? null,
     activeDependents: async (id) => dependents[id] ?? 0,
     defaultModel: async (_conv, track) =>
       track === "sidequest" ? SIDEQUEST_DEFAULT : DEFAULT,
@@ -305,6 +308,22 @@ describe("edit_task start", () => {
       { kind: "armed", model: sonnet },
     ]);
     expect(s.applied[1]!.addAfter).toEqual(["B"]);
+  });
+
+  test("arming without a model keeps the one a person picked; naming one replaces it", async () => {
+    const opus = ModelChoiceSchema.parse("opus");
+    const fable = ModelChoiceSchema.parse("fable");
+    const s = store({ picks: { A: opus } });
+    await editTask({ task_id: "A", start: "armed" }, SUP, s.ports);
+    await editTask(
+      { task_id: "A", start: "armed", model: fable },
+      SUP,
+      s.ports,
+    );
+    expect(s.applied.map((e) => e.start)).toEqual([
+      { kind: "armed", model: opus, keptPick: true },
+      { kind: "armed", model: fable },
+    ]);
   });
 
   test("arming keeps the track; `track` moves it, and the arm defaults to the new track's model", async () => {

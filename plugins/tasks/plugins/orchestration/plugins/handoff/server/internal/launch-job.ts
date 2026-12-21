@@ -2,7 +2,6 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@plugins/database/server";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
-import { DEFAULT_MODEL_CHOICE } from "@plugins/conversations/plugins/model-provider/core";
 import {
   TaskStatusSchema,
   type TaskStatus,
@@ -37,13 +36,12 @@ export const handoffLaunchJob = defineJob({
   run: async ({ event }) => {
     if (event === undefined) return;
     const [pending] = await db
-      .select({ model: h.model })
+      .select({ fromTaskId: h.fromTaskId })
       .from(h)
       .where(and(eq(h.fromTaskId, event.taskId), isNull(h.consumedAt)));
     if (!pending) return;
-    const model = pending.model ?? DEFAULT_MODEL_CHOICE;
     const successor = await claimOf(event.taskId);
-    if (successor !== null) await successor.open(event.taskId, model);
-    else await openContinuation(event.taskId, model);
+    if (successor !== null) await successor.open(event.taskId);
+    else await openContinuation(event.taskId);
   },
 });

@@ -12,8 +12,10 @@ import {
 } from "@plugins/tasks/plugins/tasks-core/server";
 import {
   isSettled,
+  type ConversationLaunchCause,
   type TaskStatus,
 } from "@plugins/tasks/plugins/tasks-core/core";
+import { pickedByPerson } from "@plugins/tasks/plugins/auto-start/core";
 import type { WatchEventInput } from "@plugins/tasks/plugins/orchestration/plugins/watch/core";
 
 // What a watcher hears about the tasks themselves. Contributed here, not by
@@ -37,19 +39,37 @@ const createdSource = watchSource({
   ],
 });
 
-/** An agent started on a task (`started`). */
-const startedSource = watchSource({
-  id: "tasks.started",
-  on: conversationCreated,
-  toEvents: (p) => [
+/** An agent started on a task (`started`). A model a person picked on the
+ * task is said to be theirs: a watcher that filed it with another one would
+ * take the difference for a launch fault and undo it. A direct launch (the
+ * Launch button) carries its own model too, so it is said as well. */
+export function startedEvents(p: {
+  taskId: string;
+  conversationId: string;
+  model: string;
+  launchCause: ConversationLaunchCause;
+  launchedFrom: string;
+}): WatchEventInput[] {
+  const picked = pickedByPerson(p.launchedFrom)
+    ? " — a person picked the model on the task"
+    : p.launchCause === "direct"
+      ? ` — launched directly from ${p.launchedFrom}, not by auto-start`
+      : "";
+  return [
     {
       kind: "started",
       taskId: p.taskId,
       actorConversationId: p.conversationId,
-      summary: `an agent started (${p.conversationId}, ${p.model})`,
+      summary: `an agent started (${p.conversationId}, ${p.model}${picked})`,
       payload: { conversationId: p.conversationId },
     },
-  ],
+  ];
+}
+
+const startedSource = watchSource({
+  id: "tasks.started",
+  on: conversationCreated,
+  toEvents: startedEvents,
 });
 
 /** A task settled — done or dropped (`settled`) — once per settled status it

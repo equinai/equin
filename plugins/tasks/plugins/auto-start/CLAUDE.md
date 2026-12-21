@@ -37,14 +37,18 @@
     - `plugins/tasks/plugins/auto-start/server/internal/tables-events.ts`
     - `plugins/tasks/plugins/auto-start/server/internal/tables.ts`
   - Entity extension of: `tasks/tasks-core` (table `tasks_ext_auto_start`)
-  - Exports (types): `TaskAutoStartArmedPayload`
+  - Exports (types):
+    - `ArmedLaunch`
+    - `TaskAutoStartArmedPayload`
   - Exports (values):
     - `_taskAutoStartArmedTriggers`
     - `claimAutoStart`
     - `disarmTaskAutoStart`
     - `getTaskAutoStart`
+    - `listArmedIn`
     - `listArmedTaskIds`
     - `listLaunchableArmedIn`
+    - `sameArm`
     - `setTaskAutoStart`
     - `taskAutoStartArmed`
   - Register:
@@ -61,6 +65,8 @@
     - `fields/date/config.dateField`
     - `fields/text/config.parsedTextField`
     - `fields/text/config.textField`
+    - `framework/plugin-id.asPluginId`
+    - `framework/plugin-id.PluginId`
     - `infra/endpoints.defineEndpoint`
     - `infra/entity-extensions.defineExtensionShape`
     - `network/live.liveCollection`
@@ -69,9 +75,11 @@
     - `SetAutoStartBody`
     - `TaskAutoStartRow`
   - Exports (values):
+    - `AUTO_START_CONTROL`
     - `AUTO_START_DECISIONS`
     - `autoStartDecision`
     - `clearTaskAutoStart`
+    - `pickedByPerson`
     - `SetAutoStartBodySchema`
     - `setTaskAutoStart`
     - `statusesDeciding`
@@ -83,6 +91,7 @@
     - `conversations`
     - `tasks`
     - `tasks/auto-start/launch-option`
+    - `tasks/background-supervisors/sessions`
     - `tasks/orchestration/watch`
 - Exemptions:
   - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)

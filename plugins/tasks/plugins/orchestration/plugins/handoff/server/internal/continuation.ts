@@ -1,6 +1,6 @@
 import { db } from "@plugins/database/server";
 import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
-import type { ModelChoice } from "@plugins/conversations/plugins/model-provider/core";
+import { DEFAULT_MODEL_CHOICE } from "@plugins/conversations/plugins/model-provider/core";
 import {
   createTask,
   getTask,
@@ -52,16 +52,13 @@ export async function continuedMandateOf(taskId: string): Promise<MandateRef> {
  * description of its hand-off chain then the note, its tree empty unless the
  * hand-off moved the open tasks; the carries (the open decisions) and the
  * carried launch options (preprompt, thinking mode, workspace) follow; armed
- * with `model`. Nothing when another launch took the hand-off first.
+ * with the hand-off's model. Nothing when another launch took the hand-off first.
  */
-export async function openContinuation(
-  fromTaskId: string,
-  model: ModelChoice,
-): Promise<void> {
+export async function openContinuation(fromTaskId: string): Promise<void> {
   const from = await getTask(fromTaskId);
   if (!from) throw new Error(`No task ${fromTaskId} to continue.`);
   const mandate = await continuedMandateOf(fromTaskId);
-  const toTaskId = await db.transaction(async (tx) => {
+  const opened = await db.transaction(async (tx) => {
     const taken = await pendingHandoffOf(fromTaskId, tx);
     if (taken === null) return null;
     const brief = await originBrief(fromTaskId, tx);
@@ -96,9 +93,10 @@ export async function openContinuation(
       },
       tx,
     );
-    return task.id;
+    return { toTaskId: task.id, model: taken.model ?? DEFAULT_MODEL_CHOICE };
   });
-  if (toTaskId === null) return;
+  if (opened === null) return;
+  const { toTaskId, model } = opened;
   // After the commit: the launcher armed below must see the task and the
   // options it launches with.
   await carryLaunchOptions(fromTaskId, toTaskId);

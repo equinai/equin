@@ -5,9 +5,11 @@ import {
 import { implement, HttpError } from "@plugins/infra/plugins/endpoints/server";
 import { assertChoiceLaunchable } from "@plugins/conversations/plugins/model-provider/core";
 import { getModelCatalog } from "@plugins/conversations/plugins/model-provider/plugins/catalog/server";
-import { setTaskAutoStart } from "@plugins/tasks/plugins/auto-start/core";
+import {
+  AUTO_START_CONTROL,
+  setTaskAutoStart,
+} from "@plugins/tasks/plugins/auto-start/core";
 import { armTaskAutoStart } from "./arm-auto-start";
-import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
 
 export const handleSetAutoStart = implement(
   setTaskAutoStart,
@@ -38,7 +40,7 @@ export const handleSetAutoStart = implement(
       model: body.model,
       // The only caller is the auto-start launch option's control on a
       // filed task (its Prompt card).
-      armedFrom: asPluginId("tasks.auto-start.launch-option"),
+      armedFrom: AUTO_START_CONTROL,
     });
     // return undefined → implement() sends 204
   },

@@ -21,6 +21,22 @@ export async function listArmedTaskIds(): Promise<string[]> {
   return rows.map((r) => r.taskId);
 }
 
+// Of `taskIds`, the armed ones: the model each launches with, and the plugin
+// that armed it.
+export async function listArmedIn(
+  taskIds: readonly string[],
+): Promise<{ taskId: string; model: ModelChoice; armedFrom: string }[]> {
+  if (taskIds.length === 0) return [];
+  return db
+    .select({
+      taskId: _tasksAutoStartExt.taskId,
+      model: _tasksAutoStartExt.autoStartModel,
+      armedFrom: _tasksAutoStartExt.armedFrom,
+    })
+    .from(_tasksAutoStartExt)
+    .where(inArray(_tasksAutoStartExt.taskId, [...taskIds]));
+}
+
 // Of `taskIds`, the armed ones that can launch on their own: their status
 // decides `launch` (AUTO_START_DECISIONS) — what will start an agent without
 // anyone acting. On `exec`, so a caller's transaction sees its own writes.
@@ -75,25 +91,11 @@ export async function setTaskAutoStart(
   return true;
 }
 
-// Disarm on `exec`'s transaction: for a write that must not leave a moment in
-// which the task is armed and launchable (a hand-off to a backlog drops the
-// task's dependencies in the same transaction).
+// Disarm: delete the marker, whatever it holds. Answers whether one was there.
+// On `exec`'s transaction for a write that must not leave a moment in which
+// the task is armed and launchable (a hand-off to a backlog drops the task's
+// dependencies in the same transaction).
 export async function disarmTaskAutoStart(
-  id: string,
-  exec: DbExecutor,
-): Promise<void> {
-  await tasksAutoStart.delete(id, exec);
-}
-
-// Atomic CAS: delete the ext-table row and return true iff this caller
-// won the race. Collapses at-least-once trigger delivery into exactly-one
-// launch in maybeLaunchTaskJob.
-//
-// Run it on the launch's transaction (`exec`) so the claim and the launch
-// commit together: the DELETE row-locks the marker, so a concurrent claimer
-// blocks until this transaction ends — then finds the row gone (we committed)
-// or claims it itself (we rolled back, and the marker came back with it).
-export async function claimAutoStart(
   id: string,
   exec: DbExecutor = db,
 ): Promise<boolean> {
@@ -101,5 +103,52 @@ export async function claimAutoStart(
     .delete(_tasksAutoStartExt)
     .where(eq(_tasksAutoStartExt.taskId, id))
     .returning({ taskId: _tasksAutoStartExt.taskId });
-  return !!row;
+  return row !== undefined;
+}
+
+/** What a launch takes off the marker: the arm it is prepared from. */
+export interface ArmedLaunch {
+  autoStartModel: ModelChoice;
+  autoStartPrompt: string | null;
+  armedFrom: string;
+}
+
+/** Whether two reads of a task's marker launch the same thing. */
+export function sameArm(a: ArmedLaunch, b: ArmedLaunch): boolean {
+  return (
+    a.autoStartModel === b.autoStartModel &&
+    a.autoStartPrompt === b.autoStartPrompt &&
+    a.armedFrom === b.armedFrom
+  );
+}
+
+// Atomic CAS: consume the marker the launch was prepared from (`prepared`) and
+// return true iff this caller won it. Collapses at-least-once trigger delivery
+// into exactly-one launch in maybeLaunchTaskJob.
+//
+// A marker re-armed since `prepared` was read (another model, picked while the
+// launch was being prepared) is left alone and answers false: claimed by task
+// id alone, the re-pick would be consumed and the old model launched.
+//
+// Run it on the launch's transaction (`exec`) so the claim and the launch
+// commit together: the read row-locks the marker, so a concurrent claimer
+// blocks until this transaction ends — then finds the row gone (we committed)
+// or claims it itself (we rolled back, and the marker came back with it).
+// Compared as decoded, not in SQL: a stored model id may be normalized on read.
+export async function claimAutoStart(
+  id: string,
+  prepared: ArmedLaunch,
+  exec: DbExecutor,
+): Promise<boolean> {
+  const [marker] = await exec
+    .select({
+      autoStartModel: _tasksAutoStartExt.autoStartModel,
+      autoStartPrompt: _tasksAutoStartExt.autoStartPrompt,
+      armedFrom: _tasksAutoStartExt.armedFrom,
+    })
+    .from(_tasksAutoStartExt)
+    .where(eq(_tasksAutoStartExt.taskId, id))
+    .for("update");
+  if (marker === undefined || !sameArm(marker, prepared)) return false;
+  return disarmTaskAutoStart(id, exec);
 }

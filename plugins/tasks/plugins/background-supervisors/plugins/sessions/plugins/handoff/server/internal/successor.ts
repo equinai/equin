@@ -22,10 +22,10 @@ export const roleSessionSuccessor = Handoff.Successor({
         `Task ${fromTaskId} states the background-supervisor mandate but no background supervisor owns it (tasks_ext_supervisor).`,
       );
     return {
-      async open(_fromTaskId, model) {
+      async open() {
         const role = await getBackgroundSupervisor(roleId);
         if (!role) throw new Error(`No background supervisor "${roleId}".`);
-        await openRoleSession(role, model);
+        await openRoleSession(role, null);
       },
     };
   },

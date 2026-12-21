@@ -14,6 +14,7 @@ export { recordHandoff } from "./internal/record";
 export { continuedMandateOf } from "./internal/continuation";
 export {
   consumeHandoff,
+  handedModelOf,
   handoffBrief,
   pendingHandoffOf,
 } from "./internal/take";

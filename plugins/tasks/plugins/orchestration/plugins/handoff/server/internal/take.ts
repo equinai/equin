@@ -88,6 +88,23 @@ export async function consumeHandoff(
   return carried;
 }
 
+/**
+ * The model asked for by the hand-off `toTaskId` took, or null (none named, or
+ * it took none). For a successor whose arm failed after its launch committed:
+ * the note is consumed by then, and still says what to launch it with.
+ */
+export async function handedModelOf(
+  toTaskId: string,
+  tx: DbExecutor,
+): Promise<ModelChoice | null> {
+  const [row] = await tx
+    .select({ model: h.model })
+    .from(h)
+    .where(eq(h.toTaskId, toTaskId))
+    .limit(1);
+  return row?.model ?? null;
+}
+
 /** The hand-off as the successor's brief reads it (after the task's own
  * prompt, which every successor starts with). */
 export function handoffBrief(

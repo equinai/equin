@@ -24702,16 +24702,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `report-kind` "conversation-stuck-turn"
       - `report-kind` "held-turn-undelivered"
       - `resource.declare` "conversations.partial-message"
-    - Uses: 98 symbols — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
+    - Uses: 101 symbols — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
       - `tasks/tasks-core` ×30
       - `conversations/turn-ledger` ×17
       - `conversations/transcript-watcher` ×7
+      - `tasks/auto-start` ×6
       - `conversations/conversation-preprompt` ×3
       - `conversations/launch-timeline` ×3
       - `conversations/spawn-failure` ×3
       - `conversations/workspace` ×3
       - `infra/claude-cli/availability` ×3
-      - `tasks/auto-start` ×3
       - `database` ×2
       - `infra/endpoints` ×2
       - `infra/events` ×2
@@ -31114,9 +31114,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/categorical --categorical-5`
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/shape --spacing`
-        - Imported by: 39 plugins — full list in [`plugins/conversations/plugins/model-provider/REFERENCE.md`](../plugins/conversations/plugins/model-provider/REFERENCE.md)
+        - Imported by: 38 plugins — full list in [`plugins/conversations/plugins/model-provider/REFERENCE.md`](../plugins/conversations/plugins/model-provider/REFERENCE.md)
           - `conversations` ×17
-          - `tasks` ×11
+          - `tasks` ×10
           - `apps` ×5
           - `debug` ×2
           - `hints/ask`
@@ -42388,10 +42388,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `UNDOCUMENTED_RUNTIME_FOLDERS`
           - `VERIFYING_FOLDERS`
       - Cross-plugin:
-        - Imported by: 111 plugins — full list in [`plugins/framework/plugins/plugin-id/REFERENCE.md`](../plugins/framework/plugins/plugin-id/REFERENCE.md)
+        - Imported by: 112 plugins — full list in [`plugins/framework/plugins/plugin-id/REFERENCE.md`](../plugins/framework/plugins/plugin-id/REFERENCE.md)
           - `apps` ×22
           - `plugin-meta` ×21
-          - `tasks` ×14
+          - `tasks` ×15
           - `framework` ×11
           - `conversations` ×7
           - `infra` ×6
@@ -78268,14 +78268,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `plugins/tasks/plugins/auto-start/server/internal/tables-events.ts`
           - `plugins/tasks/plugins/auto-start/server/internal/tables.ts`
         - Entity extension of: `tasks/tasks-core` (table `tasks_ext_auto_start`)
-        - Exports (types): `TaskAutoStartArmedPayload`
+        - Exports (types):
+          - `ArmedLaunch`
+          - `TaskAutoStartArmedPayload`
         - Exports (values):
           - `_taskAutoStartArmedTriggers`
           - `claimAutoStart`
           - `disarmTaskAutoStart`
           - `getTaskAutoStart`
+          - `listArmedIn`
           - `listArmedTaskIds`
           - `listLaunchableArmedIn`
+          - `sameArm`
           - `setTaskAutoStart`
           - `taskAutoStartArmed`
         - Register:
@@ -78292,6 +78296,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/date/config.dateField`
           - `fields/text/config.parsedTextField`
           - `fields/text/config.textField`
+          - `framework/plugin-id.asPluginId`
+          - `framework/plugin-id.PluginId`
           - `infra/endpoints.defineEndpoint`
           - `infra/entity-extensions.defineExtensionShape`
           - `network/live.liveCollection`
@@ -78300,9 +78306,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SetAutoStartBody`
           - `TaskAutoStartRow`
         - Exports (values):
+          - `AUTO_START_CONTROL`
           - `AUTO_START_DECISIONS`
           - `autoStartDecision`
           - `clearTaskAutoStart`
+          - `pickedByPerson`
           - `SetAutoStartBodySchema`
           - `setTaskAutoStart`
           - `statusesDeciding`
@@ -78314,6 +78322,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations`
           - `tasks`
           - `tasks/auto-start/launch-option`
+          - `tasks/background-supervisors/sessions`
           - `tasks/orchestration/watch`
       - Exemptions:
         - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
@@ -78997,15 +79006,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/task-header`
         - **`sessions`** — Background supervisor sessions: POST /api/background-supervisors/:id/sessions opens the role's live session or launches one (one live session per role — a root task stating the supervisor-role mandate, owned by the role, its brief the role's prompt, its workspace the role's, armed at once), POST …/:id/backlog/:taskId/adopt (the Background supervisors pane's Adopt: into the live session, launching one when none is live), and the role powers' MCP tools, gated on the role capability: backlog (list the role's backlog), adopt_task (move a backlog task under the live session's root, wired after any `after` tasks in the same transaction, then armed unless start is manual) and route_task (hand a task the role owns to another role). Hand-offs (tasks/orchestration/handoff's task_handoffs; the handoff child's successor claims a role session's root, so handoff.launch opens the role's next session): the role's next launch, whichever path launches it, takes the newest ended session's pending note (pendingHandoffOf + consumeHandoff on its transaction) — the role's prompt then the note as its brief, the carries (the open decisions) run, the ended session's open tasks moved under the new root only when the hand-off asked for it.
           - Server:
-            - Uses: 37 symbols — full list in [`plugins/tasks/plugins/background-supervisors/plugins/sessions/REFERENCE.md`](../plugins/tasks/plugins/background-supervisors/plugins/sessions/REFERENCE.md)
+            - Uses: 39 symbols — full list in [`plugins/tasks/plugins/background-supervisors/plugins/sessions/REFERENCE.md`](../plugins/tasks/plugins/background-supervisors/plugins/sessions/REFERENCE.md)
               - `tasks/background-supervisors` ×13
               - `tasks/tasks-core` ×10
-              - `tasks/orchestration/handoff` ×4
+              - `tasks/orchestration/handoff` ×5
               - `infra/endpoints` ×2
               - `tasks/orchestration/mandate` ×2
               - `conversations/model-provider/catalog.getModelCatalog`
               - `database.db`
               - `infra/mcp.Mcp`
+              - `tasks/auto-start.getTaskAutoStart`
               - `tasks/orchestration/watch.watchTask`
               - `tasks/task-track.getTaskTrack`
               - `tasks.armTaskAutoStart`
@@ -79839,6 +79849,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `claimOf`
               - `consumeHandoff`
               - `continuedMandateOf`
+              - `handedModelOf`
               - `Handoff`
               - `handoffBrief`
               - `handoffCarries`

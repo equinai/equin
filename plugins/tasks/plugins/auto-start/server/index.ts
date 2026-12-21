@@ -10,14 +10,17 @@ export {
   setTaskAutoStart,
   disarmTaskAutoStart,
   claimAutoStart,
+  sameArm,
   getTaskAutoStart,
   listArmedTaskIds,
+  listArmedIn,
   listLaunchableArmedIn,
 } from "./internal/mutations";
 export {
   taskAutoStartArmed,
   _taskAutoStartArmedTriggers,
 } from "./internal/tables-events";
+export type { ArmedLaunch } from "./internal/mutations";
 export type { TaskAutoStartArmedPayload } from "./internal/tables-events";
 
 export default {

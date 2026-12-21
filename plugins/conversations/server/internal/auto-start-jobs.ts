@@ -23,7 +23,10 @@ import {
 } from "@plugins/framework/plugins/plugin-id/core";
 import {
   claimAutoStart,
+  disarmTaskAutoStart,
   getTaskAutoStart,
+  sameArm,
+  type ArmedLaunch,
 } from "@plugins/tasks/plugins/auto-start/server";
 import { autoStartDecision } from "@plugins/tasks/plugins/auto-start/core";
 import {
@@ -76,7 +79,11 @@ export async function launchArmedTask(
   tx: DbExecutor,
   taskId: string,
   prepared: PreparedConversation,
-  opts: { ifAlreadyStarted: IfAlreadyStarted },
+  opts: {
+    ifAlreadyStarted: IfAlreadyStarted;
+    /** The marker `prepared` was built from: the only one it may claim. */
+    marker: ArmedLaunch;
+  },
 ): Promise<boolean> {
   // Backstop for a launch that stalls between statements (the 2026-09-15
   // incident hung mid-launch for 2.5 hours): Postgres kills an idle-in-
@@ -91,13 +98,14 @@ export async function launchArmedTask(
     const decision = autoStartDecision(row.status);
     if (decision === "wait") return false;
     if (decision === "disarm") {
-      await claimAutoStart(taskId, tx);
+      await disarmTaskAutoStart(taskId, tx);
       return false;
     }
   }
 
-  // Another runner claimed it (and committed), or it was cancelled.
-  if (!(await claimAutoStart(taskId, tx))) return false;
+  // Another runner claimed it (and committed), it was cancelled, or it was
+  // re-armed with something else since `prepared` was built.
+  if (!(await claimAutoStart(taskId, opts.marker, tx))) return false;
 
   // Queue only: a manual start raced in before our claim. Returning commits
   // the consumed marker, as before: the task already has its launch, just not
@@ -149,18 +157,42 @@ export type LaunchTaskNowResult =
 export type LaunchTaskNowCause =
   { cause: "direct"; launchedFrom: PluginId } | { cause: AutoStartLaunchCause };
 
+type LaunchTaskNowOpts = LaunchTaskNowCause & {
+  prompt?: string;
+  ifAlreadyStarted: IfAlreadyStarted;
+  /** The launcher shows the conversation itself (see `CreateConversationOpts`). */
+  shownByLauncher?: boolean;
+};
+
 export async function launchTaskNow(
   taskId: string,
-  opts: LaunchTaskNowCause & {
-    prompt?: string;
-    ifAlreadyStarted: IfAlreadyStarted;
-    /** The launcher shows the conversation itself (see `CreateConversationOpts`). */
-    shownByLauncher?: boolean;
-  },
+  opts: LaunchTaskNowOpts,
 ): Promise<LaunchTaskNowResult> {
-  const ext = await getTaskAutoStart(taskId);
+  let ext = await getTaskAutoStart(taskId);
   if (!ext) return { started: false, reason: "not-armed" };
 
+  // The queue prepares again whenever the task was re-armed with something else
+  // in the meantime (a person picking another model): what launches is always
+  // what the marker says when it is claimed. Each round takes a new arm to
+  // happen. A direct launch does not: it brought its own prompt and armed the
+  // marker itself, so a different marker is another launch's, left to it.
+  for (;;) {
+    const launched = await launchFrom(taskId, ext, opts);
+    if (launched !== null) return { started: true, conversation: launched };
+    const now = await getTaskAutoStart(taskId);
+    if (opts.cause === "direct" || !now || sameArm(now, ext))
+      return { started: false, reason: "claimed-elsewhere" };
+    ext = now;
+  }
+}
+
+/** Prepare a launch from `ext` and commit it while the marker still says the
+ * same; null when it did not launch. */
+async function launchFrom(
+  taskId: string,
+  ext: ArmedLaunch,
+  opts: LaunchTaskNowOpts,
+): Promise<Conversation | null> {
   const prompt = await resolveLaunchPrompt({
     explicit: opts.prompt,
     armed: ext.autoStartPrompt,
@@ -198,12 +230,13 @@ export async function launchTaskNow(
     const committed = await withTaskStatusBatch((tx) =>
       launchArmedTask(tx, taskId, prepared, {
         ifAlreadyStarted: opts.ifAlreadyStarted,
+        marker: ext,
       }),
     );
     if (committed) await finishConversation(prepared);
     return committed;
   });
-  if (!launched) return { started: false, reason: "claimed-elsewhere" };
+  if (!launched) return null;
 
   // `launchArmedTask` answers only whether THIS call launched; the committed
   // row is the conversation. It was written on the transaction that just
@@ -214,7 +247,7 @@ export async function launchTaskNow(
       `launchTaskNow: conversation ${prepared.conversationId} for task ${taskId} committed but not found`,
     );
   }
-  return { started: true, conversation };
+  return conversation;
 }
 
 // Job that launches a queued task once its status decides `launch`
@@ -275,7 +308,7 @@ export const maybeLaunchTaskJob = defineJob({
     const decision = autoStartDecision(t.status);
     if (decision === "wait") return;
     if (decision === "disarm") {
-      if (await claimAutoStart(taskId))
+      if (await disarmTaskAutoStart(taskId))
         console.warn(
           `[tasks.maybe-launch] task ${taskId} is ${t.status}: auto-start disarmed, nothing launched`,
         );

@@ -16,7 +16,6 @@ import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
 import { isHostSingleton } from "@plugins/infra/plugins/paths/core";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { submitTurn } from "@plugins/conversations/server";
-import { DEFAULT_MODEL_CHOICE } from "@plugins/conversations/plugins/model-provider/core";
 import {
   _attempts,
   _conversations,
@@ -506,7 +505,7 @@ async function deliver(
       if (!role) throw new Error(`No background supervisor "${roleId}".`);
       const opened = await openRoleSession(
         role,
-        DEFAULT_MODEL_CHOICE,
+        null,
         `## Events that launched this session\n\n${text}`,
       );
       return { outcome: "launched", taskId: opened.taskId };
