@@ -80,7 +80,8 @@ function methodOf(input: unknown, init: RequestInit | undefined): string {
  * A call to a host no service declares, or to a paid service's host around
  * its client, is refused: its census report is filed (once per verdict, host
  * and caller in this wrapper) and `EgressRefusedError` is thrown, nothing
- * sent. A raw call to a free declared host goes through, its provider refusal
+ * sent. A raw call to a free declared host goes through, files the
+ * `egress-raw` census (once per host and caller) and has its provider refusal
  * recorded: a 429, or a 403 naming a rate or quota limit, files
  * `billing-refused` for the host's service. A call through a client is not
  * read here: its client records its refusal, so each refusal is filed once.
@@ -120,17 +121,18 @@ export function createAuditedFetch(
     let caller: string | null = null;
     const callerNow = (): string =>
       (caller ??= callerOf(at.stack ?? "", AUDIT_FILES));
-    if (egressRefuses(verdict)) {
-      // Refused before anything is sent. The census report is filed once per
-      // verdict, host and caller in this process; the throw is every time.
-      const key = `${verdict.kind}|${host}|${callerNow()}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        const report = egressReport(verdict, host, callerNow());
-        if (report !== null) deps.report(report);
-      }
-      throw new EgressRefusedError(verdict, host, callerNow());
+    // The census report is filed once per verdict, host and caller in this
+    // process: egress-undeclared-host / egress-bypass for a refused call,
+    // egress-raw for a raw call to a free host (still sent).
+    const key = `${verdict.kind}|${host}|${callerNow()}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      const report = egressReport(verdict, host, callerNow());
+      if (report !== null) deps.report(report);
     }
+    // Refused before anything is sent, every time.
+    if (egressRefuses(verdict))
+      throw new EgressRefusedError(verdict, host, callerNow());
     // judgeEgress found this service in this catalogue.
     const service = deps.catalogue.find((s) => s.id === verdict.service)!;
     const response = await original(input, init);
@@ -159,8 +161,10 @@ export function createAuditedFetch(
  * declares is refused and files `egress-undeclared-host`; a paid service's
  * host reached outside its client is refused and files `egress-bypass` —
  * each report once per host and caller in this process (the reports'
- * fingerprint keeps repeats on one row across processes). A provider refusal
- * of a raw call to a free declared host files `billing-refused`.
+ * fingerprint keeps repeats on one row across processes). A raw call to a
+ * free declared host is sent and files `egress-raw` (the census before it is
+ * refused too, task-1797819360-akxy2z); its provider refusal files
+ * `billing-refused`.
  *
  * Not covered: `node:http` / `node:https` used directly (an SDK with its own
  * transport), subprocesses, and a redirect `fetch` follows (only the first

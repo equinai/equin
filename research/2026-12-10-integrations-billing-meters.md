@@ -198,3 +198,9 @@ The egress audit reported `places.googleapis.com` called around its client (`pla
 - *Cloud spend from BigQuery + Maps reconciliation.* Needs the user to turn on the Cloud Billing export to BigQuery for billing account "equin" and grant a BigQuery read scope; filed as its own task.
 - *Maps JS load counting.* Needs a counted meter on a browser service (today a browser service declares none) and a batched write from the two page loaders; filed as its own task.
 - *GitHub reader against real data.* `gh` still lacks the `user` scope (decision D2 of the supervisor task is open); filed to run once it is granted.
+
+## Addendum 2026-12-21: the census of raw calls to free hosts (task-1797819360-akxy2z)
+
+Step 1 of the 2026-12-11 list needed a census the audit did not take: its `free` verdict filed nothing. It now files `egress-raw` (warning, fingerprint host × caller, once per host × caller per process) for a raw call to a free declared host — the call is still sent and its refusals still recorded. Same order as phase 3: report first, refuse once the census is clean.
+
+Grep census at the same date (services whose handle's `fetch` no code calls): hooktheory, youtube, cloudflare, cloudflare-dns, litellm-prices, notion, npm-registry, github-api, google-apis (partly: Drive backup, identity / revoke), crates-io, pypi, openverse, dmda, salsanueva, coworkmeet, ultimate-guitar, tweakcn, db-ip, discord. The asset-mirror services (gm-soundfont, splendid-grand-piano, emojibase-cdn, website-media-release) and connectivity-check, gmail, resend, deployed-sites already send through their clients. The moves are filed as child tasks of task-1797819360-akxy2z; the refusal (`free` joins `egressRefuses`) comes once `egress-raw` has filed nothing new for a while after they land.

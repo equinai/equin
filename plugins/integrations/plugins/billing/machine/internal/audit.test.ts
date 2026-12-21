@@ -48,8 +48,8 @@ describe("the audited fetch records refusals made around every client", () => {
     });
     // The caller still reads the whole answer.
     expect(await res.text()).toBe("slow down");
-    expect(h.reports).toHaveLength(1);
-    expect(h.reports[0]).toMatchObject({
+    expect(kinds(h.reports)).toEqual(["egress-raw", "billing-refused"]);
+    expect(h.reports[1]).toMatchObject({
       kind: "billing-refused",
       data: {
         service: "free",
@@ -60,7 +60,7 @@ describe("the audited fetch records refusals made around every client", () => {
       },
     });
     // The caller is the module that called fetch, never the audit.
-    const caller = (h.reports[0]!.data as { caller: string }).caller;
+    const caller = (h.reports[1]!.data as { caller: string }).caller;
     expect(caller).not.toBe("client");
     expect(caller).toContain("audit.test.ts");
   });
@@ -104,6 +104,23 @@ describe("the audited fetch records refusals made around every client", () => {
     expect(h.reports).toEqual([]);
   });
 
+  test("a raw call to a free declared host is sent and files the egress-raw census once", async () => {
+    const h = harness(() => new Response("ok", { status: 200 }));
+    for (let i = 0; i < 2; i++)
+      expect(
+        await (await h.audited("https://registry.free.dev/a")).text(),
+      ).toBe("ok");
+    expect(h.sent).toHaveLength(2);
+    expect(kinds(h.reports)).toEqual(["egress-raw"]);
+    expect(h.reports[0]!.data).toMatchObject({
+      host: "registry.free.dev",
+      service: "free",
+    });
+    expect((h.reports[0]!.data as { caller: string }).caller).toContain(
+      "audit.test.ts",
+    );
+  });
+
   test("a 403 for permission and a 200 are not refusals", async () => {
     let status = 403;
     const h = harness(
@@ -112,7 +129,8 @@ describe("the audited fetch records refusals made around every client", () => {
     await h.audited("https://registry.free.dev/a");
     status = 200;
     await h.audited("https://registry.free.dev/b");
-    expect(h.reports).toEqual([]);
+    // Only the census (once for both calls): no billing-refused.
+    expect(kinds(h.reports)).toEqual(["egress-raw"]);
     expect(h.sent).toHaveLength(2);
   });
 
@@ -134,8 +152,8 @@ describe("the audited fetch records refusals made around every client", () => {
     await h.audited("https://93.184.216.34/pkg", {
       headers: { host: "registry.free.dev" },
     });
-    expect(h.reports).toHaveLength(1);
-    expect(h.reports[0]).toMatchObject({
+    expect(kinds(h.reports)).toEqual(["egress-raw", "billing-refused"]);
+    expect(h.reports[1]).toMatchObject({
       kind: "billing-refused",
       data: { service: "free", endpoint: "GET registry.free.dev/pkg" },
     });

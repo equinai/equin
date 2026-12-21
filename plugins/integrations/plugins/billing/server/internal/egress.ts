@@ -10,12 +10,20 @@ import type { ServiceEntry } from "./service";
 // decision 2026-12-10: report first, block once the census is clean); its
 // census was clean by 2026-12-21 (every egress report fixed), so it now
 // refuses a call to an undeclared host and a paid service's host reached
-// around its client (phase 3, task-1796948357-bkoda6).
+// around its client (phase 3, task-1796948357-bkoda6). A raw call to a free
+// declared host is still sent, and files egress-raw: the census for moving
+// those callers onto their clients and then refusing them too
+// (task-1797819360-akxy2z) — the same report-first order.
 
 /** A host no declared service calls: an integration nobody accounted for. */
 export const EGRESS_UNDECLARED_REPORT_KIND = "egress-undeclared-host";
 /** A paid service's host reached around its metered client. */
 export const EGRESS_BYPASS_REPORT_KIND = "egress-bypass";
+/**
+ * A free service's host reached around its client: still sent (report only,
+ * the census before the audit refuses these too, task-1797819360-akxy2z).
+ */
+export const EGRESS_RAW_REPORT_KIND = "egress-raw";
 
 /** What one outbound call is, to the audit. */
 export type EgressVerdict =
@@ -96,9 +104,10 @@ export function judgeEgress(
   // A call around the client is a bypass when the service has something to
   // count: money it costs, or a limit equin counts itself (by its client, its
   // pacer or an owner's ledger). A free service whose limits nobody counts
-  // loses nothing to it: the audit records its refusals as it does a
-  // client's, and lets it through (moving those raw callers onto their
-  // clients, then refusing them too, is a follow-up of phase 3).
+  // loses nothing to it yet: the audit records its refusals as it does a
+  // client's, lets it through and files the egress-raw census (moving those
+  // raw callers onto their clients, then refusing them too, is
+  // task-1797819360-akxy2z).
   const counts =
     !("free" in owner.cost) ||
     Object.values(owner.meters).some((m) => m.source === "counted");
@@ -160,7 +169,7 @@ export function egressRefuses(
 const EgressSchema = z.object({
   host: z.string(),
   caller: z.string(),
-  /** The paid service whose host was reached around its client (bypass only). */
+  /** The service whose host was reached around its client (bypass and raw; null when undeclared). */
   service: z.string().nullable(),
 });
 type EgressData = z.infer<typeof EgressSchema>;
@@ -174,8 +183,17 @@ export function egressReport(
   switch (verdict.kind) {
     case "internal":
     case "through-client":
-    case "free":
       return null;
+    case "free":
+      return {
+        kind: EGRESS_RAW_REPORT_KIND,
+        message: `${caller} calls ${host} (${verdict.service}) around its client`,
+        data: {
+          host,
+          caller,
+          service: verdict.service,
+        } satisfies EgressData,
+      };
     case "undeclared":
       return {
         kind: EGRESS_UNDECLARED_REPORT_KIND,
@@ -232,6 +250,23 @@ function renderBypass(row: ReportRow): { title: string; description: string } {
   };
 }
 
+function renderRaw(row: ReportRow): { title: string; description: string } {
+  const d = EgressSchema.parse(row.data);
+  return {
+    title: `[egress] ${d.caller} calls ${d.service ?? d.host} around its client`,
+    description: [
+      `\`${d.caller}\` called **${d.host}**, a host of the free service \`${d.service}\`, with a raw \`fetch\` instead of that service's client.`,
+      "",
+      "The call was sent: nothing is counted for a free service today. But a refusal inside a 200 is never recorded for it, and a meter or limit added to the service later would never see the call. This report is the census before the audit refuses such calls too (task-1797819360-akxy2z).",
+      "",
+      `Send the call through the service handle's \`fetch\` (pass it where the code takes a fetch function; import the handle from the plugin that declares \`${d.service}\`, or ask that plugin for a function that makes the call).`,
+      "",
+      `**Occurrences:** ${row.count}`,
+      `**First seen:** ${row.firstSeenAt.toISOString()}`,
+    ].join("\n"),
+  };
+}
+
 export const egressUndeclaredKind = ReportKind({
   kind: EGRESS_UNDECLARED_REPORT_KIND,
   schema: EgressSchema,
@@ -256,4 +291,17 @@ export const egressBypassKind = ReportKind({
     category: "error",
   },
   renderTask: renderBypass,
+});
+
+export const egressRawKind = ReportKind({
+  kind: EGRESS_RAW_REPORT_KIND,
+  schema: EgressSchema,
+  fingerprint: (d: EgressData) => `${d.host}|${d.caller}`,
+  meta: {
+    tag: "[egress]",
+    notif: "A free service called around its client",
+    variant: "warning",
+    category: "error",
+  },
+  renderTask: renderRaw,
 });

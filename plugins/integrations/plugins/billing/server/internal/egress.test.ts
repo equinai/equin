@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   callerOf,
   EGRESS_BYPASS_REPORT_KIND,
+  EGRESS_RAW_REPORT_KIND,
   EGRESS_UNDECLARED_REPORT_KIND,
   egressReport,
   judgeEgress,
@@ -99,7 +100,7 @@ describe("judgeEgress", () => {
 });
 
 describe("egressReport", () => {
-  test("files the census kinds, nothing for fine calls", () => {
+  test("files the census kinds, nothing for internal or client calls", () => {
     expect(egressReport({ kind: "undeclared" }, "h", "c")?.kind).toBe(
       EGRESS_UNDECLARED_REPORT_KIND,
     );
@@ -108,7 +109,12 @@ describe("egressReport", () => {
     ).toBe(EGRESS_BYPASS_REPORT_KIND);
     expect(
       egressReport({ kind: "free", service: "free" }, "h", "c"),
-    ).toBeNull();
+    ).toMatchObject({
+      kind: EGRESS_RAW_REPORT_KIND,
+      data: { host: "h", caller: "c", service: "free" },
+    });
+    expect(egressReport({ kind: "through-client" }, "h", "c")).toBeNull();
+    expect(egressReport({ kind: "internal" }, "h", "c")).toBeNull();
   });
 });
 

@@ -18,9 +18,10 @@ around every client (task-1796996644-umlt1i). Then (report-1797263305-3tk3im):
 Places onto its service's client — per-SKU counted quotas in
 `billing_counts`, IDs-only calls as declared `freeCalls`. Phase 3
 (task-1796948357-bkoda6): the egress audit refuses an undeclared host and a
-paid host reached around its client. Still to do: `drawsFrom`, moving every
-raw caller of a free declared host onto its client and refusing those too,
-Cloud spend from BigQuery, Maps JS load counting.
+paid host reached around its client. Then (task-1797819360-akxy2z): the
+`egress-raw` census of raw calls to free declared hosts. Still to do:
+`drawsFrom`, moving every raw caller of a free declared host onto its client
+and refusing those too, Cloud spend from BigQuery, Maps JS load counting.
 
 ## The model (`core`)
 
@@ -323,9 +324,12 @@ at the next hourly beat (`dueMeters`), not a cadence later.
   report once per host × caller module per process (fingerprint host ×
   caller), the refusal every time. The error has no network `code`, so no
   caller reads it as the machine being offline. A raw call to a free
-  declared host is let through, its provider refusal recorded
-  (`billing-refused`, above); moving those callers onto their clients and
-  then refusing them too is still to do.
+  declared host is let through, files `egress-raw` (report only, once per
+  host × caller per process, fingerprint host × caller: the census, since
+  2026-12-21) and has its provider refusal recorded (`billing-refused`,
+  above). Moving those callers onto their clients, then refusing them too
+  once the census is clean, is task-1797819360-akxy2z — the same
+  report-first order as phase 3.
   Not covered: `node:http(s)` used directly, subprocesses, central's own
   process (auth key checks), a `fetch` a module captured before the audit
   installed itself (`onReadyBlocking`) or called from an earlier boot hook,
@@ -426,7 +430,7 @@ report for the period; the next crossing line, or a refusal, still files.
 
 ## Plugin reference
 
-- Description: The external-service catalogue (ExternalService, a data list every paid or free integration declares into) and its only client: defineExternalService({ id, provider, account, hosts, consoleUrl, cost, limits }) with both answers required and asked apart — cost { meters } (plans, balances, spend) or { free: why }, limits { meters } (quotas, rate limits) or { none: why }, so a free service still declares what limits it — whose fetch(req, { charge }) counts each call on its counted meters before sending it (billing_counts, one atomic upsert per meter and period), refuses a call a blocking quota cannot take (typed, nothing sent) and files a billing-quota report at the increment that crosses a quota's warn line or limit (billing-overage past an allow-overage limit). A call the provider neither bills nor caps is fetch(req, { free: <kind> }), typed against the kinds the service declares as freeCalls (each with why): sent, never counted. Manual meters (manual({ kind, label, why }): plans, credits, spend no API tells) read the newest value the user typed (billing_manual_entries, append-only, written through POST /api/billing/manual-entries); custom items the user adds on the page are manual meters of the reserved custom service (billing_custom_meters, POST / DELETE /api/billing/custom-items). Live meters (live({ kind, label, everyMinutes, cadence }) — a balance also declares its lowBelow floor, a spend its period) are read by readers their plugins contribute (BillingReader(defineBillingReader(service, meter, read)), answering a reading or why there is none): the hourly billing.refresh job queues one billing.read-meter per due meter, POST /api/billing/refresh reads one now, each read is stored in billing_readings (newest plus one a day, a year) and files billing-read-failed (never for a missing credential: that meter reads not set up) or billing-level (a spend keyed per period); POST /api/billing/live-held marks a live meter not used (never read) or takes it back. A service whose meters are all live, adapter-read, typed or rate meters gets a client with no charge. Rate meters (rate({ label, unit, limit, windowSeconds, per })) are charged by the service's own pacer through service.rate(meter).observe(windowUnits) over the shared sliding window (core createRateWindow), keeping each UTC day's busiest window in billing_counts. billing-refused (one report per service and UTC day) is filed when a provider refuses a call for rate or quota (a 429, a 403 naming a rate or quota limit), declared limit or not, whatever path sent it: by the service's client, or by the egress audit (desktop backend) for a raw fetch to a free declared host (the audit refuses, unsent, a call to an undeclared host or to a paid host around its client). The egress audit's verdicts and reports (egress-undeclared-host, egress-bypass) live here; its machine half wraps fetch. Serves billing.meters — every declared meter and custom item with its newest count, entry or live read — and billing.meter-history (one meter's counts per period).
+- Description: The external-service catalogue (ExternalService, a data list every paid or free integration declares into) and its only client: defineExternalService({ id, provider, account, hosts, consoleUrl, cost, limits }) with both answers required and asked apart — cost { meters } (plans, balances, spend) or { free: why }, limits { meters } (quotas, rate limits) or { none: why }, so a free service still declares what limits it — whose fetch(req, { charge }) counts each call on its counted meters before sending it (billing_counts, one atomic upsert per meter and period), refuses a call a blocking quota cannot take (typed, nothing sent) and files a billing-quota report at the increment that crosses a quota's warn line or limit (billing-overage past an allow-overage limit). A call the provider neither bills nor caps is fetch(req, { free: <kind> }), typed against the kinds the service declares as freeCalls (each with why): sent, never counted. Manual meters (manual({ kind, label, why }): plans, credits, spend no API tells) read the newest value the user typed (billing_manual_entries, append-only, written through POST /api/billing/manual-entries); custom items the user adds on the page are manual meters of the reserved custom service (billing_custom_meters, POST / DELETE /api/billing/custom-items). Live meters (live({ kind, label, everyMinutes, cadence }) — a balance also declares its lowBelow floor, a spend its period) are read by readers their plugins contribute (BillingReader(defineBillingReader(service, meter, read)), answering a reading or why there is none): the hourly billing.refresh job queues one billing.read-meter per due meter, POST /api/billing/refresh reads one now, each read is stored in billing_readings (newest plus one a day, a year) and files billing-read-failed (never for a missing credential: that meter reads not set up) or billing-level (a spend keyed per period); POST /api/billing/live-held marks a live meter not used (never read) or takes it back. A service whose meters are all live, adapter-read, typed or rate meters gets a client with no charge. Rate meters (rate({ label, unit, limit, windowSeconds, per })) are charged by the service's own pacer through service.rate(meter).observe(windowUnits) over the shared sliding window (core createRateWindow), keeping each UTC day's busiest window in billing_counts. billing-refused (one report per service and UTC day) is filed when a provider refuses a call for rate or quota (a 429, a 403 naming a rate or quota limit), declared limit or not, whatever path sent it: by the service's client, or by the egress audit (desktop backend) for a raw fetch to a free declared host (the audit refuses, unsent, a call to an undeclared host or to a paid host around its client, and files egress-raw for a raw call to a free declared host — the census before refusing those too). The egress audit's verdicts and reports (egress-undeclared-host, egress-bypass, egress-raw) live here; its machine half wraps fetch. Serves billing.meters — every declared meter and custom item with its newest count, entry or live read — and billing.meter-history (one meter's counts per period).
 - Server:
   - Contributes:
     - `report-kind` "billing-level"
@@ -436,6 +440,7 @@ report for the period; the next crossing line, or a refusal, still files.
     - `report-kind` "billing-refused"
     - `report-kind` "billing-unconfirmed"
     - `report-kind` "egress-bypass"
+    - `report-kind` "egress-raw"
     - `report-kind` "egress-undeclared-host"
     - `resource.declare` "billing.meter-history"
     - `resource.declare` "billing.meters"
@@ -499,6 +504,7 @@ report for the period; the next crossing line, or a refusal, still files.
     - `defineBillingReader`
     - `defineExternalService`
     - `EGRESS_BYPASS_REPORT_KIND`
+    - `EGRESS_RAW_REPORT_KIND`
     - `EGRESS_UNDECLARED_REPORT_KIND`
     - `ExternalService`
     - `ServiceUnreachable`
