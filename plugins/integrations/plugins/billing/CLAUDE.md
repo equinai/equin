@@ -338,9 +338,13 @@ at the next hourly beat (`dueMeters`), not a cadence later.
   installed itself (`onReadyBlocking`) or called from an earlier boot hook,
   and every IP-literal host — public ones included, so safeFetch's dials of
   user-given URLs are invisible to it. Except: a dial pinned to an IP whose
-  `Host` header names a declared service's host (safeFetch's SSRF-pinned
-  calls to openverse, ultimate-guitar, litellm-prices) is judged by that
-  host (`logicalHost`), so its refusals are recorded too. A redirect `fetch`
+  `Host` header names a declared service's host is judged by that host
+  (`logicalHost`), so a declared service reached through safeFetch is judged
+  like any raw call. No caller does that any more: safeFetch's pinning
+  guards a host a user gave, and a declared service's host is fixed by its
+  client (which refuses any other), so a declared service is called through
+  its client, never through safeFetch (openverse, ultimate-guitar,
+  litellm-prices, dmda, salsanueva and coworkmeet moved, task-1797819800-1bls62). A redirect `fetch`
   follows is not judged again: only the first URL is.
 
 ## Manual meters and custom items

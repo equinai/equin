@@ -6132,7 +6132,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/ui-kit.Input`
                   - `primitives/kept-state.defineKept`
                   - `primitives/kept-state.useKept`
-            - **`openverse`** — Openverse wallpaper source: contributes the Openverse tab to the desktop wallpaper picker, reusing the shared search panel over the server-side `openverse` provider. Openverse wallpaper search provider: maps a query to open-license image results via the Openverse API (SSRF-guarded safeFetch), registered into the generic wallpaper provider registry.
+            - **`openverse`** — Openverse wallpaper source: contributes the Openverse tab to the desktop wallpaper picker, reusing the shared search panel over the server-side `openverse` provider. Openverse wallpaper search provider: maps a query to open-license image results via the Openverse API (sent through its openverse service client), registered into the generic wallpaper provider registry.
               - Web:
                 - Contributes: `Wallpaper.Provider` "Openverse"
                 - Uses:
@@ -6143,11 +6143,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Contributes: `external-services` "openverse"
                 - Uses:
                   - `apps/desktop/wallpaper.defineWallpaperProvider`
-                  - `infra/safe-fetch.parsePublicUrl`
-                  - `infra/safe-fetch.safeFetch`
-                  - `infra/safe-fetch.SsrfError`
                   - `integrations/billing.defineExternalService`
                   - `integrations/billing.ExternalService`
+                  - `integrations/billing.ServiceUnreachable`
                 - Register: `defineWallpaperProvider('openverse')`
               - Exemptions:
                 - Exempts itself from: `billing:no-undeclared-host` — `server/internal/search.ts` (sanctioned)
@@ -6759,7 +6757,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/events/sources/source-detail/settings`
               - `apps/events/sources/source-detail/status`
           - Plugins:
-            - **`coworkmeet`** — CoworkMeet source type in the Events `+` menu: contributes the `coworkmeet` type with its session-type / district / ambiance / noise / power-outlet filters. CoworkMeet event source type: probe reads the association's own Supabase listing of free coworking sessions (SSRF-guarded) and fingerprints every column it maps; extract turns each session into an event with no model call, tagging it with the association's own venue vocabulary and filtering on the same words.
+            - **`coworkmeet`** — CoworkMeet source type in the Events `+` menu: contributes the `coworkmeet` type with its session-type / district / ambiance / noise / power-outlet filters. CoworkMeet event source type: probe reads the association's own Supabase listing of free coworking sessions (through its coworkmeet service client) and fingerprints every column it maps; extract turns each session into an event with no model call, tagging it with the association's own venue vocabulary and filtering on the same words.
               - Web:
                 - Contributes: `EventSources.Type` "CoworkMeet"
                 - Uses: `apps/events/events-core.EventSources`
@@ -6768,8 +6766,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `apps/events/events-core.defineEventSourceType`
                   - `infra/jobs.NonRetryableError`
-                  - `infra/safe-fetch.parsePublicUrl`
-                  - `infra/safe-fetch.safeFetch`
                   - `integrations/billing.defineExternalService`
                   - `integrations/billing.ExternalService`
                 - Register: `defineEventSourceType('coworkmeet')`
@@ -6793,7 +6789,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `facetLabelOf`
               - Exemptions:
                 - Exempts itself from: `boundaries/no-platform-api` — `server/internal/probe.ts` (debt)
-            - **`dmda`** — Des Mots et Des Arts source type in the Events `+` menu: contributes the `dmda` type with its generic category picker. Des Mots et Des Arts event source type: probe reads the site's own paginated JSON listing (SSRF-guarded) and fingerprints its identity fields; extract maps the rows to events with no model call, resolving the year the site omits from the weekday it publishes.
+            - **`dmda`** — Des Mots et Des Arts source type in the Events `+` menu: contributes the `dmda` type with its generic category picker. Des Mots et Des Arts event source type: probe reads the site's own paginated JSON listing (through its dmda service client) and fingerprints its identity fields; extract maps the rows to events with no model call, resolving the year the site omits from the weekday it publishes.
               - Web:
                 - Contributes: `EventSources.Type` "Des Mots et Des Arts"
                 - Uses: `apps/events/events-core.EventSources`
@@ -6802,8 +6798,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `apps/events/events-core.defineEventSourceType`
                   - `infra/jobs.NonRetryableError`
-                  - `infra/safe-fetch.parsePublicUrl`
-                  - `infra/safe-fetch.safeFetch`
                   - `integrations/billing.defineExternalService`
                   - `integrations/billing.ExternalService`
                 - Register: `defineEventSourceType('dmda')`
@@ -6842,7 +6836,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/icon-button.IconButton`
                   - `shell/notifications.ToastArgs`
                   - `shell/notifications.useToast`
-            - **`salsanueva`** — SalsaNueva source type in the Events `+` menu: contributes the `salsanueva` type with its dance / style / level / school / teacher / day filters. SalsaNueva event source type: probe reads the school's own courses API (SSRF-guarded) for the published term and groups the dated occurrences back into weekly courses; extract filters them by the source's own dance / level / school selection and publishes each course as ONE recurring event, with no model call.
+            - **`salsanueva`** — SalsaNueva source type in the Events `+` menu: contributes the `salsanueva` type with its dance / style / level / school / teacher / day filters. SalsaNueva event source type: probe reads the school's own courses API (through its salsanueva service client) for the published term and groups the dated occurrences back into weekly courses; extract filters them by the source's own dance / level / school selection and publishes each course as ONE recurring event, with no model call.
               - Web:
                 - Contributes: `EventSources.Type` "SalsaNueva"
                 - Uses: `apps/events/events-core.EventSources`
@@ -6851,8 +6845,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `apps/events/events-core.defineEventSourceType`
                   - `infra/jobs.NonRetryableError`
-                  - `infra/safe-fetch.parsePublicUrl`
-                  - `infra/safe-fetch.safeFetch`
                   - `integrations/billing.defineExternalService`
                   - `integrations/billing.ExternalService`
                 - Register: `defineEventSourceType('salsanueva')`
@@ -18024,6 +18016,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by: `apps/sonata/sources/ultimate-guitar/alignment`
               - Exemptions:
                 - Exempts itself from:
+                  - `no-db-backed-notify` — `machine/internal/tab-served.ts`, `machine/internal/search-served.ts` (sanctioned)
                   - `ids:pk-declared` — `server/internal/tables-tab-saved.ts` (debt)
                   - `react-compiler:no-silent-skips` — `web/components/ug-import-dialog.tsx`, `web/loader.tsx` (debt)
               - Plugins:
@@ -46202,7 +46195,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `infra/claude-cli/usage-ledger/pricing.claudeSpendHoursView`
                       - `infra/claude-cli/usage-ledger/pricing.recordPriceVersion`
                       - `infra/jobs.defineJob`
-                      - `infra/safe-fetch.safeFetch`
                       - `infra/warmup.defineWarmup`
                       - `integrations/billing.defineExternalService`
                       - `integrations/billing.ExternalService`
@@ -51363,16 +51355,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `apps/desktop/wallpaper`
-          - `apps/desktop/wallpaper/openverse`
-          - `apps/events/sources/coworkmeet`
-          - `apps/events/sources/dmda`
-          - `apps/events/sources/salsanueva`
           - `apps/events/sources/url-extract`
           - `apps/mail/avatars`
           - `apps/mail/reader`
           - `apps/mail/unsubscribe`
-          - `apps/sonata/sources/ultimate-guitar`
-          - `infra/claude-cli/usage-ledger/pricing/price-table`
           - `infra/safe-fetch/browser-fetch`
           - `page/bookmark`
       - Exemptions:
@@ -56260,9 +56246,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 119 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
-          - `infra` ×29
-          - `apps` ×20
+        - Imported by: 125 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+          - `infra` ×30
+          - `apps` ×25
           - `debug` ×15
           - `framework` ×14
           - `conversations` ×7

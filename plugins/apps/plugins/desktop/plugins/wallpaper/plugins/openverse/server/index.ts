@@ -6,7 +6,7 @@ import { openverseService } from "./internal/service";
 
 export default {
   description:
-    "Openverse wallpaper search provider: maps a query to open-license image results via the Openverse API (SSRF-guarded safeFetch), registered into the generic wallpaper provider registry.",
+    "Openverse wallpaper search provider: maps a query to open-license image results via the Openverse API (sent through its openverse service client), registered into the generic wallpaper provider registry.",
   register: [
     defineWallpaperProvider({ id: "openverse", search: searchOpenverse }),
   ],

@@ -67,7 +67,7 @@ one-file edit.
 
 ## Plugin reference
 
-- Description: SalsaNueva source type in the Events `+` menu: contributes the `salsanueva` type with its dance / style / level / school / teacher / day filters. SalsaNueva event source type: probe reads the school's own courses API (SSRF-guarded) for the published term and groups the dated occurrences back into weekly courses; extract filters them by the source's own dance / level / school selection and publishes each course as ONE recurring event, with no model call.
+- Description: SalsaNueva source type in the Events `+` menu: contributes the `salsanueva` type with its dance / style / level / school / teacher / day filters. SalsaNueva event source type: probe reads the school's own courses API (through its salsanueva service client) for the published term and groups the dated occurrences back into weekly courses; extract filters them by the source's own dance / level / school selection and publishes each course as ONE recurring event, with no model call.
 - Web:
   - Contributes: `EventSources.Type` "SalsaNueva"
   - Uses: `apps/events/events-core.EventSources`
@@ -76,8 +76,6 @@ one-file edit.
   - Uses:
     - `apps/events/events-core.defineEventSourceType`
     - `infra/jobs.NonRetryableError`
-    - `infra/safe-fetch.parsePublicUrl`
-    - `infra/safe-fetch.safeFetch`
     - `integrations/billing.defineExternalService`
     - `integrations/billing.ExternalService`
   - Register: `defineEventSourceType('salsanueva')`

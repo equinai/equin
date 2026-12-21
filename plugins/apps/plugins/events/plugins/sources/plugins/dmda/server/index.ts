@@ -8,7 +8,7 @@ import { dmdaService } from "./internal/service";
 
 export default {
   description:
-    "Des Mots et Des Arts event source type: probe reads the site's own paginated JSON listing (SSRF-guarded) and fingerprints its identity fields; extract maps the rows to events with no model call, resolving the year the site omits from the weekday it publishes.",
+    "Des Mots et Des Arts event source type: probe reads the site's own paginated JSON listing (through its dmda service client) and fingerprints its identity fields; extract maps the rows to events with no model call, resolving the year the site omits from the weekday it publishes.",
   register: [
     defineEventSourceType({
       id: DMDA_SOURCE_TYPE_ID,

@@ -1,9 +1,6 @@
 import { createHash } from "node:crypto";
 import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
-import {
-  parsePublicUrl,
-  safeFetch,
-} from "@plugins/infra/plugins/safe-fetch/server";
+import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 import type {
   ProbeContext,
   ProbeResult,
@@ -11,6 +8,7 @@ import type {
 import type { CoworkmeetSourceConfig } from "../../core";
 import { registrationCount, SessionPageSchema, type SessionRow } from "./rows";
 import { readCoworkmeetSourceConfig } from "./source-config";
+import { coworkmeetService } from "./service";
 
 /**
  * The association's own database, read through PostgREST — the same call its
@@ -87,6 +85,13 @@ const PAGE_SIZE = 200;
  * reaches it. 5000 sessions is two orders of magnitude above the live listing.
  */
 const MAX_PAGES = 25;
+
+/**
+ * How long one request may take: a bound around a site this plugin does not
+ * control, so a hung read fails the tick (the refresh job retries it) instead
+ * of holding it.
+ */
+const FETCH_TIMEOUT_MS = 20_000;
 
 /** `Content-Range: 0-66/67` — the range served, then the total. */
 const CONTENT_RANGE = /^\s*(?:\d+-\d+|\*)\/(\d+)\s*$/;
@@ -199,21 +204,24 @@ export async function probeCoworkmeetSessions(
   let total: number | undefined;
 
   for (let page = 0; page < MAX_PAGES; page++) {
-    const url = parsePublicUrl(
+    const url = new URL(
       `${ENDPOINT}?select=${encodeURIComponent(SELECT)}&${FILTERS}` +
         `&order=date_session.asc&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
     );
-    const res = await safeFetch(url, {
-      headers: {
-        accept: "application/json",
-        // Both, as the site sends them: `apikey` is what the Supabase gateway
-        // routes on, `Authorization` is what PostgREST reads the `anon` role out
-        // of. Sending one alone is a 401.
-        apikey: ANON_KEY,
-        authorization: `Bearer ${ANON_KEY}`,
-        prefer: "count=exact",
-      },
-    });
+    const res = await coworkmeetService.fetch(
+      new Request(url, {
+        signal: awakeTimeoutSignal(FETCH_TIMEOUT_MS),
+        headers: {
+          accept: "application/json",
+          // Both, as the site sends them: `apikey` is what the Supabase gateway
+          // routes on, `Authorization` is what PostgREST reads the `anon` role out
+          // of. Sending one alone is a 401.
+          apikey: ANON_KEY,
+          authorization: `Bearer ${ANON_KEY}`,
+          prefer: "count=exact",
+        },
+      }),
+    );
     assertFetched(res, url);
     total = totalFrom(res, url);
 

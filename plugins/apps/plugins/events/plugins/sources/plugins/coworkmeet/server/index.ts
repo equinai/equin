@@ -11,7 +11,7 @@ import { coworkmeetService } from "./internal/service";
 
 export default {
   description:
-    "CoworkMeet event source type: probe reads the association's own Supabase listing of free coworking sessions (SSRF-guarded) and fingerprints every column it maps; extract turns each session into an event with no model call, tagging it with the association's own venue vocabulary and filtering on the same words.",
+    "CoworkMeet event source type: probe reads the association's own Supabase listing of free coworking sessions (through its coworkmeet service client) and fingerprints every column it maps; extract turns each session into an event with no model call, tagging it with the association's own venue vocabulary and filtering on the same words.",
   register: [
     defineEventSourceType({
       id: COWORKMEET_SOURCE_TYPE_ID,

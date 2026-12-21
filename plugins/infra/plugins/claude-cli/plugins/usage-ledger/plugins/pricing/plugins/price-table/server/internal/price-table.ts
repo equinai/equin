@@ -1,7 +1,8 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { dirname } from "node:path";
-import { safeFetch } from "@plugins/infra/plugins/safe-fetch/server";
+import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
+import { litellmPricesService } from "./service";
 import type {
   ModelPrice,
   PriceTable,
@@ -256,11 +257,18 @@ export async function savePriceTable(
   await rename(tmp, path);
 }
 
+/** How long the one daily read of the price file may take. */
+const FETCH_TIMEOUT_MS = 20_000;
+
 /** Fetch LiteLLM's live table. Throws loudly on a non-ok response. */
 export async function fetchPriceTable(): Promise<PriceTable> {
-  const res = await safeFetch(LITELLM_PRICING_URL, {
-    headers: { accept: "application/json" },
-  });
+  // Through litellm-prices' client: the egress audit sees the call as its own.
+  const res = await litellmPricesService.fetch(
+    new Request(LITELLM_PRICING_URL, {
+      headers: { accept: "application/json" },
+      signal: awakeTimeoutSignal(FETCH_TIMEOUT_MS),
+    }),
+  );
   if (!res.ok) {
     throw new Error(
       `Failed to fetch LiteLLM pricing: ${res.status} ${res.statusText} (${LITELLM_PRICING_URL})`,

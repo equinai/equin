@@ -1,13 +1,11 @@
 import { PRODUCT_NAME } from "@plugins/framework/plugins/product-name/core";
-import {
-  parsePublicUrl,
-  safeFetch,
-  SsrfError,
-} from "@plugins/infra/plugins/safe-fetch/server";
+import { ServiceUnreachable } from "@plugins/integrations/plugins/billing/server";
+import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 import {
   WALLPAPER_SEARCH_MAX_RESULTS,
   type WallpaperResult,
 } from "@plugins/apps/plugins/desktop/plugins/wallpaper/core";
+import { openverseService } from "./service";
 
 /** Openverse image-search endpoint (no API key needed for basic use). */
 const OPENVERSE_ENDPOINT = "https://api.openverse.org/v1/images/";
@@ -23,6 +21,8 @@ const USER_AGENT = `${PRODUCT_NAME}/1.0 (+https://equin.ai; desktop wallpaper pi
  * anonymous requests").
  */
 const PAGE_SIZE = WALLPAPER_SEARCH_MAX_RESULTS;
+/** How long one search may take before the picker shows it failed. */
+const SEARCH_TIMEOUT_MS = 20_000;
 
 /**
  * One result object from the Openverse `/v1/images/` response. Only the fields
@@ -69,7 +69,7 @@ function toResult(image: OpenverseImage): WallpaperResult {
 
 /**
  * Search Openverse for open-license images matching `q` — one page of at most
- * {@link PAGE_SIZE}. SSRF / network conditions and a failed response throw an
+ * {@link PAGE_SIZE}. Network conditions and a failed response throw an
  * Error (the picker shows the failure, with Retry) — Openverse's rate limit
  * included: it is a passing failure a Retry can heal, never a refusal (a
  * refused question is never re-asked); unexpected errors rethrow so they crash loudly
@@ -84,29 +84,25 @@ export async function searchOpenverse(q: string): Promise<WallpaperResult[]> {
   });
   const url = `${OPENVERSE_ENDPOINT}?${search.toString()}`;
 
-  let target: URL;
-  try {
-    target = parsePublicUrl(url);
-  } catch (err) {
-    if (err instanceof SsrfError) {
-      throw new Error("Openverse endpoint is unreachable.", { cause: err });
-    }
-    throw err;
-  }
-
   let res: Response;
   try {
-    res = await safeFetch(target, {
-      headers: { accept: "application/json", "user-agent": USER_AGENT },
-    });
+    // Through Openverse's client: the egress audit sees the call as its own.
+    res = await openverseService.fetch(
+      new Request(url, {
+        headers: { accept: "application/json", "user-agent": USER_AGENT },
+        signal: awakeTimeoutSignal(SEARCH_TIMEOUT_MS),
+      }),
+    );
   } catch (err) {
-    // Expected failure modes: SSRF block, a network-level fetch failure
-    // (TypeError), or a timeout abort. Anything else is unexpected → rethrow so
-    // it crashes loudly rather than masquerading as "search failed".
+    // Expected failure modes: Openverse not reached (ServiceUnreachable), a
+    // network-level fetch failure past that (TypeError), or the timeout.
+    // Anything else is unexpected → rethrow so it crashes loudly rather than
+    // masquerading as "search failed".
     if (
-      err instanceof SsrfError ||
+      err instanceof ServiceUnreachable ||
       err instanceof TypeError ||
-      (err instanceof DOMException && err.name === "AbortError")
+      (err instanceof DOMException &&
+        (err.name === "AbortError" || err.name === "TimeoutError"))
     ) {
       throw new Error("Openverse search failed (network).", { cause: err });
     }

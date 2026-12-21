@@ -117,7 +117,7 @@ published — no live session needs it today.
 
 ## Plugin reference
 
-- Description: CoworkMeet source type in the Events `+` menu: contributes the `coworkmeet` type with its session-type / district / ambiance / noise / power-outlet filters. CoworkMeet event source type: probe reads the association's own Supabase listing of free coworking sessions (SSRF-guarded) and fingerprints every column it maps; extract turns each session into an event with no model call, tagging it with the association's own venue vocabulary and filtering on the same words.
+- Description: CoworkMeet source type in the Events `+` menu: contributes the `coworkmeet` type with its session-type / district / ambiance / noise / power-outlet filters. CoworkMeet event source type: probe reads the association's own Supabase listing of free coworking sessions (through its coworkmeet service client) and fingerprints every column it maps; extract turns each session into an event with no model call, tagging it with the association's own venue vocabulary and filtering on the same words.
 - Web:
   - Contributes: `EventSources.Type` "CoworkMeet"
   - Uses: `apps/events/events-core.EventSources`
@@ -126,8 +126,6 @@ published — no live session needs it today.
   - Uses:
     - `apps/events/events-core.defineEventSourceType`
     - `infra/jobs.NonRetryableError`
-    - `infra/safe-fetch.parsePublicUrl`
-    - `infra/safe-fetch.safeFetch`
     - `integrations/billing.defineExternalService`
     - `integrations/billing.ExternalService`
   - Register: `defineEventSourceType('coworkmeet')`

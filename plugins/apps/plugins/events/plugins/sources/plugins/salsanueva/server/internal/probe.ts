@@ -1,9 +1,6 @@
 import { createHash } from "node:crypto";
 import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
-import {
-  parsePublicUrl,
-  safeFetch,
-} from "@plugins/infra/plugins/safe-fetch/server";
+import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 import type {
   ProbeContext,
   ProbeResult,
@@ -12,6 +9,7 @@ import { SALSANUEVA_ORIGIN, type SalsanuevaSourceConfig } from "../../core";
 import { buildCourseSeries, type CourseSeries } from "./series";
 import { CoursesResponseSchema, type CourseRow } from "./rows";
 import { readSalsanuevaSourceConfig } from "./source-config";
+import { salsanuevaService } from "./service";
 
 /**
  * The endpoint the school's own planning page calls. Hardcoded, because this
@@ -44,6 +42,13 @@ const BOOKING_TYPE = "bs";
 const WEEKS_AHEAD = 16;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long one request may take: a bound around a site this plugin does not
+ * control, so a hung read fails the tick (the refresh job retries it) instead
+ * of holding it.
+ */
+const FETCH_TIMEOUT_MS = 20_000;
 
 /** What `probe` hands `extract`: the window, already read and already grouped. */
 export interface SalsanuevaPayload {
@@ -145,11 +150,16 @@ export async function probeSalsanuevaCourses(
   readSalsanuevaSourceConfig(ctx.config);
 
   const from = startOfWeek(new Date());
-  const url = parsePublicUrl(
+  const url = new URL(
     `${ENDPOINT}?from_date=${dayString(from)}&to_date=${dayString(from + WEEKS_AHEAD * 7)}` +
       `&club_id=${CLUB_ID}&booking_type=${BOOKING_TYPE}&v=2`,
   );
-  const res = await safeFetch(url, { headers: { accept: "application/json" } });
+  const res = await salsanuevaService.fetch(
+    new Request(url, {
+      headers: { accept: "application/json" },
+      signal: awakeTimeoutSignal(FETCH_TIMEOUT_MS),
+    }),
+  );
   assertFetched(res, url);
 
   const parsed = CoursesResponseSchema.safeParse(await res.json());

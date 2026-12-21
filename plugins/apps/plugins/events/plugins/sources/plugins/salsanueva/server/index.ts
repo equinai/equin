@@ -11,7 +11,7 @@ import { salsanuevaService } from "./internal/service";
 
 export default {
   description:
-    "SalsaNueva event source type: probe reads the school's own courses API (SSRF-guarded) for the published term and groups the dated occurrences back into weekly courses; extract filters them by the source's own dance / level / school selection and publishes each course as ONE recurring event, with no model call.",
+    "SalsaNueva event source type: probe reads the school's own courses API (through its salsanueva service client) for the published term and groups the dated occurrences back into weekly courses; extract filters them by the source's own dance / level / school selection and publishes each course as ONE recurring event, with no model call.",
   register: [
     defineEventSourceType({
       id: SALSANUEVA_SOURCE_TYPE_ID,

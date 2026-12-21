@@ -47,7 +47,7 @@ Monday. **The weekday is the year.**
 
 ## Plugin reference
 
-- Description: Des Mots et Des Arts source type in the Events `+` menu: contributes the `dmda` type with its generic category picker. Des Mots et Des Arts event source type: probe reads the site's own paginated JSON listing (SSRF-guarded) and fingerprints its identity fields; extract maps the rows to events with no model call, resolving the year the site omits from the weekday it publishes.
+- Description: Des Mots et Des Arts source type in the Events `+` menu: contributes the `dmda` type with its generic category picker. Des Mots et Des Arts event source type: probe reads the site's own paginated JSON listing (through its dmda service client) and fingerprints its identity fields; extract maps the rows to events with no model call, resolving the year the site omits from the weekday it publishes.
 - Web:
   - Contributes: `EventSources.Type` "Des Mots et Des Arts"
   - Uses: `apps/events/events-core.EventSources`
@@ -56,8 +56,6 @@ Monday. **The weekday is the year.**
   - Uses:
     - `apps/events/events-core.defineEventSourceType`
     - `infra/jobs.NonRetryableError`
-    - `infra/safe-fetch.parsePublicUrl`
-    - `infra/safe-fetch.safeFetch`
     - `integrations/billing.defineExternalService`
     - `integrations/billing.ExternalService`
   - Register: `defineEventSourceType('dmda')`

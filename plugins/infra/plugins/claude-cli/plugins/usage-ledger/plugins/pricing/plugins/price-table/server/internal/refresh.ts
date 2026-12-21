@@ -59,7 +59,7 @@ export const priceTableRefreshJob = defineJob({
   description:
     "Updates the Claude model prices from LiteLLM, records a new price version when a rate moved, and reports the models still unpriced.",
   // seconds: fetches the LiteLLM price table over the network, bounded by
-  // safeFetch's own 20s timeout, then one aggregate over the priced ledger.
+  // fetchPriceTable's own 20s timeout, then one aggregate over the priced ledger.
   hold: "seconds",
   input: z.object({}),
   event: z.never(),

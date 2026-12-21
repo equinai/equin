@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: Openverse wallpaper source: contributes the Openverse tab to the desktop wallpaper picker, reusing the shared search panel over the server-side `openverse` provider. Openverse wallpaper search provider: maps a query to open-license image results via the Openverse API (SSRF-guarded safeFetch), registered into the generic wallpaper provider registry.
+- Description: Openverse wallpaper source: contributes the Openverse tab to the desktop wallpaper picker, reusing the shared search panel over the server-side `openverse` provider. Openverse wallpaper search provider: maps a query to open-license image results via the Openverse API (sent through its openverse service client), registered into the generic wallpaper provider registry.
 - Web:
   - Contributes: `Wallpaper.Provider` "Openverse"
   - Uses:
@@ -15,11 +15,9 @@
   - Contributes: `external-services` "openverse"
   - Uses:
     - `apps/desktop/wallpaper.defineWallpaperProvider`
-    - `infra/safe-fetch.parsePublicUrl`
-    - `infra/safe-fetch.safeFetch`
-    - `infra/safe-fetch.SsrfError`
     - `integrations/billing.defineExternalService`
     - `integrations/billing.ExternalService`
+    - `integrations/billing.ServiceUnreachable`
   - Register: `defineWallpaperProvider('openverse')`
 - Exemptions:
   - Exempts itself from: `billing:no-undeclared-host` — `server/internal/search.ts` (sanctioned)

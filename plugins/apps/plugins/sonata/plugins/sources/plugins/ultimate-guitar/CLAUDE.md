@@ -179,7 +179,7 @@ the scheme, that is the single place to update.
 | 498 | "Token expired/invalid" — **signing scheme rotated** (canary) | `signature-rejected` | failure |
 | other non-2xx | unexpected upstream status | `upstream` | failure |
 | non-JSON / shape mismatch | mobile-API response shape changed | `malformed-response` | failure |
-| SSRF / DNS / timeout | transport failure | `network` | failure |
+| unreachable / DNS / timeout | transport failure | `network` | failure |
 
 The failures are deliberately loud server-side breakages (a loader failure,
 reported) — the kind worth surfacing as crash tasks, not just toasts.
@@ -194,8 +194,8 @@ reported) — the kind worth surfacing as crash tasks, not just toasts.
 - `shared/endpoints.ts` — the song create / update endpoint contracts;
   `shared/resources.ts` — the `ugTab` and `ugSearch` live values and the
   `songUgRows` lookup-only collection.
-- `machine/internal/ug-client.ts` — the signing + `safeFetch` + loud-failure
-  client. Shared `signedUgGet` (auth + transport) and `throwForUgStatus` (status
+- `machine/internal/ug-client.ts` — the signing + loud-failure client, sending
+  through the `ultimate-guitar` service client (`service.ts`). Shared `signedUgGet` (auth + transport) and `throwForUgStatus` (status
   taxonomy) back both `fetchUgTabContent` and `searchUgTabContent`.
 - `server/internal/routes.ts` — `implement()` handlers (create, update).
   `machine/internal/tab-served.ts` serves `ugTab` (a URL's `UgFetchError` kinds
@@ -346,6 +346,7 @@ reported) — the kind worth surfacing as crash tasks, not just toasts.
   - Imported by: `apps/sonata/sources/ultimate-guitar/alignment`
 - Exemptions:
   - Exempts itself from:
+    - `no-db-backed-notify` — `machine/internal/tab-served.ts`, `machine/internal/search-served.ts` (sanctioned)
     - `ids:pk-declared` — `server/internal/tables-tab-saved.ts` (debt)
     - `react-compiler:no-silent-skips` — `web/components/ug-import-dialog.tsx`, `web/loader.tsx` (debt)
 - Sub-plugins:

@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { z } from "zod";
-import { safeFetch, SsrfError } from "@plugins/infra/plugins/safe-fetch/server";
+import { ServiceUnreachable } from "@plugins/integrations/plugins/billing/server";
+import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 import { extractUgTabId, UgFetchError } from "../../core";
 import type { UgSearchResult } from "../../core";
+import { ultimateGuitarService } from "./service";
 import type { UgTab } from "@plugins/apps/plugins/sonata/plugins/sources/plugins/ultimate-guitar/plugins/tab/core";
 
 /**
@@ -86,23 +88,28 @@ function buildAuthHeaders(): { deviceId: string; apiKey: string } {
 async function signedUgGet(apiUrl: string, context: string): Promise<Response> {
   const { deviceId, apiKey } = buildAuthHeaders();
   try {
-    return await safeFetch(apiUrl, {
-      headers: {
-        "User-Agent": UG_USER_AGENT,
-        Accept: "application/json",
-        "Accept-Charset": "utf-8",
-        "X-UG-CLIENT-ID": deviceId,
-        "X-UG-API-KEY": apiKey,
-      },
-      timeoutMs: FETCH_TIMEOUT_MS,
-    });
+    // Through UG's client: the egress audit sees the call as its own.
+    return await ultimateGuitarService.fetch(
+      new Request(apiUrl, {
+        headers: {
+          "User-Agent": UG_USER_AGENT,
+          Accept: "application/json",
+          "Accept-Charset": "utf-8",
+          "X-UG-CLIENT-ID": deviceId,
+          "X-UG-API-KEY": apiKey,
+        },
+        signal: awakeTimeoutSignal(FETCH_TIMEOUT_MS),
+      }),
+    );
   } catch (err) {
-    // Expected wrappable set: SSRF block, transport/DNS failure (TypeError),
-    // and timeout/abort. Anything else is truly unexpected → rethrow loudly.
+    // Expected wrappable set: UG not reached (ServiceUnreachable), a transport
+    // failure past that (TypeError), and timeout/abort. Anything else is truly
+    // unexpected → rethrow loudly.
     if (
-      err instanceof SsrfError ||
+      err instanceof ServiceUnreachable ||
       err instanceof TypeError ||
-      (err instanceof Error && err.name === "AbortError")
+      (err instanceof Error &&
+        (err.name === "AbortError" || err.name === "TimeoutError"))
     ) {
       throw new UgFetchError(
         "network",

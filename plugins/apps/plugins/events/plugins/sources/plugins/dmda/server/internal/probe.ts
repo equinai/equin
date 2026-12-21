@@ -1,9 +1,6 @@
 import { createHash } from "node:crypto";
 import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
-import {
-  parsePublicUrl,
-  safeFetch,
-} from "@plugins/infra/plugins/safe-fetch/server";
+import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 import type {
   ProbeContext,
   ProbeResult,
@@ -11,6 +8,7 @@ import type {
 import { DMDA_ORIGIN, type DmdaSourceConfig } from "../../core";
 import { VisitPageSchema, type VisitRow } from "./rows";
 import { readDmdaSourceConfig } from "./source-config";
+import { dmdaService } from "./service";
 
 /**
  * The endpoint the site's own page calls. Hardcoded, because this source type
@@ -27,6 +25,13 @@ const ENDPOINT = `${DMDA_ORIGIN}/api/front/visits`;
  * currently takes.
  */
 const MAX_PAGES = 25;
+
+/**
+ * How long one request may take: a bound around a site this plugin does not
+ * control, so a hung read fails the tick (the refresh job retries it) instead
+ * of holding it.
+ */
+const FETCH_TIMEOUT_MS = 20_000;
 
 /** What `probe` hands `extract`: the full listing, already read. */
 export interface DmdaPayload {
@@ -85,12 +90,15 @@ export async function probeDmdaVisits(
   const rows: VisitRow[] = [];
 
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const url = parsePublicUrl(
+    const url = new URL(
       `${ENDPOINT}?city=all&kind=${encodeURIComponent(kind)}&page=${page}&query=`,
     );
-    const res = await safeFetch(url, {
-      headers: { accept: "application/json" },
-    });
+    const res = await dmdaService.fetch(
+      new Request(url, {
+        headers: { accept: "application/json" },
+        signal: awakeTimeoutSignal(FETCH_TIMEOUT_MS),
+      }),
+    );
     assertFetched(res, url);
 
     const parsed = VisitPageSchema.safeParse(await res.json());
