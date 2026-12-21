@@ -93,8 +93,8 @@ A theme is one way to close a difference, never the whole job.
    not just colour and font; [`theme` skill](../.claude/skills/theme/SKILL.md);
    the Prototypes app's theme, `apps/prototypes/shell`, is the precedent).
 3. **Find the setting that exists before calling a value out of reach.**
-   Each `✗` row of step 5 names what sets the app's value: `→ token --x
-   (group "g", file)` is a theme setting; `…, but set here by the app's own
+   Each cause the run prints (step 6) names what sets the app's value:
+   `→ token --x (group "g", file)` is a theme setting; `…, but set here by the app's own
    CSS` is a hand override to remove; `computed from`, `no token` or `no
    <prop> declared` is one the theme does not reach yet — unless the drawing
    component takes it from its caller (a prop, an entry field). Look up the
@@ -130,50 +130,83 @@ A theme is one way to close a difference, never the whole job.
    weighed ([`exempt`](../plugins/framework/plugins/tooling/plugins/exempt/CLAUDE.md)).
    A hand-built grid, sideways scroller or hover reveal is refused
    ([`css` § Hand-built shapes](../plugins/primitives/plugins/css/CLAUDE.md#hand-built-shapes-outside-class-names)).
-5. **Measure every view, in each scheme the mock draws.** Every view of the
-   mock is a declared scene (§ Scenes). Run this **without `--scene`**,
-   once per `--color-scheme light|dark` the mock draws, until it passes (the
-   pixel diff alone is drowned by content differences). A mock option drawing
-   the scheme (`theme: dark | light`) is set from `--color-scheme` — don't pick
-   it in `--options` too:
+5. **Compare every view, in each scheme the mock draws.** Every view of the
+   mock is a declared scene (§ Scenes). Run this **without `--scene`**, once
+   per `--color-scheme light|dark` the mock draws: the run opens the start
+   and every scene, and explores the mock for views nobody declared
+   (`--scene` is for iterating on one state, and never passes). A mock
+   option drawing the scheme (`theme: dark | light`) is set from
+   `--color-scheme` — don't pick it in `--options` too:
 
    ```bash
    ./equin run plugins/apps/plugins/prototypes/plugins/compare/e2e/compare-diff.ts \
      --name proto-… --metrics <app>/e2e/<proto>.parts.json --fail-on-metrics \
      --color-scheme light --out "$EQUIN_SCRATCH/<proto>-light"
    ```
-   Every part the run names unmapped is a value left off the mock, not out
-   of scope: map it, or decide it in the mapping's `decisions` (step 7).
-   What it measures and fails on:
-   [`compare`](../plugins/apps/plugins/prototypes/plugins/compare/CLAUDE.md)
-   (states, Part metrics, coverage, decisions). Hover states it
-   only lists: check those by hover entries.
-6. **Register before/after, mock → app, per view** (and per scheme):
-   `register_before_after` with `beforePath` = compare-diff's
-   `<out>[-<state>]-mock.png`, `afterPath` = `<out>[-<state>]-app.png`, labels
-   `mock` / `app`; plus main → this build (`route`, `colorScheme`) for each
-   screen changed. Cite every `ba-…` id.
-7. **What the parts and settings can't draw is filed, never faked.**
+   The run pairs every visible element of the mock with the app's by itself,
+   area by area, and judges each pair. The mapping
+   (`<app>/e2e/<proto>.parts.json`) holds what the run cannot work out:
+   entries measuring a part's values property by property, the app's setup
+   for each scene, the sample content, corrections to a pairing, the
+   decisions. Every part the run names unmapped holds values left off the
+   mock, not out of scope: map it, or decide it (step 7). What it measures
+   and fails on:
+   [`compare`](../plugins/apps/plugins/prototypes/plugins/compare/CLAUDE.md).
+6. **Read the areas and their crops, then fix what a setting or part draws.**
+   - Start from the area lines (per state, and again where the run closes):
+     each area `same`, or `different`, with each differing pair, how it was
+     paired and which aspects differ (the verdict table in
+     [`compare`](../plugins/apps/plugins/prototypes/plugins/compare/CLAUDE.md)),
+     and what one side draws alone (`missing` / `extra`).
+   - Open the area's picture sheet (`<out>[-<state>]-pairs-<area>.png`,
+     mock beside app per pair) before trusting a difference. Two unrelated
+     elements side by side are a wrong pair, and a wrong pair makes
+     believable differences; one paired by position alone is the least sure.
+     Correct it in the mapping (a `match` pin or split), never by mapping
+     around it and never by editing the mock.
+   - Then the causes, most repeated first: one line per cause, each naming
+     what sets the app's value. Fix each through steps 3–4 (the theme
+     setting, the caller's data, the part's prop, a shared part), never hand
+     CSS in its place. Re-run on the same `--out`: `since last run` says what
+     was fixed and what moved.
+   - Hover states the run only lists: check those by hover entries.
+7. **Every difference left carries a decision; what can't be drawn is
+   filed, never faked.**
+   - Every leftover — a value off, a differing pair, an area one side draws
+     alone, a view not measured, a token group left at its defaults — is
+     fixed, or carries a decision in the mapping's `decisions` of the kind
+     that says why it is left. `primitive-gap`, `deferred-app-work` and
+     `tool-limit` are yours to set, each on the open task you filed;
+     `app-better`, `mock-placeholder` and `user-decided` only the user sets
+     (a `dec-…` they answered; ask them with a decision). One nobody has
+     decided is written `open`, and fails the run until it is; a decision
+     gone stale (its difference gone, its task closed) fails it too. Never a
+     user's kind without their answer, never an old note carried over.
+     The run does not fail on a differing pair yet and has no pair target:
+     map the pair and decide its off values.
    - A mock value no token, part or setting reaches (steps 3–4): `add_task`
      to the UI Design background supervisor (`background_supervisor:
      "srole-1796404424-6pdu1o"`, `start: "manual"`), naming the component,
-     the missing setting and the mock's measured value. No hand CSS, inline
-     style or app-local override stands in for it.
-   - A compare tool failure (a crash, a value it misreads, a mock it can't
-     drive): `add_task` to the Harness background supervisor
-     (`background_supervisor: "srole-1794590912-980ltp"`, `start:
-     "manual"`). Never route around it by editing the mock.
-   - Every difference left is decided in the mapping's `decisions` list, from
-     a closed set of kinds: `primitive-gap` (an open UI Design task),
-     `deferred-app-work` (an open task), `tool-limit` (an open Harness task)
-     — yours to set — and `app-better`, `mock-placeholder`, `user-decided`,
-     which only the user sets (a `dec-…` they answered; ask them with a
-     decision). One nobody has decided is written `open`, and fails the run
-     until it is. A view not measured is decided the same way. The run
-     closes with every decided difference by kind with its reason, the open
-     items, the stale decisions and the gate's line (`pass, clean` / `pass,
-     with N decided differences` / `not a pass — …`): paste that block in
-     your report.
+     the missing setting and the mock's measured value, and decide it
+     `primitive-gap`. No hand CSS, inline style or app-local override stands
+     in for it.
+   - A compare tool failure (a crash, a value it misreads, a pair it gets
+     wrong and no correction fixes, a mock it can't drive): `add_task` to
+     the Harness background supervisor (`background_supervisor:
+     "srole-1794590912-980ltp"`, `start: "manual"`), and decide what it
+     hides `tool-limit`. Never route around it by editing the mock.
+8. **Done only when the comparison passes**: every run (each scheme the
+   mock draws) closes `gate: pass, clean` or `gate: pass, with N decided
+   differences`; `not a pass — …` is not done, however few values are off.
+   Every report, passing or not (the user answers open items from it):
+   - **Register before/after, mock → app, per view** (and per scheme):
+     `register_before_after` with `beforePath` = compare-diff's
+     `<out>[-<state>]-mock.png`, `afterPath` = `<out>[-<state>]-app.png`,
+     labels `mock` / `app`; plus main → this build (`route`, `colorScheme`)
+     for each screen changed. Cite every `ba-…` id.
+   - **Paste each run's closing block**: the area lines and the decisions
+     block as printed (decided differences by kind with their reasons, open
+     items, stale decisions, the gate's line).
 
 ## Metadata (in `<head>`)
 

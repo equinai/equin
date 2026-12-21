@@ -1,9 +1,10 @@
 # compare
 
-Bringing an app to its mock is a whole path (theme, shared parts, both
-schemes, before/afters, tasks): [§ Matching an app to its
+Bringing an app to its mock is a whole path (theme, shared parts, every
+view in each scheme, reading the area verdicts and crops, a decision for
+every difference left, done when the gate passes): [§ Matching an app to its
 prototype](../../../../../../prototypes/CLAUDE.md#matching-an-app-to-its-prototype).
-`compare-diff.ts` (below) is its measuring step.
+`compare-diff.ts` (below) is its measuring step; this doc is how it works.
 
 The prototype canvas's **Real app** frame: the real thing a prototype says it
 mocks, live and interactive, beside the mock at the canvas's size. It is a
@@ -205,8 +206,8 @@ transcript; `--delta-e` sets the drift line (default 5).
 **Neither judges chrome when the content differs** (the mock's sample rows vs
 the app's real ones): the differing-pixel ratio is the content's, so a heavier
 weight, a muted colour, a narrower box or a missing rule hides in it. Chrome is
-judged by `--metrics` (below), over a mapping covering every part the mock
-decides.
+judged per pair by the matched areas and their verdicts (below), and value by
+value by `--metrics`.
 
 A prototype that declares no counterpart refuses the run before the browser
 launches, naming the file to edit (`~/.equin/apps/prototypes/<id>/index.html`),
@@ -234,10 +235,14 @@ The pixel and colour diff say where the frames differ; the part-metrics pass
   [--metrics-tolerance px=0.5,de=3,weight=0,opacity=0.01] [--metrics-only] [--fail-on-metrics]
 ```
 
-A **mapping file** kept with the app (`<app>/e2e/<proto>.parts.json`) maps
-mock CSS selectors onto app elements — the mock stays unconstrained, the app
-side is named by the hook the real element already carries. Each entry names
-it one way:
+A **mapping file** kept with the app (`<app>/e2e/<proto>.parts.json`) holds
+what the run cannot work out: its `parts` entries (property-by-property
+measurement, and what coverage counts as measured), `appSetup`,
+`sampleContent`, `match` corrections, `decisions` and `measuredElsewhere`. Pairing the two sides
+is the matcher's (below): an entry is a pin, never the only way a part is
+compared. An entry maps a mock CSS selector onto an app element — the mock
+stays unconstrained, the app side is named by the hook the real element
+already carries — one way:
 
 - `part` — a DataView or pane part (`data-part`): the closed
   `DATA_VIEW_PARTS` from `data-view/core`, or `pane.header` / `pane.title`;
@@ -566,8 +571,10 @@ the mock's element (left) beside the app's, captioned `#n [how] name — same /
 different: aspects`. Open it when a difference looks wrong: two unrelated
 elements side by side is a wrong pair; correct it with a `match` pin or split.
 
-Verdicts are read, not gated: the gate stays the mapped metrics, the
-leftovers and the decisions.
+A differing pair is a difference like any other: fixed, or decided (the
+guide's step 7). The run does not fail on a verdict yet — the gate is still
+the mapped values, the leftovers and the decisions — so until it does, map
+the pair and decide its off values.
 
 What it cannot pair: the insides of an image, canvas or chart path,
 pseudo-elements, and two elements nothing ties together — no shared words or
