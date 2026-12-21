@@ -1,3 +1,4 @@
+import { cratesIoService } from "./service";
 import {
   type AppPath,
   joinAppPath,
@@ -200,11 +201,13 @@ async function crateReleases(pkg: string): Promise<CrateRelease[]> {
   let url: string | null =
     `https://crates.io/api/v1/crates/${encodeURIComponent(pkg)}/versions?per_page=100`;
   while (url !== null) {
-    const res = await fetch(url, {
-      // crates.io refuses requests without an identifying User-Agent.
-      headers: { "User-Agent": "equin-deps-cargo-updater" },
-      signal: awakeTimeoutSignal(MINUTE),
-    });
+    const res = await cratesIoService.fetch(
+      new Request(url, {
+        // crates.io refuses requests without an identifying User-Agent.
+        headers: { "User-Agent": "equin-deps-cargo-updater" },
+        signal: awakeTimeoutSignal(MINUTE),
+      }),
+    );
     if (!res.ok) {
       throw new Error(`crates.io ${url} answered ${res.status}`);
     }

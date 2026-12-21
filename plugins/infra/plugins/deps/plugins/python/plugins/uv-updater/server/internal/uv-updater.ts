@@ -1,3 +1,4 @@
+import { pypiService } from "./service";
 import {
   type AppPath,
   joinAppPath,
@@ -322,7 +323,9 @@ const pypiRelease = z.object({
  */
 async function pypiPublished(pkg: string, version: string): Promise<string> {
   const url = `https://pypi.org/pypi/${encodeURIComponent(pkg)}/${encodeURIComponent(version)}/json`;
-  const res = await fetch(url, { signal: awakeTimeoutSignal(MINUTE) });
+  const res = await pypiService.fetch(
+    new Request(url, { signal: awakeTimeoutSignal(MINUTE) }),
+  );
   if (!res.ok) throw new Error(`PyPI ${url} answered ${res.status}`);
   const times = pypiRelease
     .parse(await res.json())

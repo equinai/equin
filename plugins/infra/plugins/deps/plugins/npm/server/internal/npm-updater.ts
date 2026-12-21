@@ -1,3 +1,4 @@
+import { npmRegistryService } from "./service";
 import {
   type AppPath,
   joinAppPath,
@@ -52,7 +53,9 @@ const PackumentSchema = z.object({
 
 async function fetchPackument(name: string): Promise<Packument> {
   const url = `https://registry.npmjs.org/${name.replace("/", "%2F")}`;
-  const res = await fetch(url, { signal: awakeTimeoutSignal(MINUTE) });
+  const res = await npmRegistryService.fetch(
+    new Request(url, { signal: awakeTimeoutSignal(MINUTE) }),
+  );
   if (!res.ok) throw new Error(`GET ${url} → ${res.status} ${res.statusText}`);
   const doc = PackumentSchema.parse(await res.json());
   const published = new Map(

@@ -1,3 +1,4 @@
+import { githubApiService } from "./service";
 import { writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { CLI_NAME } from "@plugins/framework/plugins/cli/plugins/cli-name/core";
@@ -92,14 +93,16 @@ function toRelease(r: z.infer<typeof releaseSchema>): Release | null {
 
 async function github(path: string): Promise<unknown> {
   const url = `https://api.github.com${path}`;
-  const res = await fetch(url, {
-    headers: {
-      // GitHub refuses requests without a User-Agent.
-      "User-Agent": "equin-deps-github-release-updater",
-      Accept: "application/vnd.github+json",
-    },
-    signal: awakeTimeoutSignal(MINUTE),
-  });
+  const res = await githubApiService.fetch(
+    new Request(url, {
+      headers: {
+        // GitHub refuses requests without a User-Agent.
+        "User-Agent": "equin-deps-github-release-updater",
+        Accept: "application/vnd.github+json",
+      },
+      signal: awakeTimeoutSignal(MINUTE),
+    }),
+  );
   if (!res.ok) throw new Error(`GitHub ${url} answered ${res.status}`);
   return res.json();
 }
