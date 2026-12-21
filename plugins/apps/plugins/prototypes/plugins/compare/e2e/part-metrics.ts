@@ -38,8 +38,15 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
-import type { CDPSession, Frame, Locator, Page } from "playwright";
+import {
+  errors as playwrightErrors,
+  type CDPSession,
+  type Frame,
+  type Locator,
+  type Page,
+} from "playwright";
 import { z } from "zod";
 import { usage } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { waitForNetworkIdle } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
@@ -1558,65 +1565,147 @@ async function settleApp(page: Page, scope: MetricsScope): Promise<void> {
   await page.waitForTimeout(500);
 }
 
+/** What a setup step is, in the words its failure line starts with. */
+function describeStep(step: AppSetupStep): string {
+  switch (step.kind) {
+    case "goto":
+      return `app setup goto ${step.goto}`;
+    case "click":
+      return `app setup click ${step.click}`;
+    case "type":
+      return `app setup type "${step.text}" into ${step.type}`;
+  }
+}
+
 /**
- * Make the app-side setup clicks, in order, in the counterpart's scope. Each
- * selector must match exactly one element; after each click the app settles
- * (load, two animation frames, a pause). Returns the failures — empty when all
- * ran. Nothing is undone: the click's own effect is the state to measure.
+ * Why a step threw, for its state's failure line. A Playwright action that
+ * timed out names what kept it from acting — its call log's own words
+ * (`<div class="fc-deck-modes">…</div> intercepts pointer events`, `element
+ * is not visible`), the last one it logged — so the mapping's author knows
+ * what covers the element. Anything else keeps its stack: a bug in the run
+ * is still read as one.
+ */
+export function stepErrorReason(err: unknown): string {
+  if (!(err instanceof Error)) return `threw ${String(err)}`;
+  if (!(err instanceof playwrightErrors.TimeoutError)) {
+    return err.stack ?? `${err.name}: ${err.message}`;
+  }
+  // Playwright dims its call log on a terminal (FORCE_COLOR too), wrapping
+  // each line in escape codes: read the words, not the styling.
+  const [head = "", ...rest] = stripVTControlCharacters(err.message).split(
+    "\n",
+  );
+  const log = rest
+    .map((l) => l.replace(/^\s*(?:\d+ × )?-?\s*/, "").trim())
+    .filter((l) => l.length > 0 && l !== "Call log:");
+  // Every reason Playwright's actionability loop logs for not acting
+  // (coreBundle's retry loop): covered, not visible / enabled / stable /
+  // editable, inert, detached, outside the viewport, an option missing.
+  // Each distinct one, in the order first logged: retries alternate (an
+  // element covered while it animates, then not stable), and the mapping's
+  // author needs every one.
+  const blockers = [
+    ...new Set(
+      log.filter((l) =>
+        /intercepts pointer events|^element (?!is visible, enabled and stable)(?:is |was )|outside of the viewport|did not find some options|option being selected is not enabled/.test(
+          l,
+        ),
+      ),
+    ),
+  ];
+  return blockers.length === 0
+    ? head.trim()
+    : `${head.trim()} — ${blockers.join("; ")}`;
+}
+
+/** What setup made of the app: every step ran, or the one that did not and why. */
+export type AppSetupOutcome =
+  { kind: "done" } | { kind: "failed"; step: string; reason: string };
+
+/**
+ * One step, acting on the app. Returns why it could not act when that is
+ * known without acting (its selector matches no one element), else null; an
+ * action that fails throws, and runAppSetup turns that into the step's
+ * failure too.
+ */
+async function performStep(
+  page: Page,
+  scope: MetricsScope,
+  step: AppSetupStep,
+): Promise<string | null> {
+  if (step.kind === "goto") {
+    if (scope.root !== null) {
+      return "the counterpart is not a framed app (an inline exhibit has no URL to move)";
+    }
+    const url = new URL(scope.frame.url());
+    url.pathname = step.goto;
+    console.log(`app setup: goto ${step.goto}`);
+    await scope.frame.goto(url.toString());
+    // A goto reboots the app in the frame: wait for its reads to land too.
+    await waitForNetworkIdle(page);
+    await settleApp(page, scope);
+    return null;
+  }
+  const selector = step.kind === "type" ? step.type : step.click;
+  const res = await scope.frame.evaluate(clickCountInPage, {
+    root: scope.root,
+    selector,
+  });
+  if (res.count !== 1) {
+    return (
+      res.error ??
+      (res.count === 0
+        ? "matches nothing"
+        : `matches ${res.count} elements, needs exactly one`)
+    );
+  }
+  if (step.kind === "type") {
+    console.log(`app setup: type "${step.text}" into ${step.type}`);
+    await locate(scope, step.type).pressSequentially(step.text, {
+      timeout: 5000,
+    });
+    // A field answering as it is typed (a search): its reads land too.
+    await waitForNetworkIdle(page);
+    await settleApp(page, scope);
+    return null;
+  }
+  console.log(`app setup: click ${step.click}`);
+  // Playwright's click (strict: one element), re-resolving the selector
+  // until the element is visible, stable and reachable.
+  await locate(scope, step.click).click({ timeout: 5000 });
+  await settleApp(page, scope);
+  return null;
+}
+
+/**
+ * Make the app-side setup steps, in order, in the counterpart's scope. Each
+ * click or type selector must match exactly one element; after each step the
+ * app settles (load, two animation frames, a pause). Nothing is undone: the
+ * steps' own effect is the state to measure.
+ *
+ * A step is the state's to fail, never the run's: whatever stops it — a
+ * selector matching no one element, a click timing out on an element another
+ * covers, a goto refused, a settle that throws — is the outcome's `failed`
+ * arm, naming the step, and the steps after it do not run. So no step kind,
+ * present or added later, can end a run measuring other states.
  */
 export async function runAppSetup(
   page: Page,
   scope: MetricsScope,
   steps: readonly AppSetupStep[],
-): Promise<string[]> {
+): Promise<AppSetupOutcome> {
   for (const step of steps) {
-    if (step.kind === "goto") {
-      if (scope.root !== null) {
-        return [
-          `app setup goto ${step.goto}: the counterpart is not a framed app (an inline exhibit has no URL to move)`,
-        ];
-      }
-      const url = new URL(scope.frame.url());
-      url.pathname = step.goto;
-      console.log(`app setup: goto ${step.goto}`);
-      await scope.frame.goto(url.toString());
-      // A goto reboots the app in the frame: wait for its reads to land too.
-      await waitForNetworkIdle(page);
-      await settleApp(page, scope);
-      continue;
+    let reason: string | null;
+    try {
+      reason = await performStep(page, scope, step);
+    } catch (err) {
+      reason = stepErrorReason(err);
     }
-    const selector = step.kind === "type" ? step.type : step.click;
-    const res = await scope.frame.evaluate(clickCountInPage, {
-      root: scope.root,
-      selector,
-    });
-    if (res.count !== 1) {
-      return [
-        `app setup ${step.kind} ${selector}: ${
-          res.error ??
-          (res.count === 0
-            ? "matches nothing"
-            : `matches ${res.count} elements, needs exactly one`)
-        }`,
-      ];
+    if (reason !== null) {
+      return { kind: "failed", step: describeStep(step), reason };
     }
-    if (step.kind === "type") {
-      console.log(`app setup: type "${step.text}" into ${step.type}`);
-      await locate(scope, step.type).pressSequentially(step.text, {
-        timeout: 5000,
-      });
-      // A field answering as it is typed (a search): its reads land too.
-      await waitForNetworkIdle(page);
-      await settleApp(page, scope);
-      continue;
-    }
-    console.log(`app setup: click ${step.click}`);
-    // Playwright's click (strict: one element), re-resolving the selector
-    // until the element is visible, stable and reachable.
-    await locate(scope, step.click).click({ timeout: 5000 });
-    await settleApp(page, scope);
   }
-  return [];
+  return { kind: "done" };
 }
 
 export interface Missing {

@@ -2,7 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appSelectorOf, loadMapping, normalizeBoxShadow } from "./part-metrics";
+import { errors, type Frame, type Locator, type Page } from "playwright";
+import {
+  appSelectorOf,
+  loadMapping,
+  normalizeBoxShadow,
+  runAppSetup,
+  stepErrorReason,
+  type AppSetupStep,
+} from "./part-metrics";
 import { familyKey } from "./values";
 
 const REAL =
@@ -136,5 +144,196 @@ describe("loadMapping seeds", () => {
     expect(seeds("start")).toEqual([SEED]);
     expect(seeds("menu")).toEqual([SEED, OTHER]);
     expect(seeds(null)).toEqual([SEED]);
+  });
+});
+
+// Playwright's own words for a click on an element another one covers (its
+// call log, as an actionability retry loop writes it).
+const COVERED_CLICK = `locator.click: Timeout 5000ms exceeded.
+Call log:
+  - waiting for locator(':nth-child(3 of .fc-section[data-parent]) .caret')
+    - locator resolved to <button class="caret" aria-label="Fold">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div class="fc-deck-modes">…</div> intercepts pointer events
+    - retrying click action
+    - waiting 20ms
+`;
+
+/**
+ * A framed app whose selectors each match one element and whose actions do
+ * what \`act\` says: the steps' outcomes without a browser.
+ */
+function fakeApp(act: {
+  count?: (selector: string) => number;
+  click?: (selector: string) => Promise<void>;
+  type?: (selector: string) => Promise<void>;
+  goto?: (url: string) => Promise<void>;
+}): { page: Page; frame: Frame; acted: string[] } {
+  const acted: string[] = [];
+  const locator = (selector: string) =>
+    ({
+      click: async () => {
+        acted.push(`click ${selector}`);
+        await act.click?.(selector);
+      },
+      pressSequentially: async () => {
+        acted.push(`type ${selector}`);
+        await act.type?.(selector);
+      },
+    }) as unknown as Locator;
+  const frame = {
+    url: () => "http://app.localhost/flashcards?embed=1",
+    goto: async (url: string) => {
+      acted.push(`goto ${url}`);
+      await act.goto?.(url);
+    },
+    // clickCountInPage: one element per selector; then the settle's frames.
+    evaluate: async (_fn: unknown, arg?: { selector: string }) => ({
+      count: arg === undefined ? 1 : (act.count?.(arg.selector) ?? 1),
+    }),
+    waitForLoadState: async () => {},
+    locator,
+  } as unknown as Frame;
+  const page = { waitForTimeout: async () => {} } as unknown as Page;
+  return { page, frame, acted };
+}
+
+describe("runAppSetup", () => {
+  test("a click on a covered element fails its step, naming what covers it, and the steps after it do not run", async () => {
+    const app = fakeApp({
+      click: async (selector) => {
+        if (selector === ".caret") throw new errors.TimeoutError(COVERED_CLICK);
+      },
+    });
+    const steps: AppSetupStep[] = [
+      { kind: "click", click: ".deck" },
+      { kind: "click", click: ".caret" },
+      { kind: "click", click: ".after" },
+    ];
+    const outcome = await runAppSetup(
+      app.page,
+      { frame: app.frame, root: null },
+      steps,
+    );
+    expect(outcome).toEqual({
+      kind: "failed",
+      step: "app setup click .caret",
+      reason:
+        'locator.click: Timeout 5000ms exceeded. — <div class="fc-deck-modes">…</div> intercepts pointer events',
+    });
+    expect(app.acted).toEqual(["click .deck", "click .caret"]);
+  });
+
+  test("a goto the frame refuses fails its step with the error's own stack", async () => {
+    const app = fakeApp({
+      goto: async () => {
+        throw new Error("frame.goto: net::ERR_CONNECTION_REFUSED");
+      },
+    });
+    const outcome = await runAppSetup(
+      app.page,
+      { frame: app.frame, root: null },
+      [{ kind: "goto", goto: "/flashcards/deck" }],
+    );
+    expect(outcome.kind).toBe("failed");
+    if (outcome.kind !== "failed") return;
+    expect(outcome.step).toBe("app setup goto /flashcards/deck");
+    expect(outcome.reason).toContain(
+      "Error: frame.goto: net::ERR_CONNECTION_REFUSED",
+    );
+  });
+
+  test("a selector matching no element fails its step before acting", async () => {
+    const app = fakeApp({
+      count: (selector) => (selector === ".gone" ? 0 : 1),
+    });
+    const outcome = await runAppSetup(
+      app.page,
+      { frame: app.frame, root: null },
+      [
+        { kind: "type", type: ".gone", text: "toki" },
+        { kind: "click", click: ".after" },
+      ],
+    );
+    expect(outcome).toEqual({
+      kind: "failed",
+      step: 'app setup type "toki" into .gone',
+      reason: "matches nothing",
+    });
+    expect(app.acted).toEqual([]);
+  });
+
+  test("a goto in an inline exhibit fails its step", async () => {
+    const app = fakeApp({});
+    const outcome = await runAppSetup(
+      app.page,
+      { frame: app.frame, root: "[data-exhibit]" },
+      [{ kind: "goto", goto: "/flashcards" }],
+    );
+    expect(outcome).toEqual({
+      kind: "failed",
+      step: "app setup goto /flashcards",
+      reason:
+        "the counterpart is not a framed app (an inline exhibit has no URL to move)",
+    });
+  });
+
+  test("steps that all act are done", async () => {
+    const app = fakeApp({});
+    const outcome = await runAppSetup(
+      app.page,
+      { frame: app.frame, root: null },
+      [{ kind: "click", click: ".deck" }],
+    );
+    expect(outcome).toEqual({ kind: "done" });
+  });
+});
+
+describe("stepErrorReason", () => {
+  test("reads the blocker through the escape codes Playwright dims its call log with on a terminal", () => {
+    const dimmed = COVERED_CLICK.split("\n")
+      .map((l, i) => (i === 0 ? l : `\x1b[2m${l}\x1b[22m`))
+      .join("\n");
+    expect(stepErrorReason(new errors.TimeoutError(dimmed))).toBe(
+      'locator.click: Timeout 5000ms exceeded. — <div class="fc-deck-modes">…</div> intercepts pointer events',
+    );
+  });
+
+  test("names each distinct blocker once, in the order first logged, never the line saying it was actionable", () => {
+    const msg = `locator.click: Timeout 5000ms exceeded.
+Call log:
+  - waiting for locator('.caret')
+    - locator resolved to <button class="caret">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting for element to be visible, enabled and stable
+      - element is not stable
+    - retrying click action
+    - waiting for element to be visible, enabled and stable
+      - element is not visible
+`;
+    expect(stepErrorReason(new errors.TimeoutError(msg))).toBe(
+      "locator.click: Timeout 5000ms exceeded. — element is not visible; element is not stable",
+    );
+  });
+
+  test("a timeout whose log names no blocker is its first line", () => {
+    expect(
+      stepErrorReason(
+        new errors.TimeoutError(
+          'page.waitForLoadState: Timeout 30000ms exceeded.\nCall log:\n  - waiting for "load" event\n',
+        ),
+      ),
+    ).toBe("page.waitForLoadState: Timeout 30000ms exceeded.");
+  });
+
+  test("a thrown non-Error is said as thrown", () => {
+    expect(stepErrorReason("boom")).toBe("threw boom");
   });
 });

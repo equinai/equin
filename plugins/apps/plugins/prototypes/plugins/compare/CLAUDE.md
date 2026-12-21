@@ -141,10 +141,18 @@ decision's)
 names a declared state the same way: a scene's name, or `start` for the page
 with no scene — so a part only the start draws is `"scene": "start"`. A declared scene no `appSetup` step
 applies to is compared in the state the app opens in, and the run says so.
-A state the run cannot measure (the mock not on its scene, a setup click
-matching nothing, the counterpart not resolving) fails under its own
-`[<state>]` line and the run goes on to the next state: the verdict stays
-red, and every other state is still measured.
+A state the run cannot measure (the mock not on its scene, a setup step that
+does not reach its state, a seed that throws, the counterpart not resolving)
+fails under its own `[<state>]` line and the run goes on to the next state:
+the verdict stays red, and every other state is still measured. A setup step
+is the state's to fail, never the run's: `runAppSetup` answers a typed
+outcome (`done`, or `failed` naming the step and why), whatever stopped the
+step — a selector matching no one element, a goto refused, a click timing out
+on an element another one covers. A Playwright timeout is told by the last
+thing its call log says kept it from acting (`FAIL [home-ml] every app setup
+step reaches its state — app setup click <sel>: locator.click: Timeout 5000ms
+exceeded. — <div class="fc-deck-modes">…</div> intercepts pointer events`);
+any other error keeps its stack.
 
 `--scene <name>` (or `--scene start`, the page with no scene) opens that one state only — frame A's `;scene=` — for
 iterating on it; it checks the mock's `location.hash` is that scene's
@@ -288,7 +296,8 @@ one of:
   data-view's "Addressable views"), so `"goto": "/sonata;view.sonata.library=all"`
   opens the All table whatever this device picked last. A framed counterpart only — an inline exhibit has no URL.
 - `{ "when"?, "scene"?, "click": "<selector>", "note"? }` — clicks in the app document;
-  the selector must match exactly one element, or that state fails unmeasured.
+  the selector must match exactly one element that a click reaches (not
+  covered by another), or that state fails unmeasured.
 - `{ "when"?, "scene"?, "type": "<selector>", "text": "<words>", "note"? }` —
   types `text` into that one field key by key, as a person types (a search's
   query, which no URL holds), then waits for the app to go network-idle.

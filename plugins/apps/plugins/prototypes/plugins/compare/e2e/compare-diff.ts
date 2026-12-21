@@ -142,6 +142,7 @@ import {
   loadMapping,
   measureCoverage,
   runAppSetup,
+  stepErrorReason,
   measureSide,
   metricsTableText,
   tokenOwners,
@@ -817,7 +818,7 @@ async function runSeeds(
     } catch (err) {
       r.fail(
         tag(st, `the mapping's seed ${step.module} runs`),
-        err instanceof Error ? (err.stack ?? err.message) : String(err),
+        stepErrorReason(err),
       );
       return "failed";
     }
@@ -833,15 +834,15 @@ async function runSetup(
 ): Promise<"done" | "failed"> {
   const mapping = st.mapping;
   if (!mapping || mapping.appSetup.length === 0) return "done";
-  const failures = await runAppSetup(
+  const outcome = await runAppSetup(
     page,
     await appMetricsScope(page),
     mapping.appSetup,
   );
-  if (failures.length > 0) {
+  if (outcome.kind === "failed") {
     r.fail(
-      tag(st, "every app setup click matches exactly one element"),
-      failures.join("; "),
+      tag(st, "every app setup step reaches its state"),
+      `${outcome.step}: ${outcome.reason}`,
     );
     return "failed";
   }
