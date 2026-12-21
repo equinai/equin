@@ -176,12 +176,32 @@ export type RateMeterId<M> = {
  * files `billing-refused` when the provider refuses a call for rate or quota.
  * `rate(meter)` is the handle its pacer charges a rate meter through.
  */
+/**
+ * The brand only `defineExternalService` puts on a client (a type, never
+ * exported): an API that takes a client (an asset mirror) cannot be handed a
+ * look-alike object naming hosts no catalogue service declares.
+ */
+declare const SERVICE_CLIENT: unique symbol;
+
 // Not `AnyExternalService &`: intersecting its `entry: ServiceEntry` would
 // give `meters` a string index, and every meter-id type over it would be
 // `never`. The handle still is one (its entry is a ServiceEntry).
-export type ExternalServiceClient<C, L, F extends string = never> = {
+export type ExternalServiceClient<
+  C,
+  L,
+  F extends string = never,
+  H extends string = string,
+> = {
+  readonly [SERVICE_CLIENT]: true;
   readonly id: string;
   readonly entry: MeteredEntry<C & L>;
+  /**
+   * The hosts it declares, each a literal type — what an API that names a
+   * remote under this service (an asset mirror's base URL) is typed against,
+   * so a host the service does not declare has no spelling there. Empty for
+   * a runtime-hosts service (its hosts are the user's data).
+   */
+  readonly hosts: readonly H[];
   /** The handle a pacer charges `meter` (a `rate(…)` limit) through. */
   rate(meter: RateMeterId<L>): RateMeter;
   /**
@@ -285,11 +305,13 @@ export function defineExternalService<
 ): ExternalServiceClient<
   MetersOf<S["cost"]>,
   MetersOf<S["limits"]>,
-  FreeCallsOf<S>
+  FreeCallsOf<S>,
+  HostsOf<S>
 > {
   type C = MetersOf<S["cost"]>;
   type L = MetersOf<S["limits"]>;
   type F = FreeCallsOf<S>;
+  type H = HostsOf<S>;
   const entry = entryOf(spec);
   const allows = Array.isArray(spec.hosts)
     ? null
@@ -350,7 +372,7 @@ export function defineExternalService<
   );
   // The overloads of the client's fetch are told apart by the declared meter
   // types (ExternalServiceClient); the runtime follows the same rule.
-  type Client = ExternalServiceClient<C, L, F>;
+  type Client = ExternalServiceClient<C, L, F, H>;
   const freeCalls = entry.freeCalls ?? {};
   if (!counted && entry.freeCalls !== undefined)
     throw new Error(
@@ -360,6 +382,7 @@ export function defineExternalService<
     return {
       id: entry.id,
       entry: entry as MeteredEntry<C & L>,
+      hosts: entry.hosts,
       rate,
       refused,
       fetch: async (request: Request) => {
@@ -371,6 +394,7 @@ export function defineExternalService<
   return {
     id: entry.id,
     entry: entry as MeteredEntry<C & L>,
+    hosts: entry.hosts,
     rate,
     refused,
     fetch: async (
@@ -473,6 +497,13 @@ type FreeCallsOf<S> = S extends {
   readonly freeCalls: Readonly<Record<infer K extends string, string>>;
 }
   ? K
+  : never;
+
+/** The literal hosts a service declares, or none (runtime hosts are the user's data). */
+type HostsOf<S> = S extends {
+  readonly hosts: readonly (infer H extends string)[];
+}
+  ? H
   : never;
 
 /** The meter set of a cost or limits answer: its `meters`, or none. */

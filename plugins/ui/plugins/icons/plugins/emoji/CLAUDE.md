@@ -26,7 +26,8 @@ An emoji as a stored value, and the picker that picks one — the sibling of
 - **Emoji data is same-origin, loaded through the transport.** The server
   registers the `emojibase` asset mirror over
   `cdn.jsdelivr.net/npm/emojibase-data@17.0.0` (pinned, since the mirror caches
-  immutably). The picker never hands frimousse a URL: frimousse's own resolver
+  immutably), downloaded through the `emojibase-cdn` external service — jsDelivr,
+  declared in `server/internal/service.ts`. The picker never hands frimousse a URL: frimousse's own resolver
   fetches with the page's global `fetch`, which inside a demo scope would reach
   the PAGE's server instead of the in-browser one. Instead it passes its own
   `resolveEmojiData` (`web/components/emoji-data.ts`), which reads
@@ -48,7 +49,14 @@ An emoji as a stored value, and the picker that picks one — the sibling of
 
 ## Plugin reference
 
-- Description: The <EmojiPicker>: a searchable, categorized emoji grid over frimousse whose emojibase data is served same-origin by the asset mirror; onSelect hands back a parsed Emoji. Plus <EmojiGlyph>, which draws an emoji in an icon's box (sized by the same size-* class). The page icon picker and <PageIcon> compose them. Registers the emojibase data mirror so the emoji picker's data is served same-origin (offline-capable after one warm-up) rather than fetched from the CDN by the browser.
+- Description: The <EmojiPicker>: a searchable, categorized emoji grid over frimousse whose emojibase data is served same-origin by the asset mirror; onSelect hands back a parsed Emoji. Plus <EmojiGlyph>, which draws an emoji in an icon's box (sized by the same size-* class). The page icon picker and <PageIcon> compose them. Registers the emojibase data mirror so the emoji picker's data is served same-origin (offline-capable after one warm-up) rather than fetched from the CDN by the browser, and declares jsDelivr's CDN it downloads from as the emojibase-cdn external service.
+- Server:
+  - Contributes: `external-services` "emojibase-cdn"
+  - Uses:
+    - `infra/asset-mirror.defineAssetMirror`
+    - `integrations/billing.defineExternalService`
+    - `integrations/billing.ExternalService`
+  - Exports (values): `emojibaseMirror`
 - Web:
   - Uses:
     - `infra/endpoints.assetFetchOver`
@@ -69,8 +77,6 @@ An emoji as a stored value, and the picker that picks one — the sibling of
   - Exports (values):
     - `EmojiGlyph`
     - `EmojiPicker`
-- Server:
-  - Uses: `infra/asset-mirror.defineAssetMirror`
 - Cross-plugin:
   - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/type-scale` ×9

@@ -1,5 +1,5 @@
-import { defineAssetMirrorPrewarm } from "@plugins/infra/plugins/asset-mirror/core";
-import { pianoSource } from "../shared/source";
+import { defineAssetMirrorPrewarm } from "@plugins/infra/plugins/asset-mirror/server";
+import { pianoMirror } from "../server";
 
 /**
  * Prewarm seed for the splendid-grand-piano mirror — the files the release
@@ -12,4 +12,4 @@ import { pianoSource } from "../shared/source";
  * release target; the samples are small. `shared/source.test.ts` holds the
  * pinned set equal to `LAYERS`.
  */
-export default defineAssetMirrorPrewarm({ source: pianoSource });
+export default defineAssetMirrorPrewarm({ mirror: pianoMirror });

@@ -8,9 +8,9 @@ import { join } from "node:path";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import {
   cachedFileSegments,
-  type AssetMirrorPrewarm,
   type CollectedEntry,
 } from "@plugins/infra/plugins/asset-mirror/core";
+import type { AssetMirrorPrewarm } from "@plugins/infra/plugins/asset-mirror/server";
 import { mirrorFetchToDisk } from "./fetch-to-disk";
 
 // The composition-filtered prewarm registry is gitignored and present only after
@@ -82,8 +82,10 @@ export async function runAssetMirrorPrewarm(opts: {
       if (
         descriptor === null ||
         typeof descriptor !== "object" ||
-        typeof (descriptor as AssetMirrorPrewarm).id !== "string" ||
-        typeof (descriptor as AssetMirrorPrewarm).remoteBaseUrl !== "string" ||
+        typeof (descriptor as AssetMirrorPrewarm).mirror !== "object" ||
+        (descriptor as AssetMirrorPrewarm).mirror === null ||
+        typeof (descriptor as AssetMirrorPrewarm).mirror.remoteBaseUrl !==
+          "string" ||
         typeof (descriptor as AssetMirrorPrewarm).files !== "object" ||
         (descriptor as AssetMirrorPrewarm).files === null
       ) {
@@ -100,22 +102,27 @@ export async function runAssetMirrorPrewarm(opts: {
       continue;
     }
 
+    const { mirror } = spec;
+    const { id } = mirror.source;
     const files = Object.entries(spec.files);
     log(
-      `[asset-mirror] pre-warming "${spec.id}" (${files.length} pinned file(s)) from ${spec.remoteBaseUrl}`,
+      `[asset-mirror] pre-warming "${id}" (${files.length} pinned file(s)) from ${mirror.remoteBaseUrl} (service ${mirror.service.id})`,
     );
     for (const [file, sha256] of files) {
       try {
         // The cache's own content-addressed layout, so the launch seed is a
         // plain copy into the cache root.
         await mirrorFetchToDisk({
-          source: spec,
+          mirror,
           file,
-          diskPath: join(destRoot, ...cachedFileSegments(spec, sha256)),
+          diskPath: join(
+            destRoot,
+            ...cachedFileSegments(mirror.source, sha256),
+          ),
         });
       } catch (err) {
         failures.push(
-          `${spec.id}/${file} — ${err instanceof Error ? err.message : String(err)}`,
+          `${id}/${file} — ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }

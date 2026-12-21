@@ -44,7 +44,7 @@ import { SOUNDFONT_MIRROR_ID, soundfontFile } from "../shared/mirror";
  * exactly once (first online play), then sounds fully offline. Format is fixed to `mp3` (the
  * gleitz CDN's universally-supported encoding), so there is no per-browser format
  * negotiation. The mirror route requires a flat file name, which `<gleitz>-mp3.js`
- * is (the kit directory is baked into `SOUNDFONT_REMOTE_BASE`).
+ * is (the kit directory is baked into the mirror's remote base, `server/internal/mirror.ts`).
  *
  * Caveat (mirrors the piano): smplr swallows per-sample fetch failures, so an
  * offline-and-never-warmed instrument resolves `load` but is silent; the loud

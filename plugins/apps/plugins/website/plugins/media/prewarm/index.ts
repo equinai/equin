@@ -1,5 +1,5 @@
-import { defineAssetMirrorPrewarm } from "@plugins/infra/plugins/asset-mirror/core";
-import { websiteMediaSource } from "../core";
+import { defineAssetMirrorPrewarm } from "@plugins/infra/plugins/asset-mirror/server";
+import { websiteMediaMirror } from "../server";
 
 /**
  * Prewarm seed for the website's media: a release bundles every file the site
@@ -7,4 +7,4 @@ import { websiteMediaSource } from "../core";
  * its first visitor on — never a download from GitHub on that visitor's
  * first click.
  */
-export default defineAssetMirrorPrewarm({ source: websiteMediaSource });
+export default defineAssetMirrorPrewarm({ mirror: websiteMediaMirror });

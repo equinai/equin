@@ -12,12 +12,12 @@ import { WEBSITE_MEDIA_PINS } from "./pins";
  * git. Anyone with write access can replace a release asset, so every file is
  * pinned by sha256 (`./pins.ts`): a replaced or corrupted download is refused,
  * never served. Each render is a new file name (`equin-v<N>.mp4`) — pin it
- * with the asset mirror's `scripts/pin.ts` when it is uploaded.
+ * with the asset mirror's `scripts/pin.ts` when it is uploaded. The remote is
+ * the server mirror's (`server/internal/mirror.ts`), under the declared
+ * `website-media-release` service.
  */
 export const websiteMediaSource = defineAssetMirrorSource({
   id: "website-media",
-  remoteBaseUrl:
-    "https://github.com/equinai/equin/releases/download/website-media",
   files: WEBSITE_MEDIA_PINS,
   // The showcase film is cached at the CDN on purpose (2026-11-23): it loads
   // only when a visitor presses play, so it stays a small share of the site's

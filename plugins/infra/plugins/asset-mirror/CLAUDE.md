@@ -1,7 +1,8 @@
 # asset-mirror
 
 Generic mirror for remote binary assets, on every host. A plugin declares a
-remote source and the sha256 of every file it serves; the primitive downloads
+mirror — the sha256 of every file it serves, and a remote under a declared
+external service; the primitive downloads
 each requested file once, keeps it only if its bytes hash to the pin, into its cache
 — the `assetMirrorFiles` data-files root over `cache/asset-mirror` — and serves
 it same-origin thereafter. On the desktop that root is the computer's disk
@@ -15,20 +16,51 @@ a returning visitor's samples never leave the browser.
 ## API
 
 ```ts
-// shared/source.ts (or core/) — the source: a closed, pinned file set
+// shared/source.ts (or core/) — the source: a closed, pinned file set, no remote
 import { defineAssetMirrorSource } from "@plugins/infra/plugins/asset-mirror/core";
 import { MY_PINS } from "./pins"; // written by scripts/pin.ts
 
 export const mySource = defineAssetMirrorSource({
   id: "my-assets",
-  remoteBaseUrl: "https://cdn.example.com/assets",
   files: MY_PINS, // { "logo.png": "<sha256 hex>", "en/data.json": "…" }
 });
 
-// server — register it (add the token to the plugin's `register` array)
-import { defineAssetMirror } from "@plugins/infra/plugins/asset-mirror/server";
-export default { register: [defineAssetMirror(mySource)] } satisfies ServerPluginDefinition;
+// server/internal/service.ts — the remote's host, a declared external service
+export const myService = defineExternalService({
+  id: "my-cdn", provider: "example", account: "anonymous",
+  hosts: ["cdn.example.com"], consoleUrl: "https://example.com",
+  cost: { free: "…" }, limits: { none: "…" },
+});
+
+// server/internal/mirror.ts — the mirror: source + service + a base URL on its hosts
+export const myMirror = defineAssetMirror({
+  source: mySource,
+  service: myService,
+  remoteBaseUrl: "https://cdn.example.com/assets", // typed against myService's hosts
+});
+
+// server/index.ts — register the mirror, list the service in the catalogue
+export default {
+  contributions: [ExternalService(myService)],
+  register: [myMirror],
+} satisfies ServerPluginDefinition;
 ```
+
+### The remote is a declared service
+
+A mirror's remote is never a free-form host: `service` is a billing client
+(branded: only `defineExternalService` makes one, so no look-alike object
+stands in) and `remoteBaseUrl` is typed `https://<host>[/<path>]` over the
+exact literal hosts it declares (the client's `hosts`; a `*.domain` wildcard
+is no host to name), so a host no service declares does not type-check — and `defineAssetMirror` checks it again at module eval, for a cast
+past the type. Every cache miss downloads through the service's client, so
+the egress audit sees it as a call of that service and a provider refusal is
+recorded. The service must be a client whose fetch takes no charge (a mirror
+downloads each file once; a service with client-counted quotas is a type
+error). The source (core) holds no remote at all, so the web — which needs only
+the id — never names a host. Before 2026-12-21 a source took a bare
+`remoteBaseUrl` string, and two mirrors fetched hosts no service declared
+(report-1797808734-nw127b).
 
 ### Pins
 
@@ -40,15 +72,15 @@ served as immutable for a year, or served differently on two machines.
 - **Closed set.** A name the source does not pin is a **404**; the mirror is
   not an open proxy onto its remote.
 - **Checked before written.** Both the cache miss and the release prewarm
-  fetch `remoteFileUrl` and pass the bytes to `verifyPinnedBytes` (core; Web
-  Crypto, every host); a mismatch throws `AssetPinMismatchError` — the route
+  download through `downloadPinnedFile` (core; the mirror's `mirroredFileUrl`,
+  the bytes checked by `verifyPinnedBytes` — Web Crypto, every host); a mismatch throws `AssetPinMismatchError` — the route
   logs it and answers **502**, the release prewarm aborts.
 - **Content-addressed cache.** A file is stored at `<id>/<sha256>`
   (`cachedFileSegments`), so it is only ever read back as the bytes it was
   verified to be, a re-pin is a new entry rather than an overwrite, and a file
   cached before pins existed (`<id>/<name>`) is never served.
 - **Pinning.** `./equin run plugins/infra/plugins/asset-mirror/scripts/pin.ts
-  --base <remoteBaseUrl> --out <plugin>/shared/pins.ts --export MY_PINS
+  --base <the mirror's remoteBaseUrl> --out <plugin>/shared/pins.ts --export MY_PINS
   [--names-json names.json] [name …]` downloads each file and writes the
   module. A pin is the reviewed bytes: re-pin after reviewing a remote change,
   never to make a mismatch go away. Keep the pins in their own module, imported
@@ -87,11 +119,11 @@ the bundle for **every mirror in the composition's closure**.
 
 ```ts
 // <plugin>/prewarm/index.ts — default-export the descriptor
-import { defineAssetMirrorPrewarm } from "@plugins/infra/plugins/asset-mirror/core";
-import { mySource } from "../shared/source";
+import { defineAssetMirrorPrewarm } from "@plugins/infra/plugins/asset-mirror/server";
+import { myMirror } from "../server"; // the plugin's server barrel re-exports it
 
 export default defineAssetMirrorPrewarm({
-  source: mySource,
+  mirror: myMirror,
   files: ["logo.png"], // optional: a subset of the pinned names (tsc), every one by default
 });
 ```
@@ -115,9 +147,12 @@ mechanism:
   install's root, e.g. a preview under `/tmp`), so the subpath comes from
   `assetMirrorRelativeToRoot()` in `data-dirs/` rather than `.path`.
 
-The mirror and its prewarm descriptor share one source, so the id, the remote
-and the pins live once. The descriptor is a pinned source itself —
-self-contained data the release runner reads without booting the server.
+The prewarm descriptor carries the mirror itself, so the id, the remote (under
+its service) and the pins live once; the release runner reads it without
+booting the server (a `prewarm/` folder may import `server`, for this). The
+release downloads with its own fetch, not the service's client — it boots no
+server, so there is no catalogue for the client to check — from the mirror's
+own URL, so its host is still one the service declares.
 
 ## Caveats
 
@@ -151,15 +186,22 @@ media (`apps/website/media`, the showcase film) opts in.
 
 ## Plugin reference
 
-- Description: Generic asset mirror, on every host: plugins declare a remote asset source via defineAssetMirror, every file pinned by sha256 (defineAssetMirrorSource, core); GET /api/asset-mirror/:id/:file (and /:id/:dir/:file) downloads each pinned file on its first request, keeps it only if its bytes hash to the pin (else 502), into the assetMirrorFiles data-files root and serves it same-origin thereafter — offline-capable after one warm-up on the desktop (the computer's disk, shared by every worktree), once per browser profile in a browser host (its data-files store, kept in the host's storage).
+- Description: Generic asset mirror, on every host: plugins declare a mirror via defineAssetMirror({ source, service, remoteBaseUrl }) — every file pinned by sha256 (defineAssetMirrorSource, core), the remote a base URL typed against the hosts its external service declares (integrations/billing), so a mirror cannot name an undeclared host; GET /api/asset-mirror/:id/:file (and /:id/:dir/:file) downloads each pinned file through the service's client on its first request, keeps it only if its bytes hash to the pin (else 502), into the assetMirrorFiles data-files root and serves it same-origin thereafter — offline-capable after one warm-up on the desktop (the computer's disk, shared by every worktree), once per browser profile in a browser host (its data-files store, kept in the host's storage).
 - Server:
   - Contributes: `data-files.root-location` "infra.asset-mirror"
   - Uses:
     - `infra/endpoints.rawEndpointHandler`
     - `infra/paths/data-files.defineFileRoot`
+    - `integrations/billing.CallNotSentError`
+  - Exports (types):
+    - `AssetMirror`
+    - `AssetMirrorPrewarm`
+    - `MirrorRemoteBase`
+    - `MirrorService`
   - Exports (values):
     - `assetMirrorFiles`
     - `defineAssetMirror`
+    - `defineAssetMirrorPrewarm`
   - Routes:
     - `GET /api/asset-mirror/:id/:file`
     - `GET /api/asset-mirror/:id/:dir/:file`
@@ -175,9 +217,9 @@ media (`apps/website/media`, the showcase film) opts in.
     - `infra/endpoints.blob`
     - `infra/endpoints.defineEndpoint`
   - Exports (types):
-    - `AssetMirrorPrewarm`
     - `AssetMirrorSource`
     - `CollectedEntry`
+    - `MirrorRemote`
     - `VideoAtCdn`
   - Exports (values):
     - `assetMirrorBase`
@@ -186,12 +228,12 @@ media (`apps/website/media`, the showcase film) opts in.
     - `AssetPinMismatchError`
     - `cachedFileSegments`
     - `cdnCacheControlFor`
-    - `defineAssetMirrorPrewarm`
     - `defineAssetMirrorSource`
+    - `downloadPinnedFile`
     - `getMirroredFile`
     - `getMirroredNestedFile`
+    - `mirroredFileUrl`
     - `pinOf`
-    - `remoteFileUrl`
     - `verifyPinnedBytes`
 - Cross-plugin:
   - Imported by:

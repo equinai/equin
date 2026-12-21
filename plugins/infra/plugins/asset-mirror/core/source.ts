@@ -1,5 +1,5 @@
 /**
- * A mirror's source: where its files come from and the sha256 of each one.
+ * A mirror's source: its id and the sha256 of each file it serves.
  *
  * The file set is CLOSED and every file is pinned — the mirror serves a name
  * only if it is listed here, and only the bytes whose digest matches. So a
@@ -9,17 +9,15 @@
  * `scripts/pin.ts`; moving one is a reviewed diff, like any `infra/deps`
  * `download(...)` pin.
  *
- * Plain data, shared by the mirror's registration (`defineAssetMirror`,
- * server), its prewarm descriptor (`defineAssetMirrorPrewarm`) and the
- * release runner, which reads it without booting a server.
+ * Plain data with no remote: where the files come from is the mirror's
+ * (`defineAssetMirror`, server), a base URL under a declared external
+ * service — so the web, which needs only the id, never names a host, and no
+ * mirror can fetch from a host no service declares.
  */
 export interface AssetMirrorSource<F extends string = string> {
   /** Stable id; the URL segment `/api/asset-mirror/<id>/…`. Must match the id
    *  the web consumer passes to `assetMirrorBase` / `assetMirrorFile`. */
   readonly id: string;
-  /** Remote base URL (no trailing `/`). A file is fetched as
-   *  `<remoteBaseUrl>/<encoded name>`. */
-  readonly remoteBaseUrl: string;
   /** Every file the mirror serves → its lowercase hex sha256. A name is flat,
    *  or one directory deep (`en/data.json`). */
   readonly files: Readonly<Record<F, string>>;
@@ -65,7 +63,6 @@ function isFlatSegment(s: string): boolean {
  */
 export function defineAssetMirrorSource<const F extends string>(spec: {
   id: string;
-  remoteBaseUrl: string;
   files: Readonly<Record<F, string>>;
   /** Default `"not-stored"` — see {@link AssetMirrorSource.videoAtCdn}. */
   videoAtCdn?: VideoAtCdn;
@@ -94,7 +91,6 @@ export function defineAssetMirrorSource<const F extends string>(spec: {
   }
   return {
     id: spec.id,
-    remoteBaseUrl: spec.remoteBaseUrl.replace(/\/$/, ""),
     files: spec.files,
     videoAtCdn: spec.videoAtCdn ?? "not-stored",
   };
@@ -134,22 +130,19 @@ export async function sha256OfBytes(
     .join("");
 }
 
-/** The remote URL of one file: `<remoteBaseUrl>/<name>`, each segment encoded (`PP C#1.ogg` → `PP%20C%231.ogg`). */
-export function remoteFileUrl(source: AssetMirrorSource, name: string): string {
-  return `${source.remoteBaseUrl}/${name.split("/").map(encodeURIComponent).join("/")}`;
-}
-
 /**
  * Check downloaded bytes against their pin — the one check behind both the
  * lazy cache miss (`server/`) and the release prewarm (`bundle`), each of
- * which fetches {@link remoteFileUrl} itself. Resolves only when the bytes
- * hash to the pin; throws on an unpinned name or a mismatch
- * ({@link AssetPinMismatchError}), and the caller writes nothing then.
+ * which downloads the file with {@link downloadPinnedFile}. `from` is the URL the bytes came from, named in the error.
+ * Resolves only when the bytes hash to the pin; throws on an unpinned name or
+ * a mismatch ({@link AssetPinMismatchError}), and the caller writes nothing
+ * then.
  */
 export async function verifyPinnedBytes(
   source: AssetMirrorSource,
   name: string,
   bytes: Uint8Array<ArrayBuffer>,
+  from: string,
 ): Promise<void> {
   const expected = pinOf(source, name);
   if (expected === undefined) {
@@ -157,11 +150,7 @@ export async function verifyPinnedBytes(
   }
   const actual = await sha256OfBytes(bytes);
   if (actual !== expected) {
-    throw new AssetPinMismatchError(
-      remoteFileUrl(source, name),
-      expected,
-      actual,
-    );
+    throw new AssetPinMismatchError(from, expected, actual);
   }
 }
 
@@ -176,4 +165,39 @@ export function cachedFileSegments(
   sha256: string,
 ): readonly [string, string] {
   return [source.id, sha256];
+}
+
+/**
+ * Where a mirror's files come from: its source and the remote base URL (no
+ * trailing `/`) the server mirror (`defineAssetMirror`) derived from its
+ * declared service. Only a mirror has one — core never spells a remote.
+ */
+export interface MirrorRemote {
+  readonly source: AssetMirrorSource;
+  readonly remoteBaseUrl: string;
+}
+
+/** The remote URL of one file: `<remoteBaseUrl>/<name>`, each segment encoded (`PP C#1.ogg` → `PP%20C%231.ogg`). */
+export function mirroredFileUrl(remote: MirrorRemote, name: string): string {
+  return `${remote.remoteBaseUrl}/${name.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+/**
+ * Download one pinned file from a mirror's remote with `send` and check it
+ * against its pin — the one download behind both the lazy cache miss
+ * (`server/`, sending through the service's client) and the release prewarm
+ * (`bundle`). Throws on an upstream failure or a pin mismatch; the caller
+ * writes nothing then.
+ */
+export async function downloadPinnedFile(
+  remote: MirrorRemote,
+  name: string,
+  send: (request: Request) => Promise<Response>,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const upstream = mirroredFileUrl(remote, name);
+  const res = await send(new Request(upstream));
+  if (!res.ok) throw new Error(`upstream ${res.status} (${upstream})`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  await verifyPinnedBytes(remote.source, name, bytes, upstream);
+  return bytes;
 }

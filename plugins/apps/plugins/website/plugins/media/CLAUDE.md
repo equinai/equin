@@ -12,6 +12,9 @@ asset mirror (`infra/asset-mirror`):
 - `prewarm/` declares every file the site shows, so `./equin release` bundles
   them: a deployed site serves the film from its first visitor on, never a
   fetch from GitHub on someone's first click.
+- The mirror (`server/internal/mirror.ts`) downloads through the
+  `website-media-release` external service: `github.com` and the
+  `release-assets.githubusercontent.com` CDN its downloads redirect to.
 - `core/` exports `showcaseFilm` (`video` / `poster` as `AssetPath`s, resolved
   with `useAssetSrc`) — what `landing/hero` renders.
 
@@ -40,12 +43,17 @@ Old assets stay on the release, so an older deploy keeps serving its film.
 
 ## Plugin reference
 
-- Description: The website's media (the showcase film and its poster), kept out of git: assets of the website-media GitHub release, pinned by sha256 and served same-origin through the asset mirror and bundled into a release by prewarm. showcasePosterPreload() is the head tag that starts the poster downloading at t0, for the page that shows it.
+- Description: The website's media (the showcase film and its poster), kept out of git: assets of the website-media GitHub release, pinned by sha256 and served same-origin through the asset mirror and bundled into a release by prewarm; the release's hosts are the website-media-release external service. showcasePosterPreload() is the head tag that starts the poster downloading at t0, for the page that shows it.
 - Server:
+  - Contributes: `external-services` "website-media-release"
   - Uses:
     - `infra/asset-mirror.defineAssetMirror`
     - `infra/endpoints.endpointPath`
-  - Exports (values): `showcasePosterPreload`
+    - `integrations/billing.defineExternalService`
+    - `integrations/billing.ExternalService`
+  - Exports (values):
+    - `showcasePosterPreload`
+    - `websiteMediaMirror`
 - Core:
   - Uses:
     - `infra/asset-mirror.assetMirrorFile`

@@ -4,25 +4,24 @@ import {
   AssetPinMismatchError,
   cdnCacheControlFor,
   defineAssetMirrorSource,
+  downloadPinnedFile,
+  mirroredFileUrl,
   pinOf,
-  remoteFileUrl,
   verifyPinnedBytes,
   sha256OfBytes,
 } from "./source";
-import { defineAssetMirrorPrewarm } from "./prewarm";
 
 const hex = (s: string) => createHash("sha256").update(s).digest("hex");
-const base = "https://cdn.example.com/assets/";
+const base = "https://cdn.example.com/assets";
+const from = "https://cdn.example.com/assets/a.ogg";
 const bytes = (s: string) => new TextEncoder().encode(s);
 
 describe("defineAssetMirrorSource", () => {
-  test("strips a trailing slash and keeps the pins", () => {
+  test("keeps the pins", () => {
     const source = defineAssetMirrorSource({
       id: "m",
-      remoteBaseUrl: base,
       files: { "a.ogg": hex("x") },
     });
-    expect(source.remoteBaseUrl).toBe(base.slice(0, -1));
     expect(pinOf(source, "a.ogg")).toBe(hex("x"));
     expect(pinOf(source, "b.ogg")).toBeUndefined();
     expect(pinOf(source, "toString")).toBeUndefined();
@@ -30,7 +29,7 @@ describe("defineAssetMirrorSource", () => {
 
   test("refuses a malformed pin, a deep or traversing name, and an empty set", () => {
     const make = (files: Record<string, string>) => () =>
-      defineAssetMirrorSource({ id: "m", remoteBaseUrl: base, files });
+      defineAssetMirrorSource({ id: "m", files });
     expect(make({ "a.ogg": "abc" })).toThrow("not a lowercase hex sha256");
     expect(make({ "a.ogg": hex("x").toUpperCase() })).toThrow("sha256");
     expect(make({ "a/b/c.ogg": hex("x") })).toThrow("one directory deep");
@@ -42,34 +41,59 @@ describe("defineAssetMirrorSource", () => {
 describe("verifyPinnedBytes", () => {
   const source = defineAssetMirrorSource({
     id: "m",
-    remoteBaseUrl: base,
     files: { "a.ogg": hex("the reviewed bytes"), "PP C#1.ogg": hex("sharp") },
   });
 
   test("the pinned bytes pass", async () => {
-    await verifyPinnedBytes(source, "a.ogg", bytes("the reviewed bytes"));
-    await verifyPinnedBytes(source, "PP C#1.ogg", bytes("sharp"));
+    await verifyPinnedBytes(source, "a.ogg", bytes("the reviewed bytes"), from);
+    await verifyPinnedBytes(source, "PP C#1.ogg", bytes("sharp"), from);
   });
 
   test("a file replaced under its name is refused", () => {
     expect(
-      verifyPinnedBytes(source, "a.ogg", bytes("replaced upstream")),
+      verifyPinnedBytes(source, "a.ogg", bytes("replaced upstream"), from),
     ).rejects.toThrow(AssetPinMismatchError);
   });
 
   test("an unpinned name is refused", () => {
-    expect(verifyPinnedBytes(source, "other.ogg", bytes("x"))).rejects.toThrow(
-      "not pinned",
-    );
+    expect(
+      verifyPinnedBytes(source, "other.ogg", bytes("x"), from),
+    ).rejects.toThrow("not pinned");
   });
 
   test("the remote URL encodes each segment", () => {
-    expect(remoteFileUrl(source, "PP C#1.ogg")).toBe(
+    const remote = { source, remoteBaseUrl: base };
+    expect(mirroredFileUrl(remote, "PP C#1.ogg")).toBe(
       "https://cdn.example.com/assets/PP%20C%231.ogg",
     );
-    expect(remoteFileUrl(source, "en/data.json")).toBe(
+    expect(mirroredFileUrl(remote, "en/data.json")).toBe(
       "https://cdn.example.com/assets/en/data.json",
     );
+  });
+
+  test("a download is sent to the mirror's URL and checked against its pin", async () => {
+    const remote = { source, remoteBaseUrl: base };
+    const sent: string[] = [];
+    const send = (body: string) => async (request: Request) => {
+      sent.push(request.url);
+      return new Response(body);
+    };
+    expect(
+      new TextDecoder().decode(
+        await downloadPinnedFile(remote, "PP C#1.ogg", send("sharp")),
+      ),
+    ).toBe("sharp");
+    expect(sent).toEqual(["https://cdn.example.com/assets/PP%20C%231.ogg"]);
+    expect(
+      downloadPinnedFile(remote, "a.ogg", send("replaced upstream")),
+    ).rejects.toThrow(AssetPinMismatchError);
+    expect(
+      downloadPinnedFile(
+        remote,
+        "a.ogg",
+        async () => new Response("gone", { status: 404 }),
+      ),
+    ).rejects.toThrow("upstream 404");
   });
 
   test("sha256OfBytes is the hex digest node:crypto gives", async () => {
@@ -77,35 +101,10 @@ describe("verifyPinnedBytes", () => {
   });
 });
 
-describe("defineAssetMirrorPrewarm", () => {
-  const source = defineAssetMirrorSource({
-    id: "m",
-    remoteBaseUrl: base,
-    files: { "a.ogg": hex("a"), "b.ogg": hex("b") },
-  });
-
-  test("every pinned file by default, or the named subset with its pins", () => {
-    expect(defineAssetMirrorPrewarm({ source }).files).toEqual(source.files);
-    expect(
-      defineAssetMirrorPrewarm({ source, files: ["b.ogg"] }).files,
-    ).toEqual({ "b.ogg": hex("b") });
-  });
-
-  test("a name the source does not pin throws", () => {
-    expect(() =>
-      defineAssetMirrorPrewarm({
-        source: source as typeof source & { files: Record<"c.ogg", string> },
-        files: ["c.ogg"],
-      }),
-    ).toThrow("does not pin");
-  });
-});
-
 describe("cdnCacheControlFor", () => {
   const make = (videoAtCdn?: "stored" | "not-stored") =>
     defineAssetMirrorSource({
       id: "m",
-      remoteBaseUrl: base,
       files: { "a.mp4": hex("x") },
       ...(videoAtCdn ? { videoAtCdn } : {}),
     });

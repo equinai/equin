@@ -8,11 +8,3 @@
 
 /** Mirror id → URL segment `/api/asset-mirror/splendid-grand-piano/…`. */
 export const PIANO_MIRROR_ID = "splendid-grand-piano";
-
-/**
- * smplr's default `SplendidGrandPiano` sample CDN. The asset-mirror primitive
- * fetches `<base>/<sample>.<format>` (e.g. `PP%20C%231.ogg`) on demand and
- * caches it locally, so the browser only ever talks to the local server.
- */
-export const PIANO_REMOTE_BASE =
-  "https://smpldsnds.github.io/sfzinstruments-splendid-grand-piano/samples";

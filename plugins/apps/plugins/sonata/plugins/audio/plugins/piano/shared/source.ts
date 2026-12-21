@@ -1,5 +1,5 @@
 import { defineAssetMirrorSource } from "@plugins/infra/plugins/asset-mirror/core";
-import { PIANO_MIRROR_ID, PIANO_REMOTE_BASE } from "./mirror";
+import { PIANO_MIRROR_ID } from "./mirror";
 import { PIANO_PINS } from "./pins";
 
 /**
@@ -9,10 +9,11 @@ import { PIANO_PINS } from "./pins";
  * (`./pins.ts`). `./source.test.ts` holds the pinned set equal to smplr's own
  * `LAYERS` manifest, so a smplr sample-set change fails there — re-pin with
  * the asset mirror's `scripts/pin.ts`. Kept apart from `./mirror.ts` so the
- * web voices' bundle never carries the pins.
+ * web voices' bundle never carries the pins. Its remote is the server
+ * mirror's (`server/internal/mirror.ts`), under the declared
+ * `splendid-grand-piano` service.
  */
 export const pianoSource = defineAssetMirrorSource({
   id: PIANO_MIRROR_ID,
-  remoteBaseUrl: PIANO_REMOTE_BASE,
   files: PIANO_PINS,
 });

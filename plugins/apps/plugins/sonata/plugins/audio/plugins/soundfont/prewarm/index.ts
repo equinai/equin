@@ -1,6 +1,6 @@
-import { defineAssetMirrorPrewarm } from "@plugins/infra/plugins/asset-mirror/core";
+import { defineAssetMirrorPrewarm } from "@plugins/infra/plugins/asset-mirror/server";
 import { soundfontFile } from "../shared/mirror";
-import { soundfontSource } from "../shared/source";
+import { soundfontMirror } from "../server";
 
 /**
  * Prewarm seed for the gm-soundfont mirror.
@@ -26,6 +26,6 @@ import { soundfontSource } from "../shared/source";
 const DEFAULT_GLEITZ = "bright_acoustic_piano";
 
 export default defineAssetMirrorPrewarm({
-  source: soundfontSource,
+  mirror: soundfontMirror,
   files: [soundfontFile(DEFAULT_GLEITZ)],
 });

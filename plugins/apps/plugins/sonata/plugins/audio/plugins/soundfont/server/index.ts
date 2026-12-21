@@ -1,8 +1,10 @@
 import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-core/core";
 import { ExternalService } from "@plugins/integrations/plugins/billing/server";
-import { defineAssetMirror } from "@plugins/infra/plugins/asset-mirror/server";
-import { soundfontSource } from "../shared/source";
+import { soundfontMirror } from "./internal/mirror";
 import { soundfontService } from "./internal/service";
+
+/** The mirror, for this plugin's prewarm descriptor. */
+export { soundfontMirror } from "./internal/mirror";
 
 /**
  * Registers the General MIDI soundfont asset mirror so the web voices can fetch
@@ -14,5 +16,5 @@ export default {
   description:
     "Registers the gm-soundfont asset mirror so the General MIDI instruments' samples are served same-origin (offline-capable) rather than streamed from the remote gleitz CDN.",
   contributions: [ExternalService(soundfontService)],
-  register: [defineAssetMirror(soundfontSource)],
+  register: [soundfontMirror],
 } satisfies ServerPluginDefinition;

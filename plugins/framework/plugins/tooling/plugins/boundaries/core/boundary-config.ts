@@ -127,7 +127,11 @@ export default defineBoundaries({
     // may be imported deeply (runtime-isolation/no-deep-own-folder-import).
     exhibits: ["web", "core"],
     vite: ["core"],
-    prewarm: ["core", "shared"],
+    // A prewarm descriptor names a server mirror (`defineAssetMirror`): the
+    // remote lives with the external service it is declared under, which only
+    // a server half can hold. Loaded only by the release runner (a host
+    // process), never by a page.
+    prewarm: ["core", "shared", "server"],
     // One uv project (`infra/deps/plugins/python`): Python source plus
     // `pyproject.toml` / `uv.lock`. It holds no TypeScript, so it imports nothing.
     python: [],

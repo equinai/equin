@@ -1,5 +1,5 @@
 import { defineAssetMirrorSource } from "@plugins/infra/plugins/asset-mirror/core";
-import { SOUNDFONT_MIRROR_ID, SOUNDFONT_REMOTE_BASE } from "./mirror";
+import { SOUNDFONT_MIRROR_ID } from "./mirror";
 import { SOUNDFONT_PINS } from "./pins";
 
 /**
@@ -7,10 +7,11 @@ import { SOUNDFONT_PINS } from "./pins";
  * program 1-127, each pinned by sha256 (`./pins.ts`). `web/gm.test.ts` holds
  * the pinned set equal to the GM table's slugs — re-pin with the asset
  * mirror's `scripts/pin.ts` when it changes. Kept apart from `./mirror.ts` so
- * the web voices' bundle never carries the pins.
+ * the web voices' bundle never carries the pins. Its remote is the server
+ * mirror's (`server/internal/mirror.ts`), under the declared `gm-soundfont`
+ * service.
  */
 export const soundfontSource = defineAssetMirrorSource({
   id: SOUNDFONT_MIRROR_ID,
-  remoteBaseUrl: SOUNDFONT_REMOTE_BASE,
   files: SOUNDFONT_PINS,
 });

@@ -15503,6 +15503,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `infra/asset-mirror.defineAssetMirror`
                   - `integrations/billing.defineExternalService`
                   - `integrations/billing.ExternalService`
+                - Exports (values): `pianoMirror`
             - **`sample-loader`** — Sonata audio sample loader: the SampleLoader every smplr instrument built against an AudioContext is given, over one refcounted cache of decoded samples per context and source — shared per sample by every instrument holding it, so N copies of an instrument cost one download and one decode, and dropped once no live instrument holds it (each holds through a lifetime signal aborted on dispose), so a tab keeps only what its current tracks play. notesToLoad: a voice range as smplr's notesToLoad.
               - Cross-plugin:
                 - Imported by:
@@ -15534,6 +15535,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `infra/asset-mirror.defineAssetMirror`
                   - `integrations/billing.defineExternalService`
                   - `integrations/billing.ExternalService`
+                - Exports (values): `soundfontMirror`
         - **`background-music`** — Sonata in the background music service (music/background): a song still playing when the Sonata page went away (Keep playing across apps on) is the service's Sonata source — listed only while there is one, titled with the song and linked to its player page (both published by a Sonata.PlaybackEffect), paused, resumed and stopped from the music button, at the player's own volume.
           - Web:
             - Contributes:
@@ -19027,12 +19029,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/website/pages/apps`
               - `apps/website/pages/download`
               - `companions/browser-extension/equin-site`
-        - **`media`** — The website's media (the showcase film and its poster), kept out of git: assets of the website-media GitHub release, pinned by sha256 and served same-origin through the asset mirror and bundled into a release by prewarm. showcasePosterPreload() is the head tag that starts the poster downloading at t0, for the page that shows it.
+        - **`media`** — The website's media (the showcase film and its poster), kept out of git: assets of the website-media GitHub release, pinned by sha256 and served same-origin through the asset mirror and bundled into a release by prewarm; the release's hosts are the website-media-release external service. showcasePosterPreload() is the head tag that starts the poster downloading at t0, for the page that shows it.
           - Server:
+            - Contributes: `external-services` "website-media-release"
             - Uses:
               - `infra/asset-mirror.defineAssetMirror`
               - `infra/endpoints.endpointPath`
-            - Exports (values): `showcasePosterPreload`
+              - `integrations/billing.defineExternalService`
+              - `integrations/billing.ExternalService`
+            - Exports (values):
+              - `showcasePosterPreload`
+              - `websiteMediaMirror`
           - Core:
             - Uses:
               - `infra/asset-mirror.assetMirrorFile`
@@ -45203,15 +45210,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`infra`** — Umbrella for cross-cutting server-side primitives used by feature plugins: jobs, events, secrets, mcp, attachments.
   - Plugins:
-    - **`asset-mirror`** — Generic asset mirror, on every host: plugins declare a remote asset source via defineAssetMirror, every file pinned by sha256 (defineAssetMirrorSource, core); GET /api/asset-mirror/:id/:file (and /:id/:dir/:file) downloads each pinned file on its first request, keeps it only if its bytes hash to the pin (else 502), into the assetMirrorFiles data-files root and serves it same-origin thereafter — offline-capable after one warm-up on the desktop (the computer's disk, shared by every worktree), once per browser profile in a browser host (its data-files store, kept in the host's storage).
+    - **`asset-mirror`** — Generic asset mirror, on every host: plugins declare a mirror via defineAssetMirror({ source, service, remoteBaseUrl }) — every file pinned by sha256 (defineAssetMirrorSource, core), the remote a base URL typed against the hosts its external service declares (integrations/billing), so a mirror cannot name an undeclared host; GET /api/asset-mirror/:id/:file (and /:id/:dir/:file) downloads each pinned file through the service's client on its first request, keeps it only if its bytes hash to the pin (else 502), into the assetMirrorFiles data-files root and serves it same-origin thereafter — offline-capable after one warm-up on the desktop (the computer's disk, shared by every worktree), once per browser profile in a browser host (its data-files store, kept in the host's storage).
       - Server:
         - Contributes: `data-files.root-location` "infra.asset-mirror"
         - Uses:
           - `infra/endpoints.rawEndpointHandler`
           - `infra/paths/data-files.defineFileRoot`
+          - `integrations/billing.CallNotSentError`
+        - Exports (types):
+          - `AssetMirror`
+          - `AssetMirrorPrewarm`
+          - `MirrorRemoteBase`
+          - `MirrorService`
         - Exports (values):
           - `assetMirrorFiles`
           - `defineAssetMirror`
+          - `defineAssetMirrorPrewarm`
         - Routes:
           - `GET /api/asset-mirror/:id/:file`
           - `GET /api/asset-mirror/:id/:dir/:file`
@@ -45227,9 +45241,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/endpoints.blob`
           - `infra/endpoints.defineEndpoint`
         - Exports (types):
-          - `AssetMirrorPrewarm`
           - `AssetMirrorSource`
           - `CollectedEntry`
+          - `MirrorRemote`
           - `VideoAtCdn`
         - Exports (values):
           - `assetMirrorBase`
@@ -45238,12 +45252,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AssetPinMismatchError`
           - `cachedFileSegments`
           - `cdnCacheControlFor`
-          - `defineAssetMirrorPrewarm`
           - `defineAssetMirrorSource`
+          - `downloadPinnedFile`
           - `getMirroredFile`
           - `getMirroredNestedFile`
+          - `mirroredFileUrl`
           - `pinOf`
-          - `remoteFileUrl`
           - `verifyPinnedBytes`
       - Cross-plugin:
         - Imported by:
@@ -52470,15 +52484,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unconfirmedAt`
           - `WARN_FRACTION`
       - Cross-plugin:
-        - Imported by: 33 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
-          - `apps` ×10
+        - Imported by: 36 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
+          - `apps` ×11
           - `integrations` ×10
-          - `infra` ×6
+          - `infra` ×7
           - `auth` ×2
           - `media` ×2
+          - `ui` ×2
           - `conversations/usage`
           - `debug/billing`
-          - `ui/tweakcn`
     - **`cloudflare`** — Stateless Cloudflare API client: listZones(token) (the zones a token can read), zoneOfHostname(zones, hostname) (the zone a hostname belongs to) and purgeCacheTags(token, zone, tags) (drop what the edge cached under a Cache-Tag) readEmailRouting(token, zone) (a zone's Email Routing settings, address rules and catch-all), and readCacheRules / writeCacheRules(token, zone, rules) (a zone's Cache Rules, read in order or replaced whole), every answer's v4 envelope zod-parsed and a refusal thrown in Cloudflare's own words. Takes the token per call. Declares Cloudflare's API (cloudflare) and its public DNS-over-HTTPS resolver (cloudflare-dns) in the external-service catalogue, both free.
       - Server:
         - Contributes:
@@ -82214,7 +82228,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SETI_SOURCE`
           - `setiIdentity`
       - Plugins:
-        - **`emoji`** — The <EmojiPicker>: a searchable, categorized emoji grid over frimousse whose emojibase data is served same-origin by the asset mirror; onSelect hands back a parsed Emoji. Plus <EmojiGlyph>, which draws an emoji in an icon's box (sized by the same size-* class). The page icon picker and <PageIcon> compose them. Registers the emojibase data mirror so the emoji picker's data is served same-origin (offline-capable after one warm-up) rather than fetched from the CDN by the browser.
+        - **`emoji`** — The <EmojiPicker>: a searchable, categorized emoji grid over frimousse whose emojibase data is served same-origin by the asset mirror; onSelect hands back a parsed Emoji. Plus <EmojiGlyph>, which draws an emoji in an icon's box (sized by the same size-* class). The page icon picker and <PageIcon> compose them. Registers the emojibase data mirror so the emoji picker's data is served same-origin (offline-capable after one warm-up) rather than fetched from the CDN by the browser, and declares jsDelivr's CDN it downloads from as the emojibase-cdn external service.
+          - Server:
+            - Contributes: `external-services` "emojibase-cdn"
+            - Uses:
+              - `infra/asset-mirror.defineAssetMirror`
+              - `integrations/billing.defineExternalService`
+              - `integrations/billing.ExternalService`
+            - Exports (values): `emojibaseMirror`
           - Web:
             - Uses:
               - `infra/endpoints.assetFetchOver`
@@ -82235,8 +82256,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `EmojiGlyph`
               - `EmojiPicker`
-          - Server:
-            - Uses: `infra/asset-mirror.defineAssetMirror`
           - Cross-plugin:
             - Uses tokens: 22 vars — full list in [`plugins/ui/plugins/icons/plugins/emoji/REFERENCE.md`](../plugins/ui/plugins/icons/plugins/emoji/REFERENCE.md)
               - `ui/tokens/type-scale` ×9
