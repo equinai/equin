@@ -103,6 +103,8 @@ function palette(c: typeof LIGHT) {
     segmentTrackBorder: "transparent",
     segmentOnFill: c.surface,
     segmentOnRing: "transparent",
+    // A chip's count (`.chip small`): the chip's own ink at 70%.
+    segmentCountInk: "color-mix(in srgb, currentColor 70%, transparent)",
   };
 }
 
@@ -186,6 +188,8 @@ const density = densityGroup.fragment(
     galleryCardMin: "8.75rem",
     galleryGapX: "0.625rem",
     galleryGapY: "0.625rem",
+    // A chip's count (`.chip small`): quiet words, no pill.
+    segmentCount: "quiet",
   }),
 );
 
@@ -206,9 +210,12 @@ const shape = shapeGroup.fragment(
  * above, 12px under, 12px between its lines), the search field (`.find`: a
  * 38px surface well with a 1px line at 12px corners, its words at 14px), the
  * controls in the muted ink (the layout toggle, `.seg`, is coloured by the
- * palette's segment tokens), the section
- * headers (`.grp-h`: 13px semibold, 4px in, no block padding) and the
- * gallery card's words (`.gt`: the word 16px medium, its English 13px muted).
+ * palette's segment tokens), a picked Memory chip (`.chip.on`: the ink
+ * filled, the page's colour on it), the headers — a part of the deck
+ * (`.par-h`: Fraunces 18px semibold, in the ink), a section under it
+ * (`.grp-h`: 13px semibold muted, 4px in, no block padding) — and a card's
+ * words (`.cr i`, `.gt i`: the word in Fraunces 16px medium; `.gt .en`: its
+ * English 13px muted).
  * Picks are measured off the mock, so literal: never stepped down.
  */
 const dataView = dataViewGroup.fragment(
@@ -229,8 +236,17 @@ const dataView = dataViewGroup.fragment(
     searchFill: "var(--card)",
     searchPlaceholderInk: "var(--muted-foreground)",
     searchIconInk: "var(--muted-foreground)",
-    groupLabelRole: "label",
+    groupLabelRole: "heading",
     groupLabelEmphasis: "semibold",
+    groupLabelFamily: "serif",
+    groupLabelInk: "var(--foreground)",
+    subgroupLabelRole: "label",
+    subgroupLabelEmphasis: "semibold",
+    subgroupLabelFamily: "sans",
+    subgroupLabelInk: "var(--muted-foreground)",
+    quickFilterActiveFill: "var(--foreground)",
+    quickFilterActiveInk: "var(--background)",
+    quickFilterActiveBorder: "var(--foreground)",
     groupCountRole: "caption",
     groupCountEmphasis: "normal",
     groupHeaderPadTop: "0px",
@@ -238,8 +254,14 @@ const dataView = dataViewGroup.fragment(
     groupHeaderPadX: "0.25rem",
     listTitleRole: "subheading",
     listTitleEmphasis: "medium",
+    listTitleFamily: "serif",
     cardTitleRole: "subheading",
     cardTitleEmphasis: "medium",
+    cardTitleFamily: "serif",
+    // A tile's English under its word (`.gt .en`: 13px muted, wrapping).
+    cardSubtitleRole: "label",
+    cardSubtitleEmphasis: "normal",
+    cardSubtitleLines: "3",
     cardTokenRole: "label",
     cardTokenEmphasis: "normal",
     cardTokenInk: "var(--muted-foreground)",
@@ -257,20 +279,25 @@ const dataView = dataViewGroup.fragment(
   }),
 );
 
+/** The layout toggle's picked segment, lifted (`.seg button.on`). */
+const SEGMENT_ON_SHADOW = "0 1px 3px rgba(0,0,0,.12)";
+
 /**
  * A raised surface (a deck, a card, a gallery card's frame, a menu) wears
- * the mockup's `--shadow`.
+ * the mockup's `--shadow`; the layout toggle's pick its own small lift.
  */
 const shadow = shadowGroup.fragment({
   light: {
     "shadow-lg": LIGHT.shadow,
     "shadow-cover": LIGHT.shadow,
     "shadow-popover": LIGHT.shadow,
+    "shadow-segment-on": SEGMENT_ON_SHADOW,
   },
   dark: {
     "shadow-lg": DARK.shadow,
     "shadow-cover": DARK.shadow,
     "shadow-popover": DARK.shadow,
+    "shadow-segment-on": SEGMENT_ON_SHADOW,
   },
 });
 

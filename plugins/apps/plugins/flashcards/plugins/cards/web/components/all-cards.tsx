@@ -118,7 +118,7 @@ export function AllCards({ deck }: { deck: DeckRow }): ReactElement {
         fields={cardFields({ model, sections: NO_SECTIONS, nowMs })}
         rowKey={(r) => r.cardId}
         views={VIEW_TYPES}
-        measure={MEASURE}
+        viewOptions={LAYOUT_MEASURES}
         // The loaded list's toolbar, so it keeps its shape when rows land.
         promotedSettings={PROMOTED}
         switcherForm="none"
@@ -142,8 +142,17 @@ export function AllCards({ deck }: { deck: DeckRow }): ReactElement {
   return <CardsList deck={deck} data={data} model={model} nowMs={nowMs} />;
 }
 
-/** The reading column: about the mock's gallery, six cards across. */
-const MEASURE = "62.5rem";
+/**
+ * Each layout's reading column, the mock's less its 20px insets: the rows
+ * read at 680px (`.cards`: 720px), the gallery at 1000px (`.cards.gallery`:
+ * 1040px, six tiles across).
+ */
+const ROWS_MEASURE = "42.5rem";
+const GALLERY_MEASURE = "62.5rem";
+const LAYOUT_MEASURES = {
+  list: { measure: ROWS_MEASURE },
+  gallery: { measure: GALLERY_MEASURE },
+};
 
 /** The layouts the one view takes (the toggle's two segments). */
 const VIEW_TYPES = ["list", "gallery"];
@@ -222,15 +231,42 @@ function CardsList({
     [model, nowMs],
   );
   const glyph = model.fields.ask?.glyph;
-  // The glyph leads (a tile's mark, a row's lead) and Memory sits in the
-  // tile's centred foot (`trail`); without a glyph, Memory closes the
-  // panel's foot at its far end (`edge`), the mock's `.gt.q`.
+  // The card's second words (English): under the word in a tile (`.gt
+  // .en`), their own column in a row (`.cr .en`).
+  const second = model.fields.summary[1];
+  // The glyph leads (a tile's mark, a row's lead). In the gallery, Memory
+  // sits in the tile's centred foot (`trail`), or, without a glyph, closes
+  // the panel's foot at its far end (`edge`, the mock's `.gt.q`); in the
+  // rows it is always the last column (`edge`, the mock's `.st`).
   const place = useMemo(
-    () =>
-      glyph === undefined
-        ? { memory: "edge" as const }
-        : { [glyph]: "lead" as const, memory: "trail" as const },
+    () => (glyph === undefined ? {} : { [glyph]: "lead" as const }),
     [glyph],
+  );
+  const viewOptions = useMemo(
+    () => ({
+      // Each section's cards on one raised panel (the mock's `.rows`).
+      list: {
+        ...opening,
+        frame: "section",
+        measure: ROWS_MEASURE,
+        place: {
+          memory: "edge" as const,
+          ...(second === undefined ? {} : { [second]: "trail" as const }),
+        },
+      },
+      // A deck with a glyph draws tiles (the glyph large on top, the
+      // mock's `.gt`); one without, panels (the question first, `.gt.q`).
+      gallery: {
+        ...opening,
+        card: glyph === undefined ? "panel" : "tile",
+        measure: GALLERY_MEASURE,
+        place: {
+          memory: glyph === undefined ? ("edge" as const) : ("trail" as const),
+          ...(second === undefined ? {} : { [second]: "line2" as const }),
+        },
+      },
+    }),
+    [opening, glyph, second],
   );
 
   return (
@@ -246,13 +282,7 @@ function CardsList({
       quickFilters={QUICK_FILTERS}
       // The mock's Fields button: which fields show, beside Filter and Sort.
       promotedSettings={PROMOTED}
-      viewOptions={{
-        // Each section's cards on one raised panel (the mock's `.rows`).
-        list: { ...opening, frame: "section" },
-        // A deck with a glyph draws tiles (the glyph large on top, the
-        // mock's `.gt`); one without, panels (the question first, `.gt.q`).
-        gallery: { ...opening, card: glyph === undefined ? "panel" : "tile" },
-      }}
+      viewOptions={viewOptions}
       sectionSummary={(section) => {
         const tally = section.key === null ? undefined : known.get(section.key);
         if (tally === undefined || tally.total === 0) return null;
@@ -265,7 +295,6 @@ function CardsList({
       place={place}
       // The card's other words (English) never give way first.
       emphasis={model.fields.summary.slice(1)}
-      measure={MEASURE}
       switcherForm="none"
       title={
         <Text tone="muted" data-part="fc.cards-count">

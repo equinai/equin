@@ -53,6 +53,36 @@ describe("cardRows", () => {
     expect(rows.every((r) => r.record === null)).toBe(true);
   });
 
+  test("a card in two sections carries its rank in each (the list's groupRank)", () => {
+    const rows = cardRows({
+      nodes,
+      placements: [
+        ...placements.filter((p) => p.nodeId !== n("b")),
+        { cardId: c("pona"), nodeId: n("b"), rank: "a" },
+        { cardId: c("mi"), nodeId: n("b"), rank: "b" },
+      ],
+      summaries,
+      records: [],
+      shown: new Set(["a1", "b"]),
+    });
+    expect(rows.map((r) => [r.cardId, [...r.ranks]])).toEqual([
+      [
+        c("mi"),
+        [
+          [n("a1"), "a"],
+          [n("b"), "b"],
+        ],
+      ],
+      [
+        c("pona"),
+        [
+          [n("a1"), "b"],
+          [n("b"), "a"],
+        ],
+      ],
+    ]);
+  });
+
   test("a card's record is its memory; a card the summaries do not hold yet waits", () => {
     const record = {
       cardId: c("telo"),
@@ -75,6 +105,7 @@ describe("cardRows", () => {
       {
         cardId: c("telo"),
         nodeIds: [n("a2")],
+        ranks: new Map([[n("a2"), "a"]]),
         summary: "telo",
         record,
       },

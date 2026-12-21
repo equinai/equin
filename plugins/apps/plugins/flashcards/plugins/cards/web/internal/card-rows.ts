@@ -30,6 +30,8 @@ export interface CardRow {
   readonly cardId: CardId;
   /** The shown sections holding it, in deck order (never empty). */
   readonly nodeIds: readonly NodeId[];
+  /** Its rank in each of those sections: where it stands among that section's cards. */
+  readonly ranks: ReadonlyMap<NodeId, string>;
   /** The card in words (the deck's summary fields): what a search reads. */
   readonly summary: string;
   /** What is remembered of it in the deck's direction; null: never asked. */
@@ -64,8 +66,9 @@ export function sectionsInOrder(nodes: readonly SectionNode[]): SectionNode[] {
 /**
  * The cards of the shown sections, each once, in deck order: sections depth
  * first, a section's cards by their rank in it; a card in two sections sits
- * where its first one puts it (the list keeps this order inside every section,
- * so under its second section it follows that order, not its rank there). A
+ * where its first one puts it, and carries its rank in each (`ranks`: the
+ * list's `groupRank`, so under its second section it stands at its rank
+ * there). A
  * placement of a card the summaries do not hold yet (a write landing between
  * the two reads) is left out until they do.
  */
@@ -85,7 +88,10 @@ export function cardRows(input: {
     list.push(p);
     placed.set(p.nodeId, list);
   }
-  const rows = new Map<CardId, { summary: string; nodeIds: NodeId[] }>();
+  const rows = new Map<
+    CardId,
+    { summary: string; nodeIds: NodeId[]; ranks: Map<NodeId, string> }
+  >();
   for (const node of sectionsInOrder(input.nodes)) {
     if (!input.shown.has(node.id)) continue;
     for (const p of [...(placed.get(node.id) ?? [])].sort(byRank)) {
@@ -93,13 +99,21 @@ export function cardRows(input: {
       if (text === undefined) continue;
       const row = rows.get(p.cardId);
       if (row === undefined)
-        rows.set(p.cardId, { summary: text, nodeIds: [node.id] });
-      else if (!row.nodeIds.includes(node.id)) row.nodeIds.push(node.id);
+        rows.set(p.cardId, {
+          summary: text,
+          nodeIds: [node.id],
+          ranks: new Map([[node.id, p.rank]]),
+        });
+      else if (!row.nodeIds.includes(node.id)) {
+        row.nodeIds.push(node.id);
+        row.ranks.set(node.id, p.rank);
+      }
     }
   }
   return [...rows].map(([cardId, row]) => ({
     cardId,
     nodeIds: row.nodeIds,
+    ranks: row.ranks,
     summary: row.summary,
     record: record.get(cardId) ?? null,
   }));

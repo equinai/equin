@@ -28,6 +28,7 @@
     - `flashcardsHomeRoute`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --background`
     - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --card`
     - `ui/tokens/color-palette --foreground`
@@ -39,6 +40,7 @@
     - `ui/tokens/shadow --shadow-cover`
     - `ui/tokens/shadow --shadow-lg`
     - `ui/tokens/shadow --shadow-popover`
+    - `ui/tokens/shadow --shadow-segment-on`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --font-weight-semibold`
   - Imported by:

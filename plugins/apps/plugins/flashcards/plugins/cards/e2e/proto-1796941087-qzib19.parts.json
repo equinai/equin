@@ -807,7 +807,7 @@
         "type",
         "color"
       ],
-      "app": "[data-part~=\"dv.card-token\"]:not(:has([data-ui-owner^=\"MemoryCell\"]))"
+      "app": "[data-part~=\"dv.card-subtitle\"]"
     },
     {
       "mock": ".gt .en",
@@ -817,7 +817,7 @@
         "type",
         "color"
       ],
-      "app": "[data-part~=\"dv.card-token\"]:not(:has([data-ui-owner^=\"MemoryCell\"]))"
+      "app": "[data-part~=\"dv.card-subtitle\"]"
     },
     {
       "mock": ".gt .st",

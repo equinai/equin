@@ -4,6 +4,7 @@ import {
   type DeckField,
   type DeckModel,
   type FieldSize,
+  type NodeId,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
 import {
   FieldView,
@@ -51,7 +52,7 @@ type CardRead = ResourceResult<CardOf | null> | undefined;
  * - Memory (New / Ready / resting for how long), Times asked and Last answer,
  *   from the deck's memory in its direction (`flashcards.deck-memory`).
  * - Section, the card's shown sections as a tree (the list's grouping, a
- *   card under each of them; not shown).
+ *   card under each of them at its rank there; not shown).
  *
  * Field ids are the deck's own field ids, so one saved view serves every
  * deck: a field a deck does not have is simply not in its list.
@@ -134,6 +135,15 @@ export function cardFields({
         ...(s.parentId === null ? {} : { parent: s.parentId }),
       })),
       values: (r) => [...r.nodeIds],
+      // Inside a section, a card stands at its own rank there.
+      groupRank: (r, section) => {
+        const rank = r.ranks.get(section as NodeId);
+        if (rank === undefined)
+          throw new Error(
+            `flashcards cards: card ${r.cardId} has no rank in section ${section}`,
+          );
+        return rank;
+      },
     },
   ];
 }

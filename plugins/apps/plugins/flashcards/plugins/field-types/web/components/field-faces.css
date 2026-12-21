@@ -19,8 +19,9 @@
 }
 .fc-text[data-size="chip"] { font: 500 14px/1.3 var(--font-sans); }
 .fc-text[data-look="word"][data-size="chip"] { font-style: italic; }
-/* A card named in a list (the finish screen). */
-.fc-text-inline { font: 500 14px/1.3 var(--font-sans); letter-spacing: normal; }
+/* A card named in a list (All cards, the finish screen): in the type of
+   where it sits — the list's title pick, the missed chip's words. */
+.fc-text-inline { letter-spacing: normal; }
 /* A list in a fold: its label, then its items. */
 .fc-list-extra span { color: var(--foreground); font-weight: 600; margin-right: 6px; }
 
