@@ -17,8 +17,9 @@ export interface OwedWorkDeps {
   sleepStamp(): SleepStamp | null;
   /**
    * Why the work must wait for the next wake signal now, or `null` when it may
-   * run: asked before each attempt, and again when one fails — a failure met
-   * while held is the hold's doing, logged, never reported.
+   * run: asked before an attempt is started (a held signal starts none), again
+   * as it runs, and again when one fails — a failure met while held is the
+   * hold's doing, logged, never reported.
    */
   held(): string | null;
   /** A failure no sleep explains: the loud path. */
@@ -71,8 +72,14 @@ export interface OwedWork {
  * Work that cannot hold while the machine is in a DARK wake (`held`: a hook
  * made or checked there is lost to the sleep the wake ends in, seconds later)
  * is not attempted then: it stays owed for the next wake signal, which for
- * that work includes the dark wake turning full. A failure met as the machine
- * turned dark (the graphics-off step of a sleep entry) is logged, not reported.
+ * that work includes the dark wake turning full. A held signal starts no
+ * attempt at all, and the hold is logged once per repo until an attempt of it
+ * runs: a Mac on a nearly empty battery dark-wakes every ~8 s for minutes
+ * (2026-12-21, 101 dark wakes in 20 min), and each wake moves the sleep clock
+ * — before, every one ran each owed repo's attempt only for it to find the
+ * hold, 111 runs and log lines per 5 min (report-1797885300-7lf0fs). A failure
+ * met as the machine turned dark (the graphics-off step of a sleep entry) is
+ * logged, not reported.
  *
  * One attempt per repo at a time (a keyed coalescer): an owe or wake landing
  * mid-attempt folds into one more attempt after it.
@@ -81,6 +88,25 @@ export function createOwedWork(deps: OwedWorkDeps): OwedWork {
   /** repo → the generation of its latest owe; an attempt clears only its own. */
   const owed = new Map<string, number>();
   let generation = 0;
+  /** Repos whose current hold is logged; cleared when an attempt of theirs runs. */
+  const holdLogged = new Set<string>();
+
+  function noteHeld(repo: string, holding: string): void {
+    if (holdLogged.has(repo)) return;
+    holdLogged.add(repo);
+    deps.log(`${deps.what(repo)} waits for the next wake: ${holding}`);
+  }
+
+  /** Start an attempt for each repo — none while held: they stay owed. */
+  function start(repos: readonly string[]): void {
+    if (repos.length === 0) return;
+    const holding = deps.held();
+    if (holding !== null) {
+      for (const repo of repos) noteHeld(repo, holding);
+      return;
+    }
+    for (const repo of repos) attempts.trigger(repo);
+  }
 
   const attempts = createKeyedCoalescer<string>({
     name: deps.name,
@@ -91,10 +117,9 @@ export function createOwedWork(deps: OwedWorkDeps): OwedWork {
     const owedAt = owed.get(repo);
     if (owedAt === undefined) return;
     const holding = deps.held();
-    if (holding !== null) {
-      deps.log(`${deps.what(repo)} waits for the next wake: ${holding}`);
-      return;
-    }
+    // Asked again: the machine may have turned dark since it was started.
+    if (holding !== null) return noteHeld(repo, holding);
+    holdLogged.delete(repo);
     const from = deps.sleepStamp();
     try {
       await deps.run(repo);
@@ -134,16 +159,18 @@ export function createOwedWork(deps: OwedWorkDeps): OwedWork {
     owe(repo) {
       generation += 1;
       owed.set(repo, generation);
-      attempts.trigger(repo);
+      start([repo]);
     },
     settle(repo) {
       owed.delete(repo);
+      holdLogged.delete(repo);
     },
     retryOwed() {
-      for (const repo of owed.keys()) attempts.trigger(repo);
+      start([...owed.keys()]);
     },
     forgetAll() {
       owed.clear();
+      holdLogged.clear();
     },
     owed: () => [...owed.keys()],
     idle: (repo) => attempts.idle(repo),

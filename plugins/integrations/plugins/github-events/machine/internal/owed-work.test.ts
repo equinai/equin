@@ -168,6 +168,37 @@ describe("owed work", () => {
     expect(h.reports).toEqual([]);
   });
 
+  test("a run of dark wakes starts no attempt and logs the hold once (report-1797885300-7lf0fs)", async () => {
+    const h = harness();
+    h.failUnreachableNext();
+    h.ledger.owe(REPO);
+    await h.ledger.idle(REPO);
+    h.logs.length = 0;
+
+    // A Mac on a nearly empty battery: a dark wake every ~8 s for minutes.
+    h.setDark(true);
+    for (let i = 0; i < 100; i++) h.ledger.retryOwed();
+    await h.ledger.idle(REPO);
+    expect(h.calls).toEqual([REPO]);
+    expect(h.logs).toEqual([
+      "catching up equinai/equin waits for the next wake: the machine is in a dark wake",
+    ]);
+
+    // The full wake runs it; a later hold is logged again.
+    h.setDark(false);
+    h.failUnreachableNext();
+    h.ledger.retryOwed();
+    await h.ledger.idle(REPO);
+    expect(h.calls).toEqual([REPO, REPO]);
+    h.setDark(true);
+    h.ledger.retryOwed();
+    h.ledger.retryOwed();
+    await h.ledger.idle(REPO);
+    expect(
+      h.logs.filter((l) => l.includes("waits for the next wake")),
+    ).toHaveLength(2);
+  });
+
   test("a failure met as the machine turned dark is logged, not reported, and stays owed", async () => {
     const h = harness();
     h.failTurningDarkNext("no usable hook");

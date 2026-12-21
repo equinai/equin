@@ -70,8 +70,11 @@ through `githubWatches()` / `watchedRepos()` / `watchFor()` /
   sleeps again, before any sleep is measurable. Pings, hook checks,
   replacements and catch-ups are held while the sleep clock reads a dark wake
   (`heldByDarkWake`, the ledger's `held`): they stay owed and run at the next
-  full wake — a wake from sleep, or a dark wake turning full with no sleep
-  (machine-sleep's `onWakeTurnedFull`: a lid opened mid dark wake; the hold
+  full wake. A held wake starts no attempt and logs a repo's hold once per
+  held stretch (a 4 %-battery Mac dark-wakes every ~8 s: 111 held runs per
+  5 min before, report-1797885300-7lf0fs). The next full wake is a wake
+  from sleep, or a dark wake turning full with no sleep (machine-sleep's
+  `onWakeTurnedFull`: a lid opened mid dark wake; the hold
   reads `inDarkWake`, which notes the dark stretch so its end is heard). A
   forwarder that dies there is still respawned by its daemon; the no-loop
   guard judges only a replacement, by the sleep since it began (`replacedAt`),
