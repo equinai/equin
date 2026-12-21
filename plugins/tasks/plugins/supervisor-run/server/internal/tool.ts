@@ -3,14 +3,15 @@ import { Mcp } from "@plugins/infra/plugins/mcp/server";
 import {
   conversationMandate,
   granted,
+  grantOf,
 } from "@plugins/tasks/plugins/orchestration/plugins/mandate/server";
+import { mandateDefinitionEntries } from "@plugins/tasks/plugins/orchestration/plugins/mandate/plugins/definitions/server";
 import {
   getConversation,
   getTask,
   setMandate,
 } from "@plugins/tasks/plugins/tasks-core/server";
 import { readableTitle } from "@plugins/tasks/plugins/tasks-core/core";
-import { supervisorMandate } from "@plugins/tasks/plugins/mandate-presets/core";
 import { recordNotification } from "@plugins/shell/plugins/notifications/server";
 import { formatBecomeSupervisorAnswer } from "../../core";
 import { mandateEscalate } from "@plugins/tasks/plugins/supervisor-run/plugins/capability/core";
@@ -20,8 +21,11 @@ function text(t: string) {
 }
 
 /**
- * The agent running an interactive task switches that task to the supervisor
- * mandate — what the task detail's Mandate select does, asked by the agent.
+ * The agent running a task switches that task to the supervisor mandate its
+ * `mandate.escalate` grant names — the plain `supervisor` for an interactive
+ * task, an automation's own supervisor mandate for an automation's (its Push
+ * setting and report kept) — what the task detail's Mandate select does,
+ * asked by the agent.
  * Everything after follows from the mandate change (mandate/change-notice):
  * the MCP server reconnects with the supervisor's tools, and the Mandate /
  * Supervisor / Task tree sections arrive as an event turn. The person is told
@@ -63,7 +67,17 @@ Do not use it for work you can finish yourself in this conversation.`,
     const taskId = conversation.taskId;
     const task = await getTask(taskId);
     if (task === null) throw new Error(`No task "${taskId}".`);
-    await setMandate(taskId, supervisorMandate);
+    const target = await grantOf(mandateEscalate, conversationId);
+    if (target === null)
+      throw new Error(
+        `Conversation ${conversationId}'s mandate does not grant ${mandateEscalate.id}.`,
+      );
+    const definition = mandateDefinitionEntries().get(target);
+    if (definition === undefined)
+      throw new Error(
+        `${mandateEscalate.id} names mandate "${target}", which no plugin defines (MandateDefinitions).`,
+      );
+    await setMandate(taskId, definition.mandate);
     await recordNotification({
       type: "task-mandate",
       category: "conversations",

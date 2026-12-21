@@ -78175,19 +78175,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resource.declare` "automations.tasks"
           - `resource.declare` "automations.tasks:groups"
           - `resource.declare` "automations.tasks:rows"
-        - Uses: 24 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
+        - Uses: 26 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
           - `tasks/tasks-core` ×5
           - `config_v2` ×3
           - `tasks/orchestration/watch` ×3
           - `database` ×2
           - `infra/jobs` ×2
+          - `tasks/orchestration/mandate/definitions` ×2
           - `infra/entity-extensions.defineExtension`
           - `infra/events.Trigger`
           - `infra/warmup.defineWarmup`
           - `network/live.LiveColumns`
           - `primitives/log-channels.Log`
           - `shell/notifications.recordNotification`
-          - `tasks/orchestration/mandate/definitions.MandateDefinitions`
+          - `tasks/mandate-presets.supervisorPolicy`
           - `tasks/task-category.setTaskCategory`
           - `tasks.armTaskAutoStart`
         - DB schema: `plugins/tasks/plugins/automations/server/internal/tables.ts`
@@ -79541,6 +79542,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `page/annotations/todo/task-link`
           - `page/prompt/link`
           - `tasks`
+          - `tasks/automations`
           - `tasks/background-supervisors`
           - `tasks/background-supervisors/pane`
           - `tasks/background-supervisors/spend`
@@ -79727,6 +79729,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `tasks/orchestration/handoff`
                   - `tasks/orchestration/mandate`
                   - `tasks/orchestration/mandate/change-notice`
+                  - `tasks/supervisor-run`
                   - `tasks/task-mandate`
                   - `tasks/tasks-core`
             - **`policy`** — The mandate's value types, as a leaf: defineCapability (a capability's id, schema and label, and grant(value)), the branded MandatePolicy built only by mandatePolicy(grants) — a capability granted twice throws — and MandatePolicySchema, the tasks.mandate column decoder. Imports nothing from tasks, so tasks-core can store a policy and the mandate server can read tasks-core.
@@ -80058,6 +80061,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
               - `infra/deps/updates`
+              - `tasks/automations`
               - `tasks/mandate-presets`
               - `tasks/outcome-report`
               - `upstream`
@@ -80211,7 +80215,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/task-category.TaskCategory`
           - `tasks/tasks-core.createTask`
           - `tasks/tasks-core.getTask`
-    - **`supervisor-run`** — The Supervisor launch option on every new-task composer (Home prompt, Make a wish, menu bar): Interactive (unset — the pill rests as its icon) or Supervisor. Draft-only — it decides how a task's tree runs when it is filed. The Supervisor launch option's server half: a task filed with it states the supervisor mandate (supervisorMandate) as its own — its conversation an ordinary one with more powers, the tasks it files workers that report. Not inherited: the tasks its agents file are covered by the mandate already (nearest wins). The become_supervisor MCP tool (granted by mandate.escalate, interactive only): the agent running an interactive task switches that task to the supervisor mandate itself, when its scope is too big for one context — change-notice then hands it the supervisor's tools and sections, and the user is notified with its reason.
+    - **`supervisor-run`** — The Supervisor launch option on every new-task composer (Home prompt, Make a wish, menu bar): Interactive (unset — the pill rests as its icon) or Supervisor. Draft-only — it decides how a task's tree runs when it is filed. The Supervisor launch option's server half: a task filed with it states the supervisor mandate (supervisorMandate) as its own — its conversation an ordinary one with more powers, the tasks it files workers that report. Not inherited: the tasks its agents file are covered by the mandate already (nearest wins). The become_supervisor MCP tool (granted by mandate.escalate — by the interactive preset and by each automation that opts in): the agent running the task switches it to the supervisor mandate the grant names (supervisor, or an automation's automation:<id>:supervisor), when its scope is too big for one context — change-notice then hands it the supervisor's tools and sections, and the user is notified with its reason.
       - Web:
         - Contributes: `TaskLaunch.Option` "Supervisor" → `SupervisorLaunchControl`
         - Uses:
@@ -80232,7 +80236,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/launch-options.TaskLaunchServer`
           - `tasks/orchestration/mandate.conversationMandate`
           - `tasks/orchestration/mandate.granted`
+          - `tasks/orchestration/mandate.grantOf`
           - `tasks/orchestration/mandate.Mandate`
+          - `tasks/orchestration/mandate/definitions.mandateDefinitionEntries`
           - `tasks/tasks-core.getConversation`
           - `tasks/tasks-core.getTask`
           - `tasks/tasks-core.setMandate`
@@ -80249,12 +80255,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by: `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
       - Plugins:
-        - **`capability`** — The mandate.escalate capability as plain data: an agent granted it may switch its own task to the supervisor mandate (become_supervisor). A leaf, so mandate-presets can grant it without a cycle through supervisor-run, which imports mandate-presets.
+        - **`capability`** — The mandate.escalate capability as plain data: an agent granted it may switch its own task to the supervisor mandate the grant names (become_supervisor). A leaf, so mandate-presets can grant it without a cycle through supervisor-run, which imports mandate-presets.
           - Core:
             - Uses: `tasks/orchestration/mandate/policy.defineCapability`
             - Exports (values): `mandateEscalate`
           - Cross-plugin:
             - Imported by:
+              - `tasks/automations`
               - `tasks/mandate-presets`
               - `tasks/supervisor-run`
     - **`task-attachments`** — Renders the task's attachments (images, files) in the detail pane.

@@ -13,6 +13,7 @@ import {
   flagRaise,
   pushPolicy,
   sessionHandoff,
+  type PushPolicy,
 } from "@plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/capabilities/core";
 import { reportRequired } from "@plugins/tasks/plugins/outcome-report/plugins/capability/core";
 import {
@@ -23,6 +24,7 @@ import { contextCompact } from "@plugins/conversations/plugins/self-compact/plug
 import { messageTree } from "@plugins/tasks/plugins/orchestration/plugins/message/plugins/capability/core";
 import { mandateEscalate } from "@plugins/tasks/plugins/supervisor-run/plugins/capability/core";
 import { decisionsOpen } from "@plugins/tasks/plugins/decisions/plugins/capability/core";
+import { supervisorMandate } from "../core";
 
 // What each preset grants — the bodies of their MandateDefinitions (server),
 // computed at every resolution. The refs (and what each mandate is for) are
@@ -42,15 +44,22 @@ export function interactivePolicy(): MandatePolicy {
     // Asked to by the context nudge (runtime-sdk) once the context is large.
     contextCompact.grant(true),
     // May become a supervisor when the task outgrows one context.
-    mandateEscalate.grant(true),
+    mandateEscalate.grant(supervisorMandate.id),
   ]);
 }
 
-/** Grants a mandate built on the supervisor preset adds to it, per scope. */
+/** What a mandate built on the supervisor preset adds to it. */
 export interface SupervisorExtraGrants {
   whole?: readonly Grant[];
   root?: readonly Grant[];
   below?: readonly Grant[];
+  /**
+   * How the tree pushes, for a tree nobody drives (an automation's, its Push
+   * setting): the root pushes on it instead of `on-request`, and the workers
+   * below on it too (they get no push policy otherwise — the repo rule, their
+   * supervisor tells them). Absent ⇒ the preset's: `on-request` at the root.
+   */
+  push?: PushPolicy;
 }
 
 /**
@@ -61,9 +70,10 @@ export interface SupervisorExtraGrants {
 export function supervisorPolicy(
   extra: SupervisorExtraGrants = {},
 ): MandatePolicy {
+  const { push, ...grants } = extra;
   return supervisorTree(
     [
-      pushPolicy.grant("on-request"),
+      pushPolicy.grant(push ?? "on-request"),
       exitClean.grant("on-request"),
       watchTree.grant(true),
       // Decisions are the supervisor's: a worker (or a sub-supervisor) raises
@@ -71,7 +81,9 @@ export function supervisorPolicy(
       // opens them.
       decisionsOpen.grant(true),
     ],
-    extra,
+    push === undefined
+      ? grants
+      : { ...grants, below: [pushPolicy.grant(push), ...(grants.below ?? [])] },
   );
 }
 

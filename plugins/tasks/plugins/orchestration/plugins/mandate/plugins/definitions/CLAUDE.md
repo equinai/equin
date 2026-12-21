@@ -38,6 +38,7 @@
     - `tasks/orchestration/handoff`
     - `tasks/orchestration/mandate`
     - `tasks/orchestration/mandate/change-notice`
+    - `tasks/supervisor-run`
     - `tasks/task-mandate`
     - `tasks/tasks-core`
 

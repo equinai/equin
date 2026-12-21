@@ -26,6 +26,7 @@ pattern as `push-and-exit/plugins/capabilities`.
   - Imported by:
     - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
     - `infra/deps/updates`
+    - `tasks/automations`
     - `tasks/mandate-presets`
     - `tasks/outcome-report`
     - `upstream`

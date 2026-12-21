@@ -27,6 +27,7 @@ export const depsUpgradesAutomation = defineAutomation({
   description: "…", categoryId: DEPS_CATEGORY_ID,
   config: depsUpgradesConfig,
   mandate: (settings) => mandatePolicy([…]),   // what its agent may do
+  supervisor: true,                            // optional: may become_supervisor
   watch: null,                                 // or "refire" — see A file-kind run
   triggers: { kinds: ["schedule"] },        // or { kinds: ["event", "schedule"], eventLabel }
   inProcess: "<why detect may hold a job slot for minutes>",
@@ -95,6 +96,17 @@ for an automation whose detection would re-file a dropped task's same work
 (Dependency upgrades, Upstream merges).
 
 Every automation's mandate grants `report.required` (each run's last message is handed back as its report).
+
+**Supervisor mode (`supervisor: true`, opt-in).** Its agent may call
+`become_supervisor` when the run's own work turns out too big for one context,
+and run it as child tasks. The registry defines `automation:<id>:supervisor`
+beside `automation:<id>` (`server/internal/mandates.ts`): the supervisor preset
+(`supervisorPolicy({ push, root })`, `tasks/mandate-presets`), `extends:
+supervisorMandate`, pushing on the automation's Push setting at the root and
+on its workers, the root still reporting. The base mandate grants
+`mandate.escalate` naming it (`tasks/supervisor-run`), so escalating never drops
+the Push setting. The automation's prompt says when to use it. Dependency
+upgrades opts in.
 
 Every run logs one line to the `automations` log channel.
 
@@ -228,19 +240,20 @@ A trigger on `tasks.statusChanged` (`automations.task-status`):
     - `resource.declare` "automations.tasks"
     - `resource.declare` "automations.tasks:groups"
     - `resource.declare` "automations.tasks:rows"
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/tasks-core` ×5
     - `config_v2` ×3
     - `tasks/orchestration/watch` ×3
     - `database` ×2
     - `infra/jobs` ×2
+    - `tasks/orchestration/mandate/definitions` ×2
     - `infra/entity-extensions.defineExtension`
     - `infra/events.Trigger`
     - `infra/warmup.defineWarmup`
     - `network/live.LiveColumns`
     - `primitives/log-channels.Log`
     - `shell/notifications.recordNotification`
-    - `tasks/orchestration/mandate/definitions.MandateDefinitions`
+    - `tasks/mandate-presets.supervisorPolicy`
     - `tasks/task-category.setTaskCategory`
     - `tasks.armTaskAutoStart`
   - DB schema: `plugins/tasks/plugins/automations/server/internal/tables.ts`

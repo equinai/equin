@@ -20,6 +20,7 @@ import {
 import { pushPolicy } from "@plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/capabilities/core";
 import { reportRequired } from "@plugins/tasks/plugins/outcome-report/plugins/capability/core";
 import { watchTree } from "@plugins/tasks/plugins/orchestration/plugins/watch/plugins/capabilities/core";
+import { supervisorMandate } from "../core";
 
 describe("exit.clean in the presets", () => {
   test("an interactive agent closes when the user asks", () => {
@@ -96,6 +97,29 @@ describe("supervisorPolicy(extra)", () => {
       /granted twice/,
     );
   });
+
+  test("push: the root and its workers push on it instead of on request", () => {
+    const policy = supervisorPolicy({
+      push: "checks",
+      root: [reportRequired.grant(true)],
+    }) as Record<string, unknown>;
+    expect(policy).not.toHaveProperty(pushPolicy.id);
+    expect(policy[scopeKey("root")]).toMatchObject({
+      [pushPolicy.id]: "checks",
+      [reportRequired.id]: true,
+    });
+    expect(policy[scopeKey("below")]).toMatchObject({
+      [pushPolicy.id]: "checks",
+    });
+  });
+
+  test("no push: the root pushes on request and the workers get none", () => {
+    const policy = supervisorPolicy() as Record<string, unknown>;
+    expect(policy[scopeKey("root")]).toMatchObject({
+      [pushPolicy.id]: "on-request",
+    });
+    expect(policy[scopeKey("below")]).not.toHaveProperty(pushPolicy.id);
+  });
 });
 
 describe("decisions.open in the presets", () => {
@@ -113,7 +137,7 @@ describe("decisions.open in the presets", () => {
 describe("self-management in the presets", () => {
   test("interactive may compact itself and become a supervisor", () => {
     expect(interactivePolicy()[contextCompact.id]).toBe(true);
-    expect(interactivePolicy()[mandateEscalate.id]).toBe(true);
+    expect(interactivePolicy()[mandateEscalate.id]).toBe(supervisorMandate.id);
   });
 
   test("a supervisor cannot escalate again", () => {

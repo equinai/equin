@@ -89,6 +89,15 @@ export interface AutomationSpec<
    * every tree it started.
    */
   mandate: (settings: AutomationSettings) => MandatePolicy;
+  /**
+   * `true` ⇒ its agent may switch its task to supervisor mode
+   * (`become_supervisor`) and run the work it finds as child tasks. The
+   * registry then defines a second mandate, `automation:<id>:supervisor`: the
+   * supervisor preset with this automation's Push setting at the root and on
+   * the workers, and the root still reporting — and `mandate` gains the
+   * `mandate.escalate` grant naming it. Its prompt says when to use it.
+   */
+  supervisor?: true;
   /** The task category the filed tasks are stamped with. */
   categoryId: string;
   /**
@@ -124,6 +133,9 @@ export interface RegisteredAutomation {
    * resolution (the `automations` MandateDefinitions.Source).
    */
   mandate: MandateRef;
+  /** Its supervisor mode (`automation:<id>:supervisor`) when the spec opts in
+   * (`supervisor: true`), else `null`. */
+  supervisedMandate: MandateRef | null;
   /**
    * Run its job as soon as possible, whatever its trigger — a task it filed
    * settled (`automations.refire`). A no-op off main or while it is off.

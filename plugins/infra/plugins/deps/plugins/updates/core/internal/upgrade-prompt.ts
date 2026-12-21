@@ -180,6 +180,12 @@ updater's holds share one shape — \`names\`, one \`version\` or everything
 from \`below\` up, a \`reason\`, the upstream \`issue\` URL, and a \`reviewBy\` date at most 90 days out. A hold
 blocks its releases until it is deleted; \`reviewBy\` only says when it must be looked at again.
 
+Work this task owns — fixing our code for a culprit, re-making a patch for a new release, a migration a held release
+needs — is done here, not filed for later. When it is several large parts, or more than fits in this context, call
+\`become_supervisor\` and run each part as a child task (\`add_task\`, start \`now\`): its agent pushes as far as the Push
+setting allows, and you review and integrate what each reports. Only what needs a person's decision (a design choice,
+a dependency to replace) waits for one: raise a flag. What already fails without any upgrade stays a \`sidequest\`.
+
 If you cannot reach a clear verdict (verdict \`aborted\`: the command itself failed, its \`error\` says why; a
 regression you cannot attribute; a flaky gate that never settles), do NOT push: raise a flag describing what you
 saw.`;

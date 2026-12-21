@@ -102,6 +102,11 @@ export const depsUpgradesAutomation = defineAutomation({
       exitClean.grant("on-request"),
       reportRequired.grant(true),
     ]),
+  // Its own follow-up work (a culprit's fix on our side, a migration a release
+  // needs) may outgrow one context: it may then become the supervisor of that
+  // work (`automation:deps-upgrades:supervisor`, still pushing on the Push
+  // setting) instead of leaving it for a person to start.
+  supervisor: true,
   triggers: { kinds: ["schedule"] },
   inProcess:
     "A read-only detection pass (one release query per updater, then at most one task insert) that a restart can abort and the next scheduled tick simply repeats; each query is bounded by its own spawn timeout.",

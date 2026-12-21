@@ -6,7 +6,8 @@ The named mandates for the code that creates a root task
 
 - `interactiveMandate` (`interactive`) — a task a person starts by hand:
   `tasks.file` (`main: after`, `sidequest: manual`), `push.policy:
-  on-request`, `exit.clean: on-request`, `flag.raise`.
+  on-request`, `exit.clean: on-request`, `flag.raise`, `context.compact`,
+  `mandate.escalate` → `supervisor` (`become_supervisor`).
 - `supervisorMandate` (`supervisor`) — a supervisor's root (the Supervisor
   launch option, `tasks/supervisor-run`). Whole tree: `tasks.file` (`main:
   now/after/manual`, `sidequest: manual` — granted per scope: at the root with
@@ -18,6 +19,9 @@ The named mandates for the code that creates a root task
   editing and dropping need only ownership: every agent manages what it filed,
   `tasks/server`'s `task-ownership.ts`). Below the root (the workers):
   `report.required`, `exit.clean: when-done` (close once reported).
+  `supervisorPolicy(extra)` builds a mandate on this preset (a background
+  supervisor's, an automation's supervisor mode): `extra.push` replaces the
+  root's `on-request` and grants the workers the same policy.
 
 **A task names its mandate; it never copies the grants.** The grants
 (`interactivePolicy()` / `supervisorPolicy()`) are computed at every
@@ -61,6 +65,7 @@ the orchestration umbrella never does.
     - `page/annotations/todo/task-link`
     - `page/prompt/link`
     - `tasks`
+    - `tasks/automations`
     - `tasks/background-supervisors`
     - `tasks/background-supervisors/pane`
     - `tasks/background-supervisors/spend`

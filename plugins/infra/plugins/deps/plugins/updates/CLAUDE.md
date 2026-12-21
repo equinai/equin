@@ -12,7 +12,7 @@ before the move stays under the old `deps.detect-outdated` name in Background
 activity). Its `detect` asks every INCLUDED updater for what is newer and
 returns ONE batched filing whose `{{outdated}}` variable fills the config's
 prompt template (default `DEPS_UPGRADE_PROMPT`); `{{pushPolicy}}` carries what
-the Push setting allows (default: push once checks pass). Every
+the Push setting allows (default: push once checks pass). It opts into supervisor mode (`supervisor: true`, `tasks/automations`): when the run's own follow-up work outgrows one context, its agent calls `become_supervisor` and runs it as child tasks under `automation:deps-upgrades:supervisor`, root and workers still pushing on the Push setting. Every
 detected row goes through `boundedRows` first (`core/internal/awaiting.ts`):
 an `awaiting` row waits on someone else's publish for at most `AWAIT_MAX_DAYS`
 (30) from its `since`, then becomes BLOCKED on choosing a hold, chasing

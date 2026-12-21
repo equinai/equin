@@ -8,6 +8,7 @@ import { defineWarmup } from "@plugins/infra/plugins/warmup/server";
 import { isMain } from "@plugins/infra/plugins/runtime-identity/core";
 import { Log } from "@plugins/primitives/plugins/log-channels/server";
 import { armTaskAutoStart } from "@plugins/tasks/server";
+import { supervisorMandate } from "@plugins/tasks/plugins/mandate-presets/core";
 import {
   defineMandate,
   type MandateRef,
@@ -190,6 +191,15 @@ export function defineAutomation<F extends AutomationConfigFields>(
     id: `automation:${spec.id}`,
     label: spec.label,
   });
+  // Its supervisor mode, when it opts in: what `become_supervisor` switches
+  // its task to (a kind of supervisor, so the tree is treated as one).
+  const supervisedMandate = spec.supervisor
+    ? defineMandate({
+        id: `automation:${spec.id}:supervisor`,
+        label: `${spec.label} (supervisor)`,
+        extends: supervisorMandate,
+      })
+    : null;
 
   // The pending event-triggered run: when its burst began, and the start it
   // was last queued for. Process state — a restart forgets a burst's start,
@@ -259,7 +269,13 @@ export function defineAutomation<F extends AutomationConfigFields>(
       void job.enqueue({}, { runAt: new Date(runAt) });
     },
     async register() {
-      addAutomation({ spec: common, jobName, wake, mandate });
+      addAutomation({
+        spec: common,
+        jobName,
+        wake,
+        mandate,
+        supervisedMandate,
+      });
       await job.register();
       if (adoptWarmup !== null) await adoptWarmup.register();
     },
