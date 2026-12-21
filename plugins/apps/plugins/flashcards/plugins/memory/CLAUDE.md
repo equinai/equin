@@ -73,9 +73,14 @@ the direction is a deck setting.
 
 ## Reads (live) and writes
 
-- `useLive(flashcardsRound, { roundId })` — the round, its answers, its
-  cards gone from the deck and each card's memory in its direction; derive the
-  queue with `roundState`.
+- `useLive(flashcardsRound, { roundId })` — `{ kind: "found", view }` (the
+  round, its answers, its cards gone from the deck and each card's memory in
+  its direction; derive the queue with `roundState`) or
+  `{ kind: "no-such-round" }`: the id comes from a URL (a stale link, a
+  deleted round), so a miss is an answer the round pane's guard draws as Not
+  Found, never a loader crash. `loadRoundView` (server barrel) is for a
+  caller already holding the round (its row locked, or just started) and
+  throws on a miss.
 - `useLive(flashcardsProgress, { deckId })` — the deck's direction, every
   section's `{ known, total }`, the deck's, the picked sections' cards never
   seen and known (the finish screen's mode choices), and its running round
@@ -169,6 +174,7 @@ the direction is a deck setting.
     - `Round`
     - `RoundAnswer`
     - `RoundId`
+    - `RoundRead`
     - `RoundState`
     - `RoundView`
     - `Tally`
@@ -194,6 +200,7 @@ the direction is a deck setting.
     - `isReady`
     - `MemorySchema`
     - `nextMemory`
+    - `NO_SUCH_ROUND`
     - `OFFERED_ANSWERS`
     - `REASK_MAX_GAP`
     - `REASK_MIN_GAP`
@@ -203,6 +210,7 @@ the direction is a deck setting.
     - `restLabel`
     - `RoundAnswerSchema`
     - `roundIdKind`
+    - `RoundReadSchema`
     - `RoundSchema`
     - `roundState`
     - `RoundViewSchema`

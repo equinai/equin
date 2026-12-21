@@ -41,7 +41,9 @@ export {
   flashcardsDeckMemory,
   flashcardsProgress,
   flashcardsRound,
+  NO_SUCH_ROUND,
   RoundAnswerSchema,
+  RoundReadSchema,
   RoundSchema,
   RoundViewSchema,
   type AnswerBefore,
@@ -50,6 +52,7 @@ export {
   type DeckProgress,
   type Round,
   type RoundAnswer,
+  type RoundRead,
   type RoundView,
 } from "./internal/live";
 export {

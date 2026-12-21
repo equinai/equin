@@ -45,6 +45,8 @@ import {
   _flashcardsMemory,
   _flashcardsRounds,
 } from "./tables";
+import { loadRoundView, readRound } from "./resources";
+import { roundIdKind } from "../../core";
 
 /** A three-face deck of plain text fields (the suite boots no registry). */
 const FIELDS: DeckFields = {
@@ -353,6 +355,30 @@ describe("rounds on a real database", () => {
       .from(_flashcardsRounds)
       .where(and(eq(_flashcardsRounds.deckId, deckId)));
     expect(open.filter((r) => r.finishedAt === null)).toEqual([]);
+  });
+});
+
+describe("readRound", () => {
+  test("a round that exists is found", async () => {
+    const started = await startRound(db, deckId, "mix", 2, after(100));
+    if (started.kind !== "started") throw new Error("nothing to ask");
+    const read = await readRound(db, started.roundId);
+    if (read.kind !== "found") throw new Error("round not found");
+    expect(read.view.round.id).toBe(started.roundId);
+  });
+
+  test("an id naming no round answers no-such-round, never throws", async () => {
+    expect(await readRound(db, roundIdKind.mint())).toEqual({
+      kind: "no-such-round",
+    });
+    // Not a round id at all (a hand-typed or truncated URL).
+    expect(await readRound(db, "not-a-round")).toEqual({
+      kind: "no-such-round",
+    });
+  });
+
+  test("loadRoundView, for a caller holding the round, still throws on a miss", () => {
+    expect(loadRoundView(db, roundIdKind.mint())).rejects.toThrow(/no round/);
   });
 });
 

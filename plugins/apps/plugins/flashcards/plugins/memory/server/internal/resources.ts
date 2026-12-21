@@ -18,10 +18,12 @@ import {
   flashcardsProgress,
   flashcardsRound,
   isKnown,
+  NO_SUCH_ROUND,
   roundIdKind,
   sectionProgress,
   type DeckMemory,
   type DeckProgress,
+  type RoundRead,
   type RoundView,
 } from "../../core";
 import {
@@ -35,19 +37,35 @@ import type { Db } from "./rounds";
 /**
  * One round with its answers, and which of its cards are gone from the deck,
  * read on `exec` — the pool, or a transaction holding the round's row (whose
- * answers then cannot move while it reads).
+ * answers then cannot move while it reads). For a caller that already holds
+ * the round (its row locked, or just written): a missing one throws. A read
+ * of an id from outside (a URL) is {@link readRound}.
  */
 export async function loadRoundView(
   exec: Pick<Db, "select">,
   rawId: string,
 ): Promise<RoundView> {
-  const roundId = roundIdKind.parse(rawId);
+  const read = await readRound(exec, rawId);
+  if (read.kind === "no-such-round")
+    throw new Error(`flashcards.round: no round ${rawId}`);
+  return read.view;
+}
+
+/**
+ * The round `rawId` names, or `no-such-round` when it names none — not a
+ * round id, or no such row (a stale link, a deleted round).
+ */
+export async function readRound(
+  exec: Pick<Db, "select">,
+  rawId: string,
+): Promise<RoundRead> {
+  if (!roundIdKind.is(rawId)) return NO_SUCH_ROUND;
+  const roundId = rawId;
   const [round] = await exec
     .select()
     .from(_flashcardsRounds)
     .where(eq(_flashcardsRounds.id, roundId));
-  if (round === undefined)
-    throw new Error(`flashcards.round: no round ${roundId}`);
+  if (round === undefined) return NO_SUCH_ROUND;
   const [answers, alive, memory] = await Promise.all([
     exec
       .select({
@@ -80,7 +98,7 @@ export async function loadRoundView(
           ),
   ]);
   const aliveIds = new Set(alive.map((r) => r.id));
-  return {
+  const view: RoundView = {
     round: {
       id: round.id,
       deckId: round.deckId,
@@ -99,6 +117,7 @@ export async function loadRoundView(
       memory: memoryFromRow(r),
     })),
   };
+  return { kind: "found", view };
 }
 
 /** One deck's section bars in its current direction, and its running round. */
@@ -250,7 +269,7 @@ export const roundServed = serveValue(flashcardsRound, {
     reason:
       "a round's row, its answers, which of its cards are still in the deck (a deleted card leaves the queue), and their memory in its direction",
   },
-  loader: ({ roundId }) => loadRoundView(db, roundId),
+  loader: ({ roundId }) => readRound(db, roundId),
 });
 
 export const progressServed = serveValue(flashcardsProgress, {

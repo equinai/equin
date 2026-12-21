@@ -77,15 +77,30 @@ export const RoundViewSchema = z.object({
 export type RoundView = z.infer<typeof RoundViewSchema>;
 
 /**
+ * What a round read answers: the round, or that there is no such round. A
+ * round is named by a URL — a stale link, a deleted round, a pasted id — so
+ * "no such round" is an answer the page draws as not found, never a loader
+ * crash.
+ */
+export const RoundReadSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("found"), view: RoundViewSchema }),
+  z.object({ kind: z.literal("no-such-round") }),
+]);
+export type RoundRead = z.infer<typeof RoundReadSchema>;
+
+/** The answer for an id that names no round (not a round id, or no row). */
+export const NO_SUCH_ROUND = { kind: "no-such-round" } as const;
+
+/**
  * One round as stored — its items, seed and answers — read live:
  * `useLive(flashcardsRound, { roundId })`. The queue is not stored: derive
  * it with `roundState(view.round, view.answers, id => !gone.has(id))`, the
  * same function the server checks each answer against (so a surface may
- * apply its own answer before the push lands). A round that does not exist
- * fails the read.
+ * apply its own answer before the push lands). An id that names no round
+ * answers `no-such-round`.
  */
 export const flashcardsRound = liveValue("flashcards.round", {
-  schema: RoundViewSchema,
+  schema: RoundReadSchema,
   params: ["roundId"],
 });
 

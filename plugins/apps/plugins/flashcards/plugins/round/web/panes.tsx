@@ -14,8 +14,12 @@ import { flashcardsRound } from "@plugins/apps/plugins/flashcards/plugins/memory
 import { useDecks } from "@plugins/apps/plugins/flashcards/plugins/selector/web";
 import { RoundScreen } from "./components/round-screen";
 
+/** A round id from the URL: the round, or Not Found when it names none. */
 function useResolveRound({ roundId }: { roundId: string }): ResolveResult {
-  return resolveFrom(useLive(flashcardsRound, { roundId }), () => true);
+  return resolveFrom(
+    useLive(flashcardsRound, { roundId }),
+    (read) => read.kind === "found",
+  );
 }
 
 /** The round's deck, by name — the tab's title. */
@@ -24,8 +28,11 @@ function useRoundTitle({ roundId }: { roundId: string }): string | undefined {
   const decks = useDecks();
   // Loading or failed: no title of its own yet; the fallback stands in.
   if (round.status === "loading" || round.status === "error") return undefined;
+  // No such round: the guard says Not Found; the fallback titles it.
+  if (round.data.kind === "no-such-round") return undefined;
   if (decks.status === "loading" || decks.status === "error") return undefined;
-  return decks.data.find((d) => d.id === round.data.round.deckId)?.name;
+  const { deckId } = round.data.view.round;
+  return decks.data.find((d) => d.id === deckId)?.name;
 }
 
 /**

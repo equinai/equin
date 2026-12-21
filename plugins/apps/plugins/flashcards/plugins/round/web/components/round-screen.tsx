@@ -22,6 +22,7 @@ import {
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { FinishScreen } from "./finish-screen";
 import { StudyScreen, type RoundData } from "./study-screen";
 import "./round.css";
@@ -46,7 +47,15 @@ export function RoundScreen({ roundId }: { roundId: string }): ReactElement {
         />
       </RoundStandIn>
     );
-  return <RoundWithDeck view={view.data} />;
+  // The pane's guard unmounts this body on a settled miss; until it does
+  // (the round deleted while open), say so rather than draw a stale round.
+  if (view.data.kind === "no-such-round")
+    return (
+      <Center axis="both" className="fc-round-standin">
+        <Placeholder>This round no longer exists.</Placeholder>
+      </Center>
+    );
+  return <RoundWithDeck view={view.data.view} />;
 }
 
 function RoundStandIn({ children }: { children?: ReactElement }): ReactElement {

@@ -8124,6 +8124,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Round`
               - `RoundAnswer`
               - `RoundId`
+              - `RoundRead`
               - `RoundState`
               - `RoundView`
               - `Tally`
@@ -8149,6 +8150,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isReady`
               - `MemorySchema`
               - `nextMemory`
+              - `NO_SUCH_ROUND`
               - `OFFERED_ANSWERS`
               - `REASK_MAX_GAP`
               - `REASK_MIN_GAP`
@@ -8158,6 +8160,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `restLabel`
               - `RoundAnswerSchema`
               - `roundIdKind`
+              - `RoundReadSchema`
               - `RoundSchema`
               - `roundState`
               - `RoundViewSchema`
@@ -8256,7 +8259,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots: `roundPane.Actions`
             - Slot contributors: `roundPane.Actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "flashcards-round"
-            - Uses: 34 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md)
+            - Uses: 35 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/round/REFERENCE.md)
               - `primitives/pane` ×6
               - `apps/flashcards/ask` ×4
               - `apps/flashcards/decks` ×4
@@ -8267,6 +8270,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.useLive`
               - `primitives/css/center.Center`
               - `primitives/css/halo.Halo`
+              - `primitives/css/placeholder.Placeholder`
               - `primitives/css/scroll.Scroll`
               - `primitives/dom/render-mode.useMediaQuery`
               - `primitives/link-gesture.linkProps`
@@ -64167,8 +64171,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-body`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-body`
-            - Imported by: 109 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
-              - `apps` ×33
+            - Imported by: 110 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
+              - `apps` ×34
               - `debug` ×21
               - `primitives` ×13
               - `conversations` ×6
