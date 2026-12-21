@@ -571,6 +571,7 @@ export const staticHosts: Record<string, StaticHost> = {
       { pluginPath: "ui/plugins/icons/plugins/sprites/plugins/bundled-symbols", id: "ui.icons.sprites.bundled-symbols", loader: () => import("@plugins/ui/plugins/icons/plugins/sprites/plugins/bundled-symbols/server"), dependsOn: ["infra/plugins/warmup","ui/plugins/icons","ui/plugins/icons/plugins/sprites"], core: null },
       { pluginPath: "ui/plugins/theme-engine", id: "ui.theme-engine", loader: () => import("@plugins/ui/plugins/theme-engine/server"), dependsOn: ["apps-core","config_v2","shell/plugins/document-head"], core: null },
       { pluginPath: "ui/plugins/theme-engine/plugins/saved-themes", id: "ui.theme-engine.saved-themes", loader: () => import("@plugins/ui/plugins/theme-engine/plugins/saved-themes/server"), dependsOn: ["config_v2","database","database/plugins/derived-updated-at","database/plugins/sql-column","infra/plugins/endpoints","network/plugins/live","ui/plugins/theme-engine"], core: null },
+      { pluginPath: "ui/plugins/tokens/plugins/font-family/plugins/google-fonts", id: "ui.tokens.font-family.google-fonts", loader: () => import("@plugins/ui/plugins/tokens/plugins/font-family/plugins/google-fonts/server"), dependsOn: ["integrations/plugins/billing"], core: null },
       { pluginPath: "ui/plugins/tweakcn", id: "ui.tweakcn", loader: () => import("@plugins/ui/plugins/tweakcn/server"), dependsOn: ["infra/plugins/endpoints","integrations/plugins/billing","ui/plugins/theme-engine/plugins/saved-themes"], core: null },
     ],
     hostProviders: {

@@ -3,7 +3,8 @@ import { Pane } from "@plugins/primitives/plugins/pane/web";
 import { ThemeEngine } from "@plugins/ui/plugins/theme-engine/web";
 import { Hints } from "@plugins/hints/web";
 import { ExternalHosts } from "@plugins/framework/plugins/browser-server/web";
-import { variantsHint } from "../core";
+import { unpkgService, variantsHint } from "../core";
+import { googleFontsService } from "@plugins/ui/plugins/tokens/plugins/font-family/plugins/google-fonts/core";
 import { prototypeDetailPane } from "./panes";
 import {
   FrameSource,
@@ -89,9 +90,12 @@ export default {
     // its fonts from Google Fonts — so a prototype's frame reaches them, in a
     // browser host as on the desktop.
     ExternalHosts.Declare({
-      hosts: ["unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com"],
-      reason:
-        "A prototype's frame: the template's React, ReactDOM and Babel (unpkg) and its web fonts (Google Fonts).",
+      service: unpkgService,
+      reason: "A prototype's frame: the template's React, ReactDOM and Babel.",
+    }),
+    ExternalHosts.Declare({
+      service: googleFontsService,
+      reason: "A prototype's frame: its web fonts.",
     }),
     Hints.Hint({ hint: variantsHint }),
     ThemeEngine.SubTheme(frameChipsTheme),

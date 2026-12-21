@@ -125,6 +125,7 @@ export {
   SetManualEntryBodySchema,
 } from "./internal/endpoints";
 export {
+  declareBrowserService,
   declareDownloadService,
   declareExternalService,
   externalServiceSpec,
@@ -132,6 +133,7 @@ export {
   isExternalServiceSpec,
   serviceEntryOf,
   type AnyExternalService,
+  type BrowserService,
   type Cost,
   type CostMeters,
   type DeclaredService,
@@ -144,6 +146,7 @@ export {
   type MeteredEntry,
   type MetersOf,
   type NoClientLimitDecl,
+  type PageService,
   type RuntimeHosts,
   type ServiceEntry,
   type ServiceSpec,

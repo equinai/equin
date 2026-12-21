@@ -361,7 +361,6 @@ data and seed; no app folder changes:
     - `apps/website/live-demo`
 - Core:
   - Exports (values):
-    - `externalHosts`
     - `WORKSPACE_DEMO_STORAGE`
     - `workspaceDemo`
 - Structure:

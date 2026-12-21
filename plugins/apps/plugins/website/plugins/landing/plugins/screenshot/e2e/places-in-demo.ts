@@ -53,7 +53,7 @@ import {
   openBackToDesktop,
   shownWindowIds,
 } from "@plugins/apps/plugins/desktop/plugins/windows/e2e";
-import { externalHosts } from "@plugins/apps/plugins/website/plugins/demos/plugins/workspace/core";
+import { externalHosts } from "@plugins/apps/plugins/website/plugins/demos/plugins/workspace/e2e";
 import { DEMO_PLACES } from "@plugins/apps/plugins/website/plugins/demos/plugins/workspace/plugins/story/core";
 import { densestPinIds } from "@plugins/map/core";
 import {

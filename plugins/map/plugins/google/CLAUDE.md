@@ -135,12 +135,13 @@ The only map-vendor code in the repo. Everything else draws maps through
 
 ## Plugin reference
 
-- Description: Google Maps JavaScript API as the map renderer: draws GeoMap overlays (pins as overlays holding each pin's contributed content, Google's own places hidden, paths as polylines, areas as polygons, strokes in resolved theme tones), frames them once and then only from its Fit control, zooms the vector map on the wheel at the user's Scroll zoom speed setting, shows the live-map set-up action until a browser key is set, and replaces Google's silent grey map with an error card when the key is refused. Draws the Live map setup's Map ID preview map. Lazily loaded off the boot wave. Stores the Google map's settings (Scroll zoom speed) so Settings can edit them.
+- Description: Google Maps JavaScript API as the map renderer: draws GeoMap overlays (pins as overlays holding each pin's contributed content, Google's own places hidden, paths as polylines, areas as polygons, strokes in resolved theme tones), frames them once and then only from its Fit control, zooms the vector map on the wheel at the user's Scroll zoom speed setting, shows the live-map set-up action until a browser key is set, and replaces Google's silent grey map with an error card when the key is refused. Draws the Live map setup's Map ID preview map. Lazily loaded off the boot wave. Stores the Google map's settings (Scroll zoom speed) so Settings can edit them, and lists the Maps JavaScript API the page loads (google-maps-js) in the external-service catalogue.
 - Web:
   - Contributes:
     - `ConfigV2.WebRegister` "config"
     - `GeoMap.Renderer` "Google Maps" → `LazyBoundary`
-    - `ExternalHosts.Declare` "maps.googleapis.com, maps.gstatic.com, mapsresources-pa.googleapis.com, fonts.googleapis.com, fonts.gstatic.com"
+    - `ExternalHosts.Declare` "google-fonts"
+    - `ExternalHosts.Declare` "google-maps-js"
     - `LiveMapSetup.MapIdPreview` → `MapIdPreview`
   - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `integrations/google-maps` ×5
@@ -167,8 +168,12 @@ The only map-vendor code in the repo. Everything else draws maps through
     - `primitives/loading.Loading`
     - `reports/render-loop.ForeignDomHost`
 - Server:
-  - Contributes: `ConfigV2.Register` "config"
-  - Uses: `config_v2.ConfigV2`
+  - Contributes:
+    - `ConfigV2.Register` "config"
+    - `external-services` "google-maps-js"
+  - Uses:
+    - `config_v2.ConfigV2`
+    - `integrations/billing.ExternalService`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --primary`

@@ -1,6 +1,7 @@
 import type { CheckContext } from "@plugins/framework/plugins/tooling/core";
 import { relative } from "path";
 import {
+  renderBrowserHostExternalHosts,
   renderServerContributors,
   renderWebListEntries,
   renderWebLists,
@@ -45,7 +46,7 @@ function overridePathFor(row: ListRow): string {
 const check: Check = {
   id: "list-catalog-in-sync",
   description:
-    "The list catalog's files match the code: every declared web list (list-catalog web-lists.generated.ts) and every web list entry's fact (server-core web-list-entries.generated.json); who contributes to which server list (contributors.generated.ts), every server data list's entries (list-entries.generated.ts) and the lists each supervised job reads (job-reads.generated.ts)",
+    "The list catalog's files match the code: every declared web list (list-catalog web-lists.generated.ts) and every web list entry's fact (server-core web-list-entries.generated.json); who contributes to which server list (contributors.generated.ts), every server data list's entries (list-entries.generated.ts) and the lists each supervised job reads (job-reads.generated.ts); each browser host's external hosts (e2e/external-hosts.generated.ts), the hosts of the services its scoped web plugins name in ExternalHosts.Declare",
   async run(ctx) {
     const repo = await ctx.repo();
     const pass = codegenPassOver(repo);
@@ -57,6 +58,7 @@ const check: Check = {
         content: await renderWebListEntries(pass),
       },
       ...(await renderServerContributors(pass)),
+      ...(await renderBrowserHostExternalHosts(pass)),
     ];
     for (const { file, content } of files) {
       const rel = relative(root, file);

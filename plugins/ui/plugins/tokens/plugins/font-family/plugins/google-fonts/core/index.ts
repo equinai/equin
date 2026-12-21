@@ -1,0 +1,1 @@
+export { googleFontsService } from "./service";

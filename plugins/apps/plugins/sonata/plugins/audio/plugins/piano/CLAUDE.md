@@ -7,7 +7,7 @@
 - Description: Sonata Instrument: a sampled acoustic grand piano (smplr SplendidGrandPiano) that sounds the Score during playback. Registers the splendid-grand-piano asset mirror so the acoustic piano's samples are served same-origin (offline-capable) rather than streamed from the remote CDN.
 - Web:
   - Contributes:
-    - `ExternalHosts.Declare` "smpldsnds.github.io"
+    - `ExternalHosts.Declare` "splendid-grand-piano"
     - `SonataAudio.Instrument` "Acoustic Piano"
   - Uses:
     - `apps/sonata/audio/instruments.assertInVoiceRange`

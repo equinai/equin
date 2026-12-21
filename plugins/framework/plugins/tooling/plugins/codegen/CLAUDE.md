@@ -127,11 +127,16 @@ The page side comes from the same derivation: `core/browser-host.generated.ts`
 and the worker's `start`), the scope `<PluginScope>` renders the host's subtree
 in. The scope is an upper bound: a page whose own composition lacks a scoped
 plugin renders less, so nothing ties it to the compositions shipping the host.
-Beside it: `hostReads` (below) and `externalHosts` — every
-`ExternalHosts.Declare` of the scoped web barrels, one entry per host (host,
-plugin, reason), read as text (`parseExternalHostsDeclarations`; an unreadable
-or malformed host throws). It is a registry-phase output (barrel-free, written before any barrel import),
-which `pre-barrel-manifests-complete` allows a barrel to reach.
+Beside it: `hostReads` (below). It is a registry-phase output (barrel-free,
+written before any barrel import), which `pre-barrel-manifests-complete`
+allows a barrel to reach. The host's `externalHosts`
+(`e2e/external-hosts.generated.ts`, `core/external-hosts.ts`) is not: it is
+written with the list catalog once every barrel is evaluated — each scoped
+web plugin's `ExternalHosts.Declare` entry names a declared service, and the
+hosts written are that service's as the external-service catalogue lists it
+(a service the catalogue does not list, lists with other hosts, or lists as
+download / subprocess / none, or a wildcard host, throws) — so only the
+host's e2e scripts read it, and `list-catalog-in-sync` holds it.
 
 ### The coverage guard (`core/browser-host-coverage.ts`)
 
@@ -395,6 +400,7 @@ wrapper fixpoint reads.
     - `renderBackendEntry`
     - `renderBarrelStubs`
     - `renderBrowserHost`
+    - `renderBrowserHostExternalHosts`
     - `renderBrowserHostScope`
     - `renderClaudeSettings`
     - `renderCollectedDirRegistry`

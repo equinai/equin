@@ -1,6 +1,7 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { SonataAudio } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/instruments/web";
 import { ExternalHosts } from "@plugins/framework/plugins/browser-server/web";
+import { SOUNDFONT_SAMPLES } from "../shared/service";
 import { GM_INSTRUMENTS, familyIcon } from "./gm";
 import { createSoundfontVoices } from "./voices";
 
@@ -24,9 +25,9 @@ export default {
       }),
     ),
     // A browser host's asset mirror fetches the samples from the CDN itself
-    // (memory cache, no disk): the one host it reaches.
+    // (memory cache, no disk): the one service it reaches.
     ExternalHosts.Declare({
-      hosts: ["gleitz.github.io"],
+      service: SOUNDFONT_SAMPLES,
       reason:
         "The General MIDI instruments' samples (the gm-soundfont asset mirror's remote).",
     }),

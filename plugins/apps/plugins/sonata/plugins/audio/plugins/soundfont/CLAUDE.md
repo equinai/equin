@@ -28,7 +28,7 @@ this plugin.
 - Web:
   - Contributes: 128 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `SonataAudio.Instrument` ×127
-    - `ExternalHosts.Declare` "gleitz.github.io"
+    - `ExternalHosts.Declare` "gm-soundfont"
   - Uses:
     - `apps/sonata/audio/instruments.assertInVoiceRange`
     - `apps/sonata/audio/instruments.InstrumentAssets`

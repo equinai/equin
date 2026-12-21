@@ -14403,7 +14403,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Core:
         - Exports (values): `PROTOTYPES_CATEGORY_ID`
       - Plugins:
-        - **`canvas`** — The prototype detail pane as a canvas of frames: the prototype (frame A reads and writes the shared option picks, every other frame holds its own), each with its own options chip and version stepper in its header, beside frames from contributed sources (FrameSource — the real app, from compare); one canvas-wide size & zoom chip (Responsive / device presets / custom, Fit or 10–200%, Whole page), a Width slider that resizes every frame and snaps to the presets, side-by-side or swipe, restart a frame from its initial state (a prototype's storage emptied, the real app reloaded at its original page; R for the selected one), keep-only with Undo, link and spread across frames; the whole canvas is remembered per pane for the browser tab's session, so a reload reopens it as it was left while a new pane starts fresh.
+        - **`canvas`** — The prototype detail pane as a canvas of frames: the prototype (frame A reads and writes the shared option picks, every other frame holds its own), each with its own options chip and version stepper in its header, beside frames from contributed sources (FrameSource — the real app, from compare); one canvas-wide size & zoom chip (Responsive / device presets / custom, Fit or 10–200%, Whole page), a Width slider that resizes every frame and snaps to the presets, side-by-side or swipe, restart a frame from its initial state (a prototype's storage emptied, the real app reloaded at its original page; R for the selected one), keep-only with Undo, link and spread across frames; the whole canvas is remembered per pane for the browser tab's session, so a reload reopens it as it was left while a new pane starts fresh. Lists unpkg (unpkg.com, where a prototype's frame loads React, ReactDOM and Babel) in the external-service catalogue.
           - Web:
             - Slots:
               - `prototypeDetailPane.Actions`
@@ -14422,7 +14422,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PrototypeVersionActions` ← `apps.prototypes.canvas`
             - Contributes:
               - `Pane.Register` "prototypes-detail"
-              - `ExternalHosts.Declare` "unpkg.com, fonts.googleapis.com, fonts.gstatic.com"
+              - `ExternalHosts.Declare` "google-fonts"
+              - `ExternalHosts.Declare` "unpkg"
               - `Hints.Hint` "prototypes.variants"
               - `ThemeEngine.SubTheme` "Prototype frame chips"
               - `ThemeEngine.SubTheme` "Prototype option rows"
@@ -14544,10 +14545,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `usePrototypeDetail`
               - `usePrototypeTitle`
               - `useWindowSize`
+          - Server:
+            - Contributes: `external-services` "unpkg"
+            - Uses: `integrations/billing.ExternalService`
           - Core:
             - Uses:
               - `hints.defineHint`
               - `hints.defineHintAnchor`
+              - `integrations/billing.declareBrowserService`
             - Exports (types):
               - `CanvasFrameStatus`
               - `CanvasLayout`
@@ -14565,6 +14570,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `layoutToggleLabel`
               - `optionsChipAnchor`
               - `PROTOTYPE_FRAME_KIND`
+              - `unpkgService`
               - `variantsHint`
           - Cross-plugin:
             - Uses tokens: 37 vars — full list in [`plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md`](../plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md)
@@ -15506,7 +15512,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`piano`** — Sonata Instrument: a sampled acoustic grand piano (smplr SplendidGrandPiano) that sounds the Score during playback. Registers the splendid-grand-piano asset mirror so the acoustic piano's samples are served same-origin (offline-capable) rather than streamed from the remote CDN.
               - Web:
                 - Contributes:
-                  - `ExternalHosts.Declare` "smpldsnds.github.io"
+                  - `ExternalHosts.Declare` "splendid-grand-piano"
                   - `SonataAudio.Instrument` "Acoustic Piano"
                 - Uses:
                   - `apps/sonata/audio/instruments.assertInVoiceRange`
@@ -15539,7 +15545,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Web:
                 - Contributes: 128 contributions — full list in [`plugins/apps/plugins/sonata/plugins/audio/plugins/soundfont/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/audio/plugins/soundfont/REFERENCE.md)
                   - `SonataAudio.Instrument` ×127
-                  - `ExternalHosts.Declare` "gleitz.github.io"
+                  - `ExternalHosts.Declare` "gm-soundfont"
                 - Uses:
                   - `apps/sonata/audio/instruments.assertInVoiceRange`
                   - `apps/sonata/audio/instruments.InstrumentAssets`
@@ -18664,7 +18670,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/website/live-demo`
               - Core:
                 - Exports (values):
-                  - `externalHosts`
                   - `WORKSPACE_DEMO_STORAGE`
                   - `workspaceDemo`
               - Structure:
@@ -41106,7 +41111,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`framework`** — Umbrella for framework primitives: web plugin SDK, server, central
   - Plugins:
-    - **`browser-server`** — A server that runs in the page's realm or across a worker's port — a third host of the unified live API (core: the BrowserServer interface; runtimeBrowserServer over a resource runtime booted in this realm; serveOverPort / portBrowserServer carrying one across a MessageChannel or a Web Worker). Web: browserServerTransport(server, { telemetry, frameBase }), the Transport a <TransportProvider> points a subtree at — in-memory sockets to its runtime, requests through its router, an inert central socket; attachFrameServing(worker, serviceWorkerUrl) serves the server's frame documents by URL through the host's frame-serving Service Worker (frames-sw.ts), giving the transport its frameBase. HostInputs.Supply: a plugin declares a value of the page's own server the page may hand a browser host (a page input). ExternalHosts.Declare: the third-party hosts a plugin's code loads from in the page, read statically into each browser host's externalHosts.
+    - **`browser-server`** — A server that runs in the page's realm or across a worker's port — a third host of the unified live API (core: the BrowserServer interface; runtimeBrowserServer over a resource runtime booted in this realm; serveOverPort / portBrowserServer carrying one across a MessageChannel or a Web Worker). Web: browserServerTransport(server, { telemetry, frameBase }), the Transport a <TransportProvider> points a subtree at — in-memory sockets to its runtime, requests through its router, an inert central socket; attachFrameServing(worker, serviceWorkerUrl) serves the server's frame documents by URL through the host's frame-serving Service Worker (frames-sw.ts), giving the transport its frameBase. HostInputs.Supply: a plugin declares a value of the page's own server the page may hand a browser host (a page input). ExternalHosts.Declare({ service, reason }): a declared third-party service (integrations/billing's declareBrowserService, or an http service's externalServiceSpec) a plugin's code loads from in the page; the build reads its hosts from the list catalog into each browser host's externalHosts.
       - Web:
         - Slots:
           - `HostInputs.Supply`
@@ -41117,6 +41122,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ExternalHosts.Declare` ← `apps.sonata.audio.piano`
           - `ExternalHosts.Declare` ← `apps.sonata.audio.soundfont`
           - `ExternalHosts.Declare` ← `map.google`
+          - `ExternalHosts.Declare` ← `ui.tokens.font-family.google-fonts`
         - Uses:
           - `primitives/networking.publishWsStatus`
           - `primitives/networking.Transport`
@@ -41193,6 +41199,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `integrations/google-maps/page-config`
           - `map/google`
           - `reports/crash`
+          - `ui/tokens/font-family/google-fonts`
       - Exemptions:
         - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Test helpers:
@@ -43457,6 +43464,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `renderBackendEntry`
               - `renderBarrelStubs`
               - `renderBrowserHost`
+              - `renderBrowserHostExternalHosts`
               - `renderBrowserHostScope`
               - `renderClaudeSettings`
               - `renderCollectedDirRegistry`
@@ -52426,6 +52434,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AnyExternalService`
           - `BalanceReading`
           - `BillingMeterHistory`
+          - `BrowserService`
           - `CatalogueEntry`
           - `Cost`
           - `CostKind`
@@ -52461,6 +52470,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Money`
           - `NoClientLimitDecl`
           - `OnLimit`
+          - `PageService`
           - `Period`
           - `PlanCycle`
           - `PlanReading`
@@ -52498,6 +52508,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CURRENCIES`
           - `CUSTOM_SERVICE`
           - `day`
+          - `declareBrowserService`
           - `declareDownloadService`
           - `declareExternalService`
           - `deleteCustomItem`
@@ -52563,16 +52574,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unconfirmedAt`
           - `WARN_FRACTION`
       - Cross-plugin:
-        - Imported by: 44 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
-          - `apps` ×11
+        - Imported by: 47 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
+          - `apps` ×12
           - `integrations` ×10
           - `infra` ×9
           - `media` ×5
           - `auth` ×3
-          - `ui` ×2
+          - `ui` ×3
           - `conversations/usage`
           - `debug/billing`
           - `installer`
+          - `map/google`
           - `primitives/file-viewer/office`
     - **`cloudflare`** — Stateless Cloudflare API client: listZones(token) (the zones a token can read), zoneOfHostname(zones, hostname) (the zone a hostname belongs to) and purgeCacheTags(token, zone, tags) (drop what the edge cached under a Cache-Tag) readEmailRouting(token, zone) (a zone's Email Routing settings, address rules and catch-all), and readCacheRules / writeCacheRules(token, zone, rules) (a zone's Cache Rules, read in order or replaced whole), every answer's v4 envelope zod-parsed and a refusal thrown in Cloudflare's own words. Takes the token per call. Declares Cloudflare's API (cloudflare) and its public DNS-over-HTTPS resolver (cloudflare-dns) in the external-service catalogue, both free.
       - Server:
@@ -53857,12 +53869,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `react-compiler:no-silent-skips` — `web/components/map-view.tsx` (debt)
       - `surface-parts/no-spacing-in-feature` — `.` (debt)
   - Plugins:
-    - **`google`** — Google Maps JavaScript API as the map renderer: draws GeoMap overlays (pins as overlays holding each pin's contributed content, Google's own places hidden, paths as polylines, areas as polygons, strokes in resolved theme tones), frames them once and then only from its Fit control, zooms the vector map on the wheel at the user's Scroll zoom speed setting, shows the live-map set-up action until a browser key is set, and replaces Google's silent grey map with an error card when the key is refused. Draws the Live map setup's Map ID preview map. Lazily loaded off the boot wave. Stores the Google map's settings (Scroll zoom speed) so Settings can edit them.
+    - **`google`** — Google Maps JavaScript API as the map renderer: draws GeoMap overlays (pins as overlays holding each pin's contributed content, Google's own places hidden, paths as polylines, areas as polygons, strokes in resolved theme tones), frames them once and then only from its Fit control, zooms the vector map on the wheel at the user's Scroll zoom speed setting, shows the live-map set-up action until a browser key is set, and replaces Google's silent grey map with an error card when the key is refused. Draws the Live map setup's Map ID preview map. Lazily loaded off the boot wave. Stores the Google map's settings (Scroll zoom speed) so Settings can edit them, and lists the Maps JavaScript API the page loads (google-maps-js) in the external-service catalogue.
       - Web:
         - Contributes:
           - `ConfigV2.WebRegister` "config"
           - `GeoMap.Renderer` "Google Maps" → `LazyBoundary`
-          - `ExternalHosts.Declare` "maps.googleapis.com, maps.gstatic.com, mapsresources-pa.googleapis.com, fonts.googleapis.com, fonts.gstatic.com"
+          - `ExternalHosts.Declare` "google-fonts"
+          - `ExternalHosts.Declare` "google-maps-js"
           - `LiveMapSetup.MapIdPreview` → `MapIdPreview`
         - Uses: 36 symbols — full list in [`plugins/map/plugins/google/REFERENCE.md`](../plugins/map/plugins/google/REFERENCE.md)
           - `integrations/google-maps` ×5
@@ -53889,8 +53902,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/loading.Loading`
           - `reports/render-loop.ForeignDomHost`
       - Server:
-        - Contributes: `ConfigV2.Register` "config"
-        - Uses: `config_v2.ConfigV2`
+        - Contributes:
+          - `ConfigV2.Register` "config"
+          - `external-services` "google-maps-js"
+        - Uses:
+          - `config_v2.ConfigV2`
+          - `integrations/billing.ExternalService`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --primary`
@@ -83899,14 +83916,27 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/theme-engine/theme-customizer.useTokenGroupEditor`
               - Cross-plugin:
                 - Uses tokens: `ui/tokens/density --space-sm`
-            - **`google-fonts`** — Loads the Google Fonts that the theme each scope selects asks for (the desktop's and every app's own), so a per-app font loads whether or not that app is focused.
+            - **`google-fonts`** — Loads the Google Fonts that the theme each scope selects asks for (the desktop's and every app's own), so a per-app font loads whether or not that app is focused. Exposes the google-fonts browser service (core: googleFontsService) that every page plugin loading Google Fonts names. Lists Google Fonts (google-fonts: fonts.googleapis.com and fonts.gstatic.com, loaded by the page) in the external-service catalogue.
               - Web:
-                - Contributes: `FontFamily.Root` → `GoogleFontsLoader`
+                - Contributes:
+                  - `FontFamily.Root` → `GoogleFontsLoader`
+                  - `ExternalHosts.Declare` "google-fonts"
                 - Uses:
+                  - `framework/browser-server.ExternalHosts`
                   - `ui/theme-engine.ThemeEngine`
                   - `ui/theme-engine.useThemes`
                   - `ui/theme-engine.useThemeSelections`
                   - `ui/tokens/font-family.FontFamily`
+              - Server:
+                - Contributes: `external-services` "google-fonts"
+                - Uses: `integrations/billing.ExternalService`
+              - Core:
+                - Uses: `integrations/billing.declareBrowserService`
+                - Exports (values): `googleFontsService`
+              - Cross-plugin:
+                - Imported by:
+                  - `apps/prototypes/canvas`
+                  - `map/google`
         - **`heatmap`** — Heatmap token group: the height, corners and gap of chart-kit's Heatmap cells, the fill of an empty cell (a count mixes chart-1 into it) and the row heads' width; every default is the look before the part existed. Its customizer section is the `customizer` child.
           - Web:
             - Contributes: `ThemeEngine.TokenGroup` "Heatmap"

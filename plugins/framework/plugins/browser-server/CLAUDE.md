@@ -214,13 +214,24 @@ from the page's chrome instead, declared by the plugin owning the value:
 
 ## Third-party hosts — `ExternalHosts.Declare`
 
-`web/`'s `ExternalHosts.Declare({ hosts, reason })`: the hosts a plugin's code
-loads from in the page or the worker (Google's map, the instruments' sample
-CDNs) — the one exception to "no request leaves the browser"; the page's own
-server is never one. Literal hosts, read statically by the browser-host
-codegen (codegen's `parseExternalHostsDeclarations` over the scoped web
-barrels) into each host's `externalHosts` (`core/browser-host.generated.ts`),
-which the demo's no-leak e2e holds every off-origin request to.
+`web/`'s `ExternalHosts.Declare({ service, reason })`: a third-party
+service a plugin's code loads from in the page or the worker (Google's map,
+Google Fonts, the instruments' sample CDNs) — the one exception to "no
+request leaves the browser"; the page's own server is never one. `service`
+is the declared service itself (`integrations/billing`): a
+`declareBrowserService` (a service only the page reaches — `google-maps-js`,
+`google-fonts`, `unpkg`) or an http service's `externalServiceSpec` (the
+piano and soundfont remotes, which the server's mirror downloads through its
+client too). Both are branded, so an object literal has no spelling (a
+spread copy of an http spec still type-checks — the build refuses it, its
+hosts compared with the catalogue's), and the hosts allowed are the
+service's own — never a second list. The build resolves every entry of the
+repo against the catalogue, and reads those of each host's scope from the
+list catalog (codegen's `external-hosts.ts`, with
+`list-catalog-gen`) into each browser host's `externalHosts`
+(`e2e/external-hosts.generated.ts`), refusing a service the catalogue does
+not list or lists with other hosts; the demo's no-leak e2e holds every
+off-origin request to it.
 
 ## web/: `browserServerTransport(server)`
 
@@ -299,7 +310,7 @@ reaching the server, detach on unmount).
 
 ## Plugin reference
 
-- Description: A server that runs in the page's realm or across a worker's port — a third host of the unified live API (core: the BrowserServer interface; runtimeBrowserServer over a resource runtime booted in this realm; serveOverPort / portBrowserServer carrying one across a MessageChannel or a Web Worker). Web: browserServerTransport(server, { telemetry, frameBase }), the Transport a <TransportProvider> points a subtree at — in-memory sockets to its runtime, requests through its router, an inert central socket; attachFrameServing(worker, serviceWorkerUrl) serves the server's frame documents by URL through the host's frame-serving Service Worker (frames-sw.ts), giving the transport its frameBase. HostInputs.Supply: a plugin declares a value of the page's own server the page may hand a browser host (a page input). ExternalHosts.Declare: the third-party hosts a plugin's code loads from in the page, read statically into each browser host's externalHosts.
+- Description: A server that runs in the page's realm or across a worker's port — a third host of the unified live API (core: the BrowserServer interface; runtimeBrowserServer over a resource runtime booted in this realm; serveOverPort / portBrowserServer carrying one across a MessageChannel or a Web Worker). Web: browserServerTransport(server, { telemetry, frameBase }), the Transport a <TransportProvider> points a subtree at — in-memory sockets to its runtime, requests through its router, an inert central socket; attachFrameServing(worker, serviceWorkerUrl) serves the server's frame documents by URL through the host's frame-serving Service Worker (frames-sw.ts), giving the transport its frameBase. HostInputs.Supply: a plugin declares a value of the page's own server the page may hand a browser host (a page input). ExternalHosts.Declare({ service, reason }): a declared third-party service (integrations/billing's declareBrowserService, or an http service's externalServiceSpec) a plugin's code loads from in the page; the build reads its hosts from the list catalog into each browser host's externalHosts.
 - Web:
   - Slots:
     - `HostInputs.Supply`
@@ -310,6 +321,7 @@ reaching the server, detach on unmount).
     - `ExternalHosts.Declare` ← `apps.sonata.audio.piano`
     - `ExternalHosts.Declare` ← `apps.sonata.audio.soundfont`
     - `ExternalHosts.Declare` ← `map.google`
+    - `ExternalHosts.Declare` ← `ui.tokens.font-family.google-fonts`
   - Uses:
     - `primitives/networking.publishWsStatus`
     - `primitives/networking.Transport`
@@ -386,6 +398,7 @@ reaching the server, detach on unmount).
     - `integrations/google-maps/page-config`
     - `map/google`
     - `reports/crash`
+    - `ui/tokens/font-family/google-fonts`
 - Exemptions:
   - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Test helpers:

@@ -489,7 +489,7 @@ navigation, so it starts from nothing remembered.
 
 ## Plugin reference
 
-- Description: The prototype detail pane as a canvas of frames: the prototype (frame A reads and writes the shared option picks, every other frame holds its own), each with its own options chip and version stepper in its header, beside frames from contributed sources (FrameSource — the real app, from compare); one canvas-wide size & zoom chip (Responsive / device presets / custom, Fit or 10–200%, Whole page), a Width slider that resizes every frame and snaps to the presets, side-by-side or swipe, restart a frame from its initial state (a prototype's storage emptied, the real app reloaded at its original page; R for the selected one), keep-only with Undo, link and spread across frames; the whole canvas is remembered per pane for the browser tab's session, so a reload reopens it as it was left while a new pane starts fresh.
+- Description: The prototype detail pane as a canvas of frames: the prototype (frame A reads and writes the shared option picks, every other frame holds its own), each with its own options chip and version stepper in its header, beside frames from contributed sources (FrameSource — the real app, from compare); one canvas-wide size & zoom chip (Responsive / device presets / custom, Fit or 10–200%, Whole page), a Width slider that resizes every frame and snaps to the presets, side-by-side or swipe, restart a frame from its initial state (a prototype's storage emptied, the real app reloaded at its original page; R for the selected one), keep-only with Undo, link and spread across frames; the whole canvas is remembered per pane for the browser tab's session, so a reload reopens it as it was left while a new pane starts fresh. Lists unpkg (unpkg.com, where a prototype's frame loads React, ReactDOM and Babel) in the external-service catalogue.
 - Web:
   - Slots:
     - `prototypeDetailPane.Actions`
@@ -508,7 +508,8 @@ navigation, so it starts from nothing remembered.
     - `PrototypeVersionActions` ← `apps.prototypes.canvas`
   - Contributes:
     - `Pane.Register` "prototypes-detail"
-    - `ExternalHosts.Declare` "unpkg.com, fonts.googleapis.com, fonts.gstatic.com"
+    - `ExternalHosts.Declare` "google-fonts"
+    - `ExternalHosts.Declare` "unpkg"
     - `Hints.Hint` "prototypes.variants"
     - `ThemeEngine.SubTheme` "Prototype frame chips"
     - `ThemeEngine.SubTheme` "Prototype option rows"
@@ -630,10 +631,14 @@ navigation, so it starts from nothing remembered.
     - `usePrototypeDetail`
     - `usePrototypeTitle`
     - `useWindowSize`
+- Server:
+  - Contributes: `external-services` "unpkg"
+  - Uses: `integrations/billing.ExternalService`
 - Core:
   - Uses:
     - `hints.defineHint`
     - `hints.defineHintAnchor`
+    - `integrations/billing.declareBrowserService`
   - Exports (types):
     - `CanvasFrameStatus`
     - `CanvasLayout`
@@ -651,6 +656,7 @@ navigation, so it starts from nothing remembered.
     - `layoutToggleLabel`
     - `optionsChipAnchor`
     - `PROTOTYPE_FRAME_KIND`
+    - `unpkgService`
     - `variantsHint`
 - Cross-plugin:
   - Uses tokens: 37 vars — full list in [REFERENCE.md](./REFERENCE.md)

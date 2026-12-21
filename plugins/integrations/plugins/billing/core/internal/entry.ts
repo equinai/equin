@@ -58,15 +58,18 @@ export type ServiceEntry = {
    * How equin reaches it: `http` through its metered client (`hosts` the
    * hosts that client may call), `download` — pinned files equin's
    * dependency installer fetches with curl (`infra/deps`' `download`), its
-   * `hosts` the hosts those downloads start at — `subprocess` through a
-   * program equin runs (the Claude CLI), or `none` — equin never calls it, it
-   * only bills (a plan, a credit). Only `http` has a client; only `http` and
-   * `download` have hosts.
+   * `hosts` the hosts those downloads start at — `browser` — a page's code
+   * loads from it (a map's script and tiles, a prototype's CDN scripts), its
+   * `hosts` the hosts the page reaches — `subprocess` through a program equin
+   * runs (the Claude CLI), or `none` — equin never calls it, it only bills (a
+   * plan, a credit). Only `http` has a client; only `http`, `download` and
+   * `browser` have hosts.
    */
   readonly transport: ServiceTransport;
   /**
-   * Every host its client calls (a request to any other is refused), or that
-   * its downloads start at. Empty unless `http` or `download`.
+   * Every host its client calls (a request to any other is refused), that
+   * its downloads start at, or that a page loads from. Empty unless `http`,
+   * `download` or `browser`.
    */
   readonly hosts: readonly string[];
   /**
@@ -99,7 +102,8 @@ export type ServiceEntry = {
 };
 
 /** How equin reaches a service. */
-export type ServiceTransport = "http" | "download" | "subprocess" | "none";
+export type ServiceTransport =
+  "http" | "download" | "browser" | "subprocess" | "none";
 
 /** Any service handle, as the catalogue takes it. */
 export interface AnyExternalService {
@@ -217,6 +221,69 @@ export function declareDownloadService<
     hosts: entry.hosts as readonly HostsOf<S>[],
   } as DownloadService<HostsOf<S>>;
 }
+
+/**
+ * The brand only `declareBrowserService` puts on a browser service (a type,
+ * never exported): an API that takes one (`framework/browser-server`'s
+ * `ExternalHosts.Declare`) cannot be handed a look-alike object naming hosts
+ * no catalogue service declares.
+ */
+declare const BROWSER_SERVICE: unique symbol;
+
+/**
+ * A service only a page's code reaches (`transport: "browser"`): a script,
+ * tiles, fonts or samples the browser loads from the provider itself, never
+ * through a backend client. Its `hosts` are exact literal types.
+ */
+export interface BrowserService<
+  H extends string = string,
+> extends AnyExternalService {
+  readonly [BROWSER_SERVICE]: true;
+  readonly id: string;
+  readonly entry: MeteredEntry<Record<never, never>>;
+  /** The exact hosts the page loads from, each a literal type. */
+  readonly hosts: readonly H[];
+}
+
+/**
+ * Declare a service a page's code loads from (`transport: "browser"`): the
+ * Maps JavaScript API's script and tiles, a prototype frame's CDN scripts and
+ * web fonts. No backend calls it, so it has no client and no meters (what it
+ * costs and limits is said in words), and neither the egress audit nor
+ * `billing:no-undeclared-host` counts its hosts as callable from the backend.
+ * `hosts` are exact (what a browser host's no-leak test holds the page to).
+ * The page's plugin names it in `ExternalHosts.Declare({ service, reason })`
+ * (`framework/browser-server`); the owning plugin lists
+ * `ExternalService(handle)` in a server barrel, like any other.
+ */
+export function declareBrowserService<
+  const S extends Omit<ServiceSpec, "hosts" | "freeCalls"> & {
+    hosts: readonly string[];
+    cost: { readonly uncounted: string } | { readonly free: string };
+    limits: { readonly uncounted: string } | { readonly none: string };
+  },
+>(spec: S): BrowserService<HostsOf<S>> {
+  const entry = serviceEntryOf(spec, "browser");
+  for (const host of entry.hosts)
+    if (host.startsWith("*."))
+      throw new Error(
+        `[billing] ${spec.id}: a browser service names the exact hosts the page loads from, not "${host}"`,
+      );
+  return {
+    id: spec.id,
+    entry: entry as MeteredEntry<Record<never, never>>,
+    hosts: entry.hosts as readonly HostsOf<S>[],
+  } as BrowserService<HostsOf<S>>;
+}
+
+/**
+ * A service a page's code may reach: one only the page loads from
+ * (`declareBrowserService`), or an http service whose spec the page names too
+ * (`externalServiceSpec`: a browser host's asset mirror fetches the remote the
+ * server's mirror downloads through its client). Both carry `id` and `hosts`
+ * as plain data, and only their declaring functions make one.
+ */
+export type PageService = BrowserService | ExternalServiceSpec;
 
 /**
  * An https URL on one of a service's declared hosts: `https://<host>/<path>`.
@@ -354,7 +421,9 @@ export function serviceEntryOf(
       `[billing] ${spec.id}: runtime hosts say, in words, which hosts they are`,
     );
   if (
-    (transport === "http" || transport === "download") &&
+    (transport === "http" ||
+      transport === "download" ||
+      transport === "browser") &&
     hosts.length === 0 &&
     runtime === null
   )

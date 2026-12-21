@@ -3,6 +3,8 @@ import { GeoMap } from "@plugins/map/web";
 import { ConfigV2 } from "@plugins/config_v2/web";
 import { ExternalHosts } from "@plugins/framework/plugins/browser-server/web";
 import { googleMapConfig } from "../shared/config";
+import { googleMapsJsService } from "../shared/service";
+import { googleFontsService } from "@plugins/ui/plugins/tokens/plugins/font-family/plugins/google-fonts/core";
 import {
   LiveMapSetup,
   MapsMapAccessAction,
@@ -27,18 +29,16 @@ export default {
       AccessAction: MapsMapAccessAction,
       useReadiness: useGoogleMapReadiness,
     }),
-    // Google's Maps JavaScript API loads its script, tiles, fonts and the
-    // vector map's styles from Google, keyed by the page's public browser key.
+    // Google's Maps JavaScript API loads its script, tiles and the vector
+    // map's styles from Google, keyed by the page's public browser key, and
+    // its font from Google Fonts.
     ExternalHosts.Declare({
-      hosts: [
-        "maps.googleapis.com",
-        "maps.gstatic.com",
-        "mapsresources-pa.googleapis.com",
-        "fonts.googleapis.com",
-        "fonts.gstatic.com",
-      ],
-      reason:
-        "Google's Maps JavaScript API: its script, tiles, fonts and map styles.",
+      service: googleMapsJsService,
+      reason: "Google's Maps JavaScript API: its script, tiles and map styles.",
+    }),
+    ExternalHosts.Declare({
+      service: googleFontsService,
+      reason: "The Maps JavaScript API's Roboto, from Google Fonts.",
     }),
     // The Live map setup's Map ID check draws its preview map here.
     LiveMapSetup.MapIdPreview({ match: "preview", component: MapIdPreview }),

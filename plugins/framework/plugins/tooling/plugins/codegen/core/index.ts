@@ -286,6 +286,7 @@ export type {
 } from "./browser-host-coverage";
 export {
   generateServerContributors,
+  renderBrowserHostExternalHosts,
   renderServerContributors,
   renderWebListEntries,
   renderWebLists,

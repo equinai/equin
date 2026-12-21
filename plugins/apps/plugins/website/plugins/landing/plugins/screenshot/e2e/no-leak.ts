@@ -84,7 +84,7 @@
  */
 import type { Locator, Page, WebSocket } from "playwright";
 import { tapSharedSocket } from "@plugins/primitives/plugins/networking/e2e";
-import { externalHosts } from "@plugins/apps/plugins/website/plugins/demos/plugins/workspace/core";
+import { externalHosts } from "@plugins/apps/plugins/website/plugins/demos/plugins/workspace/e2e";
 import { CANVAS_FRAME_ATTR } from "@plugins/apps/plugins/prototypes/plugins/canvas/core";
 import {
   closeLauncherGrid,

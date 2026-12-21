@@ -14,3 +14,4 @@ export {
 } from "./frame-attrs";
 export type { CanvasFrameStatus, CanvasLayout } from "./frame-attrs";
 export { optionsChipAnchor, variantsHint } from "./hints";
+export { unpkgService } from "./unpkg-service";

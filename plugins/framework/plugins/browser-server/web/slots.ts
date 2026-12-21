@@ -1,5 +1,6 @@
 import { defineSlot } from "@plugins/framework/plugins/web-sdk/core";
 import type { LiveValue } from "@plugins/network/plugins/live/core";
+import type { PageService } from "@plugins/integrations/plugins/billing/core";
 
 /**
  * A page input (`pageInput`, core): a value of the PAGE's own server that a
@@ -18,22 +19,25 @@ export const HostInputs = {
 };
 
 /**
- * Third-party hosts a plugin's code loads from in the page (a map's script
+ * A third-party service a plugin's code loads from in the page (a map's script
  * and tiles, an instrument's samples): the one exception to a browser host's
- * "no request leaves the browser" — never the page's own server. Literal
- * hosts, read statically by the browser-host codegen into each host's
- * `externalHosts`, which the demo's no-leak e2e holds every off-origin
- * request to.
+ * "no request leaves the browser" — never the page's own server. Named as the
+ * declared service itself (`integrations/billing`: `declareBrowserService`,
+ * or an http service's `externalServiceSpec`), so its hosts are the
+ * catalogue's, never a second list. The build reads every contribution's
+ * service from the list catalog into each browser host's `externalHosts`
+ * (and refuses a service the catalogue does not list), which the demo's
+ * no-leak e2e holds every off-origin request to.
  */
 export interface ExternalHostsDeclaration {
-  /** Exact host names (`maps.googleapis.com`), no scheme, port or path. */
-  hosts: readonly string[];
-  /** Why the plugin reaches them. */
+  /** The declared service the page reaches: its hosts are the ones allowed. */
+  service: PageService;
+  /** Why the plugin reaches it. */
   reason: string;
 }
 
 export const ExternalHosts = {
   Declare: defineSlot<ExternalHostsDeclaration>({
-    docLabel: (p) => p.hosts.join(", "),
+    docLabel: (p) => p.service.id,
   }),
 };

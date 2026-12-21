@@ -46,6 +46,13 @@ export interface BrowserHostDecl {
   generated: string;
   /** Repo-relative `core/browser-host.generated.ts` — the page's scope (`browserHost`). */
   scopeGenerated: string;
+  /**
+   * Repo-relative `e2e/external-hosts.generated.ts` — the third-party hosts
+   * the page may reach (`externalHosts`), written with the list catalog and
+   * read by the host's e2e scripts only (no barrel loads it: it is written
+   * after every barrel is evaluated).
+   */
+  externalHostsGenerated: string;
 }
 
 /** Every browser host the repo declares. */
@@ -61,6 +68,7 @@ export function discoverBrowserHosts(repo: RepoFiles): BrowserHostDecl[] {
       snapshotEntry: path.replace(/\.composition\.ts$/, ".snapshot.ts"),
       generated: path.replace(/\.composition\.ts$/, ".generated.ts"),
       scopeGenerated: `plugins/${m[1]!}/core/browser-host.generated.ts`,
+      externalHostsGenerated: `plugins/${m[1]!}/e2e/external-hosts.generated.ts`,
     });
   }
   return hosts.sort((a, b) => a.pluginPath.localeCompare(b.pluginPath));

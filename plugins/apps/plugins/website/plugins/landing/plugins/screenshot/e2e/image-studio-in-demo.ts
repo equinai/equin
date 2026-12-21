@@ -27,7 +27,7 @@
  */
 import type { Locator, Page, WebSocket } from "playwright";
 import { pickFromLauncher } from "@plugins/apps-core/plugins/app-launcher/e2e";
-import { externalHosts } from "@plugins/apps/plugins/website/plugins/demos/plugins/workspace/core";
+import { externalHosts } from "@plugins/apps/plugins/website/plugins/demos/plugins/workspace/e2e";
 import { DEMO_IMAGES } from "@plugins/apps/plugins/website/plugins/demos/plugins/workspace/plugins/story/core";
 import {
   arg,

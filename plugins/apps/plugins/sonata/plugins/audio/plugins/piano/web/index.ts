@@ -1,6 +1,7 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { SonataAudio } from "@plugins/apps/plugins/sonata/plugins/audio/plugins/instruments/web";
 import { ExternalHosts } from "@plugins/framework/plugins/browser-server/web";
+import { PIANO_SAMPLES } from "../shared/service";
 import { createVoices } from "./voices";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 
@@ -9,9 +10,9 @@ export default {
     "Sonata Instrument: a sampled acoustic grand piano (smplr SplendidGrandPiano) that sounds the Score during playback.",
   contributions: [
     // A browser host's asset mirror fetches the samples from the CDN itself
-    // (memory cache, no disk): the one host it reaches.
+    // (memory cache, no disk): the one service it reaches.
     ExternalHosts.Declare({
-      hosts: ["smpldsnds.github.io"],
+      service: PIANO_SAMPLES,
       reason:
         "The grand piano's samples (the splendid-grand-piano asset mirror's remote).",
     }),

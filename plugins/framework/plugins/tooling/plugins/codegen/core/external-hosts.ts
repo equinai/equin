@@ -1,64 +1,143 @@
-// Third-party hosts declared in a web barrel, read statically as text: each
-// `ExternalHosts.Declare({ hosts: ["…"], reason: "…" })` contribution
-// (`framework/browser-server/web`). The browser-host codegen reads them into
-// a host's `externalHosts`; a value it cannot read is refused, never dropped.
+// A browser host's third-party hosts, generated from the list catalog: every
+// `ExternalHosts.Declare({ service, reason })` entry (`framework/browser-server`
+// web) of a web plugin in the host's page scope names a declared service
+// (`integrations/billing`), and the hosts written are that service's hosts as
+// the external-service catalogue lists them — never a list of their own.
+// Written as the host's `e2e/external-hosts.generated.ts` once every barrel is
+// evaluated (with the list catalog) — so no barrel may load it; its e2e
+// scripts read it — and held to this render by `list-catalog-in-sync`.
 
-import {
-  findMarkerCalls,
-  maskSource,
-} from "@plugins/plugin-meta/plugins/parse-utils/core";
+/** The web list `ExternalHosts.Declare` contributes to (its declaring plugin + key). */
+export const EXTERNAL_HOSTS_LIST = "framework.browser-server.declare";
 
-/** One declaration: its hosts and why. */
-export interface ExternalHostsDecl {
-  hosts: string[];
+/** The catalogue's server data list (`ExternalService`'s debug name). */
+export const EXTERNAL_SERVICES_LIST = "external-services";
+
+/** One allowed host, as the generated `externalHosts` lists it. */
+export interface HostExternalHost {
+  host: string;
+  service: string;
+  plugin: string;
   reason: string;
 }
 
-/** A host name as declared: lowercase labels, no scheme, port or path. */
-const HOST_RE =
-  /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+/** A web list entry as the list catalog holds it. */
+export interface WebEntryFact {
+  list: string;
+  plugin: string;
+  json: string;
+}
 
-const STRING_RE = /"([^"\\]*)"/g;
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+const isStringList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === "string");
 
 /**
- * Every `ExternalHosts.Declare({ … })` call in `source` (comments and
- * strings masked when locating it). `hosts` must be an array of string
- * literals and `reason` one string literal (or a concatenation of them);
- * anything else throws, naming the call.
+ * The hosts `webPlugins` may reach: each `ExternalHosts.Declare` entry of one
+ * of them, resolved against the catalogue (`catalogue`: the external-service
+ * list's entries as JSON). Throws — naming the plugin — on an entry whose
+ * service the catalogue does not list, lists with other hosts (a copy of a
+ * spec, not the spec), lists as a service the page cannot reach (no hosts, a
+ * download, a subprocess) or names with a wildcard or runtime host the page's
+ * test cannot hold a request to. Sorted by host, then plugin.
  */
-export function parseExternalHostsDeclarations(
-  source: string,
-): ExternalHostsDecl[] {
-  const masked = maskSource(source);
-  const out: ExternalHostsDecl[] = [];
-  for (const call of findMarkerCalls(source, "Declare")) {
-    if (!/\bExternalHosts\.$/.test(masked.slice(0, call.index))) continue;
-    const args = call.argsText;
-    const hostsList = /\bhosts\s*:\s*\[([^\]]*)\]/.exec(args);
-    const reason = /\breason\s*:\s*((?:"[^"\\]*"\s*\+?\s*)+)/.exec(args);
-    if (hostsList === null || reason === null) {
+export function externalHostsOf(
+  label: string,
+  entries: readonly WebEntryFact[],
+  catalogue: readonly string[],
+  webPlugins: ReadonlySet<string>,
+): HostExternalHost[] {
+  const services = new Map<string, Record<string, unknown>>();
+  for (const json of catalogue) {
+    const entry: unknown = JSON.parse(json);
+    if (isRecord(entry) && typeof entry.id === "string")
+      services.set(entry.id, entry);
+  }
+  const out: HostExternalHost[] = [];
+  for (const e of entries) {
+    if (e.list !== EXTERNAL_HOSTS_LIST || !webPlugins.has(e.plugin)) continue;
+    const where = `${label}: ${e.plugin}'s ExternalHosts.Declare`;
+    const fact: unknown = JSON.parse(e.json);
+    const service = isRecord(fact) ? fact.service : undefined;
+    const reason = isRecord(fact) ? fact.reason : undefined;
+    if (
+      !isRecord(service) ||
+      typeof service.id !== "string" ||
+      !isStringList(service.hosts)
+    ) {
       throw new Error(
-        `ExternalHosts.Declare(${args.trim()}) must spell \`hosts\` as an array of string literals and \`reason\` as a string literal — it is read statically.`,
+        `${where} names no service: \`service\` is a declared service (integrations/billing's declareBrowserService, or an http service's externalServiceSpec).`,
       );
     }
-    const hosts = [...hostsList[1]!.matchAll(STRING_RE)].map((m) => m[1]!);
-    const rest = hostsList[1]!.replace(STRING_RE, "").replace(/[\s,]/g, "");
-    if (hosts.length === 0 || rest !== "") {
+    if (typeof reason !== "string" || reason.trim() === "") {
+      throw new Error(`${where} (${service.id}) says why, in \`reason\`.`);
+    }
+    const listed = services.get(service.id);
+    if (listed === undefined) {
       throw new Error(
-        `ExternalHosts.Declare: \`hosts: [${hostsList[1]!.trim()}]\` must be a non-empty array of string literals.`,
+        `${where} names "${service.id}", which no plugin lists in the external-service catalogue: list it with \`ExternalService(handle)\` in its owner's server contributions.`,
+      );
+    }
+    const transport = listed.transport;
+    if (transport !== "http" && transport !== "browser") {
+      throw new Error(
+        `${where} names "${service.id}", a ${String(transport)} service: a page reaches only a browser or an http service.`,
+      );
+    }
+    const hosts = isStringList(listed.hosts) ? listed.hosts : [];
+    const named = service.hosts;
+    const sameSet =
+      hosts.length === named.length &&
+      [...hosts].sort().join(" ") === [...named].sort().join(" ");
+    if (hosts.length === 0 || !sameSet) {
+      throw new Error(
+        `${where} names "${service.id}" with hosts [${named.join(", ")}], and the catalogue lists [${hosts.join(", ")}]: name the service's own spec, never a copy.`,
       );
     }
     for (const host of hosts) {
-      if (!HOST_RE.test(host)) {
+      if (host.startsWith("*.")) {
         throw new Error(
-          `ExternalHosts.Declare: "${host}" is not a host name (lowercase, no scheme, port or path).`,
+          `${where} names "${service.id}", whose host "${host}" is a wildcard: a browser host allows exact hosts only.`,
         );
       }
+      out.push({ host, service: service.id, plugin: e.plugin, reason });
     }
-    out.push({
-      hosts,
-      reason: [...reason[1]!.matchAll(STRING_RE)].map((m) => m[1]!).join(""),
-    });
   }
-  return out;
+  return out.sort(
+    (a, b) =>
+      a.host.localeCompare(b.host) ||
+      a.plugin.localeCompare(b.plugin) ||
+      a.service.localeCompare(b.service),
+  );
+}
+
+/** The generated file's text. */
+export function renderExternalHosts(
+  hosts: readonly HostExternalHost[],
+): string {
+  return [
+    "// DO NOT EDIT — autogenerated by `./equin build`",
+    "// (see plugins/framework/plugins/tooling/plugins/codegen/core/external-hosts.ts).",
+    "",
+    "/**",
+    " * The third-party hosts the scoped page may reach: each the host of a",
+    " * declared service (integrations/billing) a scoped web plugin names in",
+    ' * `ExternalHosts.Declare` — the one exception to "no request leaves the',
+    " * browser\". The page's own server is never one.",
+    " */",
+    "export const externalHosts: readonly {",
+    "  readonly host: string;",
+    "  readonly service: string;",
+    "  readonly plugin: string;",
+    "  readonly reason: string;",
+    "}[] = [",
+    ...hosts.map(
+      (h) =>
+        `  { host: ${JSON.stringify(h.host)}, service: ${JSON.stringify(h.service)}, plugin: ${JSON.stringify(h.plugin)}, reason: ${JSON.stringify(h.reason)} },`,
+    ),
+    "];",
+    "",
+  ].join("\n");
 }

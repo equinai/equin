@@ -34,6 +34,13 @@ import { scanFiles } from "./file-scans";
 import { JOB_READS_SCAN } from "./job-reads.scan";
 import { writeGenerated } from "./write-generated";
 import type { CodegenPass } from "./codegen-pass";
+import { discoverBrowserHosts, resolveHostScope } from "./browser-host-scope";
+import { buildRegistryGenContext } from "./plugin-registry-gen";
+import {
+  EXTERNAL_SERVICES_LIST,
+  externalHostsOf,
+  renderExternalHosts,
+} from "./external-hosts";
 
 /**
  * The list catalog: what the build knows about every contributed list, web
@@ -448,6 +455,51 @@ export async function generateServerContributors({
     file: webListEntriesPath(pass.root),
     content: await renderWebListEntries(pass),
   });
+  for (const f of await renderBrowserHostExternalHosts(pass))
+    await writeGenerated(f);
+}
+
+/**
+ * Each browser host's `e2e/external-hosts.generated.ts`, in memory: the
+ * hosts of the services its scoped web plugins name in
+ * `ExternalHosts.Declare`, read from the evaluated web entries and the
+ * external-service catalogue (`external-hosts.ts`). Every declaration of the
+ * repo is resolved first, so one outside any host's scope is held to the
+ * catalogue too. Here, not with the host's
+ * graph: those are written before any barrel is evaluated.
+ */
+export async function renderBrowserHostExternalHosts(
+  pass: CodegenPass,
+): Promise<{ file: AppPath; content: string }[]> {
+  const entries = await collectWebEntries(pass);
+  const catalogue = (
+    (await collectServerLists(pass)).entries[EXTERNAL_SERVICES_LIST] ?? []
+  ).map((e) => e.json);
+  // Every declaration of the repo is held to the catalogue, in a host's
+  // scope or not: a service a page names is always one the catalogue lists.
+  externalHostsOf(
+    "every web plugin",
+    entries,
+    catalogue,
+    new Set(entries.map((e) => e.plugin)),
+  );
+  const ctx = await buildRegistryGenContext(pass);
+  const out: { file: AppPath; content: string }[] = [];
+  for (const host of discoverBrowserHosts(await ctx.repo())) {
+    const scope = await resolveHostScope(ctx, host);
+    out.push({
+      file: joinAppPath(pass.root, host.externalHostsGenerated),
+      content: renderExternalHosts(
+        externalHostsOf(
+          scope.label,
+          entries,
+          catalogue,
+          new Set<string>(scope.webPlugins),
+        ),
+      ),
+    });
+  }
+  return out;
 }
 
 // ── Web lists ────────────────────────────────────────────────────────────────
