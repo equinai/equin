@@ -36,6 +36,27 @@ describe("bare-tsc guard", () => {
       "env FOO=1 npx tsc --noEmit",
       "echo . | xargs tsc --noEmit -p",
       "npx tsc --noEmit plugins/foo/a.ts",
+      // ESLint: the root config is type-aware (projectService).
+      "npx eslint .",
+      "bunx eslint plugins/foo/a.ts",
+      "npm exec eslint .",
+      "./node_modules/.bin/eslint plugins",
+      "node node_modules/eslint/bin/eslint.js .",
+      "npx -p tsc eslint",
+      // Bun 1.5's own type checker and type-aware linter, skipping the script.
+      "bun check --no-script",
+      "bun check --no-script -i plugins/foo",
+      "bun lint --no-script --type-aware",
+      "bun lint --no-script --type-aware --timing -f json",
+      "cd plugins/wish && bun check",
+      "cd plugins/wish && bun lint --type-aware",
+      "bun --cwd=plugins/wish check",
+      "bun --no-script check",
+      "bun --no-script lint --type-aware",
+      "bun check --no-script --all",
+      "bun check --no-script --aot --explain=json",
+      "bun check --no-script --threads 4",
+      "npx eslint --rule 'no-console: off' plugins/foo/a.ts",
     ]) {
       test(cmd, () => expect(kind(cmd)).toBe("deny"));
     }
@@ -55,14 +76,28 @@ describe("bare-tsc guard", () => {
       "npx tsc --showConfig -p .",
       "./equin check type-check",
       "npx prettier --check .",
-      "npm exec eslint .",
       "bun install",
+      // Routed by the root package.json to ./equin check type-check.
+      "bun check",
+      "bun lint",
+      "bun lint --type-aware",
+      "bun run check",
+      "bun check foo.ts",
+      // Prints only, or no types.
+      "npx eslint --version",
+      "npx eslint --print-config a.ts",
+      "bun lint --no-script --rules",
+      "bun lint --no-script --doctor",
+      "bun check --no-script --help",
+      "cd plugins/wish && bun lint",
+      "npx eslint /tmp/x.ts",
+      "npx eslint --rule 'no-console: off' /tmp/x.ts",
+      "bun lint --no-script --type-aware -f json /tmp/x.ts",
       "rg -n tsc plugins",
       "echo npx tsc --noEmit",
       "npm test",
       "npm run tsc-foo",
       "bun run typecheck",
-      "npx -p tsc eslint",
       "npx tsc --noEmit /tmp/x.ts",
       "npx tsc -p /tmp/proj",
       "cd /tmp/proj && npx tsc --noEmit",
@@ -71,6 +106,10 @@ describe("bare-tsc guard", () => {
     }
     test("tsc outside any equin checkout", () => {
       expect(kind("npx tsc --noEmit -p .", OUTSIDE)).toBe("allow");
+    });
+    test("bun check / lint outside any equin checkout", () => {
+      expect(kind("bun check --no-script", OUTSIDE)).toBe("allow");
+      expect(kind("bun lint --no-script --type-aware", OUTSIDE)).toBe("allow");
     });
   });
 });

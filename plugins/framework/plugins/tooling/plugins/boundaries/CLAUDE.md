@@ -312,7 +312,7 @@ takes a `debt` exemption on the check's id.
     - `framework/tooling/codegen/composition-registries` (1 debt)
     - `framework/tooling/collected-dir/discovery` (1 debt)
     - `framework/tooling/format` (5 debt)
-    - `framework/tooling/guards` (12 debt)
+    - `framework/tooling/guards` (13 debt)
     - `framework/tooling/import-closure` (1 debt)
     - `framework/tooling/lint` (2 debt)
     - `framework/tooling/web-artifacts` (24 debt)

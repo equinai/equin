@@ -259,17 +259,31 @@ write by WHERE it lands asks it, never rebuilds it.
 
 ## The type checker runs admitted
 
-`bare-tsc` (Bash) refuses the TypeScript compiler run over an equin checkout
-in any spelling (`tsc`, `npx`/`bunx`/`pnpx tsc`, `npm exec`/`bun x`/`bun run`/
-`pnpm`/`yarn tsc`, `node …/tsc`, `typescript/lib/tsc.js`), and points at
-`./equin check type-check`. A checkout's tsconfig is one ~11k-file project:
-a bare run grows to 4.1–4.5 GB in under 30 s with no host grant, so admission
+`bare-tsc` (Bash) refuses every command that loads the whole repo program
+over an equin checkout outside host admission, and points at
+`./equin check type-check`. It judges the load, not one tool:
+
+- **tsc**, in any spelling (`tsc`, `npx`/`bunx`/`pnpx tsc`, `npm exec`/`bun x`/
+  `bun run`/`pnpm`/`yarn tsc`, `node …/tsc`, `typescript/lib/tsc.js`);
+- **ESLint**, in the same spellings: the root `eslint.config.ts` sets
+  `projectService: true`, so any lint over the checkout builds the program;
+- **Bun 1.5's `bun check`** (22,545 files, 2.3 GB peak) **and `bun lint
+  --type-aware`** (18 threads, 5.4 GB peak, 191 s; both measured 2026-12-21)
+  — only where they skip the script. Bun runs a same-named package.json script
+  in place of its own command, and the root package.json's `check` / `lint`
+  scripts are type-check's router (`type-check/scripts/bun-entry.ts`): plain
+  `bun check`, `bun lint`, `bun run check` from the root run
+  `./equin check type-check`, admitted, and pass. Refused: `--no-script`, and
+  a cwd whose nearest package.json is a plugin's (it has no such script).
+
+A bare tsc grows to 4.1–4.5 GB in under 30 s with no host grant, so admission
 never reserved it. On 2026-11-25 agents ran it 17 times, and every minute past
 20k compressor decompressions/s had one running beside an admitted build —
 including the three duress episodes (15:05, 18:21, 22:50 UTC) that stretched
 main's git, read and flush waits to 3–7 s. Info-only flags (`--version`,
-`--help`, `--showConfig`) and a tsc outside any checkout pass. A guard, not
-the fix: agent shell children are unadmitted in general (task-1795648323-aq17ba).
+`--help`, `--showConfig`, eslint's `--print-config`, bun lint's `--rules` /
+`--doctor`) and a run outside any checkout pass. A guard, not the fix: agent
+shell children are unadmitted in general (task-1795648323-aq17ba).
 
 ## The stash stack is shared, so agents don't use it
 
@@ -610,10 +624,10 @@ can blind or deafen all of them at once.
     - `timed-fs/no-untimed-fs-read` — `bin/bootstrap.ts` (sanctioned)
     - `owned-fd/no-raw-fd-close` — `bin/bootstrap.ts` (sanctioned)
     - `guard-path-safety/no-adhoc-path-resolve` — `core/guards/main-edits.ts` (sanctioned)
-    - `user-path/no-sync-fs` — `core/context.ts`, `core/real-path.ts`, `core/git-target.ts`, `core/guards/poll-loop.ts`, `core/walk-scope.ts` (sanctioned)
+    - `user-path/no-sync-fs` — `core/context.ts`, `core/real-path.ts`, `core/git-target.ts`, `core/guards/poll-loop.ts`, `core/package-script.ts`, `core/walk-scope.ts` (sanctioned)
     - `python/no-system-python` — `core` (sanctioned)
-    - `boundaries/no-platform-api` — `core/agent-ops.ts`, `core/argv.ts`, `core/context.ts`, `core/real-path.ts`, `core/git-target.ts`, `core/informed-once.ts`, `core/guards/git-diff-main.ts`, `core/guards/main-edits.ts`, `core/guards/poll-loop.ts`, `core/parse-shell.ts`, `core/stop-guard.ts`, `core/walk-scope.ts` (debt)
-    - `blocking-fs/sync-named` — `core/agent-ops.ts`, `core/context.ts`, `core/git-target.ts`, `core/guards/data-root-writes.ts`, `core/guards/git-diff-main.ts`, `core/guards/poll-loop.ts`, `core/informed-once.ts`, `core/walk-scope.ts` (sanctioned)
+    - `boundaries/no-platform-api` — `core/agent-ops.ts`, `core/argv.ts`, `core/context.ts`, `core/real-path.ts`, `core/git-target.ts`, `core/informed-once.ts`, `core/package-script.ts`, `core/guards/git-diff-main.ts`, `core/guards/main-edits.ts`, `core/guards/poll-loop.ts`, `core/parse-shell.ts`, `core/stop-guard.ts`, `core/walk-scope.ts` (debt)
+    - `blocking-fs/sync-named` — `core/agent-ops.ts`, `core/context.ts`, `core/git-target.ts`, `core/guards/bare-tsc.ts`, `core/guards/data-root-writes.ts`, `core/guards/git-diff-main.ts`, `core/guards/poll-loop.ts`, `core/informed-once.ts`, `core/walk-scope.ts` (sanctioned)
 - Sub-plugins:
   - **`agent-policy`** — The protections every agent runs with — the guard and stop-guard hooks and the deny rules — declared once as data: `.claude/settings.json`'s protection keys are generated from it…
   - **`bypass`** — The guard bypass grammar: a denied call's bypass id (<guard>#<call hash>), the `./equin guard bypass <id> --reason "…"` command that lets that one call through, and its parser — shared by the hook…
