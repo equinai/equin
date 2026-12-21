@@ -851,6 +851,13 @@ values — two values in one bucket place it once, none puts it in "None".
   of a multi-valued column yet); `appearance` / `declared` sectioning throws.
 - **No drag**: the host withholds manual order and `rowDrop` while grouped by
   it — one rank and several sections give a drop no single meaning.
+- **Order inside a section**: by default a row keeps one order (the incoming
+  rows') in every section. `groupRank(row, value)` — `value` the one that
+  placed it there — orders each section on its own (a card's position in each
+  of its decks), ascending, numbers or strings (never a mix). Read only while
+  the rows have no order of their own (no sort, manual rank or server read
+  order, all rows loaded); on a field that does not group
+  multi-valued it throws when grouped by.
 
 Pinned by `web/internal/multi-valued-grouping.test.ts` and the list's
 `use-step-keys.test.ts`.

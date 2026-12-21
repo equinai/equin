@@ -299,3 +299,93 @@ describe("recordKeyOf: the record a drawn key names", () => {
     expect(recordKeyOf(fold)).toBe(fold);
   });
 });
+
+describe("groupRank: a row's order inside each of its sections", () => {
+  // A card's position in each section (deck order per section).
+  const POS: Record<string, Record<string, number>> = {
+    a: { verbs: 2, nouns: 1 },
+    b: { verbs: 0, nouns: 0 },
+    c: { verbs: 1 },
+  };
+  const ranked: FieldDef<Card> = {
+    ...sectionsField,
+    groupRank: (c, value) => POS[c.id]![value]!,
+  };
+  const rows: Card[] = [
+    { id: "a", sections: ["verbs", "nouns"] },
+    { id: "b", sections: ["verbs", "nouns"] },
+    { id: "c", sections: ["verbs"] },
+    { id: "d", sections: [] },
+  ];
+  const keysOf = (sections: DataViewSection<Card>[]) =>
+    sections.map((s) => [s.key, s.entries.map((e) => entryRowKey(e))]);
+
+  test("orders each section by the rank its value gives, when the view has no order", () => {
+    const sections = partitionIntoSections(rows, [ranked], by, cardKey, {
+      ...opts(),
+      unordered: true,
+    });
+    expect(keysOf(sections)).toEqual([
+      ["nouns", ["b", "a"]],
+      ["verbs", ["b", "c", "a"]],
+      [NULL_GROUP_KEY, ["d"]],
+    ]);
+  });
+
+  test("keeps the incoming order when the view is ordered (a sort or a manual rank)", () => {
+    const sections = partitionIntoSections(rows, [ranked], by, cardKey, opts());
+    expect(keysOf(sections)).toEqual([
+      ["nouns", ["a", "b"]],
+      ["verbs", ["a", "b", "c"]],
+      [NULL_GROUP_KEY, ["d"]],
+    ]);
+  });
+
+  test("without groupRank, an unordered view keeps one order for the row in every section", () => {
+    const sections = partitionIntoSections(rows, [sectionsField], by, cardKey, {
+      ...opts(),
+      unordered: true,
+    });
+    expect(keysOf(sections)).toEqual([
+      ["nouns", ["a", "b"]],
+      ["verbs", ["a", "b", "c"]],
+      [NULL_GROUP_KEY, ["d"]],
+    ]);
+  });
+
+  test("a non-finite rank throws, even in a section of one row", () => {
+    const nan: FieldDef<Card> = { ...sectionsField, groupRank: () => NaN };
+    expect(() =>
+      partitionIntoSections([rows[2]!], [nan], by, cardKey, {
+        ...opts(),
+        unordered: true,
+      }),
+    ).toThrow(/groupRank returned NaN/);
+  });
+
+  test("a mix of number and string ranks throws", () => {
+    const mixed: FieldDef<Card> = {
+      ...sectionsField,
+      groupRank: (c) => (c.id === "a" ? 1 : "x"),
+    };
+    expect(() =>
+      partitionIntoSections(rows, [mixed], by, cardKey, {
+        ...opts(),
+        unordered: true,
+      }),
+    ).toThrow(/both a number and a string/);
+  });
+
+  test("groupRank on a field that does not group multi-valued throws when grouped by", () => {
+    const single: FieldDef<Card> = {
+      id: "sections",
+      label: "Sections",
+      type: "text",
+      value: (c) => c.sections[0] ?? null,
+      groupRank: () => 0,
+    };
+    expect(() =>
+      partitionIntoSections(rows, [single], by, cardKey, opts()),
+    ).toThrow(/declares groupRank/);
+  });
+});

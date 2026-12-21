@@ -994,6 +994,21 @@ interface FieldDefBase<TRow> {
    * `value` nor `values` is never groupable.
    */
   groupable?: boolean;
+  /**
+   * A multi-valued groupable field's order of a row INSIDE one of its groups:
+   * `value` is the value that placed the row in that section, so a row in two
+   * sections can stand at a different place in each (a card's position in
+   * each of its decks); a grouping that buckets several of a row's values
+   * together passes the first. Read only while the rows have no order of
+   * their own (no sort, manual rank or server read order, every row loaded);
+   * ascending, numbers by value and strings by code
+   * unit (a `Rank` compares that way). Absent: a section keeps the rows'
+   * incoming order — one order for the row across all its sections.
+   *
+   * Only on a field that groups multi-valued (`values`, no `value`,
+   * `groupable: true`); anywhere else it throws when the field is grouped by.
+   */
+  groupRank?: (row: TRow, value: string) => number | string;
   /** Include in default search accessor; default true for text/enum. */
   filterable?: boolean;
   /**

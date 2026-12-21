@@ -164,6 +164,13 @@ export interface PartitionOptions<TRow = unknown> {
    * own hierarchy, so its sections stay flat.
    */
   flat?: boolean;
+  /**
+   * Whether the rows have no order of their own (no sort, no manual rank, no
+   * server read order, every row loaded): only
+   * then does a multi-valued field's `groupRank` order the rows inside each
+   * of its sections. Absent ⇒ false (the incoming order stands).
+   */
+  unordered?: boolean;
 }
 
 /**
@@ -192,6 +199,14 @@ export function partitionIntoSections<TRow>(
 
   const completeness = opts.rowsComplete ?? true;
   const multi = field !== undefined && isMultiValuedGroup(field);
+  if (field?.groupRank !== undefined && !multi) {
+    // Compensates for: FieldDef is one shape for every field, so `groupRank`
+    // can be spelled on a field that never places a row twice (task-1797812366-vuy54v).
+    throw new Error(
+      `[data-view] field "${field.id}" declares groupRank but does not group multi-valued ` +
+        `(\`values\`, no \`value\`, \`groupable: true\`): its rows sit in one section, ordered by the view.`,
+    );
+  }
   // Ungrouped (or an unresolvable/value-less group field): one implicit section.
   if (!groupBy || !field || (!field.value && !multi)) {
     return [
@@ -272,6 +287,8 @@ export function partitionIntoSections<TRow>(
     order: number;
     seq: number;
     rows: TRow[];
+    /** Per row of `rows`: the value that placed it here (multi-valued only). */
+    placedBy: string[];
     /** Nested only: the parent bucket's key (`null` at a root), and the whole
      *  chain above it — what every later mention must agree with. */
     parentKey: string | null;
@@ -327,6 +344,7 @@ export function partitionIntoSections<TRow>(
       order: entry.order,
       seq: buckets.size,
       rows: [],
+      placedBy: [],
       parentKey: above.at(-1) ?? null,
       chain,
     };
@@ -341,6 +359,7 @@ export function partitionIntoSections<TRow>(
     order: 0,
     seq: -1,
     rows: [],
+    placedBy: [],
     parentKey: null,
     chain: "",
   };
@@ -419,6 +438,7 @@ export function partitionIntoSections<TRow>(
       if (placed.has(bucket)) continue;
       placed.add(bucket);
       bucket.rows.push(row);
+      if (multi) bucket.placedBy.push(String(value));
       noteTail(row, bucketed);
     }
     if (placed.size === 0) nullBucket.rows.push(row);
@@ -435,6 +455,22 @@ export function partitionIntoSections<TRow>(
   for (const value of alwaysValues) {
     const bucketed = bucketOf(value);
     if (bucketed) place(bucketed);
+  }
+
+  // A row's place inside each of its sections, when the field says it and
+  // the view has no order of its own. "None" holds rows with no value: no
+  // rank to read, their incoming order stands.
+  const groupRank =
+    multi && opts.unordered === true ? field.groupRank : undefined;
+  if (groupRank !== undefined) {
+    for (const bucket of buckets.values()) {
+      const ranked = bucket.rows.map((row, i) => ({
+        row,
+        rank: checkedGroupRank(field.id, groupRank(row, bucket.placedBy[i]!)),
+      }));
+      ranked.sort((a, b) => compareGroupRank(field.id, a.rank, b.rank));
+      bucket.rows = ranked.map((r) => r.row);
+    }
   }
 
   const dir = opts.order === "desc" ? -1 : 1;
@@ -529,6 +565,37 @@ export function partitionIntoSections<TRow>(
     });
   }
   return sections;
+}
+
+/** A `groupRank` answer, checked once as it is read (never by the sort, which
+ *  compares only some pairs): a number must be finite. */
+function checkedGroupRank(
+  fieldId: string,
+  rank: number | string,
+): number | string {
+  if (typeof rank === "number" && !Number.isFinite(rank)) {
+    throw new Error(
+      `[data-view] field "${fieldId}" groupRank returned ${String(rank)}.`,
+    );
+  }
+  return rank;
+}
+
+/** Ascending: numbers by value, strings by code unit; a mix is a loud error
+ *  (no order between them a reader could predict). Ties keep incoming order
+ *  (`Array.sort` is stable). */
+function compareGroupRank(
+  fieldId: string,
+  a: number | string,
+  b: number | string,
+): number {
+  if (typeof a !== typeof b) {
+    throw new Error(
+      `[data-view] field "${fieldId}" groupRank returned both a number and a string; ` +
+        `one field's ranks are all numbers or all strings.`,
+    );
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /**
@@ -1042,6 +1109,13 @@ export function useDataViewSections<TRow>(
         order: groupOrder,
         rowsComplete,
         sectioning,
+        // A read the server orders or still pages is ordered by it: ranking
+        // its loaded rows would let the next page land mid-section.
+        unordered:
+          !manualRank &&
+          flatState.sort.length === 0 &&
+          readOrder === undefined &&
+          rowsComplete === true,
       },
     );
     // Order each section's entries by rank (within-section manual order) BEFORE
@@ -1107,6 +1181,8 @@ export function useDataViewSections<TRow>(
     groupBy,
     rowKey,
     manualRank,
+    flatState.sort,
+    readOrder,
     aggregate,
     attach,
     resolveGrouping,
