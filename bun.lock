@@ -53,7 +53,7 @@
         "eslint-plugin-react-hooks": "^7.1.1",
         "jiti": "^2.7.0",
         "jsdom": "^31.3.0",
-        "playwright": "^1.66.0",
+        "playwright": "^1.66.1",
         "prettier": "^3.10.3",
         "typescript": "~6.0.3",
         "vitest": "^5.1.2",
@@ -286,7 +286,7 @@
       "name": "@equin/plugin-apps-browser-engine",
       "version": "0.0.1",
       "dependencies": {
-        "playwright": "^1.65.2",
+        "playwright": "^1.66.1",
       },
     },
     "plugins/apps/plugins/browser/plugins/history": {
@@ -1457,7 +1457,7 @@
       "name": "@equin/plugin-apps-prototypes-thumbnails",
       "version": "0.0.1",
       "dependencies": {
-        "playwright": "^1.65.2",
+        "playwright": "^1.66.1",
       },
     },
     "plugins/apps/plugins/prototypes/plugins/thumbnails/plugins/no-renderer": {
@@ -5292,7 +5292,7 @@
       "name": "@equin/plugin-infra-deps-playwright-browser",
       "version": "0.0.1",
       "dependencies": {
-        "playwright": "^1.65.2",
+        "playwright": "^1.66.1",
       },
     },
     "plugins/infra/plugins/deps/plugins/python": {
@@ -5614,7 +5614,7 @@
       "name": "@equin/plugin-infra-mcp-browser",
       "version": "0.0.1",
       "dependencies": {
-        "playwright": "^1.65.2",
+        "playwright": "^1.66.1",
       },
     },
     "plugins/infra/plugins/mcp/plugins/health": {
@@ -5692,7 +5692,7 @@
       "name": "@equin/plugin-infra-safe-fetch-browser-fetch",
       "version": "0.0.1",
       "dependencies": {
-        "playwright": "^1.65.2",
+        "playwright": "^1.66.1",
       },
     },
     "plugins/infra/plugins/secrets": {
@@ -9229,9 +9229,9 @@
   },
   "patchedDependencies": {
     "@parcel/watcher@2.6.0": "patches/@parcel%2Fwatcher@2.6.0.patch",
-    "playwright-core@1.66.0": "patches/playwright-core@1.66.0.patch",
     "eslint-plugin-react-hooks@7.1.1": "patches/eslint-plugin-react-hooks@7.1.1.patch",
     "@base-ui/react@1.9.0": "patches/@base-ui%2Freact@1.9.0.patch",
+    "playwright-core@1.66.1": "patches/playwright-core@1.66.1.patch",
     "graphile-worker@0.18.1": "patches/graphile-worker@0.18.1.patch",
   },
   "packages": {
@@ -15489,9 +15489,9 @@
 
     "pkce-challenge": ["pkce-challenge@5.0.1", "", {}, "sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ=="],
 
-    "playwright": ["playwright@1.66.0", "", { "dependencies": { "playwright-core": "1.66.0" }, "bin": { "playwright": "cli.js" } }, "sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg=="],
+    "playwright": ["playwright@1.66.1", "", { "dependencies": { "playwright-core": "1.66.1" }, "bin": { "playwright": "cli.js" } }, "sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw=="],
 
-    "playwright-core": ["playwright-core@1.66.0", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA=="],
+    "playwright-core": ["playwright-core@1.66.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg=="],
 
     "possible-typed-array-names": ["possible-typed-array-names@1.1.0", "", {}, "sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg=="],
 
