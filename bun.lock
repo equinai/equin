@@ -2580,6 +2580,10 @@
       "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-credential-org",
       "version": "0.0.1",
     },
+    "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/critical-reminder": {
+      "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-critical-reminder",
+      "version": "0.0.1",
+    },
     "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/date": {
       "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-date",
       "version": "0.0.1",
@@ -10634,6 +10638,8 @@
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-command-permissions": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-command-permissions@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/command-permissions"],
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-credential-org": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-credential-org@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/credential-org"],
+
+    "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-critical-reminder": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-critical-reminder@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/critical-reminder"],
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-date": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-date@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/date"],
 

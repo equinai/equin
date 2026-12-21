@@ -312,6 +312,7 @@ export const browserHost = {
     "conversations.conversation-view.jsonl-viewer.attachment.attached-file",
     "conversations.conversation-view.jsonl-viewer.attachment.command-permissions",
     "conversations.conversation-view.jsonl-viewer.attachment.credential-org",
+    "conversations.conversation-view.jsonl-viewer.attachment.critical-reminder",
     "conversations.conversation-view.jsonl-viewer.attachment.date",
     "conversations.conversation-view.jsonl-viewer.attachment.deferred-tools",
     "conversations.conversation-view.jsonl-viewer.attachment.directory-listing",

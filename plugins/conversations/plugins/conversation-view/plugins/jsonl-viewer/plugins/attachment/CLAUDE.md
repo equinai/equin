@@ -7,8 +7,8 @@
 - Description: Renders attachment JSONL events with subtype dispatch to per-attachment renderer plugins.
 - Web:
   - Slots: `JsonlViewerAttachment.Renderer`
-  - Slot contributors: 29 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `JsonlViewerAttachment.Renderer` ×29
+  - Slot contributors: 30 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `JsonlViewerAttachment.Renderer` ×30
   - Contributes:
     - `JsonlViewer.EventRenderer` "attachment" → `AttachmentRow`
     - `JsonlViewer.ContextRole` "attachment:unrendered"
@@ -29,8 +29,8 @@
     - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/font-family --font-mono`
     - `ui/tokens/shape --spacing`
-  - Imported by: 29 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×29
+  - Imported by: 30 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×30
 - Core:
   - Exports (types):
     - `AttachmentEvent`
@@ -40,6 +40,7 @@
   - **`attached-file`** — Renders a file the user attached to their message: a pasted image shown inline at its own aspect with a small/large toggle, a text file as a syntax-highlighted listing behind its path, or a PDF /…
   - **`command-permissions`** — Renders command-permissions attachment events showing permission grants for the session.
   - **`credential-org`** — Renders the credential_org attachment — which organization the session's credential belongs to — as one quiet line in the session context, naming the organization by the start of its uuid.
+  - **`critical-reminder`** — Renders the critical_system_reminder attachment — an instruction Claude Code gave the agent as a system message mid-session, such as after a slow command — as one collapsed row in the context fold…
   - **`date`** — Renders the harness calendar-date attachments — the routine date stamp and the mid-conversation date change — across both the current `date` spelling and the legacy `date_change` one.
   - **`deferred-tools`** — Renders both spellings of the deferred-tool roster: the full deferred_tools_record listing (an empty one — the harness's per-call tool-input bookkeeping — hidden) and the deferred_tools_delta…
   - **`directory-listing`** — Renders the directory listings the harness hands the agent: the directory and its entry count on the collapsed line, the entry names in the body.
