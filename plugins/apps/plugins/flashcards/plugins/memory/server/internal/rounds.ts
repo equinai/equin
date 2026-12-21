@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { HttpError } from "@plugins/infra/plugins/endpoints/server";
 import {
@@ -135,7 +135,7 @@ export async function startRound(
       show: deck.showFaces,
       recall: deck.recallFaces,
     });
-    const [nodes, placements, [last]] = await Promise.all([
+    const [nodes, placements] = await Promise.all([
       tx
         .select({
           id: _flashcardsNodes.id,
@@ -152,12 +152,6 @@ export async function startRound(
         })
         .from(_flashcardsPlacements)
         .where(eq(_flashcardsPlacements.deckId, deckId)),
-      tx
-        .select({ id: _flashcardsRounds.id })
-        .from(_flashcardsRounds)
-        .where(eq(_flashcardsRounds.deckId, deckId))
-        .orderBy(desc(_flashcardsRounds.startedAt))
-        .limit(1),
     ]);
     const picked = deckOrder(nodes, placements, new Set(deck.pickedNodeIds));
     // Only the field names each card fills: a card's values (a whole SVG)
@@ -191,7 +185,6 @@ export async function startRound(
       size,
       cards,
       memory: await memoryOf(tx, direction, cards),
-      lastRoundId: last?.id ?? null,
       now,
       seed,
     });
@@ -318,7 +311,7 @@ export async function answerCard(
       // A change starts from the memory the card had before the answer it
       // replaces.
       const next = memoryToRow(
-        nextMemory(before.memory, { answer: input.answer, roundId, at: now }),
+        nextMemory(before.memory, { answer: input.answer, at: now }),
       );
       await tx
         .insert(_flashcardsMemory)

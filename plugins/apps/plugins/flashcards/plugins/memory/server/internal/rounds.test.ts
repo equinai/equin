@@ -193,13 +193,11 @@ describe("rounds on a real database", () => {
     expect(of(first)).toMatchObject({
       fsrs: rate(null, "wrong", now),
       lastAnswer: "wrong",
-      lastMissedRoundId: started.roundId,
     });
     const second = round.items[1]!;
     expect(of(second)).toMatchObject({
       fsrs: rate(null, "right", now),
       lastAnswer: "right",
-      lastMissedRoundId: null,
     });
     asked = round.items;
 
@@ -318,7 +316,6 @@ describe("rounds on a real database", () => {
     expect(m).toMatchObject({
       fsrs: rate(null, "wrong", now),
       lastAnswer: "wrong",
-      lastMissedRoundId: id,
     });
     const { state } = await stateOf(id);
     expect(state.queue).toContain(asked[1]!);
@@ -327,18 +324,21 @@ describe("rounds on a real database", () => {
     await finishRound(db, id, now);
   });
 
-  test("Mix asks the last round's misses first; New only what was never seen; a new round leaves the open one running", async () => {
+  test("a round is decided by the memory alone: a miss is in the next one, whatever the mode; New then only what was never seen; a new round leaves the open one running", async () => {
     const mix = await startRound(db, deckId, "mix", 2, after(1));
     if (mix.kind !== "started") throw new Error("nothing to ask");
     const { round } = await stateOf(mix.roundId);
     const unasked = cards.find((id) => !asked.includes(id))!;
-    // The first card was missed last round; nothing else is ready (the
-    // others rest days after a Good); then new.
-    expect(round.items).toEqual([asked[0]!, unasked]);
+    // The first card was missed (ready at once); nothing else is ready (the
+    // others rest days after a Good); then new, in the seed's order.
+    expect(new Set(round.items)).toEqual(new Set([asked[0]!, unasked]));
 
+    // New: the miss too, then what was never seen.
     const fresh = await startRound(db, deckId, "new", 10, after(2));
     if (fresh.kind !== "started") throw new Error("nothing to ask");
-    expect((await stateOf(fresh.roundId)).round.items).toEqual([unasked]);
+    expect(new Set((await stateOf(fresh.roundId)).round.items)).toEqual(
+      new Set([asked[0]!, unasked]),
+    );
     expect((await stateOf(mix.roundId)).round.finishedAt).toBeNull();
 
     // Rehearse today asks only the miss (ready again at once); the rest rest.

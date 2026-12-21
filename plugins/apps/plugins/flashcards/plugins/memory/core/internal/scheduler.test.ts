@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { roundIdKind } from "./id-kinds";
 import {
   isKnown,
   isReady,
@@ -14,14 +13,12 @@ import {
 
 const DAY = 24 * 60 * 60 * 1000;
 const at = new Date("2026-12-11T10:00:00Z");
-const r0 = roundIdKind.mint();
-const r1 = roundIdKind.mint();
 
 const days = (m: Memory, from: Date = at) =>
   (m.fsrs.dueAt - from.getTime()) / DAY;
 
 const answer = (prev: Memory | null, a: Answer, when: Date = at) =>
-  nextMemory(prev, { answer: a, roundId: r1, at: when });
+  nextMemory(prev, { answer: a, at: when });
 
 /** A card answered `a` on each of its rests in turn, starting new. */
 function history(answers: Answer[]): Memory {
@@ -64,12 +61,6 @@ describe("nextMemory", () => {
     expect(hard.fsrs.dueAt - (hard.fsrs.lastReviewAt ?? 0)).toBeLessThan(
       easy.fsrs.dueAt - (easy.fsrs.lastReviewAt ?? 0),
     );
-  });
-
-  test("wrong remembers the round; a later right keeps it", () => {
-    const missed = nextMemory(null, { answer: "wrong", roundId: r0, at });
-    expect(missed.lastMissedRoundId).toBe(r0);
-    expect(answer(missed, "right").lastMissedRoundId).toBe(r0);
   });
 
   test("not soon (logged before) rates as Good", () => {

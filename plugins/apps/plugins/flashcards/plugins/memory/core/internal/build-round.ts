@@ -4,7 +4,6 @@ import type {
   RoundMode,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
 import { mulberry32 } from "@plugins/packages/plugins/seeded-random/core";
-import type { RoundId } from "./id-kinds";
 import { isReady, recallNow, type Memory } from "./scheduler";
 
 interface TreeNode {
@@ -64,6 +63,9 @@ export function deckOrder(
   return out;
 }
 
+/** Salts the seed for the round's order, so it is not the new cards' draw again. */
+const ORDER_SALT = 0x9e3779b9;
+
 export interface BuildRoundInput {
   readonly mode: RoundMode;
   /** How many cards the round asks at most. */
@@ -72,10 +74,8 @@ export interface BuildRoundInput {
   readonly cards: readonly CardId[];
   /** What is known of those cards in the deck's current direction; a card absent here was never answered in it. */
   readonly memory: ReadonlyMap<CardId, Memory>;
-  /** The deck's previous round, whose misses Mix asks first; null before the first round. */
-  readonly lastRoundId: RoundId | null;
   readonly now: Date;
-  /** The round's seed: which new cards it draws, and in what order. */
+  /** The round's seed: which new cards it draws, and the order the round asks in. */
   readonly seed: number;
 }
 
@@ -91,19 +91,29 @@ export function seededShuffle<T>(items: readonly T[], seed: number): T[] {
 }
 
 /**
- * The cards a new round asks, in order: the deck's last round's misses
- * first (in deck order, resting or not), whatever the mode, then:
- * - New: cards never answered in this direction, drawn at random (by the
- *   round's seed) from every picked section — never the first section's
+ * The cards a new round asks, decided afresh from what is known of each card
+ * now — never from the round before, so a round stopped partway leaves only
+ * its answers behind, and the next round asks what is needed at that moment:
+ * - every mode: the cards last answered Again, rested or not — a card missed
+ *   in a round (even one answered right later in it) is in the next round;
+ * - New: then cards never answered in this direction, drawn at random (by
+ *   the round's seed) from every picked section — never the first section's
  *   cards round after round;
- * - Rehearse: ready cards (rest over), the lowest predicted recall now
- *   first — the card most likely forgotten;
- * - Mix: ready cards (as Rehearse), then new ones to fill the count.
+ * - Rehearse: then ready cards (rest over), the lowest predicted recall now
+ *   first — the cards most likely forgotten;
+ * - Mix: then ready cards (as Rehearse), then new ones to fill the count.
+ * The memory decides which cards a round holds, the seed the order they come
+ * in: cards learnt in one round share their memory, so their recall now
+ * ranks them in the order they were last asked — a round stopped partway
+ * would open the next one on the same cards in the same order.
  * Empty when the mode has nothing to ask.
  */
 export function buildRound(input: BuildRoundInput): CardId[] {
   const { cards, memory, now } = input;
   const size = Math.max(0, Math.floor(input.size));
+  // A miss is not ranked by recall: just after one, FSRS puts its recall
+  // near 1 (no time has passed) and rests a lapsed known card a little.
+  const missed = cards.filter((id) => memory.get(id)?.lastAnswer === "wrong");
   const fresh = seededShuffle(
     cards.filter((id) => !memory.has(id)),
     input.seed,
@@ -111,7 +121,7 @@ export function buildRound(input: BuildRoundInput): CardId[] {
   const ready = () => {
     const rows = cards.flatMap((id, i) => {
       const m = memory.get(id);
-      return m !== undefined && isReady(m, now)
+      return m !== undefined && m.lastAnswer !== "wrong" && isReady(m, now)
         ? [{ id, i, recall: recallNow(m, now) }]
         : [];
     });
@@ -120,26 +130,14 @@ export function buildRound(input: BuildRoundInput): CardId[] {
     );
     return rows.map((r) => r.id);
   };
-  // The last round's misses lead every mode: the finish screen says they
-  // come first whichever mode is picked next.
-  const misses =
-    input.lastRoundId === null
-      ? []
-      : cards.filter(
-          (id) => memory.get(id)?.lastMissedRoundId === input.lastRoundId,
-        );
-  let rest: CardId[];
-  switch (input.mode) {
-    case "new":
-      rest = fresh;
-      break;
-    case "rehearse":
-      rest = ready();
-      break;
-    case "mix":
-      rest = [...ready(), ...fresh];
-      break;
-  }
-  const order = [...new Set([...misses, ...rest])];
-  return order.slice(0, size);
+  const rest =
+    input.mode === "new"
+      ? fresh
+      : input.mode === "rehearse"
+        ? ready()
+        : [...ready(), ...fresh];
+  return seededShuffle(
+    [...missed, ...rest].slice(0, size),
+    input.seed ^ ORDER_SALT,
+  );
 }

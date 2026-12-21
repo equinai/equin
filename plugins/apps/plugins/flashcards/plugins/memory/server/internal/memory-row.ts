@@ -9,18 +9,16 @@ export function memoryFromRow(r: Row): Memory {
     fsrs: r.fsrs,
     lastAnswer: r.lastAnswer,
     lastAnsweredAt: r.lastAnsweredAt.getTime(),
-    lastMissedRoundId: r.lastMissedRoundId,
   };
 }
 
 /** Core's `Memory` as the row's columns it sets. */
 export function memoryToRow(
   m: Memory,
-): Pick<Row, "fsrs" | "lastAnswer" | "lastAnsweredAt" | "lastMissedRoundId"> {
+): Pick<Row, "fsrs" | "lastAnswer" | "lastAnsweredAt"> {
   return {
     fsrs: m.fsrs,
     lastAnswer: m.lastAnswer,
     lastAnsweredAt: new Date(m.lastAnsweredAt),
-    lastMissedRoundId: m.lastMissedRoundId,
   };
 }

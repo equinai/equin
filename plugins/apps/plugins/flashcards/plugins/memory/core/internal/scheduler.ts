@@ -5,7 +5,6 @@ import {
   schedulerMaximumIntervalMiddleware,
 } from "ts-fsrs/middlewares";
 import { FSRS7_DEFAULT_WEIGHTS, FSRS7Model } from "ts-fsrs/models/fsrs-7";
-import { roundIdKind, type RoundId } from "./id-kinds";
 
 /**
  * The scheduler: FSRS (research/2026-12-11-apps-flashcards-fsrs.md), through
@@ -103,8 +102,6 @@ export const MemorySchema = z.object({
   lastAnswer: z.enum(ANSWERS),
   /** Epoch ms. */
   lastAnsweredAt: z.number(),
-  /** The round it was last missed in (every mode asks the last round's misses first). */
-  lastMissedRoundId: roundIdKind.schema.nullable(),
 });
 export type Memory = z.infer<typeof MemorySchema>;
 
@@ -126,19 +123,16 @@ export function rate(
 
 /**
  * The card's memory after an answer that rates it — a card's first answer in
- * a round, or a change of that answer. A wrong one remembers the round, so
- * the deck's next round asks it first.
+ * a round, or a change of that answer.
  */
 export function nextMemory(
   prev: Memory | null,
-  ev: { answer: Answer; roundId: RoundId; at: Date },
+  ev: { answer: Answer; at: Date },
 ): Memory {
   return {
     fsrs: rate(prev?.fsrs ?? null, ev.answer, ev.at),
     lastAnswer: ev.answer,
     lastAnsweredAt: ev.at.getTime(),
-    lastMissedRoundId:
-      ev.answer === "wrong" ? ev.roundId : (prev?.lastMissedRoundId ?? null),
   };
 }
 

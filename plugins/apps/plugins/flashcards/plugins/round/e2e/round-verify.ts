@@ -9,13 +9,13 @@
 //   4. Space on a control reached by keyboard (Tab to Settings) is that
 //      control's: the settings open, the card is NOT revealed; Esc closes;
 //   5. the finish screen: "N cards done", "1 took more than one try", the
-//      missed card listed, "The 1 you missed come first";
+//      missed card listed, "The 1 you missed are in the next round";
 //   6. each of New cards, Mix and Rehearse continues from a finish screen:
-//      the new round opens and asks the round's miss first, then cards the
+//      the new round opens and holds the round's miss, with cards the
 //      mode promises (New: never seen in this direction; Rehearse: only the
 //      miss when nothing else rests over). Each continued round is played
 //      the same way (its first card missed) so the next mode has a miss to
-//      put first.
+//      ask.
 //
 // Usage:
 //   ./equin run plugins/apps/plugins/flashcards/plugins/round/e2e/round-verify.ts [--headed]
@@ -212,9 +212,9 @@ async function checkFinish(page: Page, label: string, total: number) {
     1,
   );
   r.eq(
-    `${label}: the finish screen promises the miss comes first`,
+    `${label}: the finish screen promises the miss is in the next round`,
     (await page.locator(".fc-next-note").innerText()).trim(),
-    "The 1 you missed come first",
+    "The 1 you missed are in the next round",
   );
 }
 
@@ -291,10 +291,10 @@ await withBrowser(async ({ session }) => {
     );
     const queue = await items(id);
     r.eq(`${name}: the round's mode`, row?.mode, mode);
-    r.eq(`${name}: last round's miss comes first`, queue[0], prevMissed);
+    r.ok(`${name}: last round's miss is in it`, queue.includes(prevMissed));
     if (mode === "new") {
       const seen = await seenBefore(
-        queue.slice(1),
+        queue.filter((id) => id !== prevMissed),
         row!.started_at.toISOString(),
       );
       r.eq(`${name}: the rest were never seen`, [...seen], []);

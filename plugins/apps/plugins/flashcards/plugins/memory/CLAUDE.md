@@ -19,9 +19,8 @@ Plan: `research/2026-12-11-apps-flashcards-fsrs.md`.
   round, or a change of that answer (`RoundState.ratedBy`). The answers after
   a miss only drive the in-round queue.
 - `rate(prev, answer, at)` — the FSRS state after one rating (never before
-  the card's last review). `nextMemory(prev, { answer, roundId, at })` — the
-  memory after a rating answer: FSRS state, last answer and when, and the
-  round a miss was in (the deck's next round asks it first).
+  the card's last review). `nextMemory(prev, { answer, at })` — the
+  memory after a rating answer: FSRS state, last answer and when.
 - `restAfter(memory, answer, rates, now)` — how long the card will rest
   after an answer (null for Again: it stays in the round), so the answer
   buttons say what each does; `restLabel(ms)` says it in words ("12 hours",
@@ -43,13 +42,19 @@ Plan: `research/2026-12-11-apps-flashcards-fsrs.md`.
   `reaskGap(seed, seq)` cards later, missed.
 - `deckOrder(nodes, placements, picked)` — the picked sections' cards (a
   picked section counts with everything under it), depth first by rank, each
-  card once. `buildRound({ mode, size, cards, memory, lastRoundId, now, seed })`:
-  the deck's previous round's misses first in every mode (the finish screen
-  promises it), then New = never answered in this direction, drawn at random
-  by the round's seed from every picked section (so a round is not always the
-  first section's next cards; the drawn items are stored, so a reload resumes);
-  Rehearse = ready (rest over), the lowest recall now first; Mix = ready,
-  then new.
+  card once. `buildRound({ mode, size, cards, memory, now, seed })`: decided
+  afresh from the memory alone, never from the round before (a round stopped
+  partway leaves only its answers). In every mode the cards last rated Again,
+  rested or not (a card missed in a round, even one cleared later in it, is
+  in the next round; the finish screen promises it); then New = never
+  answered in this direction, drawn at random by the round's seed from every
+  picked section (so a round is not always the first section's next cards;
+  the drawn items are stored, so a reload resumes); Rehearse = ready (rest
+  over), the lowest recall now first; Mix = ready, then new. That decides
+  which cards; the seed then shuffles their order, so a round stopped partway
+  does not open the next one on the same cards in the same order (cards
+  learnt together share a memory, so recall alone ranks them in the order
+  they were last asked).
 - `sectionProgress` — a section's bar: the distinct cards in and under it
   known (`isKnown`) in the deck's current direction.
 
@@ -59,8 +64,7 @@ the direction is a deck setting.
 ## Tables
 
 - `flashcards_memory` — (card, direction) → its FSRS state (`fsrs`
-  jsonb: stability, difficulty, when it is ready again), last answer, when,
-  the round it was last missed in. Started fresh when FSRS came (the old
+  jsonb: stability, difficulty, when it is ready again), last answer, when. Started fresh when FSRS came (the old
   step ladder was dropped). Cascades with its card and deck.
 - `flashcards_rounds` — deck, mode, direction (faces and key), seed, items,
   started, finished. Several may run on a deck at once: starting one never
@@ -104,7 +108,7 @@ the direction is a deck setting.
 
 ## Plugin reference
 
-- Description: Flashcards memory, web half: registers the fcround id kind. The screens read the rounds and progress live (flashcards.round, flashcards.progress) and derive a round's queue with roundState, all from core. Flashcards memory, the record: flashcards_memory (what is known of each card per direction: its FSRS state — stability, difficulty, when it is ready again — its last answer and the round it was last missed in), flashcards_rounds (a round's cards, direction and seed; several may run on a deck at once) and flashcards_answers (append-only); the start / answer / finish endpoints, each one transaction checked against the round's queue replayed from its answers; and the live reads flashcards.round (a round with its answers), flashcards.progress (a deck's section bars in its current direction, and its running round) and flashcards.deck-memory (each card's memory and times asked in the deck's direction — the All cards list's).
+- Description: Flashcards memory, web half: registers the fcround id kind. The screens read the rounds and progress live (flashcards.round, flashcards.progress) and derive a round's queue with roundState, all from core. Flashcards memory, the record: flashcards_memory (what is known of each card per direction: its FSRS state — stability, difficulty, when it is ready again — its last answer and when), flashcards_rounds (a round's cards, direction and seed; several may run on a deck at once) and flashcards_answers (append-only); the start / answer / finish endpoints, each one transaction checked against the round's queue replayed from its answers; and the live reads flashcards.round (a round with its answers), flashcards.progress (a deck's section bars in its current direction, and its running round) and flashcards.deck-memory (each card's memory and times asked in the deck's direction — the All cards list's).
 - Web:
   - Contributes: `IdKinds.Kind` "fcround"
   - Uses: `ids.IdKinds`

@@ -64,7 +64,7 @@ export const _flashcardsRounds = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [
-    // The deck's last round (Mix asks its misses first), and its rounds' cascade.
+    // The deck's latest running round (progress), and its rounds' cascade.
     index("flashcards_rounds_deck_started_idx").on(t.deckId, t.startedAt),
   ],
 );
@@ -113,16 +113,9 @@ export const _flashcardsMemory = pgTable(
     lastAnsweredAt: timestamp("last_answered_at", {
       withTimezone: true,
     }).notNull(),
-    lastMissedRoundId: idRef(
-      roundIdKind,
-      "last_missed_round_id",
-      () => _flashcardsRounds.id,
-      { onDelete: "set null" },
-    ),
   },
   (t) => [
     primaryKey({ columns: [t.cardId, t.direction] }),
     index("flashcards_memory_deck_direction_idx").on(t.deckId, t.direction),
-    index("flashcards_memory_missed_round_idx").on(t.lastMissedRoundId),
   ],
 );
