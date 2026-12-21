@@ -1,6 +1,6 @@
 import {
   covers,
-  type ResolvedExemption,
+  type ExemptionCoverage,
 } from "@plugins/framework/plugins/tooling/plugins/exempt/core";
 import {
   asFsPath,
@@ -8,6 +8,9 @@ import {
 } from "@plugins/framework/plugins/plugin-id/core";
 
 // The spacing rules' exemptions, compared between two sets of manifests. Pure.
+// Only what an entry covers (rule, kind, target) is compared: the base side is
+// read with `readManifestCoverage`, never today's schema, which a manifest
+// written before it would fail.
 
 /**
  * The exemptions of `rules` that the ratchet holds: `debt` and `sanctioned`.
@@ -15,10 +18,10 @@ import {
  * manifest schema refuses a directory), which is the way through new code is
  * meant to take.
  */
-export function heldExemptions(
-  exemptions: readonly ResolvedExemption[],
+export function heldExemptions<E extends ExemptionCoverage>(
+  exemptions: readonly E[],
   rules: ReadonlySet<string>,
-): ResolvedExemption[] {
+): E[] {
   return exemptions.filter((e) => rules.has(e.rule) && e.kind !== "local-part");
 }
 
@@ -28,10 +31,10 @@ export function heldExemptions(
  * target. So an entry may be narrowed (`"."` replaced by the children still
  * unmigrated) or moved into a child plugin's manifest, never widened or added.
  */
-export function addedExemptions(
-  now: readonly ResolvedExemption[],
-  base: readonly ResolvedExemption[],
-): ResolvedExemption[] {
+export function addedExemptions<E extends ExemptionCoverage>(
+  now: readonly E[],
+  base: readonly ExemptionCoverage[],
+): E[] {
   return now.filter(
     (e) => !base.some((b) => b.rule === e.rule && covers(b.target, e.target)),
   );
@@ -44,10 +47,10 @@ export function addedExemptions(
  * move carries its exemptions along — it adds or widens nothing — so the
  * ratchet compares like with like.
  */
-export function followMoves(
-  base: readonly ResolvedExemption[],
+export function followMoves<E extends ExemptionCoverage>(
+  base: readonly E[],
   moves: readonly { from: PluginId; to: PluginId }[],
-): ResolvedExemption[] {
+): E[] {
   return base.map((e) => {
     let target = e.target;
     for (const m of moves) {

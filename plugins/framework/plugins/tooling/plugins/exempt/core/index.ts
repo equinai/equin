@@ -1,6 +1,7 @@
 export type {
   DebtExemption,
   Exemption,
+  ExemptionCoverage,
   ExemptionKind,
   Exemptions,
   ResolvedExemption,
@@ -30,6 +31,7 @@ export {
   covers,
   manifestPathError,
   manifestPathOf,
+  readManifestCoverage,
   resolveManifest,
   resolveTarget,
 } from "./resolve";

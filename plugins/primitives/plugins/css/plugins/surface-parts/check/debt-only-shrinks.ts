@@ -6,8 +6,8 @@ import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import {
   describeExemption,
   loadExemptions,
-  resolveManifest,
-  type ResolvedExemption,
+  readManifestCoverage,
+  type ExemptionCoverage,
 } from "@plugins/framework/plugins/tooling/plugins/exempt/core";
 import type {
   Check,
@@ -69,11 +69,26 @@ export function manifestsAbove(target: string): string[] {
 }
 
 /**
+ * The entries of one base-side manifest (its evaluated default export) the
+ * ratchet holds. Read for coverage alone (`readManifestCoverage`): a field
+ * today's schema requires and the base's manifest predates (`tried` on a
+ * local part, 9593bf7bc5) must not make the base unreadable.
+ */
+export function heldInManifest(
+  plugin: string,
+  value: unknown,
+): ExemptionCoverage[] {
+  return heldExemptions(readManifestCoverage(plugin, value), RATCHETED_RULES);
+}
+
+/**
  * The exemptions the ratchet holds that could cover one of `targets`, as the
  * manifests declared them at commit `base`, and the ratcheted rules those
  * manifests name. Each manifest is evaluated, not text-scanned: it is plain
- * data whose only imports are types. A manifest the base lacks contributes
- * nothing; any other failure to read one throws.
+ * data whose only imports are types. It is read for its coverage only
+ * ({@link heldInManifest}), never judged by today's schema: the base may
+ * predate it. A manifest the base lacks contributes nothing; any other
+ * failure to read one throws.
  *
  * A rule has a baseline at that base once this ratchet listed it there
  * (`rules.ts` at the base names it) or a manifest there named it. The
@@ -87,7 +102,7 @@ async function heldAtBase(
   dir: string,
   targets: readonly string[],
   moves: readonly PluginMove[],
-): Promise<{ held: ResolvedExemption[]; baselined: Set<string> }> {
+): Promise<{ held: ExemptionCoverage[]; baselined: Set<string> }> {
   // A target under a plugin moved since the base was declared by the
   // manifests above where it lived then.
   const candidates = [
@@ -104,7 +119,7 @@ async function heldAtBase(
   )
     .split("\n")
     .filter((line) => line.length > 0);
-  const held: ResolvedExemption[] = [];
+  const held: ExemptionCoverage[] = [];
   const baselined = new Set<string>();
   for (const manifest of manifests) {
     const text = await git(root, ["show", `${base}:${manifest}`]);
@@ -114,10 +129,7 @@ async function heldAtBase(
     const file = join(dir, `${plugin.replace(/[^a-z0-9]+/gi, "_")}.ts`);
     await writeFile(file, text);
     const mod = (await import(file)) as { default: unknown };
-    const entries = heldExemptions(
-      resolveManifest(plugin, mod.default),
-      RATCHETED_RULES,
-    );
+    const entries = heldInManifest(plugin, mod.default);
     for (const e of entries) baselined.add(e.rule);
     held.push(...entries);
   }

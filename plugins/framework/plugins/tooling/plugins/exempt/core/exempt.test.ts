@@ -9,7 +9,12 @@ import {
 import { ruleIdProblems, triedPartProblems } from "./load";
 import { sharedPartsIn } from "./shared-parts";
 import { createExemptionIndex } from "./matcher";
-import { covers, manifestPathError, resolveManifest } from "./resolve";
+import {
+  covers,
+  manifestPathError,
+  readManifestCoverage,
+  resolveManifest,
+} from "./resolve";
 
 /** A real plugin, so the fixture paths resolve for plugin-refs-resolve. */
 const P = "primitives/plugins/networking";
@@ -239,6 +244,52 @@ describe("resolveManifest", () => {
     expect(() => resolveManifest(P, undefined)).toThrow(
       "invalid exemption manifest",
     );
+  });
+});
+
+describe("readManifestCoverage", () => {
+  // A local part as manifests declared it before `tried` was required
+  // (9593bf7bc5): what a fork's merge base still holds.
+  const beforeTried = [
+    {
+      rule: "surface-parts:no-spacing-in-feature-css",
+      paths: ["web/prompt-bar.css"],
+      kind: "local-part",
+      part: "PromptDock",
+      reason: "r",
+    },
+    { rule: "x/y", paths: ["."], kind: "debt", task: "task-1", reason: "r" },
+  ];
+
+  it("reads what a manifest of an older schema covers, where today's schema refuses it", () => {
+    expect(() => resolveManifest(P, beforeTried)).toThrow("tried");
+    expect(readManifestCoverage(P, beforeTried)).toEqual([
+      {
+        rule: "surface-parts:no-spacing-in-feature-css",
+        kind: "local-part",
+        plugin: P,
+        manifest: `plugins/${P}/exempt/index.ts`,
+        path: "web/prompt-bar.css",
+        target: `plugins/${P}/web/prompt-bar.css`,
+      },
+      {
+        rule: "x/y",
+        kind: "debt",
+        plugin: P,
+        manifest: `plugins/${P}/exempt/index.ts`,
+        path: ".",
+        target: `plugins/${P}`,
+      },
+    ]);
+  });
+
+  it("still throws when the coverage itself is unreadable", () => {
+    expect(() => readManifestCoverage(P, undefined)).toThrow(
+      "unreadable exemption coverage",
+    );
+    expect(() =>
+      readManifestCoverage(P, [{ rule: "x/y", kind: "debt" }]),
+    ).toThrow("[0.paths]");
   });
 });
 

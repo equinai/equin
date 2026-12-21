@@ -43890,6 +43890,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DebtExemption`
               - `ExemptableRuleId`
               - `Exemption`
+              - `ExemptionCoverage`
               - `ExemptionIndex`
               - `ExemptionKind`
               - `ExemptionMatcher`
@@ -43918,6 +43919,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `manifestPathError`
               - `manifestPathOf`
               - `NON_APP_FILE_CATEGORIES`
+              - `readManifestCoverage`
               - `resolveManifest`
               - `resolveTarget`
               - `ruleIdProblems`

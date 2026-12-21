@@ -186,6 +186,7 @@ owner is silent (the rule names no owner, so it fires there).
     - `DebtExemption`
     - `ExemptableRuleId`
     - `Exemption`
+    - `ExemptionCoverage`
     - `ExemptionIndex`
     - `ExemptionKind`
     - `ExemptionMatcher`
@@ -214,6 +215,7 @@ owner is silent (the rule names no owner, so it fires there).
     - `manifestPathError`
     - `manifestPathOf`
     - `NON_APP_FILE_CATEGORIES`
+    - `readManifestCoverage`
     - `resolveManifest`
     - `resolveTarget`
     - `ruleIdProblems`

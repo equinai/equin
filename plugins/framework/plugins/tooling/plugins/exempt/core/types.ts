@@ -107,3 +107,18 @@ interface ResolvedBase {
   target: string;
   reason: string;
 }
+
+/**
+ * What one path of one exemption covers, read from a manifest of any schema
+ * version (`readManifestCoverage`): the base side of a ratchet. A
+ * {@link ResolvedExemption} is one too; `kind` is a string because an older
+ * manifest may name a kind that no longer exists.
+ */
+export interface ExemptionCoverage {
+  rule: string;
+  kind: string;
+  plugin: string;
+  manifest: string;
+  path: string;
+  target: string;
+}

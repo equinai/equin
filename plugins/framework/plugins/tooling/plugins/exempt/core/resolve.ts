@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ResolvedExemption } from "./types";
+import type { ExemptionCoverage, ResolvedExemption } from "./types";
 
 /**
  * Why a manifest path is refused, or null when it is a canonical path inside
@@ -173,6 +173,51 @@ export function resolveManifest(
           return { ...common, kind: "sanctioned" };
       }
     }),
+  );
+}
+
+// Deliberately loose (non-strict, no refinements): see readManifestCoverage.
+const coverageSchema = z.array(
+  z.object({
+    rule: z.string(),
+    kind: z.string(),
+    paths: z.array(z.string()),
+  }),
+);
+
+/**
+ * What a manifest written under ANY schema version covers: each entry's rule,
+ * kind and paths, and nothing else it declares. For reading a manifest as it
+ * stood at another commit (a ratchet's base side): only these three fields
+ * say what is exempt, and every later tightening of the schema (a field made
+ * required, a refinement added) is about what an entry must say, not what it
+ * covers — so it is never applied to a commit that predates it. Extra fields
+ * are ignored; a value missing the three still throws, since then the
+ * coverage itself is unreadable.
+ */
+export function readManifestCoverage(
+  plugin: string,
+  value: unknown,
+): ExemptionCoverage[] {
+  const manifest = manifestPathOf(plugin);
+  const parsed = coverageSchema.safeParse(value);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map(
+      (i) => `[${i.path.join(".")}] ${i.message}`,
+    );
+    throw new Error(
+      `${manifest}: unreadable exemption coverage:\n  ${problems.join("\n  ")}`,
+    );
+  }
+  return parsed.data.flatMap((e) =>
+    e.paths.map((path): ExemptionCoverage => ({
+      rule: e.rule,
+      kind: e.kind,
+      plugin,
+      manifest,
+      path,
+      target: resolveTarget(plugin, path),
+    })),
   );
 }
 

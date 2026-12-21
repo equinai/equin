@@ -7,7 +7,7 @@ import {
   heldExemptions,
   pathBeforeMoves,
 } from "./debt";
-import { manifestsAbove } from "./debt-only-shrinks";
+import { heldInManifest, manifestsAbove } from "./debt-only-shrinks";
 
 const RULE = "surface-parts/no-spacing-in-feature";
 
@@ -63,6 +63,31 @@ describe("the spacing rules' ratchet", () => {
     expect(
       addedExemptions([debt("a")], [{ ...debt("a"), rule: "x/y" }]),
     ).toEqual([debt("a")]);
+  });
+});
+
+describe("the base side across schema changes", () => {
+  test("a base manifest written before `tried` was required is read, not refused", () => {
+    // image-studio's manifest as a fork's merge base held it before
+    // 9593bf7bc5 (GitHub #5): local parts with no `tried`, beside a debt entry.
+    const atBase = [
+      {
+        rule: "surface-parts:no-spacing-in-feature-css",
+        paths: ["web/prompt-bar.css"],
+        kind: "local-part",
+        part: "PromptDock",
+        reason: "r",
+      },
+      { rule: RULE, paths: ["."], kind: "debt", task: "task-1", reason: "r" },
+    ];
+    const held = heldInManifest("apps/plugins/image-studio", atBase);
+    expect(held.map((e) => [e.rule, e.kind, e.target])).toEqual([
+      [RULE, "debt", "plugins/apps/plugins/image-studio"],
+    ]);
+    // Today's entry is covered by it.
+    expect(
+      addedExemptions([debt("apps/plugins/image-studio", "web")], held),
+    ).toEqual([]);
   });
 });
 
