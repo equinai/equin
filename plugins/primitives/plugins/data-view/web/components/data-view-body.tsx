@@ -164,6 +164,13 @@ import type {
 import { DataViewToolbar } from "./toolbar/data-view-toolbar";
 import { BandSurface } from "./band-surface";
 import { HostedOptions } from "./toolbar/hosted-options";
+import {
+  anyLayoutMeasure,
+  resolveLayoutSay,
+  withoutLayoutSay,
+  type LayoutSay,
+} from "../internal/layout-say";
+import { assertMeasureChrome } from "../internal/surface-chrome-rules";
 import { hostedCreators } from "./creators-control";
 import { ViewSection } from "./view-section";
 import { subItemsSettingsFor } from "./sub-items-settings";
@@ -518,12 +525,32 @@ function DataViewBodyInner<TRow>(
   // The surface's placement say, one stable object per change of its CONTENT:
   // a surface may spell `place` / `emphasis` inline, and a fresh literal per
   // render must not rebuild every view's placement (and every memoized row).
-  const placeKey = JSON.stringify(place ?? null);
+  // The active layout's say (`viewOptions[type]`: `measure`, `place`) over
+  // the surface's own — Rows and Gallery of one list may read at different
+  // widths and pin a field to different slots.
+  const layout = resolveLayoutSay(viewOptions, activeInstance.instance.type, {
+    measure: chrome.measure,
+    place,
+  });
+  assertMeasureChrome(
+    storageKey,
+    {
+      hosted: isHostedToolbar(chrome.toolbar),
+      sectioned: isSectionsToolbar(chrome.toolbar),
+      overlay:
+        !isHostedToolbar(chrome.toolbar) &&
+        !isSectionsToolbar(chrome.toolbar) &&
+        chrome.toolbar?.overlay === true,
+    },
+    anyLayoutMeasure(viewOptions),
+    "viewOptions[type].measure",
+  );
+  const placeKey = JSON.stringify(layout.place ?? null);
   const emphasisKey = JSON.stringify(emphasis ?? null);
   const placement = useMemo(
     () => ({
       recipe,
-      place: JSON.parse(placeKey) as typeof place,
+      place: JSON.parse(placeKey) as LayoutSay["place"],
       emphasis: JSON.parse(emphasisKey) as typeof emphasis,
     }),
     [recipe, placeKey, emphasisKey],
@@ -601,12 +628,14 @@ function DataViewBodyInner<TRow>(
   // entries from static metadata only, so this is where code-only options
   // (`renderRow`, `renderBody`, …) reach the view. Memoized so the `options`
   // identity stays stable across renders (as `instance.options` was).
+  // The layout's say (`measure`, `place`) is the host's, never the view's.
   const mergedOptions = useMemo(
-    () => ({
-      ...((viewOptions?.[activeInstance.instance.type] as object | undefined) ??
-        {}),
-      ...((activeInstance.instance.options as object | undefined) ?? {}),
-    }),
+    () =>
+      withoutLayoutSay({
+        ...((viewOptions?.[activeInstance.instance.type] as
+          object | undefined) ?? {}),
+        ...((activeInstance.instance.options as object | undefined) ?? {}),
+      }),
     [viewOptions, activeInstance],
   );
   // ONE per-row activation resolver, so no view ever sees the two host props and
@@ -2530,7 +2559,7 @@ function DataViewBodyInner<TRow>(
             overlay={arrangement?.overlay === true}
             ownsPhoneForm={arrangement?.phone === "own"}
             aside={chrome.aside}
-            measure={chrome.measure}
+            measure={layout.measure}
             asideEnd={chrome.asideEnd}
             reserve={chrome.reserve}
             fullBleed={activeInstance.viewType.fullBleed === true}
@@ -2573,7 +2602,7 @@ function DataViewBodyInner<TRow>(
                 asideInset={asideInset}
                 reservesFloatingBar={reservesFloatingBar}
                 surfaceLead={surfaceLead}
-                measured={chrome.measure !== undefined}
+                measured={layout.measured}
               />
             )}
           >

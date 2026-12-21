@@ -511,7 +511,7 @@ engine places every field into a view's slots**, from three layers, the most
 specific winning (design: `research/2026-10-28-global-data-view-placement-engine.md`):
 
 ```text
-field type (kind)  →  recipe rules  →  surface `place`  →  user's PropertyEntry.slot
+field type (kind)  →  recipe rules  →  surface `place`  →  layout `viewOptions[type].place`  →  user's PropertyEntry.slot
 ```
 
 - **Kind** — what a value IS, declared by its type (`FieldIdentity.kind`,
@@ -543,6 +543,15 @@ field type (kind)  →  recipe rules  →  surface `place`  →  user's Property
   field to a slot — `{ updatedAt: "edge" }`; an unknown id throws, two pins on a
   one-field slot throw) and `emphasis` (never gives way first). All three are
   `DataViewBaseProps`, so a `DataViewSwitcher` source carries its own.
+- **A layout pins over the surface**: `viewOptions[type].place`
+  (`DataViewLayoutOptions`, core) is laid over the surface's `place` field by
+  field for that view type alone — a field under the title in a gallery tile
+  (`line2`) keeps its own column in the rows. The user's slot still wins.
+  A layout adds or moves pins, never removes the surface's (a second field
+  on a one-field slot the surface pins throws). `measure` and `place` are
+  reserved keys of `viewOptions[type]`: the host reads them and strips them
+  from the view's `options`. Resolved once in the body
+  (`web/internal/layout-say.ts`).
 - **Priority** (what gives way first when narrow, from last): `emphasis`, then
   the slot's rank (`SLOT_RANK`: title > lead > edge > afterTitle > line2 >
   trail), then drawing order in the slot — never the recipe's rule order.
@@ -1824,7 +1833,12 @@ For a surface whose view IS its canvas (a map; reference `floating-toolbar`, Pla
   leave, published as `--dv-measure` (`DATA_VIEW_MEASURE_VAR`) on band and
   body, so an arrangement centres its own content on the same column
   (`max-w-(--dv-measure)`). In-flow bands only (thrown beside an overlay,
-  hosted or sections toolbar).
+  hosted or sections toolbar). **Per layout**: `viewOptions[type].measure`
+  wins over the surface's for that view type (Rows 720px, Gallery 1040px),
+  same chrome rule. A surface where any layout has a column keeps the column
+  box in every layout — a layout with no width publishes `none` — so a
+  layout toggle re-centres the band and body without remounting the toolbar
+  (`web/__tests__/layout-say.test.tsx`).
 
 - **On a phone** (`useIsPhone`) an overlay surface whose arrangement owns
   its phone form (`phone: "own"`, below — the surface opted into a phone
@@ -3826,6 +3840,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewFoldOpen`
     - `DataViewId`
     - `DataViewInMemoryOrigin`
+    - `DataViewLayoutOptions`
     - `DataViewLiveOrigin`
     - `DataViewLiveRead`
     - `DataViewLoadedFrameProps`
@@ -3857,7 +3872,9 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewTally`
     - `DataViewTallyNoun`
     - `DataViewToolbarSpec`
+    - `DataViewTypeOptions`
     - `DataViewViewEdits`
+    - `DataViewViewOptions`
     - `DataViewViewportSink`
     - `DataViewVisibleRows`
     - `FieldCollectionRowRead`

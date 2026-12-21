@@ -3271,8 +3271,13 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    * notice that renders nothing leaves no gap, so it owns the room under it.
    */
   notice?: ReactNode;
-  /** Opaque per-view options channel, keyed by view id. */
-  viewOptions?: Record<string, unknown>;
+  /**
+   * Per-layout options, keyed by view TYPE (`list`, `gallery`, …): each
+   * type's own code options (opaque to the host, typed by the view), plus
+   * what that layout says over the surface's own reading column and
+   * placement ({@link DataViewLayoutOptions}: `measure`, `place`).
+   */
+  viewOptions?: DataViewViewOptions;
   /**
    * Aggregating sections — collapse rows sharing a non-null `getKey` into one
    * representative row + count badge (within each group-by section). Present →
@@ -3503,3 +3508,49 @@ export interface DataViewLockedView {
 export interface DataViewReserve {
   right?: string;
 }
+
+/**
+ * What one layout (a view type) says over the surface's own `measure` and
+ * `place` — so Rows and Gallery of the same list can read at different
+ * widths and draw a field in different slots. Read from
+ * `viewOptions[type]` by the host; the view's own options sit beside them.
+ * Absent: the layout takes the surface's.
+ */
+export interface DataViewLayoutOptions {
+  /**
+   * This layout's reading column (a CSS length), over the surface's
+   * {@link DataViewBaseProps.measure}. In-flow band only, like the surface's
+   * (anything else throws). A surface where any layout has a column keeps
+   * its column box in every layout (a layout with none spans the room), so
+   * toggling the layout re-centres the band and the body without remounting
+   * them.
+   */
+  measure?: string;
+  /**
+   * Field pins for this layout, layered per field over the surface's
+   * {@link PlacementSpec.place} (and under the user's own
+   * `PropertyEntry.slot`): `{ english: "line2" }` under the title in a
+   * gallery tile, while the rows keep the surface's column for it. Same
+   * rules as the surface's: an unknown id throws, two pins on a one-field
+   * slot throw. A layout adds or moves pins but cannot remove the
+   * surface's: moving another field onto a one-field slot the surface pins
+   * throws (pin that field per layout instead).
+   */
+  place?: Readonly<Record<string, Slot>>;
+}
+
+/**
+ * `viewOptions[type]`: the layout's say beside its view's own options.
+ * `measure` and `place` are reserved there: the host reads them and strips
+ * them before the options reach the view.
+ */
+export type DataViewTypeOptions = DataViewLayoutOptions &
+  // A view's options interface (`GalleryViewOptions`, no index signature),
+  // or an inline literal of its keys (checked against the index signature,
+  // not as excess properties).
+  (object | Readonly<Record<string, unknown>>);
+
+/** {@link DataViewBaseProps.viewOptions}: per view type. */
+export type DataViewViewOptions = Readonly<
+  Record<string, DataViewTypeOptions | undefined>
+>;

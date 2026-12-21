@@ -26,6 +26,9 @@ export const DATA_VIEW_SECTION_OFFSET_VAR = "--dv-section-offset";
  * CSS custom property a band surface publishes on its band and body when the
  * surface declares a reading column (`DataViewProps.measure`): the column's
  * width, so a toolbar arrangement centres its content on the same column the
- * body is drawn in (`max-w-(--dv-measure)`). Unset otherwise.
+ * body is drawn in (`max-w-(--dv-measure)`). `none` for a layout with no
+ * column on a surface where another layout has one
+ * (`viewOptions[type].measure`) — a reader must take `none` (a `max-width`
+ * does; a `calc()` over it is invalid). Unset when no layout has a column.
  */
 export const DATA_VIEW_MEASURE_VAR = "--dv-measure";

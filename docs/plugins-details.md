@@ -66006,6 +66006,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewFoldOpen`
           - `DataViewId`
           - `DataViewInMemoryOrigin`
+          - `DataViewLayoutOptions`
           - `DataViewLiveOrigin`
           - `DataViewLiveRead`
           - `DataViewLoadedFrameProps`
@@ -66037,7 +66038,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewTally`
           - `DataViewTallyNoun`
           - `DataViewToolbarSpec`
+          - `DataViewTypeOptions`
           - `DataViewViewEdits`
+          - `DataViewViewOptions`
           - `DataViewViewportSink`
           - `DataViewVisibleRows`
           - `FieldCollectionRowRead`

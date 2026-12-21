@@ -41,13 +41,7 @@ export function assertSurfaceChrome(
     backdrop,
     reserve,
   } = chrome;
-  if (measure !== undefined && (hosted || sectioned || overlay)) {
-    throw new Error(
-      `DataView(${storageKey}): \`measure\` needs an in-flow band toolbar — ` +
-        "it centres the body under the band, and an overlay view is the " +
-        "canvas itself (a hosted or sections toolbar has no band).",
-    );
-  }
+  assertMeasureChrome(storageKey, chrome, measure !== undefined, "measure");
   if (aside !== undefined && (hosted || sectioned)) {
     throw new Error(
       `DataView(${storageKey}): \`aside\` needs a band toolbar — a hosted ` +
@@ -76,6 +70,27 @@ export function assertSurfaceChrome(
     throw new Error(
       `DataView(${storageKey}): \`reserve\` moves the floating cards of a ` +
         "`backdrop` or `asideEnd` surface — without either there is no card.",
+    );
+  }
+}
+
+/**
+ * A reading column — the surface's `measure`, or a layout's
+ * `viewOptions[type].measure` — needs an in-flow band: it centres the body
+ * under the band. The surface's is checked by the shell; a layout's by the
+ * body, which is where a `DataViewSwitcher` source's `viewOptions` arrive.
+ */
+export function assertMeasureChrome(
+  storageKey: string,
+  chrome: Pick<SurfaceChrome, "hosted" | "sectioned" | "overlay">,
+  measured: boolean,
+  key: "measure" | "viewOptions[type].measure",
+): void {
+  if (measured && (chrome.hosted || chrome.sectioned || chrome.overlay)) {
+    throw new Error(
+      `DataView(${storageKey}): \`${key}\` needs an in-flow band toolbar — ` +
+        "it centres the body under the band, and an overlay view is the " +
+        "canvas itself (a hosted or sections toolbar has no band).",
     );
   }
 }
