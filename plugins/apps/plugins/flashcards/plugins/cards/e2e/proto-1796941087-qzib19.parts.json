@@ -186,6 +186,52 @@
       "task": "task-1797819162-787qbi",
       "reason": "the mock lines the words up in a fixed 92px column, so every row's English starts at one x; a list row's title takes its own width, so the English follows each word: a lined-up title column is that task",
       "appValue": "55.91"
+    },
+    {
+      "on": "value",
+      "parts": [
+        "open card",
+        "open card detail",
+        "open card summary"
+      ],
+      "prop": [
+        "padding-right",
+        "padding-left"
+      ],
+      "mockValue": "18",
+      "kind": "mock-placeholder",
+      "decision": "dec-1797812371-r0cew3",
+      "reason": "D44 #2: the mock's open-card paddings and gaps (10 / 18 / 20 / 30px) are placeholders off the spacing scale; the app draws the nearest spacing steps (theme detailPad* / cardOpenSummaryPadX, the faces' gap 2xl)",
+      "appValue": "16"
+    },
+    {
+      "on": "value",
+      "parts": [
+        "open card",
+        "open card detail"
+      ],
+      "prop": "padding-bottom",
+      "mockValue": "20",
+      "kind": "mock-placeholder",
+      "decision": "dec-1797812371-r0cew3",
+      "reason": "D44 #2: the mock's open-card paddings and gaps (10 / 18 / 20 / 30px) are placeholders off the spacing scale; the app draws the nearest spacing steps (theme detailPad* / cardOpenSummaryPadX, the faces' gap 2xl)",
+      "appValue": "16"
+    },
+    {
+      "on": "value",
+      "parts": [
+        "open card faces (cards-open)",
+        "open card faces (cards-gallery-open)"
+      ],
+      "prop": [
+        "row-gap",
+        "column-gap"
+      ],
+      "mockValue": "30",
+      "kind": "mock-placeholder",
+      "decision": "dec-1797812371-r0cew3",
+      "reason": "D44 #2: the mock's open-card paddings and gaps (10 / 18 / 20 / 30px) are placeholders off the spacing scale; the app draws the nearest spacing steps (theme detailPad* / cardOpenSummaryPadX, the faces' gap 2xl)",
+      "appValue": "32"
     }
   ],
   "measuredElsewhere": [

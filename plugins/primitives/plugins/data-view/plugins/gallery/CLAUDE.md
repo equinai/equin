@@ -339,8 +339,8 @@ taking `{song, onOpen}` never trips it.
     - `GalleryViewOptions`
   - Exports (values): `DataCard`
 - Cross-plugin:
-  - Uses tokens: 23 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×9
+  - Uses tokens: 27 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×13
     - `ui/tokens/density` ×9
     - `ui/tokens/color-palette` ×4
     - `ui/tokens/shape --radius-cover`

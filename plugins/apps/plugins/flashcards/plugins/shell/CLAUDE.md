@@ -36,6 +36,8 @@
     - `ui/tokens/color-palette --popover`
     - `ui/tokens/color-palette --primary`
     - `ui/tokens/density --chrome-pane-h`
+    - `ui/tokens/density --space-lg`
+    - `ui/tokens/density --space-smd`
     - `ui/tokens/shadow --shadow`
     - `ui/tokens/shadow --shadow-cover`
     - `ui/tokens/shadow --shadow-lg`

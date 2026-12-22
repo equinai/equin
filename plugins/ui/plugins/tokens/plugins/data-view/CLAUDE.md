@@ -99,6 +99,11 @@ consumer must account for that.
   (`gap-card-token`; md), `cardTokenIconSize` (`size-card-token-icon`;
   `--spacing` × 3.5 = 0.875rem), `cardTokenIconGap` (`gap-card-token-icon`;
   2xs).
+- **An open record**: `detailPadTop` / `detailPadX` / `detailPadBottom`
+  (`p-list-detail` on a list row's detail, unset `0 sm sm`; `p-card-detail`
+  on a card frame's detail and an open gallery card's, unset `md`) and
+  `cardOpenSummaryPadX` (`px-card-open-summary`, the open card's summary
+  line; unset `md`). Set them to ramp steps, never pixels.
 - **Cover**: `coverLift` (`translate-cover-lift`; `--spacing` × 0.5 = 0.125rem), `coverZoom`
   (`scale-cover-zoom`; 1), `coverHoverFilter` (`filter-cover-hover`; none),
   `coverPrimarySize` (`size-cover-primary`; unset), `coverPrimaryInset` /

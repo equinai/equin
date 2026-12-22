@@ -52,6 +52,8 @@ export const CUSTOM_UTILITY_REGISTRY = [
   { classes: ["rounded-row-term-chip"], extend: "rounded" },
   { classes: ["px-row-term-chip", "px-create", "px-create-narrow"], extend: "px" },
   { classes: ["gap-view-chips", "gap-view-switcher"], extend: "gap" },
+  { classes: ["p-list-detail", "p-card-detail"], extend: "p" },
+  { classes: ["px-card-open-summary"], extend: "px" },
   { classes: ["py-gallery-body", "py-gallery-grid-body"], extend: "py" },
   { classes: ["pt-cover-lift", "pt-card-meta"], extend: "pt" },
   { classes: ["px-card-meta"], extend: "px" },

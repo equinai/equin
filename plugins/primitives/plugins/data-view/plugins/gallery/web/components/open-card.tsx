@@ -97,13 +97,13 @@ export function OpenCard({
       )}
     >
       <Inset
-        pad="md"
+        y="md"
         aria-expanded
         {...rowStopElementProps(rowStop)}
         {...dataPart("dv.card-open-summary")}
         className={cn(
           rowActionsAnchor,
-          "cursor-pointer",
+          "px-card-open-summary cursor-pointer",
           dimmed && "opacity-60 hover:opacity-100",
         )}
       >
@@ -125,13 +125,12 @@ export function OpenCard({
           ) : null}
         </Stack>
       </Inset>
-      <Inset
-        pad="md"
-        className="border-t border-border/60"
+      <div
+        className="p-card-detail border-t border-border/60"
         {...dataPart("dv.card-open-detail")}
       >
         <OutsideFocusGroup>{detail}</OutsideFocusGroup>
-      </Inset>
+      </div>
     </Surface>
   );
 }

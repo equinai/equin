@@ -61,7 +61,8 @@ export function CardDetail({
   const faces = rest.length > 0 ? rest : all;
   return (
     <Stack gap="md" data-part="fc.card-detail">
-      <Stack direction="row" gap="lg" align="center" justify="center" wrap>
+      {/* The faces' gap: the step nearest the mock's 30px (D44, dec-1797812371-r0cew3). */}
+      <Stack direction="row" gap="2xl" align="center" justify="center" wrap>
         {faces.map((f) => (
           <CardFace
             key={f.id}

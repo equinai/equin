@@ -961,6 +961,12 @@
  * add-view rule and the add-view button (both the `xs` step by default). */
 @utility gap-view-chips { gap: var(--view-chip-spacing); } /* twmerge: extend gap */
 @utility gap-view-switcher { gap: var(--view-switcher-gap); } /* twmerge: extend gap */
+/* An open record's detail inset (`detailPad*`, unset = the view's own): a list
+ * row's detail (`0 sm sm`), a card frame's detail and an open gallery card's
+ * (`md` all round), and the open card's summary line (`md` inline). */
+@utility p-list-detail { padding: var(--detail-pad-top, 0px) var(--detail-pad-x, var(--space-sm)) var(--detail-pad-bottom, var(--space-sm)); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend p */
+@utility p-card-detail { padding: var(--detail-pad-top, var(--space-md)) var(--detail-pad-x, var(--space-md)) var(--detail-pad-bottom, var(--space-md)); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend p */
+@utility px-card-open-summary { padding-inline: var(--card-open-summary-pad-x, var(--space-md)); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */
 /* The gallery card: the room between cover and text, each line's box, the
  * gaps above the subtitle and tokens lines, between tokens, a token's icon, and
  * the subtitle's clamp (`--card-subtitle-lines`, default 1). */

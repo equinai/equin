@@ -2949,13 +2949,14 @@ function listRowNode(
       }
     >
       <PinnedFold open={open} pin={OPEN_ROW_PIN} head={withPrimary}>
-        <Inset x="sm" b="sm">
+        {/* The detail's inset is the theme's (`detailPad*`, unset `0 sm sm`). */}
+        <div className="p-list-detail">
           {/* Not the list's items: what a detail holds (a nested DataView,
               its controls) keeps its own keys and Tab stops. */}
           <OutsideFocusGroup>
             {detail(row, detailControls(config, key))}
           </OutsideFocusGroup>
-        </Inset>
+        </div>
       </PinnedFold>
     </Stack>
   );
@@ -3039,9 +3040,9 @@ function CardFrame({
         {row}
         {detail !== null ? (
           <FoldMotion open={open}>
-            <Inset pad="md" className="border-t border-border/60 bg-background">
+            <div className="p-card-detail border-t border-border/60 bg-background">
               {detail}
-            </Inset>
+            </div>
           </FoldMotion>
         ) : null}
       </Surface>

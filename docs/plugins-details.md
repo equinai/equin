@@ -8428,6 +8428,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --popover`
               - `ui/tokens/color-palette --primary`
               - `ui/tokens/density --chrome-pane-h`
+              - `ui/tokens/density --space-lg`
+              - `ui/tokens/density --space-smd`
               - `ui/tokens/shadow --shadow`
               - `ui/tokens/shadow --shadow-cover`
               - `ui/tokens/shadow --shadow-lg`
@@ -65881,8 +65883,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 520 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `ui/tokens/data-view` ×145
+            - Uses tokens: 524 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `ui/tokens/data-view` ×149
               - `ui/tokens/density` ×110
               - `ui/tokens/color-palette` ×82
               - `ui/tokens/type-scale` ×56
@@ -67065,8 +67067,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `GalleryViewOptions`
             - Exports (values): `DataCard`
           - Cross-plugin:
-            - Uses tokens: 23 vars — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
-              - `ui/tokens/data-view` ×9
+            - Uses tokens: 27 vars — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
+              - `ui/tokens/data-view` ×13
               - `ui/tokens/density` ×9
               - `ui/tokens/color-palette` ×4
               - `ui/tokens/shape --radius-cover`
@@ -67166,10 +67168,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `listMembers`
               - `useListStepper`
           - Cross-plugin:
-            - Uses tokens: 21 vars — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+            - Uses tokens: 24 vars — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
               - `ui/tokens/color-palette` ×9
+              - `ui/tokens/data-view` ×6
               - `ui/tokens/density` ×5
-              - `ui/tokens/data-view` ×3
               - `ui/tokens/shape` ×2
               - `ui/tokens/shadow --shadow-md`
               - `ui/tokens/type-scale --font-weight-medium`

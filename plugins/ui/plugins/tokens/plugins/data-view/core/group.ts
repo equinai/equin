@@ -797,6 +797,19 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     values: ["show", "hide"] as const,
   },
 
+  // ── An open record (a list row's `detail`, a gallery card opened in place) ──
+  // The inset of the detail under the open row or card, each side apart, and
+  // the open card's summary line's inline inset. Unset: each view's own (a
+  // list row's detail `0 sm sm`, a card frame's and an open card's `md` all
+  // round). A theme sets them to ramp steps (`var(--space-lg)`), never pixels.
+  detailPadTop: { default: "initial", label: "Open detail padding top" },
+  detailPadX: { default: "initial", label: "Open detail padding X" },
+  detailPadBottom: { default: "initial", label: "Open detail padding bottom" },
+  cardOpenSummaryPadX: {
+    default: "initial",
+    label: "Open card summary padding X",
+  },
+
   // ── Gallery card (`CardMeta`, `DataCard`) ──────────────────────────────
   // Between the cover and the text (`gap-sm`).
   // A section's grid band's block padding (`py-sm`).

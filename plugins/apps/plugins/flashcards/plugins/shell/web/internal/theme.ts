@@ -304,6 +304,13 @@ const dataView = dataViewGroup.fragment(
     // settings) are glyphs, their names in the tooltip — the user's call
     // over the mock's labelled Fields chip (task-1797871403-psb5wc).
     toolbarControlForm: "icon",
+    // An open card (`.cd`, rows and gallery: 10 / 18 / 20 / 18px, its
+    // summary `.gx .cr` 18px in) on the spacing steps nearest the mock's
+    // placeholders — the user's D44 (dec-1797812371-r0cew3), never pixels.
+    detailPadTop: "var(--space-smd)",
+    detailPadX: "var(--space-lg)",
+    detailPadBottom: "var(--space-lg)",
+    cardOpenSummaryPadX: "var(--space-lg)",
     // A gallery card's frame is the surface on its shadow, no hairline
     // (`.gt`).
     coverFill: "var(--card)",
