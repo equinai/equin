@@ -11,8 +11,8 @@ let cached: boolean | null = null;
  * sandbox is inherited and cannot be left, so the answer holds for the
  * process's whole life and is read once.
  *
- * macOS only. Elsewhere `false`: the Agent Bash sandbox does not run there (a
- * launch with the switch on is refused), and Linux has no one call that says
+ * macOS only. Elsewhere `false`: the Agent Bash sandbox does not run
+ * there, and Linux has no one call that says
  * "confined" (a bubblewrap namespace looks like any container).
  */
 export function insideOsSandbox(): boolean {

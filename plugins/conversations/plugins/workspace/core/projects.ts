@@ -47,7 +47,7 @@ export const projectsConfig = defineConfig({
         writePlaces: listField({
           label: "Folders its tools write",
           description:
-            "Folders outside the repository that its tools keep state in (absolute; for a Godot project, ~/Library/Application Support/Godot spelled in full). With the Agent Bash sandbox on, an agent working in this repository can write only to its checkout, its scratch and temp folders, the Agent output folder, the usual tool caches and these.",
+            "Folders outside the repository that its tools keep state in (absolute; for a Godot project, ~/Library/Application Support/Godot spelled in full). In the Agent Bash sandbox (on by default, macOS), an agent working in this repository can write only to its checkout, its scratch and temp folders, the Agent output folder, the usual tool caches and these.",
           itemFields: {
             path: dirPathField({ label: "Folder (absolute)" }),
           },

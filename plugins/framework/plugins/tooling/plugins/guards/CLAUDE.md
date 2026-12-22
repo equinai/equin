@@ -364,8 +364,8 @@ entries (`zz-probe/`, `tcc-spike/`, `cache/gw-spike/`, `state/config-archive/`, 
 - **No guard bounds where Bash writes; the Agent Bash sandbox does.** A
   command-reading guard cannot see what a script or a test writes (two of
   three stray home folders were made that way), so there is no `home-writes`
-  guard. With Settings → Config → Agent Bash sandbox on
-  (`infra/launcher/agent-sandbox`, off by default, macOS only), the Bash of
+  guard. With the Agent Bash sandbox
+  (`infra/launcher/agent-sandbox`, on by default, macOS only), the Bash of
   an agent in a worktree or a registered repository, and everything it starts, writes only to the launch's write
   list — the same `EQUIN_WRITE_PLACES` value `main-edits` reads for
   Write/Edit (its `files` places; the sandbox allows `tools` places too). A
@@ -374,7 +374,7 @@ entries (`zz-probe/`, `tcc-spike/`, `cache/gw-spike/`, `state/config-archive/`, 
   the sandbox the hooks themselves run unsandboxed; what an agent must know:
   `./equin push -m "…"` runs outside only as the whole Bash call (no `cd … &&`,
   `$(…)`, redirection or full path), and `ps`, `pgrep`, signals to outside
-  processes and a browser launch do not work.
+  processes and launching Chromium directly do not work.
 
 ## A block is a claim about the world, so check it
 

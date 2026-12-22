@@ -181,6 +181,18 @@ describe("review additions", () => {
     ).not.toContain("whole Bash call");
   });
 
+  test("in a registered repository, where the user declares a tool's folder", () => {
+    const refusal = {
+      paths: ["/h/u/Library/Application Support/Godot/x"],
+      line: "x",
+    };
+    const place = "Folders its tools write";
+    expect(
+      sandboxRefusalHint({ ...at, pushOutside: false, refusal }),
+    ).toContain(place);
+    expect(sandboxRefusalHint({ ...at, refusal })).not.toContain(place);
+  });
+
   test("a path in the account's temp folder is inside the list in either spelling", () => {
     const withTemp: WritePlace[] = [
       ...places,

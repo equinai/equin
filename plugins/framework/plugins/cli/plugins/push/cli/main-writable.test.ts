@@ -24,5 +24,5 @@ test("the refusal gives the call to retype", () => {
   const text = mainNotWritableMessage("/repo");
   expect(text).toContain('./equin push -m "<message>"');
   expect(text).toContain("/repo");
-  expect(text).toContain("Nothing was changed");
+  expect(text).toContain("nothing landed");
 });

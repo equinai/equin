@@ -2,29 +2,34 @@
 
 The Agent Bash sandbox: Claude Code's OS sandbox (Seatbelt) around the Bash of
 every worktree agent and every agent in a registered repository, so a command **and everything it starts** (a test, a
-probe script) can write only to the launch's write list. Reads stay open.
+probe script) can write only to the launch's write list. Reads stay open, but Claude Code hides stored
+credentials (`~/.ssh`, `~/.aws`, …).
 Plan and measurements:
 [`research/2026-12-19-global-agent-output-location.md`](../../../../../../research/2026-12-19-global-agent-output-location.md)
 (Parts 0 and 2).
 
-- **One switch, off by default** (`agentSandboxConfig`, Settings → Config →
-  Agent Bash sandbox), also the kill switch. Read by the launching backend at
-  every agent start (`runtime-sdk`'s `bashSandboxOf`), so it applies to agents
-  started or resumed afterwards, never to a running one: the CLI reads its
-  sandbox once. A worktree's own build reads its own setting (how a change
-  here is verified without touching main's agents).
-  - **Turning it on in a worktree build to verify: write the override file**,
+- **One switch, on by default** (`agentSandboxConfig`, Settings → Config →
+  Agent Bash sandbox), also the user's off button. Read by the launching
+  backend at every agent start (`runtime-sdk`'s `bashSandboxOf`), so it applies
+  to agents started or resumed afterwards, never to a running one: the CLI
+  reads its sandbox once. A worktree's own build reads its own setting (how a
+  change here is verified without touching main's agents).
+  - **Setting it in a worktree build to verify: write the override file**,
     `~/.equin/state/config/<worktree>/gens/<generation named by HEAD>/infra/launcher/agent-sandbox/agent-sandbox.jsonc`
-    holding `{ "enabled": true }` (no `// @hash` line: the backend stamps
+    holding `{ "enabled": false }` (no `// @hash` line: the backend stamps
     it and applies it at once, and a later build's generation carries it).
     Not through the build's Settings page with the `browser_*` tools: a
     browser session's config writes are put back when it closes, 10 minutes
-    after its last call, so agents launched later start unsandboxed. That is
-    how the switch "turned itself off" twice on 2026-12-20 and one
-    verification agent made a folder in the home directory
-    (task-1797813666-7uwzgf); the browser now says so at the write.
+    after its last call (task-1797813666-7uwzgf).
   - **On main it cannot go that way**: main refuses an agent session's
     config write (403), and a person's own toggle is in no revert ledger.
+- **A checkout older than the sandbox** (before `c719ea9b55`, 2026-12-20) has a
+  guard that puts text in front of its push, so the push would run inside and
+  could not land (one from before `d61b5d7a37`, 2026-11-26, would even move the
+  remote's main first). The agent process, which runs the
+  launching backend's code, refuses it and gives the rebase to run
+  (`oldCheckoutPushRefusal`; the checkout is known by `PUSH_READY_MARKER`). Its
+  older test runner spawns `ps`, so `./equin test` fails there too until rebased.
 - **One list.** `agentSandboxSettings(places)` takes the launch's
   `agentWritePlaces` value — the one delivered as `EQUIN_WRITE_PLACES` and read
   by the Write/Edit guard — and allows writes and Unix sockets there (plus
@@ -41,6 +46,7 @@ Plan and measurements:
   Config → projects → Folders its tools write). Measured on a Godot project:
   git and a headless import work inside; the project's check fails until
   Godot's data folder (`~/Library/Application Support/Godot`) is declared.
+  A refusal there names that setting.
 - **Nothing of `~/.claude` is writable inside, and the user's settings file
   cannot weaken a session.** Measured with Claude Code 2.1.345 and a
   throwaway home (task-1797786288-aqkydx):
@@ -78,9 +84,10 @@ Plan and measurements:
   like every hook. The
   sandbox stops code that writes where it should not, by mistake or by
   habit; it does not contain a hostile one.
-- **macOS only** (`agentSandboxSupport`): elsewhere a launch with the switch
-  on is refused with the reason, never started unsandboxed. On Linux a
-  sandboxed command cannot reach the gateway on localhost (docs, not measured).
+- **macOS only** (`agentSandboxApplies`): elsewhere an agent starts without
+  it, whatever the switch says. On Linux a sandboxed command cannot reach the
+  gateway on localhost (docs, not measured), so a default that is on must not
+  stop agents there.
 - **A refusal the agent can act on** (`sandboxRefusalOf`, `sandboxRefusalHint`,
   run by the agent process's tool-result hook): the CLI adds no note to
   "Operation not permitted", so the hint says where the file goes
@@ -110,6 +117,9 @@ Plan and measurements:
   works as before. Still failing inside: a launch on a persistent profile or
   with an extension (the browser-extension probes), and a checkout whose
   Playwright minor differs from the launching backend's.
+- **Other hosts are reached through Claude Code's local proxy**, which
+  clients that read the proxy variables follow (curl, git, bun, Python, `gh`). A plain `ssh` does not (no name resolves); repo
+  code dials through `infra/ssh`, which uses the proxy inside.
 - **Known limits inside** (Claude Code 2.1.345): `ps`, `pgrep` and signals to outside
   processes are refused, and so is a darwinbg demotion (`setpriority`); the
   sleep clock's wake / sleep times are unreadable; the tests `./equin push`
@@ -137,7 +147,7 @@ Plan and measurements:
 
 ## Plugin reference
 
-- Description: Registers the Agent Bash sandbox switch for Settings → Config. Registers the Agent Bash sandbox switch (Settings → Config): run the Bash of every agent in a worktree or a registered repository inside Claude Code's OS sandbox, writing only to the launch's declared write list. Off by default.
+- Description: Registers the Agent Bash sandbox switch for Settings → Config. Registers the Agent Bash sandbox switch (Settings → Config): run the Bash of every agent in a worktree or a registered repository inside Claude Code's OS sandbox, writing only to the launch's declared write list. On by default; macOS only.
 - Web:
   - Contributes: `ConfigV2.WebRegister` "agent-sandbox"
   - Uses: `config_v2.ConfigV2`
@@ -148,16 +158,15 @@ Plan and measurements:
   - Uses:
     - `config_v2.defineConfig`
     - `fields/bool/config.boolField`
+    - `framework/cli/cli-name.CLI_NAME_PATTERN`
     - `infra/launcher/env-names.envName`
-  - Exports (types):
-    - `AgentSandboxDecision`
-    - `AgentSandboxSupport`
-    - `SandboxRefusal`
+  - Exports (types): `SandboxRefusal`
   - Exports (values):
+    - `agentSandboxApplies`
     - `agentSandboxConfig`
-    - `agentSandboxDecision`
     - `agentSandboxSettings`
-    - `agentSandboxSupport`
+    - `oldCheckoutPushRefusal`
+    - `PUSH_READY_MARKER`
     - `refusalPlaceOf`
     - `refusedWrites`
     - `SANDBOX_EXCLUDED_COMMANDS`

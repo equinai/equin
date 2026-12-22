@@ -33,7 +33,10 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { spawn, spawnSync, type ChildProcessByStdio } from "node:child_process";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { readFileSync } from "@plugins/packages/plugins/timed-fs/core";
+import {
+  existsSync,
+  readFileSync,
+} from "@plugins/packages/plugins/timed-fs/core";
 import { armAwakeDeadline } from "@plugins/packages/plugins/deadline/core";
 import {
   clockStampNow,
@@ -70,6 +73,8 @@ import {
   statusOfInitialize,
 } from "@plugins/infra/plugins/claude-cli/plugins/availability/core";
 import {
+  PUSH_READY_MARKER,
+  oldCheckoutPushRefusal,
   refusalPlaceOf,
   refusedWrites,
   sandboxRefusalHint,
@@ -375,6 +380,33 @@ const sandboxRefusalHook: HookCallback = (input) => {
   });
 };
 
+/**
+ * A push in a checkout older than the sandbox is refused before it runs
+ * (`oldCheckoutPushRefusal`). The checkout is looked at on every push: the
+ * agent rebases it mid-session.
+ */
+const oldCheckoutPushHook: HookCallback = (input) => {
+  if (
+    options.bashSandbox?.pushOutside !== true ||
+    input.hook_event_name !== "PreToolUse" ||
+    input.tool_name !== "Bash"
+  )
+    return Promise.resolve({});
+  const reason = oldCheckoutPushRefusal(
+    String((input.tool_input as { command?: unknown }).command ?? ""),
+  );
+  if (reason === null || existsSync(join(options.cwd, PUSH_READY_MARKER)))
+    return Promise.resolve({});
+  log("● push refused: the checkout is older than the sandbox");
+  return Promise.resolve({
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: reason,
+    },
+  });
+};
+
 // ── human log (agent.log) ──────────────────────────────────────────────────
 const clip = (s: string, n = 200) => (s.length > n ? `${s.slice(0, n)}…` : s);
 function log(line: string): void {
@@ -661,6 +693,7 @@ const session = claudeQuery({
     allowDangerouslySkipPermissions: true,
     canUseTool,
     hooks: {
+      PreToolUse: [{ hooks: [oldCheckoutPushHook] }],
       PostToolUse: [{ hooks: [contextNudgeHook, sandboxRefusalHook] }],
       PostToolUseFailure: [{ hooks: [sandboxRefusalHook] }],
     },

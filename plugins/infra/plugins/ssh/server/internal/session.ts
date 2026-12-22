@@ -22,6 +22,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { classify, dialCode, failureMessage } from "./classify";
 import type { SshFailure, SshTarget } from "./types";
@@ -59,6 +60,30 @@ function connectTimeoutSec(budgetMs: number | null): number {
   if (budgetMs === null) return CONNECT_TIMEOUT_CAP_SEC;
   const fromBudget = Math.round((budgetMs * CONNECT_TIMEOUT_FRACTION) / 1000);
   return Math.max(1, Math.min(CONNECT_TIMEOUT_CAP_SEC, fromBudget));
+}
+
+/**
+ * How a dial leaves the Agent Bash sandbox (`launcher/agent-sandbox`), or no
+ * option outside it. A sandboxed command reaches other hosts only through
+ * Claude Code's local proxy, and `ssh` neither resolves a name nor connects by
+ * itself there. Claude Code hands commands its own way through, for git, as
+ * `SRT_SSH_PROXY_COMMAND` (a shell script taking host and port; what its
+ * `GIT_SSH_COMMAND` runs), so this runs the same one. Only how the bytes
+ * travel changes: the key, the pin and every isolation flag are the same.
+ *
+ * Inside with no such variable (Claude Code set its proxy up another way, or
+ * renamed it), the dial fails as it would without this: "Could not resolve
+ * hostname".
+ */
+export function sandboxProxyOptions(
+  inside: boolean,
+  env: Readonly<Record<string, string | undefined>>,
+): string[] {
+  if (!inside || !env.SRT_SSH_PROXY_COMMAND) return [];
+  return [
+    "-o",
+    `ProxyCommand=/bin/sh -c 'eval "$SRT_SSH_PROXY_COMMAND"' sh '%h' %p`,
+  ];
 }
 
 /**
@@ -136,6 +161,7 @@ export function isolationOptions(opts: {
     `Port=${target.port}`,
     "-o",
     `User=${target.user}`,
+    ...sandboxProxyOptions(insideOsSandbox(), process.env),
   ];
 }
 

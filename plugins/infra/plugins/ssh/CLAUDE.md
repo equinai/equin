@@ -22,6 +22,10 @@ plus an `SshCredential`:
 
 Every other flag of the block is the same for both (`isolationOptions`).
 
+Inside the Agent Bash sandbox the dial goes through Claude Code's local proxy
+(`sandboxProxyOptions`), so `./equin box run` works there. An agent's plain
+`ssh` does not: no name resolves, and `~/.ssh` is hidden.
+
 ## A dial that never reached the host
 
 Every `SshFailure` carries a required `dial: UnreachableFailure | null`

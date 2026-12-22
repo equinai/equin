@@ -132,18 +132,21 @@ export function sandboxRefusalHint(at: {
   const list = `Writable: ${at.places.map((p) => p.path).join(", ")}.`;
   const push =
     '`./equin push -m "…"` runs outside only when it is the whole Bash call (no `cd … &&`, no pipe, no redirection, no full path, no backtick or `$(…)` in the message). ';
+  const declared = at.pushOutside
+    ? ""
+    : "If the folder is where a tool of this repository keeps its own state, the user can open it for every agent working here: Settings → Config → projects → this repository → Folders its tools write. ";
   if (writes.length > 0)
     return (
       aboutCall(at.command, at.refusal) +
       `this session's Bash commands, and everything they start, can write only to the session's write list, and ${writes.join(", ")} is outside it (if the command only read it: a folder macOS privacy protects). ` +
       (at.pushOutside && /\bequin push\b/.test(at.command) ? push : "") +
-      `${where} ${list}`
+      `${declared}${where} ${list}`
     );
   return (
     aboutCall(at.command, at.refusal) +
-    "this session's Bash commands run sandboxed, and \"Operation not permitted\" usually comes from it. Inside, a command cannot: write outside the session's write list; run ps or pgrep, or signal a process it did not start; start its own browser (use a script's --attach with browser_attach). " +
+    "this session's Bash commands run sandboxed, and \"Operation not permitted\" usually comes from it. Inside, a command cannot: write outside the session's write list; run ps or pgrep, or signal a process it did not start; start Chromium itself (an e2e script using withBrowser gets one from outside). " +
     (at.pushOutside ? push : "") +
-    `${where} ${list}`
+    `${declared}${where} ${list}`
   );
 }
 

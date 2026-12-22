@@ -27,13 +27,21 @@ const SOCKET_ONLY_PLACES: readonly string[] = [
 ];
 
 /**
- * Mach services a command must look up, beyond the profile's own: the file
- * events service. Without it no FSEvents stream starts inside ("Error
- * starting FSEvents stream"), which fails every `./equin test` at its
- * temp-dir watch and every file-watcher suite (measured 2026-12-20; a lookup
- * only — it reads file events, it opens no write).
+ * Mach services a command must look up, beyond the profile's own.
+ *
+ * - file events: without it no FSEvents stream starts inside ("Error starting
+ *   FSEvents stream"), which fails every `./equin test` at its temp-dir watch
+ *   and every file-watcher suite (measured 2026-12-20).
+ * - certificate checks: a Go program (`gh`, `go get`) verifies TLS through it
+ *   and fails every request without it ("x509: OSStatus -26276", measured
+ *   2026-12-22). What `enableWeakerNetworkIsolation` would open. Claude Code
+ *   warns that data can leave through it; an agent's commands may already
+ *   reach any host, so it adds no way out here.
  */
-const MACH_LOOKUPS: readonly string[] = ["com.apple.FSEvents"];
+const MACH_LOOKUPS: readonly string[] = [
+  "com.apple.FSEvents",
+  "com.apple.trustd.agent",
+];
 
 /**
  * Every switch that weakens the sandbox, set to its strict value. The
@@ -76,46 +84,26 @@ function spellings(path: string): string[] {
   return path.startsWith("/var/") ? [path, `/private${path}`] : [path];
 }
 
-/** Where the sandbox can run. */
-export type AgentSandboxSupport =
-  { supported: true } | { supported: false; reason: string };
-
 /**
- * macOS only. On Linux (bubblewrap) each command gets its own loopback, so
- * the gateway on localhost is unreachable from inside and no setting opens it
- * (Claude Code's docs, not measured): build, test and check could not run.
+ * Whether one agent start is sandboxed: the launch's workspace lets the switch
+ * decide (`bySwitch`), the launch brings no `sandbox` of its own
+ * (`ownSandbox`: a scratch profile's), the switch is on, and this is macOS.
+ *
+ * macOS only, and the switch says so: it is on by default, so elsewhere it
+ * applies to nothing rather than refusing every start. On Linux (bubblewrap)
+ * each command gets its own loopback, so the gateway on localhost is
+ * unreachable from inside and no setting opens it (Claude Code's docs, not
+ * measured): build, test and check could not run.
  */
-export function agentSandboxSupport(platform: string): AgentSandboxSupport {
-  return platform === "darwin"
-    ? { supported: true }
-    : {
-        supported: false,
-        reason: `the Agent Bash sandbox runs on macOS only (this is ${platform}): on Linux a sandboxed command cannot reach the gateway on localhost, so build, test and check would fail inside. Turn it off in Settings → Config → Agent Bash sandbox.`,
-      };
-}
-
-/** Whether one agent start is sandboxed by the switch. */
-export type AgentSandboxDecision =
-  { kind: "off" } | { kind: "on" } | { kind: "refused"; reason: string };
-
-/**
- * The switch's decision for one start: `off` unless the launch's workspace
- * lets the switch decide (`bySwitch`), the launch brings no `sandbox` of its
- * own (`ownSandbox`: a scratch profile's) and the switch is on; then `on`, or
- * `refused` where the sandbox cannot run — never a quiet unsandboxed start
- * behind a switch that says on.
- */
-export function agentSandboxDecision(at: {
+export function agentSandboxApplies(at: {
   bySwitch: boolean;
   ownSandbox: boolean;
   enabled: boolean;
   platform: string;
-}): AgentSandboxDecision {
-  if (!at.bySwitch || at.ownSandbox || !at.enabled) return { kind: "off" };
-  const support = agentSandboxSupport(at.platform);
-  return support.supported
-    ? { kind: "on" }
-    : { kind: "refused", reason: support.reason };
+}): boolean {
+  return (
+    at.bySwitch && !at.ownSandbox && at.enabled && at.platform === "darwin"
+  );
 }
 
 /**
@@ -135,7 +123,7 @@ export function agentSandboxDecision(at: {
  * - localhost: listen and connect (the gateway, a test's own server). Other
  *   hosts go through the sandbox's proxy, allowed by the bypass permission
  *   mode agents run in;
- * - Mach lookups: the file events service ({@link MACH_LOOKUPS});
+ * - Mach lookups: file events and certificate checks ({@link MACH_LOOKUPS});
  * - nothing weaker from the user's settings file ({@link STRICT_SWITCHES}).
  */
 export function agentSandboxSettings(

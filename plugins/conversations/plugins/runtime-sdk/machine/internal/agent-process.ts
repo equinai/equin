@@ -13,7 +13,7 @@ import { agentScratchDir } from "@plugins/infra/plugins/launcher/plugins/agent-s
 import {
   agentSandboxConfig,
   agentSandboxSettings,
-  agentSandboxDecision,
+  agentSandboxApplies,
 } from "@plugins/infra/plugins/launcher/plugins/agent-sandbox/core";
 import { decodeWritePlaces } from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
 import {
@@ -385,13 +385,12 @@ export async function startAgentProcess(
 
 /**
  * This start's Agent Bash sandbox, or null: on when the switch is (this
- * backend's setting, read now — so it is the kill switch for the agent's next
+ * backend's setting, read now — so turning it off frees the agent at its next
  * start), for a launch whose workspace lets the switch decide and that
  * carries no sandbox of its own (a scratch profile's). Its write list is the
  * value the session's environment delivers (`EQUIN_WRITE_PLACES`), decoded
- * back: no second list. Where the sandbox cannot run, the launch is refused
- * with the reason rather than started unsandboxed behind a switch that says
- * on.
+ * back: no second list. macOS only (`agentSandboxApplies`): elsewhere an agent
+ * starts without it.
  */
 async function bashSandboxOf(
   id: string,
@@ -399,15 +398,13 @@ async function bashSandboxOf(
   sessionEnv: AgentSessionEnv,
   outputDir: string,
 ): Promise<AgentLaunchOptions["bashSandbox"]> {
-  const decision = agentSandboxDecision({
+  const applies = agentSandboxApplies({
     bySwitch: intent.bashSandboxBySwitch,
     ownSandbox: "sandbox" in intent.settings,
     enabled: getConfig(agentSandboxConfig).enabled,
     platform: process.platform,
   });
-  if (decision.kind === "off") return null;
-  if (decision.kind === "refused")
-    throw new Error(`SDK agent ${id} not started: ${decision.reason}`);
+  if (!applies) return null;
   const delivered = sessionEnv[envName("WRITE_PLACES")];
   if (delivered === undefined)
     throw new Error(

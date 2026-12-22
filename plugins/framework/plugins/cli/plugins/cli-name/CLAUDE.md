@@ -21,9 +21,9 @@ web bundle could not import the name from there.
     - `CLI_NAMES`
     - `isCliName`
 - Cross-plugin:
-  - Imported by: 37 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 38 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `framework` ×12
-    - `infra` ×10
+    - `infra` ×11
     - `debug` ×4
     - `apps` ×2
     - `plugin-meta` ×2

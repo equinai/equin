@@ -39,12 +39,13 @@ Why it was possible:
 ### Decided with the user
 
 - **Scratch** is for session-only files.
-- **`$EQUIN_OUTPUT`** is one shared, configurable folder (the user's value is `~/__A__/agents/`).
+- **`$EQUIN_OUTPUT`** is one shared, configurable folder (default `~/equin-agents`, which
+  the user kept).
   No per-conversation subfolder. Lasting work goes in a topic-named subfolder (`films/`,
   `anthropic-interview/`), reused when the topic already has one.
 - **`~/Movies/equin` is not allowed.** The recorder's recordings go in the output folder too.
 - **Audit before enforcing** (done, above). No nightly home audit.
-- The two Documents folders are already moved into `~/__A__/agents/`.
+- The two Documents folders are already moved into the output folder.
 
 ## The model
 
@@ -139,7 +140,7 @@ worktree. Full report: the last message of conv-1797771381-jtpql0.
   `infra/plugins/launcher/plugins/agent-output/`, next to `agent-scratch`.
   - Pattern: `companions/plugins/browser-extension/plugins/recorder/core/config.ts` and its
     `ConfigV2.Register` / `ConfigV2.WebRegister`.
-  - The default is neutral since forks have other layouts. The user sets `~/__A__/agents`.
+  - The default is neutral since forks have other layouts. The user kept it.
 - **One resolver**, `agentOutputDir()`: reads the config, expands it (`resolveHostPath`), and
   refuses a value that is `~` itself, an ancestor of a checkout, or inside one. The launch,
   the repo scripts and the recorder all call it, so the folder is never "unset" for repo code,
@@ -178,14 +179,14 @@ The "Scratch files" bullet under "Tools & environment" becomes:
 
 ## Part 2: the sandbox on worktree launches (built, task-1797779549-ql6y39)
 
-- **The switch:** `agent-sandbox` config, "Agent Bash sandbox", off by default, also the kill
-  switch (`infra/launcher/plugins/agent-sandbox`). The launching backend reads its own value
+- **The switch:** `agent-sandbox` config, "Agent Bash sandbox", also the kill switch; off by
+  default when built, on by default since 2026-12-22 (`infra/launcher/plugins/agent-sandbox`). The launching backend reads its own value
   at every agent START (`runtime-sdk` `bashSandboxOf`), so it applies to agents started or
   resumed afterwards; a worktree's build reads its own setting, which is how it is verified
   without touching main's agents.
 - **Which launches:** a workspace opts in (`LaunchFragment.bashSandboxBySwitch`); only the
   worktree kind does. Scratch launches keep their profile's own `sandbox`; a registered
-  external repository (`repo` kind) is not sandboxed yet (its toolchains were not measured).
+  external repository (`repo` kind) was added in Part 2b.
 - **A per-start field, not a setting of the launch:** a relaunch reuses the launch's settings
   object, so the sandbox lives in launch.json's `bashSandbox`, rebuilt at each start and
   merged into the settings by the agent process.
@@ -208,7 +209,8 @@ The "Scratch files" bullet under "Tools & environment" becomes:
 - **File events:** `network.allowMachLookup: ["com.apple.FSEvents"]`. Without it no FSEvents
   stream starts inside and every `./equin test` fails at its temp-dir watch (measured both
   ways). A lookup only: it opens no write.
-- **Linux:** a launch with the switch on is refused with the reason (`agentSandboxSupport`).
+- **Linux:** agents run without the sandbox (a launch was refused while the switch was off by
+  default).
 - **A refusal the agent can act on:** the agent process (not a guard: it is outside the
   sandbox and in-process) hooks `PostToolUse` and `PostToolUseFailure` on Bash. Measured: a
   failed call arrives on `PostToolUseFailure` with the output in `error`; `mkdir ~/x; echo ok`
@@ -223,7 +225,7 @@ The "Scratch files" bullet under "Tools & environment" becomes:
 - **No `home-writes` Bash guard.**
 - **Docs:** root `CLAUDE.md` (push call shape; what does not work inside), the guards,
   agent-launch, runtime-sdk and agent-sandbox docs.
-- **Rollout:** one agent, then a few, then the default flips. Review the refusal reports for
+- **Rollout (done, on by default since 2026-12-22; see "The default flips" below):** one agent, then a few, then the default flips. Review the refusal reports for
   the first week. Before the flip: the Chromium decision (D2), the suites listed below, the
   `repo` workspace kind, and a Linux trial or a permanent macOS-only rule.
 - **Not covered:** a human's `claude`, and Claude desktop sessions. They are not app launches.
@@ -266,7 +268,7 @@ The "Scratch files" bullet under "Tools & environment" becomes:
 A sandboxed run of a clean checkout records these as failing runs of main's code ("already
 failing at the merge base"), which main's test runner then has to verify.
 
-**Before the default flips:** the Chromium decision (D2); the runner's `ps` (list the group
+**Listed then as needed before the default flips** (what became of each: "The default flips"): the Chromium decision (D2); the runner's `ps` (list the group
 from `packages/proc-table`, which needs no spawn) and the suites above; Linux; a checkout older than this change
 cannot push while sandboxed (its guard still exports in front of the push) until rebased;
 the asking tool of Part 4.
@@ -328,6 +330,36 @@ undeclared sibling refused; `ps` and `~` refused with the hint (no push text). F
 agent's launch.json and the database; a worktree's guards and its `./equin` (run outside by
 `push`) are the agent's own files, and so is a hook in a checkout's `.claude/settings.local.json`. The sandbox stops stray writes, not an agent that means
 to get out.
+
+## The default flips (2026-12-22, task-1797893175-hptjta)
+
+The switch is on by default. It stays the user's off button. On Linux it applies to nothing:
+agents start without the sandbox.
+
+What became of what was listed as needed first:
+
+- **Chromium:** a script gets a browser started outside (agent-sandbox `outside-browser`).
+- **The runner's `ps` and the suites above:** fixed or skipped inside (task-1797786275-bsn69x).
+  `major-upgrade`'s `upgrade.test.ts` is skipped inside: `initdb` needs System V shared memory.
+- **A folder outside the list:** `folder.write`, with "Always allow".
+- **The `repo` workspace kind:** sandboxed too. A refusal there names "Folders its tools write".
+  The user's `game` project still needs Godot's data folder declared; they were asked, and the
+  flip did not wait for it.
+- **A checkout older than `c719ea9b55`:** the agent process refuses its push before it runs and
+  gives the rebase to do. The push would have run inside and failed; one older than
+  `d61b5d7a37` would have moved the remote's main first.
+- **The `agent-sandbox-refusal` reports:** none on main, where the switch had never been on.
+
+Found by an agent launched from the build with no override, and fixed here:
+
+- **`gh` failed every request** (`x509: OSStatus -26276`): Go checks certificates through
+  `com.apple.trustd.agent`, now one of the sandbox's Mach lookups.
+- **`./equin box run` could not dial:** a sandboxed `ssh` reaches nothing by itself. The ssh
+  primitive now goes through Claude Code's proxy command when it runs inside.
+
+Not working inside, by design or not worth opening: an agent's plain `ssh` (no name resolves,
+and Claude Code hides `~/.ssh` and other stored credentials from commands), a browser on a
+persistent profile or with an extension, `ps`, `pgrep`, signals to outside processes.
 
 ## Part 3: repo code stops writing into `~`
 

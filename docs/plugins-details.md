@@ -41913,9 +41913,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CLI_NAMES`
               - `isCliName`
           - Cross-plugin:
-            - Imported by: 37 plugins — full list in [`plugins/framework/plugins/cli/plugins/cli-name/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/cli-name/REFERENCE.md)
+            - Imported by: 38 plugins — full list in [`plugins/framework/plugins/cli/plugins/cli-name/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/cli-name/REFERENCE.md)
               - `framework` ×12
-              - `infra` ×10
+              - `infra` ×11
               - `debug` ×4
               - `apps` ×2
               - `plugin-meta` ×2
@@ -50054,7 +50054,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `conversations/runtime-sdk`
               - Machine:
                 - Exports (values): `agentOutputDir`
-        - **`agent-sandbox`** — Registers the Agent Bash sandbox switch for Settings → Config. Registers the Agent Bash sandbox switch (Settings → Config): run the Bash of every agent in a worktree or a registered repository inside Claude Code's OS sandbox, writing only to the launch's declared write list. Off by default.
+        - **`agent-sandbox`** — Registers the Agent Bash sandbox switch for Settings → Config. Registers the Agent Bash sandbox switch (Settings → Config): run the Bash of every agent in a worktree or a registered repository inside Claude Code's OS sandbox, writing only to the launch's declared write list. On by default; macOS only.
           - Web:
             - Contributes: `ConfigV2.WebRegister` "agent-sandbox"
             - Uses: `config_v2.ConfigV2`
@@ -50065,16 +50065,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `config_v2.defineConfig`
               - `fields/bool/config.boolField`
+              - `framework/cli/cli-name.CLI_NAME_PATTERN`
               - `infra/launcher/env-names.envName`
-            - Exports (types):
-              - `AgentSandboxDecision`
-              - `AgentSandboxSupport`
-              - `SandboxRefusal`
+            - Exports (types): `SandboxRefusal`
             - Exports (values):
+              - `agentSandboxApplies`
               - `agentSandboxConfig`
-              - `agentSandboxDecision`
               - `agentSandboxSettings`
-              - `agentSandboxSupport`
+              - `oldCheckoutPushRefusal`
+              - `PUSH_READY_MARKER`
               - `refusalPlaceOf`
               - `refusedWrites`
               - `SANDBOX_EXCLUDED_COMMANDS`
@@ -50128,7 +50127,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `foreignTempPath`
               - `SCRATCH_ROOT`
               - `SHARED_TEMP_ROOTS`
-        - **`agent-write-places`** — Where an app-launched agent may write, declared once: agentWritePlaces(launch) — each place tagged `files` (the agent's own: the workspace, its scratch directory and /tmp, the agent output folder) or `tools` (state its commands keep: the data root, the repository's git dir, the tool caches and the CLI's settings under the home directory) — computed by the launch and delivered to the agent's process as EQUIN_WRITE_PLACES (encodeWritePlaces / decodeWritePlaces), so the Write/Edit guard (the `files` places), its refusal message and the Bash sandbox (all of them) read one value. A leaf with no imports.
+        - **`agent-write-places`** — Where an app-launched agent may write, declared once: agentWritePlaces(launch) — each place tagged `files` (the agent's own: the workspace, its scratch directory and /tmp, the agent output folder) or `tools` (state its commands keep: the data root, the repository's git dir and the tool caches) — computed by the launch and delivered to the agent's process as EQUIN_WRITE_PLACES (encodeWritePlaces / decodeWritePlaces), so the Write/Edit guard (the `files` places), its refusal message and the Bash sandbox (all of them) read one value. A leaf with no imports.
           - Cross-plugin:
             - Imported by:
               - `conversations/agent-launch`
@@ -57007,6 +57006,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/cli/test`
           - `framework/tooling/e2e-harness`
           - `infra/deps/playwright-browser`
+          - `infra/ssh`
           - `primitives/css/layout-harness`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/os-sandbox.ts` (debt)

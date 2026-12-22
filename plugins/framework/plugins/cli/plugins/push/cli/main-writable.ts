@@ -8,7 +8,7 @@ import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/c
  */
 export function mainNotWritableMessage(mainWorktree: string): string {
   return [
-    `This push cannot write the main checkout (${mainWorktree}), so it could not land. Nothing was changed.`,
+    `This push cannot write the main checkout (${mainWorktree}), so nothing landed.`,
     `Inside the Agent Bash sandbox only a call that is exactly the push runs outside it. Type it again as the whole Bash call:`,
     `  ./equin push -m "<message>"`,
     `with no \`cd … &&\`, no pipe, no redirection, no full path, no variable in front, and no backtick or \`$(…)\` in the message (a message of several lines is fine).`,

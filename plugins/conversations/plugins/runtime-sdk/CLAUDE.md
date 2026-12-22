@@ -548,7 +548,7 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   guard reads), and the scratch, output and home folders. A per-start field,
   never carried over: the switch off unsandboxes an agent at its next start
   (a running CLI never re-reads its launch's settings; the user's own settings file it does, see agent-sandbox). On another system than macOS
-  the launch is refused with the reason. `bin/agent.ts` merges it into the
+  it does not apply. `bin/agent.ts` merges it into the
   settings and adds one in-process hook on `PostToolUse` and
   `PostToolUseFailure` (a refused write shows only the tool's "Operation not
   permitted"; a call like `mkdir ~/x; echo ok` succeeds, so both are read):

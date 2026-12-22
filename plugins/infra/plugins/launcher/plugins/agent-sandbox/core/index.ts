@@ -1,14 +1,13 @@
 export { agentSandboxConfig } from "./internal/config";
 export {
   SANDBOX_EXCLUDED_COMMANDS,
-  agentSandboxDecision,
+  agentSandboxApplies,
   agentSandboxSettings,
-  agentSandboxSupport,
 } from "./internal/settings";
-export type {
-  AgentSandboxDecision,
-  AgentSandboxSupport,
-} from "./internal/settings";
+export {
+  PUSH_READY_MARKER,
+  oldCheckoutPushRefusal,
+} from "./internal/old-checkout";
 export {
   refusalPlaceOf,
   refusedWrites,

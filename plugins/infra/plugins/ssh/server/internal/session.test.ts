@@ -6,7 +6,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { materializeHermetic, type HermeticHandle } from "./session";
+import {
+  materializeHermetic,
+  sandboxProxyOptions,
+  type HermeticHandle,
+} from "./session";
 import type { SshEndpoint, SshTarget } from "./types";
 
 const endpoint: SshEndpoint = {
@@ -45,6 +49,16 @@ function identityFile(argv: readonly string[]): string {
   expect(i).toBeGreaterThan(-1);
   return argv[i + 1]!;
 }
+
+test("only a dial inside the Agent Bash sandbox goes through its proxy", () => {
+  const env = { SRT_SSH_PROXY_COMMAND: "exec nc" };
+  expect(sandboxProxyOptions(false, env)).toEqual([]);
+  expect(sandboxProxyOptions(true, {})).toEqual([]);
+  expect(sandboxProxyOptions(true, env)).toEqual([
+    "-o",
+    `ProxyCommand=/bin/sh -c 'eval "$SRT_SSH_PROXY_COMMAND"' sh '%h' %p`,
+  ]);
+});
 
 describe("a private key", () => {
   test("is the identity file, and no agent is consulted", async () => {

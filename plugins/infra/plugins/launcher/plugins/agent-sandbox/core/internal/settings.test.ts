@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { agentWritePlaces } from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
-import {
-  agentSandboxDecision,
-  agentSandboxSettings,
-  agentSandboxSupport,
-} from "./settings";
+import { agentSandboxConfig } from "./config";
+import { agentSandboxApplies, agentSandboxSettings } from "./settings";
 
 const places = agentWritePlaces({
   workspaceRoot: "/h/u/repo/.claude/worktrees/att-1",
@@ -101,7 +98,10 @@ describe("agentSandboxSettings", () => {
 
   test("sockets: the same places plus the per-user temp dir; localhost open", () => {
     expect(s.network.allowLocalBinding).toBe(true);
-    expect(s.network.allowMachLookup).toEqual(["com.apple.FSEvents"]);
+    expect(s.network.allowMachLookup).toEqual([
+      "com.apple.FSEvents",
+      "com.apple.trustd.agent",
+    ]);
     expect(s.network.allowUnixSockets).toEqual([
       ...s.filesystem.allowWrite,
       "/var/folders",
@@ -110,40 +110,23 @@ describe("agentSandboxSettings", () => {
   });
 });
 
-describe("agentSandboxSupport", () => {
-  test("macOS only, with the reason elsewhere", () => {
-    expect(agentSandboxSupport("darwin")).toEqual({ supported: true });
-    const linux = agentSandboxSupport("linux");
-    expect(linux.supported).toBe(false);
-    if (!linux.supported) expect(linux.reason).toMatch(/macOS only.*linux/);
-  });
-});
-
-describe("agentSandboxDecision", () => {
+describe("agentSandboxApplies", () => {
   const on = {
     bySwitch: true,
     ownSandbox: false,
     enabled: true,
     platform: "darwin",
   };
-  test("on only when the workspace asks, the launch has none of its own and the switch is on", () => {
-    expect(agentSandboxDecision(on)).toEqual({ kind: "on" });
-    expect(agentSandboxDecision({ ...on, enabled: false })).toEqual({
-      kind: "off",
-    });
-    expect(agentSandboxDecision({ ...on, bySwitch: false })).toEqual({
-      kind: "off",
-    });
-    expect(agentSandboxDecision({ ...on, ownSandbox: true })).toEqual({
-      kind: "off",
-    });
+  test("only when the workspace asks, the launch has none of its own and the switch is on", () => {
+    expect(agentSandboxApplies(on)).toBe(true);
+    expect(agentSandboxApplies({ ...on, enabled: false })).toBe(false);
+    expect(agentSandboxApplies({ ...on, bySwitch: false })).toBe(false);
+    expect(agentSandboxApplies({ ...on, ownSandbox: true })).toBe(false);
   });
-  test("on Linux the switch refuses the start, and is not asked when off", () => {
-    expect(agentSandboxDecision({ ...on, platform: "linux" }).kind).toBe(
-      "refused",
-    );
-    expect(
-      agentSandboxDecision({ ...on, platform: "linux", enabled: false }),
-    ).toEqual({ kind: "off" });
+  test("elsewhere than macOS an agent starts without it", () => {
+    expect(agentSandboxApplies({ ...on, platform: "linux" })).toBe(false);
+  });
+  test("the switch is on by default", () => {
+    expect(agentSandboxConfig.fields.enabled.defaultValue).toBe(true);
   });
 });

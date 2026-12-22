@@ -31,6 +31,7 @@ insideOsSandbox(); // true under a Seatbelt profile (macOS), false otherwise
     - `framework/cli/test`
     - `framework/tooling/e2e-harness`
     - `infra/deps/playwright-browser`
+    - `infra/ssh`
     - `primitives/css/layout-harness`
 - Exemptions:
   - Exempts itself from: `boundaries/no-platform-api` — `core/internal/os-sandbox.ts` (debt)

@@ -25,6 +25,7 @@ import { spawnSync } from "node:child_process";
 import { z } from "zod";
 import type { Client } from "pg";
 import { existsSync } from "@plugins/packages/plugins/timed-fs/core";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import { execContextForTests } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core/testing";
 import { ensureDep } from "@plugins/infra/plugins/deps/deps";
 import { packageCopyDir } from "@plugins/infra/plugins/deps/plugins/package-copy/deps";
@@ -63,6 +64,10 @@ import {
   sweepRetainedDirs,
   type UpgradeOptions,
 } from "./upgrade";
+
+// `initdb` needs System V shared memory, which the Agent Bash sandbox refuses
+// and no setting of it opens. `./equin push` runs this suite outside.
+const sandboxed = insideOsSandbox();
 
 const USER = "upgrade_test";
 const PORT = 54_000 + (process.pid % 1000);
@@ -198,6 +203,7 @@ async function documents(
 }
 
 beforeAll(async () => {
+  if (sandboxed) return;
   const exec = execContextForTests();
   const native = (ready: Parameters<typeof packageCopyDir>[0]) =>
     join(packageCopyDir(ready), "native", "bin");
@@ -251,6 +257,7 @@ beforeAll(async () => {
 }, 600_000);
 
 afterAll(async () => {
+  if (sandboxed) return;
   stopAny();
   await rm(root, { recursive: true, force: true });
 });
@@ -271,94 +278,100 @@ async function expectBackOnOld(): Promise<void> {
   }
 }
 
-describe("a failure at each step rolls back to the old cluster", () => {
-  const steps: UpgradeStep[] = [
-    "prepare",
-    "check",
-    "hold-backends",
-    "hold-services",
-    "stop",
-    "copy",
-    "pg-upgrade",
-    "install",
-    "commit",
-    "start",
-  ];
-  for (const step of steps) {
-    test(`at "${step}"`, async () => {
+describe.skipIf(sandboxed)(
+  "a failure at each step rolls back to the old cluster",
+  () => {
+    const steps: UpgradeStep[] = [
+      "prepare",
+      "check",
+      "hold-backends",
+      "hold-services",
+      "stop",
+      "copy",
+      "pg-upgrade",
+      "install",
+      "commit",
+      "start",
+    ];
+    for (const step of steps) {
+      test(`at "${step}"`, async () => {
+        calls.length = 0;
+        reports.length = 0;
+        const outcome = await retryUpgrade(await options(step));
+        expect(outcome).toMatchObject({
+          kind: "failed",
+          step,
+          stillServing: true,
+        });
+        await expectBackOnOld();
+        expect(await readFailureMark(upgradePaths(pgDir))).toMatchObject({
+          step,
+          from: 18,
+          to: 19,
+        });
+        expect(reports).toHaveLength(1);
+        expect(reports[0]).toMatchObject({ step, stillServing: true });
+        // Whatever was held is let go again.
+        if (calls.some((c) => c.startsWith("hold-backends"))) {
+          expect(calls).toContain("restart-backends: fake-backend");
+        }
+        if (calls.some((c) => c.startsWith("hold-services"))) {
+          expect(calls).toContain("release-services");
+        }
+        // A mark stands: the next plain run does not retry on its own.
+        expect((await runUpgrade(await options())).kind).toBe("blocked");
+      }, 300_000);
+    }
+  },
+);
+
+describe.skipIf(sandboxed)(
+  "a fixup that fails once the new cluster is up",
+  () => {
+    test("goes forward: the backends come back on the new major, and the next run reruns the fixups", async () => {
       calls.length = 0;
       reports.length = 0;
-      const outcome = await retryUpgrade(await options(step));
-      expect(outcome).toMatchObject({
-        kind: "failed",
-        step,
-        stillServing: true,
+      const outcome = await retryUpgrade(await options("fixups"));
+      expect(outcome).toMatchObject({ kind: "upgraded", from: 18, to: 19 });
+      if (outcome.kind !== "upgraded") throw new Error("unreachable");
+      expect(outcome.fixupError).toContain("injected failure");
+      expect(await pointerMajor(pgDir)).toBe(19);
+      expect(reports).toMatchObject([
+        { step: "fixups", stillServing: true, onMajor: 19 },
+      ]);
+      expect(calls.at(-1)).toBe("restart-backends: fake-backend");
+      const paths = upgradePaths(pgDir);
+      expect(await readStatus(paths)).toMatchObject({
+        state: "committed",
+        fixups: "failed",
+        pendingRestart: [],
       });
-      await expectBackOnOld();
-      expect(await readFailureMark(upgradePaths(pgDir))).toMatchObject({
-        step,
+      // The next run reruns them first. (Its plan then reads data-pg19's
+      // PG_VERSION, which this suite's stand-in left at 18 — production
+      // refuses that, loudly; see the header.)
+      await runUpgrade(await options()).catch((err: unknown) => {
+        if (
+          !(err instanceof Error) ||
+          !err.message.includes("but its name says 19")
+        )
+          throw err;
+      });
+      expect(await readStatus(paths)).toMatchObject({
+        state: "committed",
+        fixups: "done",
+      });
+      // Back to 18 for the rest of the suite, through --revert.
+      expect(await revertUpgrade(await options())).toEqual({
+        kind: "reverted",
         from: 18,
         to: 19,
       });
-      expect(reports).toHaveLength(1);
-      expect(reports[0]).toMatchObject({ step, stillServing: true });
-      // Whatever was held is let go again.
-      if (calls.some((c) => c.startsWith("hold-backends"))) {
-        expect(calls).toContain("restart-backends: fake-backend");
-      }
-      if (calls.some((c) => c.startsWith("hold-services"))) {
-        expect(calls).toContain("release-services");
-      }
-      // A mark stands: the next plain run does not retry on its own.
-      expect((await runUpgrade(await options())).kind).toBe("blocked");
+      expect(await pointerMajor(pgDir)).toBe(18);
     }, 300_000);
-  }
-});
+  },
+);
 
-describe("a fixup that fails once the new cluster is up", () => {
-  test("goes forward: the backends come back on the new major, and the next run reruns the fixups", async () => {
-    calls.length = 0;
-    reports.length = 0;
-    const outcome = await retryUpgrade(await options("fixups"));
-    expect(outcome).toMatchObject({ kind: "upgraded", from: 18, to: 19 });
-    if (outcome.kind !== "upgraded") throw new Error("unreachable");
-    expect(outcome.fixupError).toContain("injected failure");
-    expect(await pointerMajor(pgDir)).toBe(19);
-    expect(reports).toMatchObject([
-      { step: "fixups", stillServing: true, onMajor: 19 },
-    ]);
-    expect(calls.at(-1)).toBe("restart-backends: fake-backend");
-    const paths = upgradePaths(pgDir);
-    expect(await readStatus(paths)).toMatchObject({
-      state: "committed",
-      fixups: "failed",
-      pendingRestart: [],
-    });
-    // The next run reruns them first. (Its plan then reads data-pg19's
-    // PG_VERSION, which this suite's stand-in left at 18 — production
-    // refuses that, loudly; see the header.)
-    await runUpgrade(await options()).catch((err: unknown) => {
-      if (
-        !(err instanceof Error) ||
-        !err.message.includes("but its name says 19")
-      )
-        throw err;
-    });
-    expect(await readStatus(paths)).toMatchObject({
-      state: "committed",
-      fixups: "done",
-    });
-    // Back to 18 for the rest of the suite, through --revert.
-    expect(await revertUpgrade(await options())).toEqual({
-      kind: "reverted",
-      from: 18,
-      to: 19,
-    });
-    expect(await pointerMajor(pgDir)).toBe(18);
-  }, 300_000);
-});
-
-describe("the upgrade", () => {
+describe.skipIf(sandboxed)("the upgrade", () => {
   test("upgrades every database, leaves the old dir unmodified, and runs the fixups", async () => {
     calls.length = 0;
     reports.length = 0;
