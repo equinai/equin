@@ -333,9 +333,9 @@ async function pushLockFor(
 // who queues on it is read from the op log (`push-mutex` waits, `granted`). This folds the last hand-rolled
 // FFI flock onto the shared primitive: the size-1 fan-out is a single
 // `flock-wait` child (off the event loop), and the "waiting for lock" line moves
-// to the pool's `onWaitStart` hook. `onLockRequested` fires before the acquire
-// (so a blocked push shows as waiting); `onLockAcquired` fires once the slot is
-// held, as the first thing inside the run body.
+// to the pool's `onWaitStart` hook. Both queues, the mutex and then the grant,
+// are recorded as this push's waits by the pools themselves
+// (packages/wait-record).
 //
 // **The critical section is ONE interactive host grant.** Every queued push
 // waits on whoever holds the mutex, so the holder is human-blocking for its
@@ -349,8 +349,6 @@ async function pushLockFor(
 // the whole fleet: normalize is ~13 s of work that took a median 109 s (p90
 // 255 s) there (research/2026-10-15-global-push-lock-holder-foreground.md).
 // Mutex then grant is acyclic: a grant holder never waits for the push mutex.
-// `grantHooks()` lands the grant queue as its own `host-grant` wait, right after
-// `granted`, rather than inside any step.
 //
 // **`priority` orders the MUTEX queue, never the grant.** A sidequest push
 // (`low`) takes the mutex only while no main-track push is waiting for it, so a
@@ -363,20 +361,18 @@ async function withPushLock<T>(
   priority: Priority,
   profiler: OpProfiler<"push">,
   fn: (grant: Grant) => Promise<T>,
-  onLockRequested: () => void,
-  onLockAcquired: () => void,
 ): Promise<T> {
-  onLockRequested();
   return lock.run(
     async () => {
-      onLockAcquired();
+      // The mutex, this push's ENTRY ticket, is held and its own work starts.
+      // It is not done waiting: the grant's queue is next.
+      profiler.markGranted();
       return await withHostGrant(
         {
           lane: "interactive",
           priority: "normal",
           max: cpuBudget().B,
           work: "push",
-          hooks: profiler.grantHooks(),
         },
         fn,
       );
@@ -385,8 +381,6 @@ async function withPushLock<T>(
       priority,
       onWaitStart: () =>
         console.log("Another push is in progress — waiting for lock..."),
-      // Waited its bound as `low`: it stops yielding (`compareInLine`).
-      onPromoted: () => profiler.waitPromoted(),
     },
   );
 }
@@ -580,21 +574,6 @@ const pushAction: CliAction<
   // Out of memory, the kernel kills this push and what it spawns (its land
   // phase, its check pass) before anything serving the app.
   await preferOomKill();
-  // Fires immediately BEFORE `pushPool.run` (see withPushLock), so a push
-  // blocked on the mutex reads as waiting for it. The wait is also what tells
-  // a push that contended for the mutex from one that ended before (the push
-  // stats count only the former).
-  const onLockRequested = (): void =>
-    profiler.waitStart("push-mutex", null, priority);
-  const onLockAcquired = (): void => {
-    // The mutex — this push's ENTRY ticket — is held and its own work
-    // starts. It is not done waiting: `withPushLock` next queues for the
-    // section's interactive host grant, which lands as a further `host-grant`
-    // wait before the first step.
-    profiler.waitEnd();
-    profiler.markGranted();
-  };
-
   // Whether step 1 made a commit: in `--from-main` local mode it is the only
   // commit this push can land (local main is already the trunk).
   const committed = await profiler.step("commit", async () => {
@@ -731,14 +710,11 @@ const pushAction: CliAction<
             refuse,
           });
 
-          // The rest — normalize, checks, push — runs on the rebased code.
-          if (publish.kind === "publish")
-            await noteWorkflowChanges(publish.remote);
-          await handOff(mainRoot, opSlug, pushId, "from-main", grant, profiler);
-        },
-        onLockRequested,
-        onLockAcquired,
-      );
+        // The rest — normalize, checks, push — runs on the rebased code.
+        if (publish.kind === "publish")
+          await noteWorkflowChanges(publish.remote);
+        await handOff(mainRoot, opSlug, pushId, "from-main", grant, profiler);
+      });
     } catch (err) {
       profiler.complete("error");
       profiler.write();
@@ -951,17 +927,13 @@ const pushAction: CliAction<
           refuse,
         });
 
-        // 4–7. Everything after the rebase — install, normalize, checks,
-        //      push the branch, push main, fast-forward local main — runs on
-        //      the REBASED code, as the land phase (`./land.ts`), inside this
-        //      mutex and grant. See `./handoff.ts`.
-        if (publish.kind === "publish")
-          await noteWorkflowChanges(publish.remote);
-        await handOff(root0, opSlug, pushId, "worktree", grant, profiler);
-      },
-      onLockRequested,
-      onLockAcquired,
-    );
+      // 4–7. Everything after the rebase — install, normalize, checks,
+      //      push the branch, push main, fast-forward local main — runs on
+      //      the REBASED code, as the land phase (`./land.ts`), inside this
+      //      mutex and grant. See `./handoff.ts`.
+      if (publish.kind === "publish") await noteWorkflowChanges(publish.remote);
+      await handOff(root0, opSlug, pushId, "worktree", grant, profiler);
+    });
   } catch (err) {
     profiler.complete("error");
     profiler.write();

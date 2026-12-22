@@ -99,6 +99,8 @@ coalescing; `checkout-lock.ts` builds a size-1 mutex.
     - `infra/launcher/env-names.unsetEnv`
     - `infra/paths/repo-root.scriptPath`
     - `packages/owned-fd.openOwnedFd`
+    - `packages/wait-record.askWait`
+    - `packages/wait-record.Wait`
   - Exports (types):
     - `HeldFlock`
     - `ParentLifeline`

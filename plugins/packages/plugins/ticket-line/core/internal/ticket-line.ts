@@ -1,3 +1,8 @@
+import {
+  askWait,
+  type Wait,
+  type WaitEnd,
+} from "@plugins/packages/plugins/wait-record/core";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { readdir } from "@plugins/packages/plugins/timed-fs/core";
 import { dlopen } from "bun:ffi";
@@ -71,7 +76,16 @@ export interface TicketLine {
    * than at the back: behind every live ticket that arrived earlier, ahead of
    * every one that arrived later. Without it the place is now.
    */
-  join(opts?: { signal?: AbortSignal; place?: TicketPlace }): Promise<Ticket>;
+  join(opts?: {
+    signal?: AbortSignal;
+    place?: TicketPlace;
+    /**
+     * The wait standing in this line is part of, for a primitive that records
+     * its own (`waitForFlock`'s `within`). Omitted, it is recorded as the
+     * line's.
+     */
+    within?: Wait;
+  }): Promise<Ticket>;
   /**
    * No live ticket in the line — nobody is waiting. Reaps the files of tickets
    * whose owner is gone. A caller deciding whether it may skip the line
@@ -220,22 +234,40 @@ export function createTicketLine(dir: AppPath): TicketLine {
         },
       };
 
+      const wait =
+        opts.within ??
+        askWait({
+          kind: "lock",
+          name: `${dir.split("/").slice(-2).join("/")}`,
+        });
+      // A wait handed in is its owner's to end.
+      const end = (result: WaitEnd): void => {
+        if (opts.within === undefined) wait.end(result);
+      };
       try {
         for (;;) {
           signal?.throwIfAborted();
           const ahead = await liveTickets(dir, name);
           const predecessor = ahead.at(-1);
-          if (predecessor === undefined) return ticket;
+          if (predecessor === undefined) {
+            end("acquired");
+            return ticket;
+          }
+          if (opts.within === undefined) wait.blocked();
           const predecessorPath = joinAppPath(dir, predecessor);
           // Granted when the ticket ahead leaves or its owner dies. The child
           // opens the path for writing, so a ticket that left in the meantime is
           // recreated empty and granted at once — reap it either way and look
           // again: whoever was ahead of it is who we wait on next.
-          const held = await waitForFlock(predecessorPath, { signal });
+          const held = await waitForFlock(predecessorPath, {
+            signal,
+            within: wait,
+          });
           await rm(predecessorPath, { force: true });
           await held.release();
         }
       } catch (err) {
+        end("aborted");
         await ticket.leave();
         throw err;
       }

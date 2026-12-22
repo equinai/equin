@@ -376,6 +376,7 @@ takes a `debt` exemption on the check's id.
     - `packages/thread-cpu-clock` (1 debt)
     - `packages/ticket-line` (1 debt)
     - `packages/timed-fs` (0 debt)
+    - `packages/wait-record` (2 debt)
     - `plugin-meta/barrel-import` (2 debt)
     - `plugin-meta/parse-utils/source-files` (1 debt)
     - `plugin-meta/plugin-records` (1 debt)

@@ -6310,6 +6310,10 @@
       "name": "@equin/plugin-packages-value-patch",
       "version": "0.0.1",
     },
+    "plugins/packages/plugins/wait-record": {
+      "name": "@equin/plugin-packages-wait-record",
+      "version": "0.0.1",
+    },
     "plugins/packages/plugins/wall-clock": {
       "name": "@equin/plugin-packages-wall-clock",
       "version": "0.0.1",
@@ -12434,6 +12438,8 @@
     "@equin/plugin-packages-unreachable": ["@equin/plugin-packages-unreachable@workspace:plugins/packages/plugins/unreachable"],
 
     "@equin/plugin-packages-value-patch": ["@equin/plugin-packages-value-patch@workspace:plugins/packages/plugins/value-patch"],
+
+    "@equin/plugin-packages-wait-record": ["@equin/plugin-packages-wait-record@workspace:plugins/packages/plugins/wait-record"],
 
     "@equin/plugin-packages-wall-clock": ["@equin/plugin-packages-wall-clock@workspace:plugins/packages/plugins/wall-clock"],
 

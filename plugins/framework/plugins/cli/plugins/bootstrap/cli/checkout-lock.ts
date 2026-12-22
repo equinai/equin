@@ -1,3 +1,4 @@
+import { askWait, type Wait } from "@plugins/packages/plugins/wait-record/core";
 import { awakeClock } from "@plugins/packages/plugins/deadline/core";
 import { mkdirSync, openSync, writeFileSync } from "fs";
 import { adoptFd, type OwnedFd } from "@plugins/packages/plugins/owned-fd/core";
@@ -132,6 +133,23 @@ export async function acquireCheckoutLock(
   lockPath: string,
   opts: AcquireCheckoutLockOptions,
 ): Promise<() => void> {
+  // The lock records its own wait (packages/wait-record).
+  const wait = askWait({ kind: "lock", name: opts.what });
+  try {
+    const release = await acquireAsked(lockPath, opts, wait);
+    wait.end("acquired");
+    return release;
+  } catch (err) {
+    wait.end("aborted");
+    throw err;
+  }
+}
+
+async function acquireAsked(
+  lockPath: string,
+  opts: AcquireCheckoutLockOptions,
+  wait: Wait,
+): Promise<() => void> {
   const pollMs = opts.pollMs ?? 500;
   const observeEveryMs = opts.observeEveryMs ?? 10_000;
   // Adaptive defaults computed lazily so tests overriding via `opts` don't pay
@@ -189,6 +207,7 @@ export async function acquireCheckoutLock(
     const clock = holder!;
 
     if (!warned) {
+      wait.blocked();
       console.log(
         `Waiting for the ${opts.what} another command is running in this ` +
           `checkout${describeHolder(clock.pid)}...`,

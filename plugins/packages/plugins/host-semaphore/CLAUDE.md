@@ -313,9 +313,16 @@ a resize, never across a slot wait, and released by the kernel if that process
 dies. `acquireShare` brackets it with `throwIfAborted()` on both sides, so an abort
 landing during it stops the call before it starts sweeping for a slot.
 
+## The wait records itself
+
+`acquireShare` tells `packages/wait-record` what it waits for, so the operation
+around it (a push, a build) records the wait with nothing passed. Every flock,
+line and guard inside is handed that wait as `within`: one acquire is one wait.
+`waitReason()` is read once, as the wait starts.
+
 ## Hooks — observing the wait without coupling to a profiler
 
-`AcquireHooks` carries three optional callbacks, neither of which gates behavior
+`AcquireHooks` carries three optional callbacks, none of which gates behavior
 (`lane` and `signal` on the same object DO — see above):
 
 - `onWaitStart({ priority })` — fires when the slow path is entered (every slot busy),

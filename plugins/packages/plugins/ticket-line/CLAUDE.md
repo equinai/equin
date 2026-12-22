@@ -65,6 +65,9 @@ Cost: one `flock-wait` child (~37 MB, `bun --smol`) per queued waiter.
     - `packages/owned-fd.openOwnedFd`
     - `packages/owned-fd.OwnedFd`
     - `packages/timed-fs.readdir`
+    - `packages/wait-record.askWait`
+    - `packages/wait-record.Wait`
+    - `packages/wait-record.WaitEnd`
   - Exports (types):
     - `Ticket`
     - `TicketLine`

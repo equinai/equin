@@ -32,6 +32,25 @@ painted at their true offsets inside the op's span, never packed head-to-tail.
 `waitMs` survives as a **derived** read-model field (`sum(waits)`) so the stats
 panes keep working.
 
+## Waits record themselves
+
+A caller of a lock or a slot wires nothing. The primitive says that it makes its
+caller wait (`packages/wait-record` `askWait`), and `createOpProfiler` records it
+while its op runs, from this process or from one it started:
+
+- A wait with a `WaitKind` (`waitKindOf` in `cli/internal/profiler.ts`) gets
+  `wait-start` / `wait-end`. One got at once is a lone `wait-end`.
+- Any other, and one that starts while another is open, is a step named
+  `waiting/<what>` once it has lasted 1 s. No phase lists that group.
+  It overlaps the step whose work waited: a sum over steps skips it
+  (`isWaitingStep`).
+- **Never add a `WaitKind` for one.** Checkouts on older code read this file and
+  index their own `WAIT_KINDS` by it: they would break. A step name is free.
+- A `test` op's own grant units are left out: its runner queues every file.
+
+`waitStart` / `waitEnd` / `waitPromoted` stay for a synthetic op in a test or
+script.
+
 ## The event stream (v2) and the one reducer
 
 Since 2026-09-29 the writer emits **change-only events**, one line per state
@@ -129,10 +148,10 @@ terminal, whose `steps` replace everything folded before it.
   one: `check` (checks) and `test` (files). A push, a build and a script have
   none.
 
-**A step or a count never fails the work.** If one cannot be appended, the
-profiler says so once and writes no more of them; the terminal still holds every
-step. Every other event (`requested`, the waits, `granted`, `completed`) throws
-into its op when the append fails, as it always has.
+**A step, a count or a wait never fails the work.** If one cannot be appended,
+the profiler says so once and writes no more of them; the terminal still holds
+every step and wait. Every other event (`requested`, `requeue`, `granted`,
+`completed`) throws into its op when the append fails, as it always has.
 
 **Phases are derived.** `OP_PHASES` (`core/internal/phases.ts`) lists each kind's
 phases in order, with the steps and the waits that belong to each; nothing
@@ -293,6 +312,7 @@ through `foldOpLines`. The before/after ruler of
     - `hasPhases`
     - `isOpEvent`
     - `isTerminalState`
+    - `isWaitingStep`
     - `linePosition`
     - `linePositionText`
     - `liveTimes`
@@ -309,6 +329,7 @@ through `foldOpLines`. The before/after ruler of
     - `toOpRecords`
     - `WAIT_KINDS`
     - `waitersAhead`
+    - `waitingStepName`
     - `waitLineOf`
     - `yieldsTo`
 - Cli:
@@ -345,6 +366,7 @@ through `foldOpLines`. The before/after ruler of
     - `framework/cli/op-runtime`
     - `framework/cli/push`
     - `installer/waits`
+    - `stats/pushes`
 - Server:
   - Exports (values):
     - `appendOpLog`

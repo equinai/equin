@@ -178,6 +178,24 @@ export interface OpPhase {
   ownMs: number;
 }
 
+/**
+ * The step a wait is recorded as when the log has no `WaitKind` for it, or when
+ * another wait is open: `waiting/build lock`. No phase lists the group, so it
+ * moves none. A new `WaitKind` would break older readers, which look their
+ * kinds up in a table of their own.
+ */
+export const waitingStepName = (words: string): string =>
+  `${WAITING_GROUP}/${words}`;
+
+/**
+ * Whether a step is a recorded wait. It overlaps the step whose work waited, so
+ * a sum over an op's steps leaves these out.
+ */
+export const isWaitingStep = (name: string): boolean =>
+  name.startsWith(`${WAITING_GROUP}/`);
+
+const WAITING_GROUP = "waiting";
+
 const stepGroup = (name: string): string => {
   const slash = name.indexOf("/");
   return slash === -1 ? name : name.slice(0, slash);

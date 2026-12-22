@@ -22,6 +22,7 @@
 //
 // Its output goes to `deps-upgrade.put-back.log` in the worktree data dir: the
 // run that started it is gone by then.
+import { UNRECORDED } from "@plugins/packages/plugins/wait-record/core";
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { waitForFlock } from "@plugins/packages/plugins/flock/core";
@@ -74,7 +75,8 @@ if (role === "start") {
   process.exit(0);
 }
 
-const held = await waitForFlock(lockPath);
+// It only watches: nothing of the upgrade is held up by this wait.
+const held = await waitForFlock(lockPath, { within: UNRECORDED });
 const journal = readJournal(journalPath);
 if (journal === null || String(journal.pid) !== runPid) {
   await held.release();

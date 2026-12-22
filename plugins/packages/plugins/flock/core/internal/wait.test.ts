@@ -3,6 +3,8 @@ import { closeSync, mkdtempSync, openSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { UNRECORDED } from "@plugins/packages/plugins/wait-record/core";
+import { collectWaits } from "@plugins/packages/plugins/wait-record/core/testing";
 import { flockTry } from "./flock";
 import { FlockWaitExitedError, waitForFlock, type HeldFlock } from "./wait";
 
@@ -127,3 +129,27 @@ describe("waitForFlock (real flocks)", () => {
     expect(err.message).toContain(err.said);
   }, 20_000);
 });
+
+test("a wait is recorded once under the lock's name, and not when it is part of another", async () => {
+  dir = mkdtempSync(join(tmpdir(), "flock-wait-"));
+  const file = join(dir, "size.lock");
+  const name = `${dir.split("/").at(-1)}/size`;
+  const asks = await collectWaits(async (soFar) => {
+    const fd = openSync(file, "w");
+    flockTry(fd);
+    const waiting = waitForFlock(file);
+    expect(soFar).toMatchObject([{ blocked: [null], end: null }]);
+    closeSync(fd);
+    await (await waiting).release();
+    const cancel = new AbortController();
+    cancel.abort(new Error("stop"));
+    await expect(waitForFlock(file, { signal: cancel.signal })).rejects.toThrow(
+      "stop",
+    );
+    await (await waitForFlock(file, { within: UNRECORDED })).release();
+  });
+  expect(asks.map((a) => [a.on, a.end])).toEqual([
+    [{ kind: "lock", name }, "acquired"],
+    [{ kind: "lock", name }, "aborted"],
+  ]);
+}, 20_000);

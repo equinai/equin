@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isLockHeld, releaseLock, tryLock } from "./lock";
+import { collectWaits } from "@plugins/packages/plugins/wait-record/core/testing";
+import { isLockHeld, releaseLock, tryLock, waitLock } from "./lock";
 
 let base: string;
 let path: string;
@@ -30,4 +31,17 @@ test("an attempt overlapping a probe takes the lock", async () => {
   expect(await isLockHeld(path)).toBe(true);
   await releaseLock(lock!);
   expect(await isLockHeld(path)).toBe(false);
+});
+
+test("waiting for it is recorded once", async () => {
+  const held = (await tryLock(path))!;
+  const asks = await collectWaits(async () => {
+    const waiting = waitLock(path, () => {});
+    await new Promise((r) => setTimeout(r, 100));
+    await releaseLock(held);
+    await releaseLock(await waiting);
+  });
+  expect(asks).toMatchObject([
+    { on: { kind: "lock" }, blocked: [null], end: "acquired" },
+  ]);
 });

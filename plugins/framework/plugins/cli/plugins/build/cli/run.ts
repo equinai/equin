@@ -4,7 +4,7 @@ import {
   gatewayPortSync,
 } from "@plugins/infra/plugins/launcher/plugins/gateway-port/data-dirs";
 import { finishBuildSubSteps, followableBy } from "@plugins/installer/cli";
-import { withInstallWaits } from "./internal/install-waits";
+import { installWaits } from "./internal/install-waits";
 import { assertThisInstance } from "@plugins/infra/plugins/launcher/plugins/instance-owner/cli";
 import { InstallerNoticeError } from "@plugins/infra/plugins/launcher/plugins/installer-notice/core";
 import {
@@ -930,16 +930,15 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
   // it means something else there — the join key to build-profile-<id>.json,
   // which is what makes a bar's span breakdown openable.
   // Its waits are also an install's `wait` events, when an install runs this
-  // build as its step (installer/cli; a no-op otherwise).
-  const profiler = withInstallWaits(
-    createOpProfiler("build", {
-      opId: buildId,
-      branch,
-      opSlug: name,
-      lane,
-      buildId,
-    }),
-  );
+  // build as its step (installer/cli; nothing otherwise).
+  const profiler = createOpProfiler("build", {
+    opId: buildId,
+    branch,
+    opSlug: name,
+    lane,
+    buildId,
+    onWait: installWaits(),
+  });
   // This build's liveness marker (see worktree-op.ts): a flocked
   // `ops/<buildId>.json`, published BEFORE `requested` so the op log never
   // holds a build no marker vouches for, and released in finalizeBuild only
@@ -1198,7 +1197,7 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
     { wait: true, opStep: false },
   );
   const webDir = resolve(root, WEB_CORE_RELATIVE);
-  await profiler.wait("build-lock", () => acquireArtifactLock(root));
+  await acquireArtifactLock(root);
   // The build lock is this build's ENTRY ticket, so this is where it stops
   // queuing and starts its own work. It is NOT done waiting: the duress
   // valve and the host grant below are both post-`granted`, and are where a
@@ -1285,24 +1284,12 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
   // research/2026-10-21-cli-duress-admission-one-at-a-time-v2.md.
   const gated = valveGates(lane, process.env);
 
-  // Drive the `duress-valve` wait off the gate's OWN hold bracket — the
-  // same seam the `duressHold` span already hangs on, so the record and the
-  // span can never disagree about how long the hold was. Deps are built once
+  // The gate records its own wait (packages/wait-record). Deps are built once
   // rather than per `admitThroughGate` call (holds never nest, which is the
   // invariant `createValveDeps`'s single span slot already relies on).
   const baseValveDeps = createValveDeps();
   const valveDeps: ValveDeps = {
     ...baseValveDeps,
-    // What the build is held on and how the hold ended (cleared / acquired)
-    // ride on the wait itself, so a surface can say WHY a build is held.
-    onHoldStart: (reason) => {
-      baseValveDeps.onHoldStart(reason);
-      profiler.waitStart("duress-valve", reason);
-    },
-    onHoldEnd: (outcome) => {
-      baseValveDeps.onHoldEnd(outcome);
-      profiler.waitEnd(outcome);
-    },
     // Back in line: a `requeue` event, and the next hold carries the new cycle.
     onRequeue: () => {
       baseValveDeps.onRequeue();
@@ -1333,7 +1320,6 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
       priority,
       gated,
       deps: valveDeps,
-      grantHooks: profiler.grantHooks(),
       onRequeue: () => profiler.requeue(),
     },
     { span: buildProfilerStart, log: (line) => console.log(line) },

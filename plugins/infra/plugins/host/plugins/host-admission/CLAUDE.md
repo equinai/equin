@@ -243,7 +243,7 @@ window  = clamp(heldUnits + max(0, admittedUnits − unmarkedUnits)
   is the window the wait queued against (an hour-old line of holders read as
   a frozen queue, task-1796149454-inf5k0).
 - Its words go to `GrantHooks.onAdmissionWindow` (at the start, then on every
-  move): the op log records them as the host-grant wait's reason, and a direct
+  move). They are also the recorded wait's reason (`packages/wait-record`), and a direct
   op prints them when it queues.
 - **Unmeasured → the floor, reported.** No reading, or none within
   `FLEET_MEMORY_LEASE_MS` (120 s of the machine being AWAKE: main's sampler
@@ -389,7 +389,7 @@ semaphore's hooks: a caller that takes the slow path is shown waiting on the
 pool from that instant (the stuck-span watchdog files it against the pool and
 its holders, not as its own stuck work), and its wait is charged at
 acquisition; a cancelled acquire stops showing it as it unwinds. A caller's own
-`onWaitStart` / `onAcquired` still fire (the CLI's op log uses them), but no
+`onWaitStart` / `onAcquired` still fire (a command prints its queue lines from them), but no
 caller wires the profiler — so no pool's wait can go uncharged or charged
 without having been shown. Inside `runWithoutProfiling` (boot-bench's load
 generator) nothing is metered.

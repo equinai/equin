@@ -1,75 +1,24 @@
-import type { OpProfiler } from "@plugins/debug/plugins/profiling/plugins/op-log/cli";
-import type {
-  WaitKind,
-  WaitResult,
-} from "@plugins/debug/plugins/profiling/plugins/op-log/core";
+import type { WaitKind } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import { installEventsOn } from "@plugins/installer/cli";
 import {
   reportHostGrantWait,
   reportLockWait,
-  type OpenInstallWait,
 } from "@plugins/installer/plugins/waits/cli";
 
 /**
- * The build's op profiler, whose waits are also reported to the install
- * running this build as one of its steps (installer/core `wait` events): the
- * op profiler is the one place every build wait is recorded (the build lock,
- * the duress gate, the host CPU grant), so the install's view of "waiting for
- * another task" cannot miss one the op log has. Who holds it, and the stall
- * rule, are installer/waits'. Outside an install the profiler is returned as
- * is.
+ * The build profiler's `onWait`: each wait of the build (the build lock, the
+ * duress gate, the host CPU grant) also reported to the install running it as
+ * one of its steps (installer/core `wait` events), so the install's view of
+ * "waiting for another task" cannot miss one the op log has. Who holds it, and
+ * the stall rule, are installer/waits'. Outside an install: nothing.
  */
-export function withInstallWaits(
-  profiler: OpProfiler<"build">,
-): OpProfiler<"build"> {
-  if (!installEventsOn()) return profiler;
-  let open: OpenInstallWait | null = null;
-  const start = (kind: WaitKind): void => {
-    end();
+export function installWaits(): ((kind: WaitKind) => () => void) | undefined {
+  if (!installEventsOn()) return undefined;
+  return (kind) => {
     const on = INSTALL_WAIT_OF[kind];
-    open =
+    const open =
       on === "host-grant" ? reportHostGrantWait() : reportLockWait(on.heldBy);
-  };
-  const end = (): void => {
-    open?.end();
-    open = null;
-  };
-  return {
-    ...profiler,
-    waitStart(kind, reason) {
-      profiler.waitStart(kind, reason);
-      start(kind);
-    },
-    waitEnd(result?: WaitResult) {
-      profiler.waitEnd(result);
-      end();
-    },
-    async wait(kind, fn) {
-      start(kind);
-      try {
-        return await profiler.wait(kind, fn);
-      } finally {
-        end();
-      }
-    },
-    grantHooks() {
-      const hooks = profiler.grantHooks();
-      return {
-        ...hooks,
-        onWaitStart(info) {
-          hooks.onWaitStart?.(info);
-          start("host-grant");
-        },
-        onAcquired(waitMs) {
-          hooks.onAcquired?.(waitMs);
-          end();
-        },
-      };
-    },
-    requeue() {
-      end();
-      profiler.requeue();
-    },
+    return () => open.end();
   };
 }
 

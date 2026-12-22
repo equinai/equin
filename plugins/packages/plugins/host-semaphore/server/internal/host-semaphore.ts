@@ -1,3 +1,4 @@
+import { askWait, type Wait } from "@plugins/packages/plugins/wait-record/core";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
 import {
@@ -361,6 +362,11 @@ export interface AcquireHooks {
    */
   signal?: AbortSignal;
   /**
+   * What the acquire is admitted against, in words, read once as it starts to
+   * wait: the recorded wait's reason (`packages/wait-record`).
+   */
+  waitReason?(): string | null;
+  /**
    * The slow path was entered (every slot in the lane's window busy), BEFORE any child
    * is spawned. Never fires on the fast path. Lets a caller *open* a "waiting for a
    * slot" span, which `onAcquired` (fired once, at acquisition) can never express.
@@ -483,7 +489,10 @@ export interface RepoLockDir {
 
 /** The three things the gate reads off its slot directory, whichever kind. */
 function slotAccess(slots: DataDir | RepoLockDir): {
+  /** Its identity, in errors. */
   spec: { name: string };
+  /** What its waits are recorded under: a repository's own lock by its bare name. */
+  pool: string;
   file(rel: string): AppPath;
   ensure(): Promise<void>;
 } {
@@ -500,6 +509,7 @@ function slotAccess(slots: DataDir | RepoLockDir): {
     );
     return {
       spec: { name: `${slots.name} (${slots.gitCommonDir})` },
+      pool: slots.name,
       file: (rel) => joinAppPath(dir, rel),
       ensure: async () => {
         await mkdir(dir, { recursive: true });
@@ -509,6 +519,7 @@ function slotAccess(slots: DataDir | RepoLockDir): {
   const dataDir = slots as DataDir;
   return {
     spec: dataDir.spec,
+    pool: dataDir.spec.name,
     file: (rel) => dataDir.file(rel),
     ensure: async () => {
       await dataDir.ensure();
@@ -730,7 +741,7 @@ export function createHostSemaphore(opts: {
   // outright if that process dies. `acquireShare` therefore brackets it with
   // `throwIfAborted()` on both sides: an abort that lands during the reconcile
   // stops the call before it starts sweeping for a slot.
-  async function ensureSizeIdentity(): Promise<void> {
+  async function ensureSizeIdentity(wait: Wait): Promise<void> {
     const live = await readSentinel();
     if (
       live !== undefined &&
@@ -742,14 +753,14 @@ export function createHostSemaphore(opts: {
       return;
     }
     if (!reconcile) {
-      reconcile = doEnsureSizeIdentity().finally(() => {
+      reconcile = doEnsureSizeIdentity(wait).finally(() => {
         reconcile = undefined;
       });
     }
     return reconcile;
   }
 
-  async function doEnsureSizeIdentity(): Promise<void> {
+  async function doEnsureSizeIdentity(wait: Wait): Promise<void> {
     await slots.ensure();
 
     // Take the size guard. Non-blocking in-process first; if it's contended, another
@@ -761,7 +772,7 @@ export function createHostSemaphore(opts: {
     let guardHeld: HeldFlock | undefined;
     if (!flockTry(guardFd.fd)) {
       guardFd.close();
-      guardHeld = await waitForFlock(guard);
+      guardHeld = await waitForFlock(guard, { within: wait });
     }
     const releaseGuard = async (): Promise<void> => {
       if (guardHeld) {
@@ -927,6 +938,7 @@ export function createHostSemaphore(opts: {
   async function fanOut(
     order: number[],
     signal: AbortSignal | undefined,
+    wait: Wait,
   ): Promise<HeldFlock> {
     signal?.throwIfAborted();
     // One `waitForFlock` per slot, all sharing one signal: the caller's, plus our
@@ -939,7 +951,7 @@ export function createHostSemaphore(opts: {
       ? AbortSignal.any([signal, losers.signal])
       : losers.signal;
     const waits = order.map((i) =>
-      waitForFlock(slotFile(i), { signal: waitSignal }),
+      waitForFlock(slotFile(i), { signal: waitSignal, within: wait }),
     );
 
     let winner: HeldFlock;
@@ -990,6 +1002,7 @@ export function createHostSemaphore(opts: {
   // fallback child is granted within milliseconds.
   async function holdDemand(
     signal: AbortSignal | undefined,
+    wait: Wait,
   ): Promise<() => Promise<void>> {
     await slots.ensure();
     const demand = await openOwnedFd(demandFile(), "w");
@@ -1000,7 +1013,11 @@ export function createHostSemaphore(opts: {
       };
     }
     demand.close();
-    const held = await waitForFlock(demandFile(), { shared: true, signal });
+    const held = await waitForFlock(demandFile(), {
+      shared: true,
+      signal,
+      within: wait,
+    });
     return () => held.release();
   }
 
@@ -1017,8 +1034,11 @@ export function createHostSemaphore(opts: {
   }
 
   // Block (push-based, off the loop) until no `normal` acquire is waiting.
-  async function awaitNoDemand(signal: AbortSignal | undefined): Promise<void> {
-    const held = await waitForFlock(demandFile(), { signal });
+  async function awaitNoDemand(
+    signal: AbortSignal | undefined,
+    wait: Wait,
+  ): Promise<void> {
+    const held = await waitForFlock(demandFile(), { signal, within: wait });
     await held.release();
   }
 
@@ -1105,6 +1125,7 @@ export function createHostSemaphore(opts: {
     signal: AbortSignal | undefined,
     onWaitStart: () => void,
     onPromoted: () => void,
+    wait: Wait,
   ): Promise<Taken> {
     onWaitStart();
     waiting++;
@@ -1153,8 +1174,9 @@ export function createHostSemaphore(opts: {
       }
       // A `normal` waiter announces itself before queueing, so every `low`
       // acquire from here on yields to it.
-      if (priority === "normal") releaseDemand = await holdDemand(waitSignal);
-      ticket = await line.join({ signal: waitSignal });
+      if (priority === "normal")
+        releaseDemand = await holdDemand(waitSignal, wait);
+      ticket = await line.join({ signal: waitSignal, within: wait });
       // What the head holds. An elastic share (`min` 1) holds nothing until
       // its pass returns; a rigid one keeps what it has gathered across passes
       // (`AcquireHooks.min`). From the first slot taken every step awaits, and
@@ -1169,12 +1191,13 @@ export function createHostSemaphore(opts: {
           // Promoted: announce demand like a `normal` waiter from here on, so
           // a fresh `low` acquire yields to this one, and stop yielding.
           if (promoted.signal.aborted && !releaseDemand) {
-            releaseDemand = await holdDemand(waitSignal);
+            releaseDemand = await holdDemand(waitSignal, wait);
           }
           if (yields() && (await demandPresent())) {
             try {
               await awaitNoDemand(
                 AbortSignal.any([waitSignal, promoted.signal]),
+                wait,
               );
             } catch (err) {
               // The caller's abort (or the follow breaking) wins over a
@@ -1219,7 +1242,7 @@ export function createHostSemaphore(opts: {
               // the first to free wakes it. (A slot it already holds never
               // grants another of its waits — flock conflicts across open
               // file descriptions — so its child is simply a loser.)
-              taken.winners.push(await fanOut(order, until));
+              taken.winners.push(await fanOut(order, until, wait));
             } catch (err) {
               // Our own "the window moved" abort, not the caller's: start the
               // share again over the new window, still at the head of the line.
@@ -1285,9 +1308,29 @@ export function createHostSemaphore(opts: {
     }
   }
 
+  // The acquire records its own wait (packages/wait-record): every flock, line
+  // and guard below is part of this one ask, however the acquire ends.
   async function acquireShare(
     max: number,
     hooks?: AcquireHooks,
+  ): Promise<HostShare> {
+    const wait = askWait({
+      kind: "slot",
+      pool: slots.pool,
+      priority: hooks?.priority ?? "normal",
+    });
+    try {
+      return await acquireAsked(max, hooks, wait);
+    } finally {
+      // Already `acquired`, unless it threw.
+      wait.end("aborted");
+    }
+  }
+
+  async function acquireAsked(
+    max: number,
+    hooks: AcquireHooks | undefined,
+    wait: Wait,
   ): Promise<HostShare> {
     if (!Number.isInteger(max) || max < 1) {
       throw new Error(
@@ -1318,7 +1361,7 @@ export function createHostSemaphore(opts: {
     const lane: Lane = hooks?.lane ?? "background";
     const priority: Priority = hooks?.priority ?? "normal";
     const t0 = performance.now();
-    await ensureSizeIdentity();
+    await ensureSizeIdentity(wait);
     // The slot directory every sweep and demand probe below opens files in —
     // ensured here, once, rather than ahead of every open.
     await slots.ensure();
@@ -1356,6 +1399,7 @@ export function createHostSemaphore(opts: {
     const onWaitStart = (): void => {
       if (waitStarted) return;
       waitStarted = true;
+      wait.blocked(hooks?.waitReason?.() ?? null);
       hooks?.onWaitStart?.({ priority });
     };
 
@@ -1402,7 +1446,11 @@ export function createHostSemaphore(opts: {
       priority,
       signal,
       onWaitStart,
-      () => hooks?.onPromoted?.(),
+      () => {
+        wait.promoted();
+        hooks?.onPromoted?.();
+      },
+      wait,
     );
     const held = taken;
 
@@ -1442,6 +1490,7 @@ export function createHostSemaphore(opts: {
       signal.throwIfAborted();
     }
 
+    wait.end("acquired");
     hooks?.onAcquired?.(performance.now() - t0);
 
     // Only while nobody waits: every class line of the pool empty, and no

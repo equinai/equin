@@ -1,3 +1,4 @@
+import { askWait } from "@plugins/packages/plugins/wait-record/core";
 import {
   envEntries,
   readEnv,
@@ -93,14 +94,14 @@ function grantOfUnits(
 ): GrowableGrant {
   let units = initialUnits;
   const sem = createSemaphore(units);
-  const queuedHook =
-    onQueued === undefined
-      ? undefined
-      : () => {
-          onQueued();
-          // Nothing to say at admission: the share grows on the queue's depth.
-          return () => undefined;
-        };
+  // A run that waits for a unit records it (packages/wait-record): the wait is
+  // on this holder's own other work, which no host pool sees.
+  const queuedHook = (): (() => void) => {
+    onQueued?.();
+    const wait = askWait({ kind: "grant-units" });
+    wait.blocked();
+    return () => wait.end("acquired");
+  };
   return {
     get units() {
       return units;
@@ -110,7 +111,7 @@ function grantOfUnits(
       const weight = spendOf(opts?.units, units);
       return sem.run(() => fn(shareOf(weight, lane)), {
         weight,
-        ...(queuedHook === undefined ? {} : { onQueued: queuedHook }),
+        onQueued: queuedHook,
       });
     },
     grow: (by) => {
@@ -247,8 +248,10 @@ export async function withHostGrant<T>(
   // a failure is thrown once the grant is done — unless the body threw, whose
   // error is the one the caller needs.
   let unmeasuredReport: Promise<{ failed: unknown } | null> | undefined;
+  let window: string | null = null;
   const capacity = fleetCapacity(opts.lane, (admission) => {
-    opts.hooks?.onAdmissionWindow?.(describeAdmission(admission, opts.lane));
+    window = describeAdmission(admission, opts.lane);
+    opts.hooks?.onAdmissionWindow?.(window);
     if (admission.kind === "unmeasured")
       unmeasuredReport ??= reportUnmeasured(admission, opts.lane).then(
         () => null,
@@ -281,6 +284,7 @@ export async function withHostGrant<T>(
         ...opts,
         priority: grantPriority(opts.lane, opts.priority),
         capacity,
+        waitReason: () => window,
         growth: {
           follow: (onCapacity, onFail) =>
             followFleetAdmission(
@@ -456,6 +460,8 @@ export async function withPoolGrant<T>(
     hooks?: GrantHooks;
     /** The pool slots this acquire may count on, followed while it waits (`AcquireHooks.capacity`). */
     capacity?: CapacityFeed;
+    /** The recorded wait's reason (`AcquireHooks.waitReason`). */
+    waitReason?: () => string | null;
     /** Grow the share while the grant's runs queue. Absent: it keeps its first width. */
     growth?: ShareGrowth;
   },
@@ -467,6 +473,7 @@ export async function withPoolGrant<T>(
     priority: opts.priority,
     ...(opts.min === undefined ? {} : { min: opts.min }),
     ...(opts.capacity === undefined ? {} : { capacity: opts.capacity }),
+    ...(opts.waitReason === undefined ? {} : { waitReason: opts.waitReason }),
   });
   // A growth failure (a broken follow, a failed grow or marker write) stops
   // the growing, is said on stderr the moment it happens, and is thrown once
@@ -606,11 +613,13 @@ export async function withE2eGrant<T>(
   },
   fn: (grant: Grant) => Promise<T>,
 ): Promise<T> {
-  opts.hooks?.onAdmissionWindow?.(await e2eHoldersNow());
+  const holders = await e2eHoldersNow();
+  opts.hooks?.onAdmissionWindow?.(holders);
   const share = await e2ePool.acquireShare(1, {
     ...opts.hooks,
     lane: opts.use === "call" ? "interactive" : "background",
     priority: opts.priority,
+    waitReason: () => holders,
   });
   try {
     const held = await publishMarker(

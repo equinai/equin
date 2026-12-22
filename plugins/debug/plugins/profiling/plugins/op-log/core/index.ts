@@ -60,8 +60,10 @@ export {
 export {
   buildStepName,
   hasPhases,
+  isWaitingStep,
   OP_PHASES,
   phasesOf,
+  waitingStepName,
 } from "./internal/phases";
 export type {
   BuildSpanPhase,

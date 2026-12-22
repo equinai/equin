@@ -11,6 +11,7 @@ import {
 import os from "node:os";
 import { join } from "path";
 import { flockTry } from "@plugins/packages/plugins/flock/server";
+import { collectWaits } from "@plugins/packages/plugins/wait-record/core/testing";
 import { acquireCheckoutLock } from "./checkout-lock";
 
 function freshTmpDir(): string {
@@ -429,6 +430,35 @@ test("a new holder gets a fresh budget", async () => {
       }),
     );
     expect(result).toBe("acquired");
+  } finally {
+    logSpy.mockRestore();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the wait is recorded once under the lock's own name", async () => {
+  const dir = freshTmpDir();
+  const logSpy = spyOn(console, "log").mockImplementation(() => {});
+  try {
+    const lockPath = join(dir, ".build.lock");
+    const asks = await collectWaits(async () => {
+      const release = holdInProcess(lockPath);
+      setTimeout(release, 100);
+      const lock = { what: "build", pollMs: 10 };
+      expect(await outcome(acquireCheckoutLock(lockPath, lock))).toBe(
+        "acquired",
+      );
+      const again = holdInProcess(lockPath);
+      const refused = await outcome(
+        acquireCheckoutLock(lockPath, { ...lock, capMs: 50 }),
+      );
+      again();
+      expect(refused).toContain("Timed out");
+    });
+    expect(asks.map((a) => [a.on, a.blocked.length, a.end])).toEqual([
+      [{ kind: "lock", name: "build" }, 1, "acquired"],
+      [{ kind: "lock", name: "build" }, 1, "aborted"],
+    ]);
   } finally {
     logSpy.mockRestore();
     rmSync(dir, { recursive: true, force: true });

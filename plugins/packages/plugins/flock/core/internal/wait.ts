@@ -1,3 +1,4 @@
+import { askWait, type Wait } from "@plugins/packages/plugins/wait-record/core";
 import { scriptPath } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 
 /**
@@ -37,6 +38,14 @@ export interface WaitForFlockOptions {
    * process holds the file exclusively, alongside any other shared holders.
    */
   shared?: boolean;
+  /**
+   * The wait this one is part of, for a primitive built on this lock that
+   * records its own (`askWait`): then nothing is recorded here, or one wait
+   * would be in the record twice. `UNRECORDED` for a lock only WATCHED in the
+   * background, where no work is held up. Omitted, the wait is recorded under
+   * the lock file's name.
+   */
+  within?: Wait;
 }
 
 const FLOCK_WAIT_PATH = scriptPath(
@@ -128,7 +137,19 @@ export async function waitForFlock(
   path: string,
   opts: WaitForFlockOptions = {},
 ): Promise<HeldFlock> {
-  const { signal } = opts;
+  const { signal, within } = opts;
+  if (within === undefined) {
+    const wait = askWait({ kind: "lock", name: lockName(path) });
+    wait.blocked();
+    try {
+      const held = await waitForFlock(path, { ...opts, within: wait });
+      wait.end("acquired");
+      return held;
+    } catch (err) {
+      wait.end("aborted");
+      throw err;
+    }
+  }
   // First line: a caller that has already been told to stop never spawns.
   signal?.throwIfAborted();
   const child = spawnWait(path, opts.shared === true);
@@ -175,6 +196,15 @@ export async function waitForFlock(
     signal.throwIfAborted();
   }
   return held;
+}
+
+/** `locks/push/size.lock` → `push/size`: what a wait on the file is called. */
+function lockName(path: string): string {
+  return path
+    .split("/")
+    .slice(-2)
+    .join("/")
+    .replace(/\.lock$/, "");
 }
 
 /**

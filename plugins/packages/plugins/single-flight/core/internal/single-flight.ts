@@ -1,3 +1,4 @@
+import { askWait } from "@plugins/packages/plugins/wait-record/core";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { readFileSync } from "@plugins/packages/plugins/timed-fs/core";
@@ -59,6 +60,11 @@ export interface SingleFlightOptions<V> {
    * verdict without looking at anything else.
    */
   key: string;
+  /**
+   * The work in a word or two (`check`, `test`): what a caller that joins is
+   * recorded as waiting for.
+   */
+  run: string;
   /** This caller's identity — recorded as the leader if it leads. */
   id: string;
   /**
@@ -154,24 +160,38 @@ export async function singleFlight<V, R>(
   // a run that ended before we arrived (or by the current holder, a moment
   // before its release — then we merely run again, never adopt a stale one).
   const seenNonce = readEnvelope(files.verdict)?.nonce ?? null;
-  opts.onJoin?.(readLeader(files.leader));
-  const held = await waitForFlock(files.lock, { signal });
+  const leader = readLeader(files.leader);
+  opts.onJoin?.(leader);
+  // Recorded here and not by the caller (packages/wait-record): `acquired` once
+  // a verdict is adopted, `aborted` when the wait brought none.
+  const wait = askWait({ kind: "flight", run: opts.run });
+  wait.blocked(`${opts.run} ${leader === null ? "(starting)" : leader.id}`);
+  let held: HeldFlock;
+  try {
+    held = await waitForFlock(files.lock, { signal, within: wait });
+  } catch (err) {
+    wait.end("aborted");
+    throw err;
+  }
 
   let envelope: Envelope | null;
   try {
     envelope = readEnvelope(files.verdict);
   } catch (err) {
+    wait.end("aborted");
     await held.release();
     throw err;
   }
   if (envelope !== null && envelope.nonce !== seenNonce) {
     const parsed = opts.schema.safeParse(envelope.verdict);
     if (parsed.success && opts.adoptable(parsed.data)) {
+      wait.end("acquired");
       await held.release();
       return { role: "joined", leader: envelope.leader, verdict: parsed.data };
     }
   }
   // We hold the lock: lead.
+  wait.end("aborted");
   return runLead(opts, files, held, lead);
 }
 

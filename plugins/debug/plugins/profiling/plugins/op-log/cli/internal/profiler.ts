@@ -1,7 +1,15 @@
+import {
+  createSlowWaits,
+  recordWaits,
+  serveChildWaits,
+  UNRECORDED,
+  type Wait,
+  type WaitOn,
+} from "@plugins/packages/plugins/wait-record/core";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import type {
-  GrantHooks,
+  HostPoolId,
   Lane,
   Priority,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
@@ -16,6 +24,7 @@ import {
 import {
   advanceSleeps,
   hasPhases,
+  waitingStepName,
   type OpCount,
   type OpEvent,
   type OpSleep,
@@ -88,6 +97,16 @@ export interface OpProfilerOptions {
    */
   sink?: (event: OpEvent) => void;
   /**
+   * Hear the waits of the processes this op starts (packages/wait-record
+   * `serveChildWaits`). Defaults to yes for an op writing the real log.
+   */
+  childWaits?: boolean;
+  /**
+   * Told of each wait that gets an event of its own as it opens (a lock, a
+   * slot, the gate); the returned function is called as it ends.
+   */
+  onWait?: (kind: WaitKind) => () => void;
+  /**
    * The machine's sleep clock. Defaults to `readSleepClock`; injectable so a
    * test can drive naps without sleeping the machine.
    */
@@ -101,7 +120,8 @@ export interface OpProfiler<K extends OpKind> {
    */
   markRequested(): void;
   /**
-   * Open a wait on `kind`, with the cause when the writer knows one (the duress
+   * Open a wait on `kind` by hand. An op's own code never does: a lock or a
+   * slot records its wait itself (packages/wait-record). With the cause when the writer knows one (the duress
    * latch's trip reason). Carries the current requeue cycle. `priority`: the
    * admission priority it waits at, on a queue that has one.
    */
@@ -110,19 +130,11 @@ export interface OpProfiler<K extends OpKind> {
   waitPromoted(): void;
   /** Close the currently-open wait with how it ended. No-op if none is open. */
   waitEnd(result?: WaitResult): void;
-  /** Bracket `fn` as a wait of `kind`: `acquired` on return, `aborted` on throw. */
-  wait<T>(kind: WaitKind, fn: () => Promise<T>): Promise<T>;
   /**
    * The op released what it had queued for and goes round again (a build's
    * duress requeue). Bumps the cycle every later wait carries.
    */
   requeue(): void;
-  /**
-   * Hooks to hand to `withHostGrant({ lane, max, hooks })`. Records the grant
-   * queue as a `host-grant` wait. Safe to call per requeue cycle: each acquire
-   * produces its OWN wait entry.
-   */
-  grantHooks(): GrantHooks;
   /** The primary grant is held and work starts: append `granted`. */
   markGranted(): void;
   /**
@@ -214,6 +226,33 @@ interface OpenWaitState {
   cycle: number;
 }
 
+/** The pools whose slot has a kind of its own. */
+const SLOT_KINDS: Record<string, WaitKind | undefined> = {
+  push: "push-mutex",
+  cpu: "host-grant",
+  e2e: "host-grant",
+} satisfies Partial<Record<HostPoolId | "cpu", WaitKind>>;
+
+/**
+ * The kind a wait is recorded under, for one the log has a kind for. Every
+ * other is a step (`waitingStepName`).
+ */
+function waitKindOf(on: WaitOn, granted: boolean): WaitKind | null {
+  switch (on.kind) {
+    case "slot":
+      return SLOT_KINDS[on.pool] ?? null;
+    case "lock":
+      return on.name === "build" ? "build-lock" : null;
+    case "gate":
+      return "duress-valve";
+    case "flight":
+      // The op itself joining a twin. Once it runs, one of its checks does.
+      return granted ? null : "in-flight";
+    case "grant-units":
+      return null;
+  }
+}
+
 /** A sleep-clock reading as an event stamp, or `undefined` where unsupported. */
 function stampOf(reading: SleepClockReading): SleepStamp | undefined {
   if (!reading.supported) return undefined;
@@ -265,6 +304,8 @@ export function createOpProfiler<K extends OpKind>(
 
   const waits: OpWait[] = [];
   let openWait: OpenWaitState | null = null;
+  /** `opts.onWait`'s answer for the open wait. */
+  let onWaitEnd: (() => void) | null = null;
 
   // The writer's running sleep fold — the reducer's own rule, over every stamp
   // this profiler emits, so the summary's `sleeps` are what a reader folding
@@ -356,10 +397,11 @@ export function createOpProfiler<K extends OpKind>(
   };
 
   /**
-   * A step or a count: only for showing the op live, since the terminal holds
-   * every step. So one that cannot be written never fails the work it is about
-   * (nor, from the count's timer, the process): it is said once, and no more
-   * are tried. Every other event throws, the terminal included.
+   * A wait, a step or a count: only for showing the op live, since the
+   * terminal holds every wait and step. So one that cannot be written never
+   * fails the work it is about (nor, from a timer, the process): it is said
+   * once, and no more are tried. Every other event throws, the terminal
+   * included.
    */
   let liveBroken = false;
   const emitLive = (body: Body): void => {
@@ -370,7 +412,7 @@ export function createOpProfiler<K extends OpKind>(
     } catch (err) {
       liveBroken = true;
       console.error(
-        `[op-log] this ${kind}'s steps and counts will not show live:`,
+        `[op-log] this ${kind}'s waits, steps and counts will not show live:`,
         err,
       );
     }
@@ -380,11 +422,30 @@ export function createOpProfiler<K extends OpKind>(
     if (!openWait) return;
     const open = openWait;
     openWait = null;
-    const endT = tNow();
+    recordWait(open, result);
+    const onEnd = onWaitEnd;
+    onWaitEnd = null;
+    if (onEnd !== null) tellOnWait(onEnd);
+  };
+
+  /** `opts.onWait` only shows the wait elsewhere: its failure is said, once. */
+  let onWaitBroken = false;
+  const tellOnWait = (tell: () => void): void => {
+    if (onWaitBroken) return;
+    try {
+      tell();
+    } catch (err) {
+      onWaitBroken = true;
+      console.error(`[op-log] this ${kind}'s waits are not reported on:`, err);
+    }
+  };
+
+  /** A wait over now: into the summary, and its `wait-end`. */
+  const recordWait = (open: OpenWaitState, result: WaitResult): void => {
     const closed: OpWait = {
       kind: open.kind,
       startMs: open.startT,
-      durationMs: Math.max(0, endT - open.startT),
+      durationMs: Math.max(0, tNow() - open.startT),
       reason: open.reason,
       cycle: open.cycle,
       result,
@@ -392,7 +453,10 @@ export function createOpProfiler<K extends OpKind>(
       wallMs: Math.max(0, wallNow("human-time") - open.startWallMs),
     };
     waits.push(closed);
-    emitAfterRequested({
+    // Any `wait-end` closes the reader's open wait. One had at once while
+    // another is still open is in the terminal only.
+    if (openWait !== null) return;
+    emitLive({
       e: "wait-end",
       wait: closed.kind,
       startMs: closed.startMs,
@@ -418,17 +482,24 @@ export function createOpProfiler<K extends OpKind>(
       reason,
       cycle,
     };
-    emitAfterRequested({
+    emitLive({
       e: "wait-start",
       wait: waitKind,
       reason,
       cycle,
       ...(priority === undefined ? {} : { priority }),
     });
+    tellOnWait(() => {
+      onWaitEnd = opts.onWait?.(waitKind) ?? null;
+    });
   };
 
   const waitEnd = (result: WaitResult = "acquired"): void => {
     closeOpenWait(result);
+  };
+
+  const waitPromoted = (): void => {
+    if (openWait) emitLive({ e: "wait-promoted" });
   };
 
   /** A step's record from its wall start and awake length, on every offset. */
@@ -524,81 +595,96 @@ export function createOpProfiler<K extends OpKind>(
     }
   };
 
+  /**
+   * A wait with no kind of its own, from this process or a child's: a step, so
+   * any number may be open at once and every reader already knows it.
+   */
+  const openWaitingStep = (
+    words: string,
+    atMs: number,
+  ): ((durationMs?: number) => void) => {
+    // Over: the terminal is written, and nothing may follow it.
+    if (written) return () => {};
+    const now = clockStamp(Date.now(), null);
+    const step = openStep(waitingStepName(words), {
+      // Another process's clock: never before the op, never after now.
+      startedAt: clockStamp(
+        Math.min(now.wallMs, Math.max(requestedMs, atMs)),
+        null,
+      ),
+    });
+    return (durationMs) => {
+      const count = pendingCount ?? writtenCount;
+      step.end(durationMs);
+      // The reader drops the count with the last open step. This one was not
+      // the work counted, so the count is said again.
+      if (count !== null && writtenCount === null && !written) {
+        pendingCount = count;
+        writeCount();
+      }
+    };
+  };
+  const slowWaits = createSlowWaits(openWaitingStep);
+
+  // Every lock and slot primitive of this process says here that it makes the
+  // op wait (packages/wait-record): no caller wires anything.
+  const stopRecording = recordWaits((on) => {
+    const waitKind = waitKindOf(on, grantedAt !== undefined);
+    if (waitKind === null)
+      // A test run queues every file on its own grant, by design.
+      return on.kind === "grant-units" && kind === "test"
+        ? UNRECORDED
+        : slowWaits(on);
+    const asked = { startT: tNow(), startWallMs: Date.now(), cycle };
+    let mine: OpenWaitState | null = null;
+    // One such wait at a time: another meanwhile is a step.
+    let other: Wait | null = null;
+    let ended = false;
+    return {
+      blocked: (reason = null) => {
+        if (written || ended || mine !== null) return;
+        if (other === null && openWait !== null) other = slowWaits(on);
+        if (other !== null) return other.blocked(reason);
+        waitStart(
+          waitKind,
+          reason,
+          on.kind === "slot" ? on.priority : undefined,
+        );
+        mine = openWait;
+      },
+      promoted: () => {
+        if (mine !== null && openWait === mine) waitPromoted();
+      },
+      end: (result) => {
+        if (ended) return;
+        ended = true;
+        if (other !== null) return other.end(result);
+        if (mine !== null) {
+          if (openWait === mine) closeOpenWait(result);
+          return;
+        }
+        // Got at once: ONE self-contained `wait-end`, no `wait-start`. It says
+        // the op asked at all (the push stats count the pushes that did).
+        if (result === "acquired" && !written)
+          recordWait({ kind: waitKind, reason: null, ...asked }, result);
+      },
+    };
+  });
+  const childWaits =
+    (opts.childWaits ?? opts.sink === undefined)
+      ? serveChildWaits(openWaitingStep)
+      : null;
+
   return {
     markRequested,
     waitStart,
-    waitPromoted: () => {
-      if (openWait) emitAfterRequested({ e: "wait-promoted" });
-    },
+    waitPromoted,
     waitEnd,
-
-    async wait<T>(waitKind: WaitKind, fn: () => Promise<T>): Promise<T> {
-      waitStart(waitKind);
-      let result: WaitResult = "aborted";
-      try {
-        const value = await fn();
-        result = "acquired";
-        return value;
-      } finally {
-        waitEnd(result);
-      }
-    },
 
     requeue: () => {
       closeOpenWait("aborted");
       cycle++;
       emitAfterRequested({ e: "requeue", cycle, cause: "duress" });
-    },
-
-    grantHooks: (): GrantHooks => {
-      // The memory window the acquire is admitted against, carried as the
-      // wait's reason — what "every slot is taken" means at that moment.
-      let window: string | null = null;
-      return {
-        onAdmissionWindow: (text: string) => {
-          window = text;
-        },
-        // Slow path only: every slot in the lane's window is busy. That is where a
-        // real grant queue starts, so that is where the segment opens.
-        onWaitStart: ({ priority }) =>
-          waitStart("host-grant", window, priority),
-        onPromoted: () => {
-          if (openWait?.kind === "host-grant")
-            emitAfterRequested({ e: "wait-promoted" });
-        },
-        onAcquired: (waitMs: number) => {
-          if (openWait?.kind === "host-grant") {
-            waitEnd("acquired");
-            return;
-          }
-          // Fast path — `onWaitStart` never fired, so `waitMs` is ≈0 by
-          // construction. Only record a segment if the pool actually measured one,
-          // so the bar is not littered with zero-width noise — and then as ONE
-          // self-contained `wait-end`, with no `wait-start` before it.
-          if (waitMs <= 0) return;
-          const durationMs = Math.round(waitMs);
-          const closed: OpWait = {
-            kind: "host-grant",
-            startMs: Math.max(0, tNow() - durationMs),
-            durationMs,
-            reason: null,
-            cycle,
-            result: "acquired",
-            atMs: Math.max(0, wallNow("human-time") - requestedMs - durationMs),
-            wallMs: durationMs,
-          };
-          waits.push(closed);
-          emitAfterRequested({
-            e: "wait-end",
-            wait: closed.kind,
-            startMs: closed.startMs,
-            durationMs,
-            result: "acquired",
-            reason: null,
-            cycle,
-          });
-        },
-      };
     },
 
     markGranted: () => {
@@ -637,6 +723,8 @@ export function createOpProfiler<K extends OpKind>(
       // `process.on("exit")` guard, so it can genuinely be called twice.
       if (written) return;
       written = true;
+      stopRecording();
+      childWaits?.close();
       dropCount();
       closeOpenWait("aborted");
       // The summary below holds them, so they need no `step-end` of their own.

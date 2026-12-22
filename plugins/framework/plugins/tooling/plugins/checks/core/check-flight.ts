@@ -148,6 +148,7 @@ export async function runCheckFlight(
         sig: args.sig,
         treeHash: args.treeHash,
       }),
+      run: `check ${args.check.id}`,
       id: args.runId,
       schema: SharedCheckVerdictSchema,
       adoptable: (v) =>

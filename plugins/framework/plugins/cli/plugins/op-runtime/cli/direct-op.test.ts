@@ -12,6 +12,7 @@ import type {
   OpSummary,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import { createOpProfiler } from "@plugins/debug/plugins/profiling/plugins/op-log/cli";
+import { askWait } from "@plugins/packages/plugins/wait-record/core";
 import type { FlightLeader } from "@plugins/packages/plugins/single-flight/core";
 import { foreignOpDeps, withDirectOp, type DirectOpDeps } from "./direct-op";
 import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
@@ -78,6 +79,10 @@ function makeHarness(
         `acquire:${o.lane}:${o.priority}:${o.max}${o.min === undefined ? "" : `:min${o.min}`}`,
       );
       events.push(`work:${o.work}`);
+      // The real pool records its own wait.
+      const wait = askWait({ kind: "slot", pool: "cpu", priority: o.priority });
+      wait.blocked();
+      wait.end("acquired");
       o.hooks?.onWaitStart?.({ priority: o.priority ?? "normal" });
       o.hooks?.onAcquired?.(0);
       try {
@@ -148,8 +153,12 @@ function makeHarness(
       flightKeys.push(o.key);
       events.push("flight");
       const publish = (v: unknown) => published.push(v);
+      // So does the real flight.
+      const wait = askWait({ kind: "flight", run: o.run });
       if (script.kind === "join") {
         o.onJoin?.(LEADER);
+        wait.blocked(`${o.run} ${LEADER.id}`);
+        wait.end("acquired");
         // Only what the schema accepts is ever adopted.
         const verdict = o.schema.parse({
           outcome: script.outcome,
@@ -160,7 +169,11 @@ function makeHarness(
         if (!o.adoptable(verdict)) throw new Error("expected adoptable");
         return { role: "joined", leader: LEADER, verdict };
       }
-      if (script.kind === "join-then-lead") o.onJoin?.(null);
+      if (script.kind === "join-then-lead") {
+        o.onJoin?.(null);
+        wait.blocked(`${o.run} (starting)`);
+        wait.end("aborted");
+      }
       return { role: "led", result: await lead(publish) };
     }) as DirectOpDeps["singleFlight"],
     tryLead: (async (o, lead) => {

@@ -1,3 +1,8 @@
+import {
+  askWait,
+  UNRECORDED,
+  type Wait,
+} from "@plugins/packages/plugins/wait-record/core";
 import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { openSync, watch } from "node:fs";
@@ -216,12 +221,18 @@ export async function admitThroughGate(
   // (in line under duress / behind a build running alone / back in line after
   // a requeue) instead of one opaque wait from the first hold to admission.
   let heldOn: string | null | undefined;
+  // The same segment as the op records it (packages/wait-record).
+  let wait: Wait = UNRECORDED;
   const holdStart = (reason: string | null): void => {
     if (heldOn !== undefined && heldOn === reason) return;
     heldOn = reason;
+    wait.end("aborted");
+    wait = askWait({ kind: "gate" });
+    wait.blocked(reason);
     deps.onHoldStart(reason);
   };
   const admitted = (hold: GateHold, result: HoldResult): GateAdmission => {
+    wait.end(result);
     if (heldOn !== undefined) deps.onHoldEnd(result);
     return {
       get mode() {
@@ -253,12 +264,15 @@ export async function admitThroughGate(
       if (await deps.isUnderDuress()) {
         await shared.release();
         heldOn = undefined;
+        wait.end("aborted");
         deps.onRequeue();
         continue;
       }
       return admitted(shared, "cleared");
     }
   } finally {
+    // Already ended, unless this admission threw.
+    wait.end("aborted");
     await line.leave();
   }
 }
@@ -514,7 +528,11 @@ export interface GateDir {
   ensureSync(): string;
 }
 
-/** The gate's real flocks and ticket line, in `dir`. */
+/**
+ * The gate's real flocks and ticket line, in `dir`. Neither records its wait:
+ * `admitThroughGate` records the hold they are part of, and a build taking a
+ * shared hold back (`aloneWhileDuress`) runs on meanwhile.
+ */
 export function createGateLocks(dir: GateDir): GateLocks {
   const lockFile = (): string => dir.file("gate.lock");
   const hold = (mode: GateMode, release: () => Promise<void>): GateHold => {
@@ -539,12 +557,17 @@ export function createGateLocks(dir: GateDir): GateLocks {
       const held = await waitForFlock(lockFile(), {
         shared: mode === "shared",
         signal,
+        within: UNRECORDED,
       });
       return hold(mode, () => held.release());
     },
     arrive,
     joinLine: (place, signal) =>
-      createTicketLine(asAppPath(dir.file("line"))).join({ place, signal }),
+      createTicketLine(asAppPath(dir.file("line"))).join({
+        place,
+        signal,
+        within: UNRECORDED,
+      }),
   };
 }
 

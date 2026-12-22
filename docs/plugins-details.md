@@ -36438,6 +36438,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hasPhases`
               - `isOpEvent`
               - `isTerminalState`
+              - `isWaitingStep`
               - `linePosition`
               - `linePositionText`
               - `liveTimes`
@@ -36454,6 +36455,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `toOpRecords`
               - `WAIT_KINDS`
               - `waitersAhead`
+              - `waitingStepName`
               - `waitLineOf`
               - `yieldsTo`
           - Cli:
@@ -36490,6 +36492,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/op-runtime`
               - `framework/cli/push`
               - `installer/waits`
+              - `stats/pushes`
           - Server:
             - Exports (values):
               - `appendOpLog`
@@ -41830,7 +41833,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `BoxOptions`
         - **`build`** — `./equin build` — the deploy command: codegen, migrations, web dist and backend restart for this checkout, or a composition's hermetic artifact set.
           - Cli:
-            - Uses: 80 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
+            - Uses: 79 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
               - `framework/cli/op-runtime` ×31
               - `installer` ×5
               - `framework/cli/bootstrap` ×4
@@ -41839,11 +41842,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `build/converge` ×3
               - `framework/cli/migrations` ×3
               - `framework/tooling/web-artifacts/served-addresses` ×3
-              - `installer/waits` ×3
               - `plugin-meta/plugin-records` ×3
               - `debug/profiling/op-log` ×2
               - `framework/cli/db/refork` ×2
               - `infra/git/main-slots` ×2
+              - `installer/waits` ×2
               - `build/central-build-id.centralBuildOf`
               - `build/deployment.readServedDeployment`
               - `build/run-ledger.createBuildRunRecorder`
@@ -43256,6 +43259,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `packages/thread-cpu-clock` (1 debt)
               - `packages/ticket-line` (1 debt)
               - `packages/timed-fs` (0 debt)
+              - `packages/wait-record` (2 debt)
               - `plugin-meta/barrel-import` (2 debt)
               - `plugin-meta/parse-utils/source-files` (1 debt)
               - `plugin-meta/plugin-records` (1 debt)
@@ -50271,10 +50275,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `setEnvDefault`
               - `unsetEnv`
           - Cross-plugin:
-            - Imported by: 67 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
+            - Imported by: 68 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
               - `framework` ×21
               - `infra` ×18
-              - `packages` ×7
+              - `packages` ×8
               - `debug` ×5
               - `database` ×4
               - `conversations` ×3
@@ -56819,6 +56823,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/launcher/env-names.unsetEnv`
           - `infra/paths/repo-root.scriptPath`
           - `packages/owned-fd.openOwnedFd`
+          - `packages/wait-record.askWait`
+          - `packages/wait-record.Wait`
         - Exports (types):
           - `HeldFlock`
           - `ParentLifeline`
@@ -57460,6 +57466,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `packages/owned-fd.OwnedFd`
           - `packages/process-alive.isProcessAlive`
           - `packages/timed-fs.readFileSync`
+          - `packages/wait-record.askWait`
         - Exports (types):
           - `Flight`
           - `FlightLeader`
@@ -57828,6 +57835,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `packages/owned-fd.openOwnedFd`
           - `packages/owned-fd.OwnedFd`
           - `packages/timed-fs.readdir`
+          - `packages/wait-record.askWait`
+          - `packages/wait-record.Wait`
+          - `packages/wait-record.WaitEnd`
         - Exports (types):
           - `Ticket`
           - `TicketLine`
@@ -57975,6 +57985,45 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `applyValuePatch`
           - `diffValue`
+    - **`wait-record`** — Waits recorded by what makes them: a lock or slot primitive calls askWait(on) and says when it is blocked and how it ended; the operation running in this process (recordWaits) or, over a unix socket, in a parent process (serveChildWaits) records it. No operation: nothing is recorded and nothing is paid.
+      - Core:
+        - Uses:
+          - `infra/launcher/env-names.readEnv`
+          - `infra/launcher/env-names.setEnv`
+          - `infra/launcher/env-names.unsetEnv`
+        - Exports (types):
+          - `ChildWaits`
+          - `SlowWaitSink`
+          - `Wait`
+          - `WaitEnd`
+          - `WaitOn`
+          - `WaitRecorder`
+        - Exports (values):
+          - `askWait`
+          - `createSlowWaits`
+          - `MAX_SLOW_WAITS`
+          - `recordWaits`
+          - `serveChildWaits`
+          - `SLOW_WAIT_MS`
+          - `UNRECORDED`
+          - `waitWords`
+      - Cross-plugin:
+        - Imported by:
+          - `debug/profiling/op-log`
+          - `framework/cli/bootstrap`
+          - `framework/cli/op-runtime`
+          - `infra/deps`
+          - `infra/host/host-admission`
+          - `packages/flock`
+          - `packages/host-semaphore`
+          - `packages/single-flight`
+          - `packages/ticket-line`
+      - Exemptions:
+        - Exempts itself from: `boundaries/no-platform-api` — `core/internal/parent.ts`, `core/internal/serve.ts` (debt)
+      - Test helpers:
+        - Core: `@plugins/packages/plugins/wait-record/core/testing`
+          - `collectWaits` — Collect every ask this process makes while `fn` runs, in order: a lock's own test asserts that it records its wait, once.
+          - Types: `RecordedAsk`
     - **`wall-clock`** — Wall clock ↔ UTC instant for an IANA zone, without a timezone database: a wall time's candidate instants are enumerated from the offsets either side of it and each verified against Intl, so a clock change resolves the same way in every zone rather than by the sign of its offset. Also reads a clock face back out of an instant, and answers when the local day began.
       - Cross-plugin:
         - Imported by:

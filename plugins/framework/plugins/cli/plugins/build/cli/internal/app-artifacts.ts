@@ -96,7 +96,6 @@ import { withHostGrant } from "@plugins/infra/plugins/host/plugins/host-admissio
 import {
   cpuBudget,
   type Grant,
-  type GrantHooks,
   type Lane,
   type Priority,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
@@ -1094,7 +1093,6 @@ export interface BuildAdmission {
   /** Whether the duress gate applies (op-runtime's `valveGates`). */
   gated: boolean;
   deps: ValveDeps;
-  grantHooks?: GrantHooks;
   /**
    * Fires each time duress tripped while a calm-admitted build queued for its
    * grant, and grant and gate were released to be admitted again (alone);
@@ -1189,7 +1187,6 @@ export async function withBuildAdmission<T>(
           priority: admission.priority,
           max: cpuBudget().B,
           work: "build",
-          hooks: admission.grantHooks,
         },
         async (grant) => {
           if (mustRequeue(gate, (await readFreshDuress()) !== null))

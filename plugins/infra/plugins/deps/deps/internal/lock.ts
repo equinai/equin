@@ -1,3 +1,4 @@
+import { askWait } from "@plugins/packages/plugins/wait-record/core";
 import { mkdir, open, type FileHandle } from "node:fs/promises";
 import { exists } from "@plugins/packages/plugins/timed-fs/core";
 import { dirname } from "node:path";
@@ -61,10 +62,23 @@ export async function waitLock(
   const first = await tryLock(path);
   if (first !== null) return first;
   onWait();
-  for (;;) {
-    await Bun.sleep(LOCK_RETRY_MS);
-    const fd = await tryLock(path);
-    if (fd !== null) return fd;
+  // The lock records its own wait (packages/wait-record).
+  const wait = askWait({
+    kind: "lock",
+    name: path.split("/").slice(-2).join("/"),
+  });
+  wait.blocked();
+  try {
+    for (;;) {
+      await Bun.sleep(LOCK_RETRY_MS);
+      const fd = await tryLock(path);
+      if (fd !== null) {
+        wait.end("acquired");
+        return fd;
+      }
+    }
+  } finally {
+    wait.end("aborted");
   }
 }
 

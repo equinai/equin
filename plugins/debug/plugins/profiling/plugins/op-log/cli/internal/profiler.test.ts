@@ -6,6 +6,7 @@ import {
   type OpSummary,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import type { SleepClockReading } from "@plugins/packages/plugins/sleep-clock/plugins/history/core";
+import { askWait } from "@plugins/packages/plugins/wait-record/core";
 import { clockStamp } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
 import {
   createOpProfiler,
@@ -200,8 +201,9 @@ describe("createOpProfiler — every op kind", () => {
         sink: (r) => records.push(r),
       });
       p.markRequested();
-      p.grantHooks().onWaitStart?.({ priority: "normal" });
-      p.grantHooks().onAcquired?.(0);
+      const wait = askWait({ kind: "slot", pool: "cpu" });
+      wait.blocked();
+      wait.end("acquired");
       p.markGranted();
       p.complete("failed");
       p.write();
@@ -239,8 +241,9 @@ describe("createOpProfiler — the v2 event stream", () => {
       p.waitStart("duress-valve", "loadRatio");
       p.waitEnd("fail-open");
       p.requeue();
-      p.grantHooks().onWaitStart?.({ priority: "normal" });
-      p.grantHooks().onAcquired?.(5);
+      const wait = askWait({ kind: "slot", pool: "cpu" });
+      wait.blocked();
+      wait.end("acquired");
       p.complete("success");
       p.write();
       p.write(); // idempotent
@@ -286,19 +289,19 @@ describe("createOpProfiler — the v2 event stream", () => {
     ]);
   });
 
-  test("a fast-path grant emits ONE self-contained wait-end, no wait-start", () => {
+  test("a slot had at once is ONE self-contained wait-end, no wait-start", () => {
     const records = run((p) => {
       p.markRequested();
-      p.grantHooks().onAcquired?.(250);
-      p.grantHooks().onAcquired?.(0); // zero-width: nothing recorded
+      askWait({ kind: "slot", pool: "cpu" }).end("acquired");
+      askWait({ kind: "slot", pool: "cpu" }).end("aborted"); // never had it
     });
     expect(records.map((r) => r.e)).toEqual(["requested", "wait-end"]);
-    const end = records[1]!;
-    if (end.e !== "wait-end") throw new Error("expected wait-end");
-    expect(end.wait).toBe("host-grant");
-    expect(end.durationMs).toBe(250);
-    expect(end.result).toBe("acquired");
-    expect(end.cycle).toBe(0);
+    expect(records[1]).toMatchObject({
+      wait: "host-grant",
+      result: "acquired",
+      reason: null,
+      cycle: 0,
+    });
   });
 
   test("an event before markRequested lands the identity first", () => {
@@ -320,26 +323,6 @@ describe("createOpProfiler — the v2 event stream", () => {
     expect(s.grantedAt).toBeNull();
     expect(s.holdMs).toBe(0);
     expect(s.waits.map((w) => w.result)).toEqual(["aborted"]);
-  });
-
-  test("wait() closes acquired on return and aborted on throw", async () => {
-    const records = run(() => {});
-    const p = createOpProfiler("build", {
-      ...baseOpts,
-      sink: (r) => records.push(r),
-    });
-    await p.wait("build-lock", async () => 1);
-    await p
-      .wait("build-lock", async () => {
-        throw new Error("boom");
-      })
-      .catch((err: unknown) => {
-        if (!(err instanceof Error) || err.message !== "boom") throw err;
-      });
-    const results = records.flatMap((r) =>
-      r.e === "wait-end" ? [r.result] : [],
-    );
-    expect(results).toEqual(["acquired", "aborted"]);
   });
 });
 
@@ -535,10 +518,24 @@ describe("an event that cannot be written", () => {
     ]);
   });
 
-  test("any other event throws, as the append does", () => {
-    const { p } = broken((e) => e.e === "wait-start" || e.e === "completed");
+  test("a wait: said once, the lock is still had, the terminal holds it", () => {
+    const errors = spyOn(console, "error").mockImplementation(() => {});
+    const { p, records } = broken((e) => e.e.startsWith("wait-"));
     p.markRequested();
-    expect(() => p.waitStart("push-mutex")).toThrow("ENOSPC");
+    const wait = askWait({ kind: "slot", pool: "push" });
+    wait.blocked();
+    wait.end("acquired");
+    p.write();
+    expect(errors).toHaveBeenCalledTimes(1);
+    errors.mockRestore();
+    expect(records.map((r) => r.e)).toEqual(["requested", "completed"]);
+    expect(summaryOf(records).waits.map((w) => w.kind)).toEqual(["push-mutex"]);
+  });
+
+  test("the grant and the terminal throw, as the append does", () => {
+    const { p } = broken((e) => e.e === "granted" || e.e === "completed");
+    p.markRequested();
+    expect(() => p.markGranted()).toThrow("ENOSPC");
     expect(() => p.write()).toThrow("ENOSPC");
   });
 });
@@ -562,4 +559,190 @@ test("a push-mutex wait carries its priority, and its promotion", () => {
     "wait-start",
     "wait-promoted",
   ]);
+});
+
+describe("the locks and slots of the process record their own waits", () => {
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const start = <K extends "build" | "test" | "push">(
+    kind: K,
+    more: { childWaits?: boolean } = {},
+  ) => {
+    const records: OpEvent[] = [];
+    const p = createOpProfiler(kind, {
+      ...baseOpts,
+      sink: (r) => records.push(r),
+      ...more,
+    });
+    p.markRequested();
+    return { p, records };
+  };
+  const steps = (records: OpEvent[]) =>
+    summaryOf(records).steps.map((s) => s.name);
+
+  test("each under its kind, with its reason and priority; promoted too", () => {
+    const { p, records } = start("push");
+    const slot = askWait({ kind: "slot", pool: "push", priority: "low" });
+    slot.blocked("behind two");
+    slot.promoted();
+    slot.end("acquired");
+    slot.end("aborted"); // over already
+    for (const on of [
+      { kind: "slot", pool: "e2e" },
+      { kind: "lock", name: "build" },
+      { kind: "gate" },
+      { kind: "flight", run: "check" },
+    ] as const) {
+      const wait = askWait(on);
+      wait.blocked();
+      wait.end("acquired");
+    }
+    p.write();
+    expect(records[1]).toMatchObject({
+      e: "wait-start",
+      wait: "push-mutex",
+      reason: "behind two",
+      priority: "low",
+    });
+    expect(records[2]?.e).toBe("wait-promoted");
+    expect(summaryOf(records).waits.map((w) => [w.kind, w.result])).toEqual([
+      ["push-mutex", "acquired"],
+      ["host-grant", "acquired"],
+      ["build-lock", "acquired"],
+      ["duress-valve", "acquired"],
+      ["in-flight", "acquired"],
+    ]);
+    expect(steps(records)).toEqual([]);
+  });
+
+  test("one with no kind is a step once it lasts a second, and shorter is nothing", async () => {
+    const { p, records } = start("build");
+    p.markGranted();
+    const short = askWait({ kind: "lock", name: "install" });
+    short.blocked();
+    const units = askWait({ kind: "grant-units" });
+    units.blocked();
+    const twin = askWait({ kind: "flight", run: "check type-check" });
+    twin.blocked();
+    await pause(50);
+    short.end("acquired");
+    await pause(1_100);
+    // Live while it lasts, both at once, and never a `wait` event.
+    expect(records.filter((r) => r.e === "step-start")).toHaveLength(2);
+    units.end("acquired");
+    twin.end("aborted");
+    p.write();
+    expect(steps(records)).toEqual([
+      "waiting/own grant units",
+      "waiting/same check type-check elsewhere",
+    ]);
+    for (const s of summaryOf(records).steps)
+      expect(s.durationMs).toBeGreaterThanOrEqual(1_000);
+    expect(summaryOf(records).waits).toEqual([]);
+  });
+
+  test("a slot asked for while another wait is open is a step, not a cut", async () => {
+    const { p, records } = start("build");
+    const first = askWait({ kind: "slot", pool: "cpu" });
+    first.blocked();
+    const second = askWait({ kind: "slot", pool: "cpu" });
+    second.blocked();
+    await pause(1_100);
+    second.end("acquired");
+    first.end("acquired");
+    p.write();
+    expect(summaryOf(records).waits).toHaveLength(1);
+    expect(summaryOf(records).waits[0]?.result).toBe("acquired");
+    expect(steps(records)).toEqual(["waiting/cpu slot"]);
+  });
+
+  test("a waiting step's end keeps the count of the work under way", async () => {
+    const { p, records } = start("test");
+    p.markGranted();
+    p.progress({ done: 3, total: 9 });
+    const wait = askWait({ kind: "lock", name: "deps install" });
+    wait.blocked();
+    await pause(1_100);
+    wait.end("acquired");
+    expect(foldOpLines(records).get("op-test")?.progress).toMatchObject({
+      done: 3,
+      total: 9,
+    });
+    p.write();
+    expect(records.at(-1)?.e).toBe("completed");
+  });
+
+  test("a test run's own units are not recorded", async () => {
+    const { p, records } = start("test");
+    const wait = askWait({ kind: "grant-units" });
+    wait.blocked();
+    await pause(1_100);
+    wait.end("acquired");
+    p.write();
+    expect(steps(records)).toEqual([]);
+  });
+
+  test("the op ends mid-wait: it is in the terminal, and nothing follows", async () => {
+    const { p, records } = start("build");
+    const slot = askWait({ kind: "slot", pool: "cpu" });
+    slot.blocked();
+    const lock = askWait({ kind: "lock", name: "install" });
+    lock.blocked();
+    p.complete("failed");
+    p.write();
+    slot.end("acquired");
+    askWait({ kind: "slot", pool: "cpu" }).end("acquired");
+    await pause(1_100); // the lock's own second passes after the terminal
+    lock.end("acquired");
+    expect(records.at(-1)?.e).toBe("completed");
+    expect(summaryOf(records).waits.map((w) => w.result)).toEqual(["aborted"]);
+  });
+
+  test("one had at once leaves another that is open as it was", () => {
+    const { p, records } = start("build");
+    const open = askWait({ kind: "slot", pool: "cpu" });
+    open.blocked();
+    askWait({ kind: "lock", name: "build" }).end("acquired");
+    expect(foldOpLines(records).get("op-test")?.openWait?.kind).toBe(
+      "host-grant",
+    );
+    open.end("acquired");
+    p.write();
+    expect(summaryOf(records).waits.map((w) => w.kind)).toEqual([
+      "build-lock",
+      "host-grant",
+    ]);
+  });
+
+  test("an `onWait` that throws is said once and costs the record nothing", () => {
+    const errors = spyOn(console, "error").mockImplementation(() => {});
+    const records: OpEvent[] = [];
+    const p = createOpProfiler("build", {
+      ...baseOpts,
+      sink: (r) => records.push(r),
+      onWait: () => {
+        throw new Error("boom");
+      },
+    });
+    for (const name of ["build", "build"]) {
+      const wait = askWait({ kind: "lock", name });
+      wait.blocked();
+      wait.end("acquired");
+    }
+    p.write();
+    expect(errors).toHaveBeenCalledTimes(1);
+    errors.mockRestore();
+    expect(summaryOf(records).waits.map((w) => w.result)).toEqual([
+      "acquired",
+      "acquired",
+    ]);
+  });
+
+  test("asked before the terminal, blocked after it: nothing follows", () => {
+    const { p, records } = start("build");
+    const wait = askWait({ kind: "slot", pool: "cpu" });
+    p.write();
+    wait.blocked();
+    wait.end("acquired");
+    expect(records.at(-1)?.e).toBe("completed");
+  });
 });

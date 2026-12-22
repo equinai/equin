@@ -606,36 +606,29 @@ export async function withDirectOp<K extends OpKind>(
       profiler?.complete(outcome);
       return outcome;
     };
-    // `grantHooks()` is what makes this queue visible as a `host-grant` wait
-    // in the op log — the wait that made a direct check an invisible
-    // contender. The two lines are the same wait made visible to whoever ran
-    // the command: before them a run queued for 30 min printed nothing, so an
-    // agent could not tell a queue from a hang.
+    // The pool records this wait in the op log itself (packages/wait-record).
+    // These lines make it visible to whoever ran the command: before them a
+    // run queued for 30 min printed nothing, so an agent could not tell a queue
+    // from a hang.
     const grantHooks = (pool: GrantPool): GrantHooks => {
-      const recorded = profiler?.grantHooks();
       let waited = false;
       let window: string | undefined;
       return {
-        ...recorded,
         onAdmissionWindow: (text) => {
-          recorded?.onAdmissionWindow?.(text);
           window = text;
         },
-        onWaitStart: (info) => {
-          recorded?.onWaitStart?.(info);
+        onWaitStart: () => {
           waited = true;
           deps.log(
             `Waiting for a host ${pool} slot (every slot open to this ${kind} is taken — ${deps.describeQueue(pool, opId)}${window ? `; ${window}` : ""}). This is a queue, not a hang; the ${kind} starts as soon as a slot frees.`,
           );
         },
         onPromoted: () => {
-          recorded?.onPromoted?.();
           deps.log(
             `This ${kind} has waited ${Math.round(LOW_PRIORITY_MAX_WAIT_MS / 60_000)} min at low priority — it now competes with main-track ops for the next host ${pool} slot.`,
           );
         },
         onAcquired: (waitMs) => {
-          recorded?.onAcquired?.(waitMs);
           if (waited)
             deps.log(
               `Got a host ${pool} slot after ${Math.round(waitMs / 1000)}s — starting the ${kind}.`,
@@ -696,6 +689,7 @@ export async function withDirectOp<K extends OpKind>(
     const flightOpts = {
       dir: worktreeArtifacts.opFlights(slug),
       key: `${kind}\n${flight.key}`,
+      run: kind,
       id: opId,
     };
     // The leader's side: run, then hand the verdict to whoever joined. Only a
@@ -729,23 +723,15 @@ export async function withDirectOp<K extends OpKind>(
         // Only `success` / `failed` are ever published, and both are verdicts.
         adoptable: () => true,
         onJoin: (leader) => {
-          const who = leader ? `${kind} ${leader.id}` : `${kind} (starting)`;
           deps.log(
             `An identical ${kind} is already running in this worktree (${leader ? `${leader.id}, started ${ago(leader.startedAt)}` : "starting"}) — waiting for its verdict instead of running again.`,
           );
-          profiler?.waitStart("in-flight", who);
         },
       },
-      async (publish) => {
-        // A join that ends here could not adopt (its leader died, threw, or
-        // published nothing): close that wait and run the work ourselves.
-        profiler?.waitEnd("aborted");
-        return await lead(publish);
-      },
+      lead,
     );
     if (result.role === "led") return result.result;
 
-    profiler?.waitEnd("acquired");
     const outcome = flight.adopt(
       {
         outcome: result.verdict.outcome,

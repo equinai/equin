@@ -129,7 +129,8 @@ each `buildProfilerStart` opens the step `<phase>/<id>` and its end closes it, s
 no call site records twice. A span's phase is a `BuildSpanPhase`: one the op
 log's phase table does not place is a type error. Not steps:
 
-- **a span that is a wait** (`opStep: false`): the op log records it as a wait,
+- **a span that is a wait** (`opStep: false`): the lock or slot records it itself
+  (`packages/wait-record`),
   and a step open around a wait would hand that wait to the step's phase;
 - **`pushBuildSpan`**: one check's span, reported once the whole pass is over.
   The pass is one step, `build:checks/pass`, opened by `asCheckPassStep` around

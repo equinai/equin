@@ -6,6 +6,7 @@ import {
   asAppPath,
   type AppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import { collectWaits } from "@plugins/packages/plugins/wait-record/core/testing";
 import { arrive, createTicketLine, type Ticket } from "./ticket-line";
 
 // The line is cross-process by construction (flocks are per open file
@@ -225,5 +226,25 @@ describe("createTicketLine", () => {
       message: "stop",
     });
     expect(await line.isEmpty()).toBe(true);
+  });
+
+  test("standing in line is one recorded wait, whoever leaves ahead", async () => {
+    const line = createTicketLine(dir);
+    const asks = await collectWaits(async () => {
+      const first = await line.join();
+      const second = track(line.join());
+      const third = track(line.join());
+      await settle();
+      await first.leave();
+      await (await second.ticket).leave();
+      await (await third.ticket).leave();
+    });
+    // The first had it at once: asked, never blocked.
+    expect(asks.map((a) => [a.blocked.length > 0, a.end])).toEqual([
+      [false, "acquired"],
+      [true, "acquired"],
+      [true, "acquired"],
+    ]);
+    expect(asks[0]?.on.kind).toBe("lock");
   });
 });

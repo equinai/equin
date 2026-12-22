@@ -11,6 +11,7 @@ const flight = await singleFlight(
   {
     dir,                         // every coalescing process names the same dir
     key,                         // everything that changes the answer is IN it
+    run: "check",                // what a joiner is recorded as waiting for
     id: opId,                    // recorded as the leader if this caller leads
     schema: VerdictSchema,       // z.ZodType<V>: a published verdict is parsed before adoption
     adoptable: (v) => v.outcome !== "interrupted",
@@ -103,6 +104,7 @@ verdict re-run, a stale verdict never adopted, different keys in parallel.
     - `packages/owned-fd.OwnedFd`
     - `packages/process-alive.isProcessAlive`
     - `packages/timed-fs.readFileSync`
+    - `packages/wait-record.askWait`
   - Exports (types):
     - `Flight`
     - `FlightLeader`

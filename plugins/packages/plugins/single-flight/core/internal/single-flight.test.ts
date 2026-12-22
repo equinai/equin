@@ -7,7 +7,9 @@ import {
   asAppPath,
   type AppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { tryLead } from "./single-flight";
+import { collectWaits } from "@plugins/packages/plugins/wait-record/core/testing";
+import { z } from "zod";
+import { singleFlight, tryLead } from "./single-flight";
 
 // Every scenario here is CROSS-PROCESS, so it is driven with real child
 // processes: each one is a `bun -e` snippet that calls `singleFlight` once and
@@ -34,6 +36,7 @@ const flight = await singleFlight(
   {
     dir: process.env.SF_DIR,
     key: process.env.SF_KEY,
+    run: "work",
     id,
     schema: z.object({ outcome: z.string(), by: z.string() }),
     adoptable: (v) => v.outcome !== "interrupted",
@@ -287,5 +290,35 @@ describe("singleFlight (cross-process)", () => {
     expect(
       readFileSync(join(dir, `${sha("key-b")}.verdict.json`), "utf8"),
     ).toContain('"by":"B"');
+  }, 30_000);
+
+  test("a join is one recorded wait: acquired with a verdict, aborted without", async () => {
+    for (const verdict of ["success", null]) {
+      const leader = spawnFlight("L", "k");
+      await leader.expectEvent("lead");
+      const asks = await collectWaits(async () => {
+        await singleFlight(
+          {
+            dir,
+            key: "k",
+            run: "check",
+            id: "T",
+            schema: z.object({ outcome: z.string() }),
+            adoptable: () => true,
+            onJoin: () => leader.finish(verdict ?? "none"),
+          },
+          async () => {},
+        );
+      });
+      expect(asks).toEqual([
+        {
+          on: { kind: "flight", run: "check" },
+          blocked: ["check L"],
+          promoted: 0,
+          end: verdict === null ? "aborted" : "acquired",
+        },
+      ]);
+      await leader.proc.exited;
+    }
   }, 30_000);
 });

@@ -4,6 +4,7 @@ import { dlopen } from "bun:ffi";
 import { closeSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineDataDir, type DataDir } from "@plugins/infra/plugins/paths/core";
+import { collectWaits } from "@plugins/packages/plugins/wait-record/core/testing";
 import {
   createHostSemaphore as createRealHostSemaphore,
   type CapacityFeed,
@@ -1678,4 +1679,58 @@ describe("HostShare.grow", () => {
     expect(next.slots).toBe(4);
     await next.release();
   });
+});
+
+describe("an acquire records its own wait (packages/wait-record)", () => {
+  test("once, whatever it queues on: at once, blocked with its reason, cancelled", async () => {
+    const slots = uniqueSlots("recorded");
+    const sem = createHostSemaphore({ slots, size: 1 });
+    const asks = await collectWaits(async (soFar) => {
+      const held = await sem.acquireShare(1);
+      const waiting = sem.acquireShare(1, { waitReason: () => "1 of 1 held" });
+      const cancel = new AbortController();
+      const cancelled = sem.acquireShare(1, { signal: cancel.signal });
+      while (soFar.filter((a) => a.blocked.length > 0).length < 2)
+        await new Promise((r) => setTimeout(r, 10));
+      cancel.abort(new Error("stop"));
+      await expect(cancelled).rejects.toThrow("stop");
+      await held.release();
+      await (await waiting).release();
+    });
+    const on = { kind: "slot", pool: slots.spec.name, priority: "normal" };
+    expect(asks).toEqual([
+      { on, blocked: [], promoted: 0, end: "acquired" },
+      { on, blocked: ["1 of 1 held"], promoted: 0, end: "acquired" },
+      { on, blocked: [null], promoted: 0, end: "aborted" },
+    ] as typeof asks);
+  }, 20_000);
+
+  test("a repository's own lock is recorded by its bare name", async () => {
+    const gitCommonDir = uniqueSlots("repo").path;
+    const sem = createHostSemaphore({
+      slots: { kind: "repo-lock", gitCommonDir, name: "push" },
+      size: 1,
+    });
+    const asks = await collectWaits(() => sem.run(async () => {}));
+    expect(asks).toMatchObject([
+      { on: { kind: "slot", pool: "push" }, blocked: [], end: "acquired" },
+    ]);
+  });
+
+  test("a low waiter's promotion is said", async () => {
+    const sem = createHostSemaphore({
+      slots: uniqueSlots("promoted"),
+      size: 1,
+      lowPriorityMaxWaitMs: 200,
+    });
+    const asks = await collectWaits(async () => {
+      const held = await sem.acquireShare(1);
+      const low = sem.acquireShare(1, { priority: "low" });
+      await new Promise((r) => setTimeout(r, 500));
+      await held.release();
+      await (await low).release();
+    });
+    expect(asks[1]).toMatchObject({ promoted: 1, end: "acquired" });
+    expect(asks).toHaveLength(2);
+  }, 20_000);
 });

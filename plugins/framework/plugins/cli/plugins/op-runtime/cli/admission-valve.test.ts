@@ -7,6 +7,7 @@ import type {
   Ticket,
   TicketPlace,
 } from "@plugins/packages/plugins/ticket-line/core";
+import { collectWaits } from "@plugins/packages/plugins/wait-record/core/testing";
 import {
   admitThroughGate,
   checkValveGuard,
@@ -566,6 +567,28 @@ describe("mustRequeue", () => {
 });
 
 describe("createGateLocks (real flocks)", () => {
+  test("a held build records the gate once a reason, and none of the locks under it", async () => {
+    const gate = gateIn();
+    const running = gate.tryLock("shared");
+    let duress = true;
+    const asks = await collectWaits(async () => {
+      const admission = admitThroughGate(
+        { gated: true },
+        { ...harness().deps, gate, isUnderDuress: async () => duress },
+      );
+      await new Promise((r) => setTimeout(r, 300));
+      duress = false;
+      await running?.release();
+      await (await admission)?.release();
+    });
+    expect(asks.length).toBeGreaterThan(0);
+    for (const ask of asks) {
+      expect(ask.on).toEqual({ kind: "gate" });
+      expect(ask.blocked).toHaveLength(1);
+      expect(ask.end).not.toBeNull();
+    }
+  });
+
   let root: string | undefined;
   afterEach(() => {
     if (root) rmSync(root, { recursive: true, force: true });
