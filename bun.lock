@@ -2102,6 +2102,10 @@
       "name": "@equin/plugin-auth-privileged-access",
       "version": "0.0.1",
     },
+    "plugins/auth/plugins/privileged-access/plugins/folder-write": {
+      "name": "@equin/plugin-auth-privileged-access-folder-write",
+      "version": "0.0.1",
+    },
     "plugins/auth/plugins/privileged-access/plugins/noted": {
       "name": "@equin/plugin-auth-privileged-access-noted",
       "version": "0.0.1",
@@ -5617,6 +5621,10 @@
     },
     "plugins/infra/plugins/launcher/plugins/gateway-port": {
       "name": "@equin/plugin-infra-launcher-gateway-port",
+      "version": "0.0.1",
+    },
+    "plugins/infra/plugins/launcher/plugins/granted-folders": {
+      "name": "@equin/plugin-infra-launcher-granted-folders",
       "version": "0.0.1",
     },
     "plugins/infra/plugins/launcher/plugins/installer-notice": {
@@ -10399,6 +10407,8 @@
 
     "@equin/plugin-auth-privileged-access": ["@equin/plugin-auth-privileged-access@workspace:plugins/auth/plugins/privileged-access"],
 
+    "@equin/plugin-auth-privileged-access-folder-write": ["@equin/plugin-auth-privileged-access-folder-write@workspace:plugins/auth/plugins/privileged-access/plugins/folder-write"],
+
     "@equin/plugin-auth-privileged-access-noted": ["@equin/plugin-auth-privileged-access-noted@workspace:plugins/auth/plugins/privileged-access/plugins/noted"],
 
     "@equin/plugin-auth-privileged-access-noted-record": ["@equin/plugin-auth-privileged-access-noted-record@workspace:plugins/auth/plugins/privileged-access/plugins/noted/plugins/record"],
@@ -12088,6 +12098,8 @@
     "@equin/plugin-infra-launcher-gateway-logs": ["@equin/plugin-infra-launcher-gateway-logs@workspace:plugins/infra/plugins/launcher/plugins/gateway-logs"],
 
     "@equin/plugin-infra-launcher-gateway-port": ["@equin/plugin-infra-launcher-gateway-port@workspace:plugins/infra/plugins/launcher/plugins/gateway-port"],
+
+    "@equin/plugin-infra-launcher-granted-folders": ["@equin/plugin-infra-launcher-granted-folders@workspace:plugins/infra/plugins/launcher/plugins/granted-folders"],
 
     "@equin/plugin-infra-launcher-installer-notice": ["@equin/plugin-infra-launcher-installer-notice@workspace:plugins/infra/plugins/launcher/plugins/installer-notice"],
 

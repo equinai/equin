@@ -15,15 +15,23 @@ const places = agentWritePlaces({
   home: "/h/u",
   userTempDir: "/private/var/folders/aa/bb/T",
   workspaceToolPlaces: [],
+  grantedFolders: ["/h/u/Library"],
 });
 
+const RECORD = "/h/u/Library/Application Support/equin/folder-grants";
+const host = { denied: [RECORD] };
+
 describe("agentSandboxSettings", () => {
-  const s = agentSandboxSettings(places, { pushOutside: true }) as {
+  const s = agentSandboxSettings(places, { ...host, pushOutside: true }) as {
     enabled: boolean;
     failIfUnavailable: boolean;
     allowUnsandboxedCommands: boolean;
     excludedCommands: string[];
-    filesystem: { allowWrite: string[]; disabled: boolean };
+    filesystem: {
+      allowWrite: string[];
+      denyWrite: string[];
+      disabled: boolean;
+    };
     network: {
       allowLocalBinding: boolean;
       allowAllUnixSockets: boolean;
@@ -41,7 +49,8 @@ describe("agentSandboxSettings", () => {
 
   test("a workspace that does not land by push runs nothing outside", () => {
     expect(
-      agentSandboxSettings(places, { pushOutside: false }).excludedCommands,
+      agentSandboxSettings(places, { ...host, pushOutside: false })
+        .excludedCommands,
     ).toEqual([]);
   });
 
@@ -74,8 +83,14 @@ describe("agentSandboxSettings", () => {
     expect(s.filesystem.allowWrite).not.toContain("/h/u/repo");
   });
 
+  test("the record of granted folders stays closed, inside a granted folder too", () => {
+    expect(s.filesystem.allowWrite).toContain("/h/u/Library");
+    expect(s.filesystem.denyWrite).toEqual([RECORD]);
+  });
+
   test("a declared folder under /var is allowed by its real path too", () => {
     const s2 = agentSandboxSettings([{ path: "/var/tmp/x", use: "tools" }], {
+      ...host,
       pushOutside: false,
     }) as { filesystem: { allowWrite: string[] } };
     expect(s2.filesystem.allowWrite).toEqual([

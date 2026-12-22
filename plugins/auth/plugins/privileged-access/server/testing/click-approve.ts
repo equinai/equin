@@ -63,6 +63,7 @@ export async function clickApprove(
         permission: () => permission,
         scheduleExpiry: async () => {},
         deliver: async () => ({ kind: "delivered" }),
+        deliverAlways: async () => {},
       },
     );
     return { kind: "opened", level: grant.level };

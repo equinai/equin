@@ -3,5 +3,6 @@ export {
   agentWritePlaces,
   decodeWritePlaces,
   encodeWritePlaces,
+  folderGrantsDir,
 } from "./write-places";
 export type { AgentLaunchPlaces, WritePlace } from "./write-places";

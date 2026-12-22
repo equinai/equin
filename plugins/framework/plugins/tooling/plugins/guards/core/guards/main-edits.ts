@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
 import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
+import { folderGrantsDir } from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
+import { inFolder } from "@plugins/infra/plugins/launcher/plugins/granted-folders/core";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { defineGuard } from "../define-guard";
 import type { FileInput } from "../types";
@@ -33,10 +35,26 @@ export const mainEditsGuard = defineGuard<FileInput>({
       };
     }
 
+    // Before the allowances: a granted folder may hold it (`~/Library`), and
+    // an agent that writes it grants itself every folder it likes.
+    // No flaw: a write list says what is open, and this is the one place that
+    // stays closed inside an open one.
+    // By real path on both sides: the home, or `~/Library`, may be a link.
+    const record = ctx.landingOf(
+      folderGrantsDir(HOME_DIR, process.platform),
+    ).real;
+    if (inFolder(landing.real, record)) {
+      return {
+        blocked: `Refusing to edit ${f} — it is the record of the folders the user granted, which no agent writes.`,
+        hint: 'Ask for a folder with request_permission({ permission: "folder.write", scope: { path }, reason }).',
+        skipEpilogue: true,
+      };
+    }
+
     if (landing.kind === "elsewhere") {
       // The launch's own write list (`GuardContext.launchPlaces`), the one
       // value the Bash sandbox is given too — its `files` places: scratch,
-      // `/tmp`, the output folder. Not its `tools` places (the data root, the
+      // `/tmp`, the output folder, the folders the user granted. Not its `tools` places (the data root, the
       // git dir, tool caches): commands write there, a hand edit does not.
       // Compared by real path, each place resolved the same way (`/tmp` is
       // `/private/tmp`).
@@ -106,7 +124,7 @@ export const mainEditsGuard = defineGuard<FileInput>({
     const placesHint =
       places === null
         ? null
-        : `Where files go: a file only this session needs (a log, a probe, a screenshot, a test fixture) in $${envName("SCRATCH")} (${ctx.scratch.dir}); a file meant to last (a film, an export, a generated document) in $${envName("OUTPUT")}/<topic>/ (${places.outputDir}/<topic>/ — reuse the topic's folder if it exists, \`mkdir -p\` it otherwise). Nowhere else in the home directory.`;
+        : `Where files go: a file only this session needs (a log, a probe, a screenshot, a test fixture) in $${envName("SCRATCH")} (${ctx.scratch.dir}); a file meant to last (a film, an export, a generated document) in $${envName("OUTPUT")}/<topic>/ (${places.outputDir}/<topic>/ — reuse the topic's folder if it exists, \`mkdir -p\` it otherwise). Nowhere else in the home directory without the user: when the file must go in another folder, call request_permission({ permission: "folder.write", scope: { path: "<the folder>" }, reason }) and end your turn.`;
 
     return {
       blocked: `Refusing to edit ${f} — this path is not in the allowlist (${allowlist}).`,

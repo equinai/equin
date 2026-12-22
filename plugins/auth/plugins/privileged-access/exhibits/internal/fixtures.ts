@@ -77,14 +77,14 @@ export const BOX_OPEN = grant(5, {
   expiresAt: new Date(NOW + 80 * MINUTE),
   approval: "passkey",
 });
-/** An Approved permission: none is declared yet, so its words are made up here. */
+/** A click-approved permission that offers "Always allow". */
 const COPY = {
-  permission: "exhibit.copy",
+  permission: "folder.write",
   level: "approved",
-  title: "Copy to ~/Downloads",
-  subject: "copy 2 files to ~/Downloads",
-  scope: { path: "~/Downloads" },
-  signedScope: { path: "~/Downloads" },
+  title: "Write in ~/Downloads",
+  subject: "write in ~/Downloads and every folder below it",
+  scope: { path: "/home/user/Downloads" },
+  signedScope: { path: "/home/user/Downloads" },
   reason: "Deliver the Q4 report and its spreadsheet",
   minutes: 60,
 } as const;
@@ -94,6 +94,15 @@ export const APPROVED_OPEN = grant(8, {
   state: "open",
   decidedAt: new Date(NOW - 5 * MINUTE),
   expiresAt: new Date(NOW + 55 * MINUTE),
+  approval: "click",
+});
+/** Answered "Always allow": closed, and never asked again. */
+export const ALWAYS = grant(9, {
+  ...COPY,
+  state: "closed",
+  closeReason: "always",
+  decidedAt: new Date(NOW - 5 * MINUTE),
+  closedAt: new Date(NOW - 5 * MINUTE),
   approval: "click",
 });
 /** Asked before the one-line cap: the line cuts it, the detail says it whole. */
@@ -124,6 +133,8 @@ export function permissionOf(g: PrivilegedGrantRow): PermissionRead {
             ? "writes"
             : null,
       clickWhileNoPasskey: g.permission === "main.write",
+      always: !signed,
+      atNextStart: !signed,
     },
   };
 }

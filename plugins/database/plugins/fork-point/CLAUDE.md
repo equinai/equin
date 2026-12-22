@@ -10,6 +10,7 @@
   - Exports (values): `databaseForkedAt`
 - Cross-plugin:
   - Imported by:
+    - `auth/privileged-access`
     - `conversations`
     - `conversations/runtime-sdk`
     - `database/admin`

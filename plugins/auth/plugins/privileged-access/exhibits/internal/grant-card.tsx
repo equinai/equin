@@ -6,6 +6,7 @@ import type { PrivilegedGrantRow } from "../../core";
 import { GrantCardView } from "../../web/components/grant-card";
 import type { Ceremony } from "../../web/internal/grant-answer";
 import {
+  ALWAYS,
   APPROVED,
   APPROVED_OPEN,
   BOX,
@@ -31,7 +32,13 @@ function Case({
       <GrantCardView
         grant={grant}
         permission={permissionOf(grant)}
-        answer={{ kind: "ready", ceremony, approve: noop, deny: noop }}
+        answer={{
+          kind: "ready",
+          ceremony,
+          approve: noop,
+          always: ceremony === "click" ? noop : null,
+          deny: noop,
+        }}
         onClose={noop}
         writes={writes}
       />
@@ -43,13 +50,18 @@ function Case({
 export default function GrantCardExhibit() {
   return (
     <Stack gap="lg">
-      <Case name="Approved: a click" grant={APPROVED} ceremony="click" />
+      <Case
+        name="Approved: a click, once or for good"
+        grant={APPROVED}
+        ceremony="click"
+      />
       <Case name="Signed: Touch ID" grant={BOX} ceremony="touch-id" />
       <Case
         name="Signed, before the first passkey"
         grant={BOX}
         ceremony="first-passkey"
       />
+      <Case name="Always allowed" grant={ALWAYS} ceremony="click" />
       <Case name="Approved, open" grant={APPROVED_OPEN} ceremony="click" />
       <Case
         name="Signed, open, each write counted"

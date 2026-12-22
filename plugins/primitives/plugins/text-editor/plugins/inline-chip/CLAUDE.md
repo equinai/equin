@@ -252,25 +252,12 @@ might show one.
   - Exports (values): `inlineChipNode`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/density --space-2xs`
-  - Imported by:
-    - `active-data`
-    - `active-data/attempt`
-    - `active-data/before-after`
-    - `active-data/conv`
-    - `active-data/id-chip`
-    - `active-data/page-chips`
-    - `active-data/song`
-    - `active-data/task-link`
-    - `auth/privileged-access`
-    - `conversations/agent-thread`
-    - `conversations/conversation-view/jsonl-viewer/assistant-text`
-    - `conversations/conversation-view/push-and-exit`
-    - `conversations/conversation-view/rewind`
-    - `conversations/conversation-view/voice-mode`
-    - `conversations/runtime-sdk`
+  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `active-data` ×8
+    - `conversations` ×6
+    - `auth` ×2
+    - `page` ×2
     - `hints/ask`
-    - `page/inline-page-link`
-    - `page/links`
     - `primitives/ui-context/element-picker`
     - `tasks/task-title`
 - Server:

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { PermissionInfo } from "../../core";
-import { ceremonyFor } from "../internal/grant-answer";
+import { ceremonyFor, offersAlways } from "../internal/grant-answer";
 import type { PermissionRead } from "../internal/registry";
 
 const declared = (over: Partial<PermissionInfo> = {}): PermissionRead => ({
@@ -13,6 +13,8 @@ const declared = (over: Partial<PermissionInfo> = {}): PermissionRead => ({
     raisable: false,
     recorded: null,
     clickWhileNoPasskey: false,
+    always: false,
+    atNextStart: false,
     ...over,
   },
 });
@@ -56,4 +58,12 @@ test("before the first passkey, only the permission's own fallback allows a clic
       kind: "ready",
       ceremony: { kind: "first-passkey", clickAllowed },
     });
+});
+
+test("Always allow is offered on a click-approved grant of a permission that has it, and nowhere else", () => {
+  const has = declared({ always: true });
+  expect(offersAlways({ level: "approved" }, has)).toBe(true);
+  expect(offersAlways({ level: "signed" }, has)).toBe(false);
+  for (const p of [declared(), loading, { kind: "undeclared" }] as const)
+    expect(offersAlways({ level: "approved" }, p)).toBe(false);
 });

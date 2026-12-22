@@ -192,7 +192,7 @@ export interface GuardContext {
    * What an app launch declared about where this agent may write
    * (`launcher/agent-write-places`): the whole write list the launch computed,
    * each place `files` (the agent's own: the workspace, scratch and `/tmp`,
-   * the output folder) or `tools` (state its commands keep: the data root, the
+   * the output folder, the folders the user granted) or `tools` (state its commands keep: the data root, the
    * repository's git dir, the tool caches, the CLI's settings) — and the Agent
    * output folder (`$EQUIN_OUTPUT`) a refusal points at. The same value the
    * Bash sandbox is given, so the two cannot disagree; a file guard reads the

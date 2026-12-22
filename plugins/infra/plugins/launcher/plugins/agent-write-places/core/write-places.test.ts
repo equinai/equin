@@ -12,6 +12,7 @@ const base = {
   home: "/h/u",
   userTempDir: null,
   workspaceToolPlaces: [],
+  grantedFolders: [],
 };
 
 describe("agentWritePlaces", () => {
@@ -74,6 +75,17 @@ describe("agentWritePlaces", () => {
       path: "/h/u/Library/Application Support/Godot",
       use: "tools",
     });
+  });
+
+  test("a folder the user granted is the agent's own, for commands and edits", () => {
+    expect(
+      agentWritePlaces({
+        ...base,
+        workspaceRoot: "/h/u/dev/game",
+        repoGitDir: null,
+        grantedFolders: ["/h/u/Downloads"],
+      }),
+    ).toContainEqual({ path: "/h/u/Downloads", use: "files" });
   });
 
   test("a declared folder that is not absolute refuses the launch", () => {

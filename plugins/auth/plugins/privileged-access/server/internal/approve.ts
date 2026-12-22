@@ -39,6 +39,8 @@ export interface ApprovePorts {
   ): Promise<
     { kind: "delivered" } | { kind: "not-delivered"; message: string }
   >;
+  /** Tell the grant's agent the user allowed it for good. Whether it could be told changes nothing: every agent may. */
+  deliverAlways(grant: GrantRecord): Promise<void>;
 }
 
 /** What the agent is handed when its grant opens: its end, and the bearer token of a permission that mints one. */
@@ -192,12 +194,15 @@ async function assertClickStillApproves(
 
 export type ApproveOutcome =
   | { kind: "opened"; expiresAt: string }
+  | { kind: "always" }
   | { kind: "not-delivered"; message: string };
 
 /**
  * The user's Approve: check the statement and its proof, open the grant (a
  * token-carrying permission's token: only its hash is stored), and tell the
- * agent. A grant the agent cannot be told of is closed again at once.
+ * agent. A grant the agent cannot be told of is closed again at once. "Always
+ * allow" hands the scope to every agent (the permission's `always.allow`), then
+ * closes the grant, answered: nothing of its own is left to hold.
  */
 export async function approveGrant(
   exec: DbExecutor,
@@ -248,6 +253,12 @@ export async function approveGrant(
       "Main has an approver passkey: approve with it, not a click.",
     );
   }
+  const forGood = body.proof.kind === "click" && body.proof.always === true;
+  const always = permission.atNextStart?.always ?? null;
+  if (forGood && (grant.level !== "approved" || always === null))
+    throw new ApprovalRefused(
+      `To ${grant.subject} cannot be allowed for good: approve it for this once.`,
+    );
   const token = permission.credential === "token" ? mintToken() : null;
   const opened = await exec.transaction(async (tx) => {
     if (grant.level === "approved")
@@ -290,19 +301,44 @@ export async function approveGrant(
     throw new ApprovalRefused(
       "This request was answered, or raised to Touch ID, meanwhile.",
     );
-  await audit(
-    exec,
-    "grant.approved",
+  const scope = permission.scopeOf(opened);
+  const approved = (detail: string) =>
+    audit(exec, "grant.approved", detail, {
+      grantId: opened.id as PrivilegedGrantId,
+      at: now,
+    });
+  // Its end is scheduled before anything can fail, so an open grant always
+  // has its expiry; what throws below closes it before the error goes on.
+  await ports.scheduleExpiry(opened, expiresAt);
+  if (forGood && always !== null) {
+    try {
+      await always.allow(opened, scope);
+    } catch (err) {
+      await closeGrant(exec, opened.id, "not-delivered", new Date());
+      throw err;
+    }
+    await approved("always allowed, for every agent, by a click");
+    const answered = await closeGrant(exec, opened.id, "always", now);
+    try {
+      await ports.deliverAlways(answered ?? opened);
+    } catch (err) {
+      // Allowed all the same: say both.
+      throw new ApprovalRefused(
+        `Every agent may ${opened.subject} from now on, but the one that asked could not be told: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    return { kind: "always" };
+  }
+  await approved(
     approver === null
       ? `approved by a click${grant.level === "signed" ? " (no passkey yet)" : ""} until ${expiresAt.toISOString()}`
       : `approved with the passkey "${approver.label}" until ${expiresAt.toISOString()}`,
-    { grantId: opened.id as PrivilegedGrantId, at: now },
   );
-  // Its end is scheduled before anything can fail, so an open grant always
-  // has its expiry; a delivery that throws closes it before the error goes on.
-  await ports.scheduleExpiry(opened, expiresAt);
   let delivery: Awaited<ReturnType<ApprovePorts["deliver"]>>;
   try {
+    // Real before its agent is told: one that cannot be made real closes like
+    // one that cannot be delivered, and the user reads why.
+    await permission.atNextStart?.open(opened, scope, expiresAt);
     delivery = await ports.deliver(opened, { token, expiresAt });
   } catch (err) {
     await closeGrant(exec, opened.id, "not-delivered", new Date());

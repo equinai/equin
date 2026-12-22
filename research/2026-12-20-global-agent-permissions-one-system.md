@@ -347,3 +347,24 @@ number: 14 sessions in 30 days wrote outside the list, so about one request ever
 5. **Tool names.** One `request_permission` replacing the three `request_*` tools (agents'
    instructions and CLAUDE.md files that name the old ones change with it), or keep the old
    names as thin aliases for a while.
+
+## Step 3 as built (2026-12-22)
+
+`folder.write`, in `auth/privileged-access/folder-write` and
+`infra/launcher/granted-folders`. What differs from the plan above:
+
+- **Three answers, not two.** The user asked for "Always allow" on the request:
+  the folder joins every agent's write list from its next start, and Settings →
+  Permissions lists and removes it. Offered only on a request a click approves.
+- **`deliver` is not built.** "Always allow" on `~/Downloads` covers its case,
+  and asks once instead of at each file.
+- **One record per instance, not per conversation**: always-allowed folders
+  belong to no conversation. It is outside the data root, closed to the sandbox
+  and to the Write/Edit guard.
+- **No stop at the moment of the answer.** The turn that tells the agent
+  restarts it, as it already does for a switched account or model; it waits for
+  a running turn to end. Close now restarts the agent at its next turn even over
+  background work; a release, the end of its time and a removal wait for that
+  work to end.
+- **`~/.claude` takes Touch ID too**, beside `~`, `~/.ssh` and `~/Library`: its
+  settings file widens every agent's sandbox.

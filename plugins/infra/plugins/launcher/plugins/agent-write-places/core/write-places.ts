@@ -56,6 +56,24 @@ export interface AgentLaunchPlaces {
    * agent or its workspace's files can name.
    */
   workspaceToolPlaces: readonly string[];
+  /**
+   * Folders outside the standard list the user let this agent write, when it
+   * (or, for an always-allowed one, an earlier agent) asked: absolute
+   * (`launcher/granted-folders`).
+   */
+  grantedFolders: readonly string[];
+}
+
+/**
+ * Where the record of the granted folders is kept: on no write list, and
+ * refused by the sandbox (`denyWrite`) and the Write/Edit guard even inside a
+ * folder the user granted, so no agent can write its own grants. Not under
+ * the data root, which every agent's commands may write.
+ */
+export function folderGrantsDir(home: string, platform: string): string {
+  return platform === "darwin"
+    ? `${home}/Library/Application Support/equin/folder-grants`
+    : `${home}/.config/equin/folder-grants`;
 }
 
 /**
@@ -92,7 +110,7 @@ export interface WritePlace {
 
 /**
  * Every place the agent of `launch` may write — a reader compares by real
- * path. Not on it: the rest of the home directory
+ * path. Not on it, unless the user granted it: the rest of the home directory
  * (`~/Downloads`, `~/Documents`, `~/Movies`, `~/Desktop`, a new folder in
  * `~`), the main checkout's working tree and other worktrees.
  */
@@ -105,6 +123,7 @@ export function agentWritePlaces(launch: AgentLaunchPlaces): WritePlace[] {
     files("/tmp"),
     ...(launch.userTempDir === null ? [] : [files(launch.userTempDir)]),
     files(launch.outputDir),
+    ...launch.grantedFolders.map(files),
     tools(launch.dataRoot),
     ...(launch.repoGitDir === null ? [] : [tools(launch.repoGitDir)]),
     ...HOME_TOOL_PLACES.map((rel) => tools(`${launch.home}/${rel}`)),

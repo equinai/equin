@@ -1,0 +1,9 @@
+// @hash 6ec84829688d
+{
+  "views": [
+    { "id": "folders", "name": "Folders", "view": { "type": "table" } }
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": []
+}

@@ -29,23 +29,14 @@
     - `homeDataRoots`
     - `readHomeDataRootLayoutSync`
 - Cross-plugin:
-  - Imported by:
-    - `apps/prototypes/files`
-    - `apps/website/landing/screenshot`
-    - `apps/website/promo-film`
+  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra` ×8
+    - `apps` ×3
+    - `framework` ×3
+    - `auth/privileged-access/folder-write`
     - `code-explorer/file-resolve`
     - `conversations/runtime-sdk`
     - `debug/sentinel`
-    - `framework/cli/start`
-    - `framework/tooling/e2e-harness`
-    - `framework/tooling/guards`
-    - `infra/file-watcher`
-    - `infra/host-account`
-    - `infra/host-fs`
-    - `infra/launcher/agent-output/resolve`
-    - `infra/launcher/login-services`
-    - `infra/paths`
-    - `infra/paths/root-migration`
     - `integrations/github-events`
     - `media/film`
     - `plugin-meta/barrel-import`

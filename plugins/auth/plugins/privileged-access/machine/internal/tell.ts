@@ -12,7 +12,13 @@ import {
 
 /** A line about a grant typed into the agent that asked, or why it could not be. */
 export type Told =
-  { kind: "delivered" } | { kind: "not-delivered"; message: string };
+  | { kind: "delivered" }
+  | {
+      kind: "not-delivered";
+      message: string;
+      /** Its agent is still there, waiting, and could not be resumed. */
+      waiting?: true;
+    };
 
 /**
  * Type `text` into the conversation that asked for `grant` — only when it is
@@ -20,7 +26,7 @@ export type Told =
  * goes to the conversation it was granted to, never to a successor.
  */
 export async function tellAgent(
-  grant: GrantRecord,
+  grant: Pick<GrantRecord, "conversationId" | "taskId">,
   text: string,
 ): Promise<Told> {
   const latest = await latestAgentConversation(db, grant.taskId);
@@ -53,7 +59,7 @@ export async function tellAgent(
         message: "its task has no agent any more.",
       };
     case "resume-blocked":
-      return { kind: "not-delivered", message: out.message };
+      return { kind: "not-delivered", message: out.message, waiting: true };
   }
 }
 
@@ -79,8 +85,43 @@ export function openedText(
     "open",
     ` until="${until}"`,
     `The user approved your request to ${grant.subject} (${grant.reason}), until ${until}.
-${permission.opened(grant, permission.scopeOf(grant), { until, token: opened.token })}
+${permission.opened(grant, permission.scopeOf(grant), { until, token: opened.token })}${permission.atNextStart === undefined ? "" : `\n${RESTARTED}`}
 Call ${releaseCall(grant.permission)} the moment you are done.`,
+  );
+}
+
+/** What taking up a launcher-applied grant cost the agent. */
+const RESTARTED =
+  "You were restarted to take this up: any command, monitor or subagent you had running in the background was ended. Start again what you still need.";
+
+/** The wake-up turn of a request the user answered "Always allow". */
+export function alwaysText(
+  permission: AnyPermission,
+  grant: GrantRecord,
+): string {
+  const always = permission.atNextStart?.always ?? null;
+  if (always === null)
+    throw new Error(
+      `grant ${grant.id} was allowed for good, which ${grant.permission} does not offer`,
+    );
+  return wrap(
+    grant,
+    "always",
+    "",
+    `The user always allows agents to ${grant.subject}, from now on (${grant.reason}).
+${always.opened(permission.scopeOf(grant))}
+${RESTARTED}
+There is nothing to hand back, and nothing to ask next time.`,
+  );
+}
+
+/** An approved grant whose time ran out before its agent's turn ended: it never had it. */
+export function ranOutText(grant: GrantRecord): string {
+  return wrap(
+    grant,
+    "expired",
+    "",
+    `The user approved your request to ${grant.subject} (${grant.reason}), but its ${grant.minutes} min ran out before your turn ended: you may not. If you still need it, ask again and end your turn at once.`,
   );
 }
 
@@ -98,6 +139,14 @@ export function closedByUserText(
   permission: AnyPermission | null,
   grant: GrantRecord,
 ): string {
+  if (permission?.atNextStart !== undefined)
+    return wrap(
+      grant,
+      "closed",
+      "",
+      `The user closed what they granted you (to ${grant.subject}): you may not any more, and must not work around it.
+You were restarted without it: any command, monitor or subagent you had running in the background was ended.`,
+    );
   return wrap(
     grant,
     "closed",

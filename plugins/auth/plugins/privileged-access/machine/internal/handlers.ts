@@ -18,6 +18,7 @@ import {
   refusedAs409,
   requireUserBrowser,
 } from "../../server";
+import { tellClosedAfterTurn, tellGrantAfterTurn } from "./tell-job";
 import { closedByUserText, deniedText, openedText, tellAgent } from "./tell";
 
 export const handleApproveGrant = implementMachine(
@@ -34,7 +35,8 @@ export const handleApproveGrant = implementMachine(
               { runAt: expiresAt },
             );
           },
-          deliver: (grant, opened) => {
+          deliverAlways: tellGrantAfterTurn,
+          deliver: async (grant, opened) => {
             // Its permission is told as soon as it is open, before the (slow)
             // telling: a checkout's backend holds main's answer until main
             // announces, so a main that died while telling would leave an
@@ -45,6 +47,11 @@ export const handleApproveGrant = implementMachine(
               throw new Error(
                 `grant ${grant.id} opened for ${grant.permission}, which no plugin declares`,
               );
+            if (permission.atNextStart !== undefined) {
+              // The job closes it when its agent turns out unreachable.
+              await tellGrantAfterTurn(grant);
+              return { kind: "delivered" };
+            }
             return tellAgent(grant, openedText(permission, grant, opened));
           },
         }),
@@ -74,10 +81,20 @@ export const handleCloseGrant = implementMachine(
   closeGrantEndpoint,
   async ({ params, req }) => {
     requireUserBrowser(req);
+    const grant = await readGrant(db, params.grantId);
+    const applied =
+      grant === null
+        ? undefined
+        : findPermission(grant.permission)?.atNextStart;
+    if (grant?.state === "open") await applied?.closeByUser(grant);
     const closed = await closeGrant(db, params.grantId, "user", new Date());
     if (closed === null)
       throw new HttpError(409, "This window is already closed.");
     notifyGrantsChanged([closed]);
+    if (applied !== undefined) {
+      await tellClosedAfterTurn(closed);
+      return;
+    }
     await tellAgent(
       closed,
       closedByUserText(findPermission(closed.permission), closed),

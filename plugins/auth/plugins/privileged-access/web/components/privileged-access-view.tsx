@@ -37,6 +37,7 @@ import { approversChangeStatement } from "../internal/approvers-change";
 import { createPasskey, pageSite, signStatement } from "../internal/webauthn";
 import { GrantCard } from "./grant-card";
 import { MainWriteWatchView } from "./main-write-watch-view";
+import { PermissionSettings } from "../slots";
 import { PermissionsView } from "./permissions-view";
 
 const GRANTS = defineDataView("settings.privileged-access.grants");
@@ -118,6 +119,9 @@ export function PrivilegedAccessView(): ReactElement {
         click, never the reverse.
       </Section>
       <PermissionsView />
+      <PermissionSettings.Section.Render>
+        {(section) => <section.component />}
+      </PermissionSettings.Section.Render>
       <Approvers />
       <Section title="Audit">
         Approvers added and removed, requests answered, permissions closed or

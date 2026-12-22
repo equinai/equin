@@ -128,7 +128,9 @@ export type GrantState = (typeof GRANT_STATES)[number];
  * - `expired` — its time ran out;
  * - `user` — the user clicked Close now;
  * - `not-delivered` — approved, but the agent could not be told (its token
- *   or, for an account window, that it is open).
+ *   or, for an account window, that it is open);
+ * - `always` — the user answered "Always allow": nothing is left to ask for,
+ *   nor to hand back (a permission whose `atNextStart.always` offers it).
  */
 export const GRANT_CLOSE_REASONS = [
   "released",
@@ -136,6 +138,7 @@ export const GRANT_CLOSE_REASONS = [
   "expired",
   "user",
   "not-delivered",
+  "always",
 ] as const;
 export type GrantCloseReason = (typeof GRANT_CLOSE_REASONS)[number];
 
@@ -166,6 +169,7 @@ export const grantFields = {
         expired: { label: "Time ran out" },
         user: { label: "Closed by you" },
         "not-delivered": { label: "Not delivered" },
+        always: { label: "Always allowed" },
       },
     }),
   ),
@@ -316,6 +320,7 @@ export const AUDIT_EVENTS = [
   "write.refused",
   "enforce.changed",
   "level.changed",
+  "always.removed",
 ] as const;
 export type AuditEvent = (typeof AUDIT_EVENTS)[number];
 
@@ -438,6 +443,10 @@ export const PermissionInfoSchema = z.object({
     .nullable(),
   /** A signed permission a click may still approve while main has no passkey (the server decides). */
   clickWhileNoPasskey: z.boolean(),
+  /** Whether a click may answer a request of it for good: "Always allow". */
+  always: z.boolean(),
+  /** The launcher applies it as the agent starts, so a turn already running keeps it past its close. */
+  atNextStart: z.boolean(),
 });
 export type PermissionInfo = z.infer<typeof PermissionInfoSchema>;
 
@@ -474,7 +483,11 @@ export const ApproveGrantBodySchema = z.object({
   statement: z.string().min(1),
   proof: z.discriminatedUnion("kind", [
     PasskeyProofSchema,
-    z.object({ kind: z.literal("click") }),
+    z.object({
+      kind: z.literal("click"),
+      /** "Always allow": for every agent, until the user takes it back. A passkey signs one window, never this. */
+      always: z.literal(true).optional(),
+    }),
   ]),
 });
 export type ApproveGrantBody = z.infer<typeof ApproveGrantBodySchema>;
@@ -482,6 +495,8 @@ export type ApproveGrantBody = z.infer<typeof ApproveGrantBodySchema>;
 /** What an approval did. */
 export const ApproveGrantResponseSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("opened"), expiresAt: z.string() }),
+  /** Allowed for good: nothing is open, the agents simply may. */
+  z.object({ kind: z.literal("always") }),
   /** Approved, but the agent could not be told: the window is closed again. */
   z.object({ kind: z.literal("not-delivered"), message: z.string() }),
 ]);

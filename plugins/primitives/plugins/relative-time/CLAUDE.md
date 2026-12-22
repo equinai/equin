@@ -11,15 +11,15 @@ dense-list spelling for a trailing time column, where "ago" is implied.
 
 - Description: Formats a Date as a human-readable relative string (just now, Nm ago, Nh ago, Nd ago — or the short now / Nm / Nh / Nd), and a running duration as a clock (m:ss). Exposes formatRelativeTime(), <RelativeTime date={…} />, formatElapsed(), useNow() and <ElapsedTime since={…} />.
 - Cross-plugin:
-  - Imported by: 96 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 97 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×40
     - `debug` ×16
     - `conversations` ×11
     - `tasks` ×6
     - `infra` ×4
+    - `auth` ×3
     - `build` ×3
     - `shell` ×3
-    - `auth` ×2
     - `primitives` ×2
     - `active-data/commit-link`
     - `code-explorer/commit-detail`

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db } from "@plugins/database/server";
+import { databaseForkedAt } from "@plugins/database/plugins/fork-point/server";
 import { Mcp } from "@plugins/infra/plugins/mcp/server";
 import { isMain } from "@plugins/infra/plugins/runtime-identity/core";
 import {
@@ -27,6 +28,7 @@ import {
   type AnyPermission,
   type GrantRecord,
   type PermissionAsker,
+  type ResolvedScope,
 } from "./permissions";
 
 export const REQUEST_PERMISSION_TOOL = "request_permission";
@@ -39,6 +41,15 @@ async function askerOf(
   conversationId: string,
 ): Promise<PermissionAsker | null> {
   const conversation = await getConversation(conversationId);
+  // A copy the fork brought from main's: its agent is main's, which reads no
+  // grant of this instance.
+  const forkedAt = await databaseForkedAt(db);
+  if (
+    conversation !== null &&
+    forkedAt !== null &&
+    conversation.createdAt <= forkedAt
+  )
+    return null;
   const attempt =
     conversation === null ? null : await getAttempt(conversation.attemptId);
   if (attempt === null) return null;
@@ -96,9 +107,7 @@ async function resolveScope(
   permission: AnyPermission,
   input: GrantScope,
   asker: PermissionAsker,
-): Promise<
-  { kind: "scope"; scope: GrantScope } | { kind: "refused"; message: string }
-> {
+): Promise<ResolvedScope<GrantScope>> {
   if (permission.ask === undefined) return { kind: "scope", scope: input };
   const parsed = permission.ask.input.safeParse(input);
   if (!parsed.success)
@@ -116,7 +125,7 @@ async function resolveScope(
  */
 export const requestPermissionTool = Mcp.tool({
   name: REQUEST_PERMISSION_TOOL,
-  description: `Ask the user for a permission: something an agent cannot do by default (change main, write live to a real account, change a server). One tool for every permission; the list below says what each unlocks, when to ask, and what its scope holds.
+  description: `Ask the user for a permission: something an agent cannot do by default (change main, write live to a real account, change a server, write in a folder outside its own). One tool for every permission; the list below says what each unlocks, when to ask, and what its scope holds.
 
 A permission has a level, which is its own (you cannot ask for a lower one): an "approved" one the user approves with a click; a "signed" one with Touch ID, over the exact request (what, who asked, why, until when); a "noted" one is not asked through this tool at all (the answer says what to run instead).
 
@@ -156,8 +165,9 @@ After calling it, END YOUR TURN: you are woken when the user answers. One reques
       );
     // Grants are main's records: one asked of a worktree's backend (an MCP
     // pointed at it) would wait in a list the user never sees, and nothing
-    // that enforces a permission reads it there.
-    if (!isMain())
+    // that enforces a permission reads it there. But what the launcher applies
+    // is the launching backend's own: a worktree's build asks for its agents.
+    if (!isMain() && permission.atNextStart === undefined)
       return text(
         "Refused: this is not main's backend. Permissions are granted on main only; on your own build you may already write.",
       );
@@ -169,6 +179,7 @@ After calling it, END YOUR TURN: you are woken when the user answers. One reques
     const resolved = await resolveScope(permission, args.scope, asker);
     if (resolved.kind === "refused")
       return text(`Refused: ${resolved.message}`);
+    if (resolved.kind === "held") return text(resolved.message);
     const out = await requestGrant(db, {
       permission,
       scope: resolved.scope,
@@ -193,7 +204,7 @@ After calling it, END YOUR TURN: you are woken when the user answers. One reques
 /** Hand a grant back as soon as the work is done. */
 export const releasePermissionTool = Mcp.tool({
   name: RELEASE_PERMISSION_TOOL,
-  description: `Hand back a permission you were granted (from ${REQUEST_PERMISSION_TOOL}) the moment you are done, or withdraw a request still waiting. It stops working at once.`,
+  description: `Hand back a permission you were granted (from ${REQUEST_PERMISSION_TOOL}) the moment you are done, or withdraw a request still waiting. The answer says when it stops working (at once, for most).`,
   inputSchema: {
     permission: z
       .string()

@@ -140,6 +140,7 @@ export const dataViews: DataViewEntry[] = [
   { id: "running-agents", pluginId: "conversations.conversation-view.running-agents" },
   { id: "runs", pluginId: "runs" },
   { id: "runtime-sdk.error-stopped", pluginId: "conversations.runtime-sdk" },
+  { id: "settings.privileged-access.always-folders", pluginId: "auth.privileged-access.folder-write" },
   { id: "settings.privileged-access.approvers", pluginId: "auth.privileged-access" },
   { id: "settings.privileged-access.audit", pluginId: "auth.privileged-access" },
   { id: "settings.privileged-access.grants", pluginId: "auth.privileged-access" },

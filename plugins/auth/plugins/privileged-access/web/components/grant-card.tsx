@@ -29,6 +29,7 @@ import {
   type GrantAnswer,
 } from "../internal/grant-answer";
 import {
+  closeNote,
   recordedLine,
   recordsWrites,
   usePermission,
@@ -42,12 +43,15 @@ const STATE_BADGE = {
   closed: { label: "Closed", variant: "muted" },
 } as const;
 
+const ALWAYS_BADGE = { label: "Always allowed", variant: "success" } as const;
+
 const CLOSE_REASON = {
   released: "handed back by the agent",
   "session-ended": "its session ended",
   expired: "its time ran out",
   user: "closed by you",
   "not-delivered": "the agent could not be reached",
+  always: "always allowed",
 } as const;
 
 /**
@@ -109,7 +113,8 @@ export function GrantCardView({
   /** Each write made under it, drawn while it is open and main counts them. */
   writes: ReactNode;
 }): ReactElement {
-  const badge = STATE_BADGE[grant.state];
+  const always = grant.closeReason === "always";
+  const badge = always ? ALWAYS_BADGE : STATE_BADGE[grant.state];
   const counted = recordsWrites(permission);
   return (
     <Stack gap="sm" data-testid="main-write-grant" data-state={grant.state}>
@@ -132,7 +137,13 @@ export function GrantCardView({
           {grant.denyNote ? `: ${grant.denyNote}` : "."}
         </Text>
       )}
-      {grant.state === "closed" && (
+      {always && (
+        <Text as="p" variant="caption" tone="muted">
+          Every agent may, from its next start on. Take it back in Settings,
+          Permissions.
+        </Text>
+      )}
+      {grant.state === "closed" && !always && (
         <Text as="p" variant="caption" tone="muted">
           Closed{" "}
           {grant.closeReason === null ? "" : CLOSE_REASON[grant.closeReason]}
@@ -163,8 +174,17 @@ function Answer({ answer }: { answer: GrantAnswer }): ReactElement {
       return (
         <Stack direction="row" gap="sm" align="center">
           <Button onClick={answer.approve} data-testid="main-write-approve">
-            {approveLabel(answer.ceremony)}
+            {approveLabel(answer.ceremony, answer.always !== null)}
           </Button>
+          {answer.always !== null && (
+            <Button
+              variant="secondary"
+              onClick={answer.always}
+              data-testid="permission-always"
+            >
+              Always allow
+            </Button>
+          )}
           <Button
             variant="secondary"
             onClick={() => answer.deny(note)}
@@ -219,6 +239,7 @@ function OpenGrant({
 }): ReactElement {
   const clicked = clickNote(grant);
   const recorded = recordedLine(grant, permission);
+  const note = closeNote(permission);
   return (
     <Stack gap="xs">
       <Stack direction="row" gap="sm" align="center">
@@ -246,6 +267,11 @@ function OpenGrant({
       ) : (
         <Text as="p" variant="caption" tone="muted">
           Recorded: {recorded}
+        </Text>
+      )}
+      {note !== null && (
+        <Text as="p" variant="caption" tone="muted">
+          Close now: {note}
         </Text>
       )}
     </Stack>

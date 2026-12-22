@@ -129,6 +129,29 @@ const copyTo = {
   afterClose: () => "It is closed.",
 } as const;
 const approved = definePermission({ ...copyTo, level: "approved" });
+/** Applied by the launcher, `~/.ssh` signed: a click may answer it for good. What was made real is kept, and a full record refuses. */
+const applied: string[] = [];
+let recordFull = false;
+const makeReal = (what: string) => {
+  if (recordFull) throw new Error("the record cannot be written");
+  applied.push(what);
+  return Promise.resolve();
+};
+const launched = definePermission({
+  ...copyTo,
+  id: "test.launched",
+  level: (scope: { path: string }) =>
+    scope.path.startsWith("~/.ssh") ? "signed" : "approved",
+  atNextStart: {
+    open: (g, scope, until) =>
+      makeReal(`open ${g.id} ${scope.path} ${until.toISOString()}`),
+    closeByUser: (g) => makeReal(`close ${g.id}`),
+    always: {
+      allow: (g, scope) => makeReal(`always ${g.id} ${scope.path}`),
+      opened: () => "write there",
+    },
+  },
+});
 /** Noted for some scopes, asked for others. */
 const maybeNoted = definePermission({
   id: "test.maybe-noted",
@@ -151,6 +174,7 @@ const DECLARED: readonly AnyPermission[] = [
   noted,
   byScope,
   approved,
+  launched,
   maybeNoted,
 ];
 const permission: ApprovePorts["permission"] = (id) =>
@@ -199,6 +223,7 @@ async function openByClick(tx: DbExecutor, g: GrantRecord): Promise<string> {
     {
       permission,
       scheduleExpiry: async () => {},
+      deliverAlways: async () => {},
       deliver: async (_g, opened) => {
         if (opened.token === null) throw new Error("no token handed");
         token = opened.token;
@@ -289,6 +314,7 @@ async function enrol(tx: DbExecutor) {
 const delivered: ApprovePorts = {
   permission,
   scheduleExpiry: async () => {},
+  deliverAlways: async () => {},
   deliver: async () => ({ kind: "delivered" as const }),
 };
 
@@ -397,6 +423,7 @@ describe("main write gate: a window", () => {
         {
           permission,
           scheduleExpiry: async () => {},
+          deliverAlways: async () => {},
           deliver: async () => ({ kind: "not-delivered", message: "gone" }),
         },
       );
@@ -583,6 +610,7 @@ describe("a permission enforced elsewhere (signed, no token)", () => {
         {
           permission,
           scheduleExpiry: async () => {},
+          deliverAlways: async () => {},
           deliver: async (_g, o) => {
             opened = o;
             return { kind: "delivered" };
@@ -770,6 +798,96 @@ describe("levels", () => {
       });
     });
 
+  test("Always allow closes the request answered, with nothing left open", async () => {
+    await worktreeDbScenario(async (tx) => {
+      applied.length = 0;
+      const told: string[] = [];
+      const g = await waiting(tx, launched, { path: "~/Downloads" });
+      const out = await approveGrant(
+        tx,
+        g.id,
+        {
+          statement: statementFor(g),
+          proof: { kind: "click", always: true },
+        },
+        SITE,
+        NOW,
+        {
+          permission,
+          scheduleExpiry: async () => {},
+          deliver: () => Promise.reject(new Error("nothing to hold")),
+          deliverAlways: (row) => {
+            told.push(row.id);
+            return Promise.resolve();
+          },
+        },
+      );
+      expect(out).toEqual({ kind: "always" });
+      expect(applied).toEqual([`always ${g.id} ~/Downloads`]);
+      expect(told).toEqual([g.id]);
+      expect(await reread(tx, g)).toMatchObject({
+        state: "closed",
+        closeReason: "always",
+        approval: "click",
+        decidedAt: NOW,
+        closedAt: NOW,
+      });
+    });
+  });
+
+  test("Always allow is refused where it is not offered: another permission, a signed scope, a raised one", async () => {
+    await worktreeDbScenario(async (tx) => {
+      applied.length = 0;
+      const always = { kind: "click" as const, always: true as const };
+      const plain = await waiting(tx, approved, { path: "~/Downloads" });
+      expect(await refusal(tx, plain, always)).toContain(
+        "cannot be allowed for good",
+      );
+      const keys = await waiting(tx, launched, { path: "~/.ssh" });
+      expect(keys.level).toBe("signed");
+      expect(await refusal(tx, keys, always)).not.toBeNull();
+      await closeConversationGrants(tx, asker.conversationId, "released", NOW);
+      const g = await waiting(tx, launched, { path: "~/Downloads" });
+      await raisePermission(tx, launched, "signed", NOW);
+      expect(await refusal(tx, await reread(tx, g), always)).not.toBeNull();
+      expect(applied).toEqual([]);
+    });
+  });
+
+  test("a launcher-applied grant is real before its agent is told, and one that cannot be made real closes", async () => {
+    await worktreeDbScenario(async (tx) => {
+      applied.length = 0;
+      recordFull = true;
+      try {
+        for (const proof of [click, { ...click, always: true as const }]) {
+          const lost = await waiting(tx, launched, { path: "~/Downloads" });
+          await expect(refusal(tx, lost, proof)).rejects.toThrow(
+            /cannot be written/,
+          );
+          expect(await reread(tx, lost)).toMatchObject({
+            state: "closed",
+            closeReason: "not-delivered",
+          });
+        }
+      } finally {
+        recordFull = false;
+      }
+      const g = await waiting(tx, launched, { path: "~/Downloads" });
+      let realWhenTold = 0;
+      expect(
+        await refusal(tx, g, click, {
+          ...delivered,
+          deliver: () => {
+            realWhenTold = applied.length;
+            return Promise.resolve({ kind: "delivered" });
+          },
+        }),
+      ).toBeNull();
+      expect(realWhenTold).toBe(1);
+      expect(applied[0]).toStartWith(`open ${g.id} ~/Downloads `);
+    });
+  });
+
   test("a passkey proof does not open an approved request, and a click binds what was shown", async () => {
     await worktreeDbScenario(async (tx) => {
       const sign = await enrol(tx);
@@ -904,11 +1022,15 @@ describe("levels", () => {
         ["test.noted", "noted", null, false],
         ["test.by-scope", "by-scope", "signed", true],
         ["test.approved", "approved", null, true],
+        ["test.launched", "by-scope", null, true],
         ["test.maybe-noted", "by-scope", null, false],
       ]);
       expect(
         infos.filter((i) => i.clickWhileNoPasskey).map((i) => i.id),
       ).toEqual(["main.write"]);
+      expect(infos.filter((i) => i.always).map((i) => i.id)).toEqual([
+        "test.launched",
+      ]);
     });
   });
 
@@ -986,6 +1108,7 @@ async function openAccount(tx: DbExecutor, g: GrantRecord, sign: Signer) {
     {
       permission,
       scheduleExpiry: async () => {},
+      deliverAlways: async () => {},
       deliver: async (_g, o) => {
         opened.push(o);
         return { kind: "delivered" };

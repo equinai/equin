@@ -48,6 +48,7 @@ function Row({
           <RequestButtons
             ceremony={g.level === "signed" ? "touch-id" : "click"}
             onApprove={noop}
+            offersAlways={g.level === "approved"}
             onDeny={noop}
           />
         ) : (
@@ -59,6 +60,9 @@ function Row({
           grant={g}
           permission={permissionOf(g)}
           onClose={g.state === "open" ? noop : undefined}
+          onAlways={
+            g.state === "requested" && g.level === "approved" ? noop : undefined
+          }
         />
       )}
     />

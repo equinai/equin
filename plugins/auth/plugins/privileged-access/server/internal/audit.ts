@@ -22,3 +22,16 @@ export async function audit(
     nonce: opts.nonce ?? null,
   });
 }
+
+/** The user took back something they had always allowed: `what` as they read it. */
+export async function recordAlwaysRemoved(
+  exec: DbExecutor,
+  permission: string,
+  what: string,
+): Promise<void> {
+  await audit(
+    exec,
+    "always.removed",
+    `${permission}: no longer always allowed: ${what}`,
+  );
+}

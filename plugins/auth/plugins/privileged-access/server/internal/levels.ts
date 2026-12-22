@@ -134,5 +134,7 @@ export async function permissionInfos(
     raisable: isRaisable(p),
     recorded: p.recorded ?? null,
     clickWhileNoPasskey: p.signedFallback === "click-while-no-passkey",
+    always: (p.atNextStart?.always ?? null) !== null,
+    atNextStart: p.atNextStart !== undefined,
   }));
 }

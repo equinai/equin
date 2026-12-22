@@ -8,6 +8,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { folderGrantsDir } from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
+import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { createContext } from "../context";
 import type { Verdict } from "../types";
@@ -111,6 +113,29 @@ describe("the launch's write list", () => {
     expect(allowed(check({ file_path: join(home, "agents-old/x.md") }))).toBe(
       false,
     );
+  });
+
+  test("the record of granted folders is refused inside a granted folder too", () => {
+    const record = `${folderGrantsDir(HOME_DIR, process.platform)}/x/equin.json`;
+    const v = mainEditsGuard.check(
+      { file_path: record },
+      createContext(
+        workspace,
+        "test",
+        [],
+        undefined,
+        null,
+        null,
+        workspace,
+        scratch,
+        {
+          outputDir: output,
+          writePlaces: [{ path: HOME_DIR, use: "files" as const }],
+        },
+      ),
+    ) as Verdict;
+    expect(v.kind).toBe("deny");
+    expect(v.kind === "deny" ? v.reason : "").toContain("the user granted");
   });
 
   test("a NotebookEdit is judged by its notebook_path", () => {

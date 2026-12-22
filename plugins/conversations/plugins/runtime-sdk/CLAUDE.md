@@ -394,6 +394,14 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   restarts an idle agent on it at its next turn, and a hibernated or closed one
   resumes on it. An agent mid-turn, or with background tasks in flight, stays
   on the model it was started with until the first turn after they end.
+- Granted folders (`launcher/granted-folders`, the `folder.write` permission):
+  read at every agent start into its write list, and kept in launch.json's
+  `grantedFolders`. Claude Code reads the list once, so `moveToNextLaunch` also
+  restarts an idle agent whose folders changed (granted, removed, expired). One
+  that asked for a folder it does not have yet, or on which the user closed one
+  (Close now), is restarted even with background tasks in flight, and the turn
+  says so. A turn
+  already running keeps the list it started with.
 - Usage limits: every agent turn's `rate_limit_event` carries
   `rate_limit_info.unifiedWindows` (`five_hour`, `seven_day`: utilization and
   reset) — not in the SDK's types, so `core/claude-usage.ts` parses it. The
@@ -667,6 +675,9 @@ Gotchas the spike hit:
     - `infra/claude-cli/sdk.bundledClaudeBin`
     - `infra/endpoints.implementMachine`
     - `infra/launcher/agent-output/resolve.agentOutputDir`
+    - `infra/launcher/granted-folders.folderGrantsPlaces`
+    - `infra/launcher/granted-folders.foldersClosedOn`
+    - `infra/launcher/granted-folders.grantedFoldersOf`
     - `network/live.serveValue`
     - `packages/process-name.cloneNamedBinary`
     - `packages/process-name.cloneSharedBun`

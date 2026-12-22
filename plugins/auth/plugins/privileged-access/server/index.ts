@@ -66,6 +66,7 @@ export {
   notifyGrantsChanged,
   Permissions,
   type AnyPermission,
+  type AtNextStart,
   type GrantRecord,
   type OpenedGrant,
   type Permission,
@@ -75,6 +76,7 @@ export {
   type PermissionLifetime,
   type ResolvedScope,
 } from "./internal/permissions";
+export { recordAlwaysRemoved } from "./internal/audit";
 export { notifyGrantRequested } from "./internal/mcp-tools";
 export {
   listApprovers,

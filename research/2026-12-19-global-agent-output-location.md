@@ -353,6 +353,10 @@ to get out.
 
 ## Part 4: asking for a folder outside the list (a later task)
 
+**Built 2026-12-22** as the `folder.write` permission; see step 3 as built in
+[`2026-12-20-global-agent-permissions-one-system.md`](2026-12-20-global-agent-permissions-one-system.md).
+The text below is the plan as first written.
+
 Modelled on `request_main_write` (`auth/plugins/privileged-access`: request row, card in the
 transcript and the health report, Approve with Touch ID, time-limited, audited).
 

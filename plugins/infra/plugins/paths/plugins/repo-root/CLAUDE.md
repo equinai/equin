@@ -74,7 +74,7 @@ A leaf (its one import is `user-path/core`'s types), so `tooling/lint/core`'s
     - `REPO_ROOT_MODULE`
     - `scriptPath`
 - Cross-plugin:
-  - Imported by: 74 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 75 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `framework` ×16
     - `infra` ×15
     - `apps` ×9
@@ -84,6 +84,7 @@ A leaf (its one import is `user-path/core`'s types), so `tooling/lint/core`'s
     - `plugin-meta` ×4
     - `debug` ×3
     - `reports` ×3
+    - `auth/privileged-access/folder-write`
     - `code-explorer`
     - `config_v2`
     - `database`

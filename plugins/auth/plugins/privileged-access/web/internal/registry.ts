@@ -41,6 +41,13 @@ export function recordsWrites(permission: PermissionRead): boolean {
 
 const writesSoFar = (n: number) => `${n} write${n === 1 ? "" : "s"}`;
 
+/** What Close now does not do at once, or null: a grant the launcher applies stays with the turn already running. */
+export function closeNote(permission: PermissionRead): string | null {
+  return permission.kind === "declared" && permission.info.atNextStart
+    ? "A running turn keeps it until it ends"
+    : null;
+}
+
 /** Where what happens under the grant is kept, as one line; null while the registry is not read. */
 export function recordedLine(
   grant: Pick<PrivilegedGrantRow, "state" | "writes">,

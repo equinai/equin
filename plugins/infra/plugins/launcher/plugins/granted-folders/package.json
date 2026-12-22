@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-infra-launcher-granted-folders",
+  "private": true,
+  "version": "0.0.1",
+  "description": "The folders the user let agents write in outside their own: which may be asked for (judgeFolder), the record of the granted ones, and what a launch adds to its write list."
+}

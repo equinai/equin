@@ -72,6 +72,7 @@ import {
   forgetAgentProcess,
   killAgentProcess,
   livePid,
+  launchFolders,
   nextLaunchAccount,
   readAgentOptions,
   startAgentProcess,
@@ -592,9 +593,16 @@ async function nextLaunchOptions(id: string): Promise<AgentLaunchIntent> {
 /**
  * Before a turn reaches a running idle agent (no turn, no background tasks):
  * restart it on its session's end when a launch now would run it differently
- * — on another account (the user switched account) or on another model (the
- * user switched the conversation's) — so every turn (typed, Resume, Resume
- * all) runs as a launch runs now.
+ * — on another account (the user switched account), on another model (the
+ * user switched the conversation's) or with other granted folders (the user
+ * answered a request, removed an always-allowed one, a grant ended: an agent
+ * reads its write list once, as it starts) — so every turn (typed, Resume,
+ * Resume all) runs as a launch runs now.
+ *
+ * Two things are worth ending its background tasks for, and the turn telling
+ * the agent says so: a folder it asked for (it waits on that answer), and one
+ * the user closed on it (Close now: what it left running still writes there).
+ * Everything else waits until they end.
  * When no account has room, the launch account is the agent's own: the turn
  * goes to it as is and the CLI answers with its limit notice.
  *
@@ -617,15 +625,33 @@ async function nextLaunchOptions(id: string): Promise<AgentLaunchIntent> {
 async function moveToNextLaunch(id: string): Promise<void> {
   await catchUpNow(id);
   const row = await currentAgentRow(id);
-  if (!row?.sessionId || row.working || row.backgroundTasks > 0) return;
+  if (!row?.sessionId || row.working) return;
   const agent = await runningAgentAccount(id);
   if (agent.kind === "not-running") return;
-  const [running, next, account] = await Promise.all([
+  const [running, granted] = await Promise.all([
     readAgentOptions(id),
+    launchFolders(id),
+  ]);
+  const has = (path: string) => running.grantedFolders.includes(path);
+  // Unreadable is not "none": the agent keeps the folders it has.
+  const folders =
+    granted.kind === "read"
+      ? granted.folders
+      : running.grantedFolders.map((path) => ({ path, asked: false }));
+  const closed =
+    granted.kind === "read" &&
+    granted.closed.some((p) => has(p) && !folders.some((f) => f.path === p));
+  const asked = folders.some((f) => f.asked && !has(f.path));
+  if (row.backgroundTasks > 0 && !asked && !closed) return;
+  const [next, account] = await Promise.all([
     nextLaunchOptions(id),
     nextLaunchAccount(),
   ]);
-  if (account === agent.account && next.model === running.model) return;
+  const sameFolders =
+    folders.length === running.grantedFolders.length &&
+    folders.every((f) => has(f.path));
+  if (account === agent.account && next.model === running.model && sameFolders)
+    return;
   // A session the agent started fresh that has written nothing yet is started
   // over again, never resumed: Claude Code has no conversation under it, and a
   // failed `--resume` here would also leave launch.json naming a resume of it.

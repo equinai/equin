@@ -24,8 +24,7 @@ export type GrantRecord = typeof _privilegedGrants.$inferSelect;
  * - `task` — until the task settles.
  *
  * Only `window` is granted today: a request for a permission of another
- * lifetime is refused, saying so (`call` and `task` land with the guard
- * levels and `folder.write`).
+ * lifetime is refused, saying so.
  */
 export type PermissionLifetime =
   | { kind: "window"; defaultMinutes: number; maxMinutes: number }
@@ -41,7 +40,35 @@ export interface PermissionAsker {
 
 /** What a request's input resolved to: the scope the grant stores, or why not. */
 export type ResolvedScope<S> =
-  { kind: "scope"; scope: S } | { kind: "refused"; message: string };
+  | { kind: "scope"; scope: S }
+  | { kind: "refused"; message: string }
+  /** The user already allows it for good: nobody is asked, `message` says what to do now. */
+  | { kind: "held"; message: string };
+
+/**
+ * A permission the launcher applies, as an agent's process starts: a folder on
+ * its write list. So a running agent has it only once it is restarted, which
+ * the turn telling it does — sent after its current turn ends, since one typed
+ * into a running turn restarts nothing. Whichever backend launched the agent
+ * takes the request (its launches read its own record), not only main's.
+ */
+export interface AtNextStart<S extends GrantScope> {
+  /** Make the grant real for the agent's next start, before anything is told. A throw closes the grant, and the user reads why. */
+  open(grant: GrantRecord, scope: S, expiresAt: Date): Promise<void>;
+  /** The user closed it (Close now): take it back from the agent's next start on. Done before the close is recorded or told; a throw leaves the grant open, and the user reads why. */
+  closeByUser(grant: GrantRecord): Promise<void>;
+  /**
+   * What the user's "Always allow" does, offered beside a one-time Allow on a
+   * request a click approves — never on a signed one, nor once the user raised
+   * the permission to Touch ID. Null: not offered.
+   */
+  always: {
+    /** Let every agent, from its next start on. A throw as `open`'s. */
+    allow(grant: GrantRecord, scope: S): Promise<void>;
+    /** The body of the wake-up turn: what the agent may do now. */
+    opened(scope: S): string;
+  } | null;
+}
 
 /** What an agent is handed when its grant opens. */
 export interface OpenedGrant {
@@ -140,13 +167,6 @@ interface PermissionBase<S extends GrantScope, I> {
    */
   guidance: string;
   /**
-   * `token`: opening mints a bearer token (only its hash is stored) the agent
-   * is handed once and sends back; found by `findGrantByToken`. Absent: a
-   * signed grant keeps the signed assertion, and its enforcer asks main (or
-   * verifies the signature itself).
-   */
-  credential?: "token";
-  /**
    * Where what happens under a grant is kept, for the user to read on it:
    * `writes` — main counts and audits each one (`countWrite`, the audit's
    * `write.allowed`), and the card lists them; `{ elsewhere }` — a sentence:
@@ -180,7 +200,22 @@ export type PermissionDeclaration<S extends GrantScope, I = S> = PermissionBase<
   S,
   I
 > &
-  PermissionDecision<S>;
+  PermissionDecision<S> &
+  PermissionHandOver<S>;
+
+/** How a grant reaches the agent: a token it sends back, a restart, or (neither) its enforcer asking. */
+type PermissionHandOver<S extends GrantScope> =
+  | {
+      /**
+       * `token`: opening mints a bearer token (only its hash is stored) the
+       * agent is handed once and sends back; found by `findGrantByToken`.
+       * Absent: a signed grant keeps the signed assertion, and its enforcer
+       * asks main (or verifies the signature itself).
+       */
+      credential?: "token";
+      atNextStart?: undefined;
+    }
+  | { credential?: undefined; atNextStart: AtNextStart<S> };
 
 /** A declared permission: its declaration, and the typed read of a grant's scope. */
 export type Permission<S extends GrantScope, I = S> = PermissionDeclaration<

@@ -40,10 +40,14 @@ export type Ceremony =
   | { kind: "first-passkey"; clickAllowed: boolean };
 
 /** Approve's words for a ceremony, wherever it is offered. */
-export function approveLabel(ceremony: Ceremony["kind"]): string {
+export function approveLabel(
+  ceremony: Ceremony["kind"],
+  always: boolean,
+): string {
   switch (ceremony) {
     case "click":
-      return "Approve";
+      // Beside "Always allow", the one-time answer reads as its pair.
+      return always ? "Allow" : "Approve";
     case "touch-id":
       return "Approve with Touch ID";
     case "first-passkey":
@@ -100,6 +104,29 @@ export async function approveFlow(
   }
 }
 
+/** "Always allow" `grant`: a click, whatever else approving could be. */
+async function alwaysFlow(
+  grant: PrivilegedGrantRow,
+  approve: ApprovePorts["approve"],
+): Promise<void> {
+  await approve({
+    statement: statementOf(grant),
+    proof: { kind: "click", always: true },
+  });
+}
+
+/** Whether a click may answer `grant` for good: only one a click approves, of a permission that offers it. */
+export function offersAlways(
+  grant: Pick<PrivilegedGrantRow, "level">,
+  permission: PermissionRead,
+): boolean {
+  return (
+    grant.level === "approved" &&
+    permission.kind === "declared" &&
+    permission.info.always
+  );
+}
+
 /** A ceremony, or why it is not known yet. */
 type CeremonyRead =
   | { kind: "loading" }
@@ -153,6 +180,8 @@ export type GrantAnswer =
       kind: "ready";
       ceremony: Ceremony["kind"];
       approve: () => Promise<void>;
+      /** "Always allow", or null where it is not offered: a click, for every agent from now on. */
+      always: (() => Promise<void>) | null;
       deny: (note?: string) => Promise<void>;
     };
 
@@ -189,27 +218,39 @@ export function useGrantAnswer(grant: PrivilegedGrantRow): GrantAnswer {
     permission,
   );
   if (read.kind !== "ready") return read;
+  // Which answers a click has is the registry's to say.
+  if (grant.level === "approved" && permission.kind === "loading")
+    return { kind: "loading" };
   const { ceremony } = read;
+  const send = (body: ApproveGrantBody) =>
+    approve.mutateAsync({ params: { grantId: grant.id }, body });
+  const orToast = async (title: string, answering: Promise<void>) => {
+    try {
+      await answering;
+    } catch (err) {
+      toast({
+        type: "main-write-approval",
+        category: "confirmations",
+        variant: "error",
+        title,
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
   return {
     kind: "ready",
     ceremony: ceremony.kind,
-    approve: async () => {
-      try {
-        await approveFlow(grant, ceremony, {
-          approve: (body) =>
-            approve.mutateAsync({ params: { grantId: grant.id }, body }),
+    approve: () =>
+      orToast(
+        "Not approved",
+        approveFlow(grant, ceremony, {
+          approve: send,
           bootstrap: (body) => bootstrap.mutateAsync({ body }),
-        });
-      } catch (err) {
-        toast({
-          type: "main-write-approval",
-          category: "confirmations",
-          variant: "error",
-          title: "Not approved",
-          description: err instanceof Error ? err.message : String(err),
-        });
-      }
-    },
+        }),
+      ),
+    always: offersAlways(grant, permission)
+      ? () => orToast("Always allow did not finish", alwaysFlow(grant, send))
+      : null,
     deny: async (note) => {
       await deny.mutateAsync({
         params: { grantId: grant.id },

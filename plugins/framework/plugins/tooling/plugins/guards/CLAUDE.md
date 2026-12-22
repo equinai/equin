@@ -574,7 +574,7 @@ can blind or deafen all of them at once.
 
 - Description: Claude Code PreToolUse guards: safety checks that intercept tool calls before execution
 - Core:
-  - Uses: 50 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra/paths` ×6
     - `packages/timed-fs` ×5
     - `framework/cli/call-handoff` ×4
@@ -591,7 +591,9 @@ can blind or deafen all of them at once.
     - `framework/plugin-id.PLUGIN_MANIFEST_KEY`
     - `framework/tooling/guards/module-extension.MODULE_EXTENSION`
     - `framework/tooling/guards/tool-use-id.TOOL_USE_ID_RE`
+    - `infra/launcher/agent-write-places.folderGrantsDir`
     - `infra/launcher/env-names.envName`
+    - `infra/launcher/granted-folders.inFolder`
     - `infra/paths/repo-root.REPO_ROOT`
     - `packages/deadline.wallNow`
     - `packages/process-alive.isProcessAlive`

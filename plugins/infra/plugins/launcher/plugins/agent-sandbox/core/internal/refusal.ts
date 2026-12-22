@@ -111,8 +111,8 @@ function aboutCall(command: string, refusal: SandboxRefusal): string {
 
 /**
  * What the agent is told after a refused call: which call it is about, where
- * the file should go, and that a folder outside the list is the user's to
- * give. With no refused write named (a path inside the list, or none), the
+ * the file should go, and how to ask the user for a folder outside the list
+ * (the `folder.write` permission). With no refused write named (a path inside the list, or none), the
  * other things the sandbox refuses.
  */
 export function sandboxRefusalHint(at: {
@@ -128,7 +128,7 @@ export function sandboxRefusalHint(at: {
   const writes = refusedWrites(at.refusal, at.places);
   const where =
     `Put a file only this session needs in $${envName("SCRATCH")} (${at.scratchDir}) and a file meant to last in $${envName("OUTPUT")}/<topic>/ (${at.outputDir}/<topic>/, made with mkdir -p; reuse the topic's folder if it exists). ` +
-    "A folder outside the list needs the user: say which folder and why, and stop there. Nothing you can run widens the list (dangerouslyDisableSandbox is ignored, and so is a settings file).";
+    'When the file must go in a folder outside the list, ask the user for that folder: call the tool request_permission({ permission: "folder.write", scope: { path: "<the folder, as narrow as the task allows>" }, reason: "<why, one line>" }), then end your turn; you are resumed with the answer. Nothing you can run widens the list (dangerouslyDisableSandbox is ignored, and so is a settings file).';
   const list = `Writable: ${at.places.map((p) => p.path).join(", ")}.`;
   const push =
     '`./equin push -m "…"` runs outside only when it is the whole Bash call (no `cd … &&`, no pipe, no redirection, no full path, no backtick or `$(…)` in the message). ';

@@ -111,7 +111,7 @@ describe("refusedWrites / refusalPlaceOf", () => {
 });
 
 describe("sandboxRefusalHint", () => {
-  test("a refused write names the path, scratch, output and the user", () => {
+  test("a refused write names the path, scratch, output and the request", () => {
     const hint = sandboxRefusalHint({
       ...at,
       refusal: { paths: ["/h/u/x"], line: "x" },
@@ -123,7 +123,8 @@ describe("sandboxRefusalHint", () => {
     expect(hint).toContain(
       `$${envName("OUTPUT")}/<topic>/ (/h/u/agents/<topic>/`,
     );
-    expect(hint).toContain("needs the user");
+    expect(hint).toContain("request_permission(");
+    expect(hint).toContain("folder.write");
   });
   test("no refused write: what else the sandbox refuses, and the push shape", () => {
     const hint = sandboxRefusalHint({

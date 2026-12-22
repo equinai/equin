@@ -16,6 +16,12 @@ import {
   agentSandboxDecision,
 } from "@plugins/infra/plugins/launcher/plugins/agent-sandbox/core";
 import { decodeWritePlaces } from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
+import {
+  folderGrantsPlaces,
+  foldersClosedOn,
+  grantedFoldersOf,
+} from "@plugins/infra/plugins/launcher/plugins/granted-folders/machine";
+import type { GrantedFolder } from "@plugins/infra/plugins/launcher/plugins/granted-folders/core";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { agentOutputDir } from "@plugins/infra/plugins/launcher/plugins/agent-output/plugins/resolve/machine";
 import { dataRoot } from "@plugins/infra/plugins/paths/core";
@@ -132,6 +138,38 @@ export async function nextLaunchAccount(): Promise<string> {
   return (await readClaudeAccounts()).active;
 }
 
+/** The granted folders of a launch now, or that their record cannot be read (reported). */
+export type LaunchFolders =
+  | {
+      kind: "read";
+      folders: GrantedFolder[];
+      /** Folders the user closed on this agent before their time. */
+      closed: string[];
+    }
+  | { kind: "unreadable" };
+
+/** The folders the user granted that an agent of `id` started now may write. */
+export async function launchFolders(id: string): Promise<LaunchFolders> {
+  try {
+    const [folders, closed] = await Promise.all([
+      grantedFoldersOf(id),
+      foldersClosedOn(id),
+    ]);
+    return { kind: "read", folders, closed };
+  } catch (err) {
+    await recordReport({
+      kind: "crash",
+      source: "server-caught",
+      message: `SDK agent ${id}: the folders the user granted could not be read, so a start now has none of them: ${err instanceof Error ? err.message : String(err)}`,
+      data: {
+        errorType: "GrantedFoldersUnreadable",
+        label: "runtime-sdk.granted-folders",
+      },
+    });
+    return { kind: "unreadable" };
+  }
+}
+
 /**
  * The named launcher the conversation's previous start ran claude through,
  * from the options file it left — so a relaunch keeps the name (and its macOS
@@ -230,6 +268,11 @@ export async function startAgentProcess(
     });
   const namedBun = bun.kind === "cloned" ? bun.path : null;
   const guardsRoot = await durableCheckoutRoot(intent.guardsRoot);
+  // An unreadable record grants nothing, and is no reason not to start: the
+  // agent works, and can say which folder it is missing.
+  const granted = await launchFolders(id);
+  const grantedFolders =
+    granted.kind === "read" ? granted.folders.map((f) => f.path) : [];
   // The session's environment, built before the options: its write list is
   // the one value the Write/Edit guard reads, and the sandbox below is built
   // from that same value.
@@ -244,6 +287,7 @@ export async function startAgentProcess(
     repoGitDir: await repoGitDirOf(intent.cwd),
     userTempDir: await userTempDirOf(),
     workspaceToolPlaces: intent.bashSandboxWorkspace.toolPlaces,
+    grantedFolders,
   });
   const options: AgentLaunchOptions = {
     ...intent,
@@ -258,7 +302,8 @@ export async function startAgentProcess(
     backgroundShell: await agentBackgroundShell(agentBinDir(id)),
     seqFloor: await appliedSeq(id),
     contextNudge: getConfig(contextNudgeConfig),
-    bashSandbox: bashSandboxOf(id, intent, sessionEnv, outputDir),
+    grantedFolders,
+    bashSandbox: await bashSandboxOf(id, intent, sessionEnv, outputDir),
   };
   // Whole or not at all: the daily reclaim reads a running agent's file, and
   // a torn one would fail its pass.
@@ -348,12 +393,12 @@ export async function startAgentProcess(
  * with the reason rather than started unsandboxed behind a switch that says
  * on.
  */
-function bashSandboxOf(
+async function bashSandboxOf(
   id: string,
   intent: AgentLaunchIntent,
   sessionEnv: AgentSessionEnv,
   outputDir: string,
-): AgentLaunchOptions["bashSandbox"] {
+): Promise<AgentLaunchOptions["bashSandbox"]> {
   const decision = agentSandboxDecision({
     bySwitch: intent.bashSandboxBySwitch,
     ownSandbox: "sandbox" in intent.settings,
@@ -372,6 +417,7 @@ function bashSandboxOf(
   return {
     settings: agentSandboxSettings(writePlaces, {
       pushOutside: intent.bashSandboxWorkspace.pushOutside,
+      denied: await folderGrantsPlaces(),
     }),
     writePlaces,
     scratchDir: agentScratchDir(id),

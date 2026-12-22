@@ -127,6 +127,9 @@ export function agentSandboxDecision(at: {
  *   the sandbox cannot (`failIfUnavailable`), never a silent unsandboxed shell;
  * - writes: the list, every place of it (`files` and `tools`: a build or a
  *   commit writes the data root, the git dir and caches);
+ * - never written, whatever the list holds: the record of the folders the user
+ *   granted (`at.denied`) — an agent granted `~/Library` could otherwise
+ *   grant itself more;
  * - Unix sockets: the same places (Postgres and PgBouncer in the data root,
  *   git's fsmonitor socket in the git dir) plus the per-user temp dir;
  * - localhost: listen and connect (the gateway, a test's own server). Other
@@ -140,6 +143,8 @@ export function agentSandboxSettings(
   at: {
     /** The workspace lands by `./equin push` (a worktree): {@link SANDBOX_EXCLUDED_COMMANDS} run outside. */
     pushOutside: boolean;
+    /** Never written, whatever `places` holds: the granted folders' record, by every spelling (`folderGrantsPlaces`). */
+    denied: readonly string[];
   },
 ): Record<string, unknown> {
   const allowWrite = places.flatMap((p) => spellings(p.path));
@@ -150,7 +155,11 @@ export function agentSandboxSettings(
     allowUnsandboxedCommands: false,
     ...STRICT_SWITCHES,
     excludedCommands: at.pushOutside ? [...SANDBOX_EXCLUDED_COMMANDS] : [],
-    filesystem: { allowWrite, disabled: false },
+    filesystem: {
+      allowWrite,
+      denyWrite: [...at.denied],
+      disabled: false,
+    },
     network: {
       allowLocalBinding: true,
       allowAllUnixSockets: false,

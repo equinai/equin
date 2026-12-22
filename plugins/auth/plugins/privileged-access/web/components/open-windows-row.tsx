@@ -35,6 +35,7 @@ import {
   type Ceremony,
 } from "../internal/grant-answer";
 import {
+  closeNote,
   recordedLine,
   usePermission,
   type PermissionRead,
@@ -68,7 +69,12 @@ export function windowStatus(
       state: "attention",
       // Also the report's verdict while this is the one thing waiting.
       title: `${grant.title} · waiting for you`,
-      summary: `${grant.minutes} min · ${reasonLine(grant.reason)}`,
+      // One a click approves says its whole scope on the line that wraps: the
+      // title is cut to the row's width, and that click is the whole check.
+      summary:
+        grant.level === "approved"
+          ? `Lets it ${grant.subject}, for ${grant.minutes} min · ${reasonLine(grant.reason)}`
+          : `${grant.minutes} min · ${reasonLine(grant.reason)}`,
       // How it is approved: Touch ID, or a click.
       icon: grant.level === "signed" ? fingerprintIcon : clickIcon,
       causedBy: ownFailure,
@@ -139,10 +145,13 @@ function useMinutesLeft(until: Date | null): number | null {
 export function RequestButtons({
   ceremony,
   onApprove,
+  offersAlways,
   onDeny,
 }: {
   ceremony: Ceremony["kind"];
   onApprove: () => Promise<void>;
+  /** Whether its detail offers "Always allow": this one is then the "Allow" beside it. */
+  offersAlways: boolean;
   onDeny: () => Promise<void>;
 }): ReactElement {
   return (
@@ -152,11 +161,13 @@ export function RequestButtons({
       </Button>
       <Button
         onClick={onApprove}
-        tooltip={ceremony === "click" ? undefined : approveLabel(ceremony)}
+        tooltip={
+          ceremony === "click" ? undefined : approveLabel(ceremony, false)
+        }
         data-testid="main-write-approve"
       >
         {ceremony !== "click" && <Icon icon={fingerprintIcon} />}
-        Approve
+        {offersAlways ? "Allow" : "Approve"}
       </Button>
     </>
   );
@@ -177,6 +188,7 @@ function RequestAnswer({ grant }: { grant: PrivilegedGrantRow }): ReactNode {
         <RequestButtons
           ceremony={answer.ceremony}
           onApprove={answer.approve}
+          offersAlways={answer.always !== null}
           onDeny={() => answer.deny()}
         />
       );
@@ -258,23 +270,28 @@ function TimeBar({ from, until }: { from: Date; until: Date }) {
  * A grant's detail as the row unfolds it, given its data: the whole reason
  * when the line had to cut it, an open window's time bar, who asked, what it
  * grants, for how long and where it is recorded — then Close now (`onClose`,
- * an open window on a host that can close it).
+ * an open window on a host that can close it), or Always allow (`onAlways`, a
+ * request that offers it: here, under what it lets every agent do, not on the
+ * line).
  */
 export function WindowDetailView({
   grant,
   permission,
   unavailable,
   onClose,
+  onAlways,
 }: {
   grant: PrivilegedGrantRow;
   permission: PermissionRead;
   /** Why this host cannot answer the request, when it cannot. */
   unavailable?: string;
   onClose?: () => Promise<unknown>;
+  onAlways?: () => Promise<void>;
 }): ReactElement {
   const open = grant.state === "open";
   const clicked = clickNote(grant);
   const recorded = recordedLine(grant, permission);
+  const note = closeNote(permission);
   return (
     <Stack gap="sm" data-testid="main-write-grant" data-state={grant.state}>
       {grant.reason.length > GRANT_REASON_MAX && (
@@ -299,6 +316,7 @@ export function WindowDetailView({
           {recorded ?? <Loading variant="block" className="h-4 w-40" />}
         </Fact>
         {clicked !== null && <Fact label="Approved">{clicked}</Fact>}
+        {open && note !== null && <Fact label="Close now">{note}</Fact>}
         {unavailable !== undefined && <Fact label="Answer">{unavailable}</Fact>}
       </Stack>
       {open && onClose !== undefined && (
@@ -309,6 +327,17 @@ export function WindowDetailView({
             data-testid="main-write-close"
           >
             Close now
+          </Button>
+        </Stack>
+      )}
+      {!open && onAlways !== undefined && (
+        <Stack direction="row" gap="sm" justify="end">
+          <Button
+            variant="secondary"
+            onClick={onAlways}
+            data-testid="permission-always"
+          >
+            Always allow, for every agent
           </Button>
         </Stack>
       )}
@@ -324,6 +353,9 @@ function RequestedDetail({ grant }: { grant: PrivilegedGrantRow }) {
       grant={grant}
       permission={permission}
       unavailable={answer.kind === "unavailable" ? answer.message : undefined}
+      onAlways={
+        answer.kind === "ready" ? (answer.always ?? undefined) : undefined
+      }
     />
   );
 }

@@ -76,7 +76,7 @@ import {
  *   whole machine, the main instance's setting. The launch does not create it.
  * - `EQUIN_WRITE_PLACES` — every place this agent may write
  *   (`agentWritePlaces`, as JSON), computed here once: the Write/Edit guard
- *   reads it as its boundary, and so will the Bash sandbox's write list.
+ *   reads it as its boundary, and the Bash sandbox's write list is built from it.
  * - `EQUIN_AGENT_BROWSER_MARK` — the agent mark (`agentBrowserMark`, as
  *   JSON) the repo's patched Playwright stamps on every browser context a
  *   process of this session creates. Main is read-only for agents only as far
@@ -132,6 +132,8 @@ export function agentSessionEnv(
     /** The account's own temp folder when it is not `/tmp`, and the folders the user declared for the workspace's tools (`AgentLaunchPlaces`). */
     userTempDir: string | null;
     workspaceToolPlaces: readonly string[];
+    /** The folders outside the standard list the user granted this agent (`launcher/granted-folders`). */
+    grantedFolders: readonly string[];
   },
 ): AgentSessionEnv {
   const scratchDir = agentScratchDir(conversationId);
@@ -154,6 +156,7 @@ export function agentSessionEnv(
           home: roots.home,
           userTempDir: roots.userTempDir,
           workspaceToolPlaces: roots.workspaceToolPlaces,
+          grantedFolders: roots.grantedFolders,
         }),
       ),
       AGENT_BROWSER_MARK: JSON.stringify(

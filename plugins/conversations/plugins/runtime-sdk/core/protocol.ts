@@ -490,6 +490,13 @@ export const AgentLaunchOptionsSchema = z.preprocess(
       })
       .default({ pushOutside: true, toolPlaces: [] }),
     /**
+     * The folders outside the standard list THIS start could write because the
+     * user granted them (`launcher/granted-folders`), as they were then: what
+     * the backend compares with the grants now to tell that the agent must be
+     * restarted to take one up (or to lose one).
+     */
+    grantedFolders: z.array(z.string()).default([]),
+    /**
      * The Agent Bash sandbox of THIS start, or null when the session's Bash
      * is not sandboxed by the switch: the CLI's `sandbox` settings built
      * from the launch's write list (launcher/agent-sandbox), and what the
@@ -526,6 +533,7 @@ export type AgentStartFields =
   | "backgroundShell"
   | "seqFloor"
   | "contextNudge"
+  | "grantedFolders"
   | "bashSandbox";
 
 /** What a launch asks for — everything but the per-start fields. */
