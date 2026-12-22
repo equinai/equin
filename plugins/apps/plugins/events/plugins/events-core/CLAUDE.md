@@ -21,7 +21,9 @@ second fetch. A type that genuinely cannot probe cheaply returns
 `probe`/`extract` **throw**; `NonRetryableError` is terminal and classifies onto
 the source row. `extract` returns `{ events, flags }`: `events: []` means the page
 genuinely lists no events — never use it to signal a failure, or the engine will
-stamp `disappearedAt` on everything it previously found. `flags` is a *report* on
+stamp `disappearedAt` on everything it previously found. An extractor that could
+not read some of the source's entries returns `partial: true` and names them in
+`flags`: the engine then stamps nothing as disappeared. `flags` is a *report* on
 a successful run (what the `date` format could not express), never a soft failure
 and never a reason to keep an event whose date is undeterminable.
 
@@ -216,6 +218,7 @@ Design: [`research/2026-08-03-apps-events-event-tracking-app.md`](../../../../..
     - `ProbeResult`
     - `ReanchorResult`
     - `RefreshRunner`
+    - `SourceExtraction`
     - `TouchedEvent`
     - `UpsertEventsResult`
   - Exports (values):

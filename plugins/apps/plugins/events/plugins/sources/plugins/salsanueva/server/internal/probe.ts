@@ -7,7 +7,11 @@ import type {
 } from "@plugins/apps/plugins/events/plugins/events-core/server";
 import { SALSANUEVA_ORIGIN, type SalsanuevaSourceConfig } from "../../core";
 import { buildCourseSeries, type CourseSeries } from "./series";
-import { CoursesResponseSchema, type CourseRow } from "./rows";
+import {
+  CoursesResponseSchema,
+  readCourses,
+  type UnreadableEntry,
+} from "./rows";
 import { readSalsanuevaSourceConfig } from "./source-config";
 import { salsanuevaService } from "./service";
 
@@ -53,6 +57,8 @@ const FETCH_TIMEOUT_MS = 20_000;
 /** What `probe` hands `extract`: the window, already read and already grouped. */
 export interface SalsanuevaPayload {
   series: CourseSeries[];
+  /** Entries of the window that could not be read, so `series` is not all of it. */
+  unreadable: UnreadableEntry[];
 }
 
 /**
@@ -113,8 +119,9 @@ function assertFetched(res: Response, url: URL): void {
  * week with nothing else about it changed is picked up at the next week roll,
  * not immediately.
  */
-function fingerprintSeries(
+export function fingerprintSeries(
   series: readonly CourseSeries[],
+  unreadable: readonly UnreadableEntry[],
   weekStart: number,
 ): string {
   const canonical = [...series]
@@ -127,8 +134,13 @@ function fingerprintSeries(
       s.first.description ?? "",
     ])
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  // In the key so that an entry breaking, or being repaired, re-extracts: its
+  // caveat lives on the extraction. Distinct, for the same reason dates are out.
+  const unread = [
+    ...new Set(unreadable.map((e) => `${e.label}: ${e.problem}`)),
+  ].sort();
   return createHash("sha256")
-    .update(JSON.stringify({ weekStart, canonical }))
+    .update(JSON.stringify({ weekStart, canonical, unread }))
     .digest("hex");
 }
 
@@ -164,7 +176,7 @@ export async function probeSalsanuevaCourses(
 
   const parsed = CoursesResponseSchema.safeParse(await res.json());
   if (!parsed.success) {
-    // The school changed its wire shape. Deterministic, so terminal — and loud,
+    // The school changed the envelope itself. Deterministic, so terminal — and loud,
     // because the alternative is a source that quietly reads zero courses.
     throw new NonRetryableError(
       `Courses API did not match the expected shape: ${parsed.error.message}`,
@@ -179,10 +191,10 @@ export async function probeSalsanuevaCourses(
 
   // No `data` key is how the API says "no courses in that range" — the honest
   // answer for a window past the end of the published term, and NOT an error.
-  const rows: CourseRow[] = parsed.data.data ?? [];
+  const { rows, unreadable } = readCourses(parsed.data.data ?? []);
   const series = buildCourseSeries(rows);
   return {
-    fingerprint: fingerprintSeries(series, from),
-    payload: { series },
+    fingerprint: fingerprintSeries(series, unreadable, from),
+    payload: { series, unreadable },
   };
 }

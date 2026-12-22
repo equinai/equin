@@ -22,10 +22,9 @@ const PATTERN =
  * Parse one published course instant.
  *
  * Throws `NonRetryableError` on anything it cannot read — never a `null` a
- * caller could drop on the floor. That choice is load-bearing: `extract` returns
- * the source's FULL current set, so a row silently skipped is a row the engine
- * stamps `disappearedAt` on. A school that changes its date format must park the
- * source, not empty it.
+ * caller could drop on the floor. `rows.ts` runs it as part of reading an entry,
+ * so one bad date sets that entry aside and reports it, while a school that
+ * changes its date format makes most entries unreadable and parks the source.
  */
 export function parseCourseInstant(text: string): Date {
   const match = PATTERN.exec(text.trim());

@@ -95,7 +95,8 @@ function probeContext(
  *   cannot be forgotten by a future source type.
  * - Disappearance is stamped ONLY after a successful full extraction. It sits
  *   inside the `try` after `extract`, so a failure exits before it and a flaky
- *   scrape can never mark the user's whole list gone.
+ *   scrape can never mark the user's whole list gone. An extraction that says
+ *   it is `partial` stamps nothing either.
  */
 export async function runSource(
   sourceId: string,
@@ -141,7 +142,7 @@ export async function runSource(
       return;
     }
 
-    const { events, flags } = await sourceType.extract(
+    const { events, flags, partial } = await sourceType.extract(
       probed.payload,
       probeContext(source, runId, job),
     );
@@ -150,10 +151,10 @@ export async function runSource(
     // instant, so two events of one page can never straddle a midnight.
     const plan = planEventWrites(source.id, events, { now: new Date() });
     const { created, updated, touched } = await upsertEvents(plan.inputs);
-    const disappeared = await markEventsDisappeared(
-      source.id,
-      plan.seenExternalIds,
-    );
+    // A partial answer proves nothing about what it does not list.
+    const disappeared = partial
+      ? []
+      : await markEventsDisappeared(source.id, plan.seenExternalIds);
 
     await finishExtracted(source, {
       runId,

@@ -63,6 +63,7 @@ export {
 } from "./internal/registry";
 export type {
   EventSourceType,
+  SourceExtraction,
   ProbeContext,
   ProbeResult,
 } from "./internal/registry";

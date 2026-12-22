@@ -13,11 +13,19 @@ import { frenchDayOf, type CourseSeries } from "./series";
 // publishes: "kept when any of its teachers is selected" is only expressible
 // once the occurrences are back together.
 //
-// Semantics, both halves deliberate:
+// Semantics, all deliberate:
 //   - an empty selection is the ABSENCE of a filter (same as an untouched
 //     dropdown on the school's page), never "keep nothing";
 //   - a course is kept when it matches EVERY non-empty filter, and a filter is
-//     matched when ANY of its selected values is one of the course's.
+//     matched when ANY of its selected values is one of the course's;
+//   - a course that does not SAY what a filter asks about cannot match it, and
+//     is reported when that silence is the only thing keeping it out: it may
+//     well be one the user wants, and only they can tell.
+
+/** A label the school may not have given: none is no value, never an empty one. */
+export function stated(label: string | null): string[] {
+  return label === null ? [] : [label];
+}
 
 /**
  * What each filter reads off a course. A total record over the filter keys, so
@@ -26,9 +34,9 @@ import { frenchDayOf, type CourseSeries } from "./series";
  */
 const DIMENSION: Record<SalsanuevaFilterKey, (s: CourseSeries) => string[]> = {
   type: (s) => [s.key.type],
-  activity: (s) => [s.key.activity],
+  activity: (s) => stated(s.key.activity),
   sub_activity: (s) => [s.key.sub_activity],
-  course_level: (s) => [s.key.course_level],
+  course_level: (s) => stated(s.key.course_level),
   location_name: (s) => [s.key.location_name],
   coach: (s) => s.coaches,
   // The one filter whose stored value is not upstream text: the school's page
@@ -40,6 +48,11 @@ const DIMENSION: Record<SalsanuevaFilterKey, (s: CourseSeries) => string[]> = {
 export interface FilterOutcome {
   /** The courses that matched every non-empty filter, in input order. */
   kept: CourseSeries[];
+  /**
+   * Courses left out ONLY because the school does not state something a filter
+   * asks about, with the filters it is silent on.
+   */
+  undecided: { series: CourseSeries; keys: SalsanuevaFilterKey[] }[];
   /**
    * Selected values that no course in this window has, as `key` → values.
    *
@@ -55,13 +68,18 @@ export function applyFilters(
   series: readonly CourseSeries[],
   config: SalsanuevaSourceConfig,
 ): FilterOutcome {
-  const kept = series.filter((s) =>
-    SALSANUEVA_FILTER_KEYS.every((key) => {
+  const kept: CourseSeries[] = [];
+  const undecided: FilterOutcome["undecided"] = [];
+  for (const s of series) {
+    const failed = SALSANUEVA_FILTER_KEYS.filter((key) => {
       const selected = config[key];
-      if (selected.length === 0) return true;
-      return DIMENSION[key](s).some((value) => selected.includes(value));
-    }),
-  );
+      if (selected.length === 0) return false;
+      return !DIMENSION[key](s).some((value) => selected.includes(value));
+    });
+    if (failed.length === 0) kept.push(s);
+    else if (failed.every((key) => DIMENSION[key](s).length === 0))
+      undecided.push({ series: s, keys: failed });
+  }
 
   const unmatched: FilterOutcome["unmatched"] = [];
   for (const key of SALSANUEVA_FILTER_KEYS) {
@@ -76,5 +94,5 @@ export function applyFilters(
     if (missing.length > 0) unmatched.push({ key, values: missing });
   }
 
-  return { kept, unmatched };
+  return { kept, undecided, unmatched };
 }

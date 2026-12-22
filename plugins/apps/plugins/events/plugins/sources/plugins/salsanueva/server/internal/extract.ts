@@ -1,16 +1,17 @@
+import type { ExtractedEvent } from "@plugins/apps/plugins/events/plugins/events-core/core";
 import type {
-  ExtractedEvent,
-  ExtractionResult,
-} from "@plugins/apps/plugins/events/plugins/events-core/core";
-import type { ProbeContext } from "@plugins/apps/plugins/events/plugins/events-core/server";
+  ProbeContext,
+  SourceExtraction,
+} from "@plugins/apps/plugins/events/plugins/events-core/server";
 import {
   salsanuevaPlanningUrl,
   type SalsanuevaFilterKey,
   type SalsanuevaSourceConfig,
 } from "../../core";
 import { courseDescription } from "./description";
-import { applyFilters, type FilterOutcome } from "./filters";
+import { applyFilters, stated, type FilterOutcome } from "./filters";
 import type { SalsanuevaPayload } from "./probe";
+import type { UnreadableEntry } from "./rows";
 import { frenchDayOf, type CourseSeries } from "./series";
 import { readSalsanuevaSourceConfig } from "./source-config";
 
@@ -91,13 +92,18 @@ function venueOf(series: CourseSeries): string {
  * their own columns on an event row, so they stay out of it.
  *
  * `activity` is dropped when the style repeats it — the school files `Afro`
- * under `Afro`, and "Afro · Afro · Ts niveaux" reads as a bug.
+ * under `Afro`, and "Afro · Afro · Ts niveaux" reads as a bug — and whatever the
+ * school left unsaid is simply not in the title.
  */
 function titleOf(series: CourseSeries): string {
   const { sub_activity, activity, course_level } = series.key;
-  const style =
-    sub_activity === activity ? activity : `${activity} · ${sub_activity}`;
-  return `${style} · ${course_level}`;
+  return [
+    activity === sub_activity ? null : activity,
+    sub_activity,
+    course_level,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
 }
 
 /**
@@ -116,7 +122,7 @@ function tagsOf(series: CourseSeries): string[] {
       frenchDayOf(series.key.weekday),
       ...series.coaches,
     ]),
-  ];
+  ].filter((tag) => tag !== null);
 }
 
 /**
@@ -134,9 +140,9 @@ function tagsOf(series: CourseSeries): string[] {
 function urlOf(series: CourseSeries): string {
   return salsanuevaPlanningUrl({
     type: [series.key.type],
-    activity: [series.key.activity],
+    activity: stated(series.key.activity),
     sub_activity: [series.key.sub_activity],
-    course_level: [series.key.course_level],
+    course_level: stated(series.key.course_level),
     location_name: [series.key.location_name],
     days: [frenchDayOf(series.key.weekday)],
     // Left open: the teacher of a given week is not what identifies the course,
@@ -163,10 +169,19 @@ function toEvent(series: CourseSeries): ExtractedEvent {
   };
 }
 
+/** Enough to recognise the problem; a caveat is a sentence, not a dump. */
+const MAX_NAMED = 5;
+
+function listed(items: readonly string[]): string {
+  const rest = items.length - MAX_NAMED;
+  const shown = items.slice(0, MAX_NAMED).join(", ");
+  return rest > 0 ? `${shown} and ${rest} more` : shown;
+}
+
 /**
  * Everything the run could not say, in the channel that exists for it.
  *
- * Two kinds, both reports on a SUCCESSFUL run:
+ * Four kinds, all reports on a SUCCESSFUL run:
  *
  * - **Weeks the school does not run** — school and public holidays. The weekly
  *   rule has no vocabulary for "except these dates", and `event-date`'s own
@@ -177,10 +192,13 @@ function toEvent(series: CourseSeries): ExtractedEvent {
  *   selection outlive the catalogue it was picked from. A value that has left
  *   the school's vocabulary would otherwise show up only as a source quietly
  *   returning less than the user thinks it does.
+ * - **Courses the filters could not judge** — the school left out the very
+ *   thing a filter asks about.
+ * - **Entries that could not be read** — named, with what was wrong.
  */
 function buildFlags(
-  kept: readonly CourseSeries[],
-  unmatched: FilterOutcome["unmatched"],
+  { kept, undecided, unmatched }: FilterOutcome,
+  unreadable: readonly UnreadableEntry[],
 ): string[] {
   const byDay = new Map<string, number>();
   for (const series of kept) {
@@ -189,12 +207,16 @@ function buildFlags(
     }
   }
 
+  const partial = unreadable.length > 0;
+  const pause = partial
+    ? "school or public holiday, or an entry that could not be read"
+    : "school or public holiday";
   const flags = [...byDay]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(
       ([day, count]) =>
         `${count} ${count === 1 ? "course does" : "courses do"} not run on ${day} ` +
-        `(school or public holiday). Each is still published as its weekly series: ` +
+        `(${pause}). Each is still published as its weekly series: ` +
         `the date format states a rule and has no way to state an exception to it.`,
     );
 
@@ -202,8 +224,33 @@ function buildFlags(
     const quoted = values.map((v) => `"${v}"`).join(", ");
     flags.push(
       `The ${FILTER_LABEL[key]} filter selects ${quoted}, which the school's ` +
-        `current schedule does not offer — nothing was kept for ` +
+        `current schedule${partial ? ", as far as it could be read," : ""} does not offer — nothing was kept for ` +
         `${values.length === 1 ? "it" : "them"}. Re-pick in this source's settings.`,
+    );
+  }
+
+  if (undecided.length > 0) {
+    const named = undecided.map(({ series, keys }) => {
+      const where = `${frenchDayOf(series.key.weekday)} ${series.key.course_start}, ${venueOf(series)}`;
+      const silentOn = keys.map((key) => FILTER_LABEL[key]).join(", ");
+      return `"${titleOf(series)}" (${where}; nothing stated for ${silentOn})`;
+    });
+    flags.push(
+      `${undecided.length} ${undecided.length === 1 ? "course was" : "courses were"} ` +
+        `left out because the school does not state what this source filters on: ` +
+        `${listed(named)}.`,
+    );
+  }
+
+  if (partial) {
+    const named = [
+      ...new Set(unreadable.map((e) => `${e.label} (${e.problem})`)),
+    ];
+    flags.push(
+      `${unreadable.length} ${unreadable.length === 1 ? "entry" : "entries"} of the ` +
+        `school's schedule could not be read: ${listed(named)}. Until ` +
+        `that is repaired, no event of this source is marked as gone, not even ` +
+        `one its filters no longer select.`,
     );
   }
 
@@ -213,13 +260,14 @@ function buildFlags(
 export async function extractSalsanuevaCourses(
   payload: SalsanuevaPayload,
   ctx: ProbeContext<SalsanuevaSourceConfig>,
-): Promise<ExtractionResult> {
+): Promise<SourceExtraction> {
   // Re-read rather than trust the static type: `ProbeContext.config` is the
   // row's raw jsonb, and this is the phase that indexes into it by key.
   const config = readSalsanuevaSourceConfig(ctx.config);
-  const { kept, unmatched } = applyFilters(payload.series, config);
+  const outcome = applyFilters(payload.series, config);
   return {
-    events: kept.map(toEvent),
-    flags: buildFlags(kept, unmatched),
+    events: outcome.kept.map(toEvent),
+    flags: buildFlags(outcome, payload.unreadable),
+    partial: payload.unreadable.length > 0,
   };
 }

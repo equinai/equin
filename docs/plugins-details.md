@@ -6438,6 +6438,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ProbeResult`
               - `ReanchorResult`
               - `RefreshRunner`
+              - `SourceExtraction`
               - `TouchedEvent`
               - `UpsertEventsResult`
             - Exports (values):

@@ -41,6 +41,26 @@ row per series carrying a rule, so `series.ts` groups them back:
   rhythm that is not weekly at all falls back to the next occurrence as a `once`
   plus a flag, which is `event-date`'s own prescription, not an invention here.
 
+## Entries are read one by one
+
+The school publishes badly typed courses (one weekly course with no `activity`
+and a `null` level, pictures given as `false`), so `rows.ts` reads each entry
+alone:
+
+- **A missing dance or level is a value, `null`**, not an error. The course is
+  published when no filter asks about it. When one does, it is left out and
+  named in the run's caveats, because only the user can tell if they want it.
+  Both labels are part of a course's identity, so a course that loses one
+  becomes another event and the old one is marked as gone.
+- **An unreadable entry is set aside, reported, and makes the run `partial`**, so
+  the engine marks no event as gone until it is repaired, including events a
+  narrowed filter no longer selects.
+- **A new format parks the source**: a changed envelope, most entries
+  unreadable, or not one course stating a dance (or a level), which is a renamed
+  field and not eight hundred typos.
+- **Only fields this plugin uses are in the schema.** Adding one nobody reads
+  adds a way for a course to be refused.
+
 ## Two things that look wrong and aren't
 
 - **The fingerprint excludes the dates and includes the WEEK.** Excluding: the

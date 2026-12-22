@@ -44,6 +44,19 @@ export interface ProbeResult<TPayload> {
 }
 
 /**
+ * What `extract` answers: the extraction, and whether it covers the whole source.
+ *
+ * `partial: true` says some of the source's entries could not be read, and
+ * `flags` names them. The engine then stamps nothing as disappeared: an event
+ * missing from a partial answer may be one of the unread entries. It lives here
+ * and not on `ExtractionResultSchema` because that is also what a model's answer
+ * is parsed with, and a model does not get to declare its own answer partial.
+ */
+export interface SourceExtraction extends ExtractionResult {
+  partial?: boolean;
+}
+
+/**
  * A kind of thing events can be read from (`url`, `manual`, `shotgun`) — the
  * plugin, never a configured instance (that is a *source*, a row).
  *
@@ -87,13 +100,13 @@ export interface EventSourceType<TConfig = unknown, TPayload = unknown> {
    * Expensive. Only ever called when the fingerprint moved (or is `null`).
    *
    * Returns the source's FULL current set plus the session's `flags` — every
-   * identity absent from `events` gets `disappearedAt` stamped, so a partial
-   * answer is a data-loss bug, not a smaller answer.
+   * identity absent from `events` gets `disappearedAt` stamped, so an answer
+   * that is missing entries MUST say `partial: true`.
    */
   extract(
     payload: TPayload,
     ctx: ProbeContext<TConfig>,
-  ): Promise<ExtractionResult>;
+  ): Promise<SourceExtraction>;
 }
 
 // Module-load-time registry, populated by `defineEventSourceType`'s `register()`

@@ -85,6 +85,17 @@ describe("applyFilters", () => {
     expect(kept.map((c) => c.key.activity)).toEqual(["Salsa Cubaine"]);
   });
 
+  it("sets a course aside when it is silent on what a filter asks", () => {
+    const silent = course({ activity: null });
+    const { kept, undecided } = applyFilters([silent], {
+      ...EMPTY,
+      activity: ["Bachata"],
+    });
+    expect(kept).toEqual([]);
+    expect(undecided).toEqual([{ series: silent, keys: ["activity"] }]);
+    expect(applyFilters([silent], EMPTY).kept).toEqual([silent]);
+  });
+
   it("reports a selected value the schedule no longer offers", () => {
     const { kept, unmatched } = applyFilters([BACHATA, SALSA], {
       ...EMPTY,

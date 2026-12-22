@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { extractSalsanuevaCourses } from "./extract";
 import { buildCourseSeries } from "./series";
-import type { CourseRow } from "./rows";
+import type { CourseRow, UnreadableEntry } from "./rows";
 import type { SalsanuevaSourceConfig } from "../../core";
 
 const ALL: SalsanuevaSourceConfig = {
@@ -32,9 +32,13 @@ function row(over: Partial<CourseRow> = {}): CourseRow {
   };
 }
 
-function extract(rows: CourseRow[], config: SalsanuevaSourceConfig = ALL) {
+function extract(
+  rows: CourseRow[],
+  config: SalsanuevaSourceConfig = ALL,
+  unreadable: UnreadableEntry[] = [],
+) {
   return extractSalsanuevaCourses(
-    { series: buildCourseSeries(rows) },
+    { series: buildCourseSeries(rows), unreadable },
     {
       sourceId: "evs-test",
       config,
@@ -147,6 +151,65 @@ describe("extractSalsanuevaCourses", () => {
     expect(events).toHaveLength(1);
     expect(flags).toHaveLength(1);
     expect(flags[0]).toContain('The Dances filter selects "Lindy Hop"');
+  });
+
+  describe("a course the school left unclassified", () => {
+    const inter = row({
+      activity: null,
+      sub_activity: "INTER (SalsaNueva 20",
+      course_level: null,
+    });
+
+    it("is published from what the school does say", async () => {
+      const { events } = await extract([inter]);
+      expect(events[0]!.title).toBe("INTER (SalsaNueva 20");
+      expect(events[0]!.tags).toEqual([
+        "Adulte",
+        "INTER (SalsaNueva 20",
+        "SalsaNueva 12è",
+        "Lundi",
+        "Clara",
+      ]);
+      const url = new URL(events[0]!.url!);
+      expect(url.searchParams.has("activity")).toBe(false);
+      expect(url.searchParams.has("course_level")).toBe(false);
+    });
+
+    it("is left out by a filter on what is missing, and named", async () => {
+      const { events, flags, partial } = await extract([row(), inter], {
+        ...ALL,
+        activity: ["Bachata"],
+        course_level: ["Débutant"],
+      });
+      expect(events).toHaveLength(1);
+      expect(partial).toBe(false);
+      expect(flags).toHaveLength(1);
+      expect(flags[0]).toContain('"INTER (SalsaNueva 20" (Lundi 19:00');
+      expect(flags[0]).toContain("nothing stated for Dances, Levels");
+    });
+
+    it("is not named when another filter rules it out anyway", async () => {
+      const { flags } = await extract([row(), inter], {
+        ...ALL,
+        type: ["Adulte"],
+        activity: ["Bachata"],
+        sub_activity: ["Bachata Moderna"],
+      });
+      expect(flags).toEqual([]);
+    });
+  });
+
+  it("names unreadable entries once and declares the run partial", async () => {
+    const broken = { label: "Afro · 19:00", problem: "start: missing" };
+    const { events, flags, partial } = await extract([row()], ALL, [
+      broken,
+      broken,
+    ]);
+    expect(events).toHaveLength(1);
+    expect(partial).toBe(true);
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toContain("2 entries");
+    expect(flags[0]!.split("Afro · 19:00")).toHaveLength(2);
   });
 
   it("says nothing when the run has nothing to say", async () => {

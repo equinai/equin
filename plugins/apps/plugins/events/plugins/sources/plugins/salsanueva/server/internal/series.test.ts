@@ -13,7 +13,6 @@ const BASE: CourseRow = {
   course_level: "Débutant",
   course_date: "2026-09-01",
   course_start: "19:00",
-  course_end: "20:00",
   course_duration: 60,
   classroom: "SalsaNueva 12è  - PAVLOVA",
   location: { name: "SalsaNueva 12è", address: "10 rue Erard 75012 PARIS" },
