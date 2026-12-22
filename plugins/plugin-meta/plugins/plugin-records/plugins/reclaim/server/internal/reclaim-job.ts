@@ -28,6 +28,7 @@ export const reclaimRecordsJob = defineSupervisedJob({
     "Deletes the plugin records no build has read for a week, and returns their space to the filesystem.",
   input: z.object({}),
   channel: reclaimLog,
+  activity: { title: "Delete old plugin records", doing: "Deleting" },
   acrossSwitch: {
     finish:
       "it reclaims the host-wide plugin-records store: housekeeping valid whichever commit's code runs it, re-attached by the next backend",

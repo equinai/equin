@@ -31,6 +31,8 @@ export const fullscreenBudgetJob = defineSupervisedJob({
     "Measures how much work the desktop's full-screen switch does on the newly deployed app, and files a report when it is over budget.",
   input: z.object({ commit: z.string().regex(/^[0-9a-f]{40}$/) }),
   channel: budgetLog,
+  // Its child is an `./equin` command, whose op the list already shows.
+  activity: { ownOp: true },
   acrossSwitch: {
     cancel:
       "it measures main's deploy with the script in this backend's checkout: started by a backend main has left, it measures from the slot main left; main's next backend asks again at boot (fullscreen-budget.latest-deploy) for the latest deploy no run measured",

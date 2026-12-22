@@ -240,6 +240,44 @@ describe("drainOpLog", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  test("live steps and the count reach the row; the terminal clears them", async () => {
+    const stepLine = (seq: number, step: number, atMs: number): OpEvent => ({
+      v: 2,
+      opId: "op-1",
+      seq,
+      at: iso(atMs),
+      t: atMs,
+      e: "step-start",
+      step,
+      name: "build:codegen/docs",
+      atMs,
+    });
+    writeFileSync(
+      path,
+      line(requested("op-1")) +
+        line(stepLine(2, 1, 100)) +
+        line({
+          v: 2,
+          opId: "op-1",
+          seq: 3,
+          at: iso(200),
+          t: 200,
+          e: "count",
+          done: 3,
+          total: 9,
+        }),
+    );
+    expect(await drain()).toMatchObject({ kind: "ok", closed: 0 });
+    expect(await row("op-1")).toMatchObject({
+      openSteps: [{ id: 1, name: "build:codegen/docs", atMs: 100 }],
+      progress: { done: 3, total: 9 },
+    });
+    appendFileSync(path, line(completed("op-1", 4, 900)));
+    expect(await drain()).toMatchObject({ kind: "ok", closed: 1 });
+    expect(await row("op-1")).toMatchObject({ openSteps: [], progress: null });
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   test("a rotation between drains: finish .1, then the new live file", async () => {
     writeFileSync(
       path,

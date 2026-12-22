@@ -87,6 +87,8 @@ export const idleBatchJob = defineSupervisedJob({
     pool: z.literal(BATCH_LOCK),
   }),
   channel: runnerLog,
+  // Its child is an `./equin` command, whose op the list already shows.
+  activity: { ownOp: true },
   acrossSwitch: {
     cancel:
       "a batch tests this backend's checkout: started by a backend main has left, its verdicts are about code main no longer serves (report-1795461922-nsi1e3); main's next backend asks again at boot (tests.runner-digests-boot brings the digests to its tree, and the runner starts the next batch)",

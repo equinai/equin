@@ -86,6 +86,7 @@ export const worktreeReapJob = defineSupervisedJob({
     "Reclaims stale worktrees and orphaned forked databases, and reports any that could not be cleaned up.",
   input: z.object({}),
   channel: reapLog,
+  activity: { title: "Remove old agent checkouts", doing: "Removing" },
   acrossSwitch: {
     finish:
       "it removes stale worktrees: each removal is right whichever commit's code made it, and the next backend re-attaches the run",

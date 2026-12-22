@@ -36,14 +36,36 @@ for `push` before anything else, Bun included
 **The stub may depend only on git and POSIX sh.** Anything more goes in the
 driver.
 
-- The `push:rebase-first-stub` check holds this: only `set -e` and the `cd`
-  sit above the stub in `./equin`, and the stub has no command that runs
+- The `push:rebase-first-stub` check holds this: only `set -e`, the `cd` and
+  the one line that reads the clock run before the stub in `./equin`, and the stub has no command that runs
   `bun`, `./…`, a repo path, `node_modules` or a sourced script.
 - `scripts/rebase-first.test.ts` runs it in a bare temp repo with only git, sh
   and cat on PATH.
 - Cross-version contract, like `cli/handoff.ts`: its exit codes (0 / 10),
-  the ref, and `EQUIN_SKIP_POST_REWRITE` (its rebase still runs the
+  the ref, `EQUIN_PUSH_STARTED_AT` (below), and `EQUIN_SKIP_POST_REWRITE` (its rebase still runs the
   checkout's hooks and merge drivers, as any `git rebase` does).
+
+## The op record: every push has one, from the moment it was typed
+
+`cli/op.ts` (`openPushOp`) takes the liveness marker, writes `requested`, and
+closes the record as the process exits.
+
+- **It starts when the push was typed.** `./equin` reads the clock before the
+  stub, keeps that first instant across its re-exec and hands it over in
+  `EQUIN_PUSH_STARTED_AT`. The driver takes it out of the env
+  (`cli/started-at.ts`), so no child inherits it, and records what ran since
+  (the stub's rebase, the install) as the `boot` step. Absent or implausible
+  (not a number, in the future, over an hour old): the op starts at the driver
+  and has no `boot`.
+- **A push that ends before the mutex has a row too.** `failed`: the pusher must
+  change something first (no `-m`, a fix claim nothing can carry). `error`: it
+  broke. What tells either from a push that contended is its missing
+  `push-mutex` wait; the push stats count only pushes that have one. A refusal
+  before the marker (attribution, a cited id, commit identity) has no row.
+- **Every stage is a live step** (`profiler.step`), the land phase's included.
+- **The `push-mutex` wait records its priority**, and its promotion: a sidequest
+  push yields to main-track ones, so its place in the line counts those that
+  arrived after it (`compareInLine`, op-log core).
 
 ## Publishing is asked about, not assumed
 
@@ -232,13 +254,23 @@ would fire on nearly every push and buy nothing.
   restart would rebase again. The child dies with the driver (orphan guard).
 - **It is nested.** No op record, no worktree-op marker, no mutex request: the
   driver owns all three. The op log has one writer per op, so the land phase
-  writes its steps and outcome to a report file
-  (`worktreeArtifacts.pushLand`), which the driver copies onto the op (plus a
-  `land-boot` step: the child's start-up and install).
+  writes the step in progress, the finished ones and its outcome to a report file
+  (`worktreeArtifacts.pushLand`). The driver watches that file and records each
+  step as it starts and ends; `land-boot` (the child's start-up and install) is
+  open until the first report. A last read after the exit reconciles, so a step
+  the watch missed is still recorded, as is every step where no watch could be
+  armed. Neither side's step writes can stop a landing; the report's outcome is
+  what the driver acts on, and a missing one is an error.
 - **`cli/handoff.ts` is the whole contract between two versions** — the
   driver's (before the rebase) and the land phase's (after it): the env
   payload, the report, and the grant env. Every shape carries `v`; change one
   and bump `v`, reading the previous one until no older checkout is left.
+- **The report's version is agreed**, since neither side can be upgraded: the
+  payload's `reads` names the newest the driver reads, and the land phase writes
+  that or its own newest, whichever is older. v2 added the step in progress.
+  With an older code on either side the report is v1: the push lands the same,
+  and only the step in progress is not shown. The payload itself stays `v: 1`,
+  because an older land phase refuses any other; it drops keys it does not know.
 - **State is re-derived, not handed over**: the land phase reads branch, root,
   main's worktree and the publish target from git; only the push id, the mode
   and the report path cross.
@@ -331,6 +363,7 @@ queues behind the mutex it was holding.
     - `debug/profiling/op-log.OpProfiler`
     - `framework/cli/git-artifacts.normalizeGeneratedArtifacts`
     - `framework/cli/op-runtime.checkBroadcasts`
+    - `framework/cli/op-runtime.followingFile`
     - `framework/cli/op-runtime.installFatalSignalExit`
     - `framework/cli/op-runtime.opPriority`
     - `framework/cli/op-runtime.preferOomKill`

@@ -30,6 +30,8 @@ export const runNowJob = defineSupervisedJob({
     paths: z.array(z.string()).max(RUN_NOW_MAX_PATHS),
   }),
   channel: runNowLog,
+  // Its child is an `./equin` command, whose op the list already shows.
+  activity: { ownOp: true },
   acrossSwitch: {
     finish:
       "a person asked for these files' verdicts: the run's record names the tree it tested, so its verdicts stay true of that code, and the next backend re-attaches the run",

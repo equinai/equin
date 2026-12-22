@@ -46,6 +46,10 @@ export const spareRefillJob = defineSupervisedJob({
     "Keeps a ready checkout of main on standby, so launching an agent claims it instead of writing a fresh checkout while you wait.",
   input: z.object({}),
   channel: refillLog,
+  activity: {
+    title: "Prepare a spare checkout for the next agent",
+    doing: "Preparing",
+  },
   acrossSwitch: {
     finish:
       "it makes a spare checkout for the next agent: the spare is right whichever commit's code made it (an agent rebases it), and the next backend re-attaches the run",

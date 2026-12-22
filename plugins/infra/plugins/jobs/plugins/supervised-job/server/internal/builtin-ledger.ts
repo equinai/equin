@@ -58,6 +58,12 @@ export function isInflightViolation(err: unknown): boolean {
   );
 }
 
+/** What a run is called while it runs — see `SupervisedJobActivity`. */
+export interface RunWords {
+  readonly title: string;
+  readonly doing: string;
+}
+
 /**
  * The built-in ledger's verbs, bound to one job. Every verb takes the database
  * handle at construction so the claim lock can be driven against a throwaway
@@ -71,6 +77,8 @@ export function builtinLedgerFor(
     lockKey: string;
     attempt: number;
     workflowRunId: string;
+    /** What the run is called while it runs; null when its child records an op. */
+    words: RunWords | null;
   }): Promise<string | null>;
   listUnfinished(): Promise<readonly UnfinishedRun[]>;
   setPid(runId: string, pid: number): Promise<void>;
@@ -86,7 +94,7 @@ export function builtinLedgerFor(
      * this backend's pid so the fresh row is not an orphan before the child's
      * pid is known.
      */
-    async claim({ lockKey, attempt, workflowRunId }) {
+    async claim({ lockKey, attempt, workflowRunId, words }) {
       const runId = crypto.randomUUID();
       try {
         await conn.insert(_supervisedJobRuns).values({
@@ -96,6 +104,8 @@ export function builtinLedgerFor(
           pid: process.pid,
           attempt,
           workflowRunId,
+          title: words?.title ?? null,
+          doing: words?.doing ?? null,
         });
         return runId;
       } catch (err) {

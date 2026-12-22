@@ -171,6 +171,10 @@ export const repoLandJob = defineSupervisedJob({
     "Lands an agent's work on a registered repository's main: squash, rebase, the project's check, then the fast-forward — in a process of its own, so a backend switch neither waits on nor cuts it.",
   input: z.object({ landId: repoLandIdKind.schema }),
   channel: repoLandLog,
+  activity: {
+    title: "Land an agent's work on its project",
+    doing: "Landing",
+  },
   acrossSwitch: {
     finish:
       "an agent is waiting for its land, which works in the project's checkout, not this app's code: the land finishes in its slot and the agent's next call answers from its outcome",

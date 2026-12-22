@@ -77,7 +77,6 @@ export default [
       "plugins/conversation-view/plugins/jsonl-viewer/web/components/transcript-view.tsx",
       "plugins/conversation-view/plugins/jsonl-viewer/web/components/turn-section.tsx",
       "plugins/conversation-view/plugins/markdown-extensions/web/internal/code-enhancer.tsx",
-      "plugins/conversation-view/plugins/op-status/web/components/op-status-banner.tsx",
       "plugins/conversation-view/plugins/pending-turn/web/components/pending-turn-card.tsx",
       "plugins/conversation-view/plugins/prompt-templates/web/components/template-chip-bar.tsx",
       "plugins/conversation-view/plugins/prompt-templates/web/components/template-chip.tsx",

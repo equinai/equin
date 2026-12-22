@@ -4,8 +4,13 @@
 // which must never depend on the DB. A backend reads ops from op-store's rows
 // and writes through `appendOpLog` (the server barrel), never from here.
 export { appendOpLogSync } from "./internal/jsonl";
-export { createOpProfiler } from "./internal/profiler";
-export type { OpProfiler, OpProfilerOptions } from "./internal/profiler";
+export { createOpProfiler, PROGRESS_INTERVAL_MS } from "./internal/profiler";
+export type {
+  OpenStepOptions,
+  OpProfiler,
+  OpProfilerOptions,
+  StepHandle,
+} from "./internal/profiler";
 export {
   readOpenWait,
   readOpenWaitInLine,

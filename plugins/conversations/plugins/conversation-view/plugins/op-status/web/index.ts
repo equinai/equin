@@ -1,17 +1,19 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { Conversation } from "@plugins/conversations/plugins/conversation-view/web";
 import { Item } from "@plugins/conversations/plugins/conversation-ui/plugins/item/web";
+import { ThemeEngine } from "@plugins/ui/plugins/theme-engine/web";
 import {
   OpQueueItemActions,
-  OpStatusBanner,
-  opQueueRowPresentation,
   OpenConversationAction,
-} from "./components/op-status-banner";
+  activityRowPresentation,
+} from "./components/activity-panel";
+import { OpStatusBanner } from "./components/op-status-banner";
 import { OpStatusChip } from "./components/op-status-chip";
+import { opStatusTheme } from "./internal/theme";
 
 export default {
   description:
-    "Banner above the prompt input showing the worktree's in-flight op (build / push / check / test / e2e) from the op-store in-flight collection: the wait it is parked in (reason, requeue cycle, its own clock) or the work it is doing, total elapsed and the waited / worked split, expandable into a grouped table (DataView) of the global push queue and every other in-flight op, each row opening its op detail pane. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).",
+    "The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in three groups — the push queue, the builds, checks and tests, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).",
   contributions: [
     Conversation.AbovePromptInput({
       id: "op-status",
@@ -21,7 +23,8 @@ export default {
       component: OpStatusBanner,
     }),
     Item.Chips({ id: "op-status", component: OpStatusChip }),
-    opQueueRowPresentation,
+    activityRowPresentation,
+    ThemeEngine.SubTheme(opStatusTheme),
     OpQueueItemActions({
       id: "open-conversation",
       component: OpenConversationAction,

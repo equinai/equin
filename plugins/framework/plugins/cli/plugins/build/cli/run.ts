@@ -95,7 +95,9 @@ import {
   opPriority,
   printStepBlocks,
   publishLane,
+  asCheckPassStep,
   pushBuildSpan,
+  recordBuildSpansOn,
   reportInterruptedPredecessorSync,
   runCheckSubprocess,
   signalOriginTap,
@@ -946,6 +948,8 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
   // and the op-store reconciler closes the build as interrupted.
   const marker = markWorktreeOpStart(name, "build", buildId);
   profiler.markRequested();
+  // Every profile span from here on is a live step of the op record too.
+  recordBuildSpansOn(profiler);
 
   // The CLI-side build_runs ledger writer, against THIS CHECKOUT's own
   // database. ONE row per invocation, whatever it built: the transcript,
@@ -1191,7 +1195,7 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
     "acquireBuildLock",
     "build:setup",
     "acquire build lock",
-    { wait: true },
+    { wait: true, opStep: false },
   );
   const webDir = resolve(root, WEB_CORE_RELATIVE);
   await profiler.wait("build-lock", () => acquireArtifactLock(root));
@@ -1334,7 +1338,6 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
     },
     { span: buildProfilerStart, log: (line) => console.log(line) },
     async (grant) => {
-
       // The commit this build is FOR — sampled here because the build is
       // admitted and nothing has been read yet, so it brackets every source
       // read the build goes on to make (not before the admission: a build that
@@ -1448,6 +1451,9 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
           "buildOrchestrator",
           "build:deploy",
           "build orchestrator",
+          // A build that failed its checks flushes this too: as a step it
+          // would read as having reached the deploy.
+          { opStep: false },
         )({ peak: orchestratorPeak });
       };
 
@@ -1824,22 +1830,24 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
         // on a data dir a concurrently-running agent's unmerged branch had declared.
         const result = await grant.run(
           (share) =>
-            runCheckSubprocess({
-              root,
-              select: { scope: ["tree", "deploy"] },
-              // The check pass's share of the build's host CPU grant, held
-              // until it exits — the child's type-check spends it per worker,
-              // without re-acquiring host-wide, and the frontend beside it
-              // spends only the rest (`checkPassUnits`).
-              grant: share,
-          // The child derives `check-<buildId>.log` from this — the identical
-          // path this build's failure funnel points at, because both sides
-          // compute it from `basename(root)`. Full, untruncated check output
-          // lands there beside the build's other per-run artifacts; the
-          // captured `lines` (console + transcript) stay summarized.
-              runId: buildId,
-              output: "capture",
-            }),
+            asCheckPassStep(() =>
+              runCheckSubprocess({
+                root,
+                select: { scope: ["tree", "deploy"] },
+                // The check pass's share of the build's host CPU grant, held
+                // until it exits — the child's type-check spends it per worker,
+                // without re-acquiring host-wide, and the frontend beside it
+                // spends only the rest (`checkPassUnits`).
+                grant: share,
+                // The child derives `check-<buildId>.log` from this — the identical
+                // path this build's failure funnel points at, because both sides
+                // compute it from `basename(root)`. Full, untruncated check output
+                // lands there beside the build's other per-run artifacts; the
+                // captured `lines` (console + transcript) stay summarized.
+                runId: buildId,
+                output: "capture",
+              }),
+            ),
           { units: checkPassUnits(grant.units) },
         );
         // Replayed from the child's own settle records, reconciled onto this
@@ -2022,26 +2030,26 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
                   pointers,
                   steps: stepRoster(),
                 }
-            : end.kind === "killed"
-              ? {
-                  ok: false,
-                  headline: `BUILD KILLED — ${failedLabels.length > 0 ? failedLabels.join(", ") : "deploy"} (${end.signal})`,
-                  reason: [
-                    `NOT DEPLOYED. A process ${failedLabels.length === 1 ? "this step" : "these steps"} ran was killed by ${end.signal}`,
-                    `(the OOM killer, a crash, an operator) before it answered: no verdict on the code.`,
-                    ...reason,
-                    ...fanOut,
-                  ],
-                  pointers,
-                  steps: stepRoster(),
-                }
-            : {
-                ok: false,
-                headline: `BUILD FAILED — ${failedLabels.length > 0 ? failedLabels.join(", ") : "deploy"}`,
-                reason: [...reason, ...fanOut],
-                pointers,
-                steps: stepRoster(),
-              };
+              : end.kind === "killed"
+                ? {
+                    ok: false,
+                    headline: `BUILD KILLED — ${failedLabels.length > 0 ? failedLabels.join(", ") : "deploy"} (${end.signal})`,
+                    reason: [
+                      `NOT DEPLOYED. A process ${failedLabels.length === 1 ? "this step" : "these steps"} ran was killed by ${end.signal}`,
+                      `(the OOM killer, a crash, an operator) before it answered: no verdict on the code.`,
+                      ...reason,
+                      ...fanOut,
+                    ],
+                    pointers,
+                    steps: stepRoster(),
+                  }
+                : {
+                    ok: false,
+                    headline: `BUILD FAILED — ${failedLabels.length > 0 ? failedLabels.join(", ") : "deploy"}`,
+                    reason: [...reason, ...fanOut],
+                    pointers,
+                    steps: stepRoster(),
+                  };
         const { exitCode } = end;
         // Close this invocation's build_runs row, BEFORE finalizeBuild releases
         // the recorder pool. One row, one exit code — honest, because the

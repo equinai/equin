@@ -57,11 +57,12 @@
     - `runs`
     - `tag-tree/picker`
     - `wish`
-  - Imported by: 26 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×19
     - `apps-core` ×2
     - `ui` ×2
     - `companions/panel`
+    - `conversations/conversation-view/op-status`
     - `hints`
     - `media/player`
 - Sub-plugins:

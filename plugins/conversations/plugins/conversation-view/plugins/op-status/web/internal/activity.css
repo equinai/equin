@@ -1,0 +1,98 @@
+/* The activity panel's own marks: the progress segments, and the head that
+   tells the own op with its steps. Colours are the palette's, as the panel's
+   sub-theme (`theme.ts`) sets them. */
+
+/* ── Segments: one per phase, or one for the whole run ─────────────────── */
+
+/* The mark is a thin line; its box is a line tall, so it is easy to hover.
+   Its width is the column's. */
+.op-segments {
+  /* Inline: on a phone it leads a line of text. */
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  gap: 3px;
+  width: 5.75rem;
+  height: 1rem;
+}
+.op-segment {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--secondary);
+}
+.op-segment[data-tone="done"] {
+  background: var(--subtle-foreground);
+}
+/* Hollow: it stands in a line, nothing moves. */
+.op-segment[data-tone="waiting"] {
+  background: none;
+  border: 1px solid var(--secondary-foreground);
+}
+.op-segment[data-tone="running"] {
+  background: var(--info);
+  animation: op-segment-breathe 2.4s ease-in-out infinite;
+}
+.op-segment[data-tone="slow"] {
+  background: var(--warning);
+  animation: op-segment-breathe 2.4s ease-in-out infinite;
+}
+/* Counted: filled up to the share done. It moves by itself, so it is still. */
+.op-segment[data-counted] {
+  background: linear-gradient(
+    90deg,
+    var(--info) var(--op-share, 0%),
+    var(--secondary) var(--op-share, 0%)
+  );
+  animation: none;
+}
+@keyframes op-segment-breathe {
+  50% {
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .op-segment[data-tone] {
+    animation: none;
+  }
+}
+
+/* ── The own op's head (local part `OwnOpHead`) ────────────────────────── */
+
+.op-own {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  container-type: inline-size;
+  padding: 14px 16px;
+}
+.op-own-controls {
+  display: block;
+  padding-inline-end: 8px;
+}
+.op-steps {
+  display: flex;
+  gap: 4px;
+}
+.op-step {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.op-step > .op-segment {
+  flex: none;
+}
+.op-step-label {
+  display: flex;
+  gap: 0 6px;
+}
+/* Too narrow for a name and its time side by side. */
+@container (max-width: 32rem) {
+  .op-step-label {
+    flex-direction: column;
+  }
+}

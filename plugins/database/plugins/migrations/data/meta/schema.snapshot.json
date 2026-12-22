@@ -1,6 +1,6 @@
 {
-  "id": "27f63af9-2ab6-40f5-9b4b-2e490b845f87",
-  "prevId": "8f577f00-eeb0-4e5c-8024-77d196ccf1ee",
+  "id": "1f49e7fc-4c2d-43d9-a828-90ec798caf1e",
+  "prevId": "27f63af9-2ab6-40f5-9b4b-2e490b845f87",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16700,6 +16700,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "open_steps": {
+          "name": "open_steps",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "progress": {
+          "name": "progress",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "last_seq": {
           "name": "last_seq",
           "type": "integer",
@@ -19448,6 +19461,25 @@
           "primaryKey": true,
           "notNull": true
         },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "doing": {
+          "name": "doing",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "job_name": {
           "name": "job_name",
           "type": "text",
@@ -19477,13 +19509,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         },
         "finished_at": {
           "name": "finished_at",

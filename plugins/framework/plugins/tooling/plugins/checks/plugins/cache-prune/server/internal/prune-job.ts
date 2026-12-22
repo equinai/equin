@@ -31,6 +31,7 @@ export const checkCachePruneJob = defineSupervisedJob({
     "Deletes old check results and leftover check coordination files, keeping the shared check cache bounded.",
   input: z.object({}),
   channel: pruneLog,
+  activity: { title: "Delete old check results", doing: "Deleting" },
   acrossSwitch: {
     finish:
       "it prunes the host-wide check cache: housekeeping valid whichever commit's code runs it, re-attached by the next backend",

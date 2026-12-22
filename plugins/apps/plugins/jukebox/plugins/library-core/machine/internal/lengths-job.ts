@@ -43,6 +43,10 @@ export const videoLengthsJob = defineSupervisedJob({
     "Reads from YouTube how long each Jukebox song's video is, without playing it, so every song shows its length — and keeps it once its video is removed.",
   input: z.object({}),
   channel: videoLengthsLog,
+  activity: {
+    title: "Read the length of the songs' videos",
+    doing: "Reading",
+  },
   acrossSwitch: {
     finish:
       "each batch writes YouTube's answers for its videos: right whichever commit's code wrote them",

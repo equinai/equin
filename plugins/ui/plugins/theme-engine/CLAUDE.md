@@ -420,10 +420,10 @@ the `""` entry.
     - `ThemeEngine.SubTheme`
     - `ThemeEngine.FixedTheme`
     - `ThemeEngine.ThemeSource`
-  - Slot contributors: 66 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+  - Slot contributors: 67 contributors — full list in [REFERENCE.md](./REFERENCE.md)
     - `ThemeEngine.TokenGroup` ×24
     - `ThemeEngine.Theme` ×18
-    - `ThemeEngine.SubTheme` ×11
+    - `ThemeEngine.SubTheme` ×12
     - `ThemeEngine.VariantGroup` ×6
     - `ThemeEngine.FixedTheme` ×5
     - `ThemeEngine.ThemeSource` ×2
@@ -583,11 +583,12 @@ the `""` entry.
     - `tokenGroupMatchesSearch`
     - `transformValues`
 - Cross-plugin:
-  - Imported by: 92 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 93 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui` ×59
     - `apps` ×25
     - `apps-core` ×2
     - `companions/panel`
+    - `conversations/conversation-view/op-status`
     - `hints`
     - `map`
     - `media/player`

@@ -5577,6 +5577,10 @@
       "name": "@equin/plugin-infra-jobs-supervised-job",
       "version": "0.0.1",
     },
+    "plugins/infra/plugins/jobs/plugins/supervised-job/plugins/running": {
+      "name": "@equin/plugin-infra-jobs-supervised-job-running",
+      "version": "0.0.1",
+    },
     "plugins/infra/plugins/launcher": {
       "name": "@equin/plugin-infra-launcher",
     },
@@ -12076,6 +12080,8 @@
     "@equin/plugin-infra-jobs-in-process": ["@equin/plugin-infra-jobs-in-process@workspace:plugins/infra/plugins/jobs/plugins/in-process"],
 
     "@equin/plugin-infra-jobs-supervised-job": ["@equin/plugin-infra-jobs-supervised-job@workspace:plugins/infra/plugins/jobs/plugins/supervised-job"],
+
+    "@equin/plugin-infra-jobs-supervised-job-running": ["@equin/plugin-infra-jobs-supervised-job-running@workspace:plugins/infra/plugins/jobs/plugins/supervised-job/plugins/running"],
 
     "@equin/plugin-infra-launcher": ["@equin/plugin-infra-launcher@workspace:plugins/infra/plugins/launcher"],
 

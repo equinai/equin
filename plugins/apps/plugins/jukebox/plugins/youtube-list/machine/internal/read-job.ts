@@ -25,6 +25,7 @@ export const youtubeListJob = defineSupervisedJob({
     "Lists a YouTube playlist's or album's videos, so the person can save them to the Jukebox as songs.",
   input: YoutubeListQuerySchema,
   channel: youtubeListLog,
+  activity: { title: "List a playlist's videos", doing: "Reading" },
   acrossSwitch: {
     finish:
       "it writes one list's answer: the videos are right whichever commit's code wrote them",

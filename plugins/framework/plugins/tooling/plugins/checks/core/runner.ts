@@ -118,6 +118,12 @@ export interface RunChecksOptions {
     advisory: boolean,
   ) => void;
   /**
+   * Called as the pass advances: once with `done: 0` when the selection is
+   * known, then as each check settles. `onCheckDone` cannot say it: it is
+   * called for every check together, once the last one has settled.
+   */
+  onProgress?: (count: { done: number; total: number }) => void;
+  /**
    * How many checks may run at once. Omitted, the run is UNBOUNDED — every
    * selected check starts at once, exactly as it did before this gate existed,
    * so nothing a caller did not ask for gets slower. The width is an
@@ -523,6 +529,9 @@ export async function runChecks(
     treeHash,
     selected.map((c) => c.id),
   );
+  // Every selected check, cached and joined ones included, settles once.
+  let settledCount = 0;
+  options.onProgress?.({ done: 0, total: selected.length });
 
   // The exemption manifests, loaded at most once per run and only if some
   // check asks. Each check still READS them through its own `ctx.repo()` (see
@@ -955,6 +964,10 @@ export async function runChecks(
             Math.round(queuedMs),
             outcome?.sharedFrom ?? null,
           );
+          options.onProgress?.({
+            done: ++settledCount,
+            total: selected.length,
+          });
           // The transcript is written as each check SETTLES, not from the print
           // loop below — the loop runs after `Promise.all`, which a hung or
           // killed run reaches never. A check that threw has an outcome too

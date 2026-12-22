@@ -3,6 +3,7 @@
 export type {
   LegacyOpenWait,
   OpClosedBy,
+  OpCount,
   OpEvent,
   OpEventKind,
   OpFoldState,
@@ -17,6 +18,7 @@ export type {
   OpSummary,
   OpWait,
   OpWaitSpan,
+  OpenStep,
   OpenWait,
   OutcomeByKind,
   RawOpRecord,
@@ -28,8 +30,10 @@ export type {
 } from "./internal/types";
 export { BEHIND_LONE_BUILD_REASON, WAIT_KINDS } from "./internal/types";
 export {
+  compareInLine,
   linePosition,
   linePositionText,
+  ordinal,
   waitLineOf,
   waitersAhead,
   yieldsTo,
@@ -48,7 +52,21 @@ export {
   liveTimes,
   orphanedOps,
   reconcilerCompletedEvent,
+  stepPlacement,
   sumWaits,
   toOpRecord,
   toOpRecords,
 } from "./internal/fold";
+export {
+  buildStepName,
+  hasPhases,
+  OP_PHASES,
+  phasesOf,
+} from "./internal/phases";
+export type {
+  BuildSpanPhase,
+  OpPhase,
+  OpPhaseId,
+  OpPhaseState,
+  OpStepName,
+} from "./internal/phases";

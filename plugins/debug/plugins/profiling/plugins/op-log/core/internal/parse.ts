@@ -11,6 +11,9 @@ const KNOWN_EVENT_KINDS: Record<OpEventKind, true> = {
   "wait-promoted": true,
   requeue: true,
   granted: true,
+  "step-start": true,
+  "step-end": true,
+  count: true,
   completed: true,
 };
 

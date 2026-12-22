@@ -28,6 +28,9 @@ is nested-only for the same reason: a top-level check's id also names its op-log
 row, its kill line and its `check-<id>.log` transcript, so adopting a parent's
 would collide.
 
+A top-level run also records its count, checks settled of checks selected, from
+the runner's `onProgress`; a nested one has no profiler, so it writes nothing.
+
 ## Identical concurrent checks share one run
 
 Before the grant, the command hashes the tree (`computeTreeHash`) and keys

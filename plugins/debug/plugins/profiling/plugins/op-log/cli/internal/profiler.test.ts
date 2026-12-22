@@ -1,4 +1,4 @@
-import { describe, expect, setSystemTime, test } from "bun:test";
+import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import {
   foldOpLines,
   liveTimes,
@@ -6,7 +6,12 @@ import {
   type OpSummary,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import type { SleepClockReading } from "@plugins/packages/plugins/sleep-clock/plugins/history/core";
-import { createOpProfiler, type OpProfiler } from "./profiler";
+import { clockStamp } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
+import {
+  createOpProfiler,
+  PROGRESS_INTERVAL_MS,
+  type OpProfiler,
+} from "./profiler";
 
 // These tests drive `createOpProfiler` against an in-memory sink instead of the
 // real `~/.equin/logs/op-log/op-log.jsonl`, so the profiler's record shape — its
@@ -46,7 +51,7 @@ describe("createOpProfiler — injectable sink", () => {
 
 describe("recordStep — one wall clock for every step", () => {
   // `recordStep` takes a WALL start (epoch ms), offset from the wall-clock
-  // `grantedAt` — the same clock as `stepStart`/`stepEnd` and the op's whole
+  // `grantedAt` — the same clock as `step` and the op's whole
   // axis. It used to take a `performance.now()` reading, which pauses while
   // the machine sleeps: after a nap every later step sat too early.
   test("startMs is the wall delta from grantedAt", () => {
@@ -71,26 +76,32 @@ describe("recordStep — one wall clock for every step", () => {
     }
 
     expect(summaryOf(records).steps).toEqual([
-      { name: "early", startMs: 200, durationMs: 10 },
-      { name: "late", startMs: 900, durationMs: 10 },
-      { name: "rounds", startMs: 500, durationMs: 120 },
+      { name: "early", startMs: 200, durationMs: 10, atMs: 200 },
+      { name: "late", startMs: 900, durationMs: 10, atMs: 900 },
+      { name: "rounds", startMs: 500, durationMs: 120, atMs: 500 },
     ]);
   });
 
   test("a step recorded before markGranted pins to 0 (no reference instant yet)", () => {
     const records: OpEvent[] = [];
-    const p = createOpProfiler("check", {
-      ...baseOpts,
-      sink: (r) => records.push(r),
-    });
-
-    // No `markGranted` — there is no reference instant, so the offset is 0.
-    p.recordStep("orphan", 30, Date.now());
-    p.complete("success");
-    p.write();
+    const T = Date.parse("2026-10-08T12:00:00.000Z");
+    setSystemTime(new Date(T));
+    try {
+      const p = createOpProfiler("check", {
+        ...baseOpts,
+        sink: (r) => records.push(r),
+      });
+      // No `markGranted` — there is no reference instant, so the offset is 0.
+      // Where it really was is `atMs`.
+      p.recordStep("orphan", 30, T + 70);
+      p.complete("success");
+      p.write();
+    } finally {
+      setSystemTime();
+    }
 
     expect(summaryOf(records).steps).toEqual([
-      { name: "orphan", startMs: 0, durationMs: 30 },
+      { name: "orphan", startMs: 0, durationMs: 30, atMs: 70 },
     ]);
   });
 });
@@ -330,4 +341,225 @@ describe("createOpProfiler — the v2 event stream", () => {
     );
     expect(results).toEqual(["acquired", "aborted"]);
   });
+});
+
+describe("createOpProfiler — live steps and counts", () => {
+  const T = Date.parse("2026-12-22T10:00:00.000Z");
+  const awakeClock: SleepClockReading = {
+    supported: true,
+    boot: "boot-A",
+    asleepMs: 0,
+    wakeAtMs: null,
+    sleepAtMs: null,
+    atMs: 0,
+    darkWake: null,
+  };
+
+  const push = () => {
+    const records: OpEvent[] = [];
+    const p = createOpProfiler("push", {
+      ...baseOpts,
+      sink: (r) => records.push(r),
+      readSleep: () => awakeClock,
+    });
+    const state = () => foldOpLines(records).get("op-test")!;
+    return { p, records, state };
+  };
+
+  test("`step` is open while its work runs, and ends with it", async () => {
+    const { p, records, state } = push();
+    const out = await p.step("checks", () => {
+      expect(state().openSteps.map((s) => s.name)).toEqual(["checks"]);
+      return 42;
+    });
+    expect(out).toBe(42);
+    expect(state().openSteps).toEqual([]);
+    expect(state().steps.map((s) => s.name)).toEqual(["checks"]);
+    expect(records.map((r) => r.e)).toEqual([
+      "requested",
+      "step-start",
+      "step-end",
+    ]);
+  });
+
+  test("a step whose work throws has ended all the same", async () => {
+    const { p, state } = push();
+    await expect(
+      p.step("fetch", () => {
+        throw new Error("no network");
+      }),
+    ).rejects.toThrow("no network");
+    expect(state().openSteps).toEqual([]);
+    expect(state().steps).toHaveLength(1);
+  });
+
+  test("live and closed read the same steps", async () => {
+    const { p, state } = push();
+    await p.step("fetch", () => undefined);
+    p.recordStep("boot", 200, Date.now());
+    const live = state().steps;
+    p.complete("success");
+    p.write();
+    expect(state().steps).toEqual(live);
+  });
+
+  test("a step still open at the end is in the terminal, once", () => {
+    const { p, records, state } = push();
+    const checks = p.openStep("checks");
+    p.write();
+    checks.end();
+    expect(records.at(-1)?.e).toBe("completed");
+    expect(state().steps.map((s) => s.name)).toEqual(["checks"]);
+    expect(state().openSteps).toEqual([]);
+  });
+
+  test("two open steps of one name end apart; `end` is idempotent", () => {
+    const { p, state } = push();
+    const a = p.openStep("checks");
+    p.openStep("checks");
+    a.end(5);
+    a.end(9);
+    expect(state().openSteps).toHaveLength(1);
+    expect(state().steps.map((s) => s.durationMs)).toEqual([5]);
+  });
+
+  test("a step begun elsewhere starts there, a nap since left out", () => {
+    setSystemTime(new Date(T));
+    try {
+      const records: OpEvent[] = [];
+      let reading = awakeClock;
+      const p = createOpProfiler("push", {
+        ...baseOpts,
+        sink: (r) => records.push(r),
+        readSleep: () => reading,
+      });
+      p.markRequested();
+      setSystemTime(new Date(T + 10_000));
+      reading = { ...awakeClock, asleepMs: 6_000 };
+      p.openStep("checks", {
+        startedAt: clockStamp(T + 1_000, { boot: "boot-A", asleepMs: 0 }),
+      }).end();
+      const [step] = foldOpLines(records).get("op-test")!.steps;
+      expect(step?.atMs).toBe(1_000);
+      // 9 s of wall, 6 of them asleep.
+      expect(step!.durationMs).toBeGreaterThanOrEqual(3_000);
+      expect(step!.durationMs).toBeLessThan(4_000);
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  test("an op begun by an earlier process is requested then", () => {
+    setSystemTime(new Date(T));
+    try {
+      const records: OpEvent[] = [];
+      const p = createOpProfiler("push", {
+        ...baseOpts,
+        sink: (r) => records.push(r),
+        readSleep: () => awakeClock,
+        startedAt: clockStamp(T - 4_000, { boot: "boot-A", asleepMs: 0 }),
+      });
+      p.recordStep("boot", 4_000, T - 4_000);
+      const [requested, boot] = records;
+      expect(requested).toMatchObject({
+        at: new Date(T - 4_000).toISOString(),
+        t: 0,
+      });
+      expect(boot!.t).toBeGreaterThanOrEqual(4_000);
+      expect(boot).toMatchObject({ e: "step-end", atMs: 0, durationMs: 4_000 });
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  test("a check's own steps wait for the terminal", () => {
+    const records: OpEvent[] = [];
+    const p = createOpProfiler("check", {
+      ...baseOpts,
+      sink: (r) => records.push(r),
+    });
+    p.markRequested();
+    p.recordStep("type-check", 10, Date.now());
+    expect(records.map((r) => r.e)).toEqual(["requested"]);
+    p.write();
+    expect(summaryOf(records).steps).toHaveLength(1);
+  });
+
+  test("the first count is written at once, then the latest is never lost; none follows the terminal", async () => {
+    const { p, records, state } = push();
+    for (let done = 0; done <= 500; done++) p.progress({ done, total: 500 });
+    expect(state().progress).toEqual({ done: 0, total: 500 });
+    const ended = push();
+    ended.p.progress({ done: 1, total: 2 });
+    ended.p.progress({ done: 2, total: 2 });
+    ended.p.write();
+    await Bun.sleep(PROGRESS_INTERVAL_MS + 200);
+    expect(state().progress).toEqual({ done: 500, total: 500 });
+    expect(records.filter((r) => r.e === "count")).toHaveLength(2);
+    expect(ended.records.at(-1)?.e).toBe("completed");
+  }, 20_000);
+});
+
+describe("an event that cannot be written", () => {
+  const broken = (refuse: (e: OpEvent) => boolean) => {
+    const records: OpEvent[] = [];
+    const p = createOpProfiler("push", {
+      opId: "op-1",
+      branch: "b",
+      opSlug: "s",
+      sink: (e) => {
+        if (refuse(e)) throw new Error("ENOSPC");
+        records.push(e);
+      },
+    });
+    return { p, records };
+  };
+
+  test("a step or a count: said once, the work and the record go on", async () => {
+    const errors = spyOn(console, "error").mockImplementation(() => {});
+    const { p, records } = broken((e) => /^(step|count)/.test(e.e));
+    p.markRequested();
+    expect(await p.step("commit", () => 7)).toBe(7);
+    await expect(
+      p.step("rebase", () => Promise.reject(new Error("work"))),
+    ).rejects.toThrow("work");
+    p.progress({ done: 1, total: 2 });
+    p.complete("error");
+    p.write();
+    expect(errors).toHaveBeenCalledTimes(1);
+    errors.mockRestore();
+    expect(records.map((r) => r.e)).toEqual(["requested", "completed"]);
+    expect(summaryOf(records).steps.map((s) => s.name)).toEqual([
+      "commit",
+      "rebase",
+    ]);
+  });
+
+  test("any other event throws, as the append does", () => {
+    const { p } = broken((e) => e.e === "wait-start" || e.e === "completed");
+    p.markRequested();
+    expect(() => p.waitStart("push-mutex")).toThrow("ENOSPC");
+    expect(() => p.write()).toThrow("ENOSPC");
+  });
+});
+
+test("a push-mutex wait carries its priority, and its promotion", () => {
+  const records: OpEvent[] = [];
+  const p = createOpProfiler("push", {
+    opId: "op-1",
+    branch: "b",
+    opSlug: "s",
+    sink: (e) => records.push(e),
+  });
+  p.waitPromoted();
+  p.waitStart("push-mutex", null, "low");
+  p.waitPromoted();
+  const { openWait } = foldOpLines(records).get("op-1")!;
+  expect(openWait).toMatchObject({ kind: "push-mutex", priority: "low" });
+  expect(openWait?.promotedAt).toBeDefined();
+  expect(records.map((r) => r.e)).toEqual([
+    "requested",
+    "wait-start",
+    "wait-promoted",
+  ]);
 });

@@ -44,6 +44,12 @@ per test file, at most `cpuBudget().B`; the acquire hands back what it could
 get), and each runner in turn spends all of it: bun:test as that many
 concurrent one-file processes, vitest as `--maxWorkers=<units>`.
 
+Its op records one count, test files done of all files, over both runners.
+bun:test files count as their processes end. vitest's are followed live: a small
+reporter (`test/vitest-file-count.ts`) appends one byte per finished file to a
+file in the run's scratch dir, which the command follows (`cli/dom-file-count.ts`).
+Where that watch cannot be armed the count moves once, at the end.
+
 The two classification failures (a file in neither scope, no files at all) are
 refused **before** the op, so a wrong path never queues for a host slot to be
 told it was wrong.
@@ -296,6 +302,7 @@ queueing for a grant, writes its own record (the leader's runners,
 - Cli:
   - Uses:
     - `framework/cli/op-runtime.DirectOpFlight`
+    - `framework/cli/op-runtime.followingFile`
     - `framework/cli/op-runtime.withDirectOp`
     - `framework/cli/test/main-standing.FailingFile`
     - `framework/cli/test/main-standing.mainSlug`

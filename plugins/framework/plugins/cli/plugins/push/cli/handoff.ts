@@ -9,12 +9,20 @@ import {
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { readFileSync } from "@plugins/packages/plugins/timed-fs/core";
 import { CLI_NAME } from "@plugins/framework/plugins/cli/plugins/cli-name/core";
-import type { OpProfiler } from "@plugins/debug/plugins/profiling/plugins/op-log/cli";
+import type {
+  OpProfiler,
+  StepHandle,
+} from "@plugins/debug/plugins/profiling/plugins/op-log/cli";
+import type { OpStepName } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
+import { followingFile } from "@plugins/framework/plugins/cli/plugins/op-runtime/cli";
 import type { Grant } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { spawnPassthrough } from "@plugins/infra/plugins/spawn/core";
 import { stampOfWallInstant } from "@plugins/infra/plugins/host/plugins/machine-sleep/server";
 import { clockStampNow } from "@plugins/packages/plugins/sleep-clock/core";
-import { awakeBetween } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
+import {
+  awakeBetween,
+  type ClockStamp,
+} from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
 
 // The hand-off between a push and its LAND PHASE — everything after the rebase,
 // run as a child on the rebased code (`./land.ts`).
@@ -29,16 +37,28 @@ import { awakeBetween } from "@plugins/packages/plugins/sleep-clock/plugins/stam
 // (research/2026-11-06-cli-push-post-rebase-handoff.md).
 //
 // So the push driver, after the rebase, does only this: spawn the land phase,
-// wait, record what it reports. The driver keeps holding the push mutex and the
-// host grant — the land phase runs INSIDE that hold (the grant handed down by
-// env like the checks' — a share of the whole grant, `share.env()` → `inheritedGrant()`), so nothing is
-// re-queued and the lock never crosses a process.
+// record what it reports as it reports it, wait. The driver keeps holding the
+// push mutex and the host grant — the land phase runs INSIDE that hold (the
+// grant handed down by env like the checks' — a share of the whole grant,
+// `share.env()` → `inheritedGrant()`), so nothing is re-queued and the lock
+// never crosses a process.
 //
 // This file is the WHOLE contract between two versions of the code: the driver
 // is the checkout's code before the rebase, the land phase after it. Every shape
 // here carries `v`; a reader that meets a `v` it does not know fails loudly.
 // Change a shape → bump `v`, and keep reading the previous one until no
 // checkout older than the change is left to push.
+//
+// Neither side can be asked to upgrade, so the REPORT's version is agreed: the
+// driver says in the payload the newest it reads (`reads`), and the land phase
+// writes that one or its own newest, whichever is older. Report v2 added
+// `open`, the step in progress. Every pairing lands:
+//   - older driver, newer land phase: the payload names no version, so the
+//     report is v1; its steps are recorded together once the phase has exited;
+//   - newer driver, older land phase: it drops the key it does not know from
+//     the payload (still v1, on purpose: it refuses any other `v`) and reports
+//     v1, which the driver reads. A finished step then shows as it ends, and
+//     the one in progress does not show.
 
 /** What the driver hands the land phase (env `PUSH_LAND`, JSON). */
 const LandPayload = z.object({
@@ -49,6 +69,8 @@ const LandPayload = z.object({
   mode: z.enum(["worktree", "from-main"]),
   /** Where the land phase writes its report (`worktreeArtifacts.pushLand`). */
   report: z.string().min(1),
+  /** The newest report version the driver reads. Absent: 1, an older driver's. */
+  reads: z.number().int().positive().optional(),
 });
 export type LandPayload = z.infer<typeof LandPayload>;
 
@@ -62,15 +84,26 @@ const LandStep = z.object({
   durationMs: z.number(),
 });
 
-/** What the land phase reports back, rewritten as each step ends. */
-const LandReport = z.object({
+const LandReportV1 = z.object({
   v: z.literal(1),
   /** When the land phase's own code began — after its bootstrap and install. */
   startedAtMs: z.number(),
   steps: z.array(LandStep),
   outcome: LandOutcome.optional(),
 });
+
+const LandReportV2 = LandReportV1.extend({
+  v: z.literal(2),
+  /** The step in progress; `null` between two. */
+  open: LandStep.omit({ durationMs: true }).nullable(),
+});
+
+/** What the land phase reports back, rewritten as each step starts and ends. */
+const LandReport = z.discriminatedUnion("v", [LandReportV1, LandReportV2]);
 type LandReport = z.infer<typeof LandReport>;
+
+/** The newest report version this code writes and reads. */
+const REPORT_VERSION = 2;
 
 /**
  * The land phase's payload, when this process IS one; else `undefined`. Taken
@@ -93,40 +126,67 @@ export function takeLandPayload(): LandPayload | undefined {
 
 /** The land phase's side of the report: one step at a time, then the outcome. */
 export interface LandReporter {
-  stepStart(name: string): void;
-  stepEnd(name: string): void;
+  /** Do `fn` as the step `name`, reported when it starts and when it ends. */
+  step<T>(name: OpStepName<"push">, fn: () => Promise<T>): Promise<T>;
   complete(outcome: LandOutcome): void;
 }
 
-export function openLandReport(path: string): LandReporter {
-  const report: LandReport = { v: 1, startedAtMs: Date.now(), steps: [] };
-  const starts = new Map<string, { wallMs: number; awakeMs: number }>();
-  // Atomic: the driver reads it after the phase exits, however it exits, and a
-  // half-written file must not read as no report at all.
+export function openLandReport(
+  payload: Pick<LandPayload, "report" | "reads">,
+): LandReporter {
+  const { report: path, reads = 1 } = payload;
+  const startedAtMs = Date.now();
+  const steps: z.infer<typeof LandStep>[] = [];
+  let open: { name: string; startedAtMs: number } | null = null;
+  let outcome: LandOutcome | undefined;
+  let said = false;
+  // Atomic: the driver reads it while the phase runs and after it exits,
+  // however it exits, and must never meet a half-written one.
   const flush = (): void => {
+    const common = { startedAtMs, steps, outcome };
+    const report: LandReport =
+      Math.min(reads, REPORT_VERSION) < 2
+        ? { v: 1, ...common }
+        : { v: 2, ...common, open };
     const tmp = `${path}.${String(process.pid)}.tmp`;
     writeFileSync(tmp, JSON.stringify(report));
     renameSync(tmp, path);
   };
   flush();
-  return {
-    stepStart: (name) => {
-      starts.set(name, { wallMs: Date.now(), awakeMs: performance.now() });
-    },
-    stepEnd: (name) => {
-      const start = starts.get(name);
-      if (start === undefined)
-        throw new Error(`push: step ${name} never started`);
-      starts.delete(name);
-      report.steps.push({
-        name,
-        startedAtMs: start.wallMs,
-        durationMs: Math.round(performance.now() - start.awakeMs),
-      });
+  // A step is for display: one that cannot be written must not stop a landing.
+  // The outcome's write, below, is what the driver acts on, and throws.
+  const show = (): void => {
+    try {
       flush();
+    } catch (err) {
+      if (said) return;
+      said = true;
+      console.error("push: a step of the land phase may not show:", err);
+    }
+  };
+  return {
+    step: async (name, fn) => {
+      if (open !== null)
+        throw new Error(
+          `push: step ${name} started inside ${open.name}; the report holds one step at a time`,
+        );
+      const started = { name, startedAtMs: Date.now() };
+      const from = performance.now();
+      open = started;
+      show();
+      try {
+        return await fn();
+      } finally {
+        open = null;
+        steps.push({
+          ...started,
+          durationMs: Math.round(performance.now() - from),
+        });
+        show();
+      }
     },
-    complete: (outcome) => {
-      report.outcome = outcome;
+    complete: (o) => {
+      outcome = o;
       flush();
     },
   };
@@ -143,6 +203,55 @@ function readLandReport(path: AppPath): LandReport | undefined {
     throw err;
   }
   return LandReport.parse(JSON.parse(text));
+}
+
+/**
+ * Records the land phase on the push's op, from its report. `apply` may be
+ * given any report the phase wrote, in order, however many were missed in
+ * between: a step seen in progress is closed with the length the phase
+ * measured, one that began and ended unseen is recorded whole.
+ */
+function recordLandPhase(
+  profiler: OpProfiler<"push">,
+  spawned: ClockStamp,
+): { apply(report: LandReport): void; end(): void } {
+  // The phase's boot — its bootstrap and the install of the rebased lockfile —
+  // is under way until its own first line.
+  const boot = profiler.openStep("land-boot", { startedAt: spawned });
+  let recorded = 0;
+  let open: { startedAtMs: number; handle: StepHandle } | null = null;
+  return {
+    apply: (report) => {
+      // awake: the child's instants are wall ones, from another process.
+      const now = clockStampNow();
+      boot.end(
+        awakeBetween(spawned, stampOfWallInstant(report.startedAtMs, now))
+          .awakeMs,
+      );
+      for (const step of report.steps.slice(recorded)) {
+        if (open?.startedAtMs === step.startedAtMs) {
+          open.handle.end(step.durationMs);
+          open = null;
+        } else {
+          profiler.recordStep(step.name, step.durationMs, step.startedAtMs);
+        }
+      }
+      recorded = report.steps.length;
+      const under = report.v === 1 ? null : report.open;
+      if (under !== null && open === null)
+        open = {
+          startedAtMs: under.startedAtMs,
+          handle: profiler.openStep(under.name, {
+            startedAt: stampOfWallInstant(under.startedAtMs, now),
+          }),
+        };
+    },
+    // The phase is gone: whatever it left open ended with it.
+    end: () => {
+      boot.end();
+      open?.handle.end();
+    },
+  };
 }
 
 export type LandResult =
@@ -177,42 +286,52 @@ export async function runLandPhase(opts: {
     pushId: opts.pushId,
     mode: opts.mode,
     report: reportPath,
+    reads: REPORT_VERSION,
   };
-  const spawned = clockStampNow();
-  // The land phase is the driver's whole remaining work: it is handed every
-  // unit of the grant, reserved for it until it exits.
-  const { exitCode } = await opts.grant.run(
-    (share) =>
-      spawnPassthrough([join(root, CLI_NAME), "push"], {
-        cwd: root,
-        env: {
-          ...process.env,
-          ...share.env(),
-          ...envEntries({
-            FROZEN_LOCKFILE: "1",
-            PUSH_LAND: JSON.stringify(payload),
-          }),
+  const live = recordLandPhase(profiler, clockStampNow());
+  const run = () =>
+    // The land phase is the driver's whole remaining work: it is handed every
+    // unit of the grant, reserved for it until it exits.
+    opts.grant.run(
+      (share) =>
+        spawnPassthrough([join(root, CLI_NAME), "push"], {
+          cwd: root,
+          env: {
+            ...process.env,
+            ...share.env(),
+            ...envEntries({
+              FROZEN_LOCKFILE: "1",
+              PUSH_LAND: JSON.stringify(payload),
+            }),
+          },
+          stdin: "inherit",
+        }),
+      { units: opts.grant.units },
+    );
+  let exitCode: number;
+  try {
+    // Followed, so each step shows on the op as it starts and ends. Armed
+    // before the spawn, which may replace the node_modules the watcher is
+    // loaded from. Its look after the exit records what the watch missed: a
+    // phase that wrote and exited at once may not have been heard at all.
+    ({ exitCode } = await followingFile(
+      {
+        file: reportPath,
+        name: "push-land-report",
+        what: "push: the land phase's steps",
+        look: () => {
+          const report = readLandReport(reportPath);
+          if (report !== undefined) live.apply(report);
         },
-        stdin: "inherit",
-      }),
-    { units: opts.grant.units },
-  );
+      },
+      run,
+    ));
+  } finally {
+    live.end();
+  }
+  // The outcome. None: the phase died before its own code ran.
   const report = readLandReport(reportPath);
   rmSync(reportPath, { force: true });
-
-  // The land phase's boot — its bootstrap and the install of the rebased
-  // lockfile — up to its own first line, then each step it ran.
-  // awake: the child's first line is a wall instant from another process.
-  const now = clockStampNow();
-  const bootEnd =
-    report === undefined ? now : stampOfWallInstant(report.startedAtMs, now);
-  profiler.recordStep(
-    "land-boot",
-    awakeBetween(spawned, bootEnd).awakeMs,
-    spawned.wallMs,
-  );
-  for (const step of report?.steps ?? [])
-    profiler.recordStep(step.name, step.durationMs, step.startedAtMs);
 
   if (exitCode === 0) {
     if (report?.outcome === "success") return { kind: "success" };

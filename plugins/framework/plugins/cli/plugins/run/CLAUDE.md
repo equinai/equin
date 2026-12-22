@@ -144,6 +144,9 @@ with. Two kinds:
   `./equin await` skips it for the same reason (`./equin await script` still
   waits on one).
 
+Neither kind records a count of work done: no script reports one, and a guess
+would be worse than none.
+
 ### A heavy script takes a memory share before it starts
 
 How heavy a script is cannot be declared (the heavy ones are one-off

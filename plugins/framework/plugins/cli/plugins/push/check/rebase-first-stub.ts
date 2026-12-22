@@ -9,7 +9,8 @@
  * 1. `./equin` invokes it FIRST — the only lines above it are `set -e` and the
  *    `cd` to the checkout. A step put above it (the data-root script, the
  *    process naming, the bun guard's doctor) would run the branch's old copy
- *    again before the rebase.
+ *    again before the rebase. Inside its block, only plain assignments and the
+ *    one line that reads the clock may precede it.
  * 2. The stub reaches nothing in the repo and nothing but git and sh: no `bun`,
  *    no `./equin`, no repo path, no sourced script. Its printed messages (the
  *    heredoc) may name `./equin`; its commands may not.
@@ -46,6 +47,10 @@ const PUSH_GUARD = /^if \[ "\$\{1:-\}" = push \]/;
 
 const ALLOWED_PREAMBLE = ["set -e", 'cd "$(dirname "$0")"'];
 
+/** Notes when the push was typed: `date` is POSIX, and nothing main changes. */
+const READS_CLOCK =
+  /^started=\$\{EQUIN_PUSH_STARTED_AT:-\$\(date \+%s\)\} \|\| started=$/;
+
 export function wrapperFindings(equin: string): string[] {
   const lines = commandLines(equin);
   const guard = lines.findIndex((l) => PUSH_GUARD.test(l.text));
@@ -64,10 +69,14 @@ export function wrapperFindings(equin: string): string[] {
         (l) =>
           `${before(l)}; only ${ALLOWED_PREAMBLE.map((p) => `\`${p}\``).join(" and ")} may.`,
       ),
-    // Inside the block, only plain variable assignments may precede it.
+    // Inside the block, only plain assignments and the clock may precede it.
     ...lines
       .slice(guard + 1, invoked)
-      .filter((l) => !/^[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_]*$/.test(l.text))
+      .filter(
+        (l) =>
+          !READS_CLOCK.test(l.text) &&
+          !/^[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_]*$/.test(l.text),
+      )
       .map((l) => `${before(l)}, inside its block.`),
   ];
 }

@@ -483,7 +483,7 @@ export function createValveDeps(): ValveDeps {
         reason === EXCLUSIVE_RUNNING_REASON
           ? "held: waiting for an agent build that started alone under duress"
           : "held: host under duress",
-        { wait: true },
+        { wait: true, opStep: false },
       );
     },
     onHoldEnd: (result) => {

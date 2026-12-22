@@ -524,12 +524,12 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/surface-parts` ×49
     - `ui/tokens/density` ×10
     - `ui/tokens/color-palette` ×6
-  - Imported by: 43 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 44 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×14
     - `debug` ×11
     - `primitives` ×5
     - `tasks` ×5
-    - `conversations` ×3
+    - `conversations` ×4
     - `auth`
     - `backup`
     - `infra/background/catalog`
@@ -562,7 +562,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `companions/menu-bar` (1 debt)
     - `companions/panel` (1 debt)
     - `config_v2` (7 debt)
-    - `conversations` (72 debt)
+    - `conversations` (71 debt)
     - `debug` (47 debt)
     - `fields/date` (1 debt)
     - `fields/formatted-text` (1 debt)

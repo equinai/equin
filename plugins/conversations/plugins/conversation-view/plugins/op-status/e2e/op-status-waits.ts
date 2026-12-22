@@ -1,16 +1,18 @@
 /**
- * The op-status banner and chip read what an op is WAITING on, live, off the op
- * log (plan: research/2026-09-29-global-unified-op-status.md, "Verification").
+ * The activity panel and the sidebar chip read what an op is WAITING on and how
+ * far it got, live, off the op log (plans:
+ * research/2026-09-29-global-unified-op-status.md, "Verification", and
+ * research/2026-12-22-global-activity-tree-live-op-phases.md).
  *
  * A synthetic op (`../scripts/synthetic-op.ts`, a real process driving the real
  * writers) runs in THIS checkout's namespace on branch `e2e-synthetic`:
  *
  *  1. flocked marker + `requested` + `wait-start duress-valve`
- *     (reason "cluster-onset: loadRatio", cycle 2) → the banner reads
- *     "held: host under duress … requeue #2" and the conversation's sidebar chip
- *     is the hourglass;
- *  2. `wait-end` + `granted` → the banner reads "Build — Building", no hourglass;
- *  3. `completed` → the synthetic build leaves the banner, and its row is in the
+ *     (reason "cluster-onset: loadRatio", cycle 2) → the panel's head reads
+ *     "Waiting to build", "held: host under duress …", the row's tooltip names
+ *     the requeue, and the conversation's sidebar chip is the hourglass;
+ *  2. `wait-end` + `granted` → the head reads "Building", no hourglass;
+ *  3. `completed` → the synthetic build leaves the panel, and its row is in the
  *     history (the op detail pane, `opsHistory`) as Success;
  *  4. kill variant: a second synthetic op is SIGKILLed while parked, with no
  *     terminal. Only main's reconciler appends the interrupted close, so this
@@ -18,6 +20,10 @@
  *     main runs the op-store code. Without the flag it says so and SKIPS the
  *     assertion, then closes the dead op itself through the helper's
  *     reconciler stand-in so no dead row lingers in the banner.
+ *
+ *  5. a synthetic push goes through its phases (`run-push`): preparing →
+ *     waiting in the push queue → rebase → checks → publish, each named by its
+ *     row; then a counted check (`run-check`) reads "Checking, 29 of 41".
  *
  * The run itself is an `e2e` op in the same namespace, so the banner keeps
  * showing that one after step 3 — the check is that the synthetic BUILD is gone.
@@ -42,7 +48,10 @@ import {
 import { waitFor } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
 import {
   LIVE_TIMEOUT_MS,
+  OWN_HEAD,
   closeSynthetic,
+  expandBanner,
+  rowTooltip,
   startSynthetic,
   waitBanner,
   type Synthetic,
@@ -66,11 +75,45 @@ const NAV_TIMEOUT_MS = 180_000;
 // The reconciler tick is 30 s; a SIGKILL leaves no filesystem event.
 const RECONCILE_TIMEOUT_MS = 40_000;
 
-const CHIP = '[data-ui-owner^="OpStatusChip@"]';
-const HOURGLASS = 'use[href$="-hourglass-empty"]';
+const CHIP =
+  '[data-contribution-id="conversations.conversation-view.op-status:op-status"]';
+const HOURGLASS = '[data-icon="hourglass-empty"]';
 // The sidebar row of the conversation on screen.
 const ACTIVE_ROW =
   'button[aria-current="true"]:has([data-ui-owner^="ConversationItem@"])';
+
+/**
+ * Bring the active row on screen with the wheel, as a person would: the
+ * sidebar's virtual list does not follow `scrollIntoViewIfNeeded`.
+ */
+async function wheelToActiveRow(page: Page): Promise<boolean> {
+  const row = page.locator(ACTIVE_ROW).first();
+  const height = page.viewportSize()?.height ?? 0;
+  const inView = async () => {
+    const box = await row.boundingBox();
+    if (box === null) return { seen: false, off: 0 };
+    // Clear of the sidebar's own header and footer.
+    const off = box.y - height / 2;
+    return { seen: Math.abs(off) < height / 4, off };
+  };
+  const list = await page
+    .locator('[data-ui-owner^="ConversationItem@"]')
+    .first()
+    .boundingBox();
+  if (list === null) return false;
+  await page.mouse.move(list.x + 20, height / 2);
+  const done = await waitFor(
+    async () => {
+      const at = await inView();
+      if (!at.seen) await page.mouse.wheel(0, at.off);
+      return at.seen;
+    },
+    (seen) => seen,
+    { timeoutMs: LIVE_TIMEOUT_MS },
+  );
+  await page.mouse.move(height, 0);
+  return done.ok;
+}
 
 async function detailText(page: Page, opId: string): Promise<string> {
   await page.goto(pathUrl(`/debug/profiling/op-profile/${opId}`), {
@@ -121,20 +164,28 @@ await withBrowser(async (h) => {
     r.note(`synthetic op ${op.opId}`);
     const held = await waitBanner(
       page,
-      (t) => t.includes("host under duress") && t.includes("requeue #2"),
+      (t) => t.includes("Waiting to build") && t.includes("host under duress"),
     );
     r.ok(
-      "banner: held: host under duress … requeue #2",
+      "head: Waiting to build, held: host under duress",
       held.ok,
       `banner text: ${JSON.stringify(held.value)}`,
     );
     r.ok(
-      "banner names the build and the trip reason",
-      held.value.includes(
-        "Build — held: host under duress (cluster-onset: loadRatio)",
-      ),
+      "head names the trip reason",
+      held.value.includes("(cluster-onset: loadRatio)"),
       `banner text: ${JSON.stringify(held.value)}`,
     );
+    await expandBanner(page);
+    const tooltip = await rowTooltip(page, "host under duress");
+    r.ok(
+      "row tooltip: the reason, with its requeue",
+      tooltip.includes("requeue #2"),
+      `tooltip: ${JSON.stringify(tooltip)}`,
+    );
+    await page.mouse.move(0, 0);
+    // A sidebar row reads nothing of its own while it is scrolled out of view.
+    r.ok("the active sidebar row is on screen", await wheelToActiveRow(page));
     const chipHourglass = await waitFor(
       () => page.locator(`${ACTIVE_ROW} ${CHIP} ${HOURGLASS}`).count(),
       (n) => n === 1,
@@ -150,11 +201,9 @@ await withBrowser(async (h) => {
     // ── 2. granted: working ──────────────────────────────────────────────────
     op.advance(1);
     r.ok("synthetic op appended wait-end + granted", await op.step(1));
-    const working = await waitBanner(page, (t) =>
-      t.includes("Build — Building"),
-    );
+    const working = await waitBanner(page, (t) => t.includes("Building"));
     r.ok(
-      "banner: Build — Building",
+      "head: Building",
       working.ok,
       `banner text: ${JSON.stringify(working.value)}`,
     );
@@ -175,7 +224,7 @@ await withBrowser(async (h) => {
     op.advance(2);
     r.ok("synthetic op appended completed and released", await op.step(2));
     await op.exited;
-    const gone = await waitBanner(page, (t) => !t.includes("Build —"));
+    const gone = await waitBanner(page, (t) => !t.includes("Building"));
     r.ok(
       "banner: the synthetic build is gone",
       gone.ok,
@@ -205,7 +254,7 @@ await withBrowser(async (h) => {
     if (mainReconciles) {
       const closed = await waitBanner(
         page,
-        (t) => !t.includes("Build —"),
+        (t) => !t.includes("host under duress"),
         RECONCILE_TIMEOUT_MS,
       );
       r.ok(
@@ -228,7 +277,10 @@ await withBrowser(async (h) => {
           "helper's reconciler stand-in instead, so no dead row lingers.",
       );
       await closeSynthetic(victim.opId);
-      const closed = await waitBanner(page, (t) => !t.includes("Build —"));
+      const closed = await waitBanner(
+        page,
+        (t) => !t.includes("host under duress"),
+      );
       r.ok(
         "stand-in close reaches the banner",
         closed.ok,
@@ -242,6 +294,81 @@ await withBrowser(async (h) => {
       );
       await snap(page, out, "4-interrupted");
     }
+
+    // ── 5. a push through its phases, then a counted check ───────────────────
+    await openConversation();
+    const push = startSynthetic(dir, slug, "push", "run-push");
+    started.push(push);
+    r.ok("synthetic push preparing", await push.step(0));
+    await waitBanner(page, (t) => t.includes("Preparing to push"));
+    await expandBanner(page);
+    // Each step reaches the page that is already open: its row, the head and
+    // the row's tooltip all move without a reload.
+    await page.evaluate(() => {
+      document.documentElement.dataset.e2eSamePage = "";
+    });
+    const pushStates: [
+      step: number,
+      says: string,
+      head: RegExp,
+      tip: string,
+    ][] = [
+      [0, "Preparing", /Preparing to push/, "Prepare"],
+      [1, "in line", /Next to land|in line to land/, "Wait"],
+      [2, "Landing, rebase", /Pushing/, "Rebase"],
+      [3, "Landing, checks", /Pushing/, "Checks, 29 of 41 done"],
+      [4, "Landing, publish", /Pushing/, "Publish"],
+    ];
+    for (const [step, says, head, tip] of pushStates) {
+      push.advance(step);
+      await push.step(step);
+      const shown = await waitBanner(page, (t) => t.includes(says));
+      r.ok(
+        `push at step ${step}: "${says}"`,
+        shown.ok,
+        `banner text: ${JSON.stringify(shown.value)}`,
+      );
+      const headText = await page.locator(OWN_HEAD).innerText();
+      r.ok(
+        `push at step ${step}: the head says ${head.source}`,
+        head.test(headText),
+        `head: ${JSON.stringify(headText)}`,
+      );
+      const told = await rowTooltip(page, tip);
+      r.ok(`push at step ${step}: its tooltip tells "${tip}"`, told !== "");
+      r.note(`tooltip: ${JSON.stringify(told)}`);
+      await snap(page, out, `5-push-${step}`);
+      await page.mouse.move(0, 0);
+    }
+    r.ok(
+      "all of it on one page, never reloaded",
+      await page.evaluate(
+        () => document.documentElement.dataset.e2eSamePage === "",
+      ),
+    );
+    push.advance(5);
+    await push.exited;
+
+    const check = startSynthetic(dir, slug, "check", "run-check");
+    started.push(check);
+    r.ok("synthetic check waiting", await check.step(0));
+    const checkWaits = await waitBanner(page, (t) =>
+      t.includes("Waiting to check"),
+    );
+    r.ok("check: Waiting to check", checkWaits.ok);
+    check.advance(1);
+    await check.step(1);
+    const counted = await waitBanner(page, (t) =>
+      t.includes("Checking, 29 of 41"),
+    );
+    r.ok(
+      "check: Checking, 29 of 41",
+      counted.ok,
+      `banner text: ${JSON.stringify(counted.value)}`,
+    );
+    await snap(page, out, "5-check");
+    check.advance(2);
+    await check.exited;
   } finally {
     // Never leave a synthetic op parked (or its row open) behind a failure.
     for (const s of started) {

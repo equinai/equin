@@ -195,6 +195,8 @@ export const projectRunJob = defineSupervisedJob({
     "Runs a registered project's declared command (a land's check, an agent's run_project_command) under the host's CPU grants, recording it as a `project` op and a project run.",
   input: z.object({ runId: projectRunIdKind.schema }),
   channel: projectRunsLog,
+  // Its child is an `./equin` command, whose op the list already shows.
+  activity: { ownOp: true },
   acrossSwitch: {
     finish:
       "an agent or a land is waiting for this command's verdict, and the command runs in the project's checkout, not in this app's code: the next backend re-attaches the run and closes its row",

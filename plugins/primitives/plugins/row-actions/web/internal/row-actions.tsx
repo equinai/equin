@@ -795,6 +795,13 @@ function useRowReached(
   return [sentinelRef, reached];
 }
 
+/**
+ * A pinned cluster whose actions all render nothing for this row is not drawn:
+ * its scrim would fade the row's content on hover with no button to show.
+ */
+const DRAWS_NOTHING_HIDDEN =
+  "not-has-[button,a,svg,img,[role],[tabindex]]:hidden";
+
 function RowActionsCluster(
   props: RowActionsProps & {
     handoffRef: RefObject<"first" | "last" | null>;
@@ -882,7 +889,7 @@ function RowActionsCluster(
               to={pin}
               offset="xs"
               mask={chrome !== "float"}
-              className={outer}
+              className={cn(DRAWS_NOTHING_HIDDEN, outer)}
             >
               {cluster()}
             </Pin>

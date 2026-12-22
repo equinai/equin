@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { tmpChurnLines } from "./tmp-churn";
+import { tmpChurnLines, watchTmpChurn } from "./tmp-churn";
 
 const entry = (label: string, paths: number) => ({
   label,
@@ -37,4 +37,11 @@ test("says the counts are lower bounds when fseventsd is behind", () => {
   expect(
     lines.some((l) => l.includes("after 10 s") && l.includes("lower bounds")),
   ).toBe(true);
+});
+
+test("a root that cannot be watched is said, not thrown", async () => {
+  if (process.platform !== "darwin") return;
+  // A file: no directory to subscribe to.
+  const started = await watchTmpChurn(import.meta.path);
+  expect(started.kind).toBe("uncounted");
 });

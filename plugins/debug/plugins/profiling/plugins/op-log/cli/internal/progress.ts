@@ -56,9 +56,10 @@ export type CheckRunMoves = Pick<
  *   verdict kills a run that stopped); a check child that froze outright stops
  *   writing, and then its quiet span counts here like any other.
  *
- * Never the op record's steps: an in-flight record carries none (they land on
- * the terminal), which is how "stopped making progress" once meant "has held
- * the slot for 10 minutes" and a healthy cold build was offered to be killed.
+ * Never the op record's steps: a CLI on older code writes them only at its end,
+ * so an in-flight record may carry none — which is how "stopped making
+ * progress" once meant "has held the slot for 10 minutes" and a healthy cold
+ * build was offered to be killed.
  *
  * Runs are matched by pid (or the run id), never by checkout: a main build in
  * a slot names its check run after the slot, its op after main. No start-time

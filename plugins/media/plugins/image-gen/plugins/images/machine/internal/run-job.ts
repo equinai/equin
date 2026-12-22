@@ -35,6 +35,7 @@ export const imageGenRunJob = defineSupervisedJob({
     "Generates the images a person or an agent asked for, calling the image provider and storing the results.",
   input: RequestJobInput,
   channel: imageGenLog,
+  activity: { title: "Generate images", doing: "Generating" },
   acrossSwitch: {
     finish:
       "it settles one image request from its provider's answer: the rows are right whichever commit's code wrote them, and the images were paid for — cutting the run would lose them",

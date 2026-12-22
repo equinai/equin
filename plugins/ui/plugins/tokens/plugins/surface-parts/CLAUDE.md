@@ -93,6 +93,7 @@ child plugin).
     - `apps/deploy/shell`
     - `apps/flashcards/shell`
     - `apps/pages/shell`
+    - `conversations/conversation-view/op-status`
     - `ui/tokens/surface-parts/customizer`
 - Sub-plugins:
   - **`customizer`** — Customizer section for the surface parts token group.

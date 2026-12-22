@@ -916,6 +916,14 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     default: "var(--pad-row-x)",
     label: "Group header inline padding",
   },
+  // The whole header row's fill and corners: none by default (the header is a
+  // caption on the surface). A theme that sets them draws each group's header
+  // as a heading BAND, the width of the row.
+  groupHeaderFill: { default: "transparent", label: "Group header fill" },
+  groupHeaderRadius: {
+    default: "calc(var(--radius) * 0.8)",
+    label: "Group header radius",
+  },
   groupHeaderSpaceBelow: {
     default: "0px",
     label: "Space below group header",
@@ -946,7 +954,7 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   },
   groupChipIconSize: { default: "0.875rem", label: "Group chip icon size" },
 
-  // ── Soft table (the `soft` presentation — new, used by no surface yet) ──
+  // ── Soft table (the `soft` presentation) ──
   softRowH: { default: "3rem", label: "Soft row height" },
   softRowPad: { default: "var(--space-sm)", label: "Soft row padding" },
   // The row's end-side padding (default: the same as every other side).
@@ -962,6 +970,10 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   softRowHoverFill: {
     default: "color-mix(in oklab, var(--accent) 50%, transparent)",
     label: "Soft row hover fill",
+  },
+  softRowSelectedFill: {
+    default: "var(--accent)",
+    label: "Soft row selected fill",
   },
   // The hairline between rows: its ink, opacity and where it starts.
   softRuleInk: { default: "var(--border)", label: "Soft rule ink" },

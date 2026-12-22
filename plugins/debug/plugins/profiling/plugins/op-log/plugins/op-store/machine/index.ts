@@ -2,10 +2,11 @@ import type { MachinePluginDefinition } from "@plugins/framework/plugins/server-
 import { KeepInFork } from "@plugins/database/plugins/admin/server";
 import { _opLogOps } from "../server/internal/tables";
 import { opsHistoryServed, opsInFlightServed } from "./internal/resources";
+import { usualDurationsServed } from "./internal/usual-durations";
 
 export default {
   description:
-    "The op-store live collections, desktop-only half: opsInFlight and opsHistory over the op_log_ops rows ingested from this machine's op log, so a host without the computer answers them unavailable.",
+    "The op-store live collections, desktop-only half: opsInFlight and opsHistory over the op_log_ops rows ingested from this machine's op log, and usualDurations, the medians per kind of op and phase over the last week, so a host without the computer answers them unavailable.",
   contributions: [
     KeepInFork({
       table: _opLogOps,
@@ -14,5 +15,6 @@ export default {
     }),
     ...opsInFlightServed.declare,
     ...opsHistoryServed.declare,
+    ...usualDurationsServed.declare,
   ],
 } satisfies MachinePluginDefinition;

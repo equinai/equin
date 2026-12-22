@@ -60,6 +60,10 @@ export const worktreePrepareJob = defineSupervisedJob({
     conversationId: z.string().optional(),
   }),
   channel: prepareLog,
+  activity: {
+    title: "Prepare the checkout of a new agent",
+    doing: "Preparing",
+  },
   acrossSwitch: {
     finish:
       "it makes an agent's checkout, which an agent is waiting on: the checkout is right whichever commit's code made it, and the next backend re-attaches the run",

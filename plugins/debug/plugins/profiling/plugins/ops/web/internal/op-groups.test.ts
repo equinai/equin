@@ -36,6 +36,8 @@ function row(over: Partial<OpRow> & { opId: string }): OpRow {
     holdMs: 60_000,
     totalMs: 60_000,
     steps: [],
+    openSteps: [],
+    progress: null,
     lastSeq: 5,
     sleeps: [],
     sleepStamp: null,

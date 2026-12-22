@@ -338,6 +338,7 @@
     --color-row-term-chip-ink: var(--row-term-chip-ink);
     --color-group-chip-fill: var(--group-chip-fill);
     --color-group-pill-fill: var(--group-pill-fill);
+    --color-group-header-fill: var(--group-header-fill);
     --color-list-time-ink: var(--list-time-ink);
     --color-soft-row-hover-fill: var(--soft-row-hover-fill);
     --color-soft-rule-ink: var(--soft-rule-ink);
@@ -1001,6 +1002,7 @@
 @utility py-group-header { padding-block: var(--group-header-pad-top, var(--group-header-pad-y)) var(--group-header-pad-bottom, var(--group-header-pad-y)); } /* twmerge: extend py */
 @utility px-group-header { padding-inline: var(--group-header-pad-x); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */
 @utility mb-group-header { margin-bottom: var(--group-header-space-below); } /* twmerge: standalone -- the room under a group header; no margin class is ever set beside it. */
+@utility rounded-group-header { border-radius: var(--group-header-radius); } /* twmerge: extend rounded */
 @utility gap-group { gap: var(--group-gap); } /* twmerge: extend gap */
 @utility size-group-chevron { width: var(--group-chevron-size); height: var(--group-chevron-size); } /* twmerge: sg-dv-size */
 @utility mx-group-rule { margin-inline: var(--group-rule-start) var(--group-rule-end); } /* twmerge: standalone -- the group rule's own margins; no margin class sits beside it. */
@@ -3829,6 +3831,7 @@
 @property --kp-hue { syntax: "*"; inherits: false; }
 @property --mmd-col-min { syntax: "*"; inherits: false; }
 @property --mmd-n { syntax: "*"; inherits: false; }
+@property --op-share { syntax: "*"; inherits: false; }
 @property --ov-ring { syntax: "*"; inherits: false; }
 @property --ps-page-head { syntax: "*"; inherits: false; }
 @property --ps-span { syntax: "*"; inherits: false; }

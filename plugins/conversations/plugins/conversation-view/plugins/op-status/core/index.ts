@@ -1,2 +1,8 @@
-export { OP_ROW_PHASES, opQueueRow } from "./internal/queue-row";
-export type { OpRowPhase } from "./internal/queue-row";
+export { ACTIVITY_GROUPS, activityRow } from "./internal/activity-row";
+export type {
+  ActivityGroup,
+  ActivityRow,
+  ActivityState,
+  Segment,
+  TimeSpent,
+} from "./internal/activity-row";

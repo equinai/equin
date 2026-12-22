@@ -22,6 +22,8 @@ stored — it grows with `now`; compute it with
 `liveTimes(opRowToFoldState(row), now, sleepNow)` from `op-log/core`. `sleeps` /
 `sleepStamp` persist the reducer's sleep fold (`[]` / `null` for an op written
 without sleep stamps, and for rows stored before the columns existed).
+`openSteps` / `progress` are the steps and the count under way, `[]` / `null`
+once closed. An op's phases are not stored: `phasesOf(opRowToFoldState(row), …)`.
 
 **In flight is `closedBy === null`, not `completedAt === null`**: a reconciler
 close has no real end, so its `completedAt` stays null. `closedBy` adds
@@ -32,13 +34,30 @@ detail (`opsHistory`), and — server-side, as SQL over the exported `_opLogOps`
 table — the stats/pushes charts. Nothing but the ingester and the worktree
 reconciler writes the table.
 
-Both collections are `needsMachine` ("Builds, tests and pushes on this
+Both collections and the usual durations are `needsMachine` ("Builds, tests and pushes on this
 machine"): the rows are this machine's op log, so `machine/` serves them and a
 host without the computer (the in-browser demo) reads `unavailable`. The banner
 and chip render nothing then, the open-app button is disabled with the message
 as its tooltip, and the Ops panes show the message. On the desktop nothing
 changes, the in-flight boot preload included. `_opLogOps` stays exported from
 `server/` for stats/pushes.
+
+## Usual durations (`usualDurations`, `op-store.usual-durations`)
+
+Per kind of op, the median total and the median of each phase's own time, over
+the successful ops requested in the last 7 days (opportunistic ones left out:
+they run at low priority). A phase no recent success went through is absent, so
+`usualPhaseMs` / `usualTotalMs` answer `null` for "unknown", never 0. The window
+is anchored on the reader's day (`USUAL_DURATIONS_TODAY`), a clock param.
+
+- **Recomputed when an op closes**, never through the change feed: a running op
+  writes its row at every step. The ingest pass that committed a terminal calls
+  `opsClosed()` (`server/internal/closed.ts`), which the value listens to while
+  someone reads it, at most once per 5 s.
+- Totals are one SQL aggregate. Phases go through `phasesOf`, the one rule: each
+  closed op is read and measured once per process (its rows never change), so a
+  recompute reads only the ops closed since the last.
+- Steps stored before `atMs` still count: `phasesOf` adds their length.
 
 ## Ingester (`server/internal/ingest.ts`, `segments.ts`, `store.ts`)
 
@@ -106,6 +125,7 @@ from the reconciler terminal main appends to the log.
     - `resource.declare` "op-store.history:rows"
     - `resource.declare` "op-store.in-flight.all"
     - `resource.declare` "op-store.in-flight.all:rows"
+    - `resource.declare` "op-store.usual-durations"
   - Uses:
     - `database.db`
     - `database/derived-updated-at.derivedUpdatedAt`
@@ -133,12 +153,16 @@ from the reconciler terminal main appends to the log.
     - `op-store.history:rows` (keyed, point)
     - `op-store.in-flight.all` (keyed)
     - `op-store.in-flight.all:rows` (keyed, point)
+    - `op-store.usual-durations` (push, notified, whole: one entry per kind of op — a closed list of eight)
 - Machine:
-  - Uses: `network/live.serveCollection`
+  - Uses:
+    - `network/live.serveCollection`
+    - `network/live.serveValue`
 - Core:
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `debug/profiling/op-log` ×10
+  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `debug/profiling/op-log` ×12
     - `fields/text/config` ×3
+    - `network/live` ×3
     - `fields` ×2
     - `fields/bool/config.boolField`
     - `fields/date/config.dateField`
@@ -147,11 +171,11 @@ from the reconciler terminal main appends to the log.
     - `fields/json/config.jsonField`
     - `infra/entities.entityRef`
     - `infra/worktree.OP_KIND_IDS`
-    - `network/live.liveCollection`
     - `packages/list-bound.wholeList`
   - Exports (types):
     - `OpRow`
     - `StoreClosedBy`
+    - `UsualDurations`
   - Exports (values):
     - `LANES`
     - `OpRowSchema`
@@ -161,6 +185,11 @@ from the reconciler terminal main appends to the log.
     - `PUSH_MODES`
     - `STORE_CLOSED_BY`
     - `TERMINAL_OUTCOMES`
+    - `USUAL_DURATIONS_TODAY`
+    - `USUAL_WINDOW_DAYS`
+    - `usualDurations`
+    - `usualPhaseMs`
+    - `usualTotalMs`
     - `WAIT_KIND_IDS`
     - `WAIT_RESULTS`
 - Cross-plugin:

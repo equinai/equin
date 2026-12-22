@@ -315,7 +315,12 @@ export function DataViewGroupHeader({
       selected={holdsSelection}
       data-holds-selection={holdsSelection ? "" : undefined}
       trigger={fold}
-      className={className}
+      className={cn(
+        "rounded-group-header",
+        // Holding the selection, the header wears the selected tier instead.
+        !holdsSelection && "bg-group-header-fill",
+        className,
+      )}
       {...dataPart("dv.group-header")}
       // No slot and no summary ⇒ no trailing cluster at all: an empty one is
       // not nothing (a flex item spends the row's `gap`). A declared slot is

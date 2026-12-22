@@ -29,6 +29,8 @@ export const hostAuditJob = defineSupervisedJob({
     "Checks this machine's shared state (the data folder, the code-signing identity) and files a report for each problem found.",
   input: z.object({}),
   channel: auditLog,
+  // Its child is an `./equin` command, whose op the list already shows.
+  activity: { ownOp: true },
   acrossSwitch: {
     finish:
       "it audits the machine's shared state, not main's code: its verdict is right whichever commit's checks ran it, re-attached by the next backend",

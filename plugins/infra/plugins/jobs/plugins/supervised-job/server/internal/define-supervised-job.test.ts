@@ -16,6 +16,7 @@ const input = z.object({ target: z.string().default("t") });
 const argv = () => ({ argv: ["true"] });
 const run = () => Promise.resolve();
 const steps = () => Promise.resolve();
+const activity = { title: "Test the job", doing: "Testing" };
 const acrossSwitch = { finish: "test work stays valid on any commit" };
 const ledger = {
   kindId: "typetest",
@@ -32,6 +33,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.ok1",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -40,6 +42,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.ok2",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -69,6 +72,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.ok5",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -78,6 +82,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.ok6",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -90,6 +95,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.e1",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -111,6 +117,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.e3",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -162,6 +169,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.e8",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -173,6 +181,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.e9",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -184,6 +193,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.e10",
         description,
+        activity,
         input,
         acrossSwitch,
         argv,
@@ -192,6 +202,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.e11",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -202,6 +213,7 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.e12",
         description,
+        activity,
         input,
         channel,
         acrossSwitch,
@@ -210,7 +222,14 @@ describe("DefineSupervisedJobSpec", () => {
         admission: "no-such-pool",
       });
       // @ts-expect-error — `acrossSwitch` is required
-      defineSupervisedJob({ name: "a.e13", description, input, channel, argv });
+      defineSupervisedJob({
+        name: "a.e13",
+        description,
+        activity,
+        input,
+        channel,
+        argv,
+      });
       defineSupervisedJob({
         name: "a.e14",
         description,
@@ -234,16 +253,47 @@ describe("DefineSupervisedJobSpec", () => {
       defineSupervisedJob({
         name: "a.e16",
         description,
+        activity,
         input,
         channel,
         argv,
         // @ts-expect-error — `finish` and `cancel` at once
         acrossSwitch: { finish: "x", cancel: "y" },
       });
+      // @ts-expect-error — `activity` is required on the built-in ledger
+      defineSupervisedJob({
+        name: "a.e17",
+        description,
+        input,
+        channel,
+        acrossSwitch,
+        argv,
+      });
+      // @ts-expect-error — `activity` with an own ledger (its runs have a surface)
+      defineSupervisedJob({
+        name: "a.e18",
+        description,
+        input,
+        channel,
+        acrossSwitch,
+        argv,
+        ledger,
+        activity,
+      });
+      defineSupervisedJob({
+        name: "a.ok8",
+        description,
+        input,
+        channel,
+        acrossSwitch,
+        argv,
+        activity: { ownOp: true },
+      });
       // `cancel` with the built-in ledger, for contrast
       defineSupervisedJob({
         name: "a.ok7",
         description,
+        activity,
         input,
         channel,
         argv,

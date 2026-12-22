@@ -1,27 +1,93 @@
 # op-status
 
-Surfaces a conversation's in-flight long-running operation (build / push / check /
-test / e2e, and a repo conversation's project command — every kind whose
-`OP_KINDS[kind].readsAsWorking`; a plain `script` run is not shown, a watcher
-must not read as "working" forever) in two places:
+Surfaces a conversation's in-flight long-running operation (push / build /
+check / test / e2e, a repo conversation's project command — every kind whose
+`OP_KINDS[kind].readsAsWorking`) in two places:
 
-- a **banner** above the prompt input, and
+- the **activity panel** above the prompt input: that op on top, and every
+  activity on the machine under it once unfolded; and
 - a compact **sidebar row chip** (one icon per kind, an hourglass while parked
   in a wait), so an op is visible from the conversation list without opening
   the conversation.
 
-A web-only plugin: it reads the op-store's `opsInFlight` live collection
-(`debug/profiling/op-log/plugins/op-store/core`) — the DB fold of `op-log.jsonl`
-— and owns no server state. Plan:
-`research/2026-09-29-global-unified-op-status.md` §6.
+A web-only plugin: it reads live collections others serve and owns no server
+state. Plans: `research/2026-12-22-global-activity-tree-live-op-phases.md` (the
+panel), `research/2026-09-29-global-unified-op-status.md` §6 (the chip, the
+waits). The panel's design is the prototype `proto-1797892842-vh43nt`, direction
+`board`.
 
-## How it works
+## The panel
 
-- **One subscription.** `useOpsInFlight()` is `useLive(opsInFlight)`, an
-  `all` collection (`op-store.in-flight.all`) — every in-flight op on the host,
-  however many, boot-preloaded so the banner and chips paint settled. The banner and every chip share it and filter by
-  op slug on the client (`opSlugOf(row)`: `opSlug`, else the last
-  segment of a legacy line's branch).
+**Drawn only while the conversation has an op of its own in flight** (a plain
+`script` run does not count: a watcher must not read as "working" forever).
+
+- **Its head** (`OwnOpHead`, `readOwnOp`) says where that op stands ("3rd in
+  line to land", "Pushing"), what to expect of it, and its progress mark.
+  Folded, it draws the labelled steps with their times too.
+- **Three groups**, each under a full-width heading band, in this order
+  (`ACTIVITY_GROUPS`): the push queue, the work of agents, the background. The
+  op of this conversation is a row among the others, lightly tinted (it is the
+  selected row).
+- **Order inside a group**: the push that holds the queue, those waiting in the
+  queue's own order (`compareInLine`, op-log core: a sidequest push yields to
+  the others), then those not there yet; work that runs, then
+  work that waits; the background oldest first.
+- **The background** is the opportunistic ops, plus the supervised jobs running
+  now (`runningJobs`, `infra/jobs/supervised-job/running`). A job's words are
+  its own declaration's `activity`; a job whose child records an op says
+  `{ ownOp: true }` and is not listed twice. It holds this database's jobs only,
+  while ops are the whole machine's.
+- **A script** is listed once it has run 10 s (`SCRIPT_SHOWN_AFTER_MS`).
+
+**The progress mark** is one segment per phase of the op (`phasesOf`, op-log
+core): filled behind it, coloured while it runs, outlined while it waits, faint
+ahead. An op without phases has one segment, filled to its done share when it
+counts its work.
+
+**What is not known is left out, never guessed:**
+
+- An op that runs without having recorded a step (an older CLI writes its steps
+  at its end) shows one running segment and no phase name.
+- An estimate is given only when every term of it is known: the usual length of
+  each phase (`usualDurations`) and where the push that holds the queue stands.
+  With only the latter unknown it counts from the end of that push.
+- A phase is **slow** once it passes `max(60 s, 3 × usual)` of its own time; a
+  phase whose usual is unknown is never slow.
+- While the jobs or the usual durations load, the panel draws without them; a
+  read that failed shows a retry icon in the head.
+
+A row's tooltip says why it waits, in the wait's own words (with its place in
+that line, and the requeue)
+or what it does, then where its time went, sleep included. Activating a row opens
+the op detail pane (`debug/profiling/ops`; a job has none); the hover action
+opens its conversation.
+
+### How it is built
+
+- **`web/internal/activity.ts` is all of the panel's logic**, pure functions of
+  the live rows and the clocks: groups, order, wording, segments, slow rule,
+  estimate. `op-lines.ts` holds only what the panel and the chip share.
+- **`ActivityPanel` is pure too**; `OpStatusBanner` does the reads. So the
+  exhibits (`op-status/busy`, `collapsed`, `calm`, `build`, `test`, `untold`, …)
+  draw the real panel on fixed ops, made by `opInFlight` like the tests'.
+- **The list is a DataView** (`conversations.op-status.queue`) over the
+  in-memory row kind `activityRow`, one soft table grouped by `section`, authored
+  in `config/conversations/conversation-view/op-status/`. The config's sort is
+  `[]`: the rows arrive in order. The card is the DataView's **hosted toolbar
+  frame**, so the options trigger (search, filter, sort) sits in the head while
+  the list is open.
+- **Its look is a sub-theme** (`opStatusTheme`): bands, row size and inks are
+  data-view tokens, not CSS. `activity.css` draws only the segments and the
+  labelled steps.
+
+## The shared reads
+
+- **One subscription.** `useAllOpsInFlight()` is `useLive(opsInFlight)`
+  (`debug/profiling/op-log/plugins/op-store/core`, the DB fold of
+  `op-log.jsonl`): every in-flight op on the host, boot-preloaded so the panel
+  and chips paint settled. `useOpsInFlight()` keeps the kinds that read as
+  working. Each filters by op slug on the client (`opSlugOf(row)`: `opSlug`,
+  else the last segment of a legacy line's branch).
 - **A conversation's op slug** is the one derivation
   `conversationOpSlugOf` (`web/internal/conversation-op-slug.ts`), read live
   by `useConversationOpSlug(conversationId)` off tasks-core's
@@ -34,109 +100,63 @@ A web-only plugin: it reads the op-store's `opsInFlight` live collection
   equin worktree's `./equin check` does. A run on a project's own main
   (`repo-<project>-main`) matches no conversation. The switch is over the
   closed `WorkspaceKind` set, so a new kind is a type error until it names
-  its slug. Not known yet is a state: the banner and chip stay undrawn while
+  its slug. Not known yet is a state: the panel and chip stay undrawn while
   the workspace row loads, never "idle".
-- **Which op a worktree shows** (`opsOfSlug`): by `OP_RANK` (push > check >
-  build > test / e2e), then oldest. The banner adds `+N others` for the rest of
-  the host's in-flight ops.
-- **The state line** (`stateLine`, `web/internal/op-lines.ts`) is the one
-  wording every surface renders:
-  - parked in a wait (`openWait != null`): `{Kind} — {WAIT_KINDS[kind].sentence(reason)}`,
-    `· requeue #N` when the wait's cycle is past 0, `· 3rd in line` when the
-    wait is a first-come line (`waitersAhead` over every in-flight op — the
-    in-flight ops of the same line that started waiting earlier; op-log core),
-    then the wait's own clock — e.g. `Build — waiting for a host CPU grant ·
-    3rd in line · 12:03`;
-  - working: `{Kind} — {progressive}` (`Build — Building`).
-
-  The right side is the op's total elapsed. The banner's **warning tone means
-  "parked in a wait"**, before the grant or after it (a build waiting on the
-  duress valve after its lock is as stuck as one waiting for the lock).
-- **The expanded list** is a DataView (`conversations.op-status.queue`, one
-  compact table view grouped by `section`, authored in
-  `config/conversations/conversation-view/op-status/`). The banner card is the
-  DataView's **hosted toolbar frame** (`OpStatusCard`): the header line folds
-  the list and, while expanded, carries its one options trigger (search,
-  filter, sort); the op, clock and fold state reach the frame through
-  `BannerChromeContext`. `buildSections` stays the order authority — the
-  section holding this worktree's op first, then `OP_KINDS` order — and is
-  flattened into rows in that order (the config's sort is `[]`, and the
-  `section` enum lists its options in section order, so groups follow it). The
-  **Push queue** section reconstructs the global queue with positions: `1` the
-  push holding the mutex (`grantedAt` set), then the pushes parked on the mutex
-  by `openWait.startedAt`, then any push not at the mutex yet. Every other
-  section reads working → held → queued, then by `requestedAt`. Columns: a
-  phase glyph (`phaseOf`: spinner = working, hollow dot = **queued** in an
-  ordinary line, warning hourglass = **held** by the duress valve — the one
-  phase that also says so in words, in its own column), the push position, the
-  title, and **waited** / **worked** (`liveTimes`), plus an **asleep** clock
-  that is hidden by default (`visible: false`, like `section`) and revealed from
-  View options → View settings → Properties. Only the clocks have column
-  headers (`FieldDef.header: false` on the rest), placed once on the first
-  section header (`columnHeader: "first-group"`). The title cell's tooltip is
-  the full state line and split — `waited … · worked … · asleep …`, the asleep
-  part only when the op slept. The current worktree's op is the selected
-  (highlighted) row; titles come from `useConversationTitleBySlug()`
-  (`conversations/web`), falling back to the slug. Activating a row opens the
-  op detail pane (`debug/profiling/ops`); the hover action opens another row's
-  conversation.
-- **The chip** (`Item.Chips`) reads the same subscription through
-  `useWorktreeOp(conversationId)`, a `ResourceResult<OpRow | null>`: loading or
-  failed (the ops or the conversation's op slug) never reads as "idle". It
+- **Which op a conversation shows** (`opsOfSlug`): by `OP_RANK` (push > check >
+  build > test / e2e), then oldest.
+- **The chip** (`Item.Chips`) reads through `useWorktreeOp(conversationId)`, a
+  `ResourceResult<OpRow | null>`: loading or failed never reads as "idle". It
   shows the hourglass whenever the op is parked in a wait, else the kind's
-  icon (wrench = build, up-arrow = push, flask = check, checklist = test,
-  open-in-browser = e2e, terminal = project command); the tooltip is the
-  state line, ticking only while the tooltip is open.
+  icon; the tooltip is `stateLine`, ticking only while it is open.
 - **Clocks** are a presentational 1 s `useNow` ticker; the op state itself is
-  pushed by the change feed on `op_log_ops`. Every clock goes through
-  `timesOf(row, now, sleepNow)` / `stateLine(row, ahead, now, sleepNow)`, where
-  `sleepNow` is the machine's sleep clock (`useSleepNowForFold()`,
-  `infra/host/plugins/machine-sleep/web`; `null` = unknown while it loads): a
-  nap — recorded, or since the op's last event — is **asleep, never worked**,
-  and is excluded from an open wait's own clock too.
+  pushed by the change feed on `op_log_ops`. Every op clock goes through
+  `timesOf(row, now, sleepNow)`, where `sleepNow` is the machine's sleep clock
+  (`useSleepNowForFold()`, `infra/host/plugins/machine-sleep/web`; `null` =
+  unknown while it loads): a nap — recorded, or since the op's last event — is
+  **asleep, never worked**.
 
-The kinds, nouns and busy verbs are `OP_KINDS` (`infra/worktree/core`); the
-chip's `Record<OpKind, IconRef>` and `OP_RANK` are type errors until a new kind
-has an entry.
+The kinds are `OP_KINDS` (`infra/worktree/core`); the chip's icons, `OP_RANK`
+and the panel's `KIND_WORDS` are type errors until a new kind has an entry.
 
 ## Verifying it end to end
 
-`e2e/op-status-waits.ts` drives a synthetic op through the real writers and
-asserts what the banner, the sidebar chip and the op detail pane show at each
-state (parked on the duress valve at requeue #2 → working → completed, then a
-SIGKILLed op with no terminal). The op is `scripts/synthetic-op.ts`, a separate
-process, because an `e2e` script may not import `server` barrels and because
-killing a real process is the honest way to test a death. Its steps are driven
-by a control file it watches. The interrupted close of the killed op is appended only by MAIN's
-reconciler, so that assertion runs only with `--main-reconciles`; without it the
-script says so, skips it, and closes the dead op through the helper's `close`
-mode (the reconciler's own terminal event) so no dead row lingers.
+`scripts/synthetic-op.ts` is an op driven through the real writers, a separate
+process because an `e2e` script may not import `server` barrels and because
+killing a real process is the honest way to test a death. A control file it
+watches moves it one step at a time: `run` (waits, then works), `run-push`
+(through every phase, its checks counted), `run-check` (counted, no phases),
+`run-asleep` (events stamped with a 2 h nap, without sleeping the machine).
 
-`e2e/op-sleep.ts` asserts the sleep accounting: the helper's `run-asleep` mode
-writes a build whose events carry sleep stamps from a fake boot (a 2 h nap,
-woken inside the gap, so placed exactly — without sleeping the machine), and
-the script checks the row tooltip (worked ≈ 10 min, `asleep 2:00:00`), that the
-Asleep column is hidden by default and revealable (then restores the default
-with Show all fields), and the op detail's Asleep stat and hatched overlay. The
-spawn / control-file / banner helpers both scripts share are `e2e/synthetic.ts`.
+- `e2e/op-status-waits.ts` asserts what the panel, the chip and the op detail
+  pane show at each state, the push's phases included, then a SIGKILLed op. The
+  interrupted close of that one is appended only by MAIN's reconciler, so the
+  assertion runs only with `--main-reconciles`; without it the script says so,
+  skips it, and closes the dead op through the helper's `close` mode so no dead
+  row lingers.
+- `e2e/op-sleep.ts` asserts the sleep accounting: the row's tooltip tells the
+  nap apart (`Asleep 2:00:00`), and the op detail has its Asleep stat and
+  hatched overlay.
+
+The spawn / control-file / panel helpers both share are `e2e/synthetic.ts`.
 
 <!-- AUTOGENERATED:BEGIN — do not edit; regenerated by `./equin build` -->
 
 ## Plugin reference
 
-- Description: Banner above the prompt input showing the worktree's in-flight op (build / push / check / test / e2e) from the op-store in-flight collection: the wait it is parked in (reason, requeue cycle, its own clock) or the work it is doing, total elapsed and the waited / worked split, expandable into a grouped table (DataView) of the global push queue and every other in-flight op, each row opening its op detail pane. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
+- Description: The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in three groups — the push queue, the builds, checks and tests, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
 - Web:
   - Slots: `queue-actions`
   - Slot contributors: `queue-actions` ← `conversations.conversation-view.op-status`
   - Contributes:
     - `Conversation.AbovePromptInput` → `OpStatusBanner`
     - `Item.Chips` → `OpStatusChip`
-    - `FieldPresentation.Register` "collection:op-status.queue-row"
+    - `FieldPresentation.Register` "collection:op-status.activity-row"
+    - `ThemeEngine.SubTheme` "Activity panel"
     - `queue-actions` "open-conversation" → `OpenConversationAction`
-  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/live-state` ×7
-    - `primitives/data-view` ×6
-    - `network/live` ×3
+    - `primitives/data-view` ×5
+    - `network/live` ×4
     - `conversations/conversation-view` ×2
     - `primitives/collapsible` ×2
     - `primitives/css/fill` ×2
@@ -147,46 +167,57 @@ spawn / control-file / banner helpers both scripts share are `e2e/synthetic.ts`.
     - `conversations.useConversationTitleBySlug`
     - `debug/profiling/ops.opDetailPane`
     - `infra/host/machine-sleep.useSleepNowForFold`
-    - `primitives/css/clip.Clip`
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
+    - `primitives/css/script-var.defineScriptVar`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/spinner.Spinner`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
+    - `primitives/css/theme-boundary.Theme`
     - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.activationProps`
     - `primitives/pane.useOpenPane`
     - `ui/icons.Icon`
+    - `ui/theme-engine.ThemeEngine`
 - Core:
   - Uses:
     - `fields.nullable`
     - `fields/bool/config.boolField`
     - `fields/duration/config.durationField`
-    - `fields/ordinal/config.ordinalField`
+    - `fields/json/config.jsonField`
     - `fields/text/config.enumTextField`
     - `fields/text/config.textField`
+    - `network/live.ClientFieldsOwnerRow`
     - `network/live.rowKind`
-  - Exports (types): `OpRowPhase`
+    - `packages/list-bound.wholeList`
+  - Exports (types):
+    - `ActivityGroup`
+    - `ActivityRow`
+    - `ActivityState`
+    - `Segment`
+    - `TimeSpent`
   - Exports (values):
-    - `OP_ROW_PHASES`
-    - `opQueueRow`
+    - `ACTIVITY_GROUPS`
+    - `activityRow`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --border`
+    - `ui/tokens/color-palette --card`
+    - `ui/tokens/color-palette --faint-foreground`
     - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/color-palette --muted`
+    - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --primary-text`
+    - `ui/tokens/color-palette --secondary`
+    - `ui/tokens/color-palette --secondary-foreground`
+    - `ui/tokens/color-palette --subtle-foreground`
     - `ui/tokens/color-palette --warning`
+    - `ui/tokens/data-view --soft-row-hover-fill`
     - `ui/tokens/density --op-status-icon`
-    - `ui/tokens/density --space-2xs`
-    - `ui/tokens/density --space-md`
-    - `ui/tokens/density --space-sm`
-    - `ui/tokens/font-family --font-mono`
-    - `ui/tokens/shape --radius`
-    - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-normal`
+    - `ui/tokens/type-scale --font-weight-semibold`
+- Exemptions:
+  - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `web/internal/activity.css` (local-part)
 
 <!-- AUTOGENERATED:END -->

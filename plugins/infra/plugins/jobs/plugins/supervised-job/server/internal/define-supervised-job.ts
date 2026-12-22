@@ -284,12 +284,30 @@ interface RunBody<S extends z.ZodType> {
   argv?: never;
 }
 
+/**
+ * What a built-in-ledger job's run is called in the list of what the machine is
+ * doing now (the activity panel's Background group).
+ *
+ * - `{ title, doing }`: the run is a line of its own. `title` is what it does,
+ *   as a short imperative a user reads at a glance ("Copy the database for a
+ *   new agent"); `doing` is one present participle ("Copying"). Both are copied
+ *   onto the run's row at the claim.
+ * - `{ ownOp: true }`: the child is an `./equin` command that records an op of
+ *   its own (a test run, a check, a project command), which that list already
+ *   shows — so this run is not listed a second time.
+ */
+export type SupervisedJobActivity =
+  | { readonly title: string; readonly doing: string; readonly ownOp?: never }
+  | { readonly ownOp: true; readonly title?: never; readonly doing?: never };
+
 /** Where a single-child job records its runs. */
 type LedgerChoice<S extends z.ZodType> =
   | {
       ledger: SupervisedJobLedger<z.infer<S>>;
       /** Only the built-in ledger locks by key; an own ledger's claim IS its lock. */
       lock?: never;
+      /** An own ledger's runs have a surface of their own. */
+      activity?: never;
       /**
        * What becomes of a run when main's code moves on — see
        * {@link AcrossSwitch}. An own ledger's runs are domain records (a
@@ -300,6 +318,8 @@ type LedgerChoice<S extends z.ZodType> =
     }
   | {
       ledger?: undefined;
+      /** What a run is called while it runs. See {@link SupervisedJobActivity}. */
+      activity: SupervisedJobActivity;
       /**
        * Built-in ledger only: what one run excludes. Two runs whose inputs give
        * the same key never run at once. Omitted, the whole job is one lock.
@@ -347,6 +367,7 @@ interface StepsBody<S extends z.ZodType> {
   admission?: never;
   wholeApp?: never;
   lock?: never;
+  activity?: never;
   /** A sequence decides its own retries. */
   runAttempts?: never;
   /** The body sees every step's terminal; there is no single one to hand here. */
@@ -436,6 +457,18 @@ function resolveLedger<N extends string, S extends z.ZodType>(
   }
   const builtin = builtinLedgerFor(spec.name);
   const lock = spec.steps === undefined ? spec.lock : undefined;
+  const { name, activity } = spec;
+  if (activity === undefined) {
+    // No flaw: `LedgerChoice` requires it on this arm; tsc only cannot narrow
+    // the generic union down to it here.
+    throw new Error(
+      `[supervised-job] ${name}: a job on the built-in ledger declares its \`activity\`.`,
+    );
+  }
+  const words =
+    activity.title === undefined
+      ? null
+      : { title: activity.title, doing: activity.doing };
   return {
     kindId: builtinKindIdFor(spec.name),
     builtin: true,
@@ -444,6 +477,7 @@ function resolveLedger<N extends string, S extends z.ZodType>(
         lockKey: lock === undefined ? JOB_WIDE_LOCK_KEY : lock(input),
         attempt: meta.attempt,
         workflowRunId: meta.workflowRunId,
+        words,
       }),
     listUnfinished: builtin.listUnfinished,
     setPid: builtin.setPid,
@@ -461,6 +495,7 @@ function resolveLedger<N extends string, S extends z.ZodType>(
  *   input: z.object({ target: z.string() }),
  *   channel: forkLog,
  *   lock: (input) => input.target,
+ *   activity: { title: "Copy the database for a new agent", doing: "Copying" },
  *   runAttempts: 5,
  *   run: async (input, { log }) => { … },
  * });

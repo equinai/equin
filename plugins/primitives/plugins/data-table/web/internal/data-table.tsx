@@ -254,8 +254,10 @@ const ROW_LOOK: Record<
   // between rows; tinted through `--dt-row-tint` like the grid row.
   soft: {
     base: `col-span-full grid grid-cols-subgrid items-center min-h-soft-row p-soft-row rounded-soft-row [background-color:var(--dt-row-tint)] ${SOFT_RULE}`,
-    hover: "hover:[--dt-row-tint:var(--soft-row-hover-fill)]",
-    selected: "[--dt-row-tint:var(--accent)]",
+    // `--scrim`: what an overlaid actions cluster masks with (shown on hover).
+    hover:
+      "hover:[--dt-row-tint:var(--soft-row-hover-fill)] hover:[--scrim:var(--soft-row-hover-fill)]",
+    selected: "[--dt-row-tint:var(--soft-row-selected-fill)]",
     touchSelected: TOUCH_SELECTED_TINT,
   },
   // The hover tint applies only to a row that is not selected, so a selected
@@ -501,6 +503,7 @@ export function DataTable<TRow>({
   columnHeader = "row",
   density = "comfortable",
   presentation = "grid",
+  rowActionsPlacement = "track",
   header,
   tree,
   selection,
@@ -520,7 +523,8 @@ export function DataTable<TRow>({
   // cluster would take. A persistent cluster is painted at rest and needs room.
   // On touch the revealed cluster draws nothing at rest either (its row's
   // long-press opens it), so it overlays there too.
-  const clusterOverlays = presentation === "outline";
+  const clusterOverlays =
+    presentation === "outline" || rowActionsPlacement === "overlay";
   const hasActionsTrack =
     !!rowPersistentActions || (!!rowActions && !clusterOverlays);
   const soft = presentation === "soft";
@@ -988,6 +992,9 @@ export function DataTable<TRow>({
           foldProps,
           groupTrigger(fold, line.key),
           pinBands,
+          // The room between two groups (`groupGap`), as every other view
+          // draws it — a soft table only: a grid's bands are its rhythm.
+          soft && !line.first,
         );
       case "footer":
         return (
@@ -2028,6 +2035,9 @@ interface FirstGroupLabels {
   style: CSSProperties;
 }
 
+/** The `groupGap` token as the margin above a non-first group's band. */
+const GROUP_GAP_STYLE: CSSProperties = { marginTop: "var(--group-gap)" };
+
 /**
  * A group's full-span header line. In `first-group` mode (`labels`) the FIRST
  * group's band becomes a subgrid row carrying the column labels; otherwise
@@ -2041,6 +2051,8 @@ function renderGroupHeader<TRow>(
   trigger: RowFoldTriggerProps,
   /** Pin the band to the visible part of a sideways-scrolling table. */
   pinBand: boolean,
+  /** Open the `groupGap` token's room above the band. */
+  gap: boolean,
 ): ReactNode {
   const { group } = line;
   return labels ? (
@@ -2079,7 +2091,10 @@ function renderGroupHeader<TRow>(
       className="col-span-full part-at-text"
       // Pinned on the left too, as wide as the table's box: a sideways
       // scroll leaves the label (and its count) in view.
-      style={pinBand ? GROUP_BAND_PIN : undefined}
+      style={{
+        ...(pinBand ? GROUP_BAND_PIN : undefined),
+        ...(gap ? GROUP_GAP_STYLE : undefined),
+      }}
     >
       {group.header(trigger)}
     </StickyStackItem>

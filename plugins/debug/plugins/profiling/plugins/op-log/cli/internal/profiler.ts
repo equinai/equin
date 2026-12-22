@@ -9,11 +9,19 @@ import type { OpKind } from "@plugins/infra/plugins/worktree/core";
 import { readSleepClock } from "@plugins/packages/plugins/sleep-clock/core";
 import type { SleepClockReading } from "@plugins/packages/plugins/sleep-clock/plugins/history/core";
 import {
+  awakeBetween,
+  clockStamp,
+  type ClockStamp,
+} from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
+import {
   advanceSleeps,
+  hasPhases,
+  type OpCount,
   type OpEvent,
   type OpSleep,
   type OpSleepStamp,
   type OpStep,
+  type OpStepName,
   type OpSummary,
   type OpWait,
   type OutcomeByKind,
@@ -25,8 +33,8 @@ import { appendOpLogSync } from "./jsonl";
 
 // The writer. Emits the v2 change-only event stream (see
 // research/2026-09-29-global-unified-op-status.md): one line per state CHANGE —
-// `requested`, `wait-start`, `wait-end`, `requeue`, `granted` — and a
-// self-contained `completed` summary as the terminal. Nothing is re-stamped: the
+// `requested`, `wait-start`, `wait-end`, `requeue`, `granted`, `step-start`,
+// `step-end`, `count` — and a self-contained `completed` summary as the terminal. Nothing is re-stamped: the
 // reducer in `../../core` folds the deltas back into one state per op.
 //
 // Every event carries a per-op `seq` (so re-ingest is idempotent), the wall
@@ -69,6 +77,11 @@ export interface OpProfilerOptions {
    */
   opportunistic?: boolean;
   /**
+   * When the op really began, for one started by an earlier process (a push's
+   * rebase stub): both clocks read THERE, at that instant. Omitted: now.
+   */
+  startedAt?: ClockStamp;
+  /**
    * Where each event lands. Defaults to appending to the real `OP_LOG_FILE`.
    * Injectable so a test can drive the profiler against an in-memory sink and
    * assert the event stream without touching the user's real log.
@@ -89,9 +102,12 @@ export interface OpProfiler<K extends OpKind> {
   markRequested(): void;
   /**
    * Open a wait on `kind`, with the cause when the writer knows one (the duress
-   * latch's trip reason). Carries the current requeue cycle.
+   * latch's trip reason). Carries the current requeue cycle. `priority`: the
+   * admission priority it waits at, on a queue that has one.
    */
-  waitStart(kind: WaitKind, reason?: string | null): void;
+  waitStart(kind: WaitKind, reason?: string | null, priority?: Priority): void;
+  /** The open `low` wait was promoted: it no longer yields. No-op if none is open. */
+  waitPromoted(): void;
   /** Close the currently-open wait with how it ended. No-op if none is open. */
   waitEnd(result?: WaitResult): void;
   /** Bracket `fn` as a wait of `kind`: `acquired` on return, `aborted` on throw. */
@@ -109,28 +125,81 @@ export interface OpProfiler<K extends OpKind> {
   grantHooks(): GrantHooks;
   /** The primary grant is held and work starts: append `granted`. */
   markGranted(): void;
-  stepStart(name: string): void;
-  stepEnd(name: string): void;
+  /**
+   * Do `fn` as the step `name`: it is live as "under way" while `fn` runs, and
+   * ends with it, however it ends. The way to record a step; the two below are
+   * for work this process does not call.
+   */
+  step<T>(name: OpStepName<K>, fn: () => Promise<T> | T): Promise<T>;
+  /**
+   * Open a step whose work something else brackets — a span collector, a child
+   * process reporting its own steps — and close it with the returned handle. A
+   * step still open when the op ends is closed by `write()`.
+   *
+   * `name` is any string: a child on another version of the code may report a
+   * step this one does not know, which is recorded and belongs to no phase.
+   */
+  openStep(name: string, opts?: OpenStepOptions): StepHandle;
   /**
    * Record a step whose duration and start instant are ALREADY known — the
    * mirror of the build profiler's `pushBuildSpan` (`cli/plugins/op-runtime/cli/profiler.ts`), for
    * a producer that reports a COMPLETED unit of work post-hoc rather than
    * bracketing it live. `checks/core`'s `onCheckDone(id, durationMs, wallStart)`
-   * is exactly that shape: it fires after the check has finished, so routing it
-   * through `stepStart`/`stepEnd` (which both read `Date.now()` themselves)
-   * would stamp `startMs` = the check's END and `durationMs` ≈ 0 — fabricated.
+   * is exactly that shape: it fires after the check has finished.
    *
    * `startedAtMs` is a WALL instant (epoch ms, `Date.now()`'s clock) — the same
-   * clock as `grantedAt`, `stepStart`/`stepEnd` and the op's whole axis. Steps
-   * used to be offset on `performance.now()`, which pauses while the machine
-   * sleeps: after a nap every later step sat too early on the wall-clock bar.
-   * One clock for every offset; a monotonic caller converts at its call site.
+   * clock as `grantedAt` and the op's whole axis. Steps used to be offset on
+   * `performance.now()`, which pauses while the machine sleeps: after a nap
+   * every later step sat too early on the wall-clock bar.
+   *
+   * Written at once for a kind with phases; for any other (a check records one
+   * per check, some 200) only in the terminal, which holds them all.
    */
   recordStep(name: string, durationMs: number, startedAtMs: number): void;
+  /**
+   * How far the counted work under way has got. Call it on every advance: it
+   * is written at most once per `PROGRESS_INTERVAL_MS`, the latest count never
+   * lost. Dropped by the reader once the last open step ends.
+   */
+  progress(count: OpCount): void;
   /** Record the terminal outcome. `write()` is what lands it. */
   complete(outcome: OutcomeByKind[K]): void;
   /** Append the self-contained terminal `completed` event. Idempotent. */
   write(): void;
+}
+
+export interface OpenStepOptions {
+  /**
+   * When it began, if before this call, on both clocks
+   * (`stampOfWallInstant(wallMs, clockStampNow())` for another process's wall
+   * instant), so a nap since is not counted as work.
+   */
+  startedAt?: ClockStamp;
+}
+
+export interface StepHandle {
+  /**
+   * The step ended, now. `durationMs` is its awake length when the one who
+   * bracketed it measured it. Idempotent.
+   */
+  end(durationMs?: number): void;
+}
+
+/**
+ * The most often a count is written. Each one is a line every backend on the
+ * host folds, a row update and a wake of the live views, so it is paced for a
+ * reader's glance, not for the work: a test run counts thousands of files.
+ */
+export const PROGRESS_INTERVAL_MS = 5_000;
+
+/** A step under way, in the writer's own terms. */
+interface OpenStepState {
+  id: number;
+  name: string;
+  startWallMs: number;
+  /** Awake ms from its start to `perfMs`, a `performance.now()` reading. */
+  beforeMs: number;
+  perfMs: number;
 }
 
 /**
@@ -163,12 +232,25 @@ export function createOpProfiler<K extends OpKind>(
   const sink = opts.sink ?? ((event: OpEvent) => appendOpLogSync(event));
   const readSleep = opts.readSleep ?? readSleepClock;
 
-  const requestedAt = new Date();
+  const createdSleep = stampOf(readSleep());
+  const created = clockStamp(Date.now(), createdSleep ?? null);
+  const startedAt = opts.startedAt;
+  const requestedAt = new Date(startedAt?.wallMs ?? created.wallMs);
   const requestedMs = requestedAt.getTime();
   /** The sleep clock at `requestedAt`, stamped on the `requested` event. */
-  const requestedSleep = stampOf(readSleep());
+  const requestedSleep: SleepStamp | undefined =
+    startedAt === undefined
+      ? createdSleep
+      : startedAt.sleep === null
+        ? undefined
+        : {
+            boot: startedAt.sleep.boot,
+            asleepMs: Math.round(startedAt.sleep.asleepMs),
+          };
   /** The monotonic reading paired with `requestedAt` — `t`'s zero. */
-  const requestedPerfMs = performance.now();
+  const requestedPerfMs =
+    performance.now() -
+    (startedAt === undefined ? 0 : awakeBetween(startedAt, created).awakeMs);
   /** Monotonic ms since `requested`, on the integer grid every offset uses. */
   const tNow = (): number =>
     Math.max(0, Math.round(performance.now() - requestedPerfMs));
@@ -191,7 +273,14 @@ export function createOpProfiler<K extends OpKind>(
   let sleepStamp: OpSleepStamp | null = null;
 
   const steps: OpStep[] = [];
-  const stepStarts = new Map<string, { wallMs: number; perfMs: number }>();
+  const openSteps = new Map<number, OpenStepState>();
+  let lastStepId = 0;
+
+  /** The count last written, and one waiting for its turn. */
+  let writtenCount: OpCount | null = null;
+  let countWrittenAt = -Infinity;
+  let pendingCount: OpCount | null = null;
+  let countTimer: ReturnType<typeof setTimeout> | null = null;
 
   // `OpStep.startMs` is an offset from `grantedAt` (see core/internal/types.ts).
   // Before `markGranted` there is no reference instant yet, so the step pins to
@@ -266,6 +355,27 @@ export function createOpProfiler<K extends OpKind>(
     emit(body);
   };
 
+  /**
+   * A step or a count: only for showing the op live, since the terminal holds
+   * every step. So one that cannot be written never fails the work it is about
+   * (nor, from the count's timer, the process): it is said once, and no more
+   * are tried. Every other event throws, the terminal included.
+   */
+  let liveBroken = false;
+  const emitLive = (body: Body): void => {
+    markRequested();
+    if (liveBroken) return;
+    try {
+      emit(body);
+    } catch (err) {
+      liveBroken = true;
+      console.error(
+        `[op-log] this ${kind}'s steps and counts will not show live:`,
+        err,
+      );
+    }
+  };
+
   const closeOpenWait = (result: WaitResult): void => {
     if (!openWait) return;
     const open = openWait;
@@ -321,10 +431,105 @@ export function createOpProfiler<K extends OpKind>(
     closeOpenWait(result);
   };
 
+  /** A step's record from its wall start and awake length, on every offset. */
+  const stepRecord = (
+    name: string,
+    startedAtMs: number,
+    durationMs: number,
+  ): Required<OpStep> => ({
+    name,
+    startMs: stepOffset(startedAtMs),
+    durationMs,
+    atMs: Math.round(startedAtMs - requestedMs),
+  });
+
+  const dropCount = (): void => {
+    if (countTimer !== null) clearTimeout(countTimer);
+    countTimer = null;
+    pendingCount = null;
+    writtenCount = null;
+  };
+
+  /** Take an open step out of the open set and into `steps`. */
+  const closeStep = (
+    open: OpenStepState,
+    durationMs = open.beforeMs + performance.now() - open.perfMs,
+  ): Required<OpStep> => {
+    openSteps.delete(open.id);
+    const step = stepRecord(
+      open.name,
+      open.startWallMs,
+      Math.max(0, Math.round(durationMs)),
+    );
+    steps.push(step);
+    return step;
+  };
+
+  const openStep = (
+    name: string,
+    { startedAt }: OpenStepOptions = {},
+  ): StepHandle => {
+    const now = clockStamp(Date.now(), stampOf(readSleep()) ?? null);
+    const startWallMs = (startedAt ?? now).wallMs;
+    const open: OpenStepState = {
+      id: ++lastStepId,
+      name,
+      startWallMs,
+      beforeMs: startedAt
+        ? Math.max(0, awakeBetween(startedAt, now).awakeMs)
+        : 0,
+      perfMs: performance.now(),
+    };
+    openSteps.set(open.id, open);
+    emitLive({
+      e: "step-start",
+      step: open.id,
+      name,
+      atMs: Math.round(startWallMs - requestedMs),
+    });
+    return {
+      end: (durationMs) => {
+        // Already ended, or closed by the terminal, which holds it.
+        if (!openSteps.has(open.id)) return;
+        const step = closeStep(open, durationMs);
+        // The reader drops the count here too (the fold's `step-end`).
+        if (openSteps.size === 0) dropCount();
+        emitLive({ e: "step-end", step: open.id, ...step });
+      },
+    };
+  };
+
+  const writeCount = (): void => {
+    if (countTimer !== null) clearTimeout(countTimer);
+    countTimer = null;
+    const count = pendingCount;
+    pendingCount = null;
+    if (count === null || written) return;
+    writtenCount = count;
+    countWrittenAt = performance.now();
+    emitLive({ e: "count", ...count });
+  };
+
+  const progress = ({ done, total }: OpCount): void => {
+    if (written) return;
+    const latest = pendingCount ?? writtenCount;
+    if (latest?.done === done && latest.total === total) return;
+    pendingCount = { done, total };
+    const waitMs = countWrittenAt + PROGRESS_INTERVAL_MS - performance.now();
+    if (waitMs <= 0) writeCount();
+    else if (countTimer === null) {
+      countTimer = setTimeout(writeCount, waitMs);
+      // A count owed must not keep a finished command alive.
+      countTimer.unref();
+    }
+  };
+
   return {
     markRequested,
-    waitStart: (kind: WaitKind, reason?: string | null) =>
-      waitStart(kind, reason),
+    waitStart,
+    waitPromoted: () => {
+      if (openWait) emitAfterRequested({ e: "wait-promoted" });
+    },
     waitEnd,
 
     async wait<T>(waitKind: WaitKind, fn: () => Promise<T>): Promise<T> {
@@ -353,46 +558,46 @@ export function createOpProfiler<K extends OpKind>(
         onAdmissionWindow: (text: string) => {
           window = text;
         },
-      // Slow path only: every slot in the lane's window is busy. That is where a
-      // real grant queue starts, so that is where the segment opens.
+        // Slow path only: every slot in the lane's window is busy. That is where a
+        // real grant queue starts, so that is where the segment opens.
         onWaitStart: ({ priority }) =>
           waitStart("host-grant", window, priority),
         onPromoted: () => {
           if (openWait?.kind === "host-grant")
             emitAfterRequested({ e: "wait-promoted" });
         },
-      onAcquired: (waitMs: number) => {
-        if (openWait?.kind === "host-grant") {
-          waitEnd("acquired");
-          return;
-        }
-        // Fast path — `onWaitStart` never fired, so `waitMs` is ≈0 by
-        // construction. Only record a segment if the pool actually measured one,
-        // so the bar is not littered with zero-width noise — and then as ONE
-        // self-contained `wait-end`, with no `wait-start` before it.
-        if (waitMs <= 0) return;
-        const durationMs = Math.round(waitMs);
-        const closed: OpWait = {
-          kind: "host-grant",
-          startMs: Math.max(0, tNow() - durationMs),
-          durationMs,
-          reason: null,
-          cycle,
-          result: "acquired",
+        onAcquired: (waitMs: number) => {
+          if (openWait?.kind === "host-grant") {
+            waitEnd("acquired");
+            return;
+          }
+          // Fast path — `onWaitStart` never fired, so `waitMs` is ≈0 by
+          // construction. Only record a segment if the pool actually measured one,
+          // so the bar is not littered with zero-width noise — and then as ONE
+          // self-contained `wait-end`, with no `wait-start` before it.
+          if (waitMs <= 0) return;
+          const durationMs = Math.round(waitMs);
+          const closed: OpWait = {
+            kind: "host-grant",
+            startMs: Math.max(0, tNow() - durationMs),
+            durationMs,
+            reason: null,
+            cycle,
+            result: "acquired",
             atMs: Math.max(0, wallNow("human-time") - requestedMs - durationMs),
-          wallMs: durationMs,
-        };
-        waits.push(closed);
-        emitAfterRequested({
-          e: "wait-end",
-          wait: closed.kind,
-          startMs: closed.startMs,
-          durationMs,
-          result: "acquired",
-          reason: null,
-          cycle,
-        });
-      },
+            wallMs: durationMs,
+          };
+          waits.push(closed);
+          emitAfterRequested({
+            e: "wait-end",
+            wait: closed.kind,
+            startMs: closed.startMs,
+            durationMs,
+            result: "acquired",
+            reason: null,
+            cycle,
+          });
+        },
       };
     },
 
@@ -402,25 +607,25 @@ export function createOpProfiler<K extends OpKind>(
       emitAfterRequested({ e: "granted" });
     },
 
-    stepStart: (name: string) => {
-      // Wall for the step's place beside `grantedAt`, awake for its length.
-      stepStarts.set(name, { wallMs: Date.now(), perfMs: performance.now() });
+    async step<T>(name: OpStepName<K>, fn: () => Promise<T> | T): Promise<T> {
+      const open = openStep(name);
+      try {
+        return await fn();
+      } finally {
+        open.end();
+      }
     },
 
-    stepEnd: (name: string) => {
-      const start = stepStarts.get(name);
-      if (start == null) return;
-      stepStarts.delete(name);
-      steps.push({
-        name,
-        startMs: stepOffset(start.wallMs),
-        durationMs: Math.round(performance.now() - start.perfMs),
-      });
-    },
+    openStep,
 
     recordStep: (name: string, durationMs: number, startedAtMs: number) => {
-      steps.push({ name, startMs: stepOffset(startedAtMs), durationMs });
+      const step = stepRecord(name, startedAtMs, durationMs);
+      steps.push(step);
+      if (hasPhases(kind))
+        emitLive({ e: "step-end", step: ++lastStepId, ...step });
     },
+
+    progress,
 
     complete: (o: OutcomeByKind[K]) => {
       completedAt = new Date();
@@ -432,7 +637,10 @@ export function createOpProfiler<K extends OpKind>(
       // `process.on("exit")` guard, so it can genuinely be called twice.
       if (written) return;
       written = true;
+      dropCount();
       closeOpenWait("aborted");
+      // The summary below holds them, so they need no `step-end` of their own.
+      for (const open of [...openSteps.values()]) closeStep(open);
       markRequested();
 
       const completed = completedAt ?? new Date();

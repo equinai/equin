@@ -29,6 +29,7 @@ import {
   type LeftBehindProcess,
 } from "@plugins/infra/plugins/spawn/core";
 import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import { countingDomFiles } from "./dom-file-count";
 import { sealedTestEnv } from "./sealed-env";
 import {
   testDataRootEnv,
@@ -220,6 +221,8 @@ async function runBunFiles(
     /** The run's grant: each file spends one unit of it. */
     grant: Grant;
     samplePath: (index: number) => string;
+    /** Called with how many files have finished, as each does. */
+    onFilesDone: (done: number) => void;
     /** Counts each file's temp-dir churn (tmp-churn.ts); null where not watched. */
     churn: TmpChurnWatch | null;
   },
@@ -308,6 +311,7 @@ async function runBunFiles(
     // it did when it shared a process with files that had some.
     else if (result.exitCode === 0) reports.push(emptySuite(file));
     done += 1;
+    o.onFilesDone(done);
     if (result.exitCode !== 0) {
       failing += 1;
       if (exitCode === 0) exitCode = result.exitCode;
@@ -744,12 +748,15 @@ const run: CliAction<[string[]], object> = async (paths) => {
           runners: [],
         };
         writeTestStatus(slug, status);
+        // The op's live count: test files finished, over both runners.
+        const filesDone = (done: number): void =>
+          ctx.profiler?.progress({ done, total: bun.length + dom.length });
+        filesDone(0);
         // Started before either runner, so no file's first paths are missed.
-        const churn = await watchTmpChurn(scratch);
-        if (churn === null)
-          console.log(
-            `(temp-dir churn is not counted on ${process.platform}: it measures macOS's FSEvents)`,
-          );
+        const started = await watchTmpChurn(scratch);
+        const churn = started.kind === "watching" ? started.watch : null;
+        if (started.kind === "uncounted")
+          console.log(`(temp-dir churn is not counted: ${started.why})`);
         try {
           const bunReport = worktreeArtifacts.testReport(slug, ctx.opId, "bun");
           const domReport = worktreeArtifacts.testReport(
@@ -766,6 +773,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
                   scratch,
                   reportPath: bunReport,
                   grant,
+                  onFilesDone: filesDone,
                   churn,
                   samplePath: (index) =>
                     join(
@@ -785,6 +793,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
           // TMPDIR and are counted together.
           const domTmp = join(scratch, "vitest-tmp");
           const domDataRoot = join(scratch, "vitest-root");
+          const domDone = join(scratch, "vitest-files-done");
           // vitest's module cache, outside the checkout (vitest-cache.ts):
           // its default under `node_modules` floods the checkout's watch.
           const domCache =
@@ -802,29 +811,36 @@ const run: CliAction<[string[]], object> = async (paths) => {
             dom.length > 0
               ? await grant.run(
                   (share) =>
-                    runRunner(
-                      "vitest",
-                      [
-                        process.execPath,
-                        "x",
-                        "vitest",
-                        "run",
-                        `--maxWorkers=${share.units}`,
-                        // `default` first: naming any reporter replaces vitest's
-                        // console output unless it is named too.
-                        "--reporter=default",
-                        "--reporter=junit",
-                        `--outputFile.junit=${domReport}`,
-                        `--fsModuleCachePath=${domCache}`,
-                      ],
-                      root,
-                      {
-                        ...env,
-                        ...share.env(),
-                        ...tmpdirEnv(domTmp),
-                        ...testDataRootEnv(asAppPath(domDataRoot)),
-                        [envName("TEST_DOM_FILES")]: domList,
-                      },
+                    countingDomFiles(
+                      domDone,
+                      (done) => filesDone(bun.length + done),
+                      () =>
+                        runRunner(
+                          "vitest",
+                          [
+                            process.execPath,
+                            "x",
+                            "vitest",
+                            "run",
+                            `--maxWorkers=${share.units}`,
+                            // `default` first: naming any reporter replaces vitest's
+                            // console output unless it is named too.
+                            "--reporter=default",
+                            "--reporter=junit",
+                            "--reporter=./test/vitest-file-count.ts",
+                            `--outputFile.junit=${domReport}`,
+                            `--fsModuleCachePath=${domCache}`,
+                          ],
+                          root,
+                          {
+                            ...env,
+                            ...share.env(),
+                            ...tmpdirEnv(domTmp),
+                            ...testDataRootEnv(asAppPath(domDataRoot)),
+                            [envName("TEST_DOM_FILES")]: domList,
+                            [envName("TEST_DOM_DONE")]: domDone,
+                          },
+                        ),
                     ),
                   // Every unit the grant holds now (grown during bun:test
                   // or not): vitest sizes its pool once.

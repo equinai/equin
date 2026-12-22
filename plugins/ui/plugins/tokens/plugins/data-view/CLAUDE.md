@@ -55,7 +55,9 @@ consumer must account for that.
   `cardSubtitleInk`, `cardTokenInk`, `cardTokenIconInk` (muted), `groupCountInk`
   (faint), `columnHeaderInk` / `columnHeaderSortedInk` (muted),
   `viewChipActiveFill` / `Ink` / `Ring` (accent / accent-foreground /
-  transparent), `coverRing` (border 60%), `groupChipFill`, `softRowHoverFill`,
+  transparent), `coverRing` (border 60%), `groupChipFill`, `groupHeaderFill`
+  (`bg-group-header-fill`; transparent), `softRowHoverFill`,
+  `softRowSelectedFill` (read as a var; `--accent`),
   `softRuleInk`, `softFrameFill`, `softFrameBorder`.
 - **Toolbar**: `toolbarControlH` (the pills' `sm` height; on touch always the
   density's `sm`, whatever a theme set), `toolbarPadY` / `toolbarGap` (`py-toolbar`, `gap-toolbar`; sm),
@@ -104,12 +106,15 @@ consumer must account for that.
 - **Groups**: `groupHeaderGap` (`gap-group-header`; sm), `groupHeaderPadY`
   (`py-group-header`; `--pad-row-y`; `groupHeaderPadTop` /
   `groupHeaderPadBottom` set each side apart, unset = `groupHeaderPadY`), `groupHeaderSpaceBelow`
-  (`mb-group-header`; 0), `groupGap` (`gap-group`; 0), `groupRuleStart` /
+  (`mb-group-header`; 0), `groupHeaderRadius` (`rounded-group-header`; the
+  row radius) — with `groupHeaderFill`, square and `groupHeaderPadX` on the
+  rows' text edge, each header is a heading band — `groupGap` (`gap-group`; 0; a
+  soft table draws it above every group but the first), `groupRuleStart` /
   `groupRuleEnd` (`mx-group-rule`; 0, the rule's own margins), `groupChevronSize`
   (`size-group-chevron`; 1.15em = `icon-auto`), `groupChipSize` /
   `groupChipRadius` / `groupChipIconSize` (`size-group-chip`,
   `rounded-group-chip`, `size-group-chip-icon`).
-- **Soft table** (a new presentation no surface uses yet): `softRowH`
+- **Soft table** (the activity panel wears it, `conversations/conversation-view/op-status`): `softRowH`
   (`min-h-soft-row`), `softRowPad` / `softRowPadEnd` (`p-soft-row`; the end
   defaults to `softRowPad`), `softRowRadius`
   (`rounded-soft-row`), `softColGap` (`gap-x-soft`), `softRuleOpacity`
@@ -162,6 +167,7 @@ The pane's shared content inset is not here: it is density's `contentInset`
   - Tokens used by:
     - `apps/flashcards/cards`
     - `conversations/before-after`
+    - `conversations/conversation-view/op-status`
     - `primitives/css/row`
     - `primitives/css/ui-kit`
     - `primitives/data-table`
@@ -178,6 +184,7 @@ The pane's shared content inset is not here: it is density's `contentInset`
     - `apps/mail/threads`
     - `apps/prototypes/shell`
     - `apps/sonata/shell`
+    - `conversations/conversation-view/op-status`
     - `primitives/data-table`
     - `primitives/data-view`
     - `primitives/data-view/gallery`

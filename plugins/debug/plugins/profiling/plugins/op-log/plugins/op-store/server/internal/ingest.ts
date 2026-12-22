@@ -40,7 +40,14 @@ export interface DrainOptions {
 }
 
 export type DrainResult =
-  | { kind: "ok"; lines: number; written: number; gap: boolean }
+  | {
+      kind: "ok";
+      lines: number;
+      written: number;
+      /** Ops this pass closed. */
+      closed: number;
+      gap: boolean;
+    }
   | { kind: "busy" }
   | { kind: "moved" };
 
@@ -195,6 +202,7 @@ export async function drainOpLog(opts: DrainOptions): Promise<DrainResult> {
     let gap = plan.gap;
     let lines = 0;
     let written = 0;
+    let closed = 0;
     for (const seg of plan.segments) {
       const file = opened[seg.slot]!;
       let committedEnd = -1;
@@ -212,6 +220,7 @@ export async function drainOpLog(opts: DrainOptions): Promise<DrainResult> {
         gap = false;
         lines += chunk.lines.length;
         written += r.written;
+        closed += r.closed;
         committedEnd = chunk.end;
         rest = chunk.end;
       }
@@ -243,7 +252,7 @@ export async function drainOpLog(opts: DrainOptions): Promise<DrainResult> {
         );
       }
     }
-    return { kind: "ok", lines, written, gap: plan.gap };
+    return { kind: "ok", lines, written, closed, gap: plan.gap };
   } finally {
     await Promise.all(opened.flatMap((o) => (o ? [o.handle.close()] : [])));
   }

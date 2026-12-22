@@ -260,7 +260,7 @@ async function settleRun(
  * per-plugin reconciler could not have. The report is the loud part; the
  * isolation is what keeps the blast radius at the named scope.
  */
-function reportRunFailure(scope: string, err: unknown): void {
+export function reportRunFailure(scope: string, err: unknown): void {
   reportServerError({
     message: `[supervised-run] reconcile failed for ${scope}: ${
       err instanceof Error ? err.message : String(err)

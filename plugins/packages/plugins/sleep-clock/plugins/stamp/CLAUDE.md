@@ -39,6 +39,7 @@ awake timer or `sleptDuring`: the table in `packages/sleep-clock/CLAUDE.md`.
     - `conversations/runtime-sdk`
     - `conversations/workspace/worktree`
     - `debug/boot-watchdog`
+    - `debug/profiling/op-log`
     - `framework/cli/op-runtime`
     - `framework/cli/push`
     - `framework/tooling/checks`

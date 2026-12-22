@@ -34,6 +34,7 @@ export const webArtifactsPruneJob = defineSupervisedJob({
     "Deletes old web build artifacts no served app links any more, keeping the shared build cache bounded.",
   input: z.object({}),
   channel: pruneLog,
+  activity: { title: "Delete old build files", doing: "Deleting" },
   acrossSwitch: {
     finish:
       "it prunes the host-wide web-artifact store: housekeeping valid whichever commit's code runs it, re-attached by the next backend",

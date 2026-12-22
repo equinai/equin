@@ -14,26 +14,33 @@ import { OP_KINDS } from "@plugins/infra/plugins/worktree/core";
 import { opsOfSlug } from "./op-lines";
 import { useConversationOpSlug } from "./conversation-op-slug";
 
+/** What an op reads as its conversation working on (`OP_KINDS[kind].readsAsWorking`). */
+export const readsAsWorking = (row: OpRow): boolean =>
+  OP_KINDS[row.kind].readsAsWorking;
+
 /**
  * Every in-flight op on the host — the ONE param-less `opsInFlight` (`all`)
- * subscription the banner and every sidebar chip share (it is boot-preloaded,
+ * subscription the panel and every sidebar chip share (it is boot-preloaded,
  * so it paints settled). Callers filter by slug on the client. The ops are
  * this machine's (`needsMachine`): under a host without the computer the read
  * is `unavailable` — its own arm, never an empty "nothing in flight".
- *
- * Only the kinds that read as their conversation working
- * (`OP_KINDS[kind].readsAsWorking`): a plain script run is an op in the op log
- * and the Ops views, but a watcher left running must not hold its
- * conversation's banner and chip on "working" for as long as it lives.
+ */
+export function useAllOpsInFlight():
+  ResourceResult<OpRow[]> | ResourceUnavailable {
+  return useLive(opsInFlight);
+}
+
+/**
+ * The in-flight ops that read as their conversation working: a plain script
+ * run is an op in the op log and a row of the panel, but a watcher left running
+ * must not hold its conversation's panel and chip on "working" for as long as
+ * it lives.
  */
 export function useOpsInFlight():
   ResourceResult<OpRow[]> | ResourceUnavailable {
-  const ops = useLive(opsInFlight);
+  const ops = useAllOpsInFlight();
   return useMemo(
-    () =>
-      mapResource(ops, (rows) =>
-        rows.filter((r) => OP_KINDS[r.kind].readsAsWorking),
-      ),
+    () => mapResource(ops, (rows) => rows.filter(readsAsWorking)),
     [ops],
   );
 }

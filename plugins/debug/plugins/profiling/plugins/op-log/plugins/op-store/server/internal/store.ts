@@ -147,6 +147,8 @@ export function stateToRow(s: OpFoldState): OpInsert | null {
     holdMs: s.holdMs,
     totalMs: s.totalMs,
     steps: s.steps,
+    openSteps: s.openSteps,
+    progress: s.progress,
     lastSeq: s.lastSeq,
     sleeps: s.sleeps,
     sleepStamp: s.sleepStamp,
@@ -160,7 +162,7 @@ const UPSERT_SET = Object.fromEntries(
     .map(([key, col]) => [key, sql.raw(`excluded."${col.name}"`)]),
 );
 
-/** Rows per INSERT: 26 columns each, far under Postgres' 65535 bind params. */
+/** Rows per INSERT: 28 columns each, far under Postgres' 65535 bind params. */
 const UPSERT_CHUNK = 500;
 /** Ids per `IN (…)` lookup. */
 const LOOKUP_CHUNK = 1000;
@@ -217,8 +219,8 @@ export function foldBatch(
 }
 
 export type BatchOutcome =
-  /** Committed: rows written and the cursor advanced. */
-  | { kind: "ok"; written: number }
+  /** Committed: rows written (`closed`: now terminal) and the cursor advanced. */
+  | { kind: "ok"; written: number; closed: number }
   /** Another process holds the ingest lock on this DB; it is draining. */
   | { kind: "busy" }
   /** The cursor moved under us since the pass read it; re-plan. */
@@ -270,6 +272,10 @@ export async function commitBatch(
           gapAt,
         },
       });
-    return { kind: "ok", written: rows.length };
+    return {
+      kind: "ok",
+      written: rows.length,
+      closed: rows.filter((r) => r.closedBy !== null).length,
+    };
   });
 }

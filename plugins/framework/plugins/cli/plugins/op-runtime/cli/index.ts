@@ -36,6 +36,7 @@
  */
 
 export { checkBroadcasts } from "./broadcasts";
+export { followingFile } from "./live-follow";
 
 export {
   readBuildReceiptSync,
@@ -76,7 +77,9 @@ export type {
 
 export {
   buildProfilerStart,
+  asCheckPassStep,
   pushBuildSpan,
+  recordBuildSpansOn,
   writeBuildProfile,
 } from "./profiler";
 export type { BuildProfile, BuildSpan, SpanOptions } from "./profiler";

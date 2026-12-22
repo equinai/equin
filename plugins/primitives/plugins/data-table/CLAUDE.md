@@ -174,7 +174,7 @@ live in one `ROW_LOOK` table in `data-table.tsx`.
 **`soft`** is borderless rows sized by the DataView token group
 (`ui/tokens/data-view`, every metric a token): each row `min-h-soft-row
 p-soft-row rounded-soft-row`, hovered to `--soft-row-hover-fill` (through
-`--dt-row-tint`, like grid), and a hairline BETWEEN rows — the row's
+`--dt-row-tint`, like grid; the selected row `--soft-row-selected-fill`), and a hairline BETWEEN rows — the row's
 `::before` on its top edge, drawn only under another soft row
 (`[data-soft-row]`), from `softRuleStart`, hidden on the hovered row and the
 row after it. One header row (`h-soft-header mb-soft-header`, no rule; its
@@ -185,9 +185,16 @@ bg-soft-frame-fill border-soft-frame-border`, all none by default, an
 inline-size container) and sits ON the text edge as a margin; the grid inside sets
 `--part-owed-*: 0px`, so rows, group bands and footers pay no inset again. Wider
 than its box it scrolls sideways like a grid table (no frozen columns: a soft
-row pads itself); a revealed cluster takes the trailing track as in grid. The
+row pads itself); a revealed cluster takes the trailing track as in grid, or
+overlays (below). A group's band stands `groupGap` under the group above. The
 windowed body's first estimate is 48px (`softRowH`'s default). The grid and
 outline looks are untouched by it.
+
+**`rowActionsPlacement`** (default `"track"`) says where hover-revealed row
+actions draw: `track` holds a trailing column open for them; `overlay` holds
+none and draws them over the row's trailing edge, masked by the row's tint
+(`--scrim`) — for a table whose last column ends on the row's edge. An outline
+always overlays. Actions painted at rest always take the track.
 
 **Column labels, every look** (grid, outline, soft, first-group): no
 hard-coded type — the band carries `rolePickScope(DATA_VIEW_PICKS.columnHeader)`
@@ -459,8 +466,8 @@ step renders, to check a caller.
     - `DATA_TABLE_VIRTUALIZE_THRESHOLD`
     - `DataTable`
 - Cross-plugin:
-  - Uses tokens: 48 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×23
+  - Uses tokens: 50 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×25
     - `ui/tokens/color-palette` ×9
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/density` ×6

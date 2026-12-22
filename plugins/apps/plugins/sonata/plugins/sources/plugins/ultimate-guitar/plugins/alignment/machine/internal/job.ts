@@ -302,6 +302,10 @@ export const ugAlignJob = defineSupervisedJob({
     "Chooses a YouTube recording for an Ultimate Guitar song (when none was set) and aligns its chord sheet to the recording's beats.",
   input: UgAlignInputSchema,
   channel: ugAlignmentLog,
+  activity: {
+    title: "Align a chord sheet to its recording",
+    doing: "Aligning",
+  },
   acrossSwitch: {
     finish:
       "it aligns a song's tab to its audio and stores the result: valid whichever commit's code ran it, and the next backend re-attaches the run",

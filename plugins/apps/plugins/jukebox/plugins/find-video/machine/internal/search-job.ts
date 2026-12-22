@@ -35,6 +35,7 @@ export const videoSearchJob = defineSupervisedJob({
     "Searches YouTube for a new video for a Jukebox song whose video was removed, so the person can pick one.",
   input: VideoSearchQuerySchema,
   channel: videoSearchLog,
+  activity: { title: "Find a new video for a song", doing: "Searching" },
   acrossSwitch: {
     finish:
       "it writes one search's answer: the matches are right whichever commit's code wrote them",

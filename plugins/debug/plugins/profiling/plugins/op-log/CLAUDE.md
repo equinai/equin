@@ -45,6 +45,9 @@ change — see
 | `wait-end` | a wait closes | `startMs`, `durationMs`, `result` (`acquired` / `cleared` / `aborted`; `fail-open` only in ops recorded before the duress gate), and `reason` + `cycle` again so it is self-contained (a fast-path grant emits one with no `wait-start`) |
 | `requeue` | a build admitted beside others released its grant (and the duress gate) because duress tripped while it queued, to run alone | the new `cycle` |
 | `granted` | the op stops queuing for its ENTRY ticket | — |
+| `step-start` | a step opens | `step` (its id in the op), `name`, `atMs` |
+| `step-end` | a step closes, or one is recorded after the fact (then with no `step-start`) | `step` and the whole `OpStep` |
+| `count` | the counted work under way advances, at most once a second | `done`, `total` |
 | `completed` | terminal, `by: "self"` or `"reconciler"` | a **self-contained summary**: identity, times, every wait, outcome, steps |
 
 Every event carries a per-op `seq`, the wall instant `at`, and `t` (monotonic ms
@@ -101,6 +104,54 @@ post-`granted` waits came to be dropped in the first place.
 `toOpRecord` and `liveTimes` take `now` as a **parameter**; they never read the
 clock. That is what makes the live synthesis testable (`core/fold.test.ts` for
 legacy lines, `core/fold-v2.test.ts` for the event stream).
+
+## Steps, counts and phases
+
+**A step is live.** `profiler.step(name, fn)` writes `step-start` before `fn`
+and `step-end` after it, so a step that never ends has no spelling. Work this
+process does not call (a span collector's, a child process's) goes through
+`openStep(name)` → `{ end }`, and work reported after the fact through
+`recordStep`. Whatever is still open when the op ends is closed into the
+terminal, whose `steps` replace everything folded before it.
+
+- A step is matched on its `step` id, never its name: a build runs several
+  stages at once, and span names repeat. `openSteps` is a list for that reason.
+- `OpStep.atMs` is where it started on the wall axis (ms after `requestedAt`);
+  `startMs` keeps its old meaning, the offset from the grant, 0 before it. Rows
+  stored earlier have no `atMs`. `stepPlacement(record, step)` is the one way to
+  place either.
+- `recordStep` writes an event only for a kind that has phases. A check records
+  one step per check (some 200 a run), so those stay in the terminal.
+- `profiler.progress({ done, total })` may be called on every advance; the
+  profiler writes the first at once, then at most one `count` every 5 s
+  (`PROGRESS_INTERVAL_MS`), and always the latest. The fold
+  drops the count when the last open step ends and at the terminal. Who writes
+  one: `check` (checks) and `test` (files). A push, a build and a script have
+  none.
+
+**A step or a count never fails the work.** If one cannot be appended, the
+profiler says so once and writes no more of them; the terminal still holds every
+step. Every other event (`requested`, the waits, `granted`, `completed`) throws
+into its op when the append fails, as it always has.
+
+**Phases are derived.** `OP_PHASES` (`core/internal/phases.ts`) lists each kind's
+phases in order, with the steps and the waits that belong to each; nothing
+records a phase, so ops stored before the table existed have them too.
+`phasesOf(state, now, sleepNow)` returns every phase's state, its elapsed time
+(machine sleep excluded) and its **own** time (`ownMs`: waits in the middle of it
+excluded too; the number to compare with its usual duration).
+
+- The table is also the list of step names: `OpStepName<K>` is read off it, so a
+  writer's step that no phase lists is a type error.
+- A build names a step `<span phase>/<span id>` through `buildStepName`; the
+  phase string is matched, the id is only for people. `BuildSpanPhase` is the
+  table's own build steps, so the mapping cannot miss one.
+- The current phase is the furthest one with an open step. Another may be
+  `running` too (a build checks while it bundles).
+- A wait belongs to the furthest phase that had a step open during it, which
+  then reads `waiting`; with none open, to the wait phase that lists its kind.
+- Nothing recorded means nothing claimed: an older CLI writes its steps only at
+  the end, so once past its waits its push has no current phase.
 
 ## Sleep: a nap is neither work nor waiting
 
@@ -195,10 +246,13 @@ through `foldOpLines`. The before/after ruler of
     - `infra/worktree.OP_KIND_IDS`
     - `infra/worktree.OpKind`
   - Exports (types):
+    - `BuildSpanPhase`
     - `LegacyOpenWait`
     - `LineOp`
     - `LinePosition`
     - `OpClosedBy`
+    - `OpCount`
+    - `OpenStep`
     - `OpenWait`
     - `OpEvent`
     - `OpEventKind`
@@ -207,10 +261,14 @@ through `foldOpLines`. The before/after ruler of
     - `OpLine`
     - `OpLiveTimes`
     - `OpOutcome`
+    - `OpPhase`
+    - `OpPhaseId`
+    - `OpPhaseState`
     - `OpRecord`
     - `OpSleep`
     - `OpSleepStamp`
     - `OpStep`
+    - `OpStepName`
     - `OpSummary`
     - `OpWait`
     - `OpWaitSpan`
@@ -228,17 +286,24 @@ through `foldOpLines`. The before/after ruler of
     - `applyOpEvent`
     - `awakeWithin`
     - `BEHIND_LONE_BUILD_REASON`
+    - `buildStepName`
+    - `compareInLine`
     - `emptyOpState`
     - `foldOpLines`
+    - `hasPhases`
     - `isOpEvent`
     - `isTerminalState`
     - `linePosition`
     - `linePositionText`
     - `liveTimes`
+    - `OP_PHASES`
+    - `ordinal`
     - `orphanedOps`
     - `parseOpLine`
     - `parseOpLines`
+    - `phasesOf`
     - `reconcilerCompletedEvent`
+    - `stepPlacement`
     - `sumWaits`
     - `toOpRecord`
     - `toOpRecords`
@@ -251,16 +316,19 @@ through `foldOpLines`. The before/after ruler of
     - `framework/cli/build-progress.BuildRunProgress`
     - `framework/cli/build-progress.readBuildProgress`
   - Exports (types):
+    - `OpenStepOptions`
     - `OpProfiler`
     - `OpProfilerOptions`
     - `OpProgress`
     - `OpStall`
+    - `StepHandle`
   - Exports (values):
     - `appendOpLogSync`
     - `createOpProfiler`
     - `judgeOpProgress`
     - `OP_QUIET_MS`
     - `opLastProgress`
+    - `PROGRESS_INTERVAL_MS`
     - `readOpenWait`
     - `readOpenWaitInLine`
     - `readOpRecords`

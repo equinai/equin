@@ -102,6 +102,8 @@ export async function reconcileOps(
         outcome: "error",
         interrupted: true,
         openWait: null,
+        openSteps: [],
+        progress: null,
       })
       .where(and(eq(_opLogOps.opId, candidate.opId), inFlight))
       .returning({ opId: _opLogOps.opId });

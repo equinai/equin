@@ -26,16 +26,20 @@ function bucketKey(bucket: Bucket): SQL {
  * `(op_id, bucket, closed_wait_ms, outcome, steps)` rows over the op-store's
  * `op_log_ops` table (the DB fold of `op-log.jsonl`, 30-day retention).
  *
- * Two exclusions, both deliberate, both required for an aggregate to mean
+ * Three exclusions, all deliberate, all required for an aggregate to mean
  * anything:
  *
  * - **In-flight ops** (`closed_by IS NULL`). An unfinished push has no final
  *   outcome (throughput cannot say success or failed), its wait is still
- *   growing, and it has no steps yet — counting it would make a chart depend on
+ *   growing, and so are its steps — counting it would make a chart depend on
  *   when it was loaded.
  * - **Interrupted ops.** Hard-killed and closed by the reconciler (or a
- *   worktree's ingest-gap close). They carry no real duration and no steps — a
- *   synthetic zero, not a measurement.
+ *   worktree's ingest-gap close). They carry no real duration: a synthetic
+ *   zero, not a measurement.
+ * - **Pushes that ended before they asked for the push lock** (no `push-mutex`
+ *   wait): refused for a missing `-m`, or broken while preparing. They
+ *   contended for nothing and landed nothing. They have been recorded since
+ *   2026-12-22 only, so counting them would also bend every trend there.
  *
  * `closed_wait_ms` is `sum(waits.durationMs)` — every wait the push blocked on,
  * including the nested host-grant wait inside its `checks` step.
@@ -52,6 +56,7 @@ export function completedPushes(bucket: Bucket): SQL {
        AND ${t.closedBy} IS NOT NULL
        AND ${t.outcome} IS NOT NULL
        AND NOT ${t.interrupted}
+       AND ${t.waits} @> '[{"kind":"push-mutex"}]'::jsonb
   )`;
 }
 

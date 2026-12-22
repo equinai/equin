@@ -520,9 +520,9 @@ const run: CliAction<
         // no record of its own, and therefore no steps either.
         //
         // `onCheckDone` reports a check that has ALREADY finished, so this
-        // must be `recordStep` (duration + start supplied) and never
-        // `stepStart`/`stepEnd` (which read the clock themselves and would
-        // stamp the check's end as its start).
+        // must be `recordStep` (duration + start supplied) and never `step`
+        // (which reads the clock itself and would stamp the check's end as its
+        // start).
         //
         // CLOCK. `wallStartMs` is a `performance.now()` reading (runner.ts)
         // despite the name — monotonic, NOT a `Date.now()` epoch — while
@@ -545,6 +545,8 @@ const run: CliAction<
             wallNow("human-time") - (performance.now() - wallStartMs),
           );
         },
+        // The op's live count: checks settled of those selected.
+        onProgress: profiler?.progress,
         noCache,
         treeHash,
         // `--no-cache` means "really run": every grep runs whole as well.

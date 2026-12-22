@@ -5,6 +5,7 @@ import {
   liveTimes,
   orphanedOps,
   reconcilerCompletedEvent,
+  stepPlacement,
   toOpRecord,
 } from "./internal/fold";
 import {
@@ -887,5 +888,143 @@ describe("sleep", () => {
         done.elapsedMs,
       );
     }
+  });
+});
+
+describe("steps and counts, live", () => {
+  const start = (seq: number, t: number, step: number, name: string) =>
+    ev(seq, t, { e: "step-start", step, name, atMs: t });
+  const end = (
+    seq: number,
+    t: number,
+    step: number,
+    name: string,
+    atMs: number,
+  ) =>
+    ev(seq, t, {
+      e: "step-end",
+      step,
+      name,
+      startMs: atMs - 1_000,
+      durationMs: t - atMs,
+      atMs,
+    });
+  const live: OpEvent[] = [
+    requested(),
+    ev(2, 1_000, { e: "granted" }),
+    start(3, 2_000, 1, "build:checks/a"),
+    start(4, 3_000, 2, "build:checks/a"), // the same name, overlapping
+    ev(5, 3_500, { e: "count", done: 3, total: 10 }),
+    end(6, 5_000, 1, "build:checks/a", 2_000),
+  ];
+
+  test("a step ends by its id, not its name; the other stays open", () => {
+    const s = stateOf(live);
+    expect(s.openSteps).toEqual([
+      { id: 2, name: "build:checks/a", atMs: 3_000 },
+    ]);
+    expect(s.steps).toEqual([
+      {
+        name: "build:checks/a",
+        startMs: 1_000,
+        durationMs: 3_000,
+        atMs: 2_000,
+      },
+    ]);
+    expect(s.progress).toEqual({ done: 3, total: 10 });
+  });
+
+  test("a count is dropped when the last open step ends", () => {
+    const s = stateOf([...live, end(7, 6_000, 2, "build:checks/a", 3_000)]);
+    expect(s.openSteps).toEqual([]);
+    expect(s.progress).toBeNull();
+  });
+
+  test("a count reported outside any step survives a step recorded after the fact", () => {
+    const s = stateOf([
+      requested(),
+      ev(2, 100, { e: "count", done: 1, total: 2 }),
+      end(3, 200, 1, "x", 0),
+    ]);
+    expect(s.progress).toEqual({ done: 1, total: 2 });
+    expect(s.steps).toHaveLength(1);
+  });
+
+  test("the terminal closes both, and its own steps are the truth", () => {
+    const s = stateOf([
+      ...live,
+      ev(7, 100_000, { e: "completed", by: "self", summary: summary() }),
+      ev(8, 100_001, { e: "count", done: 9, total: 10 }),
+    ]);
+    expect(s.openSteps).toEqual([]);
+    expect(s.progress).toBeNull();
+    expect(s.steps).toEqual(summary().steps);
+  });
+
+  test("re-applying a line changes nothing", () => {
+    const s = stateOf(live);
+    expect(applyOpEvent(s, live[5]!)).toBe(s);
+  });
+
+  test("a live record carries the open step, its nap left out", () => {
+    const sleep = (asleepMs: number, wakeAtMs?: number): SleepStamp => ({
+      boot: "b",
+      asleepMs,
+      ...(wakeAtMs === undefined ? {} : { wakeAtMs }),
+    });
+    const s = stateOf([
+      requested(),
+      ev(2, 1_000, { e: "granted" }, "op-1", { sleep: sleep(0) }),
+      ev(
+        3,
+        2_000,
+        { e: "step-start", step: 1, name: "x", atMs: 2_000 },
+        "op-1",
+        {
+          sleep: sleep(0),
+        },
+      ),
+    ]);
+    const rec = toOpRecord(s, T0 + 12_000, {
+      boot: "b",
+      asleepMs: 4_000,
+      wakeAtMs: T0 + 10_000,
+    })!;
+    expect(rec.steps).toEqual([
+      { name: "x", startMs: 1_000, durationMs: 6_000, atMs: 2_000 },
+    ]);
+    // On the wall axis it spans the nap.
+    expect(stepPlacement(rec, rec.steps[0]!)).toEqual({
+      startMs: 2_000,
+      durationMs: 10_000,
+    });
+  });
+
+  test("the reconciler keeps the step a killed op died in", () => {
+    const [orphan] = orphanedOps([stateOf(live)]);
+    const closed = applyOpEvent(
+      orphan,
+      reconcilerCompletedEvent(orphan!, T0 + 9_000, null),
+    );
+    expect(closed.openSteps).toEqual([]);
+    expect(closed.steps.map((x) => [x.atMs, x.durationMs])).toEqual([
+      [2_000, 3_000],
+      [3_000, 6_000],
+    ]);
+  });
+
+  test("a step without `atMs` is placed from the grant", () => {
+    const rec = toOpRecord(
+      stateOf([
+        requested(),
+        ev(2, 100_000, { e: "completed", by: "self", summary: summary() }),
+      ]),
+      0,
+      null,
+    )!;
+    expect(stepPlacement(rec, rec.steps[0]!)).toEqual({
+      startMs: 11_000,
+      durationMs: 50_000,
+    });
   });
 });

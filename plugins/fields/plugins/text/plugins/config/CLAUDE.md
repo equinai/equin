@@ -44,11 +44,11 @@ Shared `FieldHeader` / `useLocalValue` come from the slot owner
     - `textField`
     - `textSample`
 - Cross-plugin:
-  - Imported by: 145 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 147 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×47
     - `conversations` ×26
     - `tasks` ×19
-    - `infra` ×8
+    - `infra` ×10
     - `page` ×8
     - `primitives` ×6
     - `debug` ×5

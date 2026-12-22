@@ -32,6 +32,7 @@ export const reclaimSlotsJob = defineSupervisedJob({
     "Frees main's slots nothing runs from any more (keeping one ready for the next build) and reports processes that kept an old slot busy after their app moved on.",
   input: z.object({}),
   channel: reclaimLog,
+  activity: { title: "Free main's old checkouts", doing: "Freeing" },
   acrossSwitch: {
     finish:
       "it reclaims main's slot pool, under the pool lock: valid whichever commit's code runs it, re-attached by the next backend",

@@ -17,11 +17,16 @@ const STEP_GROUPS: Record<string, StepGroup> = {
   "push-branch": "push",
   "ff-merge": "push",
   "push-main": "push",
+  // Recorded since 2026-12-22; before, their time was in no step.
+  boot: "other",
+  commit: "other",
   // The land phase's start-up, which installs the rebased lockfile; pushes
   // before the land phase (2026-11-06) recorded the install as "bun-install".
   "land-boot": "other",
   "bun-install": "other",
   normalize: "other",
+  "normalize-inherited": "other",
+  "one-commit": "other",
 };
 
 // One row per (bucket, step name), plus the bucket's push count — a bucket

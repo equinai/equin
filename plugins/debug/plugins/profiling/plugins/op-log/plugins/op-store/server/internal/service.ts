@@ -14,6 +14,7 @@ import { isMain } from "@plugins/infra/plugins/runtime-identity/core";
 import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
 import { createCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { drainOpLog, type DrainResult } from "./ingest";
+import { opsClosed } from "./closed";
 import { isOpLive, reconcileOps } from "./reconcile";
 
 // The op store's lifecycle on one serving backend: one serialized PASS —
@@ -67,6 +68,7 @@ async function pass(): Promise<void> {
   // judge a half-applied state, so leave the pass to it (it reconciles after
   // its drain).
   if (drained.kind === "busy") return;
+  if (drained.closed > 0) opsClosed();
   await reconcileOps({
     db,
     main: isMain(),

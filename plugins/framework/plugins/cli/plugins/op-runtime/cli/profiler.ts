@@ -11,6 +11,11 @@ import {
 } from "@plugins/framework/plugins/cli/plugins/build-progress/cli";
 import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import type { BuildSubStepId } from "@plugins/installer/core";
+import type { OpProfiler } from "@plugins/debug/plugins/profiling/plugins/op-log/cli";
+import {
+  buildStepName,
+  type BuildSpanPhase,
+} from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import { enterBuildSubStep } from "@plugins/installer/cli";
 import type { PeakFootprint } from "@plugins/packages/plugins/proc-rusage/core";
 import {
@@ -21,7 +26,7 @@ import {
 
 export interface BuildSpan {
   id: string;
-  phase: string;
+  phase: BuildSpanPhase;
   label: string;
   startMs: number;
   durationMs: number;
@@ -75,6 +80,14 @@ export interface SpanOptions {
    * one of the sub-steps. Outside an install it does nothing.
    */
   installStep?: BuildSubStepId;
+  /**
+   * `false`: not a step of the build's op record. For a span around a wait
+   * that record already holds as a wait of its own (the build lock, the host
+   * grant, the duress gate) — as a step it would claim the wait for its phase
+   * — for the bundle's wait on units its own check pass holds, which would
+   * read as bundling, and for a zero-width marker, which is no work.
+   */
+  opStep?: false;
 }
 
 /** What closing a span may record beyond its timing. */
@@ -104,13 +117,13 @@ export interface BuildProfile {
 interface SpanCollector {
   start(
     id: string,
-    phase: string,
+    phase: BuildSpanPhase,
     label: string,
     options?: SpanOptions,
   ): (extra?: SpanEndExtra) => void;
   push(
     id: string,
-    phase: string,
+    phase: BuildSpanPhase,
     label: string,
     durationMs: number,
     wallStartMs?: number,
@@ -129,6 +142,33 @@ interface SpanCollector {
 // can repeat across concurrent spans (web artifacts / checks run in parallel), so
 // the progress log is keyed on this monotonic counter, never on `id`.
 let spanSeq = 0;
+
+// The build's op record, once it exists: every span opened from then on is a
+// live step of it. The few opened earlier (the preflight, before the build has
+// an id) are in the profile only.
+let buildOp: Pick<OpProfiler<"build">, "openStep"> | undefined;
+
+/** Record this process's build spans as steps of `op`, from now on. */
+export function recordBuildSpansOn(
+  op: Pick<OpProfiler<"build">, "openStep">,
+): void {
+  buildOp = op;
+}
+
+/**
+ * Do `fn` — a build's check pass — as one step of its op record. The profile
+ * has a span per check instead, pushed once the pass is over: too late to show
+ * a pass under way, and too many to log. A caller with no op record (a hermetic
+ * build) just runs `fn`.
+ */
+export async function asCheckPassStep<T>(fn: () => Promise<T>): Promise<T> {
+  const step = buildOp?.openStep(buildStepName("build:checks", "pass"));
+  try {
+    return await fn();
+  } finally {
+    step?.end();
+  }
+}
 
 function makeSpanCollector(): SpanCollector {
   const t0 = performance.now();
@@ -165,6 +205,10 @@ function makeSpanCollector(): SpanCollector {
       buildProgressSpanStart(token, id, phase, label);
       if (options?.installStep !== undefined)
         enterBuildSubStep(options.installStep);
+      const step =
+        options?.opStep === false
+          ? undefined
+          : buildOp?.openStep(buildStepName(phase, id));
       return (extra) => {
         const durationMs = Math.round(performance.now() - start);
         const fs = fsCallsSince(fsAtStart);
@@ -182,6 +226,7 @@ function makeSpanCollector(): SpanCollector {
           ...(options?.wait === true ? { wait: true as const } : {}),
         });
         buildProgressSpanEnd(token, id, durationMs);
+        step?.end(durationMs);
       };
     },
     push(id, phase, label, durationMs, wallStartMs, extra) {
@@ -209,7 +254,7 @@ const defaultCollector = makeSpanCollector();
 
 export function buildProfilerStart(
   id: string,
-  phase: string,
+  phase: BuildSpanPhase,
   label: string,
   options?: SpanOptions,
 ): (extra?: SpanEndExtra) => void {
@@ -218,7 +263,7 @@ export function buildProfilerStart(
 
 export function pushBuildSpan(
   id: string,
-  phase: string,
+  phase: BuildSpanPhase,
   label: string,
   durationMs: number,
   wallStartMs?: number,

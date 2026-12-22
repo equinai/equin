@@ -342,6 +342,15 @@ export interface DataTableProps<TRow> {
   /** How the table looks — see {@link DataTablePresentation}. Default `"grid"`. */
   presentation?: DataTablePresentation;
   /**
+   * Where a row's hover-revealed actions (`rowActions`) draw. `"track"`
+   * (default): in a trailing column of their own, held open at rest so they
+   * cover nothing. `"overlay"`: over the row's trailing edge, masked by the
+   * row's tint, no column held — for a table whose last column must end on the
+   * row's edge. An `outline` always overlays. `rowPersistentActions` are
+   * painted at rest and always take the track.
+   */
+  rowActionsPlacement?: "track" | "overlay";
+  /**
    * Draw the column-header row. Default: yes in `grid`, no in `outline` (a
    * sidebar's look). An outline that keeps its column labels — a file
    * listing's Name / Modified / Size over tree rows — passes `true`: its

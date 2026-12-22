@@ -25,6 +25,10 @@ export const detachedSleep = defineSupervisedJob({
     fail: z.enum(["none", "retryable", "non-retryable"]).default("none"),
   }),
   channel: detachedSleepLog,
+  activity: {
+    title: "Test that a job survives a restart",
+    doing: "Testing",
+  },
   acrossSwitch: {
     finish: "a test harness's sleep that exists to outlive its backend",
   },

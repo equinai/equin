@@ -7,6 +7,7 @@ import {
   supervisedRunWatcher,
 } from "./internal/run/supervisor";
 import { _supervisedJobRuns } from "./internal/tables";
+import { closeRunsOfRemovedJobs } from "./internal/orphan-rows";
 import { cancelRunsLeftByOlderBackends } from "./internal/across-switch";
 import { runEnded } from "./internal/tables-run-ended";
 
@@ -24,6 +25,7 @@ export type {
   AcrossSwitchFinish,
   DefineSupervisedJobSpec,
   SupervisedJob,
+  SupervisedJobActivity,
   SupervisedJobClaimMeta,
   SupervisedJobEndedMeta,
   SupervisedJobLedger,
@@ -93,6 +95,8 @@ export default {
   // recorded by the ordinary wake.
   onReady: async () => {
     await reconcileSupervisedRuns();
+    // What no registered kind names: a run whose job this code no longer has.
+    await closeRunsOfRemovedJobs();
     await cancelRunsLeftByOlderBackends();
   },
 } satisfies ServerPluginDefinition;

@@ -10,6 +10,7 @@ import type {
   OpRecord,
   OpSleep,
   OpSleepStamp,
+  OpStep,
   OpSummary,
   OpWait,
   OpWaitSpan,
@@ -17,6 +18,15 @@ import type {
   RawOpRecord,
   SleepStamp,
 } from "./types";
+import {
+  length,
+  overlap,
+  sleepSpan,
+  union,
+  waitSpan,
+  wallSpanOf,
+  type Span,
+} from "./spans";
 
 // The reducer: append-only lines → one folded state per op → one read-model
 // record. ONE reducer for every reader — the CLI's file reads (`await`, the
@@ -81,6 +91,8 @@ export function emptyOpState(opId: string): OpFoldState {
     holdMs: 0,
     totalMs: 0,
     steps: [],
+    openSteps: [],
+    progress: null,
     sleeps: [],
     sleepStamp: null,
   };
@@ -258,6 +270,8 @@ function applyV2(s: OpFoldState, ev: OpEvent): OpFoldState {
       holdMs: summary.holdMs,
       totalMs: summary.totalMs,
       steps: summary.steps,
+      openSteps: [],
+      progress: null,
       sleeps: summary.sleeps ? mergeSleeps(summary.sleeps) : stamped.sleeps,
       sleepStamp: stamped.sleepStamp,
     };
@@ -341,6 +355,25 @@ function applyV2Change(
       return next;
     case "granted":
       next.grantedAt = ev.at;
+      return next;
+    case "step-start":
+      next.openSteps = [
+        ...s.openSteps,
+        { id: ev.step, name: ev.name, atMs: ev.atMs },
+      ];
+      return next;
+    case "step-end": {
+      const { name, startMs, durationMs, atMs } = ev;
+      next.steps = [...s.steps, { name, startMs, durationMs, atMs }];
+      next.openSteps = s.openSteps.filter((o) => o.id !== ev.step);
+      // A count belongs to the steps it was reported under: once the last open
+      // one ends, "318 of 318" must not hang over the next.
+      if (s.openSteps.length > 0 && next.openSteps.length === 0)
+        next.progress = null;
+      return next;
+    }
+    case "count":
+      next.progress = { done: ev.done, total: ev.total };
       return next;
     default: {
       // Unreachable for a parsed line: `parseOpLine` skips an event kind this
@@ -453,6 +486,8 @@ function applyLegacy(s: OpFoldState, r: RawOpRecord): OpFoldState {
         holdMs: r.holdMs ?? 0,
         totalMs: r.totalMs ?? 0,
         steps: r.steps ?? [],
+        openSteps: [],
+        progress: null,
       };
   }
 }
@@ -485,49 +520,6 @@ export function foldOpLines(lines: Iterable<OpLine>): Map<string, OpFoldState> {
 }
 
 // ── read model ──────────────────────────────────────────────────────────────
-
-type Span = readonly [start: number, end: number];
-
-/** Sorted, disjoint spans covering exactly the input, clipped to `[0, limit]`. */
-function union(spans: readonly Span[], limit: number): Span[] {
-  const clipped = spans
-    .map(([a, b]): Span => [Math.max(0, a), Math.min(limit, b)])
-    .filter(([a, b]) => b > a)
-    .sort((x, y) => x[0] - y[0]);
-  const out: [number, number][] = [];
-  for (const [a, b] of clipped) {
-    const last = out.at(-1);
-    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
-    else out.push([a, b]);
-  }
-  return out;
-}
-
-const length = (spans: readonly Span[]): number =>
-  spans.reduce((t, [a, b]) => t + (b - a), 0);
-
-/** Total overlap of two disjoint span sets. */
-function overlap(xs: readonly Span[], ys: readonly Span[]): number {
-  let total = 0;
-  for (const [a, b] of xs)
-    for (const [c, d] of ys)
-      total += Math.max(0, Math.min(b, d) - Math.max(a, c));
-  return total;
-}
-
-const sleepSpan = (sl: OpSleep): Span => [
-  sl.startMs,
-  sl.startMs + sl.durationMs,
-];
-
-/**
- * A wait on the wall axis: its wall fields when it has them, else (a legacy
- * line) its `t` offsets — on an op with no sleep stamps the two clocks agree.
- */
-const waitSpan = (w: OpWait): Span =>
-  w.atMs !== undefined && w.wallMs !== undefined
-    ? [w.atMs, w.atMs + w.wallMs]
-    : [w.startMs, w.startMs + w.durationMs];
 
 interface Breakdown {
   waitingMs: number;
@@ -657,8 +649,52 @@ export function awakeWithin(
   );
 }
 
+/**
+ * The steps still open at `now`, as steps: their awake time so far, sleep
+ * excluded as in a closed step's `durationMs`.
+ */
+function openStepsAt(
+  s: OpFoldState,
+  requestedMs: number,
+  totalMs: number,
+  sleeps: readonly OpSleep[],
+): OpStep[] {
+  const grantMs =
+    s.grantedAt === null ? null : parseMs(s.grantedAt, requestedMs);
+  const asleep = union(sleeps.map(sleepSpan));
+  return s.openSteps.map(({ name, atMs }) => ({
+    name,
+    startMs: grantMs === null ? 0 : atMs - (grantMs - requestedMs),
+    durationMs:
+      Math.max(0, totalMs - atMs) - overlap([[atMs, totalMs]], asleep),
+    atMs,
+  }));
+}
+
+/**
+ * Where a step sits in its op's span, on the op's WALL axis (`requestedAt` = 0,
+ * the axis of the waits and the sleeps). A step from a writer without `atMs`
+ * falls back to its offset from the grant.
+ */
+export function stepPlacement(
+  record: Pick<OpRecord, "requestedAt" | "grantedAt" | "sleeps">,
+  step: OpStep,
+): { startMs: number; durationMs: number } {
+  const start =
+    step.atMs ??
+    Date.parse(record.grantedAt) -
+      Date.parse(record.requestedAt) +
+      step.startMs;
+  const [from, to] = wallSpanOf(
+    start,
+    step.durationMs,
+    union(record.sleeps.map(sleepSpan)),
+  );
+  return { startMs: from, durationMs: to - from };
+}
+
 /** Everything the read model derives from a state at `now`, in ONE place. */
-function resolve(
+export function resolve(
   s: OpFoldState,
   now: number,
   sleepNow: SleepNow,
@@ -666,6 +702,7 @@ function resolve(
   requestedMs: number;
   totalMs: number;
   waits: OpWait[];
+  steps: OpStep[];
   sleeps: OpSleep[];
   openWaitMs: number;
   times: Breakdown;
@@ -676,6 +713,7 @@ function resolve(
       requestedMs,
       totalMs: s.totalMs,
       waits: s.waits,
+      steps: s.steps,
       sleeps: clipSleeps(s.sleeps, s.totalMs),
       openWaitMs: 0,
       times: breakdown(s.totalMs, s.waits, s.sleeps),
@@ -689,6 +727,7 @@ function resolve(
     requestedMs,
     totalMs,
     waits,
+    steps: [...s.steps, ...openStepsAt(s, requestedMs, totalMs, sleeps)],
     sleeps: clipSleeps(sleeps, totalMs),
     openWaitMs,
     times: breakdown(totalMs, waits, sleeps),
@@ -753,9 +792,9 @@ export function toOpRecord(
     totalMs: r.totalMs,
     interrupted: false,
     closedBy: null,
-    // Steps accumulate in-process and land only on the terminal; a live bar
-    // claims none rather than a stale subset.
-    steps: [],
+    // What its events said so far. A writer that emits no step events (an
+    // older one, or a kind recording steps after the fact) shows none here.
+    steps: r.steps,
   };
   if (s.grantedAt !== null) {
     const grantedMs = parseMs(s.grantedAt, r.requestedMs);
@@ -823,8 +862,8 @@ export function orphanedOps(
 
 /**
  * The terminal a reconciler appends for an op that died without writing one:
- * interrupted, `outcome: "error"`, no duration (it has no real end), the closed
- * waits kept and an open wait dropped rather than clocked to an invented end.
+ * interrupted, `outcome: "error"`, no duration (it has no real end), its waits
+ * and steps kept, the open ones clocked to when the reconciler noticed.
  * `seq` continues the op's own sequence.
  */
 export function reconcilerCompletedEvent(
@@ -867,7 +906,8 @@ export function reconcilerCompletedEvent(
     totalMs: 0,
     outcome: "error",
     interrupted: true,
-    steps: [],
+    // Kept like the waits: which step it died in.
+    steps: [...s.steps, ...openStepsAt(s, requestedMs, nowT, sleeps)],
     sleeps,
   };
   return {

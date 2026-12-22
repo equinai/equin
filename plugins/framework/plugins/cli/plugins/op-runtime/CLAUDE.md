@@ -122,6 +122,29 @@ mutex. Push's grant inside the mutex stays `normal`: every queued push waits out
 the holder. A main database that cannot answer is printed and admits at
 `normal` — priority orders a queue, it bounds nothing.
 
+## A build's profile spans are its op's live steps (`profiler.ts`)
+
+`recordBuildSpansOn(op)` binds the span collector to the build's op: from then on
+each `buildProfilerStart` opens the step `<phase>/<id>` and its end closes it, so
+no call site records twice. A span's phase is a `BuildSpanPhase`: one the op
+log's phase table does not place is a type error. Not steps:
+
+- **a span that is a wait** (`opStep: false`): the op log records it as a wait,
+  and a step open around a wait would hand that wait to the step's phase;
+- **`pushBuildSpan`**: one check's span, reported once the whole pass is over.
+  The pass is one step, `build:checks/pass`, opened by `asCheckPassStep` around
+  the subprocess;
+- **spans before the bind** (a deploy's preflight) and a hermetic build's, which
+  has no op: in the profile only.
+
+## Following a file for a live display (`followingFile`)
+
+`followingFile({ file, look, … }, fn)` runs `look` on each write to `file` while
+`fn` runs, and once at the end. A display never fails the work: a watch that
+cannot be armed is said once and `fn` runs anyway, and the watch is stopped when
+`fn` throws (an open one keeps the process alive for good). The push's land-phase
+steps and vitest's file count go through it.
+
 ## Direction of the dependency
 
 Commands import this; **nothing here may import a command.** The `cli` runtime's
@@ -207,6 +230,8 @@ the shared Playwright harness.
     - `debug/profiling/op-log.readOpStates`
     - `framework/cli/build-progress.buildProgressSpanEnd`
     - `framework/cli/build-progress.buildProgressSpanStart`
+    - `infra/file-watcher.FileWatcher`
+    - `infra/file-watcher.watchForCommand`
     - `infra/jobs/supervised-job.cliExecContext`
     - `installer.enterBuildSubStep`
     - `tasks/task-track.checkoutTrack`
@@ -238,12 +263,14 @@ the shared Playwright harness.
     - `Verdict`
   - Exports (values):
     - `admitThroughGate`
+    - `asCheckPassStep`
     - `buildProfilerStart`
     - `checkBroadcasts`
     - `checkValveGuard`
     - `createValveDeps`
     - `emitVerdict`
     - `FATAL_SIGNAL_EXITS`
+    - `followingFile`
     - `installFatalSignalExit`
     - `installVerdictGuard`
     - `laneFor`
@@ -255,6 +282,7 @@ the shared Playwright harness.
     - `publishLane`
     - `pushBuildSpan`
     - `readBuildReceiptSync`
+    - `recordBuildSpansOn`
     - `renderVerdict`
     - `reportInterruptedPredecessorSync`
     - `resolveBuildReceiptSync`

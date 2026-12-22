@@ -1,9 +1,12 @@
 // push's pre-rebase stub (./rebase-first.sh), run as `./equin` runs it — but
 // in a temp repo holding none of this tree, with only git, sh and cat on PATH.
 // That is the stub's stability rule made executable: a stub that reached bun,
-// `./equin` or any repo file would fail here.
+// `./equin` or any repo file would fail here. The last block runs the wrapper
+// itself, for what it hands the push.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -12,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 
 const STUB = join(import.meta.dir, "rebase-first.sh");
@@ -164,5 +168,68 @@ describe("rebase-first.sh", () => {
     // on main
     await git("checkout", "-q", "main");
     expect((await stub()).exitCode).toBe(0);
+  });
+});
+
+describe("./equin: when the push was typed", () => {
+  const ROOT = join(import.meta.dir, "../../../../../../..");
+  const STUB_AT =
+    "plugins/framework/plugins/cli/plugins/push/scripts/rebase-first.sh";
+
+  function tool(name: string, body: string): void {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
+    chmodSync(join(bin, name), 0o755);
+  }
+
+  /** `./equin push` in the temp repo, Bun played by an echo of the variable. */
+  async function push(extraEnv: Record<string, string> = {}) {
+    return spawnCaptured(["./equin", "push", "-m", "msg"], {
+      cwd: repo,
+      env: { ...env(), ...extraEnv },
+      timeoutMs: TIMEOUT_MS,
+    });
+  }
+
+  beforeEach(async () => {
+    for (const name of ["dirname", "mv", "rm"])
+      symlinkSync(await which(name), join(bin, name));
+    tool("bun", `echo "started=\${${envName("PUSH_STARTED_AT")}-unset}"`);
+    // A clock that moves at every reading: 1000, 1001, …
+    tool(
+      "date",
+      `n=$(cat '${tmp}/ticks' 2>/dev/null || echo 999); n=$((n+1)); echo $n > '${tmp}/ticks'; echo $n`,
+    );
+    // The wrapper and its stub, on main and so on the rebased branch too.
+    await git("checkout", "-q", "main");
+    mkdirSync(join(repo, STUB_AT, ".."), { recursive: true });
+    copyFileSync(join(ROOT, "equin"), join(repo, "equin"));
+    copyFileSync(STUB, join(repo, STUB_AT));
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "wrapper");
+    await git("checkout", "-q", "-b", "current");
+  });
+
+  test("nothing to rebase: the instant it was typed", async () => {
+    const r = await push();
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain("started=1000\n");
+  });
+
+  test("rebased and re-run: still the first instant", async () => {
+    await commitFile("mine", "mine\n");
+    await git("checkout", "-q", "main");
+    await commitFile("later", "later\n");
+    await git("checkout", "-q", "current");
+    const r = await push();
+    expect(r.stdout).toContain("Rebasing current onto main first");
+    expect(await isAncestor("main", "HEAD")).toBe(true);
+    expect(r.stdout).toContain("started=1000\n");
+  });
+
+  test("no clock: the push runs, with nothing to read", async () => {
+    tool("date", "exit 1");
+    const r = await push();
+    expect(r.exitCode).toBe(0);
+    expect(r.stdout).toContain("started=\n");
   });
 });

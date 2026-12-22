@@ -64,6 +64,11 @@ export interface TmpChurnWatch {
   stop(): Promise<void>;
 }
 
+/** A run's churn watch, or why there is none: a count never stops the tests. */
+export type TmpChurnStart =
+  | { kind: "watching"; watch: TmpChurnWatch }
+  | { kind: "uncounted"; why: string };
+
 // A bound on a peer we do not control (fseventsd's delivery). A healthy
 // daemon answers in ~1 s; a stuck one in minutes (145 s measured on
 // 2026-11-30), and a test run must not wait on it.
@@ -73,17 +78,19 @@ const COOKIE = ".tmp-churn-flush";
 /**
  * Watch `root` (a run's scratch root) recursively, with the repo's watch
  * engine (FSEvents on darwin). darwin only: fseventsd is what this measures;
- * elsewhere null, said once by the caller.
+ * elsewhere `uncounted`, as where the watch cannot be armed.
  *
  * The engine hands over parcel's batches, which fold a path's events within
  * one batch: a path created and removed inside one batch window can go
  * unreported, so the count is of paths that lived long enough to be seen
  * (a fixture tree lives until its suite's teardown) — a lower bound.
  */
-export async function watchTmpChurn(
-  root: string,
-): Promise<TmpChurnWatch | null> {
-  if (process.platform !== "darwin") return null;
+export async function watchTmpChurn(root: string): Promise<TmpChurnStart> {
+  if (process.platform !== "darwin")
+    return {
+      kind: "uncounted",
+      why: `not on ${process.platform}: it measures macOS's FSEvents`,
+    };
   const tracked = new Map<
     string,
     { label: string; paths: Set<string>; events: number }
@@ -108,15 +115,23 @@ export async function watchTmpChurn(
       return;
     }
   };
-  const watcher: FileWatcher = await watchForCommand({
-    name: "test.tmp-churn",
-    dirs: [root],
-    debounceMs: 0,
-    onChange: (events) => {
-      for (const e of events) take(e.path);
-    },
-  });
-  return {
+  let watcher: FileWatcher;
+  try {
+    watcher = await watchForCommand({
+      name: "test.tmp-churn",
+      dirs: [root],
+      debounceMs: 0,
+      onChange: (events) => {
+        for (const e of events) take(e.path);
+      },
+    });
+  } catch (err) {
+    return {
+      kind: "uncounted",
+      why: `no watch could be armed: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+  const watch: TmpChurnWatch = {
     track(subdir, label) {
       if (subdir.includes("/"))
         throw new Error(`tmp-churn: a tracked dir is one segment: ${subdir}`);
@@ -148,6 +163,7 @@ export async function watchTmpChurn(
     },
     stop: () => watcher.stop(),
   };
+  return { kind: "watching", watch };
 }
 
 const SHOWN = 5;

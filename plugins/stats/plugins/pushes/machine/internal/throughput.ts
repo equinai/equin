@@ -12,7 +12,7 @@ const Row = z.object({
 });
 
 // Success vs failed pushes per bucket, bucketed on `requestedAt`. Every
-// non-success terminal (failed_rebase / failed_checks / failed_push / error)
+// non-success terminal (failed / failed_rebase / failed_checks / failed_push / error)
 // counts as failed.
 export async function loadThroughput({ bucket }: { bucket: PushBucket }) {
   const rows = await executeRows(db, {

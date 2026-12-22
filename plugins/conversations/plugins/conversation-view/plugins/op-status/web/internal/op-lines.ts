@@ -4,21 +4,19 @@ import {
   liveTimes,
   type LinePosition,
   type OpLiveTimes,
-  type WaitKind,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import {
   opRowToFoldState,
   type OpRow,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/core";
-import type { OpRowPhase } from "../../core";
 import type { SleepNow } from "@plugins/infra/plugins/host/plugins/machine-sleep/core";
 import { OP_KINDS, type OpKind } from "@plugins/infra/plugins/worktree/core";
 import { formatElapsed } from "@plugins/primitives/plugins/relative-time/web";
 import { slugOf } from "./conversation-op-slug";
 
-// The pure half of the banner, the queue and the chip: which op a worktree
-// shows, how its state reads, and how the global push queue orders. Every
-// surface renders these same strings, so they cannot disagree.
+// What the panel and the sidebar chip share: which op a conversation shows, an
+// op's clocks, and the chip's one state line. The panel's own words, groups
+// and order are `activity.ts`.
 
 /**
  * The worktree an op ran in. `opSlug`, or — for a legacy line that carried none
@@ -104,109 +102,4 @@ export function stateLine(
   const requeue = wait.cycle > 0 ? ` · requeue #${wait.cycle}` : "";
   const clock = formatElapsed(timesOf(row, now, sleepNow).openWaitMs);
   return `${label} — ${WAIT_KINDS[wait.kind].sentence(wait.reason)}${requeue}${linePositionText(position)} · ${clock}`;
-}
-
-/**
- * How a row of the expanded list reads at a glance. `queued` is waiting its
- * turn in an ordinary line (the push mutex, the build lock, the host grant) —
- * the expected case, told by the glyph alone. `held` is a wait nobody queues
- * for (the duress valve) and says so in words. `Record<WaitKind, …>` keeps it
- * complete: a new wait kind is a type error until it is classified.
- */
-export type RowPhase = OpRowPhase;
-
-const WAIT_PHASE: Record<WaitKind, RowPhase> = {
-  "push-mutex": "queued",
-  "build-lock": "queued",
-  "host-grant": "queued",
-  "duress-valve": "held",
-  // Waiting on an identical run's verdict is waiting in an ordinary line.
-  "in-flight": "queued",
-};
-
-export function phaseOf(row: OpRow): RowPhase {
-  return row.openWait ? WAIT_PHASE[row.openWait.kind] : "working";
-}
-
-/** One row of the expanded list. `queuePos` is the 1-based global push-queue position. */
-export interface QueueRow {
-  row: OpRow;
-  slug: string;
-  queuePos: number | null;
-  isSelf: boolean;
-}
-
-/** One section of the expanded list: every in-flight op of one kind. */
-export interface OpSection {
-  kind: OpKind;
-  /** `Push queue` for pushes (the one global queue), else the kind's label. */
-  title: string;
-  rows: QueueRow[];
-}
-
-const byTime =
-  (at: (r: OpRow) => number) =>
-  (a: OpRow, b: OpRow): number =>
-    at(a) - at(b);
-const requestedMs = (r: OpRow) => r.requestedAt.getTime();
-
-const PHASE_RANK: Record<RowPhase, number> = { working: 0, held: 1, queued: 2 };
-
-/**
- * The global push queue, in order: `#1` the push that holds the mutex
- * (granted), then the pushes parked on the mutex in the order they joined it,
- * then any push not yet at the mutex.
- */
-function pushQueue(pushes: readonly OpRow[]): OpRow[] {
-  const holders = pushes
-    .filter((r) => r.grantedAt !== null)
-    .sort(byTime((r) => r.grantedAt?.getTime() ?? 0));
-  const ungranted = pushes.filter((r) => r.grantedAt === null);
-  const onMutex = ungranted
-    .filter((r) => r.openWait?.kind === "push-mutex")
-    .sort(byTime((r) => Date.parse(r.openWait?.startedAt ?? "")));
-  const beforeMutex = ungranted
-    .filter((r) => r.openWait?.kind !== "push-mutex")
-    .sort(byTime(requestedMs));
-  return [...holders, ...onMutex, ...beforeMutex];
-}
-
-/**
- * Every in-flight op, one section per kind: the section holding this
- * worktree's own op first, then the rest in `OP_KINDS` order. Pushes keep their
- * global queue order and positions; every other kind (which serializes per
- * worktree or on the host grant, with no global position) reads working → held
- * → queued, then by request time — the order they will run in.
- */
-export function buildSections(
-  rows: readonly OpRow[],
-  selfSlug: string,
-): OpSection[] {
-  const toRow = (row: OpRow, queuePos: number | null): QueueRow => {
-    const slug = opSlugOf(row);
-    return { row, slug, queuePos, isSelf: slug === selfSlug };
-  };
-  const sections: OpSection[] = [];
-  for (const kind of Object.keys(OP_KINDS) as OpKind[]) {
-    const ofKind = rows.filter((r) => r.kind === kind);
-    if (ofKind.length === 0) continue;
-    const ordered =
-      kind === "push"
-        ? pushQueue(ofKind).map((r, i) => toRow(r, i + 1))
-        : [...ofKind]
-            .sort(
-              (a, b) =>
-                PHASE_RANK[phaseOf(a)] - PHASE_RANK[phaseOf(b)] ||
-                requestedMs(a) - requestedMs(b),
-            )
-            .map((r) => toRow(r, null));
-    sections.push({
-      kind,
-      title: kind === "push" ? "Push queue" : OP_KINDS[kind].label,
-      rows: ordered,
-    });
-  }
-  const selfAt = sections.findIndex((s) => s.rows.some((r) => r.isSelf));
-  if (selfAt > 0) sections.unshift(...sections.splice(selfAt, 1));
-  return sections;
 }

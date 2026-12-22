@@ -2,6 +2,7 @@ import {
   joinAppPath,
   type AppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import type { BuildSpanPhase } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import { centralBuildOf } from "@plugins/build/plugins/central-build-id/cli";
 import { reportInstallProgress } from "@plugins/installer/cli";
 import { writeFileSync } from "node:fs";
@@ -29,6 +30,7 @@ import { spawnTypeCheckWorker } from "@plugins/framework/plugins/tooling/plugins
 import {
   admitThroughGate,
   mustRequeue,
+  asCheckPassStep,
   runCheckSubprocess,
   type BuildStepLog,
   type SpanOptions,
@@ -263,14 +265,14 @@ export interface ArtifactHooks {
   /** `buildProfilerStart` — opens a span; the returned closure closes it. */
   span: (
     id: string,
-    phase: string,
+    phase: BuildSpanPhase,
     label: string,
     options?: SpanOptions,
   ) => (info?: { peak?: PeakFootprint; reused?: boolean }) => void;
   /** `pushBuildSpan` — records an already-finished span retroactively. */
   pushSpan: (
     id: string,
-    phase: string,
+    phase: BuildSpanPhase,
     label: string,
     durationMs: number,
     wallStartMs?: number,
@@ -860,13 +862,15 @@ export async function fastValidationJobs(opts: {
     // reserved here is time that slot sits held and idle.
     const result = await grant.run(
       (share) =>
-        runCheckSubprocess({
-          root,
-          grant: share,
-          select: { scope: ["tree", "deploy"], alwaysRun: true },
-          runId: checkRunId,
-          output: "capture",
-        }),
+        asCheckPassStep(() =>
+          runCheckSubprocess({
+            root,
+            grant: share,
+            select: { scope: ["tree", "deploy"], alwaysRun: true },
+            runId: checkRunId,
+            output: "capture",
+          }),
+        ),
       { units: 1 },
     );
     for (const span of result.spans) {
@@ -1166,7 +1170,7 @@ export async function withBuildAdmission<T>(
     "acquireHostGrant",
     "build:setup",
     "wait for host CPU grant",
-    { wait: true },
+    { wait: true, opStep: false },
   );
   // The build's place at the gate, kept across requeues: a requeued build
   // rejoins the line where it first arrived, not at the back.
@@ -1350,7 +1354,7 @@ export async function buildAndPublishWebDist(
       "viteBuildGrantWait",
       "build:frontend",
       "web artifacts: wait for grant units",
-      { wait: true, installStep: "build.interface" },
+      { wait: true, installStep: "build.interface", opStep: false },
     );
     const grantWaited = (): void => {
       endGrantWait?.();
@@ -1413,39 +1417,39 @@ export async function buildAndPublishWebDist(
           // The pipeline owns the builder: it closes the pool once its last
           // compile is done (before the link) and on a failure.
           return await runWebArtifactsPipeline({
-              builder,
-              root,
-              stagingDir: stagingPath,
-              minify: opts.minify,
-              buildId,
-              buildCommit: opts.headAtStart,
-              // A served dist's tabs reach central: they name to it, and
-              // judge its values against, central's code build as this tree
-              // holds it. A release ships no central runtime.
-              centralBuild: () =>
-                opts.target.kind === "served"
-                  ? centralBuildOf(root)
-                  : Promise.resolve(null),
-              source,
-              ...(crawlable ? { crawl: { composition } } : {}),
-              materialize: opts.materialize,
-              addressDir,
-              log: (line) => lines.push({ text: line, stream: "stdout" }),
-              // An install's "Building the interface · 137 of 1184".
-              onArtifactBuilt: (built, stale) =>
-                reportInstallProgress(built, stale, "plugins"),
-              isPlatformApi,
-              onStage: async (id, label, run, reusedOf) => {
-                const endStage = hooks.span(id, "build:frontend", label);
-                let reused: boolean | undefined;
-                try {
-                  const out = await run();
-                  reused = reusedOf?.(out);
-                  return out;
-                } finally {
-                  endStage(reused === undefined ? undefined : { reused });
-                }
-              },
+            builder,
+            root,
+            stagingDir: stagingPath,
+            minify: opts.minify,
+            buildId,
+            buildCommit: opts.headAtStart,
+            // A served dist's tabs reach central: they name to it, and
+            // judge its values against, central's code build as this tree
+            // holds it. A release ships no central runtime.
+            centralBuild: () =>
+              opts.target.kind === "served"
+                ? centralBuildOf(root)
+                : Promise.resolve(null),
+            source,
+            ...(crawlable ? { crawl: { composition } } : {}),
+            materialize: opts.materialize,
+            addressDir,
+            log: (line) => lines.push({ text: line, stream: "stdout" }),
+            // An install's "Building the interface · 137 of 1184".
+            onArtifactBuilt: (built, stale) =>
+              reportInstallProgress(built, stale, "plugins"),
+            isPlatformApi,
+            onStage: async (id, label, run, reusedOf) => {
+              const endStage = hooks.span(id, "build:frontend", label);
+              let reused: boolean | undefined;
+              try {
+                const out = await run();
+                reused = reusedOf?.(out);
+                return out;
+              } finally {
+                endStage(reused === undefined ? undefined : { reused });
+              }
+            },
           });
         },
         { units: threads },

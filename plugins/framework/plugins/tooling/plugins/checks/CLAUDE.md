@@ -324,6 +324,10 @@ for. Spawning makes build's ✓ and push's ✓ the same claim by construction. H
 by the `check-runner-safety` lint rule (bans the `runChecks` value import
 elsewhere) plus a throw in `runChecks` when `isBuildProcess()`.
 
+Its live count comes from `onProgress({ done, total })`: called with 0 once the
+selection is known, then as each check settles. Not from `onCheckDone`, which
+reports every check together, after the last one has settled.
+
 ## A check that throws fails itself, never the run
 
 If a check's `run()` throws, that check FAILs: it is named, its full stack is in

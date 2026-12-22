@@ -169,7 +169,9 @@ the rules and draws each row as the tree row's pill (`bg-selected` /
 `data-table`'s CLAUDE.md). The flat table forwards only `soft`
 (`grid` / `outline` on a flat source stay the grid it always drew); `soft` is
 borderless token-sized rows with a hairline between them (`data-table`'s
-CLAUDE.md, "Presentation").
+CLAUDE.md, "Presentation"). **`rowActionsPlacement: "track" | "overlay"`** (flat
+only) is `DataTable`'s: `overlay` draws `itemActions` over the row's trailing
+edge on hover instead of holding a column for them.
 
 ### Cover column, stacked title cell, primary (flat)
 

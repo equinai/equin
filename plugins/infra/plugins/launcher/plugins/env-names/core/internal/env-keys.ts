@@ -154,6 +154,8 @@ export const RUNTIME_WITHHELD_ENV = {
     "the data root of its own a test process runs on, set beside DIR (same value) by `./equin test` for the runners it spawns, so a suite that repoints DIR is told apart (paths/core test-data-root.ts); both runners refuse to start without it",
   TEST_HOST_DATA_ROOT:
     "the machine's data root, for a test process running on a root of its own: where the directories declared `inTests` resolve; set by `./equin test` for the runners it spawns (paths/core test-data-root.ts)",
+  TEST_DOM_DONE:
+    "the file a `./equin test` vitest run marks each finished test file in, one byte each, for the run's live count (test/vitest-file-count.ts)",
   TEST_DOM_FILES:
     "the list file naming exactly the jsdom test files one vitest run executes, set by `./equin test` for the vitest it spawns and read by vitest.config.ts as its `include` — vitest has no exact-path argument (cli/test run.ts, test-layout core)",
   TEST_NO_STANDING:
@@ -180,6 +182,8 @@ export const RUNTIME_WITHHELD_ENV = {
     "re-exec budget the CLI carries across its own dependency-install re-exec; taken out of the env by the bootstrap, so it never reaches a descendant (cli/bootstrap reexec.ts)",
   FROZEN_LOCKFILE:
     "asks the CLI bootstrap's dependency install for `bun install --frozen-lockfile`, set by infra/worktree for the `./equin install` it runs in a checkout it just created (worktree/server install-checkout.ts, cli/bin/index.ts), and by `push` for its land phase and by `./equin` for the push it re-execs after the pre-rebase stub, whose trees are mid-push (cli/push handoff.ts, scripts/rebase-first.sh)",
+  PUSH_STARTED_AT:
+    "when a `push` was typed (epoch seconds), set by `./equin` before its pre-rebase stub and kept across its re-exec, so the push's op record starts there; taken out of the env by the push driver, so it never reaches a descendant (`./equin`, cli/push started-at.ts)",
   PUSH_LAND:
     "the hand-off a `push` gives the land phase it runs on the rebased code, under its mutex and grant; set by that push for that one child, and taken out of the env by the child, so it never reaches a descendant (cli/push handoff.ts)",
   HEAP_PACED:

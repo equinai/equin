@@ -29,6 +29,7 @@ export const repoMaintenanceJob = defineSupervisedJob({
     "Keeps the shared git repo's object store packed: writes the commit-graph, packs loose objects and consolidates small packs, so cold git reads open a few pack files instead of thousands of loose ones.",
   input: z.object({}),
   channel: maintenanceLog,
+  activity: { title: "Pack the git repository", doing: "Packing" },
   acrossSwitch: {
     finish:
       "it repacks the object store every checkout shares, with git's concurrency-safe tasks: right whichever commit's code started it, re-attached by the next backend",

@@ -18,6 +18,22 @@
  *     control ≥ 2: `completed success`, then release the marker → ready.json {step:2}, exit 0
  *     SIGKILL    : dies holding the marker, no terminal — the kernel drops the lock
  *
+ *   run-push --slug <ns> --op-id <id> --dir <dir>
+ *     A push through its phases, one per step, its checks counted:
+ *     on start   : publish the marker, `requested`, Prepare under way → ready.json {step:0}
+ *     control ≥ 1: waiting in the push queue                    → {step:1}
+ *     control ≥ 2: `granted`, Rebase under way                  → {step:2}
+ *     control ≥ 3: Checks under way, 29 of 41                   → {step:3}
+ *     control ≥ 4: Publish under way                            → {step:4}
+ *     control ≥ 5: `completed success`, release                 → {step:5}, exit 0
+ *     It holds no lock: while it "lands", a real push may land beside it.
+ *
+ *   run-check --slug <ns> --op-id <id> --dir <dir>
+ *     A run without phases, counted:
+ *     on start   : publish the marker, waiting for a host slot  → ready.json {step:0}
+ *     control ≥ 1: `granted`, 29 of 41                          → {step:1}
+ *     control ≥ 2: `completed success`, release                 → {step:2}, exit 0
+ *
  *   run-asleep --slug <ns> --op-id <id> --dir <dir> [--asleep-ms <n>]
  *     An op that SLEPT, without sleeping the machine: its events are written
  *     raw (through the real `appendOpLogSync`), backdated, and carry sleep stamps
@@ -61,6 +77,7 @@ import {
   reconcilerCompletedEvent,
   type OpEvent,
   type OpFoldState,
+  type OpStepName,
   type SleepStamp,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import {
@@ -114,7 +131,7 @@ async function close(): Promise<void> {
 }
 
 /**
- * The driver protocol both run modes share: `ready.json` says which step this
+ * The driver protocol every run mode shares: `ready.json` says which step this
  * process has performed, and the driver's whole-file rename of `control.json`
  * asks for the next one. `perform(step)` does step `step` (1, 2, …) and
  * returns `true` when it was the last — the process then exits 0. A driver
@@ -198,6 +215,89 @@ function run(): void {
       profiler.write();
       marker.release();
     },
+  );
+}
+
+function runPush(): void {
+  const slug = flag("slug");
+  const opId = flag("op-id");
+  const marker = markWorktreeOpStart(slug, "push", opId);
+  const profiler = createOpProfiler("push", {
+    opId,
+    branch: BRANCH,
+    opSlug: slug,
+    lane: "background",
+    mode: "worktree",
+  });
+  profiler.markRequested();
+  let under = profiler.openStep("commit");
+  const enter = (step: OpStepName<"push">): void => {
+    under.end();
+    under = profiler.openStep(step);
+  };
+  const finish = (outcome: "success" | "failed_push"): void => {
+    under.end();
+    profiler.complete(outcome);
+    profiler.write();
+    marker.release();
+  };
+  const moves: (() => void)[] = [
+    () => {
+      under.end();
+      profiler.waitStart("push-mutex");
+    },
+    () => {
+      profiler.waitEnd("acquired");
+      profiler.markGranted();
+      enter("rebase");
+    },
+    () => {
+      enter("checks");
+      profiler.progress({ done: 29, total: 41 });
+    },
+    () => enter("push-main"),
+    () => finish("success"),
+  ];
+  driven(
+    flag("dir"),
+    (step) => {
+      moves[step - 1]!();
+      return step === moves.length;
+    },
+    () => finish("failed_push"),
+  );
+}
+
+function runCheck(): void {
+  const slug = flag("slug");
+  const opId = flag("op-id");
+  const marker = markWorktreeOpStart(slug, "check", opId);
+  const profiler = createOpProfiler("check", {
+    opId,
+    branch: BRANCH,
+    opSlug: slug,
+    lane: "background",
+  });
+  const finish = (outcome: "success" | "failed"): void => {
+    profiler.complete(outcome);
+    profiler.write();
+    marker.release();
+  };
+  profiler.markRequested();
+  profiler.waitStart("host-grant");
+  driven(
+    flag("dir"),
+    (step) => {
+      if (step === 1) {
+        profiler.waitEnd("acquired");
+        profiler.markGranted();
+        profiler.progress({ done: 29, total: 41 });
+        return false;
+      }
+      finish("success");
+      return true;
+    },
+    () => finish("failed"),
   );
 }
 
@@ -331,9 +431,13 @@ function runAsleep(): void {
 
 const mode = process.argv[2];
 if (mode === "run") run();
+else if (mode === "run-push") runPush();
+else if (mode === "run-check") runCheck();
 else if (mode === "run-asleep") runAsleep();
 else if (mode === "close") await close();
 else {
-  console.error("usage: synthetic-op.ts run|run-asleep|close …");
+  console.error(
+    "usage: synthetic-op.ts run|run-push|run-check|run-asleep|close …",
+  );
   process.exit(2);
 }

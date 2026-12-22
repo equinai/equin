@@ -36,6 +36,13 @@ export interface TableViewOptions<TRow = unknown> {
    */
   presentation?: "grid" | "outline" | "soft";
   /**
+   * Where a row's hover-revealed `itemActions` draw: `"track"` (default) — a
+   * trailing column of their own, held open at rest; `"overlay"` — over the
+   * row's trailing edge, no column held. Flat table only (an outline always
+   * overlays). See `data-table`'s `rowActionsPlacement`.
+   */
+  rowActionsPlacement?: "track" | "overlay";
+  /**
    * A leading cover column: each row's cover (`resolveCover` — the surface's
    * `cover` accessor, a `FieldDef.cover` field, else the first `media` field)
    * as a thumbnail (`CoverFrame size="thumb"`, the soft thumb tokens). The

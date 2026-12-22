@@ -467,6 +467,7 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
     // grid it has always drawn (outline is the nested table's sidebar look).
     presentation:
       options.presentation === "soft" ? ("soft" as const) : undefined,
+    rowActionsPlacement: options.rowActionsPlacement,
     parts: TABLE_PARTS,
     // The user's column widths, frozen columns and column menu, stored on the
     // view instance.

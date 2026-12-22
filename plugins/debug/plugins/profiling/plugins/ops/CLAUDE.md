@@ -37,7 +37,7 @@ than as work. A closed op's sleeps are stored on its row, so it takes `null`.
   four reconcile exactly, off the fold's one breakdown), the timeline with every
   wait and every nap (hatched, titled `Asleep 3h 40m`, or `… (position
   approximate)` when no wake instant placed it), every wait's reason, requeue
-  cycle and result, every step, the lane — and **Around this op**: every op
+  cycle and result, every step (on the timeline's axis, `stepPlacement`), the lane — and **Around this op**: every op
   in the repo (any worktree, any kind) overlapping the op's span ± 20 min /
   1 h / 6 h (`windowOf`, the same read as the worktree Gantt's second step,
   shared as `WindowOpGantt`), the op ringed (`OpGantt`'s `highlightOpId`) and

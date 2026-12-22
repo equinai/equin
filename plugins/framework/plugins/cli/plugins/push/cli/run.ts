@@ -17,10 +17,7 @@ import {
   signalOriginTap,
 } from "@plugins/framework/plugins/cli/plugins/op-runtime/cli";
 import { normalizeGeneratedArtifacts } from "@plugins/framework/plugins/cli/plugins/git-artifacts/cli";
-import {
-  createOpProfiler,
-  type OpProfiler,
-} from "@plugins/debug/plugins/profiling/plugins/op-log/cli";
+import type { OpProfiler } from "@plugins/debug/plugins/profiling/plugins/op-log/cli";
 import {
   pushPool,
   repoPushLock,
@@ -31,7 +28,6 @@ import {
   type Grant,
   type Priority,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
-import { markWorktreeOpStart } from "@plugins/infra/plugins/worktree/server";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import {
   describeAutoIdentity,
@@ -67,6 +63,8 @@ import { resolveFixedReports } from "@plugins/reports/plugins/engine/cli";
 import { attemptOfBranch } from "@plugins/tasks/plugins/tasks-core/core";
 import { resolveCitedIds } from "./cited-ids";
 import { landPush } from "./land";
+import { openPushOp } from "./op";
+import { takePushStartedAt } from "./started-at";
 import { loadRepoFiles } from "@plugins/framework/plugins/tooling/core";
 import { removeDeadCompositionOutputs } from "@plugins/framework/plugins/tooling/plugins/codegen/plugins/composition-registries/core";
 
@@ -121,16 +119,11 @@ async function ensureFixClaimLands(input: {
   fixed: { fixes: readonly string[]; fixedBy: readonly string[] };
   message: string | undefined;
   trailers: readonly string[];
-  profiler: OpProfiler<"push">;
+  refuse: (message: string) => never;
 }): Promise<void> {
   const carrier = fixClaimCarrier(input);
   if (carrier.kind === "rides") return;
-  if (carrier.kind === "refuse") {
-    console.error(carrier.message);
-    input.profiler.complete("error");
-    input.profiler.write();
-    process.exit(1);
-  }
+  if (carrier.kind === "refuse") input.refuse(carrier.message);
   console.log(carrier.announce);
   await exec([
     "git",
@@ -392,6 +385,8 @@ async function withPushLock<T>(
       priority,
       onWaitStart: () =>
         console.log("Another push is in progress — waiting for lock..."),
+      // Waited its bound as `low`: it stops yielding (`compareInLine`).
+      onPromoted: () => profiler.waitPromoted(),
     },
   );
 }
@@ -432,6 +427,8 @@ const pushAction: CliAction<
     reportFixedBy?: string[];
   }
 > = async (opts) => {
+  const typedAt = takePushStartedAt();
+
   // This process is the land phase of a push its parent drives: the steps
   // after that push's rebase, on the rebased code (./handoff.ts).
   const landing = takeLandPayload();
@@ -547,7 +544,7 @@ const pushAction: CliAction<
   if (identity.kind === "auto" && identity.written)
     console.log(describeAutoIdentity(identity));
 
-  // The op-marker slug (see markWorktreeOpStart below) is this checkout's own
+  // The op-marker slug (see ./op.ts) is this checkout's own
   // namespace — `push` names the main composition, as `build` does. The
   // profiler carries it so the orphan reconciler can check push liveness.
   const opSlug = await actAsCheckoutNamespace(root0);
@@ -556,38 +553,16 @@ const pushAction: CliAction<
   // can see, so the next op is where it surfaces — and pushing work that was
   // never actually deployed is the expensive version of that mistake.
   reportInterruptedPredecessorSync(opSlug);
-  // A push is human-blocking, so every grant it takes is interactive — the
-  // same fact `runRebasedChecks` passes to `withHostGrant`. Recorded on the
-  // op because the lane is what explains WHY a wait was as long as it was.
-  const profiler = createOpProfiler("push", {
-    opId: pushId,
+  const { profiler, refuse } = openPushOp({
+    pushId,
     branch,
     opSlug,
-    lane: "interactive",
     mode: opts.fromMain ? "from-main" : "worktree",
+    typedAt,
   });
-
-  // This push's liveness marker (see worktree-op.ts): a flocked
-  // `ops/<pushId>.json`, held for the process's life — BEFORE the lock wait,
-  // so a push queued behind another reads as "working" (a queued push is
-  // genuinely in progress), and before `requested`, so the op log never holds
-  // a push no marker vouches for. Released on every graceful exit — normal
-  // completion, every process.exit(1) failure path, thrown errors — by the
-  // exit handler, AFTER the terminal is appended. A SIGKILLed push drops the
-  // lock with the process, and the op-store reconciler closes it.
-  const marker = markWorktreeOpStart(opSlug, "push", pushId);
   // A sidequest checkout's push yields the push mutex to waiting main-track
   // pushes (see withPushLock). Asked before the mutex, never while holding it.
   const priority = await opPriority(root0, "push", onMain);
-  // Set once the push contends for the mutex: a push that fails before that
-  // point writes no op record at all — it never contended for anything.
-  let requested = false;
-  process.on("exit", () => {
-    // The terminal (idempotent — a path that already wrote one keeps it; one
-    // that exits without an outcome lands as "error"), THEN the release.
-    if (requested) profiler.write();
-    marker.release();
-  });
 
   // Catchable fatal signals → graceful exit so the exit handler above runs —
   // e.g. the wrapper's orphan SIGTERM tears this worker down cleanly. SIGKILL
@@ -606,14 +581,11 @@ const pushAction: CliAction<
   // phase, its check pass) before anything serving the app.
   await preferOomKill();
   // Fires immediately BEFORE `pushPool.run` (see withPushLock), so a push
-  // blocked on the mutex lands on disk as a live "waiting" row before it
-  // ever holds the lock. A failure BEFORE this point writes no record at
-  // all — it never contended for anything.
-  const onLockRequested = (): void => {
-    requested = true;
-    profiler.markRequested();
-    profiler.waitStart("push-mutex");
-  };
+  // blocked on the mutex reads as waiting for it. The wait is also what tells
+  // a push that contended for the mutex from one that ended before (the push
+  // stats count only the former).
+  const onLockRequested = (): void =>
+    profiler.waitStart("push-mutex", null, priority);
   const onLockAcquired = (): void => {
     // The mutex — this push's ENTRY ticket — is held and its own work
     // starts. It is not done waiting: `withPushLock` next queues for the
@@ -623,50 +595,50 @@ const pushAction: CliAction<
     profiler.markGranted();
   };
 
-  // 1a. A per-composition output git sees is one no build writes any more —
-  //     an older build's leftover at a location `.gitignore` stopped hiding
-  //     (`deadCompositionOutputs`). Deleted before the commit below, which
-  //     would otherwise commit it.
-  for (const rel of await removeDeadCompositionOutputs(
-    await loadRepoFiles(root0),
-  )) {
-    console.log(`Removed a per-composition output no build writes: ${rel}`);
-  }
-
-  // 1. Commit if -m provided, otherwise require clean tree
-  const status = await run(["git", "status", "--porcelain"]);
   // Whether step 1 made a commit: in `--from-main` local mode it is the only
   // commit this push can land (local main is already the trunk).
-  let committed = false;
-  if (opts.message) {
-    if (status) {
-      const files = status.split("\n").map((l) => l.trim());
-      console.log(
-        `Committing ${files.length} file(s)${opts.fromMain ? " on main" : ""}:`,
-      );
-      for (const f of files) console.log(`  ${f}`);
-      await exec(["git", "add", "-A"]);
-      // The push trailer is normally stamped by the rebase's
-      // `--exec`, once per replayed commit. `--from-main` in local mode is the
-      // one flow with no rebase at all — there is no `origin/main` to catch up
-      // with, local main IS the trunk — so the commit carries the trailer
-      // itself. Without it the commit lands on main unattributed and the
-      // pushes ledger has no row for a push that really happened.
-      const trailer =
-        opts.fromMain && publish.kind === "local"
-          ? trailerArgs(landingTrailers)
-          : [];
-      await exec(["git", "commit", "-m", opts.message, ...trailer]);
-      committed = true;
-    } else {
-      console.log("No files to commit.");
+  const committed = await profiler.step("commit", async () => {
+    // 1a. A per-composition output git sees is one no build writes any more —
+    //     an older build's leftover at a location `.gitignore` stopped hiding
+    //     (`deadCompositionOutputs`). Deleted before the commit below, which
+    //     would otherwise commit it.
+    for (const rel of await removeDeadCompositionOutputs(
+      await loadRepoFiles(root0),
+    )) {
+      console.log(`Removed a per-composition output no build writes: ${rel}`);
     }
-  } else if (status) {
-    console.error(
-      'Missing `-m "commit message"` flag. You have uncommitted changes.',
-    );
-    process.exit(1);
-  }
+
+    // 1. Commit if -m provided, otherwise require clean tree
+    const status = await run(["git", "status", "--porcelain"]);
+    if (opts.message) {
+      if (status) {
+        const files = status.split("\n").map((l) => l.trim());
+        console.log(
+          `Committing ${files.length} file(s)${opts.fromMain ? " on main" : ""}:`,
+        );
+        for (const f of files) console.log(`  ${f}`);
+        await exec(["git", "add", "-A"]);
+        // The push trailer is normally stamped by the rebase's
+        // `--exec`, once per replayed commit. `--from-main` in local mode is the
+        // one flow with no rebase at all — there is no `origin/main` to catch up
+        // with, local main IS the trunk — so the commit carries the trailer
+        // itself. Without it the commit lands on main unattributed and the
+        // pushes ledger has no row for a push that really happened.
+        const trailer =
+          opts.fromMain && publish.kind === "local"
+            ? trailerArgs(landingTrailers)
+            : [];
+        await exec(["git", "commit", "-m", opts.message, ...trailer]);
+        return true;
+      }
+      console.log("No files to commit.");
+    } else if (status) {
+      refuse(
+        'Missing `-m "commit message"` flag. You have uncommitted changes.',
+      );
+    }
+    return false;
+  });
 
   // 1a'. An agent's push names its message. Without `-m`, a branch's commits
   //     land as they are — the user's own, curated by hand — so a temporary
@@ -677,14 +649,13 @@ const pushAction: CliAction<
   if (!opts.message && !opts.fromMain && readEnv("CONVERSATION_ID")) {
     const commits = await readBranchCommits();
     if (commits.merges === 0 && commits.own > 0) {
-      console.error(
+      refuse(
         [
           `Missing \`-m "<message>"\`: this branch has ${commits.own} commit(s) of its own, and an`,
           `agent's push lands its branch as ONE commit under its message — a temporary`,
           `commit never reaches main as its own. Re-run: ./equin push -m "<message>"`,
         ].join("\n"),
       );
-      process.exit(1);
     }
   }
 
@@ -698,9 +669,9 @@ const pushAction: CliAction<
   //     regen is idempotent, so a genuinely stale marker costs one no-op pass.
   //     Runs AFTER the commit step above so the amend can never swallow
   //     uncommitted work.
-  profiler.stepStart("normalize-inherited");
-  await normalizeGeneratedArtifacts(root0, { pushId });
-  profiler.stepEnd("normalize-inherited");
+  await profiler.step("normalize-inherited", () =>
+    normalizeGeneratedArtifacts(root0, { pushId }),
+  );
 
   // --from-main: rebase onto origin/main and push. No worktree merge.
   // Split fetch + rebase because `git pull --rebase --exec` isn't a valid
@@ -729,24 +700,24 @@ const pushAction: CliAction<
           // commits are still there and a re-run pushes them — and it is
           // structurally absent from the local arm, which never pushes.
           if (publish.kind === "publish") {
-            profiler.stepStart("fetch");
             console.log("Pulling main...");
-            await exec(["git", "fetch", publish.remote, "main"]);
-            profiler.stepEnd("fetch");
-
-            profiler.stepStart("rebase");
-            await exec(
-              [
-                "git",
-                "rebase",
-                `${publish.remote}/main`,
-                "--exec",
-                trailerAmendCommand(landingTrailers),
-              ],
-              undefined,
-              rebaseEnv(),
+            await profiler.step("fetch", () =>
+              exec(["git", "fetch", publish.remote, "main"]),
             );
-            profiler.stepEnd("rebase");
+
+            await profiler.step("rebase", () =>
+              exec(
+                [
+                  "git",
+                  "rebase",
+                  `${publish.remote}/main`,
+                  "--exec",
+                  trailerAmendCommand(landingTrailers),
+                ],
+                undefined,
+                rebaseEnv(),
+              ),
+            );
           }
 
           await ensureFixClaimLands({
@@ -757,7 +728,7 @@ const pushAction: CliAction<
             fixed,
             message: opts.message,
             trailers: landingTrailers,
-            profiler,
+            refuse,
           });
 
           // The rest — normalize, checks, push — runs on the rebased code.
@@ -809,10 +780,10 @@ const pushAction: CliAction<
         // fail and push would be broken for good. Local main is the trunk here,
         // and nothing but this push writes to it.
         if (publish.kind === "publish") {
-          profiler.stepStart("fetch");
           console.log("Pulling main...");
-          await exec(["git", "fetch", publish.remote, "main"], mainWorktree);
-          profiler.stepEnd("fetch");
+          await profiler.step("fetch", () =>
+            exec(["git", "fetch", publish.remote, "main"], mainWorktree),
+          );
         }
 
         // 2a. Before main's checkout is touched or anything reaches the
@@ -825,14 +796,14 @@ const pushAction: CliAction<
         );
 
         if (publish.kind === "publish") {
-          profiler.stepStart("ff-main");
           // Nothing runs from main's checkout (main runs from its slots), so
           // the fast-forward needs no lock against readers.
-          await exec(
-            ["git", "merge", "--ff-only", `${publish.remote}/main`],
-            mainWorktree,
+          await profiler.step("ff-main", () =>
+            exec(
+              ["git", "merge", "--ff-only", `${publish.remote}/main`],
+              mainWorktree,
+            ),
           );
-          profiler.stepEnd("ff-main");
         }
 
         // 3. Make the branch land on main as a fast-forward, and stamp what
@@ -909,19 +880,19 @@ const pushAction: CliAction<
           // Arm 3 — the ordinary branch: rebase onto main so the merge is always a
           //     fast-forward. `--exec` runs after each replayed commit,
           //     amending it to carry the trailer.
-          profiler.stepStart("rebase");
-          const { exitCode: rebaseExit } = await runAllowFail(
-            [
-              "git",
-              "rebase",
-              "main",
-              "--exec",
-              trailerAmendCommand(landingTrailers),
-            ],
-            undefined,
-            rebaseEnv(),
+          const { exitCode: rebaseExit } = await profiler.step("rebase", () =>
+            runAllowFail(
+              [
+                "git",
+                "rebase",
+                "main",
+                "--exec",
+                trailerAmendCommand(landingTrailers),
+              ],
+              undefined,
+              rebaseEnv(),
+            ),
           );
-          profiler.stepEnd("rebase");
           if (rebaseExit !== 0) {
             // Best-effort cleanup on the failure path; do not let an abort
             // failure mask the actionable rebase-conflict message printed below.
@@ -956,14 +927,15 @@ const pushAction: CliAction<
         //     reach main as a commit of its own. Merge commits and upstream's
         //     commits (an upstream update) land as they are.
         if (opts.message && shape.merges === 0) {
-          profiler.stepStart("one-commit");
-          await landAsOneCommit({
-            message: opts.message,
-            trailers: landingTrailers,
-            conversationId: readEnv("CONVERSATION_ID"),
-            env: rebaseEnv(),
-          });
-          profiler.stepEnd("one-commit");
+          const { message } = opts;
+          await profiler.step("one-commit", () =>
+            landAsOneCommit({
+              message,
+              trailers: landingTrailers,
+              conversationId: readEnv("CONVERSATION_ID"),
+              env: rebaseEnv(),
+            }),
+          );
         }
 
         // In landing shape: the stub's mark has done its job.
@@ -976,7 +948,7 @@ const pushAction: CliAction<
           fixed,
           message: opts.message,
           trailers: landingTrailers,
-          profiler,
+          refuse,
         });
 
         // 4–7. Everything after the rebase — install, normalize, checks,

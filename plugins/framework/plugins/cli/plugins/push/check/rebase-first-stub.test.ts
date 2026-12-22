@@ -39,6 +39,14 @@ describe("push:rebase-first-stub", () => {
     ]);
   });
 
+  test("only the clock may be read before the stub, by its exact line", () => {
+    const moved = equin.replace("$(date +%s)", "$(cat plugins/started)");
+    expect(moved).not.toBe(equin);
+    expect(wrapperFindings(moved)).toEqual([
+      expect.stringContaining("inside its block"),
+    ]);
+  });
+
   test("a wrapper that never runs the stub is refused", () => {
     expect(wrapperFindings("#!/bin/sh\nset -e\nexec bun x.ts\n")).toHaveLength(
       1,

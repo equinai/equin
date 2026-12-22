@@ -65,7 +65,7 @@ export async function landPush(payload: LandPayload): Promise<void> {
       worktree: await checkoutNamespace(root),
     }),
   );
-  const report = openLandReport(payload.report);
+  const report = openLandReport(payload);
 
   if (payload.mode === "from-main")
     await landFromMain(root, payload.pushId, grant, report);
@@ -95,9 +95,9 @@ async function normalize(
   pushId: string,
   report: LandReporter,
 ): Promise<void> {
-  report.stepStart("normalize");
-  await normalizeGeneratedArtifacts(root, { pushId, force: true });
-  report.stepEnd("normalize");
+  await report.step("normalize", () =>
+    normalizeGeneratedArtifacts(root, { pushId, force: true }),
+  );
 }
 
 // Run the rebased-tree checks under the push's grant — handed down by the
@@ -112,21 +112,21 @@ async function runRebasedChecks(
   grant: Grant,
   report: LandReporter,
 ): Promise<boolean> {
-  report.stepStart("checks");
   console.log("Running checks...");
   // The check pass is the only heavy work left: it gets every unit, held for
   // it until it exits.
-  const result = await grant.run(
-    (share) =>
-      runCheckSubprocess({
-        root,
-        grant: share,
-        select: { scope: "tree" },
-        output: "inherit",
-      }),
-    { units: grant.units },
+  const result = await report.step("checks", () =>
+    grant.run(
+      (share) =>
+        runCheckSubprocess({
+          root,
+          grant: share,
+          select: { scope: "tree" },
+          output: "inherit",
+        }),
+      { units: grant.units },
+    ),
   );
-  report.stepEnd("checks");
   return result.ok;
 }
 
@@ -168,41 +168,42 @@ async function landWorktree(
   //    nowhere to go, and step 7 below is what the work is for.
   let outcome: PublishOutcome | null = null;
   if (publish.kind === "publish") {
-    report.stepStart("push-branch");
-    console.log(`Pushing branch ${branch}...`);
-    // The lease follows what this checkout SENT, not git's tracking ref
-    // (`./branch-lease.ts`): a retry after a push whose connection dropped
-    // once the remote had taken it replaces its own earlier commit, while a
-    // branch someone else moved is still refused — by name.
-    const lease = await decideBranchLease(publish.remote, branch, root);
-    if (lease.kind === "refused") {
-      // Like any other refused push: no stated outcome, so it reads as error.
-      console.error(lease.message);
-      process.exit(1);
-    }
-    if (lease.basis === "own-attempt")
-      console.log(
-        `${publish.remote}/${branch} holds ${lease.expect?.slice(0, 10)}, which an earlier push of this checkout sent ` +
-          `(git never saw that push succeed) — replacing it.`,
+    outcome = await report.step("push-branch", async () => {
+      console.log(`Pushing branch ${branch}...`);
+      // The lease follows what this checkout SENT, not git's tracking ref
+      // (`./branch-lease.ts`): a retry after a push whose connection dropped
+      // once the remote had taken it replaces its own earlier commit, while a
+      // branch someone else moved is still refused — by name.
+      const lease = await decideBranchLease(publish.remote, branch, root);
+      if (lease.kind === "refused") {
+        // Like any other refused push: no stated outcome, so it reads as error.
+        console.error(lease.message);
+        process.exit(1);
+      }
+      if (lease.basis === "own-attempt")
+        console.log(
+          `${publish.remote}/${branch} holds ${lease.expect?.slice(0, 10)}, which an earlier push of this checkout sent ` +
+            `(git never saw that push succeed) — replacing it.`,
+        );
+      await recordPushAttempt(
+        branch,
+        await run(["git", "rev-parse", "HEAD"]),
+        root,
       );
-    await recordPushAttempt(
-      branch,
-      await run(["git", "rev-parse", "HEAD"]),
-      root,
-    );
-    // No `-u`: the lease reads the remote-tracking ref, which a plain push
-    // writes too (the fetch refspec maps it). Tracking config would add a
-    // `[branch "<name>"]` section to the repo's ONE shared config for every
-    // agent branch, kept for as long as the branch is (branches outlive
-    // their checkout, by design) — 6,4xx of them by 2026-12-01 made the file
-    // 718 KB, which every git command in every checkout parses (+10–26 ms of CPU per call, measured).
-    outcome = await execPublish(
-      ["git", "push", lease.flag, publish.remote, branch],
-      undefined,
-      root,
-    );
-    if (outcome.kind === "published") await clearPushAttempts(branch, root);
-    report.stepEnd("push-branch");
+      // No `-u`: the lease reads the remote-tracking ref, which a plain push
+      // writes too (the fetch refspec maps it). Tracking config would add a
+      // `[branch "<name>"]` section to the repo's ONE shared config for every
+      // agent branch, kept for as long as the branch is (branches outlive
+      // their checkout, by design) — 6,4xx of them by 2026-12-01 made the file
+      // 718 KB, which every git command in every checkout parses (+10–26 ms of CPU per call, measured).
+      const pushed = await execPublish(
+        ["git", "push", lease.flag, publish.remote, branch],
+        undefined,
+        root,
+      );
+      if (pushed.kind === "published") await clearPushAttempts(branch, root);
+      return pushed;
+    });
   }
 
   // 6. Publish the branch as the remote's main — BEFORE local main moves
@@ -210,10 +211,10 @@ async function landWorktree(
   //    trunk and step 7 is the whole landing — and after GitHub refused the
   //    branch's workflow file change, which it would refuse here too.
   if (publish.kind === "publish" && outcome?.kind === "published") {
-    report.stepStart("push-main");
     console.log("Pushing main...");
-    outcome = await publishMain(publish.remote, branch, root);
-    report.stepEnd("push-main");
+    outcome = await report.step("push-main", () =>
+      publishMain(publish.remote, branch, root),
+    );
   }
   // A workflow refusal does not stop the landing: the checks passed, the
   // remote accepts us as a writer, and the one thing missing is a grant only
@@ -227,23 +228,23 @@ async function landWorktree(
   // 7. Fast-forward local main (guaranteed to succeed — the driver holds the
   //    mutex, so no other push can have advanced it since our rebase). The last
   //    step: main's own auto-build takes it from there.
-  report.stepStart("ff-merge");
   console.log(`Merging ${branch} into main...`);
   //    Nothing runs from this checkout: main is built and served from its
   //    slots (`infra/git/main-slots`), each checked out at one commit, so the
   //    merge rewriting these files one by one tears no process's code. Remote
   //    main already moved (step 6), so a failure here leaves local main behind
   //    it — say so, with the one command that finishes it.
-  await exec(["git", "merge", "--ff-only", branch], mainWorktree).catch(
-    (err: unknown) => {
+  await report
+    .step("ff-merge", () =>
+      exec(["git", "merge", "--ff-only", branch], mainWorktree),
+    )
+    .catch((err: unknown) => {
       throw new Error(
         `${branch} is pushed${publish.kind === "publish" ? " and remote main already points at it" : ""}, ` +
           `but local main was not fast-forwarded. Finish it: git -C ${mainWorktree} merge --ff-only ${branch}`,
         { cause: err },
       );
-    },
-  );
-  report.stepEnd("ff-merge");
+    });
 
   if (refused !== null && publish.kind === "publish") {
     printNotPublished(
@@ -299,10 +300,10 @@ async function landFromMain(
   }
 
   if (publish.kind === "publish") {
-    report.stepStart("push-main");
     console.log("Pushing main...");
-    const outcome = await execPublish(["git", "push"], undefined, root);
-    report.stepEnd("push-main");
+    const outcome = await report.step("push-main", () =>
+      execPublish(["git", "push"], undefined, root),
+    );
     if (outcome.kind === "workflow-refused") {
       printNotPublished(outcome.refusal, publish.remote, "committed on main");
       return;

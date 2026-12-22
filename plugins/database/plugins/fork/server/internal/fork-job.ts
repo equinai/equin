@@ -51,6 +51,10 @@ export const databaseForkJob = defineSupervisedJob({
     "Copies the main database into a new worktree's own database so the worktree starts with current data.",
   input: z.object({ source: z.string(), target: z.string() }),
   channel: forkLog,
+  activity: {
+    title: "Copy the database for a new agent",
+    doing: "Copying",
+  },
   acrossSwitch: {
     finish:
       "it forks a database a worktree is waiting on: the fork is right whichever commit's code made it, and the next backend re-attaches the run",

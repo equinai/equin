@@ -21,7 +21,7 @@
  * Then main moves past the branch with one commit that makes the land phase
  * print a marker, and the worktree pushes. Expected: the push succeeds, prints
  * the marker (the land phase ran main's code, not the worktree's), and local
- * main holds both commits.
+ * main holds the branch as one commit. A push without `-m` comes first: refused.
  *
  * Slow: the worktree's first CLI call installs its dependencies, and the push
  * runs the whole tree-scoped check pass.
@@ -237,7 +237,7 @@ async function journey(
   );
   await git(wt, "add", "-A");
   await git(wt, "commit", "-q", "-m", "e2e: the branch's work");
-  // A second commit, so the re-stamp of every rebased commit is visible.
+  // A second commit, so making the branch one is visible.
   writeFileSync(
     join(wt, "research", `e2e-push-handoff-${id}-2.md`),
     `# e2e ${id} (2)\n`,
@@ -280,7 +280,15 @@ async function journey(
   const mainBefore = await git(repo, "rev-parse", "main");
 
   console.log("\nPush from the worktree:");
-  const pushed = await cli(wt, ["push"], PUSH_TIMEOUT_MS, logDir);
+  // An agent's push names its message: refused before the mutex.
+  const refused = await cli(wt, ["push"], PUSH_TIMEOUT_MS, logDir);
+  check("a push without -m is refused", refused.exitCode === 1, refused.ended);
+  const pushed = await cli(
+    wt,
+    ["push", "-m", "e2e: the push"],
+    PUSH_TIMEOUT_MS,
+    logDir,
+  );
   check("the push succeeds", pushed.exitCode === 0, pushed.ended);
   check(
     "the land phase ran the rebased code (main's marker printed)",
@@ -314,8 +322,8 @@ async function journey(
   );
   const stamps = await stampedPushes(repo, `${mainBefore}..${head}`);
   check(
-    "both branch commits carry the push trailer (rebased, not tip-amended)",
-    stamps.length === 2 && stamps.every((s) => s.trim().length > 0),
+    "the branch landed as one commit carrying the push trailer",
+    stamps.length === 1 && stamps[0]!.trim().length > 0,
     JSON.stringify(stamps),
   );
 }

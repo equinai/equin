@@ -25009,7 +25009,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `ids:pk-declared` — `server/internal/tables-turn-completed-event.ts` (debt)
       - `boundaries/no-platform-api` — `server/internal/lifecycle.ts`, `server/internal/locate-cut.ts`, `server/internal/status-reconciler.ts` (debt)
-      - `surface-parts/no-spacing-in-feature` — `plugins/agent-thread/web/components/agent-thread-view.tsx`, `plugins/agent-thread/web/components/agent-thread.tsx`, `plugins/agent-thread/web/components/composer.tsx`, `plugins/agents/web/components/system-folder.tsx`, `plugins/agents/web/panes.tsx`, `plugins/before-after/web/components/artifacts-section.tsx`, `plugins/before-after/web/components/full-screen.tsx`, `plugins/before-after/web/components/pair-viewer.tsx`, `plugins/before-after/web/components/tool-view.tsx`, `plugins/before-after/web/panes.tsx`, `plugins/conversation-preprompt/web/components/preprompt-chip.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/screenshot/web/components/screenshot-section.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/skill/web/components/skill-section.tsx`, `plugins/conversation-view/plugins/artifacts/web/components/artifact-section.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-chip.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-graph-body.tsx`, `plugins/conversation-view/plugins/dependencies/web/components/dep-section.tsx`, `plugins/conversation-view/plugins/header/web/components/header-chip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/assistant-text/web/components/assistant-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/web/components/collapsible-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/compaction/web/components/compaction-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/preprompt/web/components/preprompt-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/request-shape/web/components/request-shape-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/subagents/web/components/subagent-pane-body.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/summary/web/components/summary-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-report-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/ask-user-question/web/components/option-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/bash/web/components/bash-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/flag-raise/web/components/flag-raise-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/backlog-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/list-agents-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/task-tree-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/search-tools/web/components/search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/send-message/web/components/send-message-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/web/components/task-progress-overlay.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/web-search/web/components/web-search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-graph.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-node-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/hook-band.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/tool-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/plugins/context/web/components/context-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/web/components/transcript-stats-strip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-image/web/components/user-image-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-text/web/components/user-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/echo-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/jsonl-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/pending-content-indicator.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/transcript-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/turn-section.tsx`, `plugins/conversation-view/plugins/markdown-extensions/web/internal/code-enhancer.tsx`, `plugins/conversation-view/plugins/op-status/web/components/op-status-banner.tsx`, `plugins/conversation-view/plugins/pending-turn/web/components/pending-turn-card.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip-bar.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip.tsx`, `plugins/conversation-view/plugins/running-agents/web/components/running-agents-band.tsx`, `plugins/conversation-view/plugins/status/web/components/stuck-turn-notice.tsx`, `plugins/conversation-view/plugins/turn-summary/web/components/turn-summary-card.tsx`, `plugins/conversation-view/plugins/user-message/web/components/user-message.tsx`, `plugins/conversation-view/web/components/conversation-view.tsx`, `plugins/conversations-view/plugins/data-view/web/components/conversations-sidebar-data-view.tsx`, `plugins/launch-timeline/web/internal/launches-section.tsx`, `plugins/prompt-snippets/web/components/snippet-editor.tsx`, `plugins/recover/web/components/recovery-view.tsx`, `plugins/runtime-sdk/web/components/account-head.tsx`, `plugins/runtime-sdk/web/components/claude-account-foot.tsx`, `plugins/runtime-sdk/web/components/claude-accounts.tsx`, `plugins/runtime-sdk/web/components/error-stopped.tsx`, `plugins/summary/web/components/summary-pane.tsx` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/agent-thread/web/components/agent-thread-view.tsx`, `plugins/agent-thread/web/components/agent-thread.tsx`, `plugins/agent-thread/web/components/composer.tsx`, `plugins/agents/web/components/system-folder.tsx`, `plugins/agents/web/panes.tsx`, `plugins/before-after/web/components/artifacts-section.tsx`, `plugins/before-after/web/components/full-screen.tsx`, `plugins/before-after/web/components/pair-viewer.tsx`, `plugins/before-after/web/components/tool-view.tsx`, `plugins/before-after/web/panes.tsx`, `plugins/conversation-preprompt/web/components/preprompt-chip.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/screenshot/web/components/screenshot-section.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/skill/web/components/skill-section.tsx`, `plugins/conversation-view/plugins/artifacts/web/components/artifact-section.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-chip.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-graph-body.tsx`, `plugins/conversation-view/plugins/dependencies/web/components/dep-section.tsx`, `plugins/conversation-view/plugins/header/web/components/header-chip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/assistant-text/web/components/assistant-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/web/components/collapsible-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/compaction/web/components/compaction-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/preprompt/web/components/preprompt-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/request-shape/web/components/request-shape-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/subagents/web/components/subagent-pane-body.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/summary/web/components/summary-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-report-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/ask-user-question/web/components/option-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/bash/web/components/bash-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/flag-raise/web/components/flag-raise-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/backlog-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/list-agents-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/task-tree-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/search-tools/web/components/search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/send-message/web/components/send-message-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/web/components/task-progress-overlay.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/web-search/web/components/web-search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-graph.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-node-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/hook-band.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/tool-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/plugins/context/web/components/context-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/web/components/transcript-stats-strip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-image/web/components/user-image-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-text/web/components/user-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/echo-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/jsonl-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/pending-content-indicator.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/transcript-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/turn-section.tsx`, `plugins/conversation-view/plugins/markdown-extensions/web/internal/code-enhancer.tsx`, `plugins/conversation-view/plugins/pending-turn/web/components/pending-turn-card.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip-bar.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip.tsx`, `plugins/conversation-view/plugins/running-agents/web/components/running-agents-band.tsx`, `plugins/conversation-view/plugins/status/web/components/stuck-turn-notice.tsx`, `plugins/conversation-view/plugins/turn-summary/web/components/turn-summary-card.tsx`, `plugins/conversation-view/plugins/user-message/web/components/user-message.tsx`, `plugins/conversation-view/web/components/conversation-view.tsx`, `plugins/conversations-view/plugins/data-view/web/components/conversations-sidebar-data-view.tsx`, `plugins/launch-timeline/web/internal/launches-section.tsx`, `plugins/prompt-snippets/web/components/snippet-editor.tsx`, `plugins/recover/web/components/recovery-view.tsx`, `plugins/runtime-sdk/web/components/account-head.tsx`, `plugins/runtime-sdk/web/components/claude-account-foot.tsx`, `plugins/runtime-sdk/web/components/claude-accounts.tsx`, `plugins/runtime-sdk/web/components/error-stopped.tsx`, `plugins/summary/web/components/summary-pane.tsx` (debt)
       - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/conversation-view/plugins/dependent-count/web/components/dependent-count-item-chip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/file-path/web/components/file-path.tsx` (debt)
   - Plugins:
     - **`agent-launch`** — What every app-launched agent starts with, whatever runtime hosts it: the agent process's allowlisted environment (the env -i wrapper, the values it delivers, its PATH and login shell — agentSessionLaunch), the fixed CLI settings, the policy every runtime launches with (the agent-policy guards and deny rules, the compaction hook) and the one merge of the launch's settings fragments.
@@ -29648,19 +29648,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConversationNoteSchema`
               - `deleteNote`
               - `upsertNote`
-        - **`op-status`** — Banner above the prompt input showing the worktree's in-flight op (build / push / check / test / e2e) from the op-store in-flight collection: the wait it is parked in (reason, requeue cycle, its own clock) or the work it is doing, total elapsed and the waited / worked split, expandable into a grouped table (DataView) of the global push queue and every other in-flight op, each row opening its op detail pane. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
+        - **`op-status`** — The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in three groups — the push queue, the builds, checks and tests, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
           - Web:
             - Slots: `queue-actions`
             - Slot contributors: `queue-actions` ← `conversations.conversation-view.op-status`
             - Contributes:
               - `Conversation.AbovePromptInput` → `OpStatusBanner`
               - `Item.Chips` → `OpStatusChip`
-              - `FieldPresentation.Register` "collection:op-status.queue-row"
+              - `FieldPresentation.Register` "collection:op-status.activity-row"
+              - `ThemeEngine.SubTheme` "Activity panel"
               - `queue-actions` "open-conversation" → `OpenConversationAction`
-            - Uses: 43 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md)
+            - Uses: 45 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md)
               - `network/live/live-state` ×7
-              - `primitives/data-view` ×6
-              - `network/live` ×3
+              - `primitives/data-view` ×5
+              - `network/live` ×4
               - `conversations/conversation-view` ×2
               - `primitives/collapsible` ×2
               - `primitives/css/fill` ×2
@@ -29671,47 +29672,58 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations.useConversationTitleBySlug`
               - `debug/profiling/ops.opDetailPane`
               - `infra/host/machine-sleep.useSleepNowForFold`
-              - `primitives/css/clip.Clip`
               - `primitives/css/inline.Inline`
               - `primitives/css/line.Line`
               - `primitives/css/rigid.rigidClass`
+              - `primitives/css/script-var.defineScriptVar`
               - `primitives/css/spacing.Stack`
-              - `primitives/css/spinner.Spinner`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
+              - `primitives/css/theme-boundary.Theme`
               - `primitives/icon-button.IconButton`
               - `primitives/link-gesture.activationProps`
               - `primitives/pane.useOpenPane`
               - `ui/icons.Icon`
+              - `ui/theme-engine.ThemeEngine`
           - Core:
             - Uses:
               - `fields.nullable`
               - `fields/bool/config.boolField`
               - `fields/duration/config.durationField`
-              - `fields/ordinal/config.ordinalField`
+              - `fields/json/config.jsonField`
               - `fields/text/config.enumTextField`
               - `fields/text/config.textField`
+              - `network/live.ClientFieldsOwnerRow`
               - `network/live.rowKind`
-            - Exports (types): `OpRowPhase`
+              - `packages/list-bound.wholeList`
+            - Exports (types):
+              - `ActivityGroup`
+              - `ActivityRow`
+              - `ActivityState`
+              - `Segment`
+              - `TimeSpent`
             - Exports (values):
-              - `OP_ROW_PHASES`
-              - `opQueueRow`
+              - `ACTIVITY_GROUPS`
+              - `activityRow`
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/color-palette --border`
+              - `ui/tokens/color-palette --card`
+              - `ui/tokens/color-palette --faint-foreground`
               - `ui/tokens/color-palette --foreground`
-              - `ui/tokens/color-palette --muted`
+              - `ui/tokens/color-palette --info`
               - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --primary-text`
+              - `ui/tokens/color-palette --secondary`
+              - `ui/tokens/color-palette --secondary-foreground`
+              - `ui/tokens/color-palette --subtle-foreground`
               - `ui/tokens/color-palette --warning`
+              - `ui/tokens/data-view --soft-row-hover-fill`
               - `ui/tokens/density --op-status-icon`
-              - `ui/tokens/density --space-2xs`
-              - `ui/tokens/density --space-md`
-              - `ui/tokens/density --space-sm`
-              - `ui/tokens/font-family --font-mono`
-              - `ui/tokens/shape --radius`
-              - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-weight-medium`
               - `ui/tokens/type-scale --font-weight-normal`
+              - `ui/tokens/type-scale --font-weight-semibold`
+          - Exemptions:
+            - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `web/internal/activity.css` (local-part)
         - **`open-app`** — Opens the conversation's namespace (`http://<id>.localhost:<port>`) on the page its task was filed from when one was attached (else `/`) — in a new browser tab by default, or framed in a pane beside the chat when the Open app in setting says so (⌘/middle-click takes the other way). The pane's header actions reload the frame, show or hide the framed app's own chrome, and open it in a browser tab. Disabled until the worktree has a successful build (op-store build history). Server registration of the Open app config (new tab or pane on plain click).
           - Web:
             - Slots: `app-preview.actions`
@@ -36345,10 +36357,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/worktree.OP_KIND_IDS`
               - `infra/worktree.OpKind`
             - Exports (types):
+              - `BuildSpanPhase`
               - `LegacyOpenWait`
               - `LineOp`
               - `LinePosition`
               - `OpClosedBy`
+              - `OpCount`
+              - `OpenStep`
               - `OpenWait`
               - `OpEvent`
               - `OpEventKind`
@@ -36357,10 +36372,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `OpLine`
               - `OpLiveTimes`
               - `OpOutcome`
+              - `OpPhase`
+              - `OpPhaseId`
+              - `OpPhaseState`
               - `OpRecord`
               - `OpSleep`
               - `OpSleepStamp`
               - `OpStep`
+              - `OpStepName`
               - `OpSummary`
               - `OpWait`
               - `OpWaitSpan`
@@ -36378,17 +36397,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `applyOpEvent`
               - `awakeWithin`
               - `BEHIND_LONE_BUILD_REASON`
+              - `buildStepName`
+              - `compareInLine`
               - `emptyOpState`
               - `foldOpLines`
+              - `hasPhases`
               - `isOpEvent`
               - `isTerminalState`
               - `linePosition`
               - `linePositionText`
               - `liveTimes`
+              - `OP_PHASES`
+              - `ordinal`
               - `orphanedOps`
               - `parseOpLine`
               - `parseOpLines`
+              - `phasesOf`
               - `reconcilerCompletedEvent`
+              - `stepPlacement`
               - `sumWaits`
               - `toOpRecord`
               - `toOpRecords`
@@ -36401,16 +36427,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/build-progress.BuildRunProgress`
               - `framework/cli/build-progress.readBuildProgress`
             - Exports (types):
+              - `OpenStepOptions`
               - `OpProfiler`
               - `OpProfilerOptions`
               - `OpProgress`
               - `OpStall`
+              - `StepHandle`
             - Exports (values):
               - `appendOpLogSync`
               - `createOpProfiler`
               - `judgeOpProgress`
               - `OP_QUIET_MS`
               - `opLastProgress`
+              - `PROGRESS_INTERVAL_MS`
               - `readOpenWait`
               - `readOpenWaitInLine`
               - `readOpRecords`
@@ -36443,6 +36472,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `resource.declare` "op-store.history:rows"
                   - `resource.declare` "op-store.in-flight.all"
                   - `resource.declare` "op-store.in-flight.all:rows"
+                  - `resource.declare` "op-store.usual-durations"
                 - Uses:
                   - `database.db`
                   - `database/derived-updated-at.derivedUpdatedAt`
@@ -36470,12 +36500,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `op-store.history:rows` (keyed, point)
                   - `op-store.in-flight.all` (keyed)
                   - `op-store.in-flight.all:rows` (keyed, point)
+                  - `op-store.usual-durations` (push, notified, whole: one entry per kind of op — a closed list of eight)
               - Machine:
-                - Uses: `network/live.serveCollection`
+                - Uses:
+                  - `network/live.serveCollection`
+                  - `network/live.serveValue`
               - Core:
-                - Uses: 24 symbols — full list in [`plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/REFERENCE.md)
-                  - `debug/profiling/op-log` ×10
+                - Uses: 28 symbols — full list in [`plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/REFERENCE.md)
+                  - `debug/profiling/op-log` ×12
                   - `fields/text/config` ×3
+                  - `network/live` ×3
                   - `fields` ×2
                   - `fields/bool/config.boolField`
                   - `fields/date/config.dateField`
@@ -36484,11 +36518,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `fields/json/config.jsonField`
                   - `infra/entities.entityRef`
                   - `infra/worktree.OP_KIND_IDS`
-                  - `network/live.liveCollection`
                   - `packages/list-bound.wholeList`
                 - Exports (types):
                   - `OpRow`
                   - `StoreClosedBy`
+                  - `UsualDurations`
                 - Exports (values):
                   - `LANES`
                   - `OpRowSchema`
@@ -36498,6 +36532,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `PUSH_MODES`
                   - `STORE_CLOSED_BY`
                   - `TERMINAL_OUTCOMES`
+                  - `USUAL_DURATIONS_TODAY`
+                  - `USUAL_WINDOW_DAYS`
+                  - `usualDurations`
+                  - `usualPhaseMs`
+                  - `usualTotalMs`
                   - `WAIT_KIND_IDS`
                   - `WAIT_RESULTS`
               - Cross-plugin:
@@ -38808,12 +38847,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Fields.Identity` ×37
     - Exports (values): `Fields`
   - Cross-plugin:
-    - Imported by: 173 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
+    - Imported by: 175 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
       - `fields` ×68
       - `apps` ×40
       - `conversations` ×14
       - `tasks` ×10
-      - `infra` ×6
+      - `infra` ×8
       - `debug` ×5
       - `page` ×4
       - `primitives` ×4
@@ -38983,13 +39022,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 103 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+            - Imported by: 104 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
               - `apps` ×38
               - `debug` ×14
               - `backup` ×11
               - `conversations` ×7
               - `tasks` ×7
-              - `infra` ×5
+              - `infra` ×6
               - `shell` ×3
               - `integrations` ×2
               - `page` ×2
@@ -39254,11 +39293,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `DateFieldDef`
             - Exports (values): `dateField`
           - Cross-plugin:
-            - Imported by: 90 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
+            - Imported by: 92 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
               - `apps` ×31
               - `conversations` ×13
+              - `infra` ×9
               - `tasks` ×9
-              - `infra` ×7
               - `debug` ×5
               - `page` ×5
               - `primitives` ×3
@@ -40096,11 +40135,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `intField`
               - `intSample`
           - Cross-plugin:
-            - Imported by: 80 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
+            - Imported by: 81 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
               - `apps` ×29
               - `debug` ×14
               - `conversations` ×11
-              - `infra` ×6
+              - `infra` ×7
               - `tasks` ×6
               - `backup` ×4
               - `active-data`
@@ -40182,9 +40221,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-caption`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-caption`
-            - Imported by: 62 plugins — full list in [`plugins/fields/plugins/json/plugins/config/REFERENCE.md`](../plugins/fields/plugins/json/plugins/config/REFERENCE.md)
+            - Imported by: 63 plugins — full list in [`plugins/fields/plugins/json/plugins/config/REFERENCE.md`](../plugins/fields/plugins/json/plugins/config/REFERENCE.md)
               - `apps` ×18
-              - `conversations` ×9
+              - `conversations` ×10
               - `tasks` ×9
               - `debug` ×5
               - `infra` ×5
@@ -40686,8 +40725,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `fields/ordinal.ordinalFieldType`
             - Exports (types): `OrdinalFieldDef`
             - Exports (values): `ordinalField`
-          - Cross-plugin:
-            - Imported by: `conversations/conversation-view/op-status`
         - **`storage`** — Ordinal field type: DB storage capability — maps to a Postgres integer column.
           - Server:
             - Contributes: `fields.storage` "ordinal"
@@ -41233,11 +41270,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 145 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+            - Imported by: 147 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
               - `apps` ×47
               - `conversations` ×26
               - `tasks` ×19
-              - `infra` ×8
+              - `infra` ×10
               - `page` ×8
               - `primitives` ×6
               - `debug` ×5
@@ -41759,8 +41796,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `BoxOptions`
         - **`build`** — `./equin build` — the deploy command: codegen, migrations, web dist and backend restart for this checkout, or a composition's hermetic artifact set.
           - Cli:
-            - Uses: 78 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
-              - `framework/cli/op-runtime` ×29
+            - Uses: 80 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
+              - `framework/cli/op-runtime` ×31
               - `installer` ×5
               - `framework/cli/bootstrap` ×4
               - `framework/cli/build-progress` ×4
@@ -42033,6 +42070,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/profiling/op-log.readOpStates`
               - `framework/cli/build-progress.buildProgressSpanEnd`
               - `framework/cli/build-progress.buildProgressSpanStart`
+              - `infra/file-watcher.FileWatcher`
+              - `infra/file-watcher.watchForCommand`
               - `infra/jobs/supervised-job.cliExecContext`
               - `installer.enterBuildSubStep`
               - `tasks/task-track.checkoutTrack`
@@ -42064,12 +42103,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Verdict`
             - Exports (values):
               - `admitThroughGate`
+              - `asCheckPassStep`
               - `buildProfilerStart`
               - `checkBroadcasts`
               - `checkValveGuard`
               - `createValveDeps`
               - `emitVerdict`
               - `FATAL_SIGNAL_EXITS`
+              - `followingFile`
               - `installFatalSignalExit`
               - `installVerdictGuard`
               - `laneFor`
@@ -42081,6 +42122,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `publishLane`
               - `pushBuildSpan`
               - `readBuildReceiptSync`
+              - `recordBuildSpansOn`
               - `renderVerdict`
               - `reportInterruptedPredecessorSync`
               - `resolveBuildReceiptSync`
@@ -42119,6 +42161,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/profiling/op-log.OpProfiler`
               - `framework/cli/git-artifacts.normalizeGeneratedArtifacts`
               - `framework/cli/op-runtime.checkBroadcasts`
+              - `framework/cli/op-runtime.followingFile`
               - `framework/cli/op-runtime.installFatalSignalExit`
               - `framework/cli/op-runtime.opPriority`
               - `framework/cli/op-runtime.preferOomKill`
@@ -42232,6 +42275,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cli:
             - Uses:
               - `framework/cli/op-runtime.DirectOpFlight`
+              - `framework/cli/op-runtime.followingFile`
               - `framework/cli/op-runtime.withDirectOp`
               - `framework/cli/test/main-standing.FailingFile`
               - `framework/cli/test/main-standing.mainSlug`
@@ -47511,10 +47555,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `entityRef`
           - `wireSchema`
       - Cross-plugin:
-        - Imported by: 75 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
+        - Imported by: 77 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
           - `apps` ×22
           - `conversations` ×10
-          - `infra` ×7
+          - `infra` ×9
           - `page` ×7
           - `tasks` ×6
           - `debug` ×5
@@ -47918,13 +47962,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Register: `file-sink-exit-flush`
     - **`file-watcher`** — defineFileWatcher: the one declared in-process file watcher — a named, described declaration (static policy: extensions, ignore, debounce, ceiling, writesWhileOpen, depth, mainOnly) whose start({dirs, label, onChange, onLost}) — start({files, …}) for a writesWhileOpen one, which follows writes to the named files only (kqueue on darwin, one descriptor per file; every follow of a directory shares one subscription) — opens instances over one @parcel/watcher engine (debounce + ceiling flush; no timer — a dropped event is reported to onLost, the one backstop). Records per declaration its open instances, last change batch and a ring of handler runs for the Background activity catalog (onWatcherActivity / listFileWatchers / fileWatcherRecentRuns). The cli barrel's watchForCommand is the same engine for a foreground command, with no registry. acquireDirWatch({dir, scope, onChange}) is the shared directory-watch hub: refcounted native watches, a dir under a watched root riding its watch (a watcher never moved off a live root: a root opening above leaves it where it is), with subtree or children (depth-1 listing) scope — a children request with no root above it opening only a single-directory watch (depth children), never a recursive one. On macOS a children watch is kqueue's (a descriptor on the dir and each entry that is no folder, budgeted — a dir past the budget rides FSEvents), so watching / or ~ puts nothing on fseventsd; every other FSEvents watch with no ignore rides the process's stream pool — one stream per watched root, a dir under an open recursive stream riding it, whatever declaration asks (fsEventsStreams reads it).
       - Cross-plugin:
-        - Imported by: 53 plugins — full list in [`plugins/infra/plugins/file-watcher/REFERENCE.md`](../plugins/infra/plugins/file-watcher/REFERENCE.md)
+        - Imported by: 54 plugins — full list in [`plugins/infra/plugins/file-watcher/REFERENCE.md`](../plugins/infra/plugins/file-watcher/REFERENCE.md)
           - `infra` ×16
           - `debug` ×10
           - `apps` ×7
           - `conversations` ×6
           - `build` ×5
-          - `framework` ×2
+          - `framework` ×3
           - `companions/browser-extension`
           - `config_v2`
           - `database/embedded/major-upgrade`
@@ -49783,10 +49827,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Server:
             - Contributes:
               - `fork-data-exclusion` "supervised_job_runs"
+              - `resource.declare` "supervised-jobs.running"
+              - `resource.declare` "supervised-jobs.running:rows"
               - `supervised-job.code-currency`
-            - Uses: 21 symbols — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
+            - Uses: 23 symbols — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
               - `infra/jobs` ×8
               - `infra/paths` ×4
+              - `infra/entities` ×2
               - `infra/file-watcher` ×2
               - `infra/host/host-admission` ×2
               - `database/admin.ExcludeFromFork`
@@ -49807,6 +49854,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RunStep`
               - `StepOutcome`
               - `SupervisedJob`
+              - `SupervisedJobActivity`
               - `SupervisedJobClaimMeta`
               - `SupervisedJobEndedMeta`
               - `SupervisedJobLedger`
@@ -49832,6 +49880,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `defineJob('retention.supervised_job_runs')`
               - `defineFileWatcher('supervised-job.runs-dir')`
               - `defineTimer('supervised-job.liveness')`
+            - Resources:
+              - `supervised-jobs.running` (keyed)
+              - `supervised-jobs.running:rows` (keyed, point)
+          - Machine:
+            - Uses: `network/live.serveCollection`
           - Core:
             - Uses:
               - `infra/host-fs/user-path.AppPath`
@@ -49902,6 +49955,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Core: `@plugins/infra/plugins/jobs/plugins/supervised-job/core/testing`
               - `execContextForTests` — An `ExecContext` for tests: origin `cli`, admission that admits at once.
               - `processGroupSize` — How many processes are in group `pgid` right now, zombies included (0 once it is empty). macOS: the kernel's table, read in-process — `ps` cannot be started inside Claude Code's Bash sandbox, where an agent's `./equin test` may run.
+          - Plugins:
+            - **`running`**
+              - Core:
+                - Uses:
+                  - `fields.nullable`
+                  - `fields/date/config.dateField`
+                  - `fields/text/config.textField`
+                  - `infra/entities.entityRef`
+                  - `network/live.liveCollection`
+                - Exports (types): `RunningJob`
+                - Exports (values):
+                  - `runningJobs`
+                  - `supervisedJobRunsEntityRef`
+              - Cross-plugin:
+                - Imported by:
+                  - `conversations/conversation-view/op-status`
+                  - `infra/jobs/supervised-job`
     - **`launcher`** — Boots and tears down the self-contained stack (Go gateway, embedded Postgres, PgBouncer) for ./equin start, serve-app and the release launcher, and keeps the gateway's launch spec in one place. In a running backend it attaches the gateway it runs behind as a long-lived process in Background activity.
       - Server:
         - Uses: 21 symbols — full list in [`plugins/infra/plugins/launcher/REFERENCE.md`](../plugins/infra/plugins/launcher/REFERENCE.md)
@@ -55539,12 +55609,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 442 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 444 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×135
           - `conversations` ×78
           - `tasks` ×39
           - `debug` ×37
-          - `infra` ×27
+          - `infra` ×29
           - `active-data` ×15
           - `page` ×15
           - `primitives` ×14
@@ -56646,11 +56716,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 127 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 128 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×32
           - `apps` ×25
           - `debug` ×15
-          - `framework` ×14
+          - `framework` ×15
           - `conversations` ×7
           - `media` ×5
           - `auth` ×4
@@ -56915,10 +56985,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wholeRecord`
           - `wholeTuple`
       - Cross-plugin:
-        - Imported by: 178 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
+        - Imported by: 179 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
           - `apps` ×52
+          - `conversations` ×21
           - `debug` ×21
-          - `conversations` ×20
           - `infra` ×19
           - `tasks` ×10
           - `build` ×5
@@ -57448,6 +57518,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/runtime-sdk`
               - `conversations/workspace/worktree`
               - `debug/boot-watchdog`
+              - `debug/profiling/op-log`
               - `framework/cli/op-runtime`
               - `framework/cli/push`
               - `framework/tooling/checks`
@@ -63901,10 +63972,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Clip`
               - `clipClasses`
           - Cross-plugin:
-            - Imported by: 74 plugins — full list in [`plugins/primitives/plugins/css/plugins/clip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/clip/REFERENCE.md)
+            - Imported by: 73 plugins — full list in [`plugins/primitives/plugins/css/plugins/clip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/clip/REFERENCE.md)
               - `apps` ×25
               - `primitives` ×14
-              - `conversations` ×8
+              - `conversations` ×7
               - `page` ×6
               - `debug` ×5
               - `tasks` ×3
@@ -64866,13 +64937,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `defineScriptState`
         - **`script-var`** — Script-written CSS custom properties, declared with their reach: defineScriptVar({ name, reach: "self" }) is a var app.css declares non-inherited (its SCRIPT-VARS block: @property, syntax *, so var() fallbacks read as before — static, since registering one from script restyles the whole document) and a write restyles only its element; reach "subtree" keeps it inherited — descendants read it — with a written why. The handle sets, clears, reads and spreads it into a JSX style (style(value)); defineScriptVarFamily names a subtree family by prefix. The only spelling of a script write of a custom property (css-var-safety/no-raw-css-var-write); script-var:declarations keeps one literal declaration per name and the SCRIPT-VARS block in step with the self vars.
           - Cross-plugin:
-            - Imported by: 41 plugins — full list in [`plugins/primitives/plugins/css/plugins/script-var/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/script-var/REFERENCE.md)
+            - Imported by: 42 plugins — full list in [`plugins/primitives/plugins/css/plugins/script-var/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/script-var/REFERENCE.md)
               - `apps` ×16
               - `primitives` ×16
+              - `conversations` ×2
               - `ui` ×2
               - `apps-core`
               - `config_v2/auto-merge`
-              - `conversations/conversation-view/jsonl-viewer`
               - `hints`
               - `music/chord-box`
               - `page/editor`
@@ -65092,12 +65163,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `SpinnerProps`
             - Exports (values): `Spinner`
           - Cross-plugin:
-            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md)
+            - Imported by: 21 plugins — full list in [`plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md)
               - `apps` ×10
               - `primitives` ×3
               - `companions` ×2
-              - `conversations` ×2
               - `build`
+              - `conversations/agent-thread`
               - `debug/worktree-cleanup`
               - `hints/ask`
               - `infra/claude-cli/sign-in`
@@ -65275,12 +65346,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/surface-parts` ×49
               - `ui/tokens/density` ×10
               - `ui/tokens/color-palette` ×6
-            - Imported by: 43 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Imported by: 44 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `apps` ×14
               - `debug` ×11
               - `primitives` ×5
               - `tasks` ×5
-              - `conversations` ×3
+              - `conversations` ×4
               - `auth`
               - `backup`
               - `infra/background/catalog`
@@ -65313,7 +65384,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `companions/menu-bar` (1 debt)
               - `companions/panel` (1 debt)
               - `config_v2` (7 debt)
-              - `conversations` (72 debt)
+              - `conversations` (71 debt)
               - `debug` (47 debt)
               - `fields/date` (1 debt)
               - `fields/formatted-text` (1 debt)
@@ -65508,14 +65579,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/sidebar-palette --sidebar`
               - `ui/tokens/sidebar-palette --sidebar-accent`
-            - Imported by: 36 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
+            - Imported by: 37 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
               - `apps` ×13
               - `apps-core` ×8
               - `primitives` ×3
+              - `conversations` ×2
               - `hints` ×2
               - `shell` ×2
               - `ui` ×2
-              - `conversations/before-after`
               - `framework/browser-server/demo/scope`
               - `layouts/miller`
               - `map`
@@ -65775,8 +65846,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 518 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `ui/tokens/data-view` ×143
+            - Uses tokens: 520 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `ui/tokens/data-view` ×145
               - `ui/tokens/density` ×110
               - `ui/tokens/color-palette` ×82
               - `ui/tokens/type-scale` ×56
@@ -66058,8 +66129,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DATA_TABLE_VIRTUALIZE_THRESHOLD`
           - `DataTable`
       - Cross-plugin:
-        - Uses tokens: 48 vars — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
-          - `ui/tokens/data-view` ×23
+        - Uses tokens: 50 vars — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+          - `ui/tokens/data-view` ×25
           - `ui/tokens/color-palette` ×9
           - `ui/tokens/type-scale` ×7
           - `ui/tokens/density` ×6
@@ -66724,8 +66795,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `visibleSections`
           - `windowsSurface`
       - Cross-plugin:
-        - Uses tokens: 136 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ui/tokens/data-view` ×85
+        - Uses tokens: 138 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ui/tokens/data-view` ×87
           - `ui/tokens/density` ×17
           - `ui/tokens/color-palette` ×11
           - `ui/tokens/categorical` ×10
@@ -83421,10 +83492,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ThemeEngine.SubTheme`
           - `ThemeEngine.FixedTheme`
           - `ThemeEngine.ThemeSource`
-        - Slot contributors: 66 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Slot contributors: 67 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ThemeEngine.TokenGroup` ×24
           - `ThemeEngine.Theme` ×18
-          - `ThemeEngine.SubTheme` ×11
+          - `ThemeEngine.SubTheme` ×12
           - `ThemeEngine.VariantGroup` ×6
           - `ThemeEngine.FixedTheme` ×5
           - `ThemeEngine.ThemeSource` ×2
@@ -83584,11 +83655,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tokenGroupMatchesSearch`
           - `transformValues`
       - Cross-plugin:
-        - Imported by: 92 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Imported by: 93 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ui` ×59
           - `apps` ×25
           - `apps-core` ×2
           - `companions/panel`
+          - `conversations/conversation-view/op-status`
           - `hints`
           - `map`
           - `media/player`
@@ -84045,11 +84117,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `runs`
               - `tag-tree/picker`
               - `wish`
-            - Imported by: 26 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Imported by: 27 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×19
               - `apps-core` ×2
               - `ui` ×2
               - `companions/panel`
+              - `conversations/conversation-view/op-status`
               - `hints`
               - `media/player`
           - Plugins:
@@ -84105,6 +84178,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Tokens used by:
               - `apps/flashcards/cards`
               - `conversations/before-after`
+              - `conversations/conversation-view/op-status`
               - `primitives/css/row`
               - `primitives/css/ui-kit`
               - `primitives/data-table`
@@ -84121,6 +84195,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/threads`
               - `apps/prototypes/shell`
               - `apps/sonata/shell`
+              - `conversations/conversation-view/op-status`
               - `primitives/data-table`
               - `primitives/data-view`
               - `primitives/data-view/gallery`
@@ -84289,8 +84364,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `FontFamilyTokenValues`
             - Exports (values): `fontFamilyGroup`
           - Cross-plugin:
-            - Tokens used by: 180 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
-              - `conversations` ×41
+            - Tokens used by: 179 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
+              - `conversations` ×40
               - `apps` ×37
               - `plugin-meta` ×23
               - `debug` ×20
@@ -84710,9 +84785,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 457 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 456 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `apps` ×98
-              - `conversations` ×98
+              - `conversations` ×97
               - `primitives` ×67
               - `page` ×36
               - `debug` ×28
@@ -84953,6 +85028,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/shell`
               - `apps/flashcards/shell`
               - `apps/pages/shell`
+              - `conversations/conversation-view/op-status`
               - `ui/tokens/surface-parts/customizer`
           - Plugins:
             - **`customizer`** — Customizer section for the surface parts token group.

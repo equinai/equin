@@ -1,4 +1,5 @@
 import { namespaceClusterSync } from "@plugins/database/core";
+import type { BuildSpanPhase } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import {
   gatewayOriginSync,
   gatewayPortSync,
@@ -576,7 +577,7 @@ export async function deployNamespace(
 
   const span = async <T>(
     id: string,
-    phase: string,
+    phase: BuildSpanPhase,
     label: string,
     run: () => Promise<T>,
     options?: { wait?: boolean },

@@ -72,6 +72,7 @@ export const CUSTOM_UTILITY_REGISTRY = [
   { classes: ["py-group-header"], extend: "py" },
   { classes: ["px-group-header"], extend: "px" },
   { classes: ["mb-group-header"], standalone: true, reason: "the room under a group header; no margin class is ever set beside it." },
+  { classes: ["rounded-group-header"], extend: "rounded" },
   { classes: ["gap-group"], extend: "gap" },
   { classes: ["size-group-chevron"], group: "sg-dv-size", excludes: ["size", "h", "w"], under: [] },
   { classes: ["mx-group-rule"], standalone: true, reason: "the group rule's own margins; no margin class sits beside it." },

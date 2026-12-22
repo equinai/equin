@@ -14,11 +14,13 @@ import {
 } from "@plugins/fields/plugins/text/plugins/config/core";
 import {
   WAIT_KINDS,
+  type OpCount,
   type OpFoldState,
   type OpSleep,
   type OpSleepStamp,
   type OpStep,
   type OpWait,
+  type OpenStep,
   type OpenWait,
   type TerminalOutcome,
   type WaitKind,
@@ -108,6 +110,19 @@ export const OpStepSchema = z.object({
   name: z.string(),
   startMs: z.number(),
   durationMs: z.number(),
+  // Absent on a step an older writer recorded.
+  atMs: z.number().optional(),
+});
+
+export const OpenStepSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  atMs: z.number(),
+});
+
+export const OpCountSchema = z.object({
+  done: z.number(),
+  total: z.number(),
 });
 
 export const OpSleepSchema = z.object({
@@ -177,10 +192,20 @@ export const OP_ROW_CARRIED = {
   totalMs: floatField(),
   steps: jsonField({
     schema: wholeList(OpStepSchema, {
-      reason: "one op's steps — the fixed phases of a build / push / check",
+      reason:
+        "one op's steps — a push's stages, a build's spans, a check pass's checks",
     }),
     default: [],
   }),
+  /** Steps under way, oldest first; `[]` once closed. */
+  openSteps: jsonField({
+    schema: wholeList(OpenStepSchema, {
+      reason: "one op's steps under way at once — a few parallel stages",
+    }),
+    default: [],
+  }),
+  /** The count of the work under way; `null` when it has none, or once closed. */
+  progress: nullable(jsonField({ schema: OpCountSchema })),
   /** Highest v2 `seq` applied; 0 for a legacy op. */
   lastSeq: intField(),
   /**
@@ -219,6 +244,10 @@ export type _PinOpenWait = Assert<
   Equal<z.infer<typeof OpenWaitSchema>, OpenWait>
 >;
 export type _PinStep = Assert<Equal<z.infer<typeof OpStepSchema>, OpStep>>;
+export type _PinOpenStep = Assert<
+  Equal<z.infer<typeof OpenStepSchema>, OpenStep>
+>;
+export type _PinCount = Assert<Equal<z.infer<typeof OpCountSchema>, OpCount>>;
 export type _PinSleep = Assert<Equal<z.infer<typeof OpSleepSchema>, OpSleep>>;
 export type _PinSleepStamp = Assert<
   Equal<z.infer<typeof OpSleepStampSchema>, OpSleepStamp>
@@ -270,6 +299,8 @@ export function opRowToFoldState(row: OpRow): OpFoldState {
     holdMs: row.holdMs,
     totalMs: row.totalMs,
     steps: row.steps,
+    openSteps: row.openSteps,
+    progress: row.progress,
     sleeps: row.sleeps,
     sleepStamp: row.sleepStamp,
   };

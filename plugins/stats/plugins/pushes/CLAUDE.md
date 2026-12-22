@@ -9,10 +9,17 @@ Push contention stats, as SQL over the op-store's `op_log_ops` table
 
 - `kind = 'push'`, closed (`closed_by IS NOT NULL`) with an outcome.
 - **Not in flight.** An unfinished push has no final outcome, its wait is still
-  growing and it has no steps yet — counting it would make a chart depend on
+  growing and so are its steps — counting it would make a chart depend on
   when it was loaded.
 - **Not interrupted.** Hard-killed and closed by the reconciler (or a worktree's
   ingest-gap close): a synthetic zero, not a measurement.
+- **It asked for the push lock** (it has a `push-mutex` wait). A push refused or
+  broken before that is recorded too (since 2026-12-22), but it contended for
+  nothing and landed nothing.
+
+In the step breakdown, `boot` and `commit` add to **other** from 2026-12-22 on:
+pushes before that recorded no step for that time, so "other" steps up there
+while the pushes themselves did not change.
 
 History is the op store's: 30 days (its retention), from the ingester's first
 seed onward — the frozen pre-op-log legacy files are not in it.

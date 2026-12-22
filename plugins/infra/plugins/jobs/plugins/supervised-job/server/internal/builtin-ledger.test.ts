@@ -43,6 +43,7 @@ import {
   recordRunError,
 } from "./builtin-ledger";
 import { cancelSupervisedJobByLock } from "./cancel";
+import { closeRunsOfRemovedJobs } from "./orphan-rows";
 import { latestSupervisedRun, openSupervisedRuns } from "./latest-run";
 import {
   defineSupervisedJob,
@@ -77,6 +78,7 @@ describe("builtinKindIdFor", () => {
     const job = defineSupervisedJob({
       name: "supervised-job.test.derived-kind",
       description: "Test job.",
+      activity: { title: "Test the job", doing: "Testing" },
       acrossSwitch: { finish: "test work stays valid on any commit" },
       input: z.object({}),
       channel: { publishAll: () => {} } as unknown as LogChannel,
@@ -409,7 +411,7 @@ describe("the built-in ledger (real DB)", () => {
 
   test("the claim is a lock per (job, key), released by closeRow", async () => {
     const ledger = builtinLedgerFor("t.lock", t.db);
-    const meta = { attempt: 1, workflowRunId: "wf" };
+    const meta = { attempt: 1, workflowRunId: "wf", words: null };
 
     const a = await ledger.claim({ ...meta, lockKey: "target-a" });
     if (a === null) throw new Error("the first claim must win");
@@ -439,10 +441,109 @@ describe("the built-in ledger (real DB)", () => {
     expect(await ledger.claim({ ...meta, lockKey: "target-a" })).not.toBeNull();
   });
 
+  test("the claim copies the run's words onto its row", async () => {
+    const ledger = builtinLedgerFor("t.words", t.db);
+    const meta = { attempt: 1, workflowRunId: "wf" };
+    const said = await ledger.claim({
+      ...meta,
+      lockKey: "said",
+      words: { title: "Copy the database", doing: "Copying" },
+    });
+    const unsaid = await ledger.claim({
+      ...meta,
+      lockKey: "unsaid",
+      words: null,
+    });
+    const rows = await t.db
+      .select({
+        id: _supervisedJobRuns.id,
+        title: _supervisedJobRuns.title,
+        doing: _supervisedJobRuns.doing,
+      })
+      .from(_supervisedJobRuns);
+    expect(rows).toContainEqual({
+      id: said!,
+      title: "Copy the database",
+      doing: "Copying",
+    });
+    expect(rows).toContainEqual({ id: unsaid!, title: null, doing: null });
+  });
+
+  test("a run whose job is gone is closed once its child ended", async () => {
+    const meta = { attempt: 1, workflowRunId: "wf", words: null };
+    const claim = (job: string) =>
+      builtinLedgerFor(job, t.db).claim({ ...meta, lockKey: "k" });
+    // Registered: the reconciler's to close, not this pass's.
+    const job = defineSupervisedJob({
+      name: "supervised-job.test.still-here",
+      description: "Test job.",
+      activity: { title: "Test the job", doing: "Testing" },
+      acrossSwitch: { finish: "test work stays valid on any commit" },
+      input: z.object({}),
+      channel: { publishAll: () => {} } as unknown as LogChannel,
+      argv: () => ({ argv: ["true"] }),
+    });
+    await job.kind.register();
+    const kept = await claim("supervised-job.test.still-here");
+    // Removed, its child dead (no pid) — and one whose child still runs
+    // (its process group is live).
+    const dead = await claim("supervised-job.test.removed");
+    const running = await claim("supervised-job.test.removed-running");
+    await t.db.execute(
+      sql`UPDATE supervised_job_runs SET pid = NULL WHERE id IN (${dead}, ${kept})`,
+    );
+    const child = Bun.spawn(["sleep", "30"], { detached: true });
+    try {
+      await t.db.execute(
+        sql`UPDATE supervised_job_runs SET pid = ${child.pid} WHERE id = ${running}`,
+      );
+      expect(await closeRunsOfRemovedJobs(t.db)).toEqual([dead!]);
+    } finally {
+      child.kill("SIGKILL");
+      await child.exited;
+    }
+  });
+
+  test("a removed job's malformed exit marker costs that run alone", async () => {
+    const REMOVED = "supervised-job.test.removed-corrupt";
+    const claim = async (lockKey: string): Promise<string> => {
+      const id = await builtinLedgerFor(REMOVED, t.db).claim({
+        attempt: 1,
+        workflowRunId: "wf",
+        words: null,
+        lockKey,
+      });
+      if (id === null) throw new Error("the claim must win");
+      return id;
+    };
+    const corrupt = await claim("corrupt");
+    const good = await claim("good");
+    await t.db.execute(
+      sql`UPDATE supervised_job_runs SET pid = NULL WHERE id IN (${corrupt}, ${good})`,
+    );
+    const marker = worktreeArtifacts.runTerminal(
+      runtimeNamespace(),
+      builtinKindIdFor(REMOVED),
+      corrupt,
+    );
+    mkdirSync(worktreeArtifacts.runsDir(runtimeNamespace()), {
+      recursive: true,
+    });
+    writeFileSync(marker, "not a marker");
+    try {
+      const closed = await closeRunsOfRemovedJobs(t.db);
+      expect(closed).toContain(good);
+      expect(closed).not.toContain(corrupt);
+    } finally {
+      rmSync(marker, { force: true });
+    }
+  });
+
   test("a job with no lock is named by the job-wide lock", async () => {
     const unlocked = defineSupervisedJob({
       name: "supervised-job.test.unlocked",
       description: "Test job.",
+      activity: { title: "Test the job", doing: "Testing" },
       acrossSwitch: { finish: "test work stays valid on any commit" },
       input: z.object({}),
       channel: { publishAll: () => {} } as unknown as LogChannel,
@@ -452,7 +553,12 @@ describe("the built-in ledger (real DB)", () => {
     const runId = await builtinLedgerFor(
       "supervised-job.test.unlocked",
       t.db,
-    ).claim({ attempt: 1, workflowRunId: "wf", lockKey: JOB_WIDE_LOCK_KEY });
+    ).claim({
+      attempt: 1,
+      workflowRunId: "wf",
+      words: null,
+      lockKey: JOB_WIDE_LOCK_KEY,
+    });
     expect((await latestSupervisedRun(unlocked, {}, t.db))?.id).toBe(runId!);
   });
 
@@ -462,6 +568,7 @@ describe("the built-in ledger (real DB)", () => {
       const id = await ledger.claim({
         attempt: 1,
         workflowRunId: "wf",
+        words: null,
         lockKey,
       });
       if (id === null) throw new Error("the claim must win");
@@ -546,6 +653,7 @@ describe("the built-in ledger (real DB)", () => {
     const meta = {
       attempt: 1,
       workflowRunId: "wf",
+      words: null,
       lockKey: JOB_WIDE_LOCK_KEY,
     };
     expect(await ledger.claim(meta)).not.toBeNull();
@@ -557,6 +665,7 @@ describe("the built-in ledger (real DB)", () => {
     const runId = await ledger.claim({
       attempt: 1,
       workflowRunId: "wf",
+      words: null,
       lockKey: JOB_WIDE_LOCK_KEY,
     });
     if (runId === null) throw new Error("the claim must win");
@@ -571,7 +680,7 @@ describe("the built-in ledger (real DB)", () => {
 
   test("markCancelled stamps the open run holding the lock, and only it", async () => {
     const ledger = builtinLedgerFor("t.cancel", t.db);
-    const meta = { attempt: 1, workflowRunId: "wf" };
+    const meta = { attempt: 1, workflowRunId: "wf", words: null };
     const a = await ledger.claim({ ...meta, lockKey: "song-a" });
     const b = await ledger.claim({ ...meta, lockKey: "song-b" });
     if (a === null || b === null) throw new Error("the claims must win");
@@ -592,7 +701,7 @@ describe("the built-in ledger (real DB)", () => {
 
   test("markCancelledStartedBefore stamps this job's open runs claimed before the instant, and only them", async () => {
     const ledger = builtinLedgerFor("t.across", t.db);
-    const meta = { attempt: 1, workflowRunId: "wf" };
+    const meta = { attempt: 1, workflowRunId: "wf", words: null };
     const old = await ledger.claim({ ...meta, lockKey: "old" });
     const done = await ledger.claim({ ...meta, lockKey: "done" });
     const other = await builtinLedgerFor("t.across.other", t.db).claim({
@@ -626,6 +735,7 @@ describe("the built-in ledger (real DB)", () => {
     const job = defineSupervisedJob({
       name: "supervised-job.test.locked",
       description: "Test job.",
+      activity: { title: "Test the job", doing: "Testing" },
       acrossSwitch: { finish: "test work stays valid on any commit" },
       input: z.object({ song: z.string() }),
       channel: { publishAll: () => {} } as unknown as LogChannel,
@@ -641,6 +751,7 @@ describe("the built-in ledger (real DB)", () => {
     const job = defineSupervisedJob({
       name: "supervised-job.test.latest",
       description: "Test job.",
+      activity: { title: "Test the job", doing: "Testing" },
       acrossSwitch: { finish: "test work stays valid on any commit" },
       input: z.object({ target: z.string() }),
       channel: { publishAll: () => {} } as unknown as LogChannel,
@@ -648,7 +759,7 @@ describe("the built-in ledger (real DB)", () => {
       argv: () => ({ argv: ["true"] }),
     });
     const ledger = builtinLedgerFor("supervised-job.test.latest", t.db);
-    const meta = { attempt: 1, workflowRunId: "wf" };
+    const meta = { attempt: 1, workflowRunId: "wf", words: null };
     expect(await latestSupervisedRun(job, { target: "a" }, t.db)).toBeNull();
 
     const first = await ledger.claim({ ...meta, lockKey: "a" });
@@ -676,6 +787,7 @@ describe("the built-in ledger (real DB)", () => {
     const job = defineSupervisedJob({
       name: "supervised-job.test.open",
       description: "Test job.",
+      activity: { title: "Test the job", doing: "Testing" },
       acrossSwitch: { finish: "test work stays valid on any commit" },
       input: z.object({ target: z.string(), note: z.string() }),
       channel: { publishAll: () => {} } as unknown as LogChannel,
@@ -683,7 +795,7 @@ describe("the built-in ledger (real DB)", () => {
       argv: () => ({ argv: ["true"] }),
     });
     const ledger = builtinLedgerFor("supervised-job.test.open", t.db);
-    const meta = { attempt: 1, workflowRunId: "wf" };
+    const meta = { attempt: 1, workflowRunId: "wf", words: null };
     const [inA, inB, inC] = ["a", "b", "c"].map((target) => ({
       target,
       note: "x",

@@ -160,11 +160,37 @@ export interface OpSleepStamp {
   atMs: number;
 }
 
-/** One named work step, relative to `grantedAt` (mirrors the legacy push steps). */
+/** One named work step that ended. */
 export interface OpStep {
   name: string;
+  /**
+   * Offset from `grantedAt` (the legacy push steps' origin); 0 for a step
+   * recorded before the grant, which has no such offset. Place a step with
+   * `stepPlacement`, never with this alone.
+   */
   startMs: number;
+  /** Awake time: a nap inside the step is not in it. */
   durationMs: number;
+  /**
+   * Where the step really started: WALL ms after `requestedAt` (as
+   * `OpWait.atMs`). Absent on a step an older writer recorded.
+   */
+  atMs?: number;
+}
+
+/** A step under way right now. An op may have several (a build's stages overlap). */
+export interface OpenStep {
+  /** Unique in the op: names repeat, so its `step-end` is matched on this. */
+  id: number;
+  name: string;
+  /** Wall ms after `requestedAt`, as `OpStep.atMs`. */
+  atMs: number;
+}
+
+/** How far a counted op has got (checks, test files). */
+export interface OpCount {
+  done: number;
+  total: number;
 }
 
 /**
@@ -174,7 +200,18 @@ export interface OpStep {
  */
 export interface OutcomeByKind {
   build: "success" | "failed" | "error";
-  push: "success" | "failed_rebase" | "failed_checks" | "failed_push" | "error";
+  /**
+   * `failed`: refused, for something the pusher must change first (no `-m`, a
+   * fix claim that lands nothing). `error`: it broke (a git command failed, the
+   * land phase died).
+   */
+  push:
+    | "success"
+    | "failed"
+    | "failed_rebase"
+    | "failed_checks"
+    | "failed_push"
+    | "error";
   check: "success" | "failed" | "error";
   test: "success" | "failed" | "error";
   e2e: "success" | "failed" | "error";
@@ -202,13 +239,13 @@ export interface OpenWait {
   reason: string | null;
   cycle: number;
   /**
-   * A host-grant wait's admission priority — the class line it waits in and
-   * whether it yields to `normal` waiters. Absent on an older writer's wait
-   * and on every other wait kind.
+   * The admission priority of a host-grant or push-mutex wait: whether it
+   * yields to `normal` waiters. Absent on an older writer's wait, which reads
+   * as `normal`, and on every other wait kind.
    */
   priority?: Priority | undefined;
   /**
-   * When a `low` host-grant wait was promoted: it waited its pool's bound
+   * When a `low` wait was promoted: it waited its pool's bound
    * (host-admission's `LOW_PRIORITY_MAX_WAIT_MS`) and competes with `normal`
    * waiters from then on. Absent while it still yields.
    */
@@ -312,10 +349,10 @@ export type OpEvent = OpEventBase &
         wait: WaitKind;
         reason: string | null;
         cycle: number;
-        /** A host-grant wait's priority (`OpenWait.priority`). */
+        /** `OpenWait.priority`. */
         priority?: Priority;
       }
-    /** The open `low` host-grant wait was promoted (`OpenWait.promotedAt`). */
+    /** The open `low` wait was promoted (`OpenWait.promotedAt`). */
     | { e: "wait-promoted" }
     | {
         e: "wait-end";
@@ -333,6 +370,17 @@ export type OpEvent = OpEventBase &
       }
     | { e: "requeue"; cycle: number; cause: "duress" }
     | { e: "granted" }
+    | { e: "step-start"; step: number; name: string; atMs: number }
+    /**
+     * Self-contained, like `wait-end`: a step recorded after the fact emits one
+     * with no `step-start` before it.
+     */
+    | ({ e: "step-end"; step: number } & Required<OpStep>)
+    /**
+     * Not `progress`: an unpushed checkout once wrote events of that name
+     * without a count into the shared log (2026-11-23), still skipped as unknown.
+     */
+    | ({ e: "count" } & OpCount)
     | { e: "completed"; by: OpClosedBy; summary: OpSummary }
   );
 
@@ -415,7 +463,12 @@ export interface OpFoldState {
   interrupted: boolean;
   holdMs: number;
   totalMs: number;
+  /** Steps that ended, in the order they did. */
   steps: OpStep[];
+  /** Steps under way, oldest first; empty once terminal. */
+  openSteps: OpenStep[];
+  /** The latest count reported for the work under way; `null` once terminal. */
+  progress: OpCount | null;
   /** Sleeps folded so far, merged, in order. */
   sleeps: OpSleep[];
   /** The last sleep stamp applied; `null` before any (or on a legacy op). */
@@ -468,6 +521,7 @@ export interface OpRecord {
   interrupted: boolean;
   /** Who closed it; `null` while in flight. */
   closedBy: OpClosedBy | null;
+  /** The steps — for an in-flight op the open ones too, clocked against `now`. */
   steps: OpStep[];
   /**
    * Every sleep inside the op's span (wall axis, merged, clipped) — for an

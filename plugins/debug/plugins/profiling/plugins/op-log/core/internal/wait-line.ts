@@ -11,6 +11,9 @@ import type { OpenWait } from "./types";
 // many `normal` waiters it yields to (`yieldsTo`): before, it read "next in
 // line" for an hour while eleven later `normal` ops went first
 // (task-1796149454-inf5k0).
+// The push mutex has one slot, so its waiters are ONE line whatever their
+// priority: a sidequest push's place counts the main-track pushes that go
+// before it, later ones included (`compareInLine`).
 // Reading it here, rather than as a new op-log event, keeps the wire unchanged:
 // every backend on the host folds the same log, older code included.
 
@@ -46,9 +49,38 @@ export function waitLineOf(op: LineOp): string | null {
 }
 
 /**
- * How many in-flight ops are ahead of `op` in its line — 0 at the head — or
- * `null` when it is not waiting in a first-come line. `inFlight` is every
- * in-flight op on the host (`op` among them or not).
+ * The order two waiters of one line are served in: negative when `a` goes
+ * first, for `Array.sort`. A `low` waiter yields to every `normal` one, however
+ * long it has waited, until it is promoted; within each, first come, first
+ * served. An op that is not waiting sorts last.
+ *
+ * The mutex and the pools serve them so (`packages/host-semaphore`, `Priority`),
+ * but for one race: a promoted waiter competes with the `normal` head for the
+ * next free slot, and either may win. It is placed by when it started waiting,
+ * which is off by that one waiter at most.
+ */
+export function compareInLine(a: LineOp, b: LineOp): number {
+  const [yieldsA, sinceA] = turnOf(a);
+  const [yieldsB, sinceB] = turnOf(b);
+  if (yieldsA !== yieldsB) return yieldsA - yieldsB;
+  // Not a subtraction: two that wait for nothing are both at Infinity.
+  return sinceA === sinceB ? 0 : sinceA < sinceB ? -1 : 1;
+}
+
+const turnOf = ({ openWait }: LineOp): readonly [number, number] =>
+  openWait === null
+    ? [2, Infinity]
+    : [
+        openWait.priority === "low" && openWait.promotedAt === undefined
+          ? 1
+          : 0,
+        Date.parse(openWait.startedAt),
+      ];
+
+/**
+ * How many in-flight ops are ahead of `op` in its line (`compareInLine`) — 0 at
+ * the head — or `null` when it is not waiting in a first-come line. `inFlight`
+ * is every in-flight op on the host (`op` among them or not).
  */
 export function waitersAhead<T extends LineOp>(
   op: T,
@@ -56,13 +88,11 @@ export function waitersAhead<T extends LineOp>(
 ): number | null {
   const line = waitLineOf(op);
   if (line === null || !op.openWait) return null;
-  const since = Date.parse(op.openWait.startedAt);
   return inFlight.filter(
     (other) =>
       other !== op &&
-      other.openWait !== null &&
       waitLineOf(other) === line &&
-      Date.parse(other.openWait.startedAt) < since,
+      compareInLine(other, op) < 0,
   ).length;
 }
 
@@ -76,8 +106,9 @@ const poolOf = (op: LineOp): string =>
  * waited host-admission's `LOW_PRIORITY_MAX_WAIT_MS` of AWAKE time (the
  * writer counts it, and says so with `wait-promoted`; its queue-time notice
  * names the bound). No instant is derived here: a nap would make one wrong,
- * and the bound is not read here either — this module runs in a browser. `promoted: true` once it
- * competes with them. `null` for any other wait.
+ * and the bound is not read here either — this module runs in a browser.
+ * `promoted: true` once it competes with them. `null` for any other wait: a
+ * push's place in the mutex's line already counts whom it yields to.
  */
 export type YieldsTo =
   | { promoted: false; normalWaiting: number }
@@ -139,7 +170,8 @@ export function linePositionText(position: LinePosition | null): string {
 // `17:46 UTC` — a wait line names times of day, never a full instant.
 const clockOf = (iso: string): string => `${iso.slice(11, 16)} UTC`;
 
-function ordinal(n: number): string {
+/** `1st`, `2nd`, `11th`. */
+export function ordinal(n: number): string {
   const tens = n % 100;
   if (tens >= 11 && tens <= 13) return `${n}th`;
   const suffix = ["th", "st", "nd", "rd"][n % 10] ?? "th";

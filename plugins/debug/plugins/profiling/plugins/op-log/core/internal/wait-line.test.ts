@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  compareInLine,
   linePosition,
   linePositionText,
   waitersAhead,
@@ -96,6 +97,44 @@ describe("priority classes", () => {
     expect(yieldsTo(later, [promoted, later])).toMatchObject({
       normalWaiting: 1,
     });
+  });
+});
+
+describe("the push mutex is one line, in the order it serves", () => {
+  const push = (at: number, priority?: "normal" | "low", promoted?: number) =>
+    op("push", "push-mutex", at, "interactive", priority, promoted);
+
+  test("a sidequest push goes after every main-track one, later ones too", () => {
+    const low = push(1, "low");
+    const main = push(5, "normal");
+    // An older CLI's wait names no priority: normal.
+    const old = push(6);
+    const all = [low, old, main];
+    expect([...all].sort(compareInLine)).toEqual([main, old, low]);
+    expect(all.map((o) => waitersAhead(o, all))).toEqual([2, 1, 0]);
+    expect(linePositionText(linePosition(low, all))).toBe(" · 3rd in line");
+  });
+
+  test("sidequest pushes keep their arrival order among themselves", () => {
+    const first = push(1, "low");
+    const second = push(2, "low");
+    expect(waitersAhead(second, [second, first])).toBe(1);
+    expect(waitersAhead(first, [second, first])).toBe(0);
+  });
+
+  test("a promoted one no longer yields", () => {
+    const promoted = push(1, "low", 900);
+    const main = push(5, "normal");
+    const low = push(2, "low");
+    const all = [low, main, promoted];
+    expect([...all].sort(compareInLine)).toEqual([promoted, main, low]);
+  });
+
+  test("the one landing is in no line", () => {
+    const landing = op("push", null, 0, "interactive");
+    const waiting = push(5, "low");
+    expect(waitersAhead(waiting, [landing, waiting])).toBe(0);
+    expect([landing, waiting].sort(compareInLine)).toEqual([waiting, landing]);
   });
 });
 

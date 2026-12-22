@@ -44,6 +44,7 @@ export const beatFeaturesJob = defineSupervisedJob({
     device: AnalysisDeviceSchema,
   }),
   channel: audioAnalysisLog,
+  activity: { title: "Find the beats of a recording", doing: "Analysing" },
   acrossSwitch: {
     finish:
       "it analyses a recording and stores the features: valid whichever commit's code ran it, and the next backend re-attaches the run",

@@ -11,7 +11,7 @@ import { opLogOpsEntityRef } from "./schemas";
 // pushes this machine runs), so only the desktop app answers them
 // (`needsMachine`, served by `machine/`): a reader under an in-browser server
 // gets `unavailable`. The boot preload is unchanged on the desktop.
-const OPS_ON_THIS_MACHINE = {
+export const OPS_ON_THIS_MACHINE = {
   feature: "Builds, tests and pushes on this machine",
 } as const;
 const OP_ROW_LISTED_PICK = [
@@ -40,6 +40,8 @@ const OP_ROW_CARRIED_PICK = [
   "holdMs",
   "totalMs",
   "steps",
+  "openSteps",
+  "progress",
   "lastSeq",
   "sleeps",
   "sleepStamp",

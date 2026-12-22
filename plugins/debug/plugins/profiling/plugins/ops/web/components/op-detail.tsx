@@ -20,9 +20,9 @@ import {
   waitPlacement,
 } from "@plugins/debug/plugins/profiling/plugins/ops/plugins/op-gantt/web";
 import {
+  stepPlacement,
   toOpRecord,
   type OpRecord,
-  type OpStep,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import {
   opRowToFoldState,
@@ -162,23 +162,21 @@ function OpTimeline({ op }: { op: OpRecord }): ReactElement {
 }
 
 /**
- * The step breakdown, on the op's WORK axis (origin = `grantedAt`) — a
- * different origin from the waits above, which is why the two are separate
- * charts rather than one.
+ * The step breakdown, on the same axis as the timeline above (origin =
+ * `requestedAt`), so a step reads against the waits, and one that ran before
+ * the grant sits before it.
  *
- * One row per step at its true `startMs`, so concurrency renders AS concurrency:
- * a standalone `check` runs its checks in parallel, so its steps genuinely
- * cluster and overlap rather than forming a waterfall. Rows are ordered by start
+ * One row per step where it really was (`stepPlacement`), so concurrency
+ * renders AS concurrency: a standalone `check` runs its checks in parallel, so
+ * its steps genuinely cluster and overlap rather than forming a waterfall. Rows are ordered by start
  * so reading order matches the clock — but nothing here implies step N+1 waited
  * on step N; two steps that started together start at the same x.
  */
 function OpStepsGantt({
-  steps,
-  holdMs,
+  op,
   colorClass,
 }: {
-  steps: OpStep[];
-  holdMs: number;
+  op: OpRecord;
   colorClass: string;
 }): ReactElement {
   const [hovered, setHovered] = useState<Span | null>(null);
@@ -188,19 +186,18 @@ function OpStepsGantt({
   );
   const spans: Span[] = useMemo(
     () =>
-      [...steps]
-        .sort((a, b) => a.startMs - b.startMs)
-        .map((s, i) => ({
-          id: `step:${i}:${s.name}`,
+      op.steps
+        .map((step, i) => ({
+          id: `step:${i}:${step.name}`,
           phase: "work",
-          label: s.name,
-          startMs: s.startMs,
-          durationMs: s.durationMs,
-        })),
-    [steps],
+          label: step.name,
+          ...stepPlacement(op, step),
+        }))
+        .sort((a, b) => a.startMs - b.startMs),
+    [op],
   );
   const totalMs = Math.max(
-    holdMs,
+    op.totalMs,
     ...spans.map((s) => s.startMs + s.durationMs),
     1,
   );
@@ -426,11 +423,7 @@ function OpDetailView({
       )}
 
       {data.steps.length > 0 ? (
-        <OpStepsGantt
-          steps={data.steps}
-          holdMs={data.holdMs}
-          colorClass={opFillClass(data.kind)}
-        />
+        <OpStepsGantt op={data} colorClass={opFillClass(data.kind)} />
       ) : (
         <Placeholder tone="muted">No step breakdown recorded.</Placeholder>
       )}

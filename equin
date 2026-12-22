@@ -11,8 +11,12 @@ cd "$(dirname "$0")"
 # phase, which is a push's own child.
 # Kept first in this file: the `push:rebase-first-stub` check holds it there.
 if [ "${1:-}" = push ] && [ -z "${EQUIN_PUSH_LAND:-}" ]; then
+  # When the push was typed, for its op record: the rebase and the install below
+  # run before anything can write one. The re-exec keeps the first instant.
+  started=${EQUIN_PUSH_STARTED_AT:-$(date +%s)} || started=
   first=0
   sh plugins/framework/plugins/cli/plugins/push/scripts/rebase-first.sh "$@" || first=$?
+  export EQUIN_PUSH_STARTED_AT="$started"
   case $first in
     0) ;;
     10) export EQUIN_FROZEN_LOCKFILE=1 && exec ./equin "$@" ;;
