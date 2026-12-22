@@ -394,9 +394,13 @@ right after `start` / `acquire` is heard, so "arm, then read" is correct.
 
 - **macOS: kqueue** (`shared/kqueue-children.ts`): parcel's kqueue backend on
   the dir at `depth: 1` (the patched addon's watch depth) — one descriptor on
-  the dir and one on each entry, registered before `subscribe` resolves, and
+  the dir and one on each entry that is no folder, registered before `subscribe` resolves, and
   nothing below an entry ever listed: not at open, not when an entry folder
-  is written. A depth, never an ignore regex: with `ignore: [/[/]/]` the
+  is written. An entry FOLDER is not opened either: it is heard coming, going
+  and being replaced (by its inode) through the dir's own listing, and nothing
+  else of it is reported. Opening them made a watch of `~` wait ~5 s on each
+  macOS privacy-protected folder in it whose consent check nobody answered,
+  25 s in all (report-1797821961-pwxk0f). A depth, never an ignore regex: with `ignore: [/[/]/]` the
   backend could not tell nothing below an entry folder was wanted, so it
   listed each one and stat'ed all it held before dropping it — the open of
   `~/.equin/cache` (44 entries, 690k one level below) took 37 s holding the
@@ -421,8 +425,7 @@ right after `start` / `acquire` is heard, so "arm, then read" is correct.
   delivered, which the FSEvents stream (started "since now") never reports.
   A change around the move may be heard twice, never lost. The dir going is its own descriptor firing,
   checked against the inode, reported once. An entry this account may not
-  open (macOS privacy protection: `~/.Trash` without Full Disk Access, or
-  a protected folder whose consent check tccd did not answer — EINTR), or
+  open (its permissions, or macOS privacy protection of a file), or
   whose kind kqueue cannot watch (a socket, a FIFO, a device), is listed
   with no descriptor (the patched addon, `parcel-addon`): heard coming and
   going, not written. A symlink entry is watched as the link (`O_SYMLINK`):
@@ -535,7 +538,7 @@ re-created is watched again (a `rescan` on each appearing or going).
 
 ## Plugin reference
 
-- Description: defineFileWatcher: the one declared in-process file watcher — a named, described declaration (static policy: extensions, ignore, debounce, ceiling, writesWhileOpen, depth, mainOnly) whose start({dirs, label, onChange, onLost}) — start({files, …}) for a writesWhileOpen one, which follows writes to the named files only (kqueue on darwin, one descriptor per file; every follow of a directory shares one subscription) — opens instances over one @parcel/watcher engine (debounce + ceiling flush; no timer — a dropped event is reported to onLost, the one backstop). Records per declaration its open instances, last change batch and a ring of handler runs for the Background activity catalog (onWatcherActivity / listFileWatchers / fileWatcherRecentRuns). The cli barrel's watchForCommand is the same engine for a foreground command, with no registry. acquireDirWatch({dir, scope, onChange}) is the shared directory-watch hub: refcounted native watches, a dir under a watched root riding its watch (a watcher never moved off a live root: a root opening above leaves it where it is), with subtree or children (depth-1 listing) scope — a children request with no root above it opening only a single-directory watch (depth children), never a recursive one. On macOS a children watch is kqueue's (a descriptor on the dir and each entry, budgeted — a dir past the budget rides FSEvents), so watching / or ~ puts nothing on fseventsd; every other FSEvents watch with no ignore rides the process's stream pool — one stream per watched root, a dir under an open recursive stream riding it, whatever declaration asks (fsEventsStreams reads it).
+- Description: defineFileWatcher: the one declared in-process file watcher — a named, described declaration (static policy: extensions, ignore, debounce, ceiling, writesWhileOpen, depth, mainOnly) whose start({dirs, label, onChange, onLost}) — start({files, …}) for a writesWhileOpen one, which follows writes to the named files only (kqueue on darwin, one descriptor per file; every follow of a directory shares one subscription) — opens instances over one @parcel/watcher engine (debounce + ceiling flush; no timer — a dropped event is reported to onLost, the one backstop). Records per declaration its open instances, last change batch and a ring of handler runs for the Background activity catalog (onWatcherActivity / listFileWatchers / fileWatcherRecentRuns). The cli barrel's watchForCommand is the same engine for a foreground command, with no registry. acquireDirWatch({dir, scope, onChange}) is the shared directory-watch hub: refcounted native watches, a dir under a watched root riding its watch (a watcher never moved off a live root: a root opening above leaves it where it is), with subtree or children (depth-1 listing) scope — a children request with no root above it opening only a single-directory watch (depth children), never a recursive one. On macOS a children watch is kqueue's (a descriptor on the dir and each entry that is no folder, budgeted — a dir past the budget rides FSEvents), so watching / or ~ puts nothing on fseventsd; every other FSEvents watch with no ignore rides the process's stream pool — one stream per watched root, a dir under an open recursive stream riding it, whatever declaration asks (fsEventsStreams reads it).
 - Cross-plugin:
   - Imported by: 53 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×16

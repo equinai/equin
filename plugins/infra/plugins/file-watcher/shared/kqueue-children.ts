@@ -1,8 +1,9 @@
 import type * as parcel from "@parcel/watcher";
 
 // A `children` watch on macOS, heard by kqueue: one descriptor on the dir and
-// one on each of its entries (parcel's kqueue backend at depth 1 — it never
-// lists an entry folder), never an FSEvents stream.
+// one on each of its entries that is no folder (parcel's kqueue backend at
+// depth 1 — it never opens or lists an entry folder, whose coming, going and
+// being replaced the dir's own listing tells), never an FSEvents stream.
 //
 // Why not the FSEvents pool, which every other watch with no ignore rides: an
 // FSEvents stream is delivered every event under its path, however deep. A
@@ -14,7 +15,7 @@ import type * as parcel from "@parcel/watcher";
 // what happens below it, so it fits exactly the watch that wants only the
 // entries.
 //
-// What it costs is descriptors, one per entry, so it is bounded:
+// What it costs is descriptors, at most one per entry, so it is bounded:
 //
 // - A dir holding more than KQUEUE_CHILDREN_OPEN_BUDGET entries at open, or
 //   one that would take the process past KQUEUE_CHILDREN_PROCESS_BUDGET, rides
@@ -29,16 +30,16 @@ import type * as parcel from "@parcel/watcher";
 //   those changes (measured: 27 of 1,075 creates lost to a close without it).
 //   A change around the move may be heard twice; none is lost.
 //
-// An entry this account may not open (macOS privacy protection: ~/.Trash
-// without Full Disk Access) is listed but holds no descriptor — the patched
-// addon keeps it (`parcel-addon`): its coming and going is heard, its writes
-// are not.
+// An entry this account may not open is listed but holds no descriptor — the
+// patched addon keeps it (`parcel-addon`): its coming and going is heard, its
+// writes are not.
 
 // The three bounds are design bounds, chosen from measurements
 // (`scripts/measure-kqueue-children.ts --sizes`, 2026-11-09), not limits
-// raised until something passed. kqueue costs one descriptor per entry plus an
-// open that lists the dir and each entry folder (256 entries: 6.5 ms, 1,024:
-// 48 ms with a 216 ms tail, 4,096: 218 ms / 491 ms); FSEvents costs fseventsd's
+// raised until something passed. kqueue costs at most one descriptor per entry
+// plus an open that lists the dir (256 entries: 6.5 ms, 1,024: 48 ms with a
+// 216 ms tail, 4,096: 218 ms / 491 ms — measured when entry folders were still
+// opened, which they no longer are); FSEvents costs fseventsd's
 // work per event below the dir. The dirs whose subtrees carry the machine's
 // traffic — `/` (23 entries), `~` (57), the host status dirs (under 10) — are
 // small; the dirs holding hundreds or thousands of entries are leaf content
@@ -108,7 +109,7 @@ export interface ChildrenHost {
   fallback(dir: string, on: ChildrenWatchOn): Promise<() => Promise<void>>;
 }
 
-/** Descriptors the process's kqueue children watches hold (an estimate: entries + 1 each, kept as they grow). */
+/** Descriptors the process's kqueue children watches hold (an upper bound: entries + 1 each, folders included, kept as they grow). */
 let reserved = 0;
 
 /** What the process's kqueue children watches hold now (for tests and the measure script). */

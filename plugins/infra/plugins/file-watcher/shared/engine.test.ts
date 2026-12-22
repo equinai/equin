@@ -899,7 +899,7 @@ describe.skipIf(process.platform !== "darwin")(
     const streamsUnder = (root: string) =>
       fsEventsStreams().open.filter((s) => s.root.startsWith(root));
 
-    test("opens no FSEvents stream: a descriptor on the dir and one per entry", async () => {
+    test("opens no FSEvents stream: a descriptor on the dir and one per entry that is no folder", async () => {
       dir = realpathSync(mkdtempSync(join(tmpdir(), "fw-kq-")));
       for (const name of ["a", "b", "c"]) writeFileSync(join(dir, name), "");
       mkdirSync(join(dir, "sub", "deep"), { recursive: true });
@@ -908,8 +908,8 @@ describe.skipIf(process.platform !== "darwin")(
       watcher = await start(dir, heard);
       expect(fsEventsStreams().opened).toBe(opened);
       expect(streamsUnder(dir)).toEqual([]);
-      // The dir, a, b, c and sub — nothing below sub.
-      expect(descriptorsUnder(dir)).toBe(5);
+      // The dir, a, b and c — not sub (its parent's to hear), nothing below it.
+      expect(descriptorsUnder(dir)).toBe(4);
       writeFileSync(join(dir, "sub", "deep", "x"), "x");
       appendFileSync(join(dir, "a"), "more");
       await until(() => heard.some((e) => e.path === join(dir!, "a")));
@@ -942,12 +942,20 @@ describe.skipIf(process.platform !== "darwin")(
       const locked = join(dir, "locked");
       mkdirSync(join(locked, "inner"), { recursive: true });
       chmodSync(locked, 0o000);
+      // A folder entry is never opened; a file is, and is refused here.
+      const lockedFile = join(dir, "locked.db");
+      writeFileSync(lockedFile, "x");
+      chmodSync(lockedFile, 0o000);
       try {
         const heard: FileChangeEvent[] = [];
         watcher = await start(dir, heard);
         writeFileSync(join(dir, "f.txt"), "x");
         await until(() => heard.some((e) => e.path === join(dir!, "f.txt")));
         expect(heard.map((e) => e.path)).toContain(join(dir, "f.txt"));
+        rmSync(lockedFile);
+        await until(() =>
+          heard.some((e) => e.path === lockedFile && e.type === "delete"),
+        );
       } finally {
         chmodSync(locked, 0o755);
       }

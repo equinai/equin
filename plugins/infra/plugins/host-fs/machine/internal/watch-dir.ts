@@ -49,8 +49,9 @@ const ALL: HostDirChange = { kind: "all" };
  *
  * Not heard: a change one level further down. A child folder's own modified
  * time and size move when an entry is created in it, but its listing row
- * keeps the values of the folder's last read until the folder itself changes
- * (hearing them would watch every child folder). A symlinked child's row
+ * keeps the values of the folder's last read until the child is replaced or
+ * renamed, or the folder is read again (hearing them would watch every child
+ * folder; a `touch` or `chmod` of a child folder is not heard either). A symlinked child's row
  * describes its target, whose changes are not heard either.
  *
  * It resolves once the watch is live, or after {@link ARM_GRACE_MS} if it is

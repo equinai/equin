@@ -95,10 +95,10 @@ index b7eddd8cd659b7447c37724ec50066e7ef66bc4f..43ef113848982e0f945f0183f8471c8b
        if (it->first.rfind(pathStart, 0) == 0) {
          it = entries.erase(it);
 diff --git a/src/DirTree.hh b/src/DirTree.hh
-index 328f469965d3bc248c99e8a50752c549c631e20a..d3d0eb17c52c07e8db400657153e49f94a428f84 100644
+index 328f469965d3bc248c99e8a50752c549c631e20a..3cbf03873e99edbe44ef39aa73656ff2f76bc20f 100644
 --- a/src/DirTree.hh
 +++ b/src/DirTree.hh
-@@ -12,6 +12,14 @@
+@@ -12,11 +12,23 @@
  #define DIR_SEP "/"
  #endif
  
@@ -113,6 +113,15 @@ index 328f469965d3bc248c99e8a50752c549c631e20a..d3d0eb17c52c07e8db400657153e49f9
  struct DirEntry {
    std::string path;
    uint64_t mtime;
+   bool isDir;
+   mutable void *state;
++  // equin: the inode its folder's listing gave (d_ino), for an entry the
++  // kqueue backend holds with no descriptor of its own: a folder diff tells
++  // one replaced under the same name by it. 0: not kept.
++  uint64_t ino = 0;
+ 
+   DirEntry(std::string p, uint64_t t, bool d);
+   DirEntry(FILE *f);
 diff --git a/src/Event.hh b/src/Event.hh
 index 8d09712e5032cee44450f6ed2de10f6df1b113d6..f3816b22dbcafee943090b0bdcb14b387793de10 100644
 --- a/src/Event.hh
@@ -506,7 +515,7 @@ index 057b61b83385793a2f13c7adc8c2e983bef67538..9f3f89517fcfcba15e1c36ad127b61ab
    return runner->queue();
  }
 diff --git a/src/kqueue/KqueueBackend.cc b/src/kqueue/KqueueBackend.cc
-index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a11687238e65 100644
+index 2991c32fa320cd61d5b575a49ace19cb8a940d03..9d864e594d25aaf21a20ee52565042ea8e903632 100644
 --- a/src/kqueue/KqueueBackend.cc
 +++ b/src/kqueue/KqueueBackend.cc
 @@ -1,4 +1,5 @@
@@ -1032,18 +1041,13 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
  }
  
  KqueueBackend::~KqueueBackend() {
-@@ -117,141 +534,643 @@ KqueueBackend::~KqueueBackend() {
+@@ -117,184 +534,854 @@ KqueueBackend::~KqueueBackend() {
    mEndedSignal.wait();
  }
  
 -void KqueueBackend::subscribe(WatcherRef watcher) {
 -  // Build a full directory tree recursively, and watch each directory.
 -  std::shared_ptr<DirTree> tree = getTree(watcher);
--
--  for (auto it = tree->entries.begin(); it != tree->entries.end(); it++) {
--    bool success = watchDir(watcher, it->second.path, tree);
--    if (!success) {
--      throw WatcherError(std::string("error watching " + watcher->mDir + ": " + strerror(errno)), watcher);
 +// equin: open one entry for kqueue's vnode filter — what `watchableKind`
 +// allows, the descriptor not registered yet. Off the backend's lock. `isRoot`:
 +// the watch's own dir, followed if it is a link; any other entry is opened
@@ -1096,24 +1100,18 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +        return { WatchResult::Unwatched, -1, 0 };
 +      }
 +      return { WatchResult::Gone, -1, err };
-     }
++    }
 +    return { unopenable(err) ? WatchResult::Unwatched : WatchResult::Failed, -1, err };
-   }
++  }
 +  return { WatchResult::Watched, fd, 0 };
- }
- 
--bool KqueueBackend::watchDir(WatcherRef watcher, std::string path, std::shared_ptr<DirTree> tree) {
--  if (watcher->isIgnored(path)) {
--    return false;
++}
++
 +static void closeAll(const std::vector<int> &fds) {
 +  for (auto it = fds.begin(); it != fds.end(); it++) {
 +    close(*it);
-   }
++  }
 +}
- 
--  DirEntry *entry = tree->find(path);
--  if (!entry) {
--    return false;
++
 +// equin: a subscription in two steps. Its tree is read and every entry opened
 +// OFF the backend's lock (`prepareTree`): that is all of its file-system work,
 +// and a slow listing, stat or open there (cold metadata during a host I/O
@@ -1133,13 +1131,12 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +    }
 +    mPreparing.insert(watcher);
 +    mPreparingCount++;
-   }
++  }
  
--  KqueueSubscription sub = {
--    .watcher = watcher,
--    .path = path,
--    .tree = tree
--  };
+-  for (auto it = tree->entries.begin(); it != tree->entries.end(); it++) {
+-    bool success = watchDir(watcher, it->second.path, tree);
+-    if (!success) {
+-      throw WatcherError(std::string("error watching " + watcher->mDir + ": " + strerror(errno)), watcher);
 +  PreparedTree prepared;
 +  try {
 +    prepared = prepareTree(watcher);
@@ -1151,11 +1148,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +    unref();
 +    throw;
 +  }
- 
--  if (!entry->state) {
--    int fd = open(path.c_str(), O_EVTONLY);
--    if (fd <= 0) {
--      return false;
++
 +  std::vector<int> closing;
 +  {
 +    std::unique_lock<std::mutex> lock(mMutex);
@@ -1171,19 +1164,12 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +      closeAll(closing);
 +      throw;
      }
-+  }
-+}
+   }
+ }
  
--    struct kevent event;
--    EV_SET(
--      &event,
--      fd,
--      EVFILT_VNODE,
--      EV_ADD | EV_CLEAR | EV_ENABLE,
--      NOTE_DELETE | NOTE_WRITE | NOTE_EXTEND | NOTE_ATTRIB | NOTE_RENAME | NOTE_REVOKE,
--      0,
--      0
--    );
+-bool KqueueBackend::watchDir(WatcherRef watcher, std::string path, std::shared_ptr<DirTree> tree) {
+-  if (watcher->isIgnored(path)) {
+-    return false;
 +void KqueueBackend::unwatch(WatcherRef watcher) {
 +  std::vector<int> closing;
 +  {
@@ -1197,13 +1183,16 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +      forget(watcher, closing);
 +      unref();
 +    }
-+  }
+   }
 +  // Closing a descriptor also unwatches it in the kqueue. Off the lock: every
 +  // table has let go of it, so its number cannot be handed out before it is
 +  // closed.
 +  closeAll(closing);
 +}
-+
+ 
+-  DirEntry *entry = tree->find(path);
+-  if (!entry) {
+-    return false;
 +// equin: the backend is dropped once nothing is subscribed — never while a
 +// subscription is being read off the lock: it would be made in a backend no
 +// longer shared, whose thread ends when its last holder lets go.
@@ -1212,24 +1201,100 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +  // without the lock (src/binding.cc).
 +  if (mPreparingCount.load() == 0) {
 +    Backend::unref();
-+  }
+   }
 +}
-+
+ 
+-  KqueueSubscription sub = {
+-    .watcher = watcher,
+-    .path = path,
+-    .tree = tree
+-  };
 +// equin: every subscription goes through `watch` (its file-system work off
 +// the lock); nothing calls this but a backend that does not override `watch`.
 +void KqueueBackend::subscribe(WatcherRef watcher) {
 +  throw std::logic_error("KqueueBackend subscribes through watch()");
 +}
- 
--    if (kevent(mKqueue, &event, 1, NULL, 0, 0)) {
--      close(fd);
--      return false;
++
 +void KqueueBackend::unsubscribe(WatcherRef watcher) {
 +  std::vector<int> closing;
 +  forget(watcher, closing);
 +  closeAll(closing);
 +}
+ 
+-  if (!entry->state) {
+-    int fd = open(path.c_str(), O_EVTONLY);
+-    if (fd <= 0) {
+-      return false;
++// equin: whether an entry is held with no descriptor because nothing its
++// descriptor would hear is reported: a folder no watcher looks into (at the
++// watch's depth). A write in it is dropped (`planDiff`), and its coming, going
++// and being replaced are its parent's to tell (`DirEntry::ino`). Opening it
++// all the same made a children watch of `~` open ~/Desktop, ~/Documents,
++// ~/Downloads, ~/Movies and ~/Music, each open waiting ~5 s, one after
++// another, for a macOS consent check nobody answered: 23-26 s per subscribe
++// (report-1797821961-pwxk0f).
++static bool heardByParent(const WatcherRef &watcher, const std::string &path, bool isDir) {
++  return isDir && !watcher->seesBelow(path);
++}
 +
++// equin: note the inode of each entry held with no descriptor, as its folder's
++// listing gives it - never a stat's, which differs at a mount point or a
++// firmlink (/Users, /Volumes/<disk>), so that a later diff's listing compares
++// like with like. One the listing no longer names is added to `gone`. Returns
++// 0, or the errno of a folder that could not be read (one gone meanwhile is
++// no failure: its own removal is reported).
++static int noteInodes(DirTree &tree, const std::vector<std::string> &unopened, std::vector<std::string> &gone) {
++  std::unordered_map<std::string, std::unordered_map<std::string, DirEntry *>> folders;
++  for (auto it = unopened.begin(); it != unopened.end(); it++) {
++    size_t slash = it->find_last_of(DIR_SEP);
++    DirEntry *entry = tree.find(*it);
++    if (entry && slash != std::string::npos) {
++      folders[slash == 0 ? it->substr(0, 1) : it->substr(0, slash)].emplace(it->substr(slash + 1), entry);
++    }
++  }
++  for (auto folder = folders.begin(); folder != folders.end(); folder++) {
++    DIR *dir = opendir(folder->first.c_str());
++    if (dir == NULL) {
++      if (vanished(errno)) {
++        continue;
++      }
++      return errno;
++    }
++    struct dirent *entry;
++    errno = 0;
++    while ((entry = readdir(dir))) {
++      auto held = folder->second.find(entry->d_name);
++      if (held != folder->second.end()) {
++        held->second->ino = entry->d_ino;
++        folder->second.erase(held);
++      }
++      errno = 0;
+     }
++    int err = errno;
++    closedir(dir);
++    if (err != 0) {
++      if (vanished(err)) {
++        continue;
++      }
++      return err;
++    }
++    for (auto left = folder->second.begin(); left != folder->second.end(); left++) {
++      gone.push_back(left->second->path);
++    }
++  }
++  return 0;
++}
+ 
+-    struct kevent event;
+-    EV_SET(
+-      &event,
+-      fd,
+-      EVFILT_VNODE,
+-      EV_ADD | EV_CLEAR | EV_ENABLE,
+-      NOTE_DELETE | NOTE_WRITE | NOTE_EXTEND | NOTE_ATTRIB | NOTE_RENAME | NOTE_REVOKE,
+-      0,
+-      0
+-    );
 +// equin: a tree of its own, read through this watcher's own ignore. Upstream
 +// took the one cached per directory path (getTree), shared by every
 +// subscription of the directory whatever its ignore: read through the first
@@ -1244,11 +1309,19 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +  prepared.tree = std::make_shared<DirTree>(watcher->mDir);
 +  readTree(watcher, prepared.tree);
 +  prepared.tree->isComplete = true;
-+
+ 
+-    if (kevent(mKqueue, &event, 1, NULL, 0, 0)) {
+-      close(fd);
+-      return false;
 +  std::vector<std::string> gone;
++  std::vector<std::string> unopened;
 +  for (auto it = prepared.tree->entries.begin(); it != prepared.tree->entries.end(); it++) {
 +    const std::string &path = it->second.path;
 +    if (watcher->isIgnored(path)) {
++      continue;
++    }
++    if (path != watcher->mDir && heardByParent(watcher, path, it->second.isDir)) {
++      unopened.push_back(path);
 +      continue;
 +    }
 +    Opening opening = openAndRegister(path, path == watcher->mDir);
@@ -1262,6 +1335,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +      // Access), stays in the tree with no descriptor: its coming and going is
 +      // still heard by its folder's diff, its own writes are not. Upstream
 +      // failed the whole subscription.
++      unopened.push_back(path);
 +      continue;
 +    }
 +    if (opening.result == WatchResult::Gone && path != watcher->mDir) {
@@ -1276,6 +1350,13 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +      close(open->second);
 +    }
 +    throw WatcherError(std::string("error watching " + watcher->mDir + ": " + failureText(opening.err, opening.consent)), watcher);
++  }
++  int err = noteInodes(*prepared.tree, unopened, gone);
++  if (err != 0) {
++    for (auto open = prepared.opened.begin(); open != prepared.opened.end(); open++) {
++      close(open->second);
++    }
++    throw WatcherError(std::string("error watching " + watcher->mDir + ": " + strerror(err)), watcher);
 +  }
 +  for (auto it = gone.begin(); it != gone.end(); it++) {
 +    // A directory takes its entries with it, and some may be opened already
@@ -1321,7 +1402,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +  EV_SET(&event, fd, EVFILT_VNODE, EV_ENABLE, VNODE_NOTES, 0, 0);
 +  return kevent(mKqueue, &event, 1, NULL, 0, 0) == 0;
 +}
-+
+ 
 +// equin: open one entry and register it, disabled (`registerFd`). Off the lock.
 +Opening KqueueBackend::openAndRegister(const std::string &path, bool isRoot) {
 +  Opening opening = openEntry(path, isRoot);
@@ -1332,7 +1413,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +  }
 +  return opening;
 +}
- 
++
 +// equin: under the backend's lock — registration and the tables only, no
 +// file-system call. A registration that fails undoes the rest (`closing`:
 +// closed by the caller once off the lock).
@@ -1490,13 +1571,13 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +  // live tree), or by the diff after it (a removal re-diffs its folder).
 +  std::string dirStart = childPrefix(path);
 +  for (auto t = diff->trees.begin(); t != diff->trees.end(); t++) {
-+    std::unordered_set<std::string> known;
++    std::unordered_map<std::string, uint64_t> known;
 +    for (auto entry = (*t)->entries.begin(); entry != (*t)->entries.end(); entry++) {
 +      if (
 +        entry->first.rfind(dirStart, 0) == 0 &&
 +        entry->first.find(DIR_SEP, dirStart.length()) == std::string::npos
 +      ) {
-+        known.insert(entry->first);
++        known.emplace(entry->first, entry->second.ino);
 +      }
 +    }
 +    diff->known.push_back(std::move(known));
@@ -1540,18 +1621,18 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
  
 -    std::string fullpath = dirStart + entry->d_name;
 -    entries.emplace(fullpath);
--
--    for (auto it = trees.begin(); it != trees.end(); it++) {
--      std::shared_ptr<DirTree> tree = *it;
--      if (!tree->find(fullpath)) {
--        struct stat st;
--        fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW);
--        tree->add(fullpath, CONVERT_TIME(st.st_mtim), S_ISDIR(st.st_mode));
-+    ListedEntry listed = { .path = dirStart + entry->d_name, .gone = false, .statErr = 0, .mtime = 0, .isDir = false };
++    ListedEntry listed = { .path = dirStart + entry->d_name, .gone = false, .statErr = 0, .mtime = 0, .isDir = false, .ino = entry->d_ino };
 +    bool wanted = false;
 +    for (size_t t = 0; t < diff.trees.size(); t++) {
 +      EntryFate fate = { .kind = EntryFate::Known, .opening = { WatchResult::Unwatched, -1, 0 } };
-+      if (!diff.known[t].count(listed.path)) {
++      // equin: an entry held with no descriptor whose name another one took
++      // (a folder moved away and one put in its place) is known only by its
++      // inode: wanted afresh, the one held dropped (`applyDiff`).
++      auto held = diff.known[t].find(listed.path);
++      if (held != diff.known[t].end() && held->second != 0 && held->second != listed.ino) {
++        fate.replaced = held->second;
++      }
++      if (held == diff.known[t].end() || fate.replaced != 0) {
 +        // equin: an entry every watcher of the tree ignores is kept in the
 +        // tree as a bare name — never stat'ed, never watched — so the next
 +        // diff finds it there. Stat'ed, a follow of a few names in a big
@@ -1571,6 +1652,13 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +      listed.fates.push_back(fate);
 +    }
  
+-    for (auto it = trees.begin(); it != trees.end(); it++) {
+-      std::shared_ptr<DirTree> tree = *it;
+-      if (!tree->find(fullpath)) {
+-        struct stat st;
+-        fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW);
+-        tree->add(fullpath, CONVERT_TIME(st.st_mtim), S_ISDIR(st.st_mode));
+-
 -        // Notify all watchers with the same tree.
 -        for (auto i = subs.begin(); i != subs.end(); i++) {
 -          KqueueSubscription *sub = *i;
@@ -1595,6 +1683,10 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +        for (auto fate = listed.fates.begin(); fate != listed.fates.end() && !listed.gone; fate++) {
 +          if (fate->kind != EntryFate::Wanted) {
 +            continue;
++          }
++          auto &watching = diff.watchers[fate - listed.fates.begin()];
++          if (std::all_of(watching.begin(), watching.end(), [&listed](const WatcherRef &w) { return heardByParent(w, listed.path, listed.isDir); })) {
++            continue; // Unwatched: its parent (this folder) hears it
 +          }
 +          fate->opening = openAndRegister(listed.path, false); // a listed entry, never the root
 +          if (fate->opening.result == WatchResult::Gone) {
@@ -1670,6 +1762,12 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +    }
 +    for (size_t t = 0; t < diff.trees.size(); t++) {
 +      EntryFate &fate = listed.fates[t];
++      if (live[t] && !listed.gone && fate.replaced != 0) {
++        DirEntry *held = diff.trees[t]->find(listed.path);
++        if (held && held->ino == fate.replaced) {
++          dropEntry(diff.trees[t], listed.path, subs, watchers, closing);
++        }
++      }
 +      if (!live[t] || listed.gone || fate.kind == EntryFate::Known || diff.trees[t]->find(listed.path)) {
 +        if (fate.opening.result == WatchResult::Watched) {
 +          closing.insert(fate.opening.fd);
@@ -1710,7 +1808,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +        for (auto i = wanting.begin(); i != wanting.end(); i++) {
 +          (*i)->watcher->mEvents.create(listed.path);
 +          diffFailed(*i, "watch " + listed.path, opening.err, watchers);
-+        }
+         }
 +        continue;
 +      }
 +      DirEntry *added = tree->add(listed.path, listed.mtime, listed.isDir);
@@ -1726,16 +1824,21 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +            .fd = opening.fd,
 +            .serial = serial
 +          });
-         }
-       }
++        }
++      } else {
++        added->ino = listed.ino;
++      }
 +      // Watched, or Unwatched: listed, not watched — see `prepareTree`.
 +      for (auto i = wanting.begin(); i != wanting.end(); i++) {
 +        (*i)->watcher->mEvents.create(listed.path);
 +        watchers.emplace((*i)->watcher);
-+      }
-+    }
-+  }
-+
+       }
+     }
+   }
+ 
+-  for (auto it = trees.begin(); it != trees.end(); it++) {
+-    std::shared_ptr<DirTree> tree = *it;
+-    for (auto entry = tree->entries.begin(); entry != tree->entries.end();) {
 +  if (diff.readdirErr != 0) {
 +    // readdir stopped short: the deletes below would be guesses. A folder
 +    // removed mid-listing (ENOENT) is the race above — its own delete
@@ -1744,43 +1847,45 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +      for (auto it = subs.begin(); it != subs.end(); it++) {
 +        diffFailed(*it, "readdir", diff.readdirErr, watchers);
 +      }
-     }
++    }
 +    return;
-   }
++  }
  
--  for (auto it = trees.begin(); it != trees.end(); it++) {
--    std::shared_ptr<DirTree> tree = *it;
 +  std::string dirStart = childPrefix(diff.path);
 +  for (size_t t = 0; t < diff.trees.size(); t++) {
 +    if (!live[t]) {
 +      continue;
 +    }
 +    std::shared_ptr<DirTree> tree = diff.trees[t];
-     for (auto entry = tree->entries.begin(); entry != tree->entries.end();) {
- 
++    std::vector<std::string> removed;
++    for (auto entry = tree->entries.begin(); entry != tree->entries.end(); entry++) {
        if (
-@@ -270,31 +1189,105 @@ bool KqueueBackend::compareDir(int fd, std::string &path, std::unordered_set<Wat
-           }
-         }
- 
+         entry->first.rfind(dirStart, 0) == 0 &&
+         entry->first.find(DIR_SEP, dirStart.length()) == std::string::npos &&
+         entries.count(entry->first) == 0
+       ) {
+-        // Notify all watchers with the same tree.
+-        for (auto i = subs.begin(); i != subs.end(); i++) {
+-          if ((*i)->tree == tree) {
+-            KqueueSubscription *sub = *i;
+-            if (!sub->watcher->isIgnored(entry->first)) {
+-              sub->watcher->mEvents.remove(entry->first);
+-              watchers.emplace(sub->watcher);
+-            }
+-          }
+-        }
+-
 -        mFdToEntry.erase((int)(size_t)entry->second.state);
 -        mSubscriptions.erase(entry->first);
-+        // A directory's entries go with it; an entry that was never watched
-+        // (ignored) holds no descriptor.
-+        if (entry->second.isDir) {
-+          forgetDescendants(tree, entry->first, subs, watchers, closing);
-+        }
-+        int removedFd = (int)(size_t)entry->second.state;
-+        if (removedFd > 0) {
-+          mFdToEntry.erase(removedFd);
-+          closing.insert(removedFd);
-+        }
-+        forgetSubscriptions(entry->first, tree);
-         entry = tree->entries.erase(entry);
-       } else {
-         entry++;
+-        entry = tree->entries.erase(entry);
+-      } else {
+-        entry++;
++        removed.push_back(entry->first);
        }
      }
++    for (auto path = removed.begin(); path != removed.end(); path++) {
++      dropEntry(tree, *path, subs, watchers, closing);
++    }
    }
 +}
  
@@ -1789,6 +1894,30 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 -  #else
 -    fdclosedir(dir);
 -  #endif
++void KqueueBackend::dropEntry(std::shared_ptr<DirTree> tree, const std::string &path, std::vector<KqueueSubscription *> &subs, std::unordered_set<WatcherRef> &watchers, std::unordered_set<int> &closing) {
++  // Notify all watchers with the same tree.
++  for (auto i = subs.begin(); i != subs.end(); i++) {
++    if ((*i)->tree == tree && !(*i)->watcher->isIgnored(path)) {
++      (*i)->watcher->mEvents.remove(path);
++      watchers.emplace((*i)->watcher);
++    }
++  }
++  DirEntry *entry = tree->find(path);
++  // A directory's entries go with it; an entry that was never watched
++  // (ignored) holds no descriptor.
++  int fd = (int)(size_t)entry->state;
++  if (entry->isDir) {
++    forgetDescendants(tree, path, subs, watchers, closing);
++  }
++  if (fd > 0) {
++    mFdToEntry.erase(fd);
++    closing.insert(fd);
++  }
++  forgetSubscriptions(path, tree);
++  tree->remove(path);
++}
+ 
+-  return true;
 +// equin: a write to a watched file, its fstat made off the lock: reported to
 +// the subscriptions of its descriptor still subscribed, if the mtime moved.
 +void KqueueBackend::applyLook(FileLook &look, std::unordered_set<WatcherRef> &watchers) {
@@ -1815,9 +1944,9 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +  for (auto it = subs.begin(); it != subs.end(); it++) {
 +    (*it)->watcher->mEvents.update((*it)->path);
 +  }
-+}
+ }
  
--  return true;
+-void KqueueBackend::unsubscribe(WatcherRef watcher) {
 +// Every entry below `path` in `tree` goes with it: each watcher of the tree that
 +// did not ignore it hears it removed, its descriptor is queued for closing, and
 +// the entry leaves the tree — nothing keeps mapping to it once it is freed, and
@@ -1844,9 +1973,8 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
 +    forgetSubscriptions(it->first, tree);
 +    it = tree->entries.erase(it);
 +  }
- }
- 
--void KqueueBackend::unsubscribe(WatcherRef watcher) {
++}
++
 +void KqueueBackend::forget(WatcherRef watcher, std::vector<int> &closing) {
    // Find any subscriptions pointing to this watcher, and remove them.
    for (auto it = mSubscriptions.begin(); it != mSubscriptions.end();) {
@@ -1878,7 +2006,7 @@ index 2991c32fa320cd61d5b575a49ace19cb8a940d03..c40d3e5a0fe01a038319db269b15a116
        }
  
 diff --git a/src/kqueue/KqueueBackend.hh b/src/kqueue/KqueueBackend.hh
-index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..f163c823494891318d42d2b98f5566f10d0b7803 100644
+index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..2bb3a6558f4872de776f499f86cb4635dc434058 100644
 --- a/src/kqueue/KqueueBackend.hh
 +++ b/src/kqueue/KqueueBackend.hh
 @@ -2,6 +2,13 @@
@@ -1895,7 +2023,7 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..f163c823494891318d42d2b98f5566f1
  #include <sys/event.h>
  #include "../shared/BruteForceBackend.hh"
  #include "../DirTree.hh"
-@@ -12,12 +19,100 @@ struct KqueueSubscription {
+@@ -12,12 +19,104 @@ struct KqueueSubscription {
    std::string path;
    std::shared_ptr<DirTree> tree;
    int fd;
@@ -1935,6 +2063,9 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..f163c823494891318d42d2b98f5566f1
 +struct EntryFate {
 +  enum Kind { Known, Bare, Wanted } kind;
 +  Opening opening;
++  // Wanted because another entry took the name of one the tree held with no
++  // descriptor: the inode of the one held (0: the tree lacked the name).
++  uint64_t replaced = 0;
 +};
 +
 +struct ListedEntry {
@@ -1945,6 +2076,7 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..f163c823494891318d42d2b98f5566f1
 +  int statErr; // fstatat's errno for a wanted entry, 0 once stat'ed
 +  uint64_t mtime;
 +  bool isDir;
++  uint64_t ino; // d_ino
 +  std::vector<EntryFate> fates; // one per FolderDiff::trees
 +};
 +
@@ -1967,9 +2099,9 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..f163c823494891318d42d2b98f5566f1
 +  std::vector<std::shared_ptr<DirTree>> trees;
 +  std::vector<std::vector<WatcherRef>> watchers;
 +  // Per tree, the paths it held directly below the folder when the diff was
-+  // planned: the worker reads these, never a live tree (the backend thread
++  // planned, each with its `DirEntry::ino`: the worker reads these, never a live tree (the backend thread
 +  // changes trees while it lists).
-+  std::vector<std::unordered_set<std::string>> known;
++  std::vector<std::unordered_map<std::string, uint64_t>> known;
 +  int dirFd;         // a dup of `fd`, made under the lock: the listing reads it (-1 once closed)
 +  int openErr;       // fdopendir's errno
 +  int readdirErr;    // readdir stopped short
@@ -1996,7 +2128,7 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..f163c823494891318d42d2b98f5566f1
    void subscribe(WatcherRef watcher) override;
    void unsubscribe(WatcherRef watcher) override;
  private:
-@@ -26,10 +121,62 @@ private:
+@@ -26,10 +125,65 @@ private:
    std::unordered_multimap<std::string, KqueueSubscription> mSubscriptions;
    std::unordered_map<int, DirEntry *> mFdToEntry;
    Signal mEndedSignal;
@@ -2058,6 +2190,9 @@ index 3c6a9cdd5c1de26b0eb5c5f2835409098fb601ae..f163c823494891318d42d2b98f5566f1
 +  // equin: drop `path`'s subscriptions of one tree — never the path's key,
 +  // which other trees' subscriptions share (see the definition).
 +  void forgetSubscriptions(const std::string &path, const std::shared_ptr<DirTree> &tree);
++  // equin: `path` is no longer what `tree` holds of its folder: reported
++  // removed, its descriptor (if any) queued for closing, out of the tree.
++  void dropEntry(std::shared_ptr<DirTree> tree, const std::string &path, std::vector<KqueueSubscription *> &subs, std::unordered_set<WatcherRef> &watchers, std::unordered_set<int> &closing);
 +  void forgetDescendants(std::shared_ptr<DirTree> tree, const std::string &path, std::vector<KqueueSubscription *> &subs, std::unordered_set<WatcherRef> &watchers, std::unordered_set<int> &closing);
  };
  

@@ -68,13 +68,20 @@ function until(seen: () => boolean, ms: number, what: string): Promise<void> {
   });
 }
 
-/** Waits up to 5 s for the descriptor count to reach `base + held`, then asserts it. */
+/**
+ * Waits up to 5 s for the descriptor count to reach `base + held`, and asserts
+ * the reading that ended the wait. Never a second reading: a folder diff holds
+ * a `dup` of its folder while a worker lists it, so the count may rise again
+ * for a moment. A leaked descriptor keeps it from ever reaching `held`.
+ */
 async function expectHeld(base: number, held: number): Promise<void> {
   const deadline = Date.now() + 5_000;
-  while (openFds() - base !== held && Date.now() < deadline) {
+  let now = openFds() - base;
+  while (now !== held && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 20));
+    now = openFds() - base;
   }
-  expect(openFds() - base).toBe(held);
+  expect(now).toBe(held);
 }
 
 /** A kqueue subscription recording its events; its errors go to `watchErrors`. */
@@ -464,8 +471,9 @@ describe.skipIf(process.platform !== "darwin")(
       const base = openFds();
       // The engine's kqueue children watch (`KQUEUE_CHILDREN_DEPTH`).
       const shallow = await subscribe(dir, { depth: 1 } as parcel.Options);
-      // The dir and its two entries — none of what `s` holds.
-      await expectHeld(base, 3);
+      // The dir and `a`: the entry folder `s` is its parent's to hear, never
+      // opened (report-1797821961-pwxk0f).
+      await expectHeld(base, 2);
       const deep = await subscribe(dir);
       const seen = (w: { events: parcel.Event[] }, type: string, rel: string) =>
         w.events.some((e) => e.type === type && e.path === join(dir, rel));
@@ -505,6 +513,64 @@ describe.skipIf(process.platform !== "darwin")(
       await expectHeld(base, 0);
       expect(watchErrors).toEqual([]);
     });
+
+    test("a depth-1 watch hears an entry folder replaced, removed or made again, with no descriptor on it", async () => {
+      const dir = tempDir("depth-replaced");
+      const at = (rel: string): string => join(dir, rel);
+      for (const name of ["swap", "again", "tofile", "still"])
+        mkdirSync(at(name));
+      const outside = tempDir("depth-outside");
+      mkdirSync(join(outside, "new"));
+
+      const base = openFds();
+      const w = await subscribe(dir, { depth: 1 } as parcel.Options);
+      await expectHeld(base, 1);
+      const heard = (rel: string): boolean =>
+        w.events.some((e) => e.path === at(rel));
+
+      // Each swap is made in one go, so a diff can meet only its result: the
+      // same name, another inode.
+      for (let round = 0; round < 20; round++) {
+        w.events.length = 0;
+        mkdirSync(join(outside, `next${round}`));
+        renameSync(at("swap"), join(outside, `old${round}`));
+        renameSync(join(outside, `next${round}`), at("swap"));
+        rmSync(at("again"), { recursive: true });
+        mkdirSync(at("again"));
+        await until(
+          () => heard("swap") && heard("again"),
+          5_000,
+          `round ${round}: a folder swapped and one made again`,
+        );
+        expect(heard("still")).toBe(false);
+      }
+
+      // A file in a folder's place is watched like any other file.
+      rmSync(at("tofile"), { recursive: true });
+      writeFileSync(at("tofile"), "x");
+      await until(() => heard("tofile"), 5_000, "a file in its place");
+      await expectHeld(base, 2);
+      w.events.length = 0;
+      appendFileSync(at("tofile"), "y");
+      await until(() => heard("tofile"), 5_000, "a write to that file");
+
+      // A folder made while watched takes no descriptor either.
+      mkdirSync(at("late"));
+      await until(() => heard("late"), 5_000, "a folder created");
+      await expectHeld(base, 2);
+      w.events.length = 0;
+      rmSync(at("late"), { recursive: true });
+      await until(
+        () =>
+          w.events.some((e) => e.type === "delete" && e.path === at("late")),
+        5_000,
+        "that folder going",
+      );
+
+      await w.sub.unsubscribe();
+      await expectHeld(base, 0);
+      expect(watchErrors).toEqual([]);
+    }, 60_000);
 
     test("a path two nested watches both hold closes both descriptors", async () => {
       const dir = tempDir("nested");
@@ -1275,8 +1341,9 @@ describe.skipIf(process.platform !== "darwin")(
         // EINTR — "error watching /Users/<me>: Interrupted system call" —
         // and the whole watch with it. In a child whose libc fails opens as
         // OPEN_EINTR_C does: a watch of the folder holding a protected entry
-        // opens, hears its other entries and the protected one coming and
-        // going; an entry whose open a signal interrupted once is watched (a
+        // opens without waiting on the protected folders (never opened:
+        // report-1797821961-pwxk0f, 5 of them cost ~25 s), hears its other
+        // entries and the protected ones coming and going; an entry whose open a signal interrupted once is watched (a
         // write to it heard); a watch of the protected folder itself fails,
         // naming privacy protection; one meeting a signal on every try fails,
         // naming no privacy protection.
@@ -1293,13 +1360,17 @@ describe.skipIf(process.platform !== "darwin")(
           join(build, "eintr.c"),
         ]);
         const home = tempDir("eintr-home");
-        mkdirSync(join(home, "TCCSIM-Desktop"));
+        for (const name of ["Desktop", "Movies", "Music"])
+          mkdirSync(join(home, `TCCSIM-${name}`));
+        // A protected entry that is no folder is still opened, and waited for.
+        const file = tempDir("eintr-file");
+        writeFileSync(join(file, "TCCSIM.db"), "x");
         writeFileSync(join(home, "plain.txt"), "x");
         writeFileSync(join(home, "ONCESIG.log"), "x");
         const noisy = tempDir("eintr-noisy");
         writeFileSync(join(noisy, "ALWAYSSIG.log"), "x");
         const script = `
-          const [wrapperPath, addonPath, home, noisy] = process.argv.slice(-4);
+          const [wrapperPath, addonPath, home, noisy, file] = process.argv.slice(-5);
           const { appendFileSync, mkdirSync, rmSync, writeFileSync } = require("node:fs");
           const { join } = require("node:path");
           const addon = require(wrapperPath).createWrapper(require(addonPath));
@@ -1319,10 +1390,12 @@ describe.skipIf(process.platform !== "darwin")(
               return err.message;
             }
           };
+          const asked = performance.now();
           const sub = await addon.subscribe(home, (err, batch) => {
             if (err) errors.push(err.message);
             events.push(...batch);
           }, opts);
+          const subscribeMs = performance.now() - asked;
           const named = (name, type) => events.some((e) => e.path === join(home, name) && e.type === type);
           writeFileSync(join(home, "plain.txt"), "y");
           const heardWrite = await until(() => named("plain.txt", "update"));
@@ -1335,7 +1408,8 @@ describe.skipIf(process.platform !== "darwin")(
           await sub.unsubscribe();
           const rootFailure = await failureOf(join(home, "TCCSIM-Documents"));
           const signalFailure = await failureOf(noisy);
-          console.log(JSON.stringify({ heardWrite, heardInterruptedOnce, heardNew, heardGone, errors, rootFailure, signalFailure }));
+          const fileFailure = await failureOf(file);
+          console.log(JSON.stringify({ subscribeMs, fileFailure, heardWrite, heardInterruptedOnce, heardNew, heardGone, errors, rootFailure, signalFailure }));
           process.exit(0);`;
         const child = spawn(
           process.execPath,
@@ -1346,6 +1420,7 @@ describe.skipIf(process.platform !== "darwin")(
             builtFile(ready),
             home,
             noisy,
+            file,
           ],
           {
             stdio: ["ignore", "pipe", "pipe"],
@@ -1364,6 +1439,7 @@ describe.skipIf(process.platform !== "darwin")(
         );
         expect({ code, err }).toEqual({ code: 0, err: "" });
         const result = JSON.parse(out) as {
+          subscribeMs: number;
           rootFailure: string | null;
           signalFailure: string | null;
         };
@@ -1375,7 +1451,10 @@ describe.skipIf(process.platform !== "darwin")(
           heardNew: true,
           heardGone: true,
           errors: [],
+          fileFailure: null,
         });
+        // One wait alone is 1,100 ms; three folders opened cost 3,300.
+        expect(result.subscribeMs).toBeLessThan(1_000);
         expect(result.rootFailure).toContain(
           "Interrupted system call (macOS privacy protection",
         );

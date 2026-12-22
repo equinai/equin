@@ -209,7 +209,7 @@ export interface DirWatchOptions extends WatchOptionsBase {
    * dir itself going (one `delete` of it), never a watch of everything below
    * it — so watching a huge folder (`~`, `/`) stays cheap. Live when `start`
    * resolves: on macOS kqueue, a descriptor on the dir and on each entry
-   * (`kqueue-children.ts`; a dir with too many entries rides the FSEvents
+   * that is no folder (`kqueue-children.ts`; a dir with too many entries rides the FSEvents
    * pool instead, `rideStream`) — elsewhere Bun's single-directory
    * `fs.watch` of it and of its parent (`watchChildren`). No `ignore` beside
    * it (a throw).

@@ -153,9 +153,30 @@ plugin ships the fixed build.
       consent check — listed, never retried — and a faster one a signal: the
       entry's open is retried (4 tries), then fails like any other error;
       fts's listing cannot be retried, so a fast EINTR there fails the
-      subscription as before. Each protected entry still costs its 5 s wait,
-      serially, at a subscribe of its folder. A watch ROOTED at such a folder
-      fails, its message naming privacy protection (`failureText`);
+      subscription as before. A folder at the watch's depth is never opened
+      (next point), so this wait is met only by a watch that looks into the
+      protected folder, or by a protected entry that is no folder. A watch
+      ROOTED at such a folder fails, its message naming privacy protection (`failureText`);
+  - **a folder at the watch's depth is never opened** (`heardByParent`: each
+    entry folder of a `children` watch). Its descriptor told nothing: a
+    write in it is dropped (`planDiff`), and its coming and going are its
+    parent's diff to tell. Opened all the same, the Files app's watch of `~`
+    opened ~/Desktop, ~/Documents, ~/Downloads, ~/Movies and ~/Music one
+    after another, each waiting ~5 s for a consent check nobody answered:
+    23-26 s per subscribe, 121 s over 8 restarts of main on 2026-12-21
+    (report-1797821961-pwxk0f). Measured with those five waits simulated:
+    25,876 ms, now 1.0-1.5 ms. What the descriptor did tell, a folder
+    REPLACED under the same name within one diff, is told by the **inode**:
+    an entry held with no descriptor keeps the one its folder's listing gave
+    (`DirEntry::ino`, `d_ino`; a stat's differs at a mount point or a
+    firmlink, `/Users`), and a diff that lists another drops the old entry and
+    takes the new one (`replaced`), reported as an `update` (`delete` +
+    `create` in one batch). The same now tells a socket, a FIFO or an
+    unopenable entry replaced, unheard before. No longer heard: a `touch` or
+    `chmod` of the entry folder itself (only one that moved its mtime was).
+    Limit: FAT32 gives a folder removed and re-made under the same name
+    within one diff the same `d_ino`, so that replacement goes unheard
+    (APFS and ExFAT do not reuse it);
   - only an entry kqueue's vnode filter can watch is opened, decided by its
     kind before any `open(2)` (`watchableKind`): a regular file, a folder or
     a symlink. A socket (its open fails EOPNOTSUPP — "error
