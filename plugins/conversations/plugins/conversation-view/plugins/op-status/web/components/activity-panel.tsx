@@ -134,7 +134,7 @@ export const activityRowPresentation = FieldPresentation.Register({
         <span
           className={
             row.slow
-              ? "text-warning"
+              ? "op-late"
               : row.state === "waiting"
                 ? "text-faint-foreground"
                 : "text-muted-foreground"

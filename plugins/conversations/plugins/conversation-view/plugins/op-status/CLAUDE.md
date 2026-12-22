@@ -79,6 +79,12 @@ opens its conversation.
 - **Its look is a sub-theme** (`opStatusTheme`): bands, row size and inks are
   data-view tokens, not CSS. `activity.css` draws only the segments and the
   labelled steps.
+- **It holds no colour of its own.** Every tone is a share of the surrounding
+  theme's text, card, `info` or `warning` colour (`TONES`, per scheme); the
+  corners and the shadow are the theme's. What the sub-theme pins is the board's
+  layout: an app theme that rules its list headings or sizes its rows otherwise
+  does not change it. Look at it in several themes, in both schemes:
+  `/debug/exhibit-stage/op-status/busy;width=760;theme=<app>?color-scheme=light`.
 
 ## The shared reads
 
@@ -202,18 +208,15 @@ The spawn / control-file / panel helpers both share are `e2e/synthetic.ts`.
     - `activityRow`
 - Cross-plugin:
   - Uses tokens:
-    - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --card`
     - `ui/tokens/color-palette --faint-foreground`
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --info`
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --secondary`
-    - `ui/tokens/color-palette --secondary-foreground`
-    - `ui/tokens/color-palette --subtle-foreground`
     - `ui/tokens/color-palette --warning`
     - `ui/tokens/data-view --soft-row-hover-fill`
     - `ui/tokens/density --op-status-icon`
+    - `ui/tokens/shape --radius-card`
     - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --font-weight-semibold`

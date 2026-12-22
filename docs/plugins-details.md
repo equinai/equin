@@ -29744,18 +29744,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `activityRow`
           - Cross-plugin:
             - Uses tokens:
-              - `ui/tokens/color-palette --border`
               - `ui/tokens/color-palette --card`
               - `ui/tokens/color-palette --faint-foreground`
               - `ui/tokens/color-palette --foreground`
               - `ui/tokens/color-palette --info`
               - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --secondary`
-              - `ui/tokens/color-palette --secondary-foreground`
-              - `ui/tokens/color-palette --subtle-foreground`
               - `ui/tokens/color-palette --warning`
               - `ui/tokens/data-view --soft-row-hover-fill`
               - `ui/tokens/density --op-status-icon`
+              - `ui/tokens/shape --radius-card`
               - `ui/tokens/type-scale --font-weight-medium`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --font-weight-semibold`
@@ -84822,9 +84819,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 456 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 457 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `apps` ×98
-              - `conversations` ×97
+              - `conversations` ×98
               - `primitives` ×67
               - `page` ×36
               - `debug` ×28

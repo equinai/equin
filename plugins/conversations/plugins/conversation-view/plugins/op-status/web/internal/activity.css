@@ -1,6 +1,24 @@
 /* The activity panel's own marks: the progress segments, and the head that
-   tells the own op with its steps. Colours are the palette's, as the panel's
-   sub-theme (`theme.ts`) sets them. */
+   tells the own op with its steps. Every colour is the app theme's, or a share
+   of its text colour: the segments' three greys are steps of one ink. */
+
+.op-segments,
+.op-steps {
+  /* Not reached, behind it, and the outline of one that waits. */
+  --op-off: color-mix(in oklab, var(--foreground) 14%, transparent);
+  --op-done: color-mix(in oklab, var(--foreground) 42%, transparent);
+  --op-hold: color-mix(in oklab, var(--foreground) 75%, transparent);
+}
+
+/* Late, as a text and as a segment: the theme's warning, which is picked as a
+   fill, drawn toward its text colour so that small words read in it. */
+.op-late,
+.op-segment[data-tone="slow"] {
+  --op-late: color-mix(in oklab, var(--warning) 75%, var(--foreground));
+}
+.op-late {
+  color: var(--op-late);
+}
 
 /* ── Segments: one per phase, or one for the whole run ─────────────────── */
 
@@ -21,22 +39,22 @@
   min-width: 0;
   height: 4px;
   border-radius: 2px;
-  background: var(--secondary);
+  background: var(--op-off);
 }
 .op-segment[data-tone="done"] {
-  background: var(--subtle-foreground);
+  background: var(--op-done);
 }
 /* Hollow: it stands in a line, nothing moves. */
 .op-segment[data-tone="waiting"] {
   background: none;
-  border: 1px solid var(--secondary-foreground);
+  border: 1px solid var(--op-hold);
 }
 .op-segment[data-tone="running"] {
   background: var(--info);
   animation: op-segment-breathe 2.4s ease-in-out infinite;
 }
 .op-segment[data-tone="slow"] {
-  background: var(--warning);
+  background: var(--op-late);
   animation: op-segment-breathe 2.4s ease-in-out infinite;
 }
 /* Counted: filled up to the share done. It moves by itself, so it is still. */
@@ -44,7 +62,7 @@
   background: linear-gradient(
     90deg,
     var(--info) var(--op-share, 0%),
-    var(--secondary) var(--op-share, 0%)
+    var(--op-off) var(--op-share, 0%)
   );
   animation: none;
 }
