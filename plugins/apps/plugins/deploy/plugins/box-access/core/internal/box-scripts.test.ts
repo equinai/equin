@@ -395,7 +395,11 @@ describe("the command sandbox (inspect-sandbox, inspect-run)", () => {
       '"$INSPECT_CMD_USER ALL=($RUN_USER) NOPASSWD: /usr/local/lib/equin/inspect-sql $C"',
     );
     expect(sh).toContain('"user:$INSPECT_CMD_USER:--x" "$DATA_DIR"');
-    expect(sh).not.toContain("user@");
+    // Nothing runs under an account's service manager: the only mention turns it off.
+    expect(sh.match(/user@.*/g)).toEqual([
+      'user@$(id -u equin-inspect).service"',
+      'user@$(id -u equin-inspect-cmd).service"',
+    ]);
     expect(sh).toContain(
       'runuser -u "$RUN_USER" -- touch "$DATA_DIR/inspect-sql.lock"',
     );

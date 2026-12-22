@@ -23,6 +23,7 @@ import {
   BoxOsProbeParseError,
   boxOsProblems,
   boxOsReportSummary,
+  nextFailing,
   nextSince,
   parseBoxOsProbe,
   type BoxOsRead,
@@ -177,6 +178,7 @@ export async function checkServerOs(
   await boxOs.upsert(server.id, {
     checkedAt: now,
     read,
+    failing: nextFailing(read, prev ?? null, now.getTime()),
     securitySeen: since.securitySeen,
     caddySince: since.caddySince === null ? null : new Date(since.caddySince),
   });

@@ -41,6 +41,8 @@ export {
   windowSelfTestSh,
 } from "./internal/window-scripts";
 export { PUT_HELPER_SH } from "./internal/put-helper";
+export { serviceAccountSh } from "./internal/service-account";
+export type { ServiceAccount } from "./internal/service-account";
 export { BOX_BASE_SUMMARY, boxBaseScript } from "./internal/base-script";
 export type { BoxBaseOptions } from "./internal/base-script";
 export type {

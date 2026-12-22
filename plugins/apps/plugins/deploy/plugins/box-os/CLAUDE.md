@@ -4,15 +4,18 @@
 
 ## Plugin reference
 
-- Description: The health report's server OS rows: one per registered server ("<server> · OS"), from its last probe — a pending reboot judged against the box's weekly reboot window — critical once the window fired (2 h ago or more) without the box rebooting, info while the window that fired waits on apt or a deploy, ok (its date said) while the window is scheduled and has not had its turn, and with no scheduled window critical over 30 days and attention over 8, saying why nothing will reboot it; critical for a release within 30 days of (or past) the end of standard support; attention for security updates waiting 2 days, apt's lists 2 days stale, Caddy behind a week, standard support ending within 180 days or updates unreadable; ok while each is still in its grace (said in the summary: the box's own daily or weekly cycle clears it, and a box gets security updates most days, so anything louder would keep the dot off green for good); ok when the box is up to date (other updates waiting named in the summary); unknown, saying why, when unreadable (no inspect key, no pinned host key, SSH failing); not-applicable when never checked here (only main runs the check, so a worktree's or a demo's dot never greys for it); a reading over a day old keeps its verdict and says its age; absent for a demo's stand-in. A server no site deploys to (box access only, `./equin box enroll`; the scope is stored with each probe) is not judged by what only a deploy installs: no Caddy-behind, a pending reboot judged by its age alone and saying nothing of equin's reboots it, its unreadable states naming enroll. Expanded: every fact the probe read (the reboot window's next and last firing, and the last apt session's installs, included), Check now, and Maintain now — after a confirm naming the downtime, the server's own maintenance as a deploy run (the maintain verb on its oldest site: apt's daily units, the reboot window, the site's health gate), blocked while any run holds the server, its deploy-channel tail while it runs and its outcome (a failure in the CLI's words) after; the facts are re-read when it ends. Owns the deploy_servers_ext_os side-table: each server's last OS probe — read over SSH as equin-inspect with the server's inspect key (one audited command: /etc/os-release, the running kernel and boot time, /var/run/reboot-required and its birth time, the reboot window's timer (loaded, running, next and last firing), the release's end of standard support from the box's distro-info table, apt's last list refresh (Ubuntu's update-success-stamp, else lists/partial), apt list --upgradable split into security and other, apt-cache policy caddy) or why it could not be read — with when each waiting security update (by package) and Caddy behind were first seen. deploy-box-os.check probes every server every six hours on main (the box sends no change signal); POST /api/deploy/servers/:id/os-check probes one now, and a maintenance run (the deployments' maintain verb) ending re-probes its server (deploy-box-os.check-server); one server failing never skips the others. The probe also reads apt's history: the newest session that installed or upgraded packages. A problem past its grace (a reboot the window failed to take, or with no scheduled window one pending 8 days, security updates waiting 2 days, apt's lists 2 days stale, Caddy behind a week, standard support ending within 30 days or past) files a box-os-behind report per server and problem (its scope — a server a site deploys to, or one with box access only — read from the registry at each probe, so a server with no site gets no Caddy-behind and a remedy that names no deploy).
+- Description: The health report's server OS rows: one per registered server ("<server> · OS"), from its last probe — a pending reboot judged against the box's weekly reboot window — critical once the window fired (2 h ago or more) without the box rebooting, info while the window that fired waits on apt or a deploy, ok (its date said) while the window is scheduled and has not had its turn, and with no scheduled window critical over 30 days and attention over 8, saying why nothing will reboot it; critical for a release within 30 days of (or past) the end of standard support; attention for security updates waiting 2 days, apt's lists 2 days stale, Caddy behind a week, standard support ending within 180 days or updates unreadable; ok while each is still in its grace (said in the summary: the box's own daily or weekly cycle clears it, and a box gets security updates most days, so anything louder would keep the dot off green for good); ok when the box is up to date (other updates waiting named in the summary); a failed check keeps the last reading's verdict and says its age, then, once none has answered for a day, attention (critical if the reading was); with no reading ever, unknown in plain words; the raw answer only in the detail's folded Technical details; not-applicable when never checked here (only main runs the check, so a worktree's or a demo's dot never greys for it); a reading over a day old keeps its verdict and says its age; absent for a demo's stand-in. A server no site deploys to (box access only, `./equin box enroll`; the scope is stored with each probe) is not judged by what only a deploy installs: no Caddy-behind, a pending reboot judged by its age alone and saying nothing of equin's reboots it, its unreadable states naming enroll. Expanded: every fact the probe read (the reboot window's next and last firing, and the last apt session's installs, included), Check now, and Maintain now — after a confirm naming the downtime, the server's own maintenance as a deploy run (the maintain verb on its oldest site: apt's daily units, the reboot window, the site's health gate), blocked while any run holds the server, its deploy-channel tail while it runs and its outcome (a failure in the CLI's words) after; the facts are re-read when it ends. Owns the deploy_servers_ext_os side-table: each server's last OS probe — read over SSH as equin-inspect with the server's inspect key (one audited command: /etc/os-release, the running kernel and boot time, /var/run/reboot-required and its birth time, the reboot window's timer (loaded, running, next and last firing), the release's end of standard support from the box's distro-info table, apt's last list refresh (Ubuntu's update-success-stamp, else lists/partial), apt list --upgradable split into security and other, apt-cache policy caddy) or why it could not be read — with when each waiting security update (by package) and Caddy behind were first seen. deploy-box-os.check probes every server every six hours on main (the box sends no change signal); POST /api/deploy/servers/:id/os-check probes one now, and a maintenance run (the deployments' maintain verb) ending re-probes its server (deploy-box-os.check-server); one server failing never skips the others. The probe also reads apt's history: the newest session that installed or upgraded packages. A problem past its grace (a reboot the window failed to take, or with no scheduled window one pending 8 days, security updates waiting 2 days, apt's lists 2 days stale, Caddy behind a week, standard support ending within 30 days or past) files a box-os-behind report per server and problem (its scope — a server a site deploys to, or one with box access only — read from the registry at each probe, so a server with no site gets no Caddy-behind and a remedy that names no deploy).
 - Web:
   - Contributes: `HealthReport.Row` "Server OS" → `BoxOsDetail`
-  - Uses:
+  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/collapsible` ×4
+    - `shell/health-report` ×3
+    - `primitives/relative-time` ×2
     - `apps/deploy/servers.servers`
     - `fields/date/format.useDateFormatter`
     - `infra/endpoints.useEndpointMutation`
-    - `network/live.useLive`
     - `network/live/live-state.useCombinedResources`
+    - `network/live.useLive`
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
     - `primitives/css/spacing.Stack`
@@ -21,11 +24,6 @@
     - `primitives/loading.Loading`
     - `primitives/log-channels.LiveLogChannel`
     - `primitives/overlay/imperative-dialog/confirm.useConfirmDialog`
-    - `primitives/relative-time.RelativeTime`
-    - `primitives/relative-time.useNow`
-    - `shell/health-report.HealthReport`
-    - `shell/health-report.HealthStatus`
-    - `shell/health-report.ownFailure`
     - `ui/icons.Icon`
 - Server:
   - Contributes:
@@ -76,10 +74,13 @@
   - Exports (types):
     - `BoxMaintenanceOutcome`
     - `BoxOsFacts`
+    - `BoxOsFailing`
+    - `BoxOsFailureWords`
     - `BoxOsLevel`
     - `BoxOsProblem`
     - `BoxOsProblemKind`
     - `BoxOsRead`
+    - `BoxOsReading`
     - `BoxOsReportPayload`
     - `BoxOsRow`
     - `BoxOsScope`
@@ -102,6 +103,8 @@
     - `BoxMaintenanceParseError`
     - `boxMaintenanceSh`
     - `BoxOsFactsSchema`
+    - `BoxOsFailingSchema`
+    - `boxOsFailureWords`
     - `BoxOsProbeParseError`
     - `boxOsProblems`
     - `boxOsReadCommand`
@@ -115,6 +118,8 @@
     - `boxOsShape`
     - `checkBoxOs`
     - `judgeRebootProgress`
+    - `lastReading`
+    - `nextFailing`
     - `nextSince`
     - `oldestSecuritySeen`
     - `parseBoxMaintenanceOutcome`

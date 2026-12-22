@@ -31,6 +31,8 @@ export const BOX_OS_THRESHOLDS = Object.freeze({
   supportUrgentMs: 30 * DAY_MS,
   /** A probe older than this is dated in the row's summary (the job runs every six hours). */
   readStaleMs: 26 * HOUR_MS,
+  /** No probe answered for this long: the server is no longer watched, which needs a look. */
+  unansweredMs: DAY_MS,
 });
 
 /**

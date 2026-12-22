@@ -147,6 +147,7 @@ Tests: `./equin test plugins/apps/plugins/deploy/plugins/box-link/plugins/link-k
     - `resolveLinkTarget`
 - Core:
   - Uses:
+    - `apps/deploy/box-access.serviceAccountSh`
     - `infra/secrets.defineSecretNamespace`
     - `infra/ssh.TUNNEL_REMOTE_HOST`
   - Exports (values):

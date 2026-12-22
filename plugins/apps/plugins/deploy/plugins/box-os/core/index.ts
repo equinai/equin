@@ -8,6 +8,17 @@ export {
 } from "./internal/facts";
 export type { BoxOsFacts, BoxOsRead, BoxOsScope } from "./internal/facts";
 export {
+  BoxOsFailingSchema,
+  boxOsFailureWords,
+  lastReading,
+  nextFailing,
+} from "./internal/failing";
+export type {
+  BoxOsFailing,
+  BoxOsFailureWords,
+  BoxOsReading,
+} from "./internal/failing";
+export {
   BOX_OS_PROBE_COMMAND,
   BoxOsProbeParseError,
   parseBoxOsProbe,

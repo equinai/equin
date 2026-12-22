@@ -1,4 +1,5 @@
 import { TUNNEL_REMOTE_HOST } from "@plugins/infra/plugins/ssh/core";
+import { serviceAccountSh } from "@plugins/apps/plugins/deploy/plugins/box-access/core";
 import { LINK_ACCOUNT, LINK_SHELL } from "./constants";
 
 /**
@@ -90,20 +91,14 @@ export function linkAccessConvergeSh(opts: {
 LINK_USER=${sq(LINK_ACCOUNT)}
 LINK_HOME="/home/$LINK_USER"
 cd /
-if id -u "$LINK_USER" >/dev/null 2>&1; then
-  echo "[=] $LINK_USER exists"
-else
-  useradd --system --no-create-home --home-dir "$LINK_HOME" --shell ${sq(LINK_SHELL)} "$LINK_USER"
-  echo "[+] created $LINK_USER"
-fi
-if [ "$(getent passwd "$LINK_USER" | cut -d: -f7)" != ${sq(LINK_SHELL)} ]; then
+${serviceAccountSh({
+  name: LINK_ACCOUNT,
+  home: { path: `/home/${LINK_ACCOUNT}`, create: false },
+  shell: LINK_SHELL,
+  login: "ssh-key",
+})}if [ "$(getent passwd "$LINK_USER" | cut -d: -f7)" != ${sq(LINK_SHELL)} ]; then
   usermod -s ${sq(LINK_SHELL)} "$LINK_USER"
   echo "[~] $LINK_USER: shell ${LINK_SHELL}"
-fi
-# '*' = no password, not locked ('!'): a locked account is refused key logins too.
-if [ "$(getent shadow "$LINK_USER" | cut -d: -f2)" != '*' ]; then
-  usermod -p '*' "$LINK_USER"
-  echo "[~] $LINK_USER: no password"
 fi
 # The home and everything in it are root's (sshd's StrictModes accepts a
 # root-owned home): the account can write nothing, so its key line is the

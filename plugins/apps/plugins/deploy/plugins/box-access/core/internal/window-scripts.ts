@@ -16,6 +16,7 @@ import {
   WINDOW_STATE_LOCK,
   siteAccount,
 } from "./constants";
+import { serviceAccountSh } from "./service-account";
 import { inspectRunSh, type ReleasePostgres } from "./box-scripts";
 import { windowGateScript } from "./window-gate";
 
@@ -493,12 +494,12 @@ export function windowAccessConvergeSh(opts: {
 SITE_USER=${sq(account)}
 SITE_HOME="/home/$SITE_USER"
 cd /
-if id -u "$SITE_USER" >/dev/null 2>&1; then echo "[=] $SITE_USER exists"; else
-  useradd --system --create-home --home-dir "$SITE_HOME" --shell /bin/bash "$SITE_USER"
-  echo "[+] created $SITE_USER"
-fi
-if [ "$(getent shadow "$SITE_USER" | cut -d: -f2)" != '*' ]; then usermod -p '*' "$SITE_USER"; echo "[~] $SITE_USER: no password"; fi
-# Its home is root's, as the inspect account's: no ~/.ssh swap, no ~/.bashrc.
+${serviceAccountSh({
+  name: account,
+  home: { path: `/home/${account}`, create: true },
+  shell: "/bin/bash",
+  login: "ssh-key",
+})}# Its home is root's, as the inspect account's: no ~/.ssh swap, no ~/.bashrc.
 install -d -m 755 -o root -g root "$SITE_HOME"
 find "$SITE_HOME" -mindepth 1 -maxdepth 1 ! -user root -exec chown -R root:root {} + -exec chmod -R go-w {} +
 install -d -m 755 -o root -g root "$SITE_HOME/.ssh"

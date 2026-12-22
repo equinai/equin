@@ -48,6 +48,7 @@ import {
   inspectAccessConvergeSh,
   inspectSelfTestSh,
   PUT_HELPER_SH,
+  serviceAccountSh,
   windowAccessConvergeSh,
   windowSelfTestSh,
   type BoxApprover,
@@ -1179,13 +1180,12 @@ ${PUT_HELPER_SH}
 
 # ── 1. The run user. Derived from the composition name, never read from a
 #       field, so it can never be root — which is what makes initdb legal.
-if id -u "$RUN_USER" >/dev/null 2>&1; then
-  echo "[=] run user $RUN_USER exists"
-else
-  useradd --system --create-home "$RUN_USER"
-  echo "[+] created run user $RUN_USER"
-fi
-
+${serviceAccountSh({
+  name: install.runUser,
+  home: { path: `/home/${install.runUser}`, create: true },
+  shell: "/bin/sh",
+  login: "none",
+})}
 # ── 2. The dir layout. \`install -d\` re-applies owner and mode on every run, so
 #       a hand-chowned dir converges back — and changes nothing observable (no
 #       mtime bump) when they already match, which is why this step's "[=]" is

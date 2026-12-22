@@ -161,7 +161,7 @@ echo "[done] $SERVER_NAME: tier 1 (read-only, ${INSPECT_ACCOUNT}) is open; tier 
  * before the user types their passwords.
  */
 export const BOX_BASE_SUMMARY: readonly string[] = [
-  `two system accounts with no password: ${INSPECT_ACCOUNT} (logs in, runs nothing itself) and ${INSPECT_COMMAND_ACCOUNT} (runs each read-only command in a sandbox: no network, no write outside its private /tmp)`,
+  `two system accounts with no password: ${INSPECT_ACCOUNT} (logs in, runs nothing itself) and ${INSPECT_COMMAND_ACCOUNT} (runs each read-only command in a sandbox: no network, no write outside its private /tmp); neither gets a service manager (\`systemd --user\`), so a login starts none of this machine's desktop services for them`,
   "five scripts in /usr/local/lib/equin (inspect-shell, inspect-sandbox, inspect-run: tier 1; window-gate, window-shell: tier 3)",
   `one sudoers file (/etc/sudoers.d/${INSPECT_ACCOUNT}: the account may start its own sandbox, nothing else), a systemd slice drop-in (no IP, 50 % CPU, 512 MB), a polkit rule, cron.deny / at.deny lines`,
   "/etc/equin/box-id and /etc/equin/approvers (your approver passkeys' public keys), /var/lib/equin/windows (the gate's records)",

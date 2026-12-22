@@ -7,6 +7,12 @@ import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Collapsible,
+  CollapsibleChevron,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@plugins/primitives/plugins/collapsible/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import {
   RelativeTime,
@@ -21,8 +27,10 @@ import type {
 } from "@plugins/shell/plugins/health-report/web";
 import { servers } from "@plugins/apps/plugins/deploy/plugins/servers/web";
 import {
+  boxOsFailureWords,
   boxOsRows,
   checkBoxOs,
+  lastReading,
   oldestSecuritySeen,
   type BoxOsFacts,
   type BoxOsRow,
@@ -166,6 +174,59 @@ function Facts({
   );
 }
 
+/**
+ * What the last check that answered read; above it, while checks fail, why in
+ * plain words, with the raw answer folded.
+ */
+function Reading({ row }: { row: BoxOsRow }) {
+  const last = lastReading(row);
+  const failure =
+    row.read.kind === "unreadable" ? boxOsFailureWords(row.read) : null;
+  return (
+    <Stack gap="sm">
+      {failure !== null ? (
+        <Stack gap="xs">
+          {/* With no reading to show, the row's own line already says it. */}
+          {last !== null ? <Text variant="caption">{failure.text}</Text> : null}
+          {failure.note !== null ? (
+            <Text variant="caption" tone="muted">
+              {failure.note}
+            </Text>
+          ) : null}
+          {failure.technical !== null ? (
+            <Collapsible>
+              <CollapsibleTrigger>
+                <CollapsibleChevron />
+                <Text variant="caption" tone="muted">
+                  Technical details
+                </Text>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <Text
+                  variant="code"
+                  tone="muted"
+                  className="whitespace-pre-wrap break-words"
+                >
+                  {failure.technical}
+                </Text>
+              </CollapsibleContent>
+            </Collapsible>
+          ) : null}
+          {last !== null ? (
+            <Text variant="caption" tone="muted">
+              Last known state, read{" "}
+              <RelativeTime date={new Date(last.checkedAt)} />:
+            </Text>
+          ) : null}
+        </Stack>
+      ) : null}
+      {last !== null ? (
+        <Facts row={row} facts={last.facts} scope={last.scope} />
+      ) : null}
+    </Stack>
+  );
+}
+
 /** One server's OS facts, as the last probe read them, Check now, and Maintain now. */
 export function BoxOsDetail({ rowKey }: SetItemProps) {
   const os = useLive(boxOsRows, { id: rowKey });
@@ -187,16 +248,8 @@ export function BoxOsDetail({ rowKey }: SetItemProps) {
         <Text variant="caption" tone="muted">
           Not checked yet: main checks every server every six hours.
         </Text>
-      ) : os.row.read.kind === "unreadable" ? (
-        <Text variant="caption" tone="muted">
-          {os.row.read.message}
-        </Text>
       ) : (
-        <Facts
-          row={os.row}
-          facts={os.row.read.facts}
-          scope={os.row.read.scope}
-        />
+        <Reading row={os.row} />
       )}
       <Line className="gap-sm">
         <Text variant="caption" tone="faint">

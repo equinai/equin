@@ -332,6 +332,12 @@ from `inspectAccessConvergeSh` / `inspectSelfTestSh` (core):
     before the sandbox gave it stay, unused). Converge's self-test probes as
     the command account run in the same sandbox properties, so no process of
     that uid is ever outside one.
+  - **No service manager.** Every account an installer creates goes through
+    `serviceAccountSh` (`core`), which masks its `user@<uid>.service`: a login
+    would otherwise start `systemd --user` and whatever the machine's packages
+    enable for every user (on a desktop, 32 of the login account's 64 tasks).
+    Never for a person's account or one running equin itself. Check:
+    `box-access:service-account`.
   - Limits: concurrent commands share the uid, so one can reach another's
     private `/tmp` while both run (private to the account's commands, gone
     when each ends); the kernel keyring (`keyctl @u`, a few KB of quota) is
@@ -550,6 +556,7 @@ lines still show the sessions.
     - `BoxBaseOptions`
     - `ConsumedApproverChange`
     - `ReleasePostgres`
+    - `ServiceAccount`
     - `WindowAuth`
   - Exports (values):
     - `BOX_ACCESS_LIB_DIR`
@@ -585,6 +592,7 @@ lines still show the sessions.
     - `NO_WINDOW`
     - `PUT_HELPER_SH`
     - `ROOT_OP_KEY_NAMESPACE`
+    - `serviceAccountSh`
     - `SITE_ACCOUNT_PREFIX`
     - `SITE_KEY_NAMESPACE`
     - `SITE_SQL_PATH`
@@ -602,6 +610,7 @@ lines still show the sessions.
   - Uses tokens: `ui/tokens/shadow --shadow`
   - Imported by:
     - `apps/deploy/box-access/audit`
+    - `apps/deploy/box-link/link-key`
     - `apps/deploy/box-os`
     - `framework/cli/box`
     - `framework/cli/deploy`

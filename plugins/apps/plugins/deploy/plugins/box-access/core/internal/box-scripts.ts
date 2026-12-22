@@ -12,6 +12,7 @@ import {
   INSPECT_SQL_PATH,
   BOX_ACCESS_LIB_DIR,
 } from "./constants";
+import { serviceAccountSh } from "./service-account";
 
 /**
  * The box half of tier 1, as text converge installs. Design:
@@ -630,18 +631,12 @@ INSPECT_HOME="/home/$INSPECT_USER"
 # not enter — converge's own is /root (equin.ai, 2026-12-05). Every path below
 # is absolute.
 cd /
-if id -u "$INSPECT_USER" >/dev/null 2>&1; then
-  echo "[=] $INSPECT_USER exists"
-else
-  useradd --system --create-home --home-dir "$INSPECT_HOME" --shell /bin/bash "$INSPECT_USER"
-  echo "[+] created $INSPECT_USER"
-fi
-# '*' = no password, not locked ('!'): a locked account is refused key logins too.
-if [ "$(getent shadow "$INSPECT_USER" | cut -d: -f2)" != '*' ]; then
-  usermod -p '*' "$INSPECT_USER"
-  echo "[~] $INSPECT_USER: no password"
-fi
-for g in systemd-journal adm; do
+${serviceAccountSh({
+  name: INSPECT_ACCOUNT,
+  home: { path: `/home/${INSPECT_ACCOUNT}`, create: true },
+  shell: "/bin/bash",
+  login: "ssh-key",
+})}for g in systemd-journal adm; do
   if id -nG "$INSPECT_USER" | tr ' ' '\\n' | grep -qx "$g"; then :; else
     usermod -aG "$g" "$INSPECT_USER"
     echo "[~] $INSPECT_USER joins $g"
@@ -651,13 +646,12 @@ done
 # logs in, so no process of its uid lives outside a sandbox to expose the
 # host's root through /proc/<pid>/root. The read grants below are its.
 INSPECT_CMD_USER=${sq(INSPECT_COMMAND_ACCOUNT)}
-if id -u "$INSPECT_CMD_USER" >/dev/null 2>&1; then
-  echo "[=] $INSPECT_CMD_USER exists"
-else
-  useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$INSPECT_CMD_USER"
-  echo "[+] created $INSPECT_CMD_USER"
-fi
-for g in systemd-journal adm; do
+${serviceAccountSh({
+  name: INSPECT_COMMAND_ACCOUNT,
+  home: { path: "/nonexistent", create: false },
+  shell: "/usr/sbin/nologin",
+  login: "none",
+})}for g in systemd-journal adm; do
   if id -nG "$INSPECT_CMD_USER" | tr ' ' '\\n' | grep -qx "$g"; then :; else
     usermod -aG "$g" "$INSPECT_CMD_USER"
     echo "[~] $INSPECT_CMD_USER joins $g"

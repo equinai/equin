@@ -19,6 +19,7 @@ const row = (over: Partial<BoxOsRow> = {}): BoxOsRow => ({
   serverId: "srv-1",
   checkedAt,
   read: { kind: "read", facts, scope: "hosts-site" },
+  failing: null,
   securitySeen: Object.fromEntries(
     (facts.updates.kind === "read" ? facts.updates.security : []).map((p) => [
       p,
@@ -148,6 +149,77 @@ describe("boxOsStatus", () => {
     ).toEqual({
       state: "ok",
       summary: "1 security update waiting for 5 hours",
+    });
+  });
+
+  describe("a failed check", () => {
+    const HOUR = 3600_000;
+    const raw = "inspect-shell: fork: retry: Resource temporarily unavailable";
+    const failed = (
+      failing: BoxOsRow["failing"],
+      reason: "probe-failed" | "no-inspect-key" = "probe-failed",
+    ) =>
+      row({
+        read: { kind: "unreadable", reason, sshFailure: null, message: raw },
+        failing,
+      });
+    const clean = {
+      checkedAt: facts.readAt,
+      scope: "no-site" as const,
+      facts: {
+        ...facts,
+        reboot: null,
+        updates: {
+          kind: "read" as const,
+          security: [],
+          securityCount: 0,
+          otherCount: 0,
+        },
+      },
+    };
+    const since = facts.readAt + 6 * HOUR;
+
+    test("keeps the last reading's verdict, dated", () => {
+      expect(
+        boxOsStatus(failed({ since, lastGood: clean }), since + HOUR),
+      ).toEqual({
+        state: "ok",
+        summary: "Ubuntu 24.04.4 LTS up to date · as of 7 hours ago",
+      });
+    });
+
+    test("is attention once none answered for a day", () => {
+      expect(
+        boxOsStatus(
+          failed({ since, lastGood: clean }),
+          facts.readAt + 24 * HOUR,
+        ),
+      ).toEqual({
+        state: "attention",
+        causedBy: ownFailure,
+        summary:
+          "Couldn't check for 1 day · last known: Ubuntu 24.04.4 LTS up to date",
+      });
+    });
+
+    test("with no reading ever: unknown, then attention, never the raw output", () => {
+      const early = boxOsStatus(failed({ since, lastGood: null }), since);
+      const late = boxOsStatus(
+        failed({ since, lastGood: null }),
+        since + 48 * HOUR,
+      );
+      expect(early.state).toBe("unknown");
+      expect(late.state).toBe("attention");
+      for (const s of [early, late]) expect(s.summary).not.toContain("fork");
+    });
+
+    test("box access never set up stays unknown", () => {
+      expect(
+        boxOsStatus(
+          failed({ since, lastGood: null }, "no-inspect-key"),
+          since + 48 * HOUR,
+        ).state,
+      ).toBe("unknown");
     });
   });
 });

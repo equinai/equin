@@ -6,6 +6,7 @@ import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
 import { defineExtensionShape } from "@plugins/infra/plugins/entity-extensions/core";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { liveCollection } from "@plugins/network/plugins/live/core";
+import { BoxOsFailingSchema } from "./failing";
 import { BOX_OS_PACKAGE_NAMES_MAX, BoxOsReadSchema } from "./facts";
 
 /**
@@ -14,6 +15,8 @@ import { BOX_OS_PACKAGE_NAMES_MAX, BoxOsReadSchema } from "./facts";
  * `securitySeen` (package → epoch ms) / `caddySince` are when this computer
  * first saw each waiting security update / Caddy behind, kept across probes
  * (the box dates neither).
+ * `failing` is set while `read` is a failure: since when, and the last reading
+ * that answered, which the failure does not erase.
  * No row: never checked.
  */
 export const boxOsShape = defineExtensionShape({
@@ -21,6 +24,7 @@ export const boxOsShape = defineExtensionShape({
   fields: {
     checkedAt: dateField(),
     read: jsonField({ schema: BoxOsReadSchema }),
+    failing: nullable(jsonField({ schema: BoxOsFailingSchema })),
     securitySeen: jsonField({
       schema: cappedRecord(z.number(), { max: BOX_OS_PACKAGE_NAMES_MAX }),
     }),

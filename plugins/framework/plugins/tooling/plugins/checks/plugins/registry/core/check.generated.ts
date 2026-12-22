@@ -15,6 +15,7 @@ export interface CollectedEntry {
 export const checkEntries: CollectedEntry[] = [
   { pluginPath: "active-data", id: "active-data", loader: () => import("@plugins/active-data/check"), dependsOn: ["framework/plugins/tooling/plugins/codegen", "plugin-meta/plugins/facets"] },
   { pluginPath: "apps/plugins/agent-manager/plugins/welcome", id: "apps.agent-manager.welcome", loader: () => import("@plugins/apps/plugins/agent-manager/plugins/welcome/check"), dependsOn: [] },
+  { pluginPath: "apps/plugins/deploy/plugins/box-access", id: "apps.deploy.box-access", loader: () => import("@plugins/apps/plugins/deploy/plugins/box-access/check"), dependsOn: [] },
   { pluginPath: "apps/plugins/prototypes/plugins/files", id: "apps.prototypes.files", loader: () => import("@plugins/apps/plugins/prototypes/plugins/files/check"), dependsOn: ["infra/plugins/paths/plugins/data-files"] },
   { pluginPath: "apps/plugins/website/plugins/crawlable", id: "apps.website.crawlable", loader: () => import("@plugins/apps/plugins/website/plugins/crawlable/check"), dependsOn: ["framework/plugins/tooling/plugins/codegen", "framework/plugins/tooling/plugins/web-artifacts"] },
   { pluginPath: "apps/plugins/website/plugins/demos/plugins/workspace", id: "apps.website.demos.workspace", loader: () => import("@plugins/apps/plugins/website/plugins/demos/plugins/workspace/check"), dependsOn: [] },

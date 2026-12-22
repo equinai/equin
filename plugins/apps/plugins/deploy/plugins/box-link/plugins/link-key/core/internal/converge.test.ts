@@ -46,7 +46,7 @@ describe("the converge step", () => {
 
   test("installs the account with no shell and the key line, root-owned", () => {
     const sh = linkAccessConvergeSh({ publicKey: KEY, loopbackPorts: [9100] });
-    expect(sh).toContain("--shell '/usr/sbin/nologin' \"$LINK_USER\"");
+    expect(sh).toContain("--shell '/usr/sbin/nologin' equin-link");
     expect(sh).toContain(
       `'restrict,port-forwarding,permitopen="127.0.0.1:9100",permitlisten="127.0.0.1:1",command="/bin/false" ${KEY}'`,
     );
