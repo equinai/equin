@@ -120,12 +120,26 @@ describe("parseExtractionResponse", () => {
     ).toThrow(/not valid JSON.*title: 'Techno'/s);
   });
 
-  test("throws when an event misses a required key", () => {
+  test("sets one unreadable event aside, named, and keeps the others", () => {
+    const { events, flags, unreadable } = parseExtractionResponse(
+      body({
+        events: [EVENT, { ...EVENT, title: "Rave Night", category: "rave" }],
+        flags: ["one caveat"],
+      }),
+    );
+    expect(events.map((e) => e.title)).toEqual(["Techno Thursdays"]);
+    expect(flags).toEqual(["one caveat"]);
+    expect(unreadable).toHaveLength(1);
+    expect(unreadable[0]!.label).toBe("Rave Night");
+    expect(unreadable[0]!.problem).toContain("category");
+  });
+
+  test("throws when the only event misses a required key", () => {
     expect(() =>
       parseExtractionResponse(
         JSON.stringify({ events: [{ title: "No date here" }] }),
       ),
-    ).toThrow(/did not match the event schema/);
+    ).toThrow(/1 of its 1 entries could not be read/);
   });
 
   test("throws on a date shape outside the closed format", () => {
@@ -135,7 +149,7 @@ describe("parseExtractionResponse", () => {
           events: [{ ...EVENT, date: { kind: "irregular", dates: [] } }],
         }),
       ),
-    ).toThrow(/did not match the event schema/);
+    ).toThrow(/1 of its 1 entries could not be read/);
   });
 
   test("throws on a category outside the closed list", () => {
@@ -143,7 +157,7 @@ describe("parseExtractionResponse", () => {
       parseExtractionResponse(
         JSON.stringify({ events: [{ ...EVENT, category: "rave" }] }),
       ),
-    ).toThrow(/did not match the event schema/);
+    ).toThrow(/1 of its 1 entries could not be read/);
   });
 
   test("failures are terminal, so the engine dead-letters instead of re-paying", () => {

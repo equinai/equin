@@ -1,6 +1,5 @@
-import type { ExtractionResult } from "@plugins/apps/plugins/events/plugins/events-core/core";
+import type { SourceExtraction } from "@plugins/apps/plugins/events/plugins/events-core/server";
 import { DMDA_ORIGIN } from "../../core";
-import { parseFrenchVisitDate } from "./french-date";
 import type { DmdaPayload } from "./probe";
 
 // The "expensive" phase, which for this source type costs nothing at all.
@@ -28,21 +27,14 @@ const CITY = "Paris";
 
 export async function extractDmdaVisits(
   payload: DmdaPayload,
-): Promise<ExtractionResult> {
-  const today = new Date();
-
-  const events = payload.rows.flatMap((row) => {
+): Promise<SourceExtraction> {
+  const events = payload.visits.flatMap(({ row, date }) => {
     // The upstream row genuinely publishes no date. Omitted, exactly as the LLM
     // extractor is told to do with an event whose date it cannot determine —
     // and NOT flagged, because flags report what the date format could not
-    // hold, which is a different thing from what the site never said.
-    if (row.date === undefined) return [];
-
-    // A date string we cannot READ is the opposite case and must never land
-    // here as a skip: `parseFrenchVisitDate` throws. This function returns the
-    // source's full current set, so a silently dropped row is one the engine
-    // stamps `disappearedAt` on.
-    const date = parseFrenchVisitDate(row.date, today);
+    // hold, which is a different thing from what the site never said. A date we
+    // could not READ is the opposite case: `readVisits` set it aside.
+    if (date === null) return [];
 
     return [
       {
@@ -53,14 +45,14 @@ export async function extractDmdaVisits(
         externalId: String(row.id),
         title: row.title,
         date,
-        venue: row.location,
+        venue: row.location ?? undefined,
         city: CITY,
         url: new URL(row.url, DMDA_ORIGIN).toString(),
-        imageUrl: row.picture,
+        imageUrl: row.picture ?? undefined,
         category: CATEGORY,
       },
     ];
   });
 
-  return { events, flags: [] };
+  return { events, flags: [], unreadable: payload.unreadable };
 }

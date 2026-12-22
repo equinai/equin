@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
 import type { CoworkmeetSourceConfig } from "../../core";
 import { extractCoworkmeetSessions } from "./extract";
 import {
@@ -14,7 +13,7 @@ import {
   PANTIN,
   PENICHE_ANNETTE,
 } from "./fixtures";
-import type { SessionRow } from "./rows";
+import { readSessions } from "./rows";
 
 const ALL: CoworkmeetSourceConfig = {
   types: [],
@@ -24,9 +23,10 @@ const ALL: CoworkmeetSourceConfig = {
   powerOutlets: [],
 };
 
-function extract(rows: SessionRow[], config: CoworkmeetSourceConfig = ALL) {
+function extract(listed: unknown[], config: CoworkmeetSourceConfig = ALL) {
+  const { rows: sessions, unreadable } = readSessions(listed);
   return extractCoworkmeetSessions(
-    { rows },
+    { sessions, unreadable },
     {
       sourceId: "evs-test",
       config,
@@ -108,12 +108,15 @@ describe("extractCoworkmeetSessions", () => {
     expect(events[0]!.city).toBeUndefined();
   });
 
-  it("throws on a date it cannot read, instead of returning a shorter listing", async () => {
-    // A dropped row is one the engine stamps `disappearedAt` on, so a format we
-    // stopped understanding must park the source rather than drain it.
-    await expect(
-      extract([{ ...NELSONS, date_session: "10/09/2026" }]),
-    ).rejects.toBeInstanceOf(NonRetryableError);
+  it("sets one session it cannot place in time aside, and keeps the others", async () => {
+    const { events, unreadable } = await extract([
+      NELSONS,
+      { ...MERCURE, date_session: "10/09/2026" },
+    ]);
+    expect(events.map((e) => e.venue)).toEqual(["Le Nelson’s"]);
+    expect(unreadable).toHaveLength(1);
+    expect(unreadable[0]!.label).toContain("Mercure");
+    expect(unreadable[0]!.problem).toContain('"10/09/2026"');
   });
 });
 

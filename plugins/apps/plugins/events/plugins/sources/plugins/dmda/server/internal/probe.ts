@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
-import type {
-  ProbeContext,
-  ProbeResult,
+import {
+  unreadableKey,
+  type EntriesRead,
+  type ProbeContext,
+  type ProbeResult,
+  type UnreadableEntry,
 } from "@plugins/apps/plugins/events/plugins/events-core/server";
 import { DMDA_ORIGIN, type DmdaSourceConfig } from "../../core";
-import { VisitPageSchema, type VisitRow } from "./rows";
+import { readVisits, VisitPageSchema, type Visit } from "./rows";
 import { readDmdaSourceConfig } from "./source-config";
 import { dmdaService } from "./service";
 
@@ -35,7 +38,9 @@ const FETCH_TIMEOUT_MS = 20_000;
 
 /** What `probe` hands `extract`: the full listing, already read. */
 export interface DmdaPayload {
-  rows: VisitRow[];
+  visits: Visit[];
+  /** Entries of the listing that could not be read, so `visits` is not all of it. */
+  unreadable: UnreadableEntry[];
 }
 
 /**
@@ -67,11 +72,17 @@ function assertFetched(res: Response, url: URL): void {
  * "changed" on every tick and paying for a re-extraction each time. Rows are
  * sorted by id so the digest does not depend on the order pages came back in.
  */
-function fingerprintRows(rows: VisitRow[]): string {
-  const canonical = [...rows]
+export function fingerprintVisits({
+  rows,
+  unreadable,
+}: EntriesRead<Visit>): string {
+  const canonical = rows
+    .map((visit) => visit.row)
     .sort((a, b) => a.id - b.id)
     .map((r) => [r.id, r.title, r.date ?? "", r.location ?? "", r.url]);
-  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify([canonical, unreadableKey(unreadable)]))
+    .digest("hex");
 }
 
 /**
@@ -87,7 +98,7 @@ export async function probeDmdaVisits(
   ctx: ProbeContext<DmdaSourceConfig>,
 ): Promise<ProbeResult<DmdaPayload>> {
   const { kind } = readDmdaSourceConfig(ctx.config);
-  const rows: VisitRow[] = [];
+  const entries: unknown[] = [];
 
   for (let page = 1; page <= MAX_PAGES; page++) {
     const url = new URL(
@@ -103,7 +114,7 @@ export async function probeDmdaVisits(
 
     const parsed = VisitPageSchema.safeParse(await res.json());
     if (!parsed.success) {
-      // The site changed its wire shape. Deterministic, so terminal — and loud,
+      // The site changed the envelope itself. Deterministic, so terminal — and loud,
       // because the alternative is a source that quietly reads zero events.
       throw new NonRetryableError(
         `Visits API page ${page} did not match the expected shape: ${parsed.error.message}`,
@@ -111,9 +122,13 @@ export async function probeDmdaVisits(
       );
     }
 
-    rows.push(...parsed.data.visits);
+    entries.push(...parsed.data.visits);
     if (parsed.data.done) {
-      return { fingerprint: fingerprintRows(rows), payload: { rows } };
+      const read = readVisits(entries, new Date());
+      return {
+        fingerprint: fingerprintVisits(read),
+        payload: { visits: read.rows, unreadable: read.unreadable },
+      };
     }
   }
 

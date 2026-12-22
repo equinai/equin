@@ -42,6 +42,15 @@ unrecognised mode into a silent plain fetch.
 propagates as an ordinary transient error; a challenge response is never returned
 as a page. A fallback converts an infrastructure blip into data loss.
 
+## The model's events are read one by one
+
+An event spelled outside the format (an invented category, no date) is set aside
+and named (`readEntries`); the others are kept and nothing is marked as gone. The
+run is not cached, so the next one asks the model again, as it did when such an
+answer failed the whole run. Until a run is read whole, a title the model words
+differently adds a second row and the first stays listed. An answer that is not JSON, has another envelope, or
+is mostly unreadable events still throws.
+
 ## A bot challenge is terminal, and only a bot challenge is
 
 `detectBotMitigation` (the primitive's `core/` — "would a browser change this

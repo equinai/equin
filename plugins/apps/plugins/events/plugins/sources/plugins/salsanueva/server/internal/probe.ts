@@ -1,17 +1,15 @@
 import { createHash } from "node:crypto";
 import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
-import type {
-  ProbeContext,
-  ProbeResult,
+import {
+  unreadableKey,
+  type ProbeContext,
+  type ProbeResult,
+  type UnreadableEntry,
 } from "@plugins/apps/plugins/events/plugins/events-core/server";
 import { SALSANUEVA_ORIGIN, type SalsanuevaSourceConfig } from "../../core";
 import { buildCourseSeries, type CourseSeries } from "./series";
-import {
-  CoursesResponseSchema,
-  readCourses,
-  type UnreadableEntry,
-} from "./rows";
+import { CoursesResponseSchema, readCourses } from "./rows";
 import { readSalsanuevaSourceConfig } from "./source-config";
 import { salsanuevaService } from "./service";
 
@@ -134,11 +132,7 @@ export function fingerprintSeries(
       s.first.description ?? "",
     ])
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  // In the key so that an entry breaking, or being repaired, re-extracts: its
-  // caveat lives on the extraction. Distinct, for the same reason dates are out.
-  const unread = [
-    ...new Set(unreadable.map((e) => `${e.label}: ${e.problem}`)),
-  ].sort();
+  const unread = unreadableKey(unreadable);
   return createHash("sha256")
     .update(JSON.stringify({ weekStart, canonical, unread }))
     .digest("hex");

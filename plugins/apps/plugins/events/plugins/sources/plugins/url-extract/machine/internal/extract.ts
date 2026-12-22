@@ -1,7 +1,9 @@
 import { runClaudePrint } from "@plugins/infra/plugins/claude-cli/server";
 import { heldAtClaudeLimit } from "@plugins/conversations/plugins/runtime-sdk/machine";
-import type { ExtractionResult } from "@plugins/apps/plugins/events/plugins/events-core/core";
-import type { ProbeContext } from "@plugins/apps/plugins/events/plugins/events-core/server";
+import type {
+  ProbeContext,
+  SourceExtraction,
+} from "@plugins/apps/plugins/events/plugins/events-core/server";
 import type { UrlSourceConfig } from "../../core";
 import { parseExtractionResponse } from "./parse-response";
 import {
@@ -32,7 +34,7 @@ const EXTRACTION_TIMEOUT_MS = 120_000;
 export async function extractUrlEvents(
   payload: UrlPagePayload,
   ctx: ProbeContext<UrlSourceConfig>,
-): Promise<ExtractionResult> {
+): Promise<SourceExtraction> {
   const config = readUrlSourceConfig(ctx.config);
 
   const out = await heldAtClaudeLimit(ctx.job, () =>

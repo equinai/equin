@@ -52,9 +52,9 @@ alone:
   named in the run's caveats, because only the user can tell if they want it.
   Both labels are part of a course's identity, so a course that loses one
   becomes another event and the old one is marked as gone.
-- **An unreadable entry is set aside, reported, and makes the run `partial`**, so
-  the engine marks no event as gone until it is repaired, including events a
-  narrowed filter no longer selects.
+- **An unreadable entry is set aside** (`readEntries`, shared by every source
+  type): the engine names it and marks no event as gone until it is repaired,
+  including events a narrowed filter no longer selects.
 - **A new format parks the source**: a changed envelope, most entries
   unreadable, or not one course stating a dance (or a level), which is a renamed
   field and not eight hundred typos.
@@ -95,6 +95,14 @@ one-file edit.
   - Contributes: `external-services` "salsanueva"
   - Uses:
     - `apps/events/events-core.defineEventSourceType`
+    - `apps/events/events-core.EntriesRead`
+    - `apps/events/events-core.nameSome`
+    - `apps/events/events-core.ProbeContext`
+    - `apps/events/events-core.ProbeResult`
+    - `apps/events/events-core.readEntries`
+    - `apps/events/events-core.SourceExtraction`
+    - `apps/events/events-core.UnreadableEntry`
+    - `apps/events/events-core.unreadableKey`
     - `infra/jobs.NonRetryableError`
     - `integrations/billing.defineExternalService`
     - `integrations/billing.ExternalService`

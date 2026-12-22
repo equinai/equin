@@ -41,7 +41,13 @@ export const RecurrenceRuleSchema = z.object({
   byMonthDay: z.array(z.number().int().min(1).max(31)).max(31).optional(),
   nthWeekday: z
     .object({
-      nth: z.number().int().min(-1).max(5),
+      // 0 names no weekday of the month, and the expander throws on it.
+      nth: z
+        .number()
+        .int()
+        .min(-1)
+        .max(5)
+        .refine((nth) => nth !== 0, { message: "nth is 1 to 5, or -1" }),
       weekday: z.enum(WEEKDAYS),
     })
     .optional(),

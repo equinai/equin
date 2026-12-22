@@ -4,8 +4,8 @@ import { EVENT_CATEGORIES } from "./vocab";
 
 /**
  * What a source type's `extract` reports for ONE event — the wire between an
- * extractor and the refresh engine, and the schema the URL extractor's Sonnet
- * response is parsed against.
+ * extractor and the refresh engine, and the schema each event of the URL
+ * extractor's Sonnet response is parsed against.
  *
  * Deliberately NOT the `events` row shape: everything the engine owns is absent.
  * `id`, `sourceId`, `firstSeenAt`/`lastSeenAt`/`disappearedAt` are engine-written,
@@ -41,24 +41,3 @@ export const ExtractedEventSchema = z.object({
 });
 
 export type ExtractedEvent = z.infer<typeof ExtractedEventSchema>;
-
-/**
- * What one `extract` call reports in full: the events, plus what the extractor
- * could not express.
- *
- * `flags` is global to the parse SESSION, never per event, and free text rather
- * than a `{ code, message }`: a code would have to be a closed vocabulary of
- * *things the date format cannot express*, which is unknowable in advance — that
- * is the entire reason the channel exists. One entry per limitation. A structured
- * element type can be widened in later without a wire break.
- *
- * Flags are a report, NOT a failure and NOT an escape hatch: an event whose date
- * cannot be determined is still omitted, and an extractor that cannot do its job
- * still throws. A flagged extraction is a successful one.
- */
-export const ExtractionResultSchema = z.object({
-  events: ExtractedEventSchema.array(),
-  flags: z.array(z.string()).default([]),
-});
-
-export type ExtractionResult = z.infer<typeof ExtractionResultSchema>;

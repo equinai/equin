@@ -55,34 +55,30 @@ const WEEKDAYS_FR = [
 
 /**
  * `Weekday DD Month à HHhMM` — the only shape all 17 live rows use. Deliberately
- * strict: a site that starts publishing a second shape must fail loudly here
- * rather than have its rows quietly vanish one at a time.
+ * strict: a site that starts publishing a second shape must be named here rather
+ * than have its rows quietly vanish one at a time.
  */
 const PATTERN =
   /^(\p{L}+)\s+(\d{1,2})\s+(\p{L}+)\s+à\s+(\d{1,2})\s*h\s*(\d{2})$/u;
 
 /**
- * How far into the past a listed date may resolve before we read it as next
- * year's instead.
+ * The years a listed date may belong to, relative to today's: last year (the
+ * site leaves a walk up for a while after it runs, so a December one is still
+ * listed in January) up to two years ahead.
  *
- * The site lists upcoming walks, but leaves one up for a while after it runs, so
- * "yesterday" has to stay yesterday. A month is comfortably longer than that lag
- * and comfortably shorter than the ~1 year gap to the next weekday-matching
- * candidate, so no real date is ambiguous under it.
+ * Four, so that the weekday decides alone: a calendar day moves by one or two
+ * weekdays a year, at most five over three years, so no two of the four share
+ * one. A past walk is therefore read as past, never as a date that cannot be read.
  */
-const PAST_TOLERANCE_MS = 30 * 24 * 60 * 60 * 1000;
-
-/** How many years forward to consider. A weekday matches at most one of any two. */
-const YEAR_CANDIDATES = 3;
+const YEAR_OFFSETS = [-1, 0, 1, 2] as const;
 
 /**
  * Parse one published visit date.
  *
  * Throws `NonRetryableError` on anything it cannot read — never a `null` a
- * caller could drop on the floor. That choice is the whole safety property here:
- * this extractor returns the source's FULL current set, so a row silently
- * skipped is a row the engine stamps `disappearedAt` on. A site that changes its
- * date format must park the source with the offending string on it, not empty it.
+ * caller could drop on the floor. `readVisits` turns the throw into an entry set
+ * aside and named, or, when most dates throw, into a parked source: a site that
+ * changes its date format must not empty it.
  */
 export function parseFrenchVisitDate(text: string, today: Date): EventDate {
   const normalized = text.normalize("NFC").trim().toLowerCase();
@@ -114,10 +110,8 @@ export function parseFrenchVisitDate(text: string, today: Date): EventDate {
     throw new NonRetryableError(`Impossible time in visit date: "${text}"`);
   }
 
-  const floor = today.getTime() - PAST_TOLERANCE_MS;
-  const firstYear = today.getUTCFullYear();
-  for (let i = 0; i < YEAR_CANDIDATES; i++) {
-    const year = firstYear + i;
+  for (const offset of YEAR_OFFSETS) {
+    const year = today.getUTCFullYear() + offset;
     // Pre-checked rather than caught: `wallClockToInstant` throws on 30 February,
     // and a candidate year that does not have the published day is an ordinary
     // "try the next year", not an error.
@@ -133,11 +127,10 @@ export function parseFrenchVisitDate(text: string, today: Date): EventDate {
       { year, month, day, hour, minute },
       PARIS,
     );
-    if (startsAt.getTime() < floor) continue;
     return { kind: "once", startsAt };
   }
 
   throw new NonRetryableError(
-    `No plausible year for visit date "${text}" — no ${weekdayName} falls on ${dayText} ${monthName} within ${YEAR_CANDIDATES} years of ${today.toISOString().slice(0, 10)}`,
+    `No plausible year for visit date "${text}" — no ${weekdayName} falls on ${dayText} ${monthName} in the years around ${today.getUTCFullYear()}`,
   );
 }

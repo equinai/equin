@@ -93,7 +93,7 @@ export function SourceStatusSection({
       <Field label="Fingerprint">
         {source.lastFingerprint
           ? `${source.lastFingerprint.slice(0, 12)}…`
-          : "None yet"}
+          : "None"}
       </Field>
 
       {/* `lastFlags` is written by the last EXTRACTION, not the last run — an

@@ -34,6 +34,10 @@ read whole, and a truncated read is not a shorter listing — every session past
 the cut would be absent from `extract`'s full set, which is exactly what the
 engine stamps `disappearedAt` on.
 
+Sessions are read one by one (`readEntries`): one with a missing column or an
+unreadable time is set aside and named in the caveats, and no event is marked as
+gone until it is repaired. Most of them unreadable parks the source.
+
 ## The arrondissement is published twice, and neither half is complete
 
 The `arrondissement` column is filled on **14 of 67** live sessions. The address
@@ -125,6 +129,12 @@ published — no live session needs it today.
   - Contributes: `external-services` "coworkmeet"
   - Uses:
     - `apps/events/events-core.defineEventSourceType`
+    - `apps/events/events-core.EntriesRead`
+    - `apps/events/events-core.ProbeContext`
+    - `apps/events/events-core.ProbeResult`
+    - `apps/events/events-core.readEntries`
+    - `apps/events/events-core.UnreadableEntry`
+    - `apps/events/events-core.unreadableKey`
     - `infra/jobs.NonRetryableError`
     - `integrations/billing.defineExternalService`
     - `integrations/billing.ExternalService`

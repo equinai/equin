@@ -67,6 +67,15 @@ export type {
   ProbeContext,
   ProbeResult,
 } from "./internal/registry";
+// How a source type reads a published list: entry by entry, so one odd entry
+// never stops the others. `unreadableCaveat` is the refresh engine's.
+export {
+  nameSome,
+  readEntries,
+  unreadableCaveat,
+  unreadableKey,
+} from "./internal/read-entries";
+export type { EntriesRead, UnreadableEntry } from "./internal/read-entries";
 export {
   listSources,
   requireSource,

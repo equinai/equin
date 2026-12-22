@@ -1,8 +1,8 @@
+import type { ExtractedEvent } from "@plugins/apps/plugins/events/plugins/events-core/core";
 import type {
-  ExtractedEvent,
-  ExtractionResult,
-} from "@plugins/apps/plugins/events/plugins/events-core/core";
-import type { ProbeContext } from "@plugins/apps/plugins/events/plugins/events-core/server";
+  ProbeContext,
+  SourceExtraction,
+} from "@plugins/apps/plugins/events/plugins/events-core/server";
 import {
   coworkmeetSessionUrl,
   type CoworkmeetFilterKey,
@@ -13,8 +13,7 @@ import { sessionDescription } from "./description";
 import { facetTags, sessionFacets, type SessionFacets } from "./facets";
 import { applyFilters, type FilterOutcome } from "./filters";
 import type { CoworkmeetPayload } from "./probe";
-import type { SessionRow } from "./rows";
-import { sessionDate, type SessionDate } from "./session-date";
+import type { DatedSession, SessionRow } from "./rows";
 import { readCoworkmeetSourceConfig } from "./source-config";
 
 // The "expensive" phase, which for this source type costs nothing at all — the
@@ -48,10 +47,8 @@ const FILTER_LABEL: Record<CoworkmeetFilterKey, string> = {
 };
 
 /** One session, with everything derived from it that both the filter and the event need. */
-interface Session {
-  row: SessionRow;
+interface Session extends DatedSession {
   facets: SessionFacets;
-  when: SessionDate;
 }
 
 /**
@@ -157,11 +154,15 @@ function toEvent(session: Session): ExtractedEvent {
  * - **End times rolled past midnight** — a reading, not a fact: the association
  *   published an end at or before the start, and this type read it as running
  *   into the next day.
+ *
+ * Entries that could not be read are the engine's to name; `partial` is only so
+ * that the first sentence does not claim more than was read.
  */
 function buildFlags(
   all: readonly Session[],
   kept: readonly Session[],
   unmatched: FilterOutcome<Session>["unmatched"],
+  partial: boolean,
 ): string[] {
   const flags: string[] = [];
 
@@ -169,7 +170,7 @@ function buildFlags(
     const quoted = values.map((v) => `"${v}"`).join(", ");
     flags.push(
       `The ${FILTER_LABEL[key]} filter selects ${quoted}, which no session in ` +
-        `the association's current listing has — nothing was kept for ` +
+        `the association's current listing${partial ? ", as far as it could be read," : ""} has — nothing was kept for ` +
         `${values.length === 1 ? "it" : "them"}. Re-pick in this source's settings.`,
     );
   }
@@ -204,28 +205,20 @@ function buildFlags(
 export async function extractCoworkmeetSessions(
   payload: CoworkmeetPayload,
   ctx: ProbeContext<CoworkmeetSourceConfig>,
-): Promise<ExtractionResult> {
+): Promise<SourceExtraction> {
   // Re-read rather than trust the static type: `ProbeContext.config` is the
   // row's raw jsonb, and this is the phase that indexes into it by key.
   const config = readCoworkmeetSourceConfig(ctx.config);
 
-  const sessions: Session[] = payload.rows.map((row) => ({
-    row,
-    facets: sessionFacets(row),
-    // Throws on a date it cannot read — never a skip. `extract` returns the
-    // source's FULL current set, so a silently dropped row is one the engine
-    // stamps `disappearedAt` on. See `session-date.ts`.
-    when: sessionDate(
-      row.date_session,
-      row.heure_debut,
-      row.heure_fin,
-      `session ${row.id}`,
-    ),
+  const sessions: Session[] = payload.sessions.map((session) => ({
+    ...session,
+    facets: sessionFacets(session.row),
   }));
 
   const { kept, unmatched } = applyFilters(sessions, config);
   return {
     events: kept.map(toEvent),
-    flags: buildFlags(sessions, kept, unmatched),
+    flags: buildFlags(sessions, kept, unmatched, payload.unreadable.length > 0),
+    unreadable: payload.unreadable,
   };
 }

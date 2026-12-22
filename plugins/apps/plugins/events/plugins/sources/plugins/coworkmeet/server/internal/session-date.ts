@@ -92,7 +92,7 @@ function nextDay(parts: Parts): Parts {
 function toInstant(w: WallClock, text: string, row: string): Date {
   // Checked here rather than letting `wallClockToInstant` throw `RangeError`: a
   // date the association cannot have meant is the same class of failure as one
-  // this file cannot read, and both must park the source with the offending
+  // this file cannot read, and both must be refused with the offending
   // string on them rather than surface as an unlabelled crash.
   if (!isRealWallClock(w)) {
     throw new NonRetryableError(`Impossible session time "${text}" (${row})`);
@@ -104,10 +104,9 @@ function toInstant(w: WallClock, text: string, row: string): Date {
  * The temporal statement for one session: a `once` with both ends.
  *
  * Throws `NonRetryableError` on anything it cannot read — never a `null` a
- * caller could drop on the floor. That choice is load-bearing: `extract` returns
- * the source's FULL current set, so a row silently skipped is a row the engine
- * stamps `disappearedAt` on. An association that changes its date format must
- * park the source, not empty it.
+ * caller could drop on the floor. `readSessions` turns the throw into an entry
+ * set aside and named, or, when most dates throw, into a parked source: an
+ * association that changes its date format must not empty it.
  *
  * An end at or before the start is read as running past midnight and rolled to
  * the next day, which is what the association means when an afterwork ends at

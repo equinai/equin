@@ -1,12 +1,20 @@
 import { createHash } from "node:crypto";
 import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
-import type {
-  ProbeContext,
-  ProbeResult,
+import {
+  unreadableKey,
+  type EntriesRead,
+  type ProbeContext,
+  type ProbeResult,
+  type UnreadableEntry,
 } from "@plugins/apps/plugins/events/plugins/events-core/server";
 import type { CoworkmeetSourceConfig } from "../../core";
-import { registrationCount, SessionPageSchema, type SessionRow } from "./rows";
+import {
+  readSessions,
+  registrationCount,
+  SessionPageSchema,
+  type DatedSession,
+} from "./rows";
 import { readCoworkmeetSourceConfig } from "./source-config";
 import { coworkmeetService } from "./service";
 
@@ -98,7 +106,9 @@ const CONTENT_RANGE = /^\s*(?:\d+-\d+|\*)\/(\d+)\s*$/;
 
 /** What `probe` hands `extract`: the full listing, already read. */
 export interface CoworkmeetPayload {
-  rows: SessionRow[];
+  sessions: DatedSession[];
+  /** Entries of the listing that could not be read, so `sessions` is not all of it. */
+  unreadable: UnreadableEntry[];
 }
 
 /**
@@ -160,8 +170,12 @@ function totalFrom(res: Response, url: URL): number {
  *
  * Sorted by id so the digest does not depend on the order the pages came back in.
  */
-function fingerprintRows(rows: readonly SessionRow[]): string {
-  const canonical = [...rows]
+export function fingerprintSessions({
+  rows,
+  unreadable,
+}: EntriesRead<DatedSession>): string {
+  const canonical = rows
+    .map((session) => session.row)
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((r) => [
       r.id,
@@ -183,7 +197,9 @@ function fingerprintRows(rows: readonly SessionRow[]): string {
       r.arrondissement,
       registrationCount(r) ?? null,
     ]);
-  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify([canonical, unreadableKey(unreadable)]))
+    .digest("hex");
 }
 
 /**
@@ -200,7 +216,7 @@ export async function probeCoworkmeetSessions(
   // fits must park HERE, before a request goes out.
   readCoworkmeetSourceConfig(ctx.config);
 
-  const rows: SessionRow[] = [];
+  const entries: unknown[] = [];
   let total: number | undefined;
 
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -227,7 +243,7 @@ export async function probeCoworkmeetSessions(
 
     const parsed = SessionPageSchema.safeParse(await res.json());
     if (!parsed.success) {
-      // The association changed its wire shape. Deterministic, so terminal — and
+      // The association changed the envelope itself. Deterministic, so terminal — and
       // loud, because the alternative is a source that quietly reads zero
       // sessions.
       throw new NonRetryableError(
@@ -236,16 +252,20 @@ export async function probeCoworkmeetSessions(
       );
     }
 
-    rows.push(...parsed.data);
-    if (rows.length >= total) {
-      return { fingerprint: fingerprintRows(rows), payload: { rows } };
+    entries.push(...parsed.data);
+    if (entries.length >= total) {
+      const read = readSessions(entries);
+      return {
+        fingerprint: fingerprintSessions(read),
+        payload: { sessions: read.rows, unreadable: read.unreadable },
+      };
     }
     if (parsed.data.length === 0) {
       // The total says there is more and the page served nothing: the listing
       // moved under the read (a delete between pages) or the API stopped
       // honouring `offset`. Either way what we hold is not the whole set.
       throw new NonRetryableError(
-        `Sessions API served an empty page ${page} with ${rows.length} of ${total} sessions read — the listing cannot be read whole`,
+        `Sessions API served an empty page ${page} with ${entries.length} of ${total} sessions read — the listing cannot be read whole`,
       );
     }
   }
@@ -254,6 +274,6 @@ export async function probeCoworkmeetSessions(
   // Every session past the cut would be absent from `extract`'s full set, and
   // the engine stamps `disappearedAt` on exactly that.
   throw new NonRetryableError(
-    `Sessions API served only ${rows.length} of ${total ?? "?"} sessions within ${MAX_PAGES} pages — the listing cannot be read whole`,
+    `Sessions API served only ${entries.length} of ${total ?? "?"} sessions within ${MAX_PAGES} pages — the listing cannot be read whole`,
   );
 }

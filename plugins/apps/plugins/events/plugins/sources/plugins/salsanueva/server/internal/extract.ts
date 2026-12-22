@@ -1,7 +1,8 @@
 import type { ExtractedEvent } from "@plugins/apps/plugins/events/plugins/events-core/core";
-import type {
-  ProbeContext,
-  SourceExtraction,
+import {
+  nameSome,
+  type ProbeContext,
+  type SourceExtraction,
 } from "@plugins/apps/plugins/events/plugins/events-core/server";
 import {
   salsanuevaPlanningUrl,
@@ -11,7 +12,6 @@ import {
 import { courseDescription } from "./description";
 import { applyFilters, stated, type FilterOutcome } from "./filters";
 import type { SalsanuevaPayload } from "./probe";
-import type { UnreadableEntry } from "./rows";
 import { frenchDayOf, type CourseSeries } from "./series";
 import { readSalsanuevaSourceConfig } from "./source-config";
 
@@ -169,19 +169,10 @@ function toEvent(series: CourseSeries): ExtractedEvent {
   };
 }
 
-/** Enough to recognise the problem; a caveat is a sentence, not a dump. */
-const MAX_NAMED = 5;
-
-function listed(items: readonly string[]): string {
-  const rest = items.length - MAX_NAMED;
-  const shown = items.slice(0, MAX_NAMED).join(", ");
-  return rest > 0 ? `${shown} and ${rest} more` : shown;
-}
-
 /**
  * Everything the run could not say, in the channel that exists for it.
  *
- * Four kinds, all reports on a SUCCESSFUL run:
+ * Three kinds, all reports on a SUCCESSFUL run:
  *
  * - **Weeks the school does not run** — school and public holidays. The weekly
  *   rule has no vocabulary for "except these dates", and `event-date`'s own
@@ -194,11 +185,13 @@ function listed(items: readonly string[]): string {
  *   returning less than the user thinks it does.
  * - **Courses the filters could not judge** — the school left out the very
  *   thing a filter asks about.
- * - **Entries that could not be read** — named, with what was wrong.
+ *
+ * Entries that could not be read are the engine's to name; `partial` is only so
+ * that these sentences do not claim more than was read.
  */
 function buildFlags(
   { kept, undecided, unmatched }: FilterOutcome,
-  unreadable: readonly UnreadableEntry[],
+  partial: boolean,
 ): string[] {
   const byDay = new Map<string, number>();
   for (const series of kept) {
@@ -207,7 +200,6 @@ function buildFlags(
     }
   }
 
-  const partial = unreadable.length > 0;
   const pause = partial
     ? "school or public holiday, or an entry that could not be read"
     : "school or public holiday";
@@ -238,19 +230,7 @@ function buildFlags(
     flags.push(
       `${undecided.length} ${undecided.length === 1 ? "course was" : "courses were"} ` +
         `left out because the school does not state what this source filters on: ` +
-        `${listed(named)}.`,
-    );
-  }
-
-  if (partial) {
-    const named = [
-      ...new Set(unreadable.map((e) => `${e.label} (${e.problem})`)),
-    ];
-    flags.push(
-      `${unreadable.length} ${unreadable.length === 1 ? "entry" : "entries"} of the ` +
-        `school's schedule could not be read: ${listed(named)}. Until ` +
-        `that is repaired, no event of this source is marked as gone, not even ` +
-        `one its filters no longer select.`,
+        `${nameSome(named)}.`,
     );
   }
 
@@ -267,7 +247,7 @@ export async function extractSalsanuevaCourses(
   const outcome = applyFilters(payload.series, config);
   return {
     events: outcome.kept.map(toEvent),
-    flags: buildFlags(outcome, payload.unreadable),
-    partial: payload.unreadable.length > 0,
+    flags: buildFlags(outcome, payload.unreadable.length > 0),
+    unreadable: payload.unreadable,
   };
 }

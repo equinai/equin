@@ -63,9 +63,38 @@ describe("parseFrenchVisitDate", () => {
     }
   });
 
-  // The throwing cases are the load-bearing ones: this extractor reports the
-  // source's FULL set, so anything it drops silently gets `disappearedAt`
-  // stamped on it by the engine.
+  it("reads a walk still listed after it ran as past, across a new year too", () => {
+    const january = new Date("2027-01-02T12:00:00Z");
+    const read = (text: string) =>
+      parseFrenchVisitDate(text, january).startsAt.toISOString();
+    expect(read("Dimanche 20 Décembre à 10h00")).toBe(
+      "2026-12-20T09:00:00.000Z",
+    );
+    expect(read("Dimanche 09 Août à 10h00")).toBe("2026-08-09T08:00:00.000Z");
+    expect(read("Dimanche 10 Janvier à 10h00")).toBe(
+      "2027-01-10T09:00:00.000Z",
+    );
+  });
+
+  it("finds at most one year for any weekday and date", () => {
+    // What lets the weekday decide alone, over a full leap cycle.
+    for (let first = 2026; first < 2034; first++) {
+      for (const [month, day] of [
+        [0, 15],
+        [1, 28],
+        [2, 1],
+        [11, 31],
+      ] as const) {
+        const weekdays = [0, 1, 2, 3].map((i) =>
+          new Date(Date.UTC(first + i, month, day)).getUTCDay(),
+        );
+        expect(new Set(weekdays).size).toBe(4);
+      }
+    }
+  });
+
+  // The throwing cases are the load-bearing ones: a date dropped silently would
+  // be a visit the engine marks as gone.
 
   it("throws on a shape it does not recognize", () => {
     expect(() => parseFrenchVisitDate("9 August 2026, 10am", TODAY)).toThrow(

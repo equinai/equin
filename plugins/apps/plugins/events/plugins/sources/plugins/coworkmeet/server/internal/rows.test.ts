@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { registrationCount, SessionPageSchema, SessionRowSchema } from "./rows";
+import { fingerprintSessions } from "./probe";
+import {
+  readSessions,
+  registrationCount,
+  SessionPageSchema,
+  SessionRowSchema,
+} from "./rows";
 
 // The live payload, byte-for-byte as PostgREST served it on 2026-08-30 —
 // including `latitude` / `longitude`, which this type does not select and which
@@ -64,7 +70,7 @@ describe("SessionRowSchema", () => {
   it("rejects a null in a field that is never null upstream", () => {
     // The difference that matters: `note_lieu: null` is published data, while
     // `date_session: null` would be a session with no date — a shape change that
-    // must park the source rather than mint an event at the epoch.
+    // must be refused rather than mint an event at the epoch.
     expect(
       SessionRowSchema.safeParse({ ...LIVE_ROW, date_session: null }).success,
     ).toBe(false);
@@ -72,6 +78,30 @@ describe("SessionRowSchema", () => {
 
   it("reads a page as a bare array", () => {
     expect(SessionPageSchema.parse([LIVE_ROW, SPARSE_ROW])).toHaveLength(2);
+  });
+});
+
+describe("readSessions", () => {
+  const broken = { ...SPARSE_ROW, nom_lieu: "Le Cassé", heure_debut: null };
+
+  it("sets an odd entry aside, named, and keeps the others", () => {
+    const { rows, unreadable } = readSessions([LIVE_ROW, broken, SPARSE_ROW]);
+    expect(rows).toHaveLength(2);
+    expect(unreadable).toHaveLength(1);
+    expect(unreadable[0]!.label).toBe("Le Cassé · 2026-09-10");
+    expect(unreadable[0]!.problem).toContain("heure_debut");
+  });
+
+  it("throws when most entries cannot be read — a new format", () => {
+    expect(() => readSessions([LIVE_ROW, broken, broken])).toThrow(
+      "Sessions API did not match the expected shape: 2 of its 3 entries",
+    );
+  });
+
+  it("fingerprints an entry that arrives broken", () => {
+    expect(fingerprintSessions(readSessions([LIVE_ROW, broken]))).not.toBe(
+      fingerprintSessions(readSessions([LIVE_ROW])),
+    );
   });
 });
 

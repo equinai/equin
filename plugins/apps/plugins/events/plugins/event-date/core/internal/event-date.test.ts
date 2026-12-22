@@ -26,6 +26,15 @@ describe("EventDateSchema", () => {
     ).toThrow();
   });
 
+  test("rejects a 0th weekday, which the expander cannot place", () => {
+    expect(() =>
+      RecurrenceRuleSchema.parse({
+        freq: "monthly",
+        nthWeekday: { nth: 0, weekday: "fr" },
+      }),
+    ).toThrow();
+  });
+
   test("rejects a month day outside 1..31", () => {
     expect(() =>
       RecurrenceRuleSchema.parse({ freq: "monthly", byMonthDay: [32] }),

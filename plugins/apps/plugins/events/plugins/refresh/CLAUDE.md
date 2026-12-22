@@ -24,7 +24,10 @@ Two invariants the *shape* enforces:
 - **Disappearance is stamped only after a successful full extraction** — the call
   sits inside the `try` after `extract`, so any failure exits before it, and a
   failed run also leaves `lastFingerprint` untouched (else the NEXT run skips
-  extraction for material we never read).
+  extraction for material we never read). An extraction with `unreadable` entries
+  succeeds but proves nothing about what it does not list: it stamps no
+  disappearance, its entries are added to the caveats, and its fingerprint is
+  stored as `null` so the next run extracts again (`run-source.db.test.ts`).
 
 ## Identity is derived here, not per source type
 
@@ -108,7 +111,7 @@ reporting, not handling.
 
 ## Extraction caveats
 
-`extract` returns `{ events, flags }`. `flags` is what the extractor could not
+`extract` returns `{ events, flags, unreadable }`. `flags` is what the extractor could not
 *express* on a run that otherwise succeeded — never a failure, never per event.
 `finishExtracted` writes it to the run row AND to the source's `lastFlags` in the
 same statement; `finishUnchanged`/`finishFailed` write `flags: []` on their own
@@ -158,8 +161,8 @@ Design: [`research/2026-08-03-apps-events-event-tracking-app.md`](../../../../..
 
 - Description: Events refresh engine: the main-only cadence tick and the per-source refresh job, the probe/extract runSource pipeline (fingerprint cache → upsert diff → soft disappearance), the run ledger, terminal/transient error classification onto the source row, and the retention sweeps for events + runs.
 - Server:
-  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps/events/events-core` ×12
+  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps/events/events-core` ×13
     - `infra/jobs` ×4
     - `database` ×2
     - `infra/retention` ×2

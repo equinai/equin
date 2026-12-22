@@ -1,10 +1,16 @@
+import { z } from "zod";
 import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
+import { ExtractedEventSchema } from "@plugins/apps/plugins/events/plugins/events-core/core";
 import {
-  ExtractionResultSchema,
-  type ExtractionResult,
-} from "@plugins/apps/plugins/events/plugins/events-core/core";
+  readEntries,
+  type SourceExtraction,
+} from "@plugins/apps/plugins/events/plugins/events-core/server";
 
-// Model response → `ExtractionResult`, or a loud terminal failure.
+// Model response → `SourceExtraction`, or a loud terminal failure.
+//
+// The envelope is strict; the events in it are read one by one, so one event the
+// model spelled outside the format is set aside and named instead of costing the
+// whole page.
 //
 // Every failure here is deterministic — the same stored page re-sent produces
 // the same unusable answer — so all of them are `NonRetryableError`, which the
@@ -16,12 +22,21 @@ import {
 // Returning an empty result on a parse failure would be the actively harmful
 // alternative: the engine reads `events: []` as "the page genuinely lists
 // nothing" and stamps `disappearedAt` on every event this source ever found. So
-// this file has exactly two outcomes — a validated result, or a throw. There is
-// no third, degraded one.
+// an answer that is not an extraction, or whose events mostly cannot be read, is
+// a throw. One with a few unreadable events says so in `unreadable`.
 //
 // There is likewise no fallback for a bare array (the pre-recurrence envelope).
 // One format: a stale response shape is a loud terminal failure, not silently
 // half-understood output whose `flags` nobody notices are missing.
+
+/**
+ * The model's envelope. `unreadable` is not in it: whether an answer is whole is
+ * found by reading it, never declared by the model.
+ */
+const ResponseSchema = z.object({
+  events: z.array(z.unknown()),
+  flags: z.array(z.string()).default([]),
+});
 
 /** Enough of the model's answer to see what went wrong, bounded for a DB column. */
 const MAX_EXCERPT = 400;
@@ -81,7 +96,7 @@ function isolateJsonObject(raw: string): string {
  * nothing to report is the expected case, and demanding the key would turn the
  * normal answer into a terminal failure.
  */
-export function parseExtractionResponse(raw: string): ExtractionResult {
+export function parseExtractionResponse(raw: string): SourceExtraction {
   const json = isolateJsonObject(raw);
 
   let value: unknown;
@@ -95,7 +110,7 @@ export function parseExtractionResponse(raw: string): ExtractionResult {
     );
   }
 
-  const parsed = ExtractionResultSchema.safeParse(value);
+  const parsed = ResponseSchema.safeParse(value);
   if (!parsed.success) {
     // Wrapped rather than rethrown as the bare `ZodError`: the schema message
     // alone says which key was wrong but not what the model actually wrote, and
@@ -105,5 +120,10 @@ export function parseExtractionResponse(raw: string): ExtractionResult {
       { cause: parsed.error },
     );
   }
-  return parsed.data;
+  const { rows, unreadable } = readEntries(parsed.data.events, {
+    what: "Extraction response",
+    labelKeys: ["title"],
+    read: (event) => ExtractedEventSchema.parse(event),
+  });
+  return { events: rows, flags: parsed.data.flags, unreadable };
 }

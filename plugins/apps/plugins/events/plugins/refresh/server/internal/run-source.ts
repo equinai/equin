@@ -10,6 +10,7 @@ import {
   _eventSources,
   getEventSourceType,
   markEventsDisappeared,
+  unreadableCaveat,
   upsertEvents,
   type EventSourceType,
   type ProbeContext,
@@ -95,8 +96,8 @@ function probeContext(
  *   cannot be forgotten by a future source type.
  * - Disappearance is stamped ONLY after a successful full extraction. It sits
  *   inside the `try` after `extract`, so a failure exits before it and a flaky
- *   scrape can never mark the user's whole list gone. An extraction that says
- *   it is `partial` stamps nothing either.
+ *   scrape can never mark the user's whole list gone. An extraction with
+ *   unreadable entries stamps nothing either: a missing event may be one of them.
  */
 export async function runSource(
   sourceId: string,
@@ -142,7 +143,7 @@ export async function runSource(
       return;
     }
 
-    const { events, flags, partial } = await sourceType.extract(
+    const { events, flags, unreadable } = await sourceType.extract(
       probed.payload,
       probeContext(source, runId, job),
     );
@@ -151,16 +152,20 @@ export async function runSource(
     // instant, so two events of one page can never straddle a midnight.
     const plan = planEventWrites(source.id, events, { now: new Date() });
     const { created, updated, touched } = await upsertEvents(plan.inputs);
-    // A partial answer proves nothing about what it does not list.
-    const disappeared = partial
-      ? []
-      : await markEventsDisappeared(source.id, plan.seenExternalIds);
+    const whole = unreadable.length === 0;
+    // An answer with unread entries proves nothing about what it does not list.
+    const disappeared = whole
+      ? await markEventsDisappeared(source.id, plan.seenExternalIds)
+      : [];
 
     await finishExtracted(source, {
       runId,
       startedAt,
-      fingerprint,
-      flags,
+      // Not cached either, for the reason a failed run is not: the next run
+      // would skip extraction for material this one did not read, and the
+      // events it could not vouch for would stay listed until the page moved.
+      fingerprint: whole ? fingerprint : null,
+      flags: whole ? flags : [...flags, unreadableCaveat(unreadable)],
       counts: {
         found: plan.inputs.length,
         created,

@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  readEntries,
+  type EntriesRead,
+} from "@plugins/apps/plugins/events/plugins/events-core/server";
+import { sessionDate, type SessionDate } from "./session-date";
 
 // The wire shape of the `coworking_sessions` PostgREST projection this type
 // selects, as the association's Supabase actually serves it.
@@ -11,8 +16,8 @@ import { z } from "zod";
 // change. The six fields the extractor needs to state WHEN and WHERE a session
 // is (`id`, `nom_lieu`, `adresse_lieu`, `date_session`, `heure_debut`,
 // `heure_fin`) are non-null on all 67 live rows and required here, so a session
-// that stops carrying one parks the source rather than quietly reshaping what it
-// publishes.
+// that stops carrying one is set aside and named rather than quietly reshaped,
+// and a listing that stops carrying one parks the source. See `readSessions`.
 
 /**
  * PostgREST's embedded aggregate over the `session_registrations` relation. It
@@ -55,8 +60,42 @@ export const SessionRowSchema = z.object({
 
 export type SessionRow = z.infer<typeof SessionRowSchema>;
 
-/** One page of the listing: PostgREST serves a bare array, with the total in `Content-Range`. */
-export const SessionPageSchema = z.array(SessionRowSchema);
+/**
+ * One page of the listing, its entries still unread: PostgREST serves a bare
+ * array, with the total in `Content-Range`.
+ */
+export const SessionPageSchema = z.array(z.unknown());
+
+/** One session, with its published day and times already read. */
+export interface DatedSession {
+  row: SessionRow;
+  when: SessionDate;
+}
+
+/**
+ * Read the whole listing's entries one by one (`readEntries`: an unreadable one
+ * is set aside, and most of them unreadable throws).
+ */
+export function readSessions(
+  entries: readonly unknown[],
+): EntriesRead<DatedSession> {
+  return readEntries(entries, {
+    what: "Sessions API",
+    labelKeys: ["nom_lieu", "date_session", "heure_debut"],
+    read: (entry) => {
+      const row = SessionRowSchema.parse(entry);
+      return {
+        row,
+        when: sessionDate(
+          row.date_session,
+          row.heure_debut,
+          row.heure_fin,
+          `session ${row.id}`,
+        ),
+      };
+    },
+  });
+}
 
 /**
  * How many people have signed up.

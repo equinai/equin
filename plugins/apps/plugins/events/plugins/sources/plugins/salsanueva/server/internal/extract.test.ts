@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { extractSalsanuevaCourses } from "./extract";
 import { buildCourseSeries } from "./series";
-import type { CourseRow, UnreadableEntry } from "./rows";
+import type { UnreadableEntry } from "@plugins/apps/plugins/events/plugins/events-core/server";
+import type { CourseRow } from "./rows";
 import type { SalsanuevaSourceConfig } from "../../core";
 
 const ALL: SalsanuevaSourceConfig = {
@@ -176,13 +177,13 @@ describe("extractSalsanuevaCourses", () => {
     });
 
     it("is left out by a filter on what is missing, and named", async () => {
-      const { events, flags, partial } = await extract([row(), inter], {
+      const { events, flags, unreadable } = await extract([row(), inter], {
         ...ALL,
         activity: ["Bachata"],
         course_level: ["Débutant"],
       });
       expect(events).toHaveLength(1);
-      expect(partial).toBe(false);
+      expect(unreadable).toEqual([]);
       expect(flags).toHaveLength(1);
       expect(flags[0]).toContain('"INTER (SalsaNueva 20" (Lundi 19:00');
       expect(flags[0]).toContain("nothing stated for Dances, Levels");
@@ -199,17 +200,11 @@ describe("extractSalsanuevaCourses", () => {
     });
   });
 
-  it("names unreadable entries once and declares the run partial", async () => {
+  it("hands its unreadable entries on for the engine to name", async () => {
     const broken = { label: "Afro · 19:00", problem: "start: missing" };
-    const { events, flags, partial } = await extract([row()], ALL, [
-      broken,
-      broken,
-    ]);
+    const { events, unreadable } = await extract([row()], ALL, [broken]);
     expect(events).toHaveLength(1);
-    expect(partial).toBe(true);
-    expect(flags).toHaveLength(1);
-    expect(flags[0]).toContain("2 entries");
-    expect(flags[0]!.split("Afro · 19:00")).toHaveLength(2);
+    expect(unreadable).toEqual([broken]);
   });
 
   it("says nothing when the run has nothing to say", async () => {

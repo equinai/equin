@@ -19,11 +19,9 @@ second fetch. A type that genuinely cannot probe cheaply returns
 `fingerprint: null` and always extracts.
 
 `probe`/`extract` **throw**; `NonRetryableError` is terminal and classifies onto
-the source row. `extract` returns `{ events, flags }`: `events: []` means the page
+the source row. `extract` returns `{ events, flags, unreadable }`: `events: []` means the page
 genuinely lists no events — never use it to signal a failure, or the engine will
-stamp `disappearedAt` on everything it previously found. An extractor that could
-not read some of the source's entries returns `partial: true` and names them in
-`flags`: the engine then stamps nothing as disappeared. `flags` is a *report* on
+stamp `disappearedAt` on everything it previously found. `flags` is a *report* on
 a successful run (what the `date` format could not express), never a soft failure
 and never a reason to keep an event whose date is undeterminable.
 
@@ -31,6 +29,22 @@ and never a reason to keep an event whose date is undeterminable.
 engine before the first phase. Stamp any durable side effect (a model call, a
 fetched artifact) with it so the run's ledger row can find it afterwards. Generic
 by construction: it names no LLM.
+
+### A published list is read entry by entry
+
+One badly typed entry must cost that entry, not the source. So a type whose
+upstream serves a list keeps the envelope strict (`z.array(z.unknown())`) and
+reads the entries with `readEntries` (server): the ones that cannot be read are
+set aside with a label and a problem, and it throws when they are the majority,
+which is a changed format. Put every step that can refuse an entry (date parsing
+too) inside its `read`. An optional field missing from EVERY entry is a renamed
+field; `readEntries` cannot see that, so the type checks it.
+
+`SourceExtraction.unreadable` is required (`[]` for a type that reads no list),
+and the engine alone acts on it: it names the entries in the run's caveats,
+marks no event as gone, and does not cache the run. A type that fingerprints
+puts `unreadableKey(unreadable)` in the fingerprint, or an entry that arrives
+broken is a cache hit nobody hears about.
 
 ## Per-type config
 
@@ -207,11 +221,13 @@ Design: [`research/2026-08-03-apps-events-event-tracking-app.md`](../../../../..
     - `infra/endpoints.implement`
     - `infra/entities.defaultNow`
     - `infra/entities.defineEntity`
+    - `infra/jobs.NonRetryableError`
     - `network/live.serveCollection`
     - `network/live.serveValue`
     - `tasks/task-category.TaskCategory`
   - DB schema: `plugins/apps/plugins/events/plugins/events-core/server/internal/tables.ts`
   - Exports (types):
+    - `EntriesRead`
     - `EventSourceType`
     - `EventWriteInput`
     - `ProbeContext`
@@ -220,6 +236,7 @@ Design: [`research/2026-08-03-apps-events-event-tracking-app.md`](../../../../..
     - `RefreshRunner`
     - `SourceExtraction`
     - `TouchedEvent`
+    - `UnreadableEntry`
     - `UpsertEventsResult`
   - Exports (values):
     - `_eventSourceRunEvents`
@@ -235,10 +252,14 @@ Design: [`research/2026-08-03-apps-events-event-tracking-app.md`](../../../../..
     - `listRunEvents`
     - `listSources`
     - `markEventsDisappeared`
+    - `nameSome`
+    - `readEntries`
     - `reanchorRecurringEvents`
     - `registerRefreshRunner`
     - `requireRun`
     - `requireSource`
+    - `unreadableCaveat`
+    - `unreadableKey`
     - `updateSource`
     - `upsertEvents`
   - Resources:
@@ -289,7 +310,6 @@ Design: [`research/2026-08-03-apps-events-event-tracking-app.md`](../../../../..
     - `EventSourceRunEvent`
     - `EventSourceRunRow`
     - `ExtractedEvent`
-    - `ExtractionResult`
     - `ExtractionStatus`
     - `ListedEvent`
     - `RefreshAllResult`
@@ -330,7 +350,6 @@ Design: [`research/2026-08-03-apps-events-event-tracking-app.md`](../../../../..
     - `externalUrl`
     - `ExtractedEventSchema`
     - `EXTRACTION_STATUSES`
-    - `ExtractionResultSchema`
     - `extractionStatus`
     - `getEventSource`
     - `listEventSources`

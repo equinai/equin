@@ -67,34 +67,43 @@ const MANUAL_FINGERPRINT = "manual:v1";
  * plugin's `CLAUDE.md`. Until then this is the safe expression of "inert" within
  * the contract as frozen.
  */
-export const manualSourceType = defineEventSourceType<ManualSourceConfig, null>({
-  id: MANUAL_SOURCE_TYPE_ID,
-  // The SAME record the web renders the (empty) form from — `validateConfig`
-  // reads it off the registry, so a second literal here would be a second
-  // schema, silently diverging from the one the user's form was built against.
-  configFields: manualSourceConfigFields,
+export const manualSourceType = defineEventSourceType<ManualSourceConfig, null>(
+  {
+    id: MANUAL_SOURCE_TYPE_ID,
+    // The SAME record the web renders the (empty) form from — `validateConfig`
+    // reads it off the registry, so a second literal here would be a second
+    // schema, silently diverging from the one the user's form was built against.
+    configFields: manualSourceConfigFields,
 
-  /**
-   * No I/O of any kind — not even a row count. The material this source type
-   * reads is the destination table, so there is nothing to fetch and nothing
-   * whose change could mean "re-import". Cheap enough that a manual source left
-   * on a daily cadence costs one `unchanged` ledger row a day and no reads.
-   */
-  probe() {
-    return Promise.resolve({ fingerprint: MANUAL_FINGERPRINT, payload: null });
-  },
+    /**
+     * No I/O of any kind — not even a row count. The material this source type
+     * reads is the destination table, so there is nothing to fetch and nothing
+     * whose change could mean "re-import". Cheap enough that a manual source left
+     * on a daily cadence costs one `unchanged` ledger row a day and no reads.
+     */
+    probe() {
+      return Promise.resolve({
+        fingerprint: MANUAL_FINGERPRINT,
+        payload: null,
+      });
+    },
 
-  /**
-   * Reachable only while `lastFingerprint` has not caught up — a source's first
-   * run in practice, plus a run after a fingerprint bump or after every earlier
-   * run failed (a failed run deliberately leaves the fingerprint untouched).
-   * Hands back the rows the user authored, unchanged — a vouch, not an import.
-   *
-   * `flags` is always empty, and truthfully so: the channel reports schedules a
-   * page stated that the `date` format could not hold, and here the format IS
-   * how the user stated it. There is nothing that failed to survive the trip.
-   */
-  async extract(_payload, ctx) {
-    return { events: echoRows(await loadLiveEvents(ctx.sourceId)), flags: [] };
+    /**
+     * Reachable only while `lastFingerprint` has not caught up — a source's first
+     * run in practice, plus a run after a fingerprint bump or after every earlier
+     * run failed (a failed run deliberately leaves the fingerprint untouched).
+     * Hands back the rows the user authored, unchanged — a vouch, not an import.
+     *
+     * `flags` is always empty, and truthfully so: the channel reports schedules a
+     * page stated that the `date` format could not hold, and here the format IS
+     * how the user stated it. There is nothing that failed to survive the trip.
+     */
+    async extract(_payload, ctx) {
+      return {
+        events: echoRows(await loadLiveEvents(ctx.sourceId)),
+        flags: [],
+        unreadable: [],
+      };
+    },
   },
-});
+);

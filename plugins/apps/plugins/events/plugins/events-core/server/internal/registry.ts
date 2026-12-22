@@ -1,7 +1,8 @@
 import type { Registration } from "@plugins/framework/plugins/server-core/core";
 import type { FieldsRecord } from "@plugins/fields/core";
 import type { JobCtx } from "@plugins/infra/plugins/jobs/server";
-import type { ExtractionResult } from "../../core";
+import type { ExtractedEvent } from "../../core";
+import type { UnreadableEntry } from "./read-entries";
 
 /** What a source type is handed on every phase: its own row's validated config. */
 export interface ProbeContext<TConfig> {
@@ -44,16 +45,24 @@ export interface ProbeResult<TPayload> {
 }
 
 /**
- * What `extract` answers: the extraction, and whether it covers the whole source.
+ * What one `extract` call reports in full.
  *
- * `partial: true` says some of the source's entries could not be read, and
- * `flags` names them. The engine then stamps nothing as disappeared: an event
- * missing from a partial answer may be one of the unread entries. It lives here
- * and not on `ExtractionResultSchema` because that is also what a model's answer
- * is parsed with, and a model does not get to declare its own answer partial.
+ * `flags` is global to the run, never per event, and free text rather than a
+ * `{ code, message }`: a code would have to be a closed vocabulary of *things the
+ * date format cannot express*, which is unknowable in advance. One entry per
+ * limitation. Flags are a report, NOT a failure and NOT an escape hatch: an
+ * extractor that cannot do its job still throws.
+ *
+ * `unreadable` is what says whether `events` covers the whole source, and it is
+ * required so that every source type answers it: the entries `readEntries` set
+ * aside, or `[]`. When there are any, the engine names them in the run's caveats,
+ * stamps nothing as disappeared (a missing event may be an unread entry), and
+ * does not cache the run. No source type can do one of these without the others.
  */
-export interface SourceExtraction extends ExtractionResult {
-  partial?: boolean;
+export interface SourceExtraction {
+  events: ExtractedEvent[];
+  flags: string[];
+  unreadable: readonly UnreadableEntry[];
 }
 
 /**
@@ -81,8 +90,8 @@ export interface SourceExtraction extends ExtractionResult {
  * happily stamp `disappearedAt` on everything it previously found.
  *
  * `flags` is not a softer failure either: it reports what the extractor could not
- * EXPRESS, on a run that otherwise succeeded. An event it could not read at all
- * is omitted; an extraction it could not perform still throws.
+ * EXPRESS, on a run that otherwise succeeded. An entry it could not read goes in
+ * `unreadable`; an extraction it could not perform still throws.
  */
 export interface EventSourceType<TConfig = unknown, TPayload = unknown> {
   /** Matches the row's `type` column and the web `EventSources.Type` id. */
@@ -101,7 +110,7 @@ export interface EventSourceType<TConfig = unknown, TPayload = unknown> {
    *
    * Returns the source's FULL current set plus the session's `flags` — every
    * identity absent from `events` gets `disappearedAt` stamped, so an answer
-   * that is missing entries MUST say `partial: true`.
+   * that is missing entries MUST list them in `unreadable`.
    */
   extract(
     payload: TPayload,

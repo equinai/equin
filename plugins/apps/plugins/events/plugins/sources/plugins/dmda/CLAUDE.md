@@ -26,10 +26,11 @@ Monday. **The weekday is the year.**
 
 - **Running out of pages without the site's `done` throws** — never the rows we
   happen to hold.
-- **An unreadable date string throws; a row with no `date` key is omitted.**
-  These look alike and are opposites — one live row (id 1394) genuinely has no
-  date, while a format we stopped understanding would drain the source one row
-  at a time.
+- **A row whose date (or anything else) cannot be read is set aside and named
+  (`readEntries`); a row with no `date` is omitted.** These look alike and are
+  opposites — one live row (id 1394) genuinely has no date, while an unread date
+  means the listing was not read whole, so nothing is marked as gone. Most rows
+  unreadable, or no date on any of several visits, parks the source.
 - **The fingerprint covers identity fields only.** `picture` is a signed
   ActiveStorage blob URL; per-request churn in the cache key defeats it.
 
@@ -55,6 +56,12 @@ Monday. **The weekday is the year.**
   - Contributes: `external-services` "dmda"
   - Uses:
     - `apps/events/events-core.defineEventSourceType`
+    - `apps/events/events-core.EntriesRead`
+    - `apps/events/events-core.ProbeContext`
+    - `apps/events/events-core.ProbeResult`
+    - `apps/events/events-core.readEntries`
+    - `apps/events/events-core.UnreadableEntry`
+    - `apps/events/events-core.unreadableKey`
     - `infra/jobs.NonRetryableError`
     - `integrations/billing.defineExternalService`
     - `integrations/billing.ExternalService`

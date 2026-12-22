@@ -6427,11 +6427,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/endpoints.implement`
               - `infra/entities.defaultNow`
               - `infra/entities.defineEntity`
+              - `infra/jobs.NonRetryableError`
               - `network/live.serveCollection`
               - `network/live.serveValue`
               - `tasks/task-category.TaskCategory`
             - DB schema: `plugins/apps/plugins/events/plugins/events-core/server/internal/tables.ts`
             - Exports (types):
+              - `EntriesRead`
               - `EventSourceType`
               - `EventWriteInput`
               - `ProbeContext`
@@ -6440,6 +6442,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RefreshRunner`
               - `SourceExtraction`
               - `TouchedEvent`
+              - `UnreadableEntry`
               - `UpsertEventsResult`
             - Exports (values):
               - `_eventSourceRunEvents`
@@ -6455,10 +6458,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `listRunEvents`
               - `listSources`
               - `markEventsDisappeared`
+              - `nameSome`
+              - `readEntries`
               - `reanchorRecurringEvents`
               - `registerRefreshRunner`
               - `requireRun`
               - `requireSource`
+              - `unreadableCaveat`
+              - `unreadableKey`
               - `updateSource`
               - `upsertEvents`
             - Resources:
@@ -6509,7 +6516,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `EventSourceRunEvent`
               - `EventSourceRunRow`
               - `ExtractedEvent`
-              - `ExtractionResult`
               - `ExtractionStatus`
               - `ListedEvent`
               - `RefreshAllResult`
@@ -6550,7 +6556,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `externalUrl`
               - `ExtractedEventSchema`
               - `EXTRACTION_STATUSES`
-              - `ExtractionResultSchema`
               - `extractionStatus`
               - `getEventSource`
               - `listEventSources`
@@ -6617,8 +6622,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Register: `defineJob('events.reanchor')`
         - **`refresh`** — Events refresh engine: the main-only cadence tick and the per-source refresh job, the probe/extract runSource pipeline (fingerprint cache → upsert diff → soft disappearance), the run ledger, terminal/transient error classification onto the source row, and the retention sweeps for events + runs.
           - Server:
-            - Uses: 21 symbols — full list in [`plugins/apps/plugins/events/plugins/refresh/REFERENCE.md`](../plugins/apps/plugins/events/plugins/refresh/REFERENCE.md)
-              - `apps/events/events-core` ×12
+            - Uses: 22 symbols — full list in [`plugins/apps/plugins/events/plugins/refresh/REFERENCE.md`](../plugins/apps/plugins/events/plugins/refresh/REFERENCE.md)
+              - `apps/events/events-core` ×13
               - `infra/jobs` ×4
               - `database` ×2
               - `infra/retention` ×2
@@ -6771,6 +6776,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Contributes: `external-services` "coworkmeet"
                 - Uses:
                   - `apps/events/events-core.defineEventSourceType`
+                  - `apps/events/events-core.EntriesRead`
+                  - `apps/events/events-core.ProbeContext`
+                  - `apps/events/events-core.ProbeResult`
+                  - `apps/events/events-core.readEntries`
+                  - `apps/events/events-core.UnreadableEntry`
+                  - `apps/events/events-core.unreadableKey`
                   - `infra/jobs.NonRetryableError`
                   - `integrations/billing.defineExternalService`
                   - `integrations/billing.ExternalService`
@@ -6803,6 +6814,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Contributes: `external-services` "dmda"
                 - Uses:
                   - `apps/events/events-core.defineEventSourceType`
+                  - `apps/events/events-core.EntriesRead`
+                  - `apps/events/events-core.ProbeContext`
+                  - `apps/events/events-core.ProbeResult`
+                  - `apps/events/events-core.readEntries`
+                  - `apps/events/events-core.UnreadableEntry`
+                  - `apps/events/events-core.unreadableKey`
                   - `infra/jobs.NonRetryableError`
                   - `integrations/billing.defineExternalService`
                   - `integrations/billing.ExternalService`
@@ -6850,6 +6867,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Contributes: `external-services` "salsanueva"
                 - Uses:
                   - `apps/events/events-core.defineEventSourceType`
+                  - `apps/events/events-core.EntriesRead`
+                  - `apps/events/events-core.nameSome`
+                  - `apps/events/events-core.ProbeContext`
+                  - `apps/events/events-core.ProbeResult`
+                  - `apps/events/events-core.readEntries`
+                  - `apps/events/events-core.SourceExtraction`
+                  - `apps/events/events-core.UnreadableEntry`
+                  - `apps/events/events-core.unreadableKey`
                   - `infra/jobs.NonRetryableError`
                   - `integrations/billing.defineExternalService`
                   - `integrations/billing.ExternalService`
@@ -49653,8 +49678,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 125 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
-          - `apps` ×39
+        - Imported by: 126 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+          - `apps` ×40
           - `conversations` ×21
           - `infra` ×17
           - `debug` ×14
