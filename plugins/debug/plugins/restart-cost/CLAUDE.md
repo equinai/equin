@@ -19,6 +19,12 @@ replay settled; `isRestartCost`, `server/internal/fold.ts`). A tab's item held
 in its wait is not counted: it is the latency that one tab saw — once per open
 tab, of work a server finding already counts (or of a page load, or a plain
 network drop) — and its restart's `live-again` report already alerts on it.
+Nor is a tab's item in no wait of its own: slow-ops judges a tab's item by its
+tab alone (`Finding.seenBy`), so none can be held `via: "restart"`. Until
+2026-12-22 such an item fell through to the server's window: one `/files` tab
+suspended for 2 h 32 min woke 5 min after a restart, its items "overlapped"
+the replay, and they took all ten slots of 2026-12-21 (`update billing.meters`
+2,388,353 s in an 86,400 s day; report-1797898800-sw7ewr).
 Background work is never held, so never here either.
 
 An op's cost is its **own** time (`Finding.ms`); an op-rate burst's is its

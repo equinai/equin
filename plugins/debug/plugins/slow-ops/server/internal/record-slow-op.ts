@@ -216,9 +216,18 @@ export async function recordSlowOpBatch(
 /** A per-op item as a finding (./findings.ts): its wall window ends where it was recorded. */
 function findingOf(input: RecordSlowOpInput, occurredAt: Date): Finding {
   const endMs = occurredAt.getTime();
-  const background = isBackgroundInput(input);
   return {
     source: "slow-op",
+    seenBy:
+      input.source === "client-slow-op"
+        ? {
+            by: "tab",
+            ...(input.during !== undefined && { during: input.during }),
+          }
+        : {
+            by: "server",
+            ...(isBackgroundInput(input) && { background: true as const }),
+          },
     key: `${input.operationKind} ${input.operation}`,
     what:
       `${input.operationKind} ${input.operation} ` +
@@ -234,9 +243,7 @@ function findingOf(input: RecordSlowOpInput, occurredAt: Date): Finding {
     ...(input.ownSplit && { ownSplit: input.ownSplit }),
     startMs: endMs - input.durationMs,
     endMs,
-    ...(input.during !== undefined && { during: input.during }),
     ...(input.waitKind === "queue" && { queued: true as const }),
-    ...(background && { background: true as const }),
   };
 }
 
@@ -264,7 +271,7 @@ async function reportBatch(admitted: readonly FoldItem[]): Promise<void> {
   // report of the same batch must already see them.
   const rest: typeof judged = [];
   for (const j of judged) {
-    if (j.finding.during !== undefined)
+    if (j.item.input.during !== undefined)
       holdFinding(j.finding, { kind: "evidence", via: "tab" });
     else rest.push(j);
   }

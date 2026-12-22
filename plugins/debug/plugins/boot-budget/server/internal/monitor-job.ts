@@ -82,6 +82,7 @@ export const bootBudgetMonitorJob = defineJob({
         fileFinding(
           {
             source: "boot-budget",
+            seenBy: { by: "server" },
             key: span.id,
             what: message,
             ms: span.durationMs,

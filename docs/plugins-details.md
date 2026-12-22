@@ -44848,8 +44848,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `Core.Root`
           - `Core.Boot`
-        - Slot contributors: 59 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `Core.Root` ×57
+        - Slot contributors: 60 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `Core.Root` ×58
           - `Core.Boot` ×2
       - Core:
         - Uses:
@@ -44942,8 +44942,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenPageCanFetch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 135 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `primitives` ×31
+        - Imported by: 136 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `primitives` ×32
           - `apps` ×24
           - `ui` ×11
           - `reports` ×10
@@ -72158,18 +72158,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Test helpers:
             - Core: `@plugins/primitives/plugins/perfs/plugins/page-clock/core/testing`
               - `clockReadingAt` — A clock reading for a test that does not stub the clocks: the timeline at `perf` while the wall clock read `epoch`.
-        - **`page-pauses`** — Was this page paused during a span of wall-clock time? pausesDuring(start, end): how long it was hidden or frozen inside it (visibilitychange, Page Lifecycle freeze), and how long its main thread was stalled outside that (long animation frames ≥ 1 s, the bar main-thread-stall files its own slow-op at) — the one record every client latency consumer reads instead of tracking visibility itself; stallsKnownThrough(end) resolves once that record holds every long frame that ended by `end` (an entry reaches the page late, after its frame), which is when a span ending there may be judged.
+        - **`page-pauses`** — Was this page paused during a span of wall-clock time? pausesDuring(start, end): how long it was hidden or frozen inside it (visibilitychange, Page Lifecycle freeze), and how long its main thread was stalled outside that (long animation frames ≥ 1 s, the bar main-thread-stall files its own slow-op at, or ≥ 5 s in which its thread ran nothing, as when the browser suspends a page without telling it) — the one record every client latency consumer reads instead of tracking visibility itself; stallsKnownThrough(end) resolves once that record holds every long frame that ended by `end` (an entry reaches the page late, after its frame), which is when a span ending there may be judged.
+          - Web:
+            - Contributes: `Core.Root` → `PageBeat`
+            - Exports (types): `PagePauses`
+            - Exports (values):
+              - `pausesDuring`
+              - `SILENCE_MIN_MS`
+              - `STALL_MIN_MS`
+              - `stallsKnownThrough`
           - Cross-plugin:
             - Imported by:
               - `debug/latency-ledger`
               - `debug/slow-ops`
               - `network/live/live-state`
-          - Web:
-            - Exports (types): `PagePauses`
-            - Exports (values):
-              - `pausesDuring`
-              - `STALL_MIN_MS`
-              - `stallsKnownThrough`
         - **`scheduler`** — Main-thread scheduling primitives (yieldToMain: scheduler.yield → postTask → setTimeout(0)) for cooperative boot/work batching.
           - Cross-plugin:
             - Imported by: `framework/web-core`

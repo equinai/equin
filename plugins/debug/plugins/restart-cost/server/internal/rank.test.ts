@@ -11,6 +11,7 @@ function held(
     via,
     finding: {
       source: "slow-op",
+      seenBy: { by: "server" },
       key: "loader prototypes.list",
       what: "loader prototypes.list 4000ms (threshold 2000ms)",
       ms: 4000,
@@ -48,7 +49,9 @@ describe("isRestartCost", () => {
   test("only a server finding held in the restart replay counts", () => {
     expect(isRestartCost(held())).toBe(true);
     // A tab's item: that tab's latency, once per tab — never summed.
-    expect(isRestartCost(held({ during: "w" }, "tab"))).toBe(false);
+    expect(
+      isRestartCost(held({ seenBy: { by: "tab", during: "w" } }, "tab")),
+    ).toBe(false);
   });
 });
 

@@ -1328,6 +1328,7 @@
   {"list":"framework.web-sdk.root","plugin":"primitives.dom.reload-readiness","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"primitives.dom.viewport-insets","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"primitives.dom.web-storage","fact":{"slot":{"$code":true}}},
+  {"list":"framework.web-sdk.root","plugin":"primitives.perfs.page-pauses","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"primitives.scope.render-origin","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"primitives.shortcuts","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"primitives.text-editor.paste-images","fact":{"component":{"$code":true},"scope":"each"}},

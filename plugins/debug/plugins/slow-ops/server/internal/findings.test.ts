@@ -33,6 +33,7 @@ const replayed: ReplaySettled = {
 function server(startMs: number, endMs: number): Finding {
   return {
     source: "slow-op",
+    seenBy: { by: "server" },
     key: "db x",
     what: "db x 900ms",
     ms: 900,
@@ -45,10 +46,24 @@ describe("judgeFinding", () => {
   test("a tab's item during its wait is evidence, whatever the server knows", async () => {
     expect(
       await judgeFinding(
-        { ...server(0, 1), during: "page-load-1" },
+        { ...server(0, 1), seenBy: { by: "tab", during: "page-load-1" } },
         restartOf("never-ready"),
       ),
     ).toEqual({ kind: "evidence", via: "tab" });
+  });
+
+  test("a tab's item in no wait of its tab is never the restart's, though it spans it", async () => {
+    // A tab asleep since long before this process, woken after its restart.
+    expect(
+      await judgeFinding(
+        {
+          ...server(READY - 9_000_000, READY + 300_000),
+          key: "update billing.meters",
+          seenBy: { by: "tab" },
+        },
+        restartOf(replayed),
+      ),
+    ).toEqual({ kind: "standalone" });
   });
 
   test("a server finding inside the replay is evidence of the restart", async () => {
@@ -99,7 +114,10 @@ describe("judgeFinding", () => {
   test("background work spanning the replay still files (nobody waits on it)", async () => {
     expect(
       await judgeFinding(
-        { ...server(READY - 60_000, READY + 600_000), background: true },
+        {
+          ...server(READY - 60_000, READY + 600_000),
+          seenBy: { by: "server", background: true },
+        },
         restartOf(replayed),
       ),
     ).toEqual({ kind: "standalone" });
@@ -147,13 +165,26 @@ describe("findings book", () => {
     const now = { t: READY + 20_000 };
     const { b } = book(now);
     b.note(
-      { ...server(READY + 1_000, READY + 2_000), during: "w1", ms: 2_000 },
+      {
+        ...server(READY + 1_000, READY + 2_000),
+        seenBy: { by: "tab", during: "w1" },
+        ms: 2_000,
+      },
       { kind: "evidence", via: "tab" },
     );
     // Another tab's wait: not this one's.
     b.note(
-      { ...server(READY + 1_000, READY + 2_000), during: "w2" },
+      {
+        ...server(READY + 1_000, READY + 2_000),
+        seenBy: { by: "tab", during: "w2" },
+      },
       { kind: "evidence", via: "tab" },
+    );
+    // A tab's item in no wait, though it spans this one.
+    b.note(
+      { ...server(READY - 9_000_000, READY + 2_000), seenBy: { by: "tab" } },
+      { kind: "standalone" },
+      "report-y",
     );
     b.note(server(READY + 500, READY + 900), {
       kind: "evidence",
@@ -208,6 +239,7 @@ describe("findings book", () => {
     b.note(
       {
         source: "boot-budget",
+        seenBy: { by: "server" },
         key: "onReady:conversations",
         what: "onReady:conversations — 1800ms boot",
         ms: 1_800,
@@ -218,7 +250,7 @@ describe("findings book", () => {
     );
     // Unrelated: another tab's item.
     b.note(
-      { ...server(READY, READY + 1), during: "w9" },
+      { ...server(READY, READY + 1), seenBy: { by: "tab", during: "w9" } },
       { kind: "evidence", via: "tab" },
     );
     await new Promise((r) => setTimeout(r, 5));
@@ -233,6 +265,7 @@ describe("findings book", () => {
     b.note(
       {
         source: "op-rate",
+        seenBy: { by: "server" },
         key: "db q",
         what: "db q — 900 calls",
         startMs: READY - 1,

@@ -428,8 +428,8 @@ An umbrella is a grouping shell that nests related sub-plugins under `plugins/`.
   - Slots:
     - `Core.Root`
     - `Core.Boot`
-  - Slot contributors: 59 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `Core.Root` ×57
+  - Slot contributors: 60 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `Core.Root` ×58
     - `Core.Boot` ×2
 - Core:
   - Uses:
@@ -522,8 +522,8 @@ An umbrella is a grouping shell that nests related sub-plugins under `plugins/`.
     - `whenPageCanFetch`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/shadow --shadow`
-  - Imported by: 135 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives` ×31
+  - Imported by: 136 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives` ×32
     - `apps` ×24
     - `ui` ×11
     - `reports` ×10

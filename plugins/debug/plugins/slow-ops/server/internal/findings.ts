@@ -18,8 +18,12 @@ import {
 // background work nobody waited on, and files as before.
 //
 // Who knows a person waited:
-// - the TAB, for its own items: the queue stamps `during` (sink's
-//   `userWaitDuring`) — the tab's page load or recovery was pending;
+// - the TAB, for its own items (`seenBy: { by: "tab" }`): the queue stamps
+//   `during` (sink's `userWaitDuring`) — the tab's page load or recovery was
+//   pending. An item without one happened in no wait of its tab, whatever this
+//   process was doing: it is never judged against the restart replay (on
+//   2026-12-21 a tab asleep for 2 h 32 min woke 5 min after a restart and its
+//   528 items, "overlapping" the replay, were held as that restart's work);
 // - the SERVER, for its own findings: its restart replay — from ready (the
 //   gateway swaps this backend in and every tab's socket drops) to the replay
 //   settled, when any tab replayed (`whenReplaySettled`: not `no-replay`).
@@ -28,9 +32,26 @@ import {
 // Cost reports (op-time, op-rate's steady and hour windows, …) never ask:
 // sustained or wasted work is worth a report whoever waited.
 
+/**
+ * Who measured a finding, and so who knows whether a person waited through it.
+ * Required: a tab's item has no spelling that reaches the server's window, and
+ * a server's none that claims a tab's wait.
+ */
+export type SeenBy =
+  /** `during`: the tab's user wait it happened in, when it happened in one. */
+  | { by: "tab"; during?: string }
+  /**
+   * `background`: background work by its own kind (a `bg` pass, a `job` run,
+   * or an op one of them issued): nobody waits on it, so it files whenever it
+   * overlaps — an 11-minute stream that merely spans a restart is not the
+   * restart's.
+   */
+  | { by: "server"; background?: true };
+
 /** One per-op finding, as its monitor would have filed it. */
 export interface Finding {
   source: FindingSource;
+  seenBy: SeenBy;
   /**
    * The op it is about, as its monitor names it — one key per op whatever the
    * occurrence (`loader prototypes.list`, `push deliver:x`, an op-rate
@@ -57,14 +78,6 @@ export interface Finding {
   /** Wall clock (epoch ms). */
   startMs: number;
   endMs: number;
-  /** A tab's item: the user wait it happened during (`during`). */
-  during?: string;
-  /**
-   * Background work by its own kind (a `bg` pass, a `job` run, or an op one of
-   * them issued): nobody waits on it, so it files whenever it overlaps — an
-   * 11-minute stream that merely spans a restart is not the restart's.
-   */
-  background?: true;
 }
 
 /** Where a finding goes. */
@@ -111,7 +124,8 @@ export function createRestartWindow(src: RestartSource): () => RestartWindow {
 }
 
 /**
- * Judge one finding. A tab's item during its wait is evidence at once; a
+ * Judge one finding. A tab's item is judged by its tab alone: evidence of the
+ * wait it happened in, else standalone. A
  * server finding is judged against the restart replay — awaited while it is
  * still unsettled (≤ its herd wait plus ceiling, ~33 s), since until then
  * nobody can say whether any tab replayed.
@@ -120,8 +134,11 @@ export async function judgeFinding(
   f: Finding,
   restart: () => RestartWindow,
 ): Promise<FindingVerdict> {
-  if (f.during !== undefined) return { kind: "evidence", via: "tab" };
-  if (f.background === true) return { kind: "standalone" };
+  if (f.seenBy.by === "tab")
+    return f.seenBy.during !== undefined
+      ? { kind: "evidence", via: "tab" }
+      : { kind: "standalone" };
+  if (f.seenBy.background === true) return { kind: "standalone" };
   let w = restart();
   // Before ready the predecessor still serves every tab: nobody waits on this
   // process yet (a slow `onReadyBlocking` hook delays the deploy, not a tab).
@@ -219,8 +236,9 @@ export function createFindingsBook(deps: {
     startedAt: number,
     filedAt: number,
   ): ReportFinding["via"] | null {
-    if (r.finding.during !== undefined)
-      return r.finding.during === waitId ? "tab" : null;
+    const { seenBy } = r.finding;
+    // Another tab's item, or one its own tab saw in no wait, says nothing here.
+    if (seenBy.by === "tab") return seenBy.during === waitId ? "tab" : null;
     const held = r.verdict.kind === "evidence";
     const windowEnd = held ? filedAt + WINDOW_PAST_FILING_MS : filedAt;
     const overlaps =

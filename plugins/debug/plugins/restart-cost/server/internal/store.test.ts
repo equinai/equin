@@ -55,6 +55,7 @@ function held(
     via: "restart",
     finding: {
       source: "slow-op",
+      seenBy: { by: "server" },
       key,
       what: `${key} ${ms}ms`,
       ms,

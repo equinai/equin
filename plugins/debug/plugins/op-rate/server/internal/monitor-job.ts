@@ -440,6 +440,7 @@ export const opRateMonitorJob = defineJob({
           await fileFinding(
             {
               source: "op-rate",
+              seenBy: { by: "server" },
               key: `${h.kind} ${h.label}`,
               what: message,
               // The burst's cost, so a restart's held findings rank by time
