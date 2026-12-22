@@ -9,6 +9,7 @@ export const releasePresentation = FieldPresentation.Register({
   fields: {
     release: {
       cell: (_state, row) => <ReleaseCell row={row} />,
+      drawnValue: (state) => state,
     },
   },
 });

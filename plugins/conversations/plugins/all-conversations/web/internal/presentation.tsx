@@ -63,7 +63,14 @@ export function useConversationModelOptions(): LiveFieldOptionsRead {
 export const conversationPresentation = FieldPresentation.Register({
   owner: conversationsEntityRef,
   fields: {
-    status: { cell: (_status, conv) => <StatusCell conv={conv} /> },
+    status: {
+      cell: (_status, conv) => <StatusCell conv={conv} />,
+      // An unverified live status draws its "unknown" dot beside it.
+      drawnValue: (status, conv) =>
+        conv.statusUnverifiedSince !== null && status !== "done"
+          ? `unverified ${status}`
+          : status,
+    },
     model: { useOptions: useConversationModelOptions },
   },
 });

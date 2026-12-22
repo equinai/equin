@@ -13,6 +13,7 @@ export const gitPresentation = FieldPresentation.Register({
       width: "28px",
       align: "center",
       cell: (badge) => (badge === null ? null : <GitBadgeCell badge={badge} />),
+      drawnValue: (badge) => badge,
     },
     changed: { visible: false },
   },

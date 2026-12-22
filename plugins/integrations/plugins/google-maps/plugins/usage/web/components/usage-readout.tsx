@@ -77,6 +77,7 @@ const FIELDS: FieldDef<UsageRow>[] = [
     cell: (r) => (
       <Badge variant={STATE_VARIANT[r.state]}>{STATE_LABEL[r.state]}</Badge>
     ),
+    drawnValue: (r) => r.state,
     filterable: true,
     width: "8rem",
   },

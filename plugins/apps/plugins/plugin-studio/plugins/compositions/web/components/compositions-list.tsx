@@ -281,6 +281,9 @@ function CompositionsDataView({
             </ToggleChip>
           );
         },
+        // The chip's words follow the mode. Main's inert chip says the same
+        // word as any other unserved one, so it hides with them.
+        drawnValue: (it) => it.serve,
         sortable: true,
         filterable: true,
       },

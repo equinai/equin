@@ -89,6 +89,7 @@ const overrides = fieldOverrides(siteMessagesInbox, {
       const chip = notifyChip(m);
       return <Badge variant={chip.variant}>{chip.label}</Badge>;
     },
+    drawnValue: (m) => notifyChip(m).label,
     width: "9rem",
   },
   deploymentId: { visible: false, filterable: false, groupable: false },

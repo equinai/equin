@@ -138,6 +138,7 @@ function buildFields(rows: readonly TriggerRow[]): FieldDef<TriggerRow>[] {
           {r.eventName}
         </Text>
       ),
+      drawnValue: (r) => r.eventName,
       sortable: true,
       filterable: true,
       width: "minmax(8rem,14rem)",
@@ -154,6 +155,7 @@ function buildFields(rows: readonly TriggerRow[]): FieldDef<TriggerRow>[] {
           {r.dangling && <Badge variant="failed">dangling</Badge>}
         </Inline>
       ),
+      drawnValue: (r) => (r.dangling ? `${r.jobName} · dangling` : r.jobName),
       primary: true,
       sortable: true,
       filterable: true,

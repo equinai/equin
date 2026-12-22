@@ -87,6 +87,7 @@ export const auditCommandPresentation = FieldPresentation.Register({
     grant: {
       width: "11rem",
       cell: (grant) => (grant === null ? null : <IdChip id={grant} />),
+      drawnValue: (grant) => grant,
     },
     sql: {
       width: "minmax(0,1fr)",

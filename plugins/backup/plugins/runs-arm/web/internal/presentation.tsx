@@ -43,6 +43,7 @@ export const backupRunPresentation = FieldPresentation.Register({
   fields: {
     status: {
       cell: (status) => <Badge variant="muted">{status}</Badge>,
+      drawnValue: (status) => status,
       visible: false,
       width: "8rem",
     },

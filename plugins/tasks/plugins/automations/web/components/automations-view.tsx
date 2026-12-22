@@ -91,6 +91,7 @@ export function AutomationsView({
         filterable: true,
         // Its open task, as the badge.
         cell: (r) => <BusyBadge entry={r} />,
+        drawnValue: openOf,
       },
       {
         id: "schedule",

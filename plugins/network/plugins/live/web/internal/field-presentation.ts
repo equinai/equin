@@ -94,6 +94,14 @@ export interface FieldPresentationSpec<V, Row> {
    */
   token?: (value: V, row: Row, context: FieldCellContext) => ReactNode;
   /**
+   * What `cell` / `token` draws, from the field's value (and the row), as one
+   * comparable value (`null`: nothing). A row view leaves out what most rows
+   * draw alike, comparing a field drawn by its own cell by this — never its
+   * value; absent, such a field is never left out (data-view
+   * `FieldDef.drawnValue`).
+   */
+  drawnValue?: (value: V, row: Row) => string | null;
+  /**
    * `true`: the renderers are handed the field's EXTENT (`context.extent`) —
    * the smallest and largest number it holds across the rows the view shows,
    * computed once per view and only for such a field — so a cell can draw

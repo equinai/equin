@@ -96,6 +96,7 @@ const overrides = fieldOverrides(claudeCliCalls, {
     cell: (r) => (
       <StatusDot tone={r.status === "error" ? "failed" : "success"} />
     ),
+    drawnValue: (r) => (r.status === "error" ? "error" : "ok"),
     width: "2rem",
   },
   createdAt: {
@@ -108,6 +109,7 @@ const overrides = fieldOverrides(claudeCliCalls, {
         {r.sourceName}
       </Badge>
     ),
+    drawnValue: (r) => r.sourceName,
     width: "12rem",
   },
   model: {
@@ -115,6 +117,7 @@ const overrides = fieldOverrides(claudeCliCalls, {
       const meta = modelMeta(r.model);
       return <Badge colorClass={familyClass(meta.family)}>{meta.label}</Badge>;
     },
+    drawnValue: (r) => modelMeta(r.model).label,
     width: "8rem",
   },
   durationMs: {

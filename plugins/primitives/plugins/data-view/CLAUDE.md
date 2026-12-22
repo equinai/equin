@@ -2680,6 +2680,10 @@ provider: chip presentation, nothing elided.
   - A scalar draws nothing — a list slot keeps its width, a subtitle term is
     dropped with its separator (`isElidedRead`); a multi-value draws its other
     values.
+  - A field drawing itself (own `cell` / `token`) is compared by its
+    `drawnValue(row)` (what it draws, left out whole), never its `value` —
+    rows sharing a value may draw different things. Without `drawnValue` it
+    is never left out.
   - Guards in `computeElided`: only passed term fields that present as chips and
     are not editable; no row may have the field empty; only when
     `rowsComplete === true`; never below 3 rows.

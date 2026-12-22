@@ -190,7 +190,7 @@ function renderers(
   spec: FieldPresentationSpec<unknown, unknown> | undefined,
   read: (row: unknown) => unknown,
   clock: ClockForm | null = null,
-): Pick<FieldDef<unknown>, "cell" | "token" | "extent"> {
+): Pick<FieldDef<unknown>, "cell" | "token" | "extent" | "drawnValue"> {
   if (spec === undefined) return {};
   const over =
     (
@@ -223,6 +223,16 @@ function renderers(
     ...(spec.cell !== undefined ? { cell: over(spec.cell) } : {}),
     ...(spec.token !== undefined ? { token: over(spec.token) } : {}),
     ...(spec.extent === true ? { extent: true as const } : {}),
+    // What the cell draws, over the same read (a row holding none draws
+    // nothing). A clock field's cell ticks: it is never a chip, never elided.
+    ...(spec.drawnValue !== undefined && clock === null
+      ? {
+          drawnValue: (row: unknown) => {
+            const value = read(row);
+            return value === undefined ? null : spec.drawnValue!(value, row);
+          },
+        }
+      : {}),
   };
 }
 
@@ -649,6 +659,9 @@ function ClientValuesLevel(props: {
           : {}),
         ...(f.cell === entry.placeholder.cell ? { cell: built.cell } : {}),
         ...(f.token === entry.placeholder.token ? { token: built.token } : {}),
+        ...(f.drawnValue === entry.placeholder.drawnValue
+          ? { drawnValue: built.drawnValue }
+          : {}),
       } as FieldDef<unknown>;
       if (split !== undefined) return { ...next, rowState: split.rowState };
       return read.kind === "failed"
@@ -722,12 +735,19 @@ export function listSchema(input: {
         optionsWindow: _window,
         ...rest
       } = f;
-      return (
+      // A cell the override draws is described by the override alone: the
+      // declaration's `drawnValue` spoke of the cell it replaces.
+      const drawsAnew =
+        override.cell !== undefined || override.token !== undefined;
+      const { drawnValue: _stale, ...undrawn } =
         override.optionsResult === undefined &&
         override.optionsWindow === undefined
-          ? { ...f, ...override }
-          : { ...rest, ...override }
-      ) as FieldDef<unknown>;
+          ? f
+          : (rest as FieldDef<unknown>);
+      return {
+        ...(drawsAnew ? undrawn : { ...undrawn, drawnValue: f.drawnValue }),
+        ...override,
+      } as FieldDef<unknown>;
     });
   }
   const all = [...base, ...(extraFields ?? [])];

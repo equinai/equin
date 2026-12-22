@@ -157,6 +157,7 @@ function SitesBody({
         type: "avatar",
         value: (d) => siteName(d),
         cell: (d) => <SiteMark name={siteName(d)} size="sm" />,
+        drawnValue: (d) => siteName(d),
         sortable: false,
         filterable: false,
       },
@@ -189,6 +190,7 @@ function SitesBody({
         options: SITE_STATUS_OPTIONS,
         value: (d) => statusOf(d.id),
         cell: (d) => <SiteStatusPill status={statusOf(d.id)} />,
+        drawnValue: (d) => statusOf(d.id),
       },
       {
         // The commit the newest run deployed.

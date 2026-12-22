@@ -100,6 +100,7 @@ const overrides = fieldOverrides(reportsList, {
         {r.kind}
       </Badge>
     ),
+    drawnValue: (r) => r.kind,
     width: "10rem",
   },
   source: {
@@ -111,15 +112,19 @@ const overrides = fieldOverrides(reportsList, {
           {r.source}
         </Badge>
       ),
+    drawnValue: (r) =>
+      isUntrustedReportSource(r.source) ? "website visitor" : r.source,
     width: "10rem",
   },
   noise: {
     cell: (r) => (r.noise ? <Badge variant="attention">noise</Badge> : null),
+    drawnValue: (r) => String(r.noise),
     width: "6rem",
   },
   rateLimited: {
     cell: (r) =>
       r.rateLimited ? <Badge variant="failed">rate-limited</Badge> : null,
+    drawnValue: (r) => String(r.rateLimited),
     width: "8rem",
   },
   // The lifetime total, beside the recent count (`extraFields`): sortable,
@@ -142,6 +147,8 @@ const overrides = fieldOverrides(reportsList, {
   },
   fixState: {
     cell: (r) => <FixStateBadge report={r} />,
+    drawnValue: (r) =>
+      r.fixCommit === null ? r.fixState : `${r.fixState} ${r.fixCommit}`,
     width: "9rem",
   },
   message: { visible: false },

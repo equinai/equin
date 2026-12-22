@@ -238,14 +238,20 @@ const queueOverrides = fieldOverrides(jobs, {
         </Inline>
       );
     },
+    drawnValue: (r) => {
+      const problem = problemOf(r);
+      return problem === null ? r.state : `${r.state} · ${problem}`;
+    },
     width: "max-content",
   },
   jobName: {
     cell: (r) => <JobBadge name={r.jobName} />,
+    drawnValue: (r) => r.jobName,
     width: "minmax(8rem,16rem)",
   },
   hold: {
     cell: (r) => (r.hold === null ? null : <HoldBadge hold={r.hold} />),
+    drawnValue: (r) => r.hold,
     width: "max-content",
   },
   attempts: {
@@ -283,14 +289,17 @@ const queueOverrides = fieldOverrides(jobs, {
 const historyOverrides = fieldOverrides(jobRuns, {
   outcome: {
     cell: (r) => <StatusLabel status={r.outcome} />,
+    drawnValue: (r) => r.outcome,
     width: "max-content",
   },
   jobName: {
     cell: (r) => <JobBadge name={r.jobName} />,
+    drawnValue: (r) => r.jobName,
     width: "minmax(8rem,16rem)",
   },
   hold: {
     cell: (r) => (r.hold === null ? null : <HoldBadge hold={r.hold} />),
+    drawnValue: (r) => r.hold,
     width: "max-content",
   },
   attempt: {

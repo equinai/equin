@@ -247,6 +247,14 @@ function liveWhen(state: MeterState): string {
   }
 }
 
+/** What `SourceTag` draws, as one value (its dot's tone and its words). */
+export function sourceTagDrawn(item: BillingItem): string {
+  const source = item.row.meter.source;
+  return source === "live"
+    ? `${SOURCE_LABEL[source]}${liveWhen(item.state)} (${liveTone(item.state)})`
+    : SOURCE_LABEL[source];
+}
+
 /** How the value is known: a dot and its words, the reason on hover. */
 export function SourceTag({ item }: { item: BillingItem }): ReactElement {
   const source = item.row.meter.source;

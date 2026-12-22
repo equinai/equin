@@ -161,6 +161,7 @@ function DeploymentsBody({
         options: SITE_STATUS_OPTIONS,
         value: (d) => statusOf(d.id),
         cell: (d) => <SiteStatusPill status={statusOf(d.id)} />,
+        drawnValue: (d) => statusOf(d.id),
       },
       {
         id: "commit",

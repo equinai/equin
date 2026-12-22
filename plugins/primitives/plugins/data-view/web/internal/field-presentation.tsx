@@ -53,8 +53,13 @@ function scalarKey(value: FieldValue): ValueKey | null {
  * {@link ELISION_THRESHOLD} of the rows — and ONLY when no row has the field
  * empty: with a blank beside it an elided cell would read as "no value" too,
  * and the two would be indistinguishable. A multi-value field (`values`) is
- * counted per member (a tag most rows carry); its own `cell` override, which
- * the elision cannot filter, makes it no candidate.
+ * counted per member (a tag most rows carry).
+ *
+ * A field that draws itself (its own `cell` or `token`) is compared by what
+ * it draws, never by its value: two rows sharing a value ("resting") may draw
+ * different things ("2 days", "5 days"). It is a candidate only when it
+ * declares that drawing (`drawnValue`) — one key per row, the whole read left
+ * out when it is the common one.
  *
  * `complete` is whether `rows` is the whole set: a paged read's share of a
  * value changes as pages land, so nothing is elided until it is read to its
@@ -74,8 +79,18 @@ export function computeElided(
     if (!isChip(field)) continue;
     const counts = new Map<ValueKey, number>();
     let empty = false;
-    if (field.values) {
-      if (field.cell) continue;
+    const drawn = drawnKeyOf(field);
+    if (drawn === "undeclared") continue;
+    if (drawn !== null) {
+      for (const row of rows) {
+        const key = drawn(row);
+        if (key === null) {
+          empty = true;
+          break;
+        }
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    } else if (field.values) {
       for (const row of rows) {
         const values = field.values(row);
         if (values.length === 0) {
@@ -111,6 +126,31 @@ export function computeElided(
     }
   }
   return out;
+}
+
+/**
+ * How a field that draws itself is compared: its declared `drawnValue` as a
+ * key, `"undeclared"` (never left out — what it draws is unknown), or `null`
+ * for a field drawn by its type's cell (compared by its value).
+ */
+function drawnKeyOf(
+  field: FieldDef<unknown>,
+): ((row: unknown) => ValueKey | null) | "undeclared" | null {
+  const drawsItself = field.cell !== undefined || field.token !== undefined;
+  const drawnValue = field.drawnValue;
+  if (!drawsItself) {
+    if (drawnValue !== undefined) {
+      // No flaw: what a cell draws is code, so the value naming it can only
+      // be declared beside it — a declaration with no cell names nothing.
+      throw new Error(
+        `[data-view] field "${field.id}" declares drawnValue but draws no cell of its own ` +
+          `(\`cell\` / \`token\`): its type's cell draws its value, which is what is compared.`,
+      );
+    }
+    return null;
+  }
+  if (drawnValue === undefined) return "undeclared";
+  return (row) => scalarKey(drawnValue(row));
 }
 
 export interface FieldPresentationProviderProps {
@@ -175,6 +215,9 @@ export function isElidedRead(
 ): boolean {
   const key = p.elided.get(field.id);
   if (key === undefined) return false;
+  const drawn = drawnKeyOf(field);
+  if (drawn === "undeclared") return false;
+  if (drawn !== null) return drawn(row) === key;
   if (field.values) {
     const values = field.values(row);
     return values.length > 0 && values.every((v) => v === key);
@@ -190,5 +233,7 @@ export function visibleValues(
 ): readonly string[] | undefined {
   const key = p.elided.get(field.id);
   if (key === undefined || values === undefined) return values;
+  // A field drawing itself is left out whole (`isElidedRead`), never per value.
+  if (drawnKeyOf(field) !== null) return values;
   return values.filter((v) => v !== key);
 }

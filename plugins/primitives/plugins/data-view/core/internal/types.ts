@@ -891,6 +891,15 @@ interface FieldDefBase<TRow> {
    */
   cell?: (row: TRow, context?: FieldCellContext) => ReactNode;
   /**
+   * What the field's own `cell` (or `token`) draws on a row, as one comparable
+   * value (`null`: it draws nothing). A row view leaves out a value most rows
+   * share (common-value elision), comparing a field that draws itself by THIS,
+   * never by its `value` — two rows sharing a value may draw different things
+   * (a "resting" card's "2 days" and "5 days"). Absent on such a field: it is
+   * never left out. Only beside `cell` / `token` (else it throws).
+   */
+  drawnValue?: (row: TRow) => string | null;
+  /**
    * Which of its type's named display forms the field's cell draws (a date
    * as `"month-year"` — "Oct 2025" — instead of its default "3d ago"). The
    * type's cell declares the forms it draws (`DataViewSlots.Cell({
@@ -2622,6 +2631,12 @@ export type FieldOverride<TRow> = Partial<
   cell?(row: TRow, context?: FieldCellContext): ReactNode;
   /** The field's token renderer (`FieldDefBase.token`) — a method, like `cell`. */
   token?(row: TRow, context?: FieldCellContext): ReactNode;
+  /**
+   * What the override's `cell` / `token` draws (`FieldDefBase.drawnValue`) — a
+   * method, like `cell`. An override drawing a cell of its own drops the
+   * declaration's: that one described the cell it replaces.
+   */
+  drawnValue?(row: TRow): string | null;
   /**
    * The list's inline-edit write-back (`FieldDefBase.onEdit`): persistence is
    * the list's, never the declaration's — a method for the same reason as

@@ -48,6 +48,7 @@ export const decisionPillField: FieldDef<DecisionRow> = {
       </span>
     );
   },
+  drawnValue: pillOf,
   sortable: false,
   filterable: false,
   groupable: false,

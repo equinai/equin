@@ -25,12 +25,14 @@ export const deployRunPresentation = FieldPresentation.Register({
   fields: {
     verb: {
       cell: (verb) => <Badge variant="muted">{verb}</Badge>,
+      drawnValue: (verb) => verb,
       visible: false,
       width: "7rem",
     },
     phaseFailed: {
       cell: (phase) =>
         phase === null ? null : <Badge variant="failed">{phase}</Badge>,
+      drawnValue: (phase) => phase,
       visible: false,
       width: "8rem",
     },

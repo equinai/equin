@@ -35,7 +35,7 @@ import {
   summarize,
   type BillingItem,
 } from "../internal/present";
-import { MeterCell, SourceTag, WhenCell } from "./meter-cells";
+import { MeterCell, SourceTag, sourceTagDrawn, WhenCell } from "./meter-cells";
 import { AddCustomItemButton } from "./entry-dialog";
 
 // Marker scraped by codegen (data-views.generated.ts). Its views — Needs
@@ -134,6 +134,7 @@ export function BillingView({
               {STATUS_LABEL[i.status]}
             </Badge>
           ),
+        drawnValue: (i) => i.status,
         filterable: true,
         groupable: true,
         width: "8rem",
@@ -169,6 +170,7 @@ export function BillingView({
           label: SOURCE_LABEL[s],
         })),
         cell: (i) => <SourceTag item={i} />,
+        drawnValue: sourceTagDrawn,
         filterable: true,
         width: "9rem",
       },

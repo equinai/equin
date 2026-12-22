@@ -121,6 +121,7 @@ const overrides = fieldOverrides(traceEvents, {
         {r.triggerKind}
       </Badge>
     ),
+    drawnValue: (r) => r.triggerKind,
     width: "9rem",
   },
   triggerLabel: {

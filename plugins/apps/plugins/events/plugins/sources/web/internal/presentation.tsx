@@ -59,6 +59,7 @@ export const sourcePresentation = FieldPresentation.Register({
     type: {
       useOptions: useSourceTypeOptions,
       cell: (type) => <SourceTypeCell type={type} />,
+      drawnValue: (type) => type,
     },
     status: { visible: false },
     enabled: { visible: false },

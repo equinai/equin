@@ -109,6 +109,9 @@ export function cardFields({
       options: CARD_STATES.map((s) => ({ value: s, label: STATE_NAMES[s] })),
       value: (r) => cardState(r.record, nowMs),
       cell: (r) => <MemoryCell row={r} nowMs={nowMs} />,
+      // What the cell says, so a list leaves out the line most cards share
+      // ("Ready") but never a resting card's own rest time ("2 days").
+      drawnValue: (r) => memoryLabel(r, nowMs),
     },
     {
       id: "asked",
@@ -185,6 +188,15 @@ function CardFieldCell({
   return <FieldView model={model} field={field} card={card} size={size} />;
 }
 
+/** The words the Memory cell draws: a resting card's rest time, else its
+ *  state's name. */
+function memoryLabel(row: CardRow, nowMs: number): string {
+  const state = cardState(row.record, nowMs);
+  return state === "resting" && row.record !== null
+    ? restLabel(row.record.dueAt - nowMs)
+    : STATE_NAMES[state];
+}
+
 /**
  * What is remembered of a card, said in one word and a dot (the mock's
  * `.st`): New (never asked), Ready (its rest is over: a round may ask it),
@@ -211,9 +223,7 @@ export function MemoryCell({
         }
       />
       <Text tone={state === "ready" ? "primary" : undefined}>
-        {state === "resting" && row.record !== null
-          ? restLabel(row.record.dueAt - nowMs)
-          : STATE_NAMES[state]}
+        {memoryLabel(row, nowMs)}
       </Text>
     </Stack>
   );

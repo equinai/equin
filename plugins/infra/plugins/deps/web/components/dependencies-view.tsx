@@ -93,6 +93,7 @@ export function DependenciesView() {
             {STATE_LABEL[r.state.kind]}
           </Badge>
         ),
+        drawnValue: (r) => r.state.kind,
         sortable: true,
         filterable: true,
         width: "8rem",

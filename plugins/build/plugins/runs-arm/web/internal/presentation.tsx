@@ -1,6 +1,7 @@
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { FieldPresentation } from "@plugins/network/plugins/live/web";
 import { BuildStatusChip } from "@plugins/build/plugins/build-status/web";
+import { buildStatusOf } from "@plugins/build/plugins/build-status/core";
 import { buildRunArm } from "../../core";
 import { buildOutcomeOf } from "./outcome";
 
@@ -17,6 +18,7 @@ export const buildRunPresentation = FieldPresentation.Register({
   fields: {
     status: {
       cell: (_status, run) => <BuildStatusChip run={buildOutcomeOf(run)} />,
+      drawnValue: (_status, run) => buildStatusOf(buildOutcomeOf(run)),
       width: "11rem",
     },
     // Off by default: `label` already IS the joined targets, so the column

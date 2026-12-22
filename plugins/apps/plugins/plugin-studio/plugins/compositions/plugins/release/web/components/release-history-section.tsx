@@ -35,6 +35,7 @@ const releaseHistorySource = liveDataSource(releaseHistory, {
 const overrides = fieldOverrides(releaseHistory, {
   target: {
     cell: (r) => <Badge variant="muted">{r.target}</Badge>,
+    drawnValue: (r) => r.target,
     width: "9rem",
   },
   status: { width: "8rem" },

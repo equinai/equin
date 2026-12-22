@@ -72,6 +72,7 @@ export const installedAppPresentation = FieldPresentation.Register({
     // The developer mark for a developer app; nothing for everyone's.
     audience: {
       cell: (audience) => (audience === "developer" ? <DeveloperMark /> : null),
+      drawnValue: (audience) => audience,
     },
   },
 });
