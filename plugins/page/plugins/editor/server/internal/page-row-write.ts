@@ -5,7 +5,7 @@ import { BlockSchema, PAGE_BLOCK_TYPE, type Block } from "../../core";
 import type { BlockData } from "@plugins/page/plugins/block-entity/core";
 import { liveBlocks } from "./live-blocks";
 import { withPageForest, type ForestExecutor } from "./page-forest";
-import { updateBlockFields } from "./forest-writer";
+import { updateBlocks } from "./forest-writer";
 import { notifyBlockChange } from "./notify";
 import type { BlockDataRewrite } from "./parse-block-data";
 
@@ -78,7 +78,7 @@ export async function rewritePageRow(
 
       const data = decide(row);
       if (data === null) return null;
-      await updateBlockFields(ctx.tx, pageId, { data });
+      await updateBlocks(ctx.tx, [{ id: pageId, changes: { data } }]);
       return { pageId: row.pageId };
     },
     executor,

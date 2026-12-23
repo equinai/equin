@@ -71,73 +71,85 @@ ruleTester.run("no-pool-await-in-transaction", rule, {
       // A pool call OUTSIDE any transaction callback is this rule's non-business.
       { code: `await db.select().from(tasks);` },
 
-      // --- withPageForest: the context-object binding threads the executor. ---
-      // The audited real sites from the page editor's server tree.
-      { code: forest(`const rows = await ctx.forest();`) }, // rooted at the binding
-      { code: forest(`await ctx.tx.select().from(_blocks).where(w);`) },
-      { code: forest(`await writeForestTarget(ctx, before, after);`) }, // ctx as arg
-      { code: forest(`await updateBlockFields(ctx.tx, id, changes);`) }, // ctx.tx as arg
-      { code: forest(`await recomputePageIdSubtree(ctx.tx, rootId);`) },
-      { code: forest(`await loadPageBlocks(pageId, ctx.tx);`) }, // executor is 2nd arg
-      { code: forest(`await nextRankUnder(_blocks, _blocks.parentId, null, ctx.tx);`) },
-      // Deferred work is the sanctioned escape, and it is not an await at all.
-      { code: forest(`ctx.afterCommit(() => runOnTrash(ids));`) },
-      // A carrier struct built from the context still reaches the executor.
-      {
-        code: forest(
-          `const batch = { tx: ctx.tx, seen: new Map() };` +
-            `await flushBatch(batch);`,
-        ),
-      },
-      // Callback with no plain-identifier param binds nothing to verify.
-      { code: `await withPageForest(pageId, async () => { await db.select(); });` },
-      // A `withPageForest` OUTSIDE any scope is this rule's non-business.
-      { code: `await withPageForest(pageId, async (ctx) => ctx.forest());` },
-      // Not the registered opener: a `with*` scope helper that holds no
-      // connection must not turn its body's pool calls into errors.
-      { code: `await withHeavyReadSlot(async () => { await db.select().from(t); });` },
-    ],
-    invalid: [
-      // The real bug: queue/server/internal/repair-blocked-order.ts:42 — the
-      // helper takes no executor, so it queues for a second pool connection
-      // while the transaction pins the first.
-      {
-        code: tx(`await listBlockingDepIds(taskId);`),
-        errors: [{ messageId: "poolAwait" }],
-      },
-      // Explicit pool read from inside the transaction.
-      {
-        code: tx(`await db.select().from(x);`),
-        errors: [{ messageId: "poolAwait" }],
-      },
-      // Non-DB I/O inflates the connection lease just the same.
-      {
-        code: tx(`await fetch(url);`),
-        errors: [{ messageId: "poolAwait" }],
-      },
-      // A nested transaction's own callback is checked against ITS binding: the
-      // outer `tx` does not launder a pool read in the inner one.
-      {
-        code: tx(`await tx.transaction(async (inner) => { await db.select().from(t); });`),
-        errors: [{ messageId: "poolAwait" }],
-      },
-      // A second connection is a second connection: awaiting a transaction on a
-      // DIFFERENT executor from inside this one is the hold-and-wait shape.
-      {
-        code: tx(`await other.transaction(async (inner) => { await inner.insert(t); });`),
-        errors: [{ messageId: "poolAwait" }],
-      },
-      // A query RESULT is data, not an executor — it must not launder the next
-      // call the way a `{ tx }` carrier struct does.
-      {
-        code: tx(`const rows = await tx.select().from(t); await enrich(rows);`),
-        errors: [{ messageId: "poolAwait" }],
-      },
-      // Both offenders are reported, and the legitimate one between them is not.
-      {
-        code: tx(`await fetch(url); await tx.insert(t); await readFile(p);`),
-        errors: [{ messageId: "poolAwait" }, { messageId: "poolAwait" }],
-      },
+    // --- withPageForest: the context-object binding threads the executor. ---
+    // The audited real sites from the page editor's server tree.
+    { code: forest(`const rows = await ctx.forest();`) }, // rooted at the binding
+    { code: forest(`await ctx.tx.select().from(_blocks).where(w);`) },
+    { code: forest(`await writeForestTarget(ctx, before, after);`) }, // ctx as arg
+    { code: forest(`await updateBlocks(ctx.tx, [{ id, changes }]);`) }, // ctx.tx as arg
+    { code: forest(`await recomputePageIdSubtree(ctx.tx, rootId);`) },
+    { code: forest(`await loadPageBlocks(pageId, ctx.tx);`) }, // executor is 2nd arg
+    {
+      code: forest(
+        `await nextRankUnder(_blocks, _blocks.parentId, null, ctx.tx);`,
+      ),
+    },
+    // Deferred work is the sanctioned escape, and it is not an await at all.
+    { code: forest(`ctx.afterCommit(() => runOnTrash(ids));`) },
+    // A carrier struct built from the context still reaches the executor.
+    {
+      code: forest(
+        `const batch = { tx: ctx.tx, seen: new Map() };` +
+          `await flushBatch(batch);`,
+      ),
+    },
+    // Callback with no plain-identifier param binds nothing to verify.
+    {
+      code: `await withPageForest(pageId, async () => { await db.select(); });`,
+    },
+    // A `withPageForest` OUTSIDE any scope is this rule's non-business.
+    { code: `await withPageForest(pageId, async (ctx) => ctx.forest());` },
+    // Not the registered opener: a `with*` scope helper that holds no
+    // connection must not turn its body's pool calls into errors.
+    {
+      code: `await withHeavyReadSlot(async () => { await db.select().from(t); });`,
+    },
+  ],
+  invalid: [
+    // The real bug: queue/server/internal/repair-blocked-order.ts:42 — the
+    // helper takes no executor, so it queues for a second pool connection
+    // while the transaction pins the first.
+    {
+      code: tx(`await listBlockingDepIds(taskId);`),
+      errors: [{ messageId: "poolAwait" }],
+    },
+    // Explicit pool read from inside the transaction.
+    {
+      code: tx(`await db.select().from(x);`),
+      errors: [{ messageId: "poolAwait" }],
+    },
+    // Non-DB I/O inflates the connection lease just the same.
+    {
+      code: tx(`await fetch(url);`),
+      errors: [{ messageId: "poolAwait" }],
+    },
+    // A nested transaction's own callback is checked against ITS binding: the
+    // outer `tx` does not launder a pool read in the inner one.
+    {
+      code: tx(
+        `await tx.transaction(async (inner) => { await db.select().from(t); });`,
+      ),
+      errors: [{ messageId: "poolAwait" }],
+    },
+    // A second connection is a second connection: awaiting a transaction on a
+    // DIFFERENT executor from inside this one is the hold-and-wait shape.
+    {
+      code: tx(
+        `await other.transaction(async (inner) => { await inner.insert(t); });`,
+      ),
+      errors: [{ messageId: "poolAwait" }],
+    },
+    // A query RESULT is data, not an executor — it must not launder the next
+    // call the way a `{ tx }` carrier struct does.
+    {
+      code: tx(`const rows = await tx.select().from(t); await enrich(rows);`),
+      errors: [{ messageId: "poolAwait" }],
+    },
+    // Both offenders are reported, and the legitimate one between them is not.
+    {
+      code: tx(`await fetch(url); await tx.insert(t); await readFile(p);`),
+      errors: [{ messageId: "poolAwait" }, { messageId: "poolAwait" }],
+    },
 
       // --- withPageForest: the probe that proved the rule had gone blind. ---
       // A pool-defaulted helper AND an explicit pool call, both inside one

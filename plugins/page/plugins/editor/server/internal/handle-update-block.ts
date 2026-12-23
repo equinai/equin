@@ -5,7 +5,7 @@ import { updateBlock } from "../../core";
 import { BlockSchema } from "../../core";
 import { liveBlocks } from "./live-blocks";
 import { withPageForest } from "./page-forest";
-import { updateBlockFields, type BlockColumnChanges } from "./forest-writer";
+import { updateBlocks, type BlockColumnChanges } from "./forest-writer";
 import { notifyBlockChange } from "./notify";
 import { rewriteBlockData } from "./parse-block-data";
 
@@ -61,7 +61,7 @@ export const handleUpdateBlock = implement(
           });
         }
         if (typeof body.expanded === "boolean") patch.expanded = body.expanded;
-        await updateBlockFields(ctx.tx, params.id, patch);
+        await updateBlocks(ctx.tx, [{ id: params.id, changes: patch }]);
 
         const [after] = await ctx.tx
           .select({

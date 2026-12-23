@@ -24,7 +24,7 @@ import {
 } from "./page-forest";
 import {
   existingBlockIdsAmong,
-  updateBlockFields,
+  updateBlocks,
   writeForestTarget,
 } from "./forest-writer";
 import { rowToNode } from "./reconcile";
@@ -231,7 +231,7 @@ export async function restorePageContent(
         next,
       });
       if (!dataEqual(pageRow.data, data)) {
-        await updateBlockFields(ctx.tx, pageId, { data });
+        await updateBlocks(ctx.tx, [{ id: pageId, changes: { data } }]);
       }
 
       return {

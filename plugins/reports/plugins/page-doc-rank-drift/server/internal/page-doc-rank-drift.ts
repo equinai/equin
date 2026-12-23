@@ -53,7 +53,7 @@ function render(d: PageDocRankDriftPayload): string {
     "",
     "**What to do:** find the writer. Rows with no key point at an INSERT that bypassed " +
       "`insertBlocks`; rows re-keyed point at a reparent, rank or `page_id` change that bypassed " +
-      "`updateBlockFields` / `recomputePageIdSubtree`. A single occurrence right after a deploy can be " +
+      "`updateBlocks` / `recomputePageIdSubtree`. A single occurrence right after a deploy can be " +
       "the previous backend writing during the hot-swap.",
   ].join("\n");
 }

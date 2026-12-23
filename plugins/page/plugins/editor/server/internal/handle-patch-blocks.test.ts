@@ -603,6 +603,20 @@ describe("applyPageBlockPatch — the delete set follows the forest as written",
     expect(await row("c3")).toBeUndefined();
     expect(await entries()).toHaveLength(0);
   });
+
+  test("a patch writing one id twice is a 400, and writes nothing", async () => {
+    await seedPage();
+    const twice = await patch({
+      updates: [
+        { id: "c2", ofType: "text", changes: { expanded: false } },
+        { id: "c2", ofType: "text", changes: { parentId: "c1" } },
+      ],
+    }).catch((e: unknown) => e);
+    expect(twice).toBeInstanceOf(HttpError);
+    expect((twice as HttpError).status).toBe(400);
+    expect(await liveChildren("P")).toEqual(["c1", "c2"]);
+    expect((await row("c2"))?.expanded).toBe(true);
+  });
 });
 
 describe("applyPageBlockPatch — blind-writer rules still hold", () => {

@@ -109,6 +109,21 @@ async function applyPatchWire(
     );
   }
 
+  // Nor written twice: the writer sends the rows as one set, so two entries for
+  // one id have no order to apply in. `diffBlocks` emits one per id.
+  const written = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { id } of [...patch.creates, ...patch.updates]) {
+    if (written.has(id)) repeated.add(id);
+    written.add(id);
+  }
+  if (repeated.size > 0) {
+    throw new HttpError(
+      400,
+      `A patch cannot write a block twice: ${[...repeated].join(", ")}`,
+    );
+  }
+
   // Which of this patch's creates land on a TRASHED row. Resolvable without the
   // page read (a live row is never `deleted_at IS NOT NULL`), which is what lets
   // the restore below run BEFORE the write transaction opens — it is its own

@@ -21,7 +21,7 @@ ruleTester.run("no-adhoc-forest-write", rule, {
       code: `await ctx.tx.selectDistinct({ pageId: _blocks.pageId }).from(_blocks);`,
     },
     // The sanctioned route: the forest-writer helpers, which require the brand.
-    { code: `await updateBlockFields(ctx.tx, id, { rank });` },
+    { code: `await updateBlocks(ctx.tx, [{ id, changes: { rank } }]);` },
     { code: `await deleteBlockRoots(ctx.tx, rootIds);` },
     { code: `await insertBlocks(ctx.tx, rows);` },
     // Another table's mutation is another plugin's business.

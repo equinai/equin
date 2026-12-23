@@ -26,7 +26,7 @@ first boot of a newly placed type is silent, not drift.
 
 Maintained at the one structural-write chokepoint:
 
-- **Marks in the lowest-level mutators** (`insertBlocks`, `updateBlockFields` when
+- **Marks in the lowest-level mutators** (`insertBlocks`, `updateBlocks` when
   it names `parentId`/`rank`/`type`/`pageId`/`deletedAt` — old `page_id` too,
   `trashBlockRoots`, `untrashBlockRoots`, `deleteBlockRoots`,
   `recomputePageIdSubtree`) record dirty groups in a module-private

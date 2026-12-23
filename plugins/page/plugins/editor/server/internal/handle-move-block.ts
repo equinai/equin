@@ -8,7 +8,7 @@ import { liveBlocks } from "./live-blocks";
 import { blocksChanged } from "./tables-events";
 import { loadLiveSiblings } from "./forest";
 import { withPageForest } from "./page-forest";
-import { updateBlockFields } from "./forest-writer";
+import { updateBlocks } from "./forest-writer";
 import { computePageId, recomputePageIdSubtree } from "./page-id";
 import { assertNotIntoOwnSubtree } from "./ancestry";
 
@@ -109,11 +109,16 @@ export const handleMoveBlock = implement(
         // legitimate state that travels with it.
         const arrivesFolded =
           before.type === PAGE_BLOCK_TYPE && before.parentId !== parentId;
-        await updateBlockFields(ctx.tx, params.id, {
-          parentId: parentId,
-          rank: rank.toJSON(),
-          ...(arrivesFolded ? { expanded: false } : {}),
-        });
+        await updateBlocks(ctx.tx, [
+          {
+            id: params.id,
+            changes: {
+              parentId: parentId,
+              rank: rank.toJSON(),
+              ...(arrivesFolded ? { expanded: false } : {}),
+            },
+          },
+        ]);
         // Reparenting may move the block (and its subtree) into a different page.
         await recomputePageIdSubtree(ctx.tx, params.id);
         // Open the destination so it reveals the freshly-attached child — but NEVER
@@ -124,7 +129,9 @@ export const handleMoveBlock = implement(
         if (destParent && destParent.type !== PAGE_BLOCK_TYPE) {
           // `expanded` is a fold, not content: it never moves the parent's
           // derived `updatedAt`, so re-opening an already-open parent is inert.
-          await updateBlockFields(ctx.tx, destParent.id, { expanded: true });
+          await updateBlocks(ctx.tx, [
+            { id: destParent.id, changes: { expanded: true } },
+          ]);
         }
 
         const [row] = await ctx.tx

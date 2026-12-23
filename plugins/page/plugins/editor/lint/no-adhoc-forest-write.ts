@@ -55,7 +55,7 @@ export default createRule({
         "must hold its page's advisory lock, or two concurrent structural writers " +
         "reassert each other's columns from stale snapshots. Open the write with " +
         "`withPageForest(pageScope, async (ctx) => …)` and call the forest-writer " +
-        "helpers (`insertBlocks` / `updateBlockFields` / `deleteBlockRoots` / " +
+        "helpers (`insertBlocks` / `updateBlocks` / `deleteBlockRoots` / " +
         "`writeForestTarget` / `writeBlockPatch`), which require the `PageForestTx` " +
         "only `withPageForest` can mint. See " +
         "research/2026-08-01-page-structural-write-contract.md.",

@@ -30,7 +30,7 @@ import {
   pageBlocksTrashEntry,
   trashBlockRoots,
   untrashBlockRoots,
-  updateBlockFields,
+  updateBlocks,
   runOnDelete,
   runOnRestore,
   runOnTrash,
@@ -376,13 +376,18 @@ export async function untrashBlocks(
         if (targetPageId !== null) affectedPageIds.add(targetPageId);
         if (root.type === PAGE_BLOCK_TYPE) affectedPageIds.add(root.id);
 
-        await updateBlockFields(ctx.tx, root.id, {
-          deletedAt: null,
-          trashEntryId: null,
-          parentId: targetParentId,
-          pageId: targetPageId,
-          rank: targetRank,
-        });
+        await updateBlocks(ctx.tx, [
+          {
+            id: root.id,
+            changes: {
+              deletedAt: null,
+              trashEntryId: null,
+              parentId: targetParentId,
+              pageId: targetPageId,
+              rank: targetRank,
+            },
+          },
+        ]);
         restored.push({
           id: root.id,
           type: root.type,

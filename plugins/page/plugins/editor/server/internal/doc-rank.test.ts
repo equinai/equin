@@ -50,7 +50,7 @@ import { _blocks } from "./tables";
 import { Editor } from "./block-registry";
 import { parseBlockData, rewriteBlockData } from "./parse-block-data";
 import { withPageForest } from "./page-forest";
-import { insertBlocks, updateBlockFields } from "./forest-writer";
+import { insertBlocks, updateBlocks } from "./forest-writer";
 import { recomputePageIdSubtree } from "./page-id";
 import { loadLiveSiblings } from "./forest";
 import { applyPageBlockOp } from "./handle-apply-block-op";
@@ -290,10 +290,15 @@ async function crossPageMove(
         "after",
         new Set([blockId]),
       );
-      await updateBlockFields(ctx.tx, blockId, {
-        parentId,
-        rank: rank.toJSON(),
-      });
+      await updateBlocks(ctx.tx, [
+        {
+          id: blockId,
+          changes: {
+            parentId,
+            rank: rank.toJSON(),
+          },
+        },
+      ]);
       await recomputePageIdSubtree(ctx.tx, blockId);
     },
     t.db,
@@ -313,17 +318,25 @@ async function turnIntoPage(
         .from(_blocks)
         .where(eq(_blocks.id, blockId));
       if (!current) throw new Error(`no row ${blockId}`);
-      await updateBlockFields(ctx.tx, blockId, {
-        type: PAGE_BLOCK_TYPE,
-        data: rewriteBlockData({
-          type: PAGE_BLOCK_TYPE,
-          before: current,
-          next: withPageKind(pagePayload(blockId) as Record<string, unknown>, {
-            kind: "page",
-          }),
-        }),
-        expanded: false,
-      });
+      await updateBlocks(ctx.tx, [
+        {
+          id: blockId,
+          changes: {
+            type: PAGE_BLOCK_TYPE,
+            data: rewriteBlockData({
+              type: PAGE_BLOCK_TYPE,
+              before: current,
+              next: withPageKind(
+                pagePayload(blockId) as Record<string, unknown>,
+                {
+                  kind: "page",
+                },
+              ),
+            }),
+            expanded: false,
+          },
+        },
+      ]);
       await recomputePageIdSubtree(ctx.tx, blockId);
     },
     t.db,
@@ -988,14 +1001,19 @@ describe("page-tree-placed blocks (pageTreePlace)", () => {
           .from(_blocks)
           .where(eq(_blocks.id, "L"));
         if (!current) throw new Error("no row L");
-        await updateBlockFields(ctx.tx, "L", {
-          type: "para",
-          data: rewriteBlockData({
-            type: "para",
-            before: current,
-            next: { text: [] },
-          }),
-        });
+        await updateBlocks(ctx.tx, [
+          {
+            id: "L",
+            changes: {
+              type: "para",
+              data: rewriteBlockData({
+                type: "para",
+                before: current,
+                next: { text: [] },
+              }),
+            },
+          },
+        ]);
       },
       t.db,
     );

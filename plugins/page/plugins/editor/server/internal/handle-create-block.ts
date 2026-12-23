@@ -12,7 +12,7 @@ import { _blocks } from "./tables";
 import { liveBlocks } from "./live-blocks";
 import { computePageId } from "./page-id";
 import { withPageForest } from "./page-forest";
-import { insertBlocks, updateBlockFields } from "./forest-writer";
+import { insertBlocks, updateBlocks } from "./forest-writer";
 import { notifyBlockChange } from "./notify";
 import { parseBlockData } from "./parse-block-data";
 import { BlockLifecycle } from "./document-hooks";
@@ -64,7 +64,9 @@ export const handleCreateBlock = implement(
         },
       ]);
       if (parentId) {
-        await updateBlockFields(ctx.tx, parentId, { expanded: true });
+        await updateBlocks(ctx.tx, [
+          { id: parentId, changes: { expanded: true } },
+        ]);
       }
     });
 

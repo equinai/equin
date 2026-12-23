@@ -8,7 +8,7 @@ import { liveBlocks } from "./live-blocks";
 import { blocksChanged } from "./tables-events";
 import { loadLiveSiblings } from "./forest";
 import { withPageForest } from "./page-forest";
-import { pairChanged, parkRanks, updateBlockFields } from "./forest-writer";
+import { pairChanged, parkRanks, updateBlocks } from "./forest-writer";
 import { computePageId, recomputePageIdSubtree } from "./page-id";
 import { rowToNode } from "./reconcile";
 import { assertNotIntoOwnSubtree } from "./ancestry";
@@ -78,23 +78,43 @@ export const handleMoveBlocks = implement(moveBlocks, async ({ body }) => {
           pairChanged(byId.get(p.id)!, p),
         ),
       });
-      for (const p of plan.placements) {
-        const row = byId.get(p.id)!;
-        // A page arriving under a new parent arrives folded — the same rule
-        // `handleMoveBlock` states for one block.
-        const arrivesFolded =
-          row.type === PAGE_BLOCK_TYPE && row.parentId !== p.parentId;
-        await updateBlockFields(ctx.tx, p.id, {
-          parentId: p.parentId,
-          rank: p.rank,
-          ...(arrivesFolded ? { expanded: false } : {}),
-        });
-        await recomputePageIdSubtree(ctx.tx, p.id);
+      await updateBlocks(
+        ctx.tx,
+        plan.placements.map((p) => {
+          const row = byId.get(p.id)!;
+          // A page arriving under a new parent arrives folded — the same rule
+          // `handleMoveBlock` states for one block.
+          const arrivesFolded =
+            row.type === PAGE_BLOCK_TYPE && row.parentId !== p.parentId;
+          return {
+            id: p.id,
+            changes: {
+              parentId: p.parentId,
+              rank: p.rank,
+              ...(arrivesFolded ? { expanded: false } : {}),
+            },
+          };
+        }),
+      );
+      // The destination's page as the LOCKED parent row states it — `destPageId`
+      // was read before the lock, and the parent may have been turned into a
+      // page or moved since. Unchanged, every moved row already carries it.
+      const landsInPageId =
+        destParent === null
+          ? null
+          : destParent.type === PAGE_BLOCK_TYPE
+            ? destParent.id
+            : destParent.pageId;
+      if (sourcePageId !== landsInPageId) {
+        for (const p of plan.placements)
+          await recomputePageIdSubtree(ctx.tx, p.id);
       }
       // Open a content destination so it shows what landed in it — never a
       // page destination, whose `expanded` embeds that page in ITS parent.
       if (destParent && destParent.type !== PAGE_BLOCK_TYPE) {
-        await updateBlockFields(ctx.tx, destParent.id, { expanded: true });
+        await updateBlocks(ctx.tx, [
+          { id: destParent.id, changes: { expanded: true } },
+        ]);
       }
 
       return ctx.tx

@@ -103,7 +103,7 @@ export type BlockColumnChanges = Partial<
 
 /**
  * The columns whose change can move a page row within, into or out of its
- * sidebar group — the ones {@link updateBlockFields} marks for.
+ * sidebar group — the ones {@link updateBlocks} marks for.
  */
 const PLACEMENT_COLUMNS = [
   "parentId",
@@ -129,44 +129,146 @@ export async function insertBlocks(
   );
 }
 
+/** One row of an {@link updateBlocks} write: exactly the columns `changes` names. */
+export interface BlockRowUpdate {
+  id: string;
+  changes: BlockColumnChanges;
+}
+
 /**
- * Write exactly the columns `changes` names onto one row.
- *
- * A write naming a placement column marks the row's partition — BOTH of them
- * when it names `pageId`, read before the write so a row leaving a group marks
- * the group it left. A write turning the row into a type with no place in
- * the page tree clears its `doc_rank` in the same statement: only page-tree
- * rows (`pageTreePlacedTypes`) carry one.
+ * How many rows one UPDATE statement carries. A statement costs its triggers
+ * once (each re-aggregates the page: the rollups, the change feed's NOTIFY),
+ * so more rows per statement is cheaper — up to the feed's 7000-byte payload,
+ * past which it drops the row ids and every open page reloads in full
+ * (change-feed CLAUDE.md, "over the cap"). A `page_blocks` row takes ~160
+ * bytes there, ~280 when its `type` or `page_id` changes (the payload carries
+ * the old and the new key), so 16 stays inside it either way.
  */
-export async function updateBlockFields(
+const ROWS_PER_STATEMENT = 16;
+
+/**
+ * Write exactly the columns each row's `changes` names, in as few statements
+ * as the rows allow: rows naming the same columns share one.
+ *
+ * Takes the whole set because the cost is per STATEMENT, not per row: every
+ * UPDATE of `page_blocks` fires triggers that re-aggregate its page, inside
+ * the transaction holding the page's lock and before the commit that tells
+ * open tabs. A loop of one-row writes is what made splitting a card on a
+ * 1000-block page take 1–2 s (report-1797983395-1y384a).
+ *
+ * The rows are a set: ids must be distinct, and no order between them is
+ * promised — a batch that permutes `(parent_id, rank)` pairs parks them first
+ * ({@link parkRanks}).
+ *
+ * A row naming a placement column marks its partition — BOTH of them when it
+ * names `pageId`, read before the write so a row leaving a group marks the
+ * group it left. A write turning the row into a type with no place in the page
+ * tree clears its `doc_rank` in the same statement: only page-tree rows
+ * (`pageTreePlacedTypes`) carry one.
+ */
+export async function updateBlocks(
   tx: PageForestTx,
-  id: string,
-  changes: BlockColumnChanges,
+  rows: readonly BlockRowUpdate[],
 ): Promise<void> {
-  if (Object.keys(changes).length === 0) return;
-  const placement = PLACEMENT_COLUMNS.some((c) => changes[c] !== undefined);
-  if (!placement) {
-    await tx.update(_blocks).set(changes).where(eq(_blocks.id, id));
-    return;
+  const seen = new Set<string>();
+  const byColumns = new Map<
+    string,
+    { columns: UpdatableColumn[]; rows: { id: string; values: ColumnValues }[] }
+  >();
+  for (const { id, changes } of rows) {
+    if (seen.has(id)) {
+      throw new Error(`updateBlocks: block ${id} is named twice in one write`);
+    }
+    seen.add(id);
+    const leavesTree =
+      changes.type !== undefined &&
+      !pageTreePlacedTypes().includes(changes.type);
+    const values: ColumnValues = leavesTree
+      ? { ...changes, docRank: null }
+      : changes;
+    const columns = (Object.keys(values) as UpdatableColumn[])
+      .filter((c) => values[c] !== undefined)
+      .sort();
+    if (columns.length === 0) continue;
+    const key = columns.join();
+    const group = byColumns.get(key);
+    if (group) group.rows.push({ id, values });
+    else byColumns.set(key, { columns, rows: [{ id, values }] });
   }
-  if (changes.pageId !== undefined) {
-    const [old] = await tx
-      .select({ pageId: _blocks.pageId })
-      .from(_blocks)
-      .where(eq(_blocks.id, id));
-    if (old) markDocOrderDirty(tx, [old.pageId]);
+
+  for (const { columns, rows: group } of byColumns.values()) {
+    const placement = PLACEMENT_COLUMNS.some((c) => columns.includes(c));
+    for (let i = 0; i < group.length; i += ROWS_PER_STATEMENT) {
+      const batch = group.slice(i, i + ROWS_PER_STATEMENT);
+      if (columns.includes("pageId")) {
+        const old = await tx
+          .select({ pageId: _blocks.pageId })
+          .from(_blocks)
+          .where(
+            inArray(
+              _blocks.id,
+              batch.map((r) => r.id),
+            ),
+          );
+        markDocOrderDirty(
+          tx,
+          old.map((r) => r.pageId),
+        );
+      }
+      const written = await updateBatch(tx, columns, batch);
+      if (placement) {
+        markDocOrderDirty(
+          tx,
+          written.map((r) => r.pageId),
+        );
+      }
+    }
   }
-  const leavesTree =
-    changes.type !== undefined && !pageTreePlacedTypes().includes(changes.type);
-  const written = await tx
-    .update(_blocks)
-    .set(leavesTree ? { ...changes, docRank: null } : changes)
-    .where(eq(_blocks.id, id))
-    .returning({ pageId: _blocks.pageId });
-  markDocOrderDirty(
-    tx,
-    written.map((r) => r.pageId),
+}
+
+type ColumnValues = BlockColumnChanges & { docRank?: null };
+type UpdatableColumn = keyof ColumnValues;
+
+/** A value as text, through its column's own encoder; `updateBatch` casts it back. */
+function encodeColumn(column: UpdatableColumn, value: unknown): string | null {
+  if (value === null) return null;
+  const encoded: unknown = _blocks[column].mapToDriverValue(value as never);
+  if (typeof encoded === "string") return encoded;
+  if (typeof encoded === "boolean") return String(encoded);
+  throw new Error(
+    `updateBlocks: page_blocks.${column} encodes to ${typeof encoded}, which has no text form here`,
   );
+}
+
+/**
+ * One UPDATE for rows naming the same columns: the values ride as parallel text
+ * arrays, `unnest`ed into the row source the UPDATE joins on (as
+ * {@link writeDocRanks}).
+ */
+async function updateBatch(
+  tx: PageForestTx,
+  columns: readonly UpdatableColumn[],
+  rows: readonly { id: string; values: ColumnValues }[],
+): Promise<{ pageId: string | null }[]> {
+  const names = columns.map((_, i) => sql.raw(`c${i}`));
+  const arrays = [
+    rows.map((r) => r.id),
+    ...columns.map((c) => rows.map((r) => encodeColumn(c, r.values[c]))),
+  ].map((values) => sql`${sql.param(values)}::text[]`);
+  const set = Object.fromEntries(
+    columns.map((c, i) => [
+      c,
+      sql`v.${names[i]!}::${sql.raw(_blocks[c].getSQLType())}`,
+    ]),
+  );
+  return tx
+    .update(_blocks)
+    .set(set)
+    .from(
+      sql`unnest(${sql.join(arrays, sql`, `)}) AS v(${sql.join([sql.raw("id"), ...names], sql`, `)})`,
+    )
+    .where(eq(_blocks.id, sql`v.id`))
+    .returning({ pageId: _blocks.pageId });
 }
 
 /**
@@ -273,7 +375,7 @@ export async function trashBlockRoots(
  * the subtree-internal half of a restore, whose `(parent_id, rank)` pairs were
  * never contended (the subtree moved as one body). A ROOT whose slot may have
  * been taken while it was trashed is repaired by its caller through
- * {@link updateBlockFields} instead.
+ * {@link updateBlocks} instead.
  */
 export async function untrashBlockRoots(
   tx: PageForestTx,
@@ -314,8 +416,8 @@ export type IncomingPlacement = Pick<RankPlacement, "parentId" | "rank">;
  * ("park") rank *under the parent it already sits below*, chosen strictly
  * greater than every rank that will exist under that parent — both the ranks
  * stored there now and the final ranks this batch is about to write there. The
- * caller then runs its normal per-row UPDATE with the final `(parentId, rank)`
- * (phase 2), in any order.
+ * caller then writes the final `(parentId, rank)` pairs with
+ * {@link updateBlocks} (phase 2), in any order.
  *
  * It permutes the non-deferrable `(parent_id, rank)` partial unique index, so it
  * is never legal unlocked — hence the {@link PageForestTx}.
@@ -397,6 +499,7 @@ export async function parkRanks(
     else parkedUnder.set(p.currentParentId, [p]);
   }
 
+  const parks: BlockRowUpdate[] = [];
   for (const [parentId, rows] of parkedUnder) {
     // Max rank CURRENTLY stored under this parent, over ALL its rows — including
     // ones this batch is moving, and (when the parent is a `page` block) its
@@ -422,10 +525,11 @@ export async function parkRanks(
     const floor = candidates.reduce((a, b) => (a > b ? a : b));
 
     const park = Rank.nBetween(Rank.from(floor), null, rows.length);
-    for (let i = 0; i < rows.length; i++) {
-      await updateBlockFields(tx, rows[i]!.id, { rank: park[i]!.toJSON() });
-    }
+    rows.forEach((row, i) =>
+      parks.push({ id: row.id, changes: { rank: park[i]!.toJSON() } }),
+    );
   }
+  await updateBlocks(tx, parks);
 }
 
 /**
@@ -911,21 +1015,25 @@ export async function writeForestTarget(
     inserted.map((node) => node.id),
   );
 
-  for (const { id, node } of updated) {
-    await updateBlockFields(ctx.tx, id, {
-      parentId: node.parentId,
-      type: node.type,
-      // The reducer's output restates every column of a changed row, `data`
-      // included, so it is judged against the row it replaces.
-      data: rewriteBlockData({
+  await updateBlocks(
+    ctx.tx,
+    updated.map(({ id, node }) => ({
+      id,
+      changes: {
+        parentId: node.parentId,
         type: node.type,
-        before: beforeById.get(id)!,
-        next: node.data,
-      }),
-      rank: node.rank,
-      expanded: node.expanded,
-    });
-  }
+        // The reducer's output restates every column of a changed row, `data`
+        // included, so it is judged against the row it replaces.
+        data: rewriteBlockData({
+          type: node.type,
+          before: beforeById.get(id)!,
+          next: node.data,
+        }),
+        rank: node.rank,
+        expanded: node.expanded,
+      },
+    })),
+  );
 
   return {
     ...write,
@@ -956,14 +1064,19 @@ async function placeClaimedPage(
   node: BlockNode,
   claim: PageClaim,
 ): Promise<void> {
-  await updateBlockFields(ctx.tx, node.id, {
-    parentId: node.parentId,
-    pageId: node.pageId,
-    rank: node.rank,
-    expanded: node.expanded,
-    deletedAt: null,
-    trashEntryId: null,
-  });
+  await updateBlocks(ctx.tx, [
+    {
+      id: node.id,
+      changes: {
+        parentId: node.parentId,
+        pageId: node.pageId,
+        rank: node.rank,
+        expanded: node.expanded,
+        deletedAt: null,
+        trashEntryId: null,
+      },
+    },
+  ]);
   const entryId = claim.trashEntryId;
   if (entryId === null) return;
 
@@ -1176,9 +1289,10 @@ export async function writeBlockPatch(
     inserts.map((b) => b.id),
   );
 
-  for (const b of overwrites) {
-    await updateBlockFields(ctx.tx, b.id, fullRow(b, stored.get(b.id)!));
-  }
+  const writes: BlockRowUpdate[] = overwrites.map((b) => ({
+    id: b.id,
+    changes: fullRow(b, stored.get(b.id)!),
+  }));
 
   // A parked row sits at a scratch rank until its final pair is written, so
   // phase 2 writes BOTH halves of that pair from the placement — never only the
@@ -1211,8 +1325,9 @@ export async function writeBlockPatch(
       set.data = rewriteBlockData({ type, before, next: changes.data });
     else if (namesField(changes, "type"))
       set.data = rewriteBlockData({ type, before, next: before.data });
-    await updateBlockFields(ctx.tx, u.id, set);
+    writes.push({ id: u.id, changes: set });
   }
+  await updateBlocks(ctx.tx, writes);
 
   return {
     ...write,

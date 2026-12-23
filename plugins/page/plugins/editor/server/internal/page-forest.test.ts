@@ -45,11 +45,7 @@ import { Editor } from "./block-registry";
 import { parseBlockData, rewriteBlockData } from "./parse-block-data";
 import { BlockLifecycle, type DeletedBlockRow } from "./document-hooks";
 import { withPageForest } from "./page-forest";
-import {
-  insertBlocks,
-  updateBlockFields,
-  writeForestTarget,
-} from "./forest-writer";
+import { insertBlocks, updateBlocks, writeForestTarget } from "./forest-writer";
 import { rowToNode } from "./reconcile";
 
 // Stand-in for the `page/text` block type the seeds use: the concrete text block
@@ -285,16 +281,21 @@ describe("withPageForest — lost update", () => {
           body({
             read: async () => (await ctx.forest()).find((r) => r.id === "x")!,
             write: (changes) =>
-              updateBlockFields(ctx.tx, "x", {
-                expanded: changes.expanded,
-                // An update's data is a REWRITE, and says so; the stub text type
-                // declares no author, so the check is a formality here.
-                data: rewriteBlockData({
-                  type: "text",
-                  before: { type: "text", data: {} },
-                  next: changes.data,
-                }),
-              }),
+              updateBlocks(ctx.tx, [
+                {
+                  id: "x",
+                  changes: {
+                    expanded: changes.expanded,
+                    // An update's data is a REWRITE, and says so; the stub text type
+                    // declares no author, so the check is a formality here.
+                    data: rewriteBlockData({
+                      type: "text",
+                      before: { type: "text", data: {} },
+                      next: changes.data,
+                    }),
+                  },
+                },
+              ]),
           }),
         // A and B must sit on different connections or the pool serializes them
         // and there is nothing to test.
@@ -479,9 +480,13 @@ describe("withPageForest — multi-page locking", () => {
             before: { type: "text", data: {} },
             next: { label },
           });
-          await updateBlockFields(ctx.tx, "x1", { data: rewrite });
+          await updateBlocks(ctx.tx, [
+            { id: "x1", changes: { data: rewrite } },
+          ]);
           await raceWindow();
-          await updateBlockFields(ctx.tx, "x2", { data: rewrite });
+          await updateBlocks(ctx.tx, [
+            { id: "x2", changes: { data: rewrite } },
+          ]);
         },
         handle,
       );
@@ -496,6 +501,147 @@ describe("withPageForest — multi-page locking", () => {
     const x1 = await row("x1");
     const x2 = await row("x2");
     expect(x1?.data).toEqual(x2?.data);
+  });
+});
+
+// ── 3b. A write's cost is its statements, not its rows ─────────────────────
+
+describe("updateBlocks — many rows, few statements", () => {
+  /** An executor recording every UPDATE of `page_blocks` it sends. */
+  function counting() {
+    const updates: string[] = [];
+    const handle = drizzle(poolA, {
+      logger: {
+        logQuery: (query) => {
+          if (query.startsWith('update "page_blocks"')) updates.push(query);
+        },
+      },
+    });
+    return { handle, updates };
+  }
+  const pad = (i: number) => String(i + 1).padStart(3, "0");
+
+  test("re-parenting 100 blocks parks and places them in a handful of UPDATEs", async () => {
+    await seedBlock({
+      id: "P",
+      parentId: null,
+      pageId: null,
+      type: "page",
+      rank: "a1",
+    });
+    for (const [id, rank] of [
+      ["from", "a1"],
+      ["to", "a2"],
+    ] as const)
+      await seedBlock({
+        id,
+        parentId: "P",
+        pageId: "P",
+        type: "callout",
+        rank,
+      });
+    const ids = Array.from({ length: 100 }, (_, i) => `b${pad(i)}`);
+    await t.db.insert(_blocks).values(
+      ids.map((id, i) => ({
+        id,
+        parentId: "from",
+        pageId: "P",
+        type: "text",
+        rank: `b${pad(i)}5`,
+        data: parseBlockData("text", { label: id }),
+      })),
+    );
+
+    const { handle, updates } = counting();
+    await withPageForest(
+      "P",
+      async (ctx) => {
+        const before = (await ctx.forest()).map(rowToNode);
+        const after = before.map((n) =>
+          n.parentId === "from" ? { ...n, parentId: "to" } : n,
+        );
+        await writeForestTarget(ctx, before, after);
+      },
+      handle,
+    );
+
+    expect(await childIds("to")).toEqual(ids);
+    expect(await childIds("from")).toEqual([]);
+    expect((await row("b042"))?.data).toEqual({ label: "b042" } as never);
+    // Two phases of ceil(100 / 16) statements — it was 200, one per row and phase.
+    expect(updates.length).toBe(14);
+  });
+
+  test("rows naming different columns each get exactly theirs; a repeated id throws", async () => {
+    await seedBlock({
+      id: "P",
+      parentId: null,
+      pageId: null,
+      type: "page",
+      rank: "a1",
+    });
+    for (const [id, rank] of [
+      ["x", "a1"],
+      ["y", "a2"],
+      ["z", "a3"],
+    ] as const)
+      await seedBlock({
+        id,
+        parentId: "P",
+        pageId: "P",
+        type: "text",
+        rank,
+        label: id,
+      });
+    // Text an array literal would have to quote: it must come back verbatim.
+    const label = 'NULL, {"a"} \\ \n é';
+    await withPageForest(
+      "P",
+      (ctx) =>
+        updateBlocks(ctx.tx, [
+          { id: "x", changes: { expanded: false } },
+          {
+            id: "y",
+            changes: {
+              data: rewriteBlockData({
+                type: "text",
+                before: { type: "text", data: {} },
+                next: { label },
+              }),
+            },
+          },
+          { id: "z", changes: { parentId: "x", rank: "a5" } },
+        ]),
+      t.db,
+    );
+    expect(await row("x")).toMatchObject({
+      expanded: false,
+      rank: "a1",
+      parentId: "P",
+    });
+    expect((await row("x"))?.data).toEqual({ label: "x" } as never);
+    expect(await row("y")).toMatchObject({
+      expanded: true,
+      rank: "a2",
+      parentId: "P",
+    });
+    expect((await row("y"))?.data).toEqual({ label } as never);
+    expect(await row("z")).toMatchObject({
+      expanded: true,
+      rank: "a5",
+      parentId: "x",
+    });
+
+    const twice = withPageForest(
+      "P",
+      (ctx) =>
+        updateBlocks(ctx.tx, [
+          { id: "x", changes: { expanded: true } },
+          { id: "x", changes: { rank: "a9" } },
+        ]),
+      t.db,
+    );
+    await expect(twice).rejects.toThrow("named twice");
   });
 });
 

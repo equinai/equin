@@ -19,11 +19,7 @@ import {
   type ForestExecutor,
   type PageForestCtx,
 } from "./page-forest";
-import {
-  insertBlocks,
-  updateBlockFields,
-  writeForestTarget,
-} from "./forest-writer";
+import { insertBlocks, updateBlocks, writeForestTarget } from "./forest-writer";
 import { rowToNode } from "./reconcile";
 import { blockOpCtx } from "./handle-apply-block-op";
 import { notifyBlockChange } from "./notify";
@@ -106,29 +102,34 @@ export async function turnBlockIntoPage(
             ? ""
             : textOf(titleChild).trim();
 
-      await updateBlockFields(ctx.tx, blockId, {
-        type: PAGE_BLOCK_TYPE,
-        // A TYPE change, so `rewriteBlockData` validates and judges no author:
-        // this is where a page is born, and the one place its KIND is chosen
-        // at birth — `agent-page` is the `/agent-page` insert (a page a human
-        // made for an agent to fill) and the agent card's Turn into → Agent
-        // page, `instructions` the `/instructions page` insert. Absent is a
-        // human's page, as ever.
-        data: rewriteBlockData({
-          type: PAGE_BLOCK_TYPE,
-          before: current,
-          next: withPageKind(
-            { title, icon: null },
-            body.kind ?? { kind: "page" },
-          ),
-        }),
-        // Turn into → Page folds deterministically, rather than inheriting
-        // whatever the block had (e.g. an expanded toggle). A sub-page reads as
-        // ONE row in its parent's flow — the point of promoting content into a
-        // page is that the parent stops showing it — and the `collapsible:
-        // "always"` chevron on the page row is the way back in.
-        expanded: false,
-      });
+      await updateBlocks(ctx.tx, [
+        {
+          id: blockId,
+          changes: {
+            type: PAGE_BLOCK_TYPE,
+            // A TYPE change, so `rewriteBlockData` validates and judges no author:
+            // this is where a page is born, and the one place its KIND is chosen
+            // at birth — `agent-page` is the `/agent-page` insert (a page a human
+            // made for an agent to fill) and the agent card's Turn into → Agent
+            // page, `instructions` the `/instructions page` insert. Absent is a
+            // human's page, as ever.
+            data: rewriteBlockData({
+              type: PAGE_BLOCK_TYPE,
+              before: current,
+              next: withPageKind(
+                { title, icon: null },
+                body.kind ?? { kind: "page" },
+              ),
+            }),
+            // Turn into → Page folds deterministically, rather than inheriting
+            // whatever the block had (e.g. an expanded toggle). A sub-page reads as
+            // ONE row in its parent's flow — the point of promoting content into a
+            // page is that the parent stops showing it — and the `collapsible:
+            // "always"` chevron on the page row is the way back in.
+            expanded: false,
+          },
+        },
+      ]);
 
       // The block just became a page, so every descendant's nearest `page`
       // ancestor changed: they move from the outer page's `page_id` partition
