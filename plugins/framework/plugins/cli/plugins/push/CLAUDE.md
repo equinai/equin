@@ -74,9 +74,9 @@ to its remote (a cached `git push --dry-run` probe — read that plugin's
 `CLAUDE.md` for how the answer is measured and when it is re-taken).
 
 - **publish** — the flow below, unchanged.
-- **local** — the three steps that touch the network are skipped: the
-  `fetch` + `merge --ff-only origin/main` at the start, the branch push, and the
-  push of `main`. Everything else is identical, so local `main` still advances
+- **local** — the steps that touch the network are skipped: the
+  `fetch` + `merge --ff-only origin/main` at the start, and the one push of the
+  branch and `main`. Everything else is identical, so local `main` still advances
   and still rebuilds itself. The reason is printed once, up front, so the
   difference is never silent, and the final line says nothing was pushed.
 
@@ -97,16 +97,16 @@ login` lacks it; SSH keys are never refused). An upstream release that edits
 its release workflow hits this on every clone that publishes to its own
 GitHub repo. It is not an access fact (the write probe still says yes, and
 re-probing would say so), and only the user can grant it, in a browser. So
-`execPublish` / `publishMain` read git's output (`workflowRefusal`,
-`infra/git/remotes`) and return it as `workflow-refused`: the land phase skips
-publishing `main`, still fast-forwards local `main` (it rebuilds; the update is
+`execPublish` / `publishBranchAndMain` read git's output (`workflowRefusal`,
+`infra/git/remotes`) and return it as `workflow-refused`: the land phase
+still fast-forwards local `main` (it rebuilds; the update is
 in use), and ends `Done locally … NOT pushed to <remote>` with the grant for
 the credential GitHub named. Local `main` is then AHEAD of the remote, never
 diverged, and the next push after the grant publishes its commits with its
 own. Before the hand-off, the driver says when the push changes a workflow file
 (`noteWorkflowChanges`), so the warning comes before the checks, not after.
-Capturing git's output costs the live transfer progress of the two remote
-writes: it is printed when each ends (spawn has no streaming form).
+Capturing git's output costs the live transfer progress of the remote
+write: it is printed when it ends (spawn has no streaming form).
 
 `--from-main` in local mode has no rebase at all (there is no `origin/main` to
 replay onto), so the commit carries the push trailer itself
@@ -193,18 +193,30 @@ mutex the order is load-bearing:
    (`ensureDeps`, frozen through `EQUIN_FROZEN_LOCKFILE`), before its code loads
 6. `normalizeGeneratedArtifacts(…, { force: true })` — re-derive and amend
 7. `check --scope tree` in a subprocess, handed the section's grant (below)
-8. push the branch, then push it as the remote's `main` (both publish mode
-   only), then ff local `main` — **remote first**. The mutex serializes this
+8. push the branch and the remote's `main` in one `git push --atomic` (publish
+   mode only, below), then ff local `main` — **remote first**. The mutex serializes this
    machine's pushes, not every writer of the remote (a GitHub web edit, another
    clone). With local `main` advanced first, a remote that moved in between
    refused the push and left local `main` holding a commit the remote never got:
    diverged, inherited by every new worktree, and the next push failed at its
    `--ff-only` pull. Now the remote's non-fast-forward refusal is the atomic
-   gate; `publishMain` tells that race (local `main` untouched, re-run) from an
+   gate; `publishBranchAndMain` tells that race (local `main` untouched, re-run) from an
    access refusal (re-probe, as above) and from GitHub's workflow refusal
    (local `main` still moves — above).
 
-**The branch push's lease follows what this checkout sent** (`cli/branch-lease.ts`).
+**The branch and `main` go in ONE push** (`cli/remote-write.ts`). They hold the
+same commit, and were two pushes only by history (local `main` used to be
+merged between them). The second sent no objects and relied on the ones the
+first had just sent: on 2026-12-23 GitHub refused it with `missing necessary
+objects`, seconds after accepting the branch. `--atomic`, so a refused branch can
+never leave the remote's `main` moved under a push that reports failure. A
+remote without atomic pushes gets the two in turn, branch first. A refusal is
+printed with the remote's own reason (`describeRejection`), never a guessed one.
+A push with no success report is first checked against the remote's `main`
+(`remoteMainAgainst`): when it holds the commit, only the reply was lost, and
+the landing goes on.
+
+**The branch's lease follows what this checkout sent** (`cli/branch-lease.ts`).
 A bare `--force-with-lease` takes its expectation from the remote-tracking ref,
 which git writes only when it saw the push succeed. A connection that drops after
 the server accepted the push (`RPC failed; curl 56`) left the branch on the
@@ -213,8 +225,8 @@ each commit is recorded under `refs/equin/push-attempts/<branch>/<sha>` before g
 sends it, the remote tip is read (`ls-remote`), and the push leases on that exact
 sha when it is absent, the tracking ref, or one of this checkout's recorded
 attempts. Any other tip is someone else's: the push is refused naming the
-commit (author, subject) and the two ways on. The records are cleared once the
-branch push succeeds. Never "fix" a stale lease with a blanket fetch before the
+commit (author, subject) and the two ways on. The records are cleared once
+git sees the push succeed. Never "fix" a stale lease with a blanket fetch before the
 push: that would accept a branch someone else moved.
 
 **Steps 3–8 run under ONE interactive CPU grant**, taken by `withPushLock` as

@@ -18,6 +18,13 @@ import {
   workflowRefusal,
   type WorkflowRefusal,
 } from "@plugins/infra/plugins/git/plugins/remotes/core";
+import { clearPushAttempts } from "./branch-lease";
+import {
+  describeRejection,
+  remoteMainAgainst,
+  sendBranchAndMain,
+  type RemoteWrite,
+} from "./remote-write";
 
 // The git helpers both halves of a push use: the driver (`./run.ts`, up to the
 // rebase) and the land phase (`./land.ts`, after it).
@@ -103,15 +110,17 @@ export type PublishOutcome =
  * stream to wedge). The cost is that git's transfer progress is printed when
  * the push ends rather than as it runs, so the caller says so first.
  */
-async function pushToRemote(
-  cmd: string[],
-  cwd?: string,
-): Promise<{ exitCode: number; output: string }> {
+async function pushToRemote(cmd: string[], cwd?: string): Promise<RemoteWrite> {
   const dir = await mkdtemp(join(tmpdir(), "equin-push-"));
   try {
     const outputPath = asAppPath(join(dir, "git-push.log"));
     console.log(`$ ${cmd.join(" ")}  (git's output follows when it finishes)`);
-    const { exitCode } = await spawnToFile(cmd, { cwd, outputPath });
+    const { exitCode } = await spawnToFile(cmd, {
+      cwd,
+      outputPath,
+      // Untranslated: what git says is read back.
+      env: { ...process.env, LC_ALL: "C" },
+    });
     const output = await readFile(outputPath, "utf8");
     if (output.length > 0) process.stderr.write(output);
     return { exitCode, output };
@@ -144,10 +153,13 @@ export async function execPublish(
   if (exitCode === 0) return { kind: "published" };
   const refusal = workflowRefusal(output);
   if (refusal !== null) return { kind: "workflow-refused", refusal };
-  return explainPushRejection(root);
+  return explainPushRejection(root, output);
 }
 
-async function explainPushRejection(root: string): Promise<never> {
+async function explainPushRejection(
+  root: string,
+  output: string,
+): Promise<never> {
   console.error("");
   console.error(
     "The remote rejected that push — asking it whether this checkout may publish at all...",
@@ -158,18 +170,18 @@ async function explainPushRejection(root: string): Promise<never> {
     console.error("Re-run ./equin push to land the work on local main.");
   } else {
     // The probe and reality disagree: the remote accepts a write probe but
-    // refused this push. That is a fact about THIS push — a protected branch,
-    // a server hook, a branch someone else moved — not about access, so
-    // nothing is recorded and git's own error above is the whole story.
+    // refused this push. That is a fact about THIS push, not about access, so
+    // nothing is recorded, and the reason is the remote's own words.
     console.error(
-      `${reprobed.remote} still accepts a write probe, so this was about the push itself ` +
-        `(a protected branch, a server-side hook, or a branch that moved), not about access.`,
+      `${reprobed.remote} still accepts a write probe, so this was about the push itself, not about access.`,
     );
+    console.error(describeRejection(output));
   }
   process.exit(1);
 }
 
-// Publishes `branch` as the remote's main, BEFORE local main moves.
+// Publishes `branch`, and the same commit as the remote's main, in one push
+// (`./remote-write.ts` says why one) BEFORE local main moves.
 //
 // The push mutex serializes the pushes on this machine, not every writer of
 // the remote: a commit made on GitHub's web editor (or from another clone) can
@@ -181,27 +193,35 @@ async function explainPushRejection(root: string): Promise<never> {
 // remote's own non-fast-forward refusal the atomic gate: lose the race and
 // local main is untouched, so a re-run fetches the new commit and rebases
 // onto it like any other.
-export async function publishMain(
-  remote: string,
-  branch: string,
+export async function publishBranchAndMain(
+  target: { remote: string; branch: string; leaseFlag: string },
   root: string,
 ): Promise<PublishOutcome> {
-  const { exitCode, output } = await pushToRemote([
-    "git",
-    "push",
-    remote,
-    `${branch}:refs/heads/main`,
-  ]);
-  if (exitCode === 0) return { kind: "published" };
+  const { remote, branch } = target;
+  const { exitCode, output } = await sendBranchAndMain(target, (cmd) =>
+    pushToRemote(cmd, root),
+  );
+  if (exitCode === 0) {
+    // Only here: git saw the push succeed, so the tracking ref holds the tip.
+    // After a lost reply it does not, and the records are what the next lease
+    // knows the branch by.
+    await clearPushAttempts(branch, root);
+    return { kind: "published" };
+  }
   const refusal = workflowRefusal(output);
   if (refusal !== null) return { kind: "workflow-refused", refusal };
 
-  // A refusal is either the race above or a question of access. Fetch and
-  // ask which: a remote main that is no longer below the branch moved.
-  await exec(["git", "fetch", remote, "main"]);
-  const cmd = ["git", "merge-base", "--is-ancestor", `${remote}/main`, branch];
-  const ancestry = await spawnCaptured(cmd, { timeoutMs: GIT_TIMEOUT_MS });
-  if (ancestry.exitCode === 1) {
+  // Three things end a push this way: its reply was lost after the remote took
+  // it, the race above, or a real refusal. Fetch and ask main which.
+  await exec(["git", "fetch", remote, "main"], root);
+  const main = await remoteMainAgainst(remote, branch, root);
+  if (main === "has-branch") {
+    console.log(
+      `${remote}/main holds this commit: the push landed, and only its reply was lost.`,
+    );
+    return { kind: "published" };
+  }
+  if (main === "moved") {
     console.error(
       [
         ``,
@@ -212,12 +232,7 @@ export async function publishMain(
     );
     process.exit(1);
   }
-  if (ancestry.exitCode !== 0) {
-    console.error(`Command failed (${ancestry.ended}): ${cmd.join(" ")}`);
-    if (ancestry.stderr.trim()) console.error(ancestry.stderr.trim());
-    process.exit(1);
-  }
-  return explainPushRejection(root);
+  return explainPushRejection(root, output);
 }
 
 export async function getWorktreeRoot(): Promise<AppPath> {

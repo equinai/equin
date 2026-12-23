@@ -18,15 +18,11 @@ import {
   execPublish,
   getMainWorktree,
   getWorktreeRoot,
-  publishMain,
+  publishBranchAndMain,
   run,
   type PublishOutcome,
 } from "./git";
-import {
-  clearPushAttempts,
-  decideBranchLease,
-  recordPushAttempt,
-} from "./branch-lease";
+import { decideBranchLease, recordPushAttempt } from "./branch-lease";
 import { openLandReport, type LandPayload, type LandReporter } from "./handoff";
 
 // The LAND PHASE of a push: everything after the rebase, run by the push driver
@@ -166,13 +162,14 @@ async function landWorktree(
     );
   }
 
-  // 5. Push the branch (force since rebase rewrites history — safe for
-  //    single-owner worktree branches). Skipped in local mode: the branch has
-  //    nowhere to go, and step 7 below is what the work is for.
+  // 5. Publish: the branch (force, since the rebase rewrites history — safe for
+  //    single-owner worktree branches) and the remote's main, in ONE push, BEFORE
+  //    local main moves (publishBranchAndMain says why). Skipped in local mode:
+  //    neither has anywhere to go, and step 6 is the whole landing.
   let outcome: PublishOutcome | null = null;
   if (publish.kind === "publish") {
-    outcome = await report.step("push-branch", async () => {
-      console.log(`Pushing branch ${branch}...`);
+    outcome = await report.step("push-main", async () => {
+      console.log(`Pushing branch ${branch} and main...`);
       // The lease follows what this checkout SENT, not git's tracking ref
       // (`./branch-lease.ts`): a retry after a push whose connection dropped
       // once the remote had taken it replaces its own earlier commit, while a
@@ -193,49 +190,29 @@ async function landWorktree(
         await run(["git", "rev-parse", "HEAD"]),
         root,
       );
-      // No `-u`: the lease reads the remote-tracking ref, which a plain push
-      // writes too (the fetch refspec maps it). Tracking config would add a
-      // `[branch "<name>"]` section to the repo's ONE shared config for every
-      // agent branch, kept for as long as the branch is (branches outlive
-      // their checkout, by design) — 6,4xx of them by 2026-12-01 made the file
-      // 718 KB, which every git command in every checkout parses (+10–26 ms of CPU per call, measured).
-      const pushed = await execPublish(
-        ["git", "push", lease.flag, publish.remote, branch],
-        undefined,
+      return publishBranchAndMain(
+        { remote: publish.remote, branch, leaseFlag: lease.flag },
         root,
       );
-      if (pushed.kind === "published") await clearPushAttempts(branch, root);
-      return pushed;
     });
-  }
-
-  // 6. Publish the branch as the remote's main — BEFORE local main moves
-  //    (publishMain says why). Skipped in local mode, where local main is the
-  //    trunk and step 7 is the whole landing — and after GitHub refused the
-  //    branch's workflow file change, which it would refuse here too.
-  if (publish.kind === "publish" && outcome?.kind === "published") {
-    console.log("Pushing main...");
-    outcome = await report.step("push-main", () =>
-      publishMain(publish.remote, branch, root),
-    );
   }
   // A workflow refusal does not stop the landing: the checks passed, the
   // remote accepts us as a writer, and the one thing missing is a grant only
-  // the user can give. Local main moves (step 7) and rebuilds, so the update
+  // the user can give. Local main moves (step 6) and rebuilds, so the update
   // is in use; the remote catches up on the next push after the grant, which
   // publishes local main's commits with its own. Local main is AHEAD of the
   // remote, never diverged: nothing reached the remote, and only the race
-  // publishMain guards (another writer) could move it meanwhile.
+  // publishBranchAndMain guards (another writer) could move it meanwhile.
   const refused = outcome?.kind === "workflow-refused" ? outcome.refusal : null;
 
-  // 7. Fast-forward local main (guaranteed to succeed — the driver holds the
+  // 6. Fast-forward local main (guaranteed to succeed — the driver holds the
   //    mutex, so no other push can have advanced it since our rebase). The last
   //    step: main's own auto-build takes it from there.
   console.log(`Merging ${branch} into main...`);
   //    Nothing runs from this checkout: main is built and served from its
   //    slots (`infra/git/main-slots`), each checked out at one commit, so the
   //    merge rewriting these files one by one tears no process's code. Remote
-  //    main already moved (step 6), so a failure here leaves local main behind
+  //    main already moved (step 5), so a failure here leaves local main behind
   //    it — say so, with the one command that finishes it.
   await report
     .step("ff-merge", () =>
