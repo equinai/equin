@@ -370,6 +370,7 @@ that cannot run on this database).
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --spacing`
   - Imported by:
+    - `framework/cli/push/test-gate`
     - `framework/cli/upstream`
     - `framework/cli/version`
     - `framework/tooling/format`

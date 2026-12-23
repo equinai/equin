@@ -42,12 +42,14 @@ import {
   readKnownTestReports,
   type KnownTestReport,
 } from "@plugins/debug/plugins/tests/plugins/failing-report/cli";
+import { releaseMergedSince } from "@plugins/upstream/core";
 import { withScratchCheckout } from "./scratch-checkout";
 import { describePending, schemaStateOf, settleWorktreeSchema } from "./schema";
 import { worktreeDbReach, type WorktreeDbReach } from "./db-reach";
 import {
   affectedTests,
   describeIntermittence,
+  failsAsInRelease,
   flakedAtOtherCode,
   INTERMITTENT_RERUNS,
   knownIntermittence,
@@ -527,6 +529,42 @@ async function judge(
     else confirmed.push(s);
   }
 
+  // An upstream update merges a release: code the branch did not write, any
+  // more than the merge base. A file failing at the release itself on this
+  // host fails at HEAD as the release's, not the merge's (core
+  // failsAsInRelease) — before, an update's push was refused on ~100 tests
+  // upstream's own release fails here (task-1796593216-8oqwv9). Only files
+  // about to refuse pay: each runs alone in a checkout of the release.
+  const fromRelease: Failing[] = [];
+  let releaseTag: string | null = null;
+  if (confirmed.length > 0) {
+    const release = await releaseMergedSince(root, "HEAD", mergeBase);
+    if (release !== null) {
+      releaseTag = release.slice(release.lastIndexOf("/") + 1);
+      console.log(
+        `\nTest gate: this branch merges the upstream release ${releaseTag} — running the ${confirmed.length} file(s) about to refuse ` +
+          `at the release itself, alone, to tell a failure the release brings from one the merge made.`,
+      );
+      const atRelease = await settleAtRelease(root, release, confirmed, store);
+      if (!atRelease.ran)
+        console.error(
+          `Test gate: the run at ${releaseTag} could not be made, so these stay judged against the merge base alone: ${atRelease.why}`,
+        );
+      else {
+        for (const s of atRelease.settled) {
+          confirmed.splice(confirmed.indexOf(s), 1);
+          fromRelease.push(s);
+        }
+        if (atRelease.schemaBehind !== null)
+          console.error(
+            `Test gate: ${atRelease.schemaBehind.files.length} of them load the worktree database, and the release's checkout got a fork of main's, ` +
+              `which lacks ${atRelease.schemaBehind.pending} of the release — not run there, so judged against the merge base alone:\n` +
+              atRelease.schemaBehind.files.map((f) => `  ${f}`).join("\n"),
+          );
+      }
+    }
+  }
+
   // A file main already knows fails SOMETIMES (its open report, failures
   // recorded at the merge base's digest, or another code that both passed it
   // and failed a case failing here) is not refused on
@@ -641,6 +679,15 @@ async function judge(
     // Judged on every record so far — the merge-base run's included — so
     // its lines say what the gate decided.
     await printPreExisting(root, preExisting, base);
+  if (fromRelease.length > 0)
+    console.error(
+      [
+        `WARNING — failing in the upstream release ${releaseTag} itself on this host: each failed its cases there too, run alone in a`,
+        "checkout of the release, so the merge did not break them. Not blocking; once landed, main's test runner reports them:",
+        ...fromRelease.map((f) => `  ${f.file}`),
+        "",
+      ].join("\n"),
+    );
   const leaked = batchOnly.filter((b) => b.suspicion === undefined);
   const casesGone = batchOnly.filter((b) => b.suspicion !== undefined);
   if (leaked.length > 0)
@@ -761,7 +808,8 @@ async function judge(
       `  ./${CLI_NAME} test ${blocking.join(" ")}`,
       ``,
       `Fix the change (or the test, if the change is intended — update what it asserts), then re-run ./${CLI_NAME} push.`,
-      `Each failure above was judged against the merge base's own code (run there when no verdict was recorded):`,
+      `Each failure above was judged against the merge base's own code (run there when no verdict was recorded),`,
+      `and, for an upstream update, against the release it merges:`,
       `one that fails there too is not refused. If main fixed it since, rebase onto main and push again; if you are`,
       `still sure a failure is not this change's, the gate misjudged it: stop and file it to the Harness background supervisor (add_task with background_supervisor set to its id, from your Background supervisors section),`,
       `naming the file and your conversation id — do not work around the gate.`,
@@ -885,6 +933,73 @@ function newFlakeCases(f: Failing): string[] {
   if (atBase.length === 0) return [];
   const seen = new Set(atBase.flatMap((k) => k.failedCaseIds));
   return f.headCases.filter((c) => !seen.has(c)).slice(0, 10);
+}
+
+/**
+ * Each of `files` run alone in a scratch checkout of the upstream release
+ * `releaseRef`, and those whose failure the release shows too
+ * ({@link failsAsInRelease} over the cases failing at HEAD the merge base was
+ * not seen failing). A file the release does not hold is not run (the merge
+ * made it). Its database is a fork of main's, which lacks the release's own
+ * migrations whenever the release adds any: a file that loads `db` is then
+ * not run there — a failure of the release's schema missing would settle a
+ * break the merge made — and is named in `schemaBehind`.
+ */
+async function settleAtRelease(
+  root: AppPath,
+  releaseRef: string,
+  files: readonly Failing[],
+  store: OpenRecordStore,
+): Promise<
+  | {
+      ran: true;
+      settled: Failing[];
+      schemaBehind: { files: string[]; pending: string } | null;
+    }
+  | { ran: false; why: string }
+> {
+  const commit = await git(root, ["rev-parse", `${releaseRef}^{commit}`]);
+  const snap = await commitSnapshot(root, commit);
+  const present = files.filter((f) => snap.has(f.file));
+  const loadsDb = new Set<string>();
+  for (const f of present)
+    if ((await worktreeDbReach(snap, store, [f.file])).kind === "reaches")
+      loadsDb.add(f.file);
+  return withScratchCheckout(root, commit, async (dir) => {
+    const slug = await checkoutNamespace(dir);
+    let runnable = present;
+    let schemaBehind: { files: string[]; pending: string } | null = null;
+    if (loadsDb.size > 0) {
+      const schema = await schemaStateOf(dir);
+      if (schema.kind === "behind") {
+        runnable = present.filter((f) => !loadsDb.has(f.file));
+        schemaBehind = {
+          files: [...loadsDb],
+          pending: describePending(schema.pending),
+        };
+      }
+    }
+    const settled: Failing[] = [];
+    for (const f of runnable) {
+      const before = await listTestRunOpIds();
+      const r = await runTests(dir, [f.file]);
+      if (!r.ran) return r;
+      const rec = (
+        await readTestRunRecords({ paths: [f.file], notIn: before, slug })
+      )[0];
+      const file = rec?.files.find((x) => x.path === f.file);
+      if (rec === undefined || file === undefined) continue;
+      const run = {
+        outcome: file.outcome,
+        failedCaseIds: rec.failures
+          .filter((x) => x.path === f.file)
+          .map((x) => x.caseId),
+      };
+      if (failsAsInRelease(run, f.casesOnlyHere ?? f.headCases))
+        settled.push(f);
+    }
+    return { ran: true as const, settled, schemaBehind };
+  });
 }
 
 function refuseUnrun(why: string): TestGateResult {

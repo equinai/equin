@@ -140,6 +140,21 @@ Agents run the tests they think of; nothing ran the tests the change reached.
    windowed cases each run, at HEAD as at the base) was suspect for one case;
    a rerun here failed only a case the base fails too, counted as failing,
    and the push was refused.
+   **An upstream update is judged against the release it merges too**
+   (`core/internal/release.ts`, `failsAsInRelease`). Such a HEAD holds two
+   codes the branch did not write: the merge base and the release
+   (`releaseMergedSince`, `upstream/core`: the newest upstream release tag
+   merged into HEAD that `main` lacks — the same read the format pass uses).
+   Each file still refused here, when HEAD merges one, runs alone in a scratch
+   checkout of the release; one that fails there every case failing here
+   (the cases the merge base was not seen failing) is the release's: warned,
+   not refused. On 2026-12-04 an update's first push was refused on ~100
+   tests the release itself fails on that Linux machine, and the agent had to
+   patch the gate inside the update (task-1796593216-8oqwv9). The release's
+   checkout gets a fork of main's database, which lacks the release's own
+   migrations whenever it adds some: a file that loads `db` is then not run
+   there (named, and judged against the merge base alone). A run there that
+   cannot be made leaves every file judged against the merge base alone.
 8. **A known flake is not refused on two runs** (`core/internal/intermittent.ts`).
    When main already knows the file fails sometimes (its `test-failing`
    report is `open` / `regressed`, a run at the merge-base digest recorded a
@@ -239,6 +254,7 @@ a cap would let exactly the wide changes through untested.
   - Exports (values):
     - `affectedTests`
     - `describeIntermittence`
+    - `failsAsInRelease`
     - `flakedAtOtherCode`
     - `INTERMITTENT_RERUNS`
     - `knownIntermittence`

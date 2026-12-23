@@ -42232,6 +42232,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (values):
                   - `affectedTests`
                   - `describeIntermittence`
+                  - `failsAsInRelease`
                   - `flakedAtOtherCode`
                   - `INTERMITTENT_RERUNS`
                   - `knownIntermittence`
@@ -85587,6 +85588,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/density --space-xs`
       - `ui/tokens/shape --spacing`
     - Imported by:
+      - `framework/cli/push/test-gate`
       - `framework/cli/upstream`
       - `framework/cli/version`
       - `framework/tooling/format`
