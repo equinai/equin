@@ -209,7 +209,7 @@ different need, extend the primitive rather than allowlisting a copy.
     - `useResizeObserverSet`
     - `useScrollerPlacement`
 - Cross-plugin:
-  - Imported by: 57 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 58 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×29
     - `apps` ×18
     - `shell` ×2
@@ -219,6 +219,7 @@ different need, extend the primitive rather than allowlisting a copy.
     - `conversations/conversation-view/jsonl-viewer`
     - `hints`
     - `layouts/miller`
+    - `map/world-atlas`
     - `page/editor`
     - `screenshot`
 - Exemptions:

@@ -13,6 +13,7 @@ checked on every host) and drawn through `Flashcards.FieldType` (`web/`).
 | `marked` | a line, or 2–8 bullets (`core/marked.ts`: only `<b>`, `<br>`, five entities; formulas) | parsed into runs and drawn as React nodes, never as HTML |
 | `figure` | `{ svg, alt }`, an allow-listed inline SVG (`core/figure.ts`) coloured by the theme | smaller on the card (max 200px tall) than under the answer or in a fold |
 | `image` | `{ svg, alt }`, any SVG | an `<img>` of a data URL: isolated, its own colours |
+| `country-map` | a country's everyday English name (`map/world-atlas`'s `isAtlasCountry`) | `<WorldAtlas>`: a globe and a close-up to drag and zoom, countries named on hover; its name at the small sizes |
 | `key` | an id (≤ 200) | never drawn |
 | `number` | an integer | never drawn |
 
@@ -45,7 +46,7 @@ composition around them — attachments, folds — is the decks plugin's
 
 ## Plugin reference
 
-- Description: The generic Flashcards field types, web half: text (its LaTeX formulas drawn by KaTeX) and text-list (a prompt — the card's serif — or a word, larger in italics; a list joined by "; ", in a fold after its label), marked (an answer as a line or bullets, bold, line breaks and formulas drawn from parsed runs, never as HTML), figure (an allow-listed inline SVG coloured by the theme, smaller on the card than under the answer), image (any SVG as an <img> of a data URL: isolated, in its own colours — a flag), key and number (never drawn on a card). The generic Flashcards field types, server half: text, text-list, marked, figure, image, key and number declared to FlashcardsServer.FieldType, so a deck's cards are checked against them on every host (nothing is derived).
+- Description: The generic Flashcards field types, web half: text (its LaTeX formulas drawn by KaTeX) and text-list (a prompt — the card's serif — or a word, larger in italics; a list joined by "; ", in a fold after its label), marked (an answer as a line or bullets, bold, line breaks and formulas drawn from parsed runs, never as HTML), figure (an allow-listed inline SVG coloured by the theme, smaller on the card than under the answer), image (any SVG as an <img> of a data URL: isolated, in its own colours — a flag), country-map (a country on a map of the world to drag and zoom, each country named under the pointer), key and number (never drawn on a card). The generic Flashcards field types, server half: text, text-list, marked, figure, image, country-map, key and number declared to FlashcardsServer.FieldType, so a deck's cards are checked against them on every host (nothing is derived).
 - Web:
   - Contributes:
     - `Flashcards.FieldType` "text" → `TextFace`
@@ -53,14 +54,17 @@ composition around them — attachments, folds — is the decks plugin's
     - `Flashcards.FieldType` "marked" → `MarkedFace`
     - `Flashcards.FieldType` "figure" → `FigureFace`
     - `Flashcards.FieldType` "image" → `ImageFace`
+    - `Flashcards.FieldType` "country-map" → `CountryMapFace`
     - `Flashcards.FieldType` "key" → `KeyFace`
     - `Flashcards.FieldType` "number" → `NumberFace`
   - Uses:
     - `apps/flashcards/decks.Flashcards`
+    - `map/world-atlas.WorldAtlas`
     - `page/math/render.KatexMath`
   - Exports (values): `TextListFace`
 - Server:
   - Contributes:
+    - `flashcards.field-type` "country-map"
     - `flashcards.field-type` "figure"
     - `flashcards.field-type` "image"
     - `flashcards.field-type` "key"
@@ -72,6 +76,7 @@ composition around them — attachments, folds — is the decks plugin's
 - Core:
   - Uses:
     - `apps/flashcards/decks.defineFieldType`
+    - `map/world-atlas.isAtlasCountry`
     - `packages/list-bound.cappedList`
   - Exports (types):
     - `FigureValue`
@@ -83,6 +88,7 @@ composition around them — attachments, folds — is the decks plugin's
     - `TextLook`
   - Exports (values):
     - `BULLETS_MAX`
+    - `countryMapType`
     - `FIGURE_VARIABLES`
     - `figureMarkup`
     - `figureProblem`

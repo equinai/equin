@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { defineFieldType } from "@plugins/apps/plugins/flashcards/plugins/decks/core";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
+import { isAtlasCountry } from "@plugins/map/plugins/world-atlas/core";
 import { figureProblem } from "./figure";
 import { markedPlainText, parseMarked } from "./marked";
 import { splitMath } from "./math";
@@ -142,6 +143,18 @@ export const imageType = defineFieldType<ImageValue>({
   text: (v) => v.alt,
 });
 
+/** A country on the world map (`map/world-atlas`), by its name there. */
+export const countryMapType = defineFieldType<string>({
+  id: "country-map",
+  label: "Country map",
+  value: plainText(100).refine(
+    isAtlasCountry,
+    'not a country the map draws: write its everyday English name ("Czechia", "DR Congo", "Côte d\'Ivoire")',
+  ),
+  help: "a string: a country or territory's everyday English name (`Austria`, `Czechia`, `DR Congo`, `Timor-Leste`). Drawn as a globe and a close-up with that country highlighted, which the user drags and zooms, and which names every country under the pointer. Put it in a fold when the country is what the card asks.",
+  text: (v) => v,
+});
+
 /** A card's stable id in its source (what an import matches it by). Never drawn. */
 export const keyType = defineFieldType<string>({
   id: "key",
@@ -167,6 +180,7 @@ export const GENERIC_FIELD_TYPES = [
   markedType,
   figureType,
   imageType,
+  countryMapType,
   keyType,
   numberType,
 ] as const;

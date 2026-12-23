@@ -25,6 +25,7 @@
     - `apps/website/pages/tips`
     - `apps/website/shell`
     - `map/google`
+    - `map/world-atlas`
     - `page/math/render`
     - `primitives/file-viewer/office`
     - `primitives/file-viewer/word`

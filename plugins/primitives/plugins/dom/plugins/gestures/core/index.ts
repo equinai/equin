@@ -44,3 +44,4 @@ export {
   type Tap,
   type ZoomSample,
 } from "./one-finger-zoom";
+export { wheelZoomFactor, type WheelInput } from "./wheel-zoom";

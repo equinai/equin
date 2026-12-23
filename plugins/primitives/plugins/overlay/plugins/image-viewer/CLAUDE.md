@@ -313,7 +313,6 @@ handler, the `?` sheet and the button tooltips all read.
     - `ViewerKey`
     - `ViewerMode`
     - `ViewerOffers`
-    - `WheelInput`
   - Exports (values):
     - `areaCenter`
     - `assertViewerActions`
@@ -355,7 +354,6 @@ handler, the `?` sheet and the button tooltips all read.
     - `viewerArea`
     - `viewerKey`
     - `viewOverRect`
-    - `wheelZoomFactor`
     - `ZOOM_LADDER`
     - `zoomAt`
 

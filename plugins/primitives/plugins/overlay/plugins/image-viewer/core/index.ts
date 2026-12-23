@@ -23,7 +23,6 @@ export {
   thumbnailShape,
   viewOverRect,
   viewerArea,
-  wheelZoomFactor,
   zoomAt,
   type Area,
   type Minimap,
@@ -32,7 +31,6 @@ export {
   type ThumbnailShape,
   type View,
   type ViewerChrome,
-  type WheelInput,
 } from "./internal/view-model";
 export {
   TILE_CAPTION_MIN,

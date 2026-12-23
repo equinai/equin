@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { markedType, textListType, textType } from "./types";
+import { countryMapType, markedType, textListType, textType } from "./types";
 
 describe("formulas in field values", () => {
   test("text and marked take paired formulas", () => {
@@ -16,5 +16,16 @@ describe("formulas in field values", () => {
 
   test("a text list holds its items as written", () => {
     expect(textListType.check([String.raw`\(a`]).ok).toBe(true);
+  });
+});
+
+describe("country-map", () => {
+  test("takes a country the map draws, refuses another spelling by name", () => {
+    expect(countryMapType.check(" Côte d'Ivoire ")).toEqual({
+      ok: true,
+      value: "Côte d'Ivoire",
+    });
+    const refused = countryMapType.check("Ivory Coast");
+    expect(!refused.ok && refused.problems[0]).toContain("Czechia");
   });
 });

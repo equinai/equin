@@ -1,7 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
 import type { FieldFaceProps } from "@plugins/apps/plugins/flashcards/plugins/decks/web";
 import { KatexMath } from "@plugins/page/plugins/math/plugins/render/web";
+import { WorldAtlas } from "@plugins/map/plugins/world-atlas/web";
 import {
+  countryMapType,
   FigureValueSchema,
   figureMarkup,
   figureProblem,
@@ -200,6 +202,23 @@ export function ImageFace({ value, size }: FieldFaceProps): ReactElement {
       alt={image.alt}
       src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(image.svg)}`}
     />
+  );
+}
+
+/** `country-map`: the country on a map to move and zoom; its name where there is no room for one. */
+export function CountryMapFace({ value, size }: FieldFaceProps): ReactElement {
+  const country = countryMapType.text(value);
+  if (
+    size === "inline" ||
+    size === "title" ||
+    size === "glyph" ||
+    size === "chip"
+  )
+    return <span className="fc-text-inline">{country}</span>;
+  return (
+    <div className="fc-country-map">
+      <WorldAtlas country={country} />
+    </div>
   );
 }
 

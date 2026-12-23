@@ -7893,7 +7893,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `web/components/card-face.css` (local-part)
           - Machine:
             - Register: `mcpTool('flashcards_import_deck')`
-        - **`field-types`** — The generic Flashcards field types, web half: text (its LaTeX formulas drawn by KaTeX) and text-list (a prompt — the card's serif — or a word, larger in italics; a list joined by "; ", in a fold after its label), marked (an answer as a line or bullets, bold, line breaks and formulas drawn from parsed runs, never as HTML), figure (an allow-listed inline SVG coloured by the theme, smaller on the card than under the answer), image (any SVG as an <img> of a data URL: isolated, in its own colours — a flag), key and number (never drawn on a card). The generic Flashcards field types, server half: text, text-list, marked, figure, image, key and number declared to FlashcardsServer.FieldType, so a deck's cards are checked against them on every host (nothing is derived).
+        - **`field-types`** — The generic Flashcards field types, web half: text (its LaTeX formulas drawn by KaTeX) and text-list (a prompt — the card's serif — or a word, larger in italics; a list joined by "; ", in a fold after its label), marked (an answer as a line or bullets, bold, line breaks and formulas drawn from parsed runs, never as HTML), figure (an allow-listed inline SVG coloured by the theme, smaller on the card than under the answer), image (any SVG as an <img> of a data URL: isolated, in its own colours — a flag), country-map (a country on a map of the world to drag and zoom, each country named under the pointer), key and number (never drawn on a card). The generic Flashcards field types, server half: text, text-list, marked, figure, image, country-map, key and number declared to FlashcardsServer.FieldType, so a deck's cards are checked against them on every host (nothing is derived).
           - Web:
             - Contributes:
               - `Flashcards.FieldType` "text" → `TextFace`
@@ -7901,14 +7901,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Flashcards.FieldType` "marked" → `MarkedFace`
               - `Flashcards.FieldType` "figure" → `FigureFace`
               - `Flashcards.FieldType` "image" → `ImageFace`
+              - `Flashcards.FieldType` "country-map" → `CountryMapFace`
               - `Flashcards.FieldType` "key" → `KeyFace`
               - `Flashcards.FieldType` "number" → `NumberFace`
             - Uses:
               - `apps/flashcards/decks.Flashcards`
+              - `map/world-atlas.WorldAtlas`
               - `page/math/render.KatexMath`
             - Exports (values): `TextListFace`
           - Server:
             - Contributes:
+              - `flashcards.field-type` "country-map"
               - `flashcards.field-type` "figure"
               - `flashcards.field-type` "image"
               - `flashcards.field-type` "key"
@@ -7920,6 +7923,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Core:
             - Uses:
               - `apps/flashcards/decks.defineFieldType`
+              - `map/world-atlas.isAtlasCountry`
               - `packages/list-bound.cappedList`
             - Exports (types):
               - `FigureValue`
@@ -7931,6 +7935,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TextLook`
             - Exports (values):
               - `BULLETS_MAX`
+              - `countryMapType`
               - `FIGURE_VARIABLES`
               - `figureMarkup`
               - `figureProblem`
@@ -54665,6 +54670,30 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reachableAtCentres`
       - Cross-plugin:
         - Imported by: `map/google`
+    - **`world-atlas`** — A map of the world's countries drawn from data shipped with the app (no tiles, no key, no network): <WorldAtlas country/> shows a globe and a close-up opening on one country, highlighted among its neighbours; drag, scroll or pinch moves and zooms them, and the country under the pointer is lit and named. Loaded on first use.
+      - Web:
+        - Uses:
+          - `primitives/css/pin.Pin`
+          - `primitives/css/spacing.Stack`
+          - `primitives/css/surface.Surface`
+          - `primitives/dom/element-size.useElementSize`
+          - `primitives/dom/input-mode.isFingerPointer`
+          - `primitives/icon-button.IconButton`
+          - `primitives/latest-ref.useLatestRef`
+          - `primitives/lazy-component.lazyComponent`
+        - Exports (types): `WorldAtlasProps`
+        - Exports (values): `WorldAtlas`
+      - Cross-plugin:
+        - Uses tokens:
+          - `ui/tokens/color-palette --border`
+          - `ui/tokens/color-palette --card`
+          - `ui/tokens/color-palette --foreground`
+          - `ui/tokens/color-palette --muted-foreground`
+          - `ui/tokens/color-palette --primary`
+          - `ui/tokens/font-family --font-sans`
+        - Imported by: `apps/flashcards/field-types`
+      - Core:
+        - Exports (values): `isAtlasCountry`
 
 - **`media`** — Umbrella for media in equin: the player every surface plays video and audio in, the film engine (frame-exact composited video from captured app stills) and the ffmpeg it encodes with.
   - Plugins:
@@ -65039,18 +65068,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `pinClasses`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --scrim`
-            - Imported by: 74 plugins — full list in [`plugins/primitives/plugins/css/plugins/pin/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/pin/REFERENCE.md)
+            - Imported by: 75 plugins — full list in [`plugins/primitives/plugins/css/plugins/pin/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/pin/REFERENCE.md)
               - `primitives` ×24
               - `apps` ×19
               - `page` ×10
               - `conversations` ×5
               - `tasks` ×4
+              - `map` ×2
               - `apps-core/app-rail`
               - `audience/developer-mark`
               - `auth/privileged-access`
               - `companions/menu-bar/app-grid`
               - `fields/media/config`
-              - `map`
               - `plugin-meta/exhibits`
               - `reorder/editor`
               - `screenshot/draw-on-app`
@@ -65448,7 +65477,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 540 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 541 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×145
               - `conversations` ×87
               - `primitives` ×63
@@ -65474,12 +65503,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `code-explorer` ×2
               - `framework` ×2
               - `layouts` ×2
+              - `map` ×2
               - `music` ×2
               - `screenshot` ×2
               - `search` ×2
               - `hints/ask`
               - `history/dialog`
-              - `map/google`
               - `network/live/live-state`
               - `reports/launch-fix`
               - `tag-tree/picker`
@@ -65620,14 +65649,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/overlay --overlay-enter-duration`
               - `ui/tokens/overlay --overlay-enter-easing`
               - `ui/tokens/shadow --shadow`
-            - Imported by: 46 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface/REFERENCE.md)
+            - Imported by: 47 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface/REFERENCE.md)
               - `apps` ×16
               - `primitives` ×10
               - `page` ×4
               - `infra` ×3
+              - `map` ×3
               - `companions` ×2
               - `conversations` ×2
-              - `map` ×2
               - `debug/queue`
               - `fields/json/config`
               - `hints/ask`
@@ -68366,7 +68395,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useResizeObserverSet`
               - `useScrollerPlacement`
           - Cross-plugin:
-            - Imported by: 57 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
+            - Imported by: 58 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
               - `primitives` ×29
               - `apps` ×18
               - `shell` ×2
@@ -68376,6 +68405,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/jsonl-viewer`
               - `hints`
               - `layouts/miller`
+              - `map/world-atlas`
               - `page/editor`
               - `screenshot`
           - Exemptions:
@@ -68538,7 +68568,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/isle/renderer`
               - `layouts/full-pane`
               - `map/google`
+              - `map/world-atlas`
               - `primitives/css/ui-kit`
+              - `primitives/diff-view/swipe-compare`
               - `primitives/dom/auto-scroll/reader-input`
               - `primitives/dom/overscroll-hint`
               - `primitives/multi-select`
@@ -68561,6 +68593,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SwipeRelease`
               - `SwipeTracker`
               - `Tap`
+              - `WheelInput`
               - `ZoomSample`
             - Exports (values):
               - `COAST_LANDED`
@@ -68586,6 +68619,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TAP_MS`
               - `TAP_SLOP`
               - `touchActionAllows`
+              - `wheelZoomFactor`
         - **`in-view`** — The one sanctioned home for new IntersectionObserver: createInViewWatcher(onChange, options) is the DOM layer, owning the WeakSet enrollment rule so a re-enrollment pass costs nothing, and useInView(target, onChange, {deps}) is the React layer — observes one element, hands the most recent entry of each batch to a stabilised callback, and rebuilds the observer only when deps change (the rebuild is what re-delivers against a still-intersecting element). <MountWhenNear fallback scrollRoot?> mounts a heavy section only once its box nears the visible part of its scroller, then keeps it (a dashboard pays for what is on screen, not for every section below the fold). useNear(boxRef, {rootMargin?, scrollRoot?}) is the non-latching read: whether the box is near the visible part of its scroller now, following it both ways (false in a hidden subtree) — for what a list row holds only while it can be seen, such as its live reads.
           - Web:
             - Uses:
@@ -68649,13 +68683,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useMobileView`
               - `useTouchMode`
           - Cross-plugin:
-            - Imported by: 37 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
+            - Imported by: 38 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
               - `primitives` ×13
               - `apps` ×8
+              - `map` ×3
               - `tasks` ×3
               - `apps-core` ×2
               - `layouts` ×2
-              - `map` ×2
               - `shell` ×2
               - `hints`
               - `media/player`
@@ -69996,7 +70030,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --primary-action-size`
           - `ui/tokens/shadow --shadow-primary-action`
           - `ui/tokens/shape --spacing`
-        - Imported by: 171 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
+        - Imported by: 172 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
           - `apps` ×61
           - `primitives` ×27
           - `conversations` ×22
@@ -70010,12 +70044,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps-core` ×2
           - `companions` ×2
           - `hints` ×2
+          - `map` ×2
           - `screenshot` ×2
           - `ui` ×2
           - `backup`
           - `build`
           - `fullscreen`
-          - `map/google`
           - `media/player`
           - `music/background`
           - `network/live/live-state`
@@ -70203,16 +70237,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `seekPredicate`
     - **`latest-ref`** — Latest-value ref idiom as a primitive: useLatestRef(value) mirrors the latest value into a ref written in render (read only in callbacks/effects), useEventCallback(fn) is the stable-identity callback built on it, and useLatestStore(value) / useLatestSelector(store, select) hand a per-render value down to many memoized readers, each re-rendering only when its own selected answer changes. The single sanctioned home + exemption for the idiom, so react-hooks/refs can be enforced at error.
       - Cross-plugin:
-        - Imported by: 114 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
+        - Imported by: 115 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
           - `primitives` ×47
           - `apps` ×28
           - `page` ×6
           - `conversations` ×4
+          - `map` ×3
           - `media` ×3
           - `apps-core` ×2
           - `companions` ×2
           - `debug` ×2
-          - `map` ×2
           - `network` ×2
           - `reports` ×2
           - `shell` ×2
@@ -70361,6 +70395,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/website/pages/tips`
           - `apps/website/shell`
           - `map/google`
+          - `map/world-atlas`
           - `page/math/render`
           - `primitives/file-viewer/office`
           - `primitives/file-viewer/word`
@@ -71611,7 +71646,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ViewerKey`
               - `ViewerMode`
               - `ViewerOffers`
-              - `WheelInput`
             - Exports (values):
               - `areaCenter`
               - `assertViewerActions`
@@ -71653,7 +71687,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `viewerArea`
               - `viewerKey`
               - `viewOverRect`
-              - `wheelZoomFactor`
               - `ZOOM_LADDER`
               - `zoomAt`
         - **`imperative-dialog`** — Imperative dialog primitive: useOpenDialog() returns openDialog(render), which mounts a modal Dialog from any callback (create affordances, confirms) in the caller's render origin — so the dialog reads the caller's transport, registry and navigator, never the page's from inside a scope. Returns a promise that resolves when the dialog closes.
@@ -83067,7 +83100,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 694 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 695 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×201
           - `conversations` ×136
           - `primitives` ×62
@@ -83089,13 +83122,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `review` ×4
           - `audience` ×3
           - `hints` ×3
+          - `map` ×3
           - `reorder` ×3
           - `wish` ×3
           - `backup` ×2
           - `code-explorer` ×2
           - `framework` ×2
           - `integrations` ×2
-          - `map` ×2
           - `screenshot` ×2
           - `search` ×2
           - `fullscreen`
@@ -84445,7 +84478,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `colorPaletteGroup`
               - `DEFAULT_DARK_PRIMARY_TEXT`
           - Cross-plugin:
-            - Tokens used by: 632 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 633 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×155
               - `conversations` ×101
               - `primitives` ×93
@@ -84467,10 +84500,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `companions` ×5
               - `review` ×5
               - `hints` ×3
+              - `map` ×3
               - `backup` ×2
               - `code-explorer` ×2
               - `config_v2` ×2
-              - `map` ×2
               - `music` ×2
               - `screenshot` ×2
               - `search` ×2
@@ -84732,7 +84765,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `FontFamilyTokenValues`
             - Exports (values): `fontFamilyGroup`
           - Cross-plugin:
-            - Tokens used by: 179 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
+            - Tokens used by: 180 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
               - `conversations` ×40
               - `apps` ×37
               - `plugin-meta` ×23
@@ -84750,6 +84783,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `config_v2` ×2
               - `active-data/task`
               - `hints`
+              - `map/world-atlas`
               - `music/chord-box`
               - `stats/cost`
             - Imported by:

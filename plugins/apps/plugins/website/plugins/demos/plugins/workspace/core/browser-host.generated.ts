@@ -598,6 +598,7 @@ export const browserHost = {
     "map",
     "map.google",
     "map.pin-layer",
+    "map.world-atlas",
     "media.image-gen.images",
     "media.media-session",
     "media.player",

@@ -78,6 +78,9 @@
 .fc-image[data-size="chip"] { width: 48px; margin: 0; }
 .fc-image[data-size="inline"] { width: 22px; margin: 0; display: inline-block; vertical-align: middle; }
 
+/* country-map: the whole width of the card, whatever centres it. */
+.fc-country-map { align-self: stretch; width: 100%; }
+
 /* Formulas (KaTeX), in text and marked: a display formula is its own centred
    line, scrolled sideways rather than over the card. */
 .fc-math .katex { font-size: 1.05em; }

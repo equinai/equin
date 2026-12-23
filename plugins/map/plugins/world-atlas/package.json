@@ -1,0 +1,20 @@
+{
+  "name": "@equin/plugin-map-world-atlas",
+  "description": "A map of the world's countries drawn from data shipped with the app (Natural Earth): no tiles, no key, no network. <WorldAtlas country/> opens on one country and can be dragged, zoomed and hovered for each country's name.",
+  "private": true,
+  "version": "0.0.1",
+  "dependencies": {
+    "d3-geo": "^3.1.1",
+    "topojson-client": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "^3.1.0",
+    "@types/geojson": "^7946.0.16",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-server": "^3.0.4",
+    "@types/topojson-simplify": "^3.0.3",
+    "@types/topojson-specification": "^1.0.5",
+    "topojson-server": "^3.0.1",
+    "topojson-simplify": "^3.0.3"
+  }
+}

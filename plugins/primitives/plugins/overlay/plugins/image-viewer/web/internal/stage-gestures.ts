@@ -1,6 +1,9 @@
 import type { ScopedStore } from "@plugins/primitives/plugins/scope/plugins/scoped-store/web";
-import { createPanZoom } from "@plugins/primitives/plugins/dom/plugins/gestures/core";
-import { wheelZoomFactor, type View } from "../../core";
+import {
+  createPanZoom,
+  wheelZoomFactor,
+} from "@plugins/primitives/plugins/dom/plugins/gestures/core";
+import type { View } from "../../core";
 import type { ViewController } from "./view-controller";
 import type { ViewState } from "./view-store";
 

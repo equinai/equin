@@ -1,6 +1,6 @@
 {
   "name": "@equin/plugin-apps-flashcards-field-types",
-  "description": "The generic Flashcards field types: plain text (a prompt or a word; LaTeX formulas allowed), a text list, a marked answer (bold, line breaks and LaTeX formulas, a line or bullets), a figure (an allow-listed inline SVG coloured by the theme), an image (any SVG, drawn isolated in its own colours), a key and a number.",
+  "description": "The generic Flashcards field types: plain text (a prompt or a word; LaTeX formulas allowed), a text list, a marked answer (bold, line breaks and LaTeX formulas, a line or bullets), a figure (an allow-listed inline SVG coloured by the theme), an image (any SVG, drawn isolated in its own colours), a country on a map to move and zoom, a key and a number.",
   "private": true,
   "version": "0.0.1"
 }

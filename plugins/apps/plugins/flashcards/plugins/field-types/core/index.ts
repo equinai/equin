@@ -8,6 +8,7 @@ export {
 export { splitMath, type MathSegment, type MathSplit } from "./math";
 export {
   BULLETS_MAX,
+  countryMapType,
   FigureValueSchema,
   figureType,
   GENERIC_FIELD_TYPES,

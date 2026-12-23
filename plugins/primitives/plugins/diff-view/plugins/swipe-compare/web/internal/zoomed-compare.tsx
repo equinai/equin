@@ -24,11 +24,11 @@ import { Layer } from "@plugins/primitives/plugins/css/plugins/layer/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { wheelZoomFactor } from "@plugins/primitives/plugins/dom/plugins/gestures/core";
 import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import {
   DRAG_THRESHOLD,
-  wheelZoomFactor,
   type Size,
   type View,
 } from "@plugins/primitives/plugins/overlay/plugins/image-viewer/core";

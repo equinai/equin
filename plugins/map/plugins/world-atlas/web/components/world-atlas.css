@@ -1,0 +1,55 @@
+/* The close-up over the whole width; the globe and the buttons sit in its
+   corners. */
+.world-atlas-close { position: relative; width: 100%; height: 290px; }
+
+/* A clicked country's capital: over the map, never in the pointer's way. */
+.world-atlas-capital { position: absolute; inset: 0; pointer-events: none; }
+
+.world-atlas-view { display: block; overflow: visible; cursor: grab; }
+.world-atlas-view[data-dragging] { cursor: grabbing; }
+/* The close-up takes a finger's moves and pinches whole. */
+.world-atlas-view[data-zooms] { touch-action: none; }
+/* The globe turns sideways by finger, and lets the page scroll past it. */
+.world-atlas-view:not([data-zooms]) { touch-action: pan-y; }
+
+.wa-sea { fill: var(--card); }
+.world-atlas-view {
+  --wa-land: color-mix(in oklab, var(--muted-foreground) 35%, var(--card));
+}
+.wa-land, .wa-specks { fill: var(--wa-land); stroke: var(--wa-land); stroke-width: 0.4; }
+.wa-lit { fill: color-mix(in oklab, var(--muted-foreground) 75%, var(--card)); }
+.wa-borders { fill: none; stroke: var(--card); stroke-width: 1; stroke-linejoin: round; }
+.wa-shown { fill: var(--primary); }
+.wa-picked { fill: none; stroke: var(--foreground); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
+.wa-ring { fill: none; stroke: var(--primary); stroke-width: 2; pointer-events: none; }
+.wa-edge { fill: none; stroke: var(--border); pointer-events: none; }
+
+/* A name on the map: may reach past a small view's edge. */
+.wa-name {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  pointer-events: none;
+  font: 600 14px/1.2 var(--font-sans);
+  color: var(--foreground);
+  -webkit-text-stroke: 4px var(--card);
+  paint-order: stroke fill;
+}
+.wa-name[data-anchor="start"] { transform: translate(0, -50%); }
+.wa-name[data-anchor="end"] { transform: translate(-100%, -50%); }
+/* Hung off the name, so it stays put when they come. */
+.wa-beside { position: absolute; top: 50%; right: calc(100% + 6px); transform: translateY(-50%); }
+.wa-name[data-anchor="start"] .wa-beside { right: auto; left: calc(100% + 6px); }
+.wa-under { position: absolute; top: 100%; left: 0; font-weight: 500; font-size: 12px; }
+.wa-flag { display: block; width: auto; max-width: none; height: 28px; }
+.wa-flag[data-framed] { border: 1px solid var(--border); }
+
+.wa-capital { fill: var(--foreground); stroke: var(--card); stroke-width: 2; }
+.wa-capital-name {
+  font: 500 12px var(--font-sans);
+  fill: var(--foreground);
+  stroke: var(--card);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}

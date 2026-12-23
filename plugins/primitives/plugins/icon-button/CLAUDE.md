@@ -119,7 +119,7 @@ icon+count button it stands in for — carries a per-site
     - `ui/tokens/density --primary-action-size`
     - `ui/tokens/shadow --shadow-primary-action`
     - `ui/tokens/shape --spacing`
-  - Imported by: 171 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 172 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×61
     - `primitives` ×27
     - `conversations` ×22
@@ -133,12 +133,12 @@ icon+count button it stands in for — carries a per-site
     - `apps-core` ×2
     - `companions` ×2
     - `hints` ×2
+    - `map` ×2
     - `screenshot` ×2
     - `ui` ×2
     - `backup`
     - `build`
     - `fullscreen`
-    - `map/google`
     - `media/player`
     - `music/background`
     - `network/live/live-state`
