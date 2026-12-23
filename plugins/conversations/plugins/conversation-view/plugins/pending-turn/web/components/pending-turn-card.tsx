@@ -14,10 +14,15 @@ import {
   getEndpointErrorMessage,
   useFetchEndpoint,
 } from "@plugins/infra/plugins/endpoints/web";
+import { CopyButton } from "@plugins/primitives/plugins/copy-to-clipboard/web";
 import { useToast, type Toast } from "@plugins/shell/plugins/notifications/web";
 import { writeDraft } from "@plugins/primitives/plugins/kept-state/web";
 import { useStore } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
 import { conversationPromptDraft } from "../internal/prompt-draft";
+import {
+  isFromPerson,
+  returnsToDraft,
+} from "@plugins/conversations/plugins/turn-ledger/core";
 import type { PendingTurn } from "../internal/pending";
 import { useDismissSentTurn, useResendTurn } from "../internal/send";
 import {
@@ -48,9 +53,10 @@ async function act(
   }
 }
 
-/** What a card's Retry / Copy to draft run, bound to the card's transport. */
+/** What a card's Retry / Copy to draft / Dismiss run, bound to the card's transport. */
 interface CardActions {
   retry(turn: PendingTurn): Promise<void>;
+  /** Drop the turn, its text back in the draft when it is the user's to edit. */
   takeBack(turn: PendingTurn): Promise<void>;
   sendNow(): Promise<void>;
 }
@@ -83,13 +89,18 @@ function useCardActions(conversationId: string): CardActions {
       );
     },
     takeBack(turn) {
-      writeDraft(promptDrafts, turn.text, { scope: conversationId });
+      const toDraft = returnsToDraft(turn.kind);
+      if (toDraft)
+        writeDraft(promptDrafts, turn.text, { scope: conversationId });
       if (turn.state === "unsent") {
         dismissSentTurn(conversationId, turn.id);
         return Promise.resolve();
       }
-      return act(toast, "pending-turn-take-back-failed", "Copy to draft", () =>
-        withdrawLedgerTurn(fetchEndpoint, conversationId, turn.id),
+      return act(
+        toast,
+        "pending-turn-take-back-failed",
+        toDraft ? "Copy to draft" : "Dismiss",
+        () => withdrawLedgerTurn(fetchEndpoint, conversationId, turn.id),
       );
     },
     sendNow() {
@@ -113,9 +124,14 @@ const WAITING_FOR_START = "Waiting for the agent to start…";
 function echoCaption(turn: PendingTurn, agentStarting: boolean): string {
   const where =
     agentStarting || turn.state === "held" ? WAITING_FOR_START : "Sending…";
-  if (turn.kind === "event") return `Event · ${where}`;
-  if (turn.kind === "compact") return `Compaction · ${where}`;
-  return where;
+  return `${senderLabel(turn)}${where}`;
+}
+
+/** Names a turn the user did not send, before where it stands. */
+function senderLabel(turn: PendingTurn): string {
+  if (turn.kind === "event") return "Event · ";
+  if (turn.kind === "compact") return "Compaction · ";
+  return "";
 }
 
 /**
@@ -182,7 +198,8 @@ export type RenderEcho = (turn: PendingTurn, status: ReactNode) => ReactNode;
  *   under it — Queued · Send now while it waits for a running turn — until
  *   the transcript shows the turn. Mounted after the transcript, it stays
  *   last as the agent's steps land above it;
- * - `failed` / `unsent` — Retry + Copy to draft, with why.
+ * - `failed` / `unsent` — Retry + Copy to draft (Dismiss for a turn whose text is
+ *   not the user's to edit), with why.
  *
  * The card is the message only: what the agent is doing (starting, working)
  * is the host's one activity line at the foot of the transcript.
@@ -225,7 +242,7 @@ export function PendingTurnCard({
     );
   }
 
-  const caption = `Failed to send${turn.error ? ` — ${turn.error}` : ""}`;
+  const caption = `${senderLabel(turn)}Failed to send${turn.error ? ` — ${turn.error}` : ""}`;
   return (
     <div className="rounded-md border border-destructive/40 bg-destructive/5 px-md py-sm">
       <Stack gap="xs">
@@ -237,8 +254,12 @@ export function PendingTurnCard({
           <Button variant="outline" onClick={() => actions.retry(turn)}>
             Retry
           </Button>
+          {isFromPerson(turn.kind) && !returnsToDraft(turn.kind) && (
+            // The card may hold the only copy of what they typed.
+            <CopyButton text={turn.text} tooltip="Copy" />
+          )}
           <Button variant="ghost" onClick={() => actions.takeBack(turn)}>
-            Copy to draft
+            {returnsToDraft(turn.kind) ? "Copy to draft" : "Dismiss"}
           </Button>
         </Stack>
       </Stack>

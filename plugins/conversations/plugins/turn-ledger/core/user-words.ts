@@ -1,6 +1,6 @@
 import { splitUiContext } from "@plugins/primitives/plugins/ui-context/core";
 import type { TurnId } from "./id-kind";
-import type { TurnKind } from "./schemas";
+import type { TurnKind, TurnState } from "./schemas";
 
 /**
  * The kinds of turn that hold the user's own words, as written: a message
@@ -18,8 +18,9 @@ export const USER_WORDS_TURN_KINDS = [
 ] as const satisfies readonly TurnKind[];
 
 /**
- * The kinds of accepted turn a claim that "the user asked" may point to, kept
- * for the conversation's life by the retention sweep: the user's own messages
+ * The kinds of turn a claim that "the user asked" is checked against, kept for
+ * the conversation's life by the retention sweep (a `turn` once accepted, the
+ * `launch` however it settled): the user's own messages
  * ({@link USER_WORDS_TURN_KINDS}) and the launch prompt (one per
  * conversation).
  */
@@ -28,10 +29,15 @@ export const CITABLE_TURN_KINDS = [
   "launch",
 ] as const satisfies readonly TurnKind[];
 
-/** An `accepted` turn of {@link CITABLE_TURN_KINDS}, as a claim is checked against it. */
+/**
+ * A settled turn of {@link CITABLE_TURN_KINDS}, as a claim is checked against
+ * it. Only an `accepted` one is evidence; a launch prompt the user took back
+ * says whose words a later message may hold ({@link findTakenBackLaunchSaying}).
+ */
 export interface CitableTurn {
   id: TurnId;
   kind: TurnKind;
+  state: TurnState;
   text: string;
 }
 
@@ -83,6 +89,7 @@ export function findUserTurnSaying(
   return (
     turns.find(
       (t) =>
+        t.state === "accepted" &&
         kinds.includes(t.kind) &&
         writtenRuns(t.text).some((run) => saysWords(run, words)),
     ) ?? null
@@ -99,6 +106,31 @@ export function findLaunchTurnSaying(
   words: string,
 ): CitableTurn | null {
   return (
-    turns.find((t) => t.kind === "launch" && saysWords(t.text, words)) ?? null
+    turns.find(
+      (t) =>
+        t.state === "accepted" &&
+        t.kind === "launch" &&
+        saysWords(t.text, words),
+    ) ?? null
+  );
+}
+
+/**
+ * The launch prompt the user took back (Stop, a rewind, a failed launch copied
+ * to the draft), when it holds `words`. Its text went to the composer, so a
+ * message sent since may repeat it: such words are the user's only if a person
+ * typed them for the task, exactly as in the prompt itself.
+ */
+export function findTakenBackLaunchSaying(
+  turns: readonly CitableTurn[],
+  words: string,
+): CitableTurn | null {
+  return (
+    turns.find(
+      (t) =>
+        t.kind === "launch" &&
+        t.state !== "accepted" &&
+        saysWords(t.text, words),
+    ) ?? null
   );
 }

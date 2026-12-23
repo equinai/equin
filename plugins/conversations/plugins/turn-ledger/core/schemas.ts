@@ -98,6 +98,45 @@ export function resumesStopped(kind: TurnKind): boolean {
 }
 
 /**
+ * What becomes of a turn the user takes back — Stop before the agent replied, a
+ * rewind to it, or a failed one they do not retry (Dismiss, for all but
+ * `draft`):
+ * - `draft` — out of the session, its text back in the composer: a message to
+ *   edit and send again. A `launch` too: the prompt the user stopped to fix (the
+ *   row does not say who wrote it; tasks/task-request checks that before its
+ *   words count as the user's).
+ * - `discard` — out of the session, nothing in the composer: configured words
+ *   the user only clicked, one click away.
+ * - `keep` — not the user's draft, and nobody would send it again: Stop
+ *   interrupts the turn and leaves it in the session, where the agent reads it
+ *   with the next message; one still held is delivered once the agent is up. An
+ *   `answer` is the agent's own header and option labels around the pick; an
+ *   interrupted `compact` is a command that did not run, and nothing to read.
+ *
+ * The composer's text is recorded as the user's words when sent, so only
+ * `draft` may reach it. A Record, so a new kind cannot be added without
+ * deciding.
+ */
+const TAKEN_BACK = {
+  turn: "draft",
+  launch: "draft",
+  "push-and-exit": "discard",
+  answer: "keep",
+  event: "keep",
+  compact: "keep",
+} as const satisfies Record<TurnKind, "draft" | "discard" | "keep">;
+
+/** Whether the text of a turn of this kind goes back to the composer ({@link TAKEN_BACK}). */
+export function returnsToDraft(kind: TurnKind): boolean {
+  return TAKEN_BACK[kind] === "draft";
+}
+
+/** Whether Stop leaves a turn of this kind where it is ({@link TAKEN_BACK}). */
+export function staysOnStop(kind: TurnKind): boolean {
+  return TAKEN_BACK[kind] === "keep";
+}
+
+/**
  * Where one turn stands. Every verdict comes from an event — the runtime's
  * send, the agent's confirmation (`turn_started`: its CLI started the turn),
  * the agent going away, or Stop — never a timer.
@@ -111,12 +150,12 @@ export function resumesStopped(kind: TurnKind): boolean {
  * - `accepted` — the agent confirmed taking THIS turn: its `turn_started`
  *   echoed the row's id when its CLI started it (for a busy agent: at the
  *   next tool boundary or the turn's end).
- * - `returned` — Stop rewound it: the agent gave it back and the web draft is
- *   now its only copy.
+ * - `returned` — Stop rewound it, or took it back while held: it is out of the
+ *   session (its text in the web draft when {@link returnsToDraft}).
  * - `failed` — it never reached the agent (a resume that was refused, a socket
  *   error), or the agent went away before its CLI started it. Retry.
- * - `withdrawn` — a `failed` turn the user took back into the draft instead
- *   of retrying (the card's Copy to draft); its error stays for history. A
+ * - `withdrawn` — a `failed` turn the user took back instead of retrying
+ *   (the card's Copy to draft, or Dismiss); its error stays for history. A
  *   late confirmation of it still makes it `accepted` (the agent's word is the
  *   truth), unlike Stop's `returned`.
  *

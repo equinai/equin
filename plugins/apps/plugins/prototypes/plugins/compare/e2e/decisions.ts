@@ -480,7 +480,7 @@ function saidProblem(
   if (found.kind === "found") return null;
   const quote = JSON.stringify(said.words);
   return found.inLaunchPrompt
-    ? `${quote} is in ${said.conversation}'s launch prompt, but no record that still counts says a person typed it (an app template, an agent's text, or a description edited since) — quote words the user typed`
+    ? `${quote} is in ${said.conversation}'s launch prompt, but no record that still counts says a person typed it (an app template, an agent's text, or a description edited since; sending that prompt again does not make it theirs) — quote words the user typed`
     : `no message the user typed in ${said.conversation} contains ${quote} — quote their words verbatim, from one message (an event, a supervisor's brief or a question's options never count)`;
 }
 

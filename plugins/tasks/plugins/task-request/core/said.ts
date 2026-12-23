@@ -1,5 +1,6 @@
 import {
   findLaunchTurnSaying,
+  findTakenBackLaunchSaying,
   findUserTurnSaying,
   saysWords,
   type CitableTurn,
@@ -59,22 +60,31 @@ export function countsPersonWords(
  * prototype mapping): a message they typed there holds it; or the launch
  * prompt does AND a person typed those words for the task — both, so neither
  * an app template the conversation was launched with nor words typed for the
- * task that never reached this agent count alone. Pure: each reader brings
+ * task that never reached this agent count alone. A launch prompt the user took
+ * back went to their composer, so a message repeating its words proves nothing
+ * by itself: those too need a person to have typed them. Pure: each reader brings
  * the rows from the database it reads.
  */
 export function findSaid(words: string, from: SaidSources): SaidLookup {
+  // The record that a person typed the words into the launch prompt `launch`.
+  const typedFor = (launch: CitableTurn): PersonWordsRow | undefined =>
+    from.personWords.find(
+      (row) =>
+        countsPersonWords(row, {
+          description: from.description,
+          launchPrompt: launch.text,
+        }) && saysWords(row.words, words),
+    );
   const turn = findUserTurnSaying(from.turns, words);
-  if (turn !== null)
+  if (turn !== null) {
+    const takenBack = findTakenBackLaunchSaying(from.turns, words);
+    if (takenBack !== null && typedFor(takenBack) === undefined)
+      return { kind: "missing", inLaunchPrompt: true };
     return { kind: "found", evidence: { kind: "turn", turnId: turn.id } };
+  }
   const launch = findLaunchTurnSaying(from.turns, words);
   if (launch === null) return { kind: "missing", inLaunchPrompt: false };
-  const typed = from.personWords.find(
-    (row) =>
-      countsPersonWords(row, {
-        description: from.description,
-        launchPrompt: launch.text,
-      }) && saysWords(row.words, words),
-  );
+  const typed = typedFor(launch);
   if (typed === undefined) return { kind: "missing", inLaunchPrompt: true };
   return {
     kind: "found",

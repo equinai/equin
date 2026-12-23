@@ -5,9 +5,14 @@ import {
 } from "@plugins/conversations/plugins/turn-ledger/core";
 import { findSaid, type PersonWordsRow, type SaidSources } from "./said";
 
-const turn = (kind: CitableTurn["kind"], text: string): CitableTurn => ({
+const turn = (
+  kind: CitableTurn["kind"],
+  text: string,
+  state: CitableTurn["state"] = "accepted",
+): CitableTurn => ({
   id: turnIdKind.mint(),
   kind,
+  state,
   text,
 });
 const typed = (over: Partial<PersonWordsRow>): PersonWordsRow => ({
@@ -72,6 +77,25 @@ describe("findSaid", () => {
     expect(findSaid(SAID, from({ personWords: [typed({})] }))).toEqual({
       kind: "missing",
       inLaunchPrompt: false,
+    });
+  });
+
+  test("a message repeating a launch prompt the user took back needs a person to have typed it", () => {
+    const message = turn("turn", `Investigate the crash. ${SAID}, on Safari`);
+    const turns = [
+      message,
+      turn("launch", `Investigate the crash. ${SAID}`, "returned"),
+    ];
+    const template = from({ turns });
+    expect(findSaid("investigate the crash", template)).toEqual({
+      kind: "missing",
+      inLaunchPrompt: true,
+    });
+    // What they added is theirs, and so is a prompt they typed themselves.
+    expect(findSaid("on Safari", template).kind).toBe("found");
+    expect(findSaid(SAID, from({ turns, personWords: [typed({})] }))).toEqual({
+      kind: "found",
+      evidence: { kind: "turn", turnId: message.id },
     });
   });
 

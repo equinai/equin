@@ -110,6 +110,7 @@ import type {
   ResumeOutcome,
 } from "../../core/resume-outcome";
 import { serializeTranscript } from "./claude-transcript";
+import { cutDraft } from "./turn-draft";
 import { locateTranscriptCut, type LocateCutRefusal } from "./locate-cut";
 import type { RewindOutcome, RewindPreview } from "../../core/rewind";
 import { isTurnRunning } from "../../core/status";
@@ -1313,7 +1314,7 @@ export async function previewRewind(
   if (!located.ok) return refuseRewind(located.reason);
   return {
     ok: true,
-    messageText: located.cut.messageText,
+    messageText: await cutDraft(located.cut),
     losses: located.cut.losses,
     inPlace: located.isTail,
     turnRunning: isTurnRunning(row),
@@ -1410,5 +1411,5 @@ export async function rewindConversationAt(
   });
   await setConversationHibernated(id, null);
 
-  return { ok: true, rewindText: located.cut.messageText };
+  return { ok: true, rewindText: await cutDraft(located.cut) };
 }

@@ -38,11 +38,11 @@ import type { TurnState } from "../../core";
  *   before turn ids runs (the sdk projection's `turn_ids` false on no live row).
  * - `dropped` — the agent went away while the turn waited in its CLI's
  *   queue: it never ran. Fails it (Retry); a late confirmation still wins.
- * - `returned` — the turn came back to the user: Stop took it back out of the
+ * - `returned` — the turn was taken back: Stop took it out of the
  *   session, a rewind cut it, or Stop took a `held` turn back before the agent
  *   it was waiting for was up.
- * - `withdraw` — the user took a `failed` turn back into the draft instead of
- *   retrying it: the draft is now its only copy.
+ * - `withdraw` — the user took a `failed` turn back instead of retrying it
+ *   (Copy to draft, or Dismiss).
  */
 export type TurnEvent =
   | { kind: "hold" }

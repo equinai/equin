@@ -42,6 +42,8 @@ function useGoBackAction(
     // and the focus would fall to the page (Ctrl+A then selected the whole
     // page). A fork's lands in the new conversation's stored draft.
     onBack: (id, text) => {
+      // Nothing of it is a draft (a wrap-up they clicked): leave the prompt be.
+      if (text === "") return;
       const draft = draftFromSentTurn(text);
       if (id === convId && composer) composer.replace(draft);
       else setConversationPromptDraft(id, draft);

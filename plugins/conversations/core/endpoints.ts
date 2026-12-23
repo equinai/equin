@@ -144,7 +144,7 @@ export const retryConversationTurn = defineEndpoint({
 
 /**
  * Take a `failed` or `unverified` ledger turn back instead of retrying it: it
- * becomes `withdrawn` (the client put its text in the draft). 404 unknown turn,
+ * becomes `withdrawn` (Copy to draft, or Dismiss). 404 unknown turn,
  * 409 any other state.
  */
 export const withdrawConversationTurn = defineEndpoint({

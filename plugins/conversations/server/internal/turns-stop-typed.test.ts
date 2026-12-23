@@ -29,10 +29,12 @@ import {
   transcriptUuidOfTurn,
   turnIdKind,
   type TurnId,
+  type TurnKind,
 } from "@plugins/conversations/plugins/turn-ledger/core";
 import { confirmTurn } from "@plugins/conversations/plugins/turn-ledger/server";
 import { partialFake } from "@plugins/framework/plugins/tooling/plugins/test-layout/core/testing";
 import { Runtime, type ConversationRuntime } from "./runtime";
+import { cutDraft } from "./turn-draft";
 import { stopTurn } from "./turns";
 
 let t: TestDb;
@@ -80,6 +82,8 @@ const agent = {
   conversationId: "",
   turnId: turnIdKind.mint() as TurnId,
   running: false,
+  /** Other sends its CLI merged into that turn's line. */
+  merged: [] as TurnId[],
   stateAtStop: null as string | null,
   /** The relaunch failure the runtime's stop answers (null: it went through). */
   relaunchFailure: null as string | null,
@@ -112,13 +116,19 @@ const fakeRuntime = partialFake<ConversationRuntime>("ConversationRuntime", {
       ]),
     );
   },
-  async stop() {
+  async stop(_id, mayTakeBack) {
     agent.stateAtStop = await turnState(agent.turnId);
     if (!agent.running)
-      return { returnedPromptUuid: null, relaunchFailure: null };
+      return { returnedPromptUuids: [], relaunchFailure: null };
     agent.running = false;
+    const sends = [
+      transcriptUuidOfTurn(agent.turnId),
+      ...agent.merged.map(transcriptUuidOfTurn),
+    ];
+    if (!(await mayTakeBack(sends)))
+      return { returnedPromptUuids: [], relaunchFailure: null };
     return {
-      returnedPromptUuid: transcriptUuidOfTurn(agent.turnId),
+      returnedPromptUuids: sends,
       relaunchFailure: agent.relaunchFailure,
     };
   },
@@ -214,4 +224,109 @@ test("A relaunch that failed after the turn was taken back still returns its tex
   agent.relaunchFailure = null;
   // A defined end: the turn is returned, never left `accepted`.
   expect(await turnState(turnId)).toBe("returned");
+});
+
+/** A `working` conversation whose agent runs `turns`, merged into one line. */
+async function runningTurns(
+  name: string,
+  turns: readonly { kind: TurnKind; text: string }[],
+): Promise<{ conv: string; ids: TurnId[] }> {
+  const [task, attempt, conv] = [`task-${name}`, `att-${name}`, `conv-${name}`];
+  await t.db.execute(sql`
+    INSERT INTO tasks (id, cluster_id, title, rank, mandate_ref, author_kind)
+    VALUES (${task}, ${task}, ${name}, 'a1', 'interactive', 'human')
+  `);
+  await t.db.execute(sql`
+    INSERT INTO attempts (id, task_id, worktree_path)
+    VALUES (${attempt}, ${task}, ${`/tmp/${attempt}`})
+  `);
+  await t.db.execute(sql`
+    INSERT INTO conversations (id, attempt_id, status, runtime, model, launch_cause)
+    VALUES (${conv}, ${attempt}, 'working', 'sdk', ${FALLBACK_MODEL}, 'direct')
+  `);
+  const ids: TurnId[] = [];
+  for (const { kind, text } of turns) {
+    const id = turnIdKind.mint();
+    ids.push(id);
+    await t.db.execute(sql`
+      INSERT INTO conversation_turns
+        (id, conversation_id, kind, text, typed_text, state, prompt_uuid)
+      VALUES (${id}, ${conv}, ${kind}, ${text}, ${text}, 'accepted',
+              ${transcriptUuidOfTurn(id)})
+    `);
+  }
+  agent.conversationId = conv;
+  agent.turnId = ids[0]!;
+  agent.merged = ids.slice(1);
+  agent.running = true;
+  return { conv, ids };
+}
+
+test("an app message stays in the session: nothing in the composer, its row untouched", async () => {
+  for (const kind of ["event", "compact", "answer"] as const) {
+    const { conv, ids } = await runningTurns(`stop-keeps-${kind}`, [
+      { kind, text: "a worker reported" },
+    ]);
+    await withThrowaway(async () => {
+      expect(await stopTurn(conv)).toEqual({
+        text: null,
+        relaunchFailure: null,
+      });
+    });
+    expect(await turnState(ids[0]!)).toBe("accepted");
+  }
+});
+
+test("a wrap-up instruction is taken back, but is no draft", async () => {
+  const { conv, ids } = await runningTurns("stop-push-and-exit", [
+    { kind: "push-and-exit", text: "Push and close." },
+  ]);
+  await withThrowaway(async () => {
+    expect((await stopTurn(conv)).text).toBeNull();
+  });
+  expect(await turnState(ids[0]!)).toBe("returned");
+});
+
+test("messages merged into one line come back together, unless one is the app's", async () => {
+  const mine = await runningTurns("stop-merged-mine", [
+    { kind: "turn", text: "first" },
+    { kind: "turn", text: "second" },
+  ]);
+  await withThrowaway(async () => {
+    expect((await stopTurn(mine.conv)).text).toBe("first\n\nsecond");
+  });
+  const mixed = await runningTurns("stop-merged-mixed", [
+    { kind: "event", text: "a worker reported" },
+    { kind: "turn", text: "and this" },
+  ]);
+  await withThrowaway(async () => {
+    expect((await stopTurn(mixed.conv)).text).toBeNull();
+  });
+  for (const id of mixed.ids) expect(await turnState(id)).toBe("accepted");
+});
+
+test("a rewind hands back a message by its kind, not its line's text", async () => {
+  const { ids } = await runningTurns("rewind-draft", [
+    { kind: "turn", text: "my words" },
+    { kind: "event", text: "a report" },
+    { kind: "push-and-exit", text: "Push, then exit" },
+  ]);
+  const [mine, event, wrapUp] = ids.map(transcriptUuidOfTurn) as [
+    string,
+    string,
+    string,
+  ];
+  const draft = (messageSends: string[]) =>
+    withThrowaway(() =>
+      cutDraft({
+        messageSends,
+        messageText: "the line",
+      } as Parameters<typeof cutDraft>[0]),
+    );
+  expect(await draft([mine])).toBe("my words");
+  // A line the CLI merged the app's message into.
+  expect(await draft([mine, event])).toBe("my words");
+  expect(await draft([wrapUp])).toBe("");
+  // No row stands for it (a question's answer, a swept row): the line's text.
+  expect(await draft([crypto.randomUUID()])).toBe("the line");
 });

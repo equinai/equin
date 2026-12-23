@@ -27,7 +27,7 @@ function recordingRuntime(launchDone: Promise<void>) {
     },
     async stop(id: string) {
       log.push(`stop:${id}`);
-      return { returnedPromptUuid: null, relaunchFailure: null };
+      return { returnedPromptUuids: [], relaunchFailure: null };
     },
     async send(id: string) {
       log.push(`send:${id}`);
@@ -50,7 +50,7 @@ test("a close waits for the launch in flight on the same conversation", async ()
 
   const creating = serial.create("conv-a", "/cwd", LAUNCH);
   const deleting = serial.delete("conv-a");
-  const stopping = serial.stop("conv-a");
+  const stopping = serial.stop("conv-a", async () => true);
   // Let every microtask run: nothing may reach the agent before the launch ends.
   await new Promise((r) => setTimeout(r, 0));
   expect(log).toEqual(["create:start:conv-a"]);

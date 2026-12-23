@@ -83,6 +83,7 @@ const RefusedSchema = z.object({
 export const RewindPreviewSchema = z.discriminatedUnion("ok", [
   z.object({
     ok: z.literal(true),
+    /** What goes to the prompt editor; "" when the message is no draft of the user's. */
     messageText: z.string(),
     losses: CutLossesSchema,
     /** A rewind in place is possible (the message is in the live session file). */

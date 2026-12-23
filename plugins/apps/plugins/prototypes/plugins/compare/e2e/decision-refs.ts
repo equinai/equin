@@ -4,6 +4,7 @@ import {
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import {
   CITABLE_TURN_KINDS,
+  SETTLED_TURN_STATES,
   type CitableTurn,
 } from "@plugins/conversations/plugins/turn-ledger/core";
 import {
@@ -124,13 +125,13 @@ async function readSaidSources(
     [ids],
   );
   const turns = await db.query<RowOf<CitableTurn & { conversationId: string }>>(
-    `SELECT id, conversation_id AS "conversationId", kind, text
+    `SELECT id, conversation_id AS "conversationId", kind, state, text
        FROM conversation_turns
       WHERE conversation_id = ANY($1::text[])
         AND kind = ANY($2::text[])
-        AND state = 'accepted'
+        AND state = ANY($3::text[])
       ORDER BY created_at DESC`,
-    [ids, CITABLE_TURN_KINDS],
+    [ids, CITABLE_TURN_KINDS, SETTLED_TURN_STATES],
   );
   const words = await db.query<RowOf<PersonWordsRow & { taskId: string }>>(
     `SELECT id, task_id AS "taskId", source, words, for_text AS "forText"

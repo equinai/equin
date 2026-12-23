@@ -8,6 +8,7 @@ import type {
   OutgoingTurn,
   RuntimeInspection,
   StopResult,
+  MayTakeBack,
   RuntimeSignal,
 } from "@plugins/conversations/server";
 import type { LaunchFragment } from "@plugins/conversations/plugins/workspace/server";
@@ -49,7 +50,7 @@ import {
   waitForProjection,
 } from "./consumer";
 import { agentEventsExist } from "./paths";
-import { rewindAnchorUuid } from "./rewind-anchor";
+import { readPromptLine } from "./rewind-anchor";
 import {
   assertTranscriptGone,
   isUnwrittenFreshSession,
@@ -758,7 +759,7 @@ async function launchRewound(
 async function takeBackFirstTurn(
   id: string,
   previous: AgentLaunchIntent,
-  turn: { sessionId: string; promptUuid: string },
+  turn: { sessionId: string; promptUuid: string; sends: readonly string[] },
 ): Promise<StopResult> {
   try {
     // The move is done: from here every failure still hands the turn back.
@@ -780,11 +781,11 @@ async function takeBackFirstTurn(
       data: { ...crashFieldsOf(err), label: "runtime-sdk.stop" },
     });
     return {
-      returnedPromptUuid: turn.promptUuid,
-      relaunchFailure: `The agent could not be restarted: ${err.message}. Your message is back in the composer and out of the conversation.`,
+      returnedPromptUuids: turn.sends,
+      relaunchFailure: `The agent could not be restarted: ${err.message}. The stopped message is out of the conversation.`,
     };
   }
-  return { returnedPromptUuid: turn.promptUuid, relaunchFailure: null };
+  return { returnedPromptUuids: turn.sends, relaunchFailure: null };
 }
 
 /**
@@ -978,52 +979,63 @@ export const sdkRuntime: ConversationRuntime = {
     await commandAgent(id, { type: "interrupt" }, UnknownReplySchema);
   },
 
-  async stop(id: string): Promise<StopResult> {
+  async stop(id: string, mayTakeBack: MayTakeBack): Promise<StopResult> {
     await catchUpNow(id);
     const before = await currentAgentRow(id);
     if (!before?.working)
-      return { returnedPromptUuid: null, relaunchFailure: null };
+      return { returnedPromptUuids: [], relaunchFailure: null };
     const interruptedAt = before.cursorSeq;
     await commandAgent(id, { type: "interrupt" }, UnknownReplySchema);
     const settled = await interruptSettled(id, interruptedAt);
     // A turn the agent has begun answering (an assistant message or a tool result) stays.
     if (settled.turnReplied || !settled.lastPromptUuid) {
-      return { returnedPromptUuid: null, relaunchFailure: null };
+      return { returnedPromptUuids: [], relaunchFailure: null };
     }
+    // Asked of the send alone first: one that stays needs no line read.
+    if (!(await mayTakeBack([settled.lastPromptUuid])))
+      return { returnedPromptUuids: [], relaunchFailure: null };
     if (!settled.sessionId) {
       throw new Error(
         `SDK agent ${id}: cannot take the stopped turn back — no session id yet`,
       );
     }
     const previous = await nextLaunchOptions(id);
-    const anchorUuid = await rewindAnchorUuid(
+    const line = await readPromptLine(
       previous.cwd,
       settled.sessionId,
       settled.lastPromptUuid,
     );
+    // Folded into a turn already under way: it stays with that turn.
+    if (line === null)
+      return { returnedPromptUuids: [], relaunchFailure: null };
+    // The line goes as a whole, with every send the CLI merged into it.
+    if (line.sends.length > 1 && !(await mayTakeBack(line.sends)))
+      return { returnedPromptUuids: [], relaunchFailure: null };
+    const { anchorUuid } = line;
     // The session's first turn: its transcript is set aside before anything
     // changes, so a move that fails leaves the agent running, turn kept.
     if (anchorUuid === null) {
       await setTranscriptAside(id, previous.cwd, settled.sessionId);
       return takeBackFirstTurn(id, previous, {
         sessionId: settled.sessionId,
-        promptUuid: settled.lastPromptUuid,
+        promptUuid: line.uuid,
+        sends: line.sends,
       });
     }
     await stopAgent(id);
     const rewind: AnchoredRewind = {
       sessionId: settled.sessionId,
       anchorUuid,
-      promptUuid: settled.lastPromptUuid,
+      promptUuid: line.uuid,
     };
     const outcome = await launchRewound(id, rewind, previous);
     switch (outcome.kind) {
       case "dropped":
-        return { returnedPromptUuid: rewind.promptUuid, relaunchFailure: null };
+        return { returnedPromptUuids: line.sends, relaunchFailure: null };
       case "kept":
         // Still in the session: handing its text back too would send it twice.
         return {
-          returnedPromptUuid: null,
+          returnedPromptUuids: [],
           relaunchFailure: `Taking the message back out of the conversation failed (${outcome.err.message}), so it stays in it; the agent was restarted with it.`,
         };
       case "owed":
@@ -1036,8 +1048,8 @@ export const sdkRuntime: ConversationRuntime = {
           data: { ...crashFieldsOf(outcome.plain), label: "runtime-sdk.stop" },
         });
         return {
-          returnedPromptUuid: rewind.promptUuid,
-          relaunchFailure: `The agent could not be restarted: ${outcome.plain.message}. Your message is back in the composer; it is taken out of the conversation when the agent next starts.`,
+          returnedPromptUuids: line.sends,
+          relaunchFailure: `The agent could not be restarted: ${outcome.plain.message}. The stopped message is taken out of the conversation when the agent next starts.`,
         };
     }
   },

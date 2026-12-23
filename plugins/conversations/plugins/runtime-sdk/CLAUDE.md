@@ -266,12 +266,13 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   live row with `turn_ids` false) — the last step of
   [`research/2026-10-25-conversations-turn-identity-and-fresh-projection.md`](../../../../research/2026-10-25-conversations-turn-identity-and-fresh-projection.md).
 - **Stop answers a uuid, not text.** `stop` interrupts the running turn and,
-  when it got no reply, relaunches on the session rewound to before it
+  when it got no reply and the caller's `mayTakeBack` agrees (an app message
+  stays, interrupted), relaunches on the session rewound to before it
   (`relaunchOptions`, a `rewind` session; a first turn has nothing to resume
-  at, so its session starts over — below), answering `{ returnedPromptUuid }` — the
-  projection's `lastPromptUuid`, the transcript line of the turn taken back.
-  The conversations server returns the ledger row confirmed as that line and
-  hands back the row's own text; the agent's prompt text is never read back.
+  at, so its session starts over — below), answering `{ returnedPromptUuids }` — the
+  sends of the transcript line holding the projection's `lastPromptUuid`.
+  The conversations server returns the ledger rows confirmed as them and
+  hands back the rows' own text; the agent's prompt text is never read back.
 - **A launch's session is one `LaunchSession`** (`server/internal/launch-options.ts`:
   `new`, `fork`, `resume`, `rewind`, `start-over`), and `sessionFields` is the
   only place an intent's `resume` / `resumeAt` / `resumeDropsTurn` / `fork` /

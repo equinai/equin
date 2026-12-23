@@ -6,7 +6,9 @@ export {
   RETRYABLE_TURN_STATES,
   isFromPerson,
   resumesStopped,
+  returnsToDraft,
   SETTLED_TURN_STATES,
+  staysOnStop,
   TurnKindSchema,
   TurnStateSchema,
 } from "./schemas";
@@ -22,6 +24,7 @@ export {
 export {
   CITABLE_TURN_KINDS,
   findLaunchTurnSaying,
+  findTakenBackLaunchSaying,
   findUserTurnSaying,
   saysWords,
   USER_WORDS_TURN_KINDS,

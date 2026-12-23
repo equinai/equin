@@ -1,7 +1,20 @@
+import { mergedSendUuids } from "@plugins/conversations/plugins/transcript-source/core";
 import { claudeTranscriptPath } from "@plugins/infra/plugins/paths/server";
 
+/** A prompt's line in the transcript, as a rewind drops it. */
+export interface PromptLine {
+  /** The line's own uuid — the first send's when the CLI merged several. */
+  uuid: string;
+  /** Every send the line holds, the first one's first. */
+  sends: readonly string[];
+  /** Where the session resumes without it; null: it opened the session. */
+  anchorUuid: string | null;
+}
+
 /**
- * Where a rewind resumes to drop a turn: the chain entry the turn's prompt
+ * The line holding the send `promptUuid` — or null when the CLI folded it into
+ * the running turn (a `queued_command` attachment, no line to drop) — and where a rewind resumes to drop
+ * it: the chain entry the turn's prompt
  * hangs off (its `parentUuid` in the session's own transcript) — the KEPT
  * turn's last chain entry, which is what the Agent SDK asks of
  * `resumeSessionAt` beside `resumeDropsTurn` (sdk.d.ts: "fork at the KEPT
@@ -16,10 +29,10 @@ import { claudeTranscriptPath } from "@plugins/infra/plugins/paths/server";
  * the dropped turn's), the relaunch died at initialize and the Stop answered
  * 500.
  */
-export function promptParentUuid(
+export function promptLine(
   transcript: string,
   promptUuid: string,
-): string | null {
+): PromptLine | null {
   // Complete lines only: the CLI is still alive while Stop reads, and an
   // append caught mid-write is no entry yet.
   const lines = transcript.split("\n").slice(0, -1);
@@ -28,9 +41,16 @@ export function promptParentUuid(
   for (let i = lines.length - 1; i >= 0; i--) {
     const raw = lines[i]!;
     if (!raw.includes(promptUuid)) continue;
-    const line = JSON.parse(raw) as { uuid?: unknown; parentUuid?: unknown };
-    if (line.uuid !== promptUuid) continue;
-    if (typeof line.parentUuid === "string") return line.parentUuid;
+    const line = JSON.parse(raw) as Record<string, unknown>;
+    const attachment = line.attachment as { source_uuid?: unknown } | undefined;
+    if (line.type === "attachment" && attachment?.source_uuid === promptUuid)
+      return null;
+    const merged = mergedSendUuids(line);
+    if (typeof line.uuid !== "string") continue;
+    if (line.uuid !== promptUuid && !merged.includes(promptUuid)) continue;
+    const found = { uuid: line.uuid, sends: [line.uuid, ...merged] };
+    if (typeof line.parentUuid === "string")
+      return { ...found, anchorUuid: line.parentUuid };
     if (line.parentUuid !== null)
       throw new Error(
         `transcript entry ${promptUuid} has no parentUuid (${JSON.stringify(line.parentUuid)})`,
@@ -41,7 +61,7 @@ export function promptParentUuid(
       throw new Error(
         `transcript entry ${promptUuid} has a null parentUuid but follows earlier messages`,
       );
-    return null;
+    return { ...found, anchorUuid: null };
   }
   throw new Error(`the transcript holds no entry ${promptUuid}`);
 }
@@ -51,15 +71,15 @@ function isChainMessage(raw: string): boolean {
   return type === "user" || type === "assistant";
 }
 
-/** {@link promptParentUuid} read from the session file Claude Code resumes. */
-export async function rewindAnchorUuid(
+/** {@link promptLine} read from the session file Claude Code resumes. */
+export async function readPromptLine(
   cwd: string,
   sessionId: string,
   promptUuid: string,
-): Promise<string | null> {
+): Promise<PromptLine | null> {
   const path = claudeTranscriptPath(cwd, sessionId);
   try {
-    return promptParentUuid(await Bun.file(path).text(), promptUuid);
+    return promptLine(await Bun.file(path).text(), promptUuid);
   } catch (err) {
     throw new Error(
       `cannot take turn ${promptUuid} back out of session ${sessionId} (${path}): ${err instanceof Error ? err.message : String(err)}`,

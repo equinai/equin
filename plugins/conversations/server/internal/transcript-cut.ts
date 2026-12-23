@@ -36,6 +36,8 @@ export type CutResult =
       startsOver: boolean;
       /** Text of the removed message, to hand back to the prompt editor. */
       messageText: string;
+      /** The sends that message's line holds: its own uuid, and those merged into it. */
+      messageSends: string[];
       /** When the CLI wrote the removed message, or null when its line has no time. */
       messageAt: Date | null;
       /**
@@ -343,6 +345,9 @@ function cutAt(
     keptLines: startsOver ? [] : keptLines,
     startsOver,
     messageText,
+    messageSends: [target.uuid, ...mergedSendUuids(target.obj)].filter(
+      (uuid) => uuid !== null,
+    ),
     messageAt: stamp === null ? null : new Date(stamp),
     removedSends: removedSendUuids(parsed, cutIndex),
     losses: { laterUserTurns, lostReports, unreported },

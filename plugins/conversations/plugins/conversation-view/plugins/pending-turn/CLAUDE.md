@@ -16,7 +16,7 @@ sends, echoes and draws.
   store: `useSendConversationTurn`, `useResendTurn`, `useDismissSentTurn`,
   `useSentTurns`, `useTurnSendInFlight`. Each entry keeps the fetcher it was
   sent with (its store's transport), which its delivery receives as
-  `send(fetchEndpoint, …)`; the ledger row's Retry / Copy to draft
+  `send(fetchEndpoint, …)`; the ledger row's Retry / Copy to draft or Dismiss
   (`retryLedgerTurn` / `withdrawLedgerTurn`) take the card's.
 - Mints the turn's id (`turnIdKind`) — the id the server writes its ledger row
   under, so a repeated request is the same turn and the live row replaces the
@@ -61,8 +61,8 @@ ledger window and tab sends, filtered to the echo states).
 | State | Card |
 |---|---|
 | `sending` (tab only) / `held` / `typing` / `typed` / `accepted` | echo, **until the agent confirmed it and the transcript holds its line** (a user message under the uuid it was confirmed as, or a window beginning after its confirmation) — "Sending…" under it, "Waiting for the agent to start…" when held, and **Queued · Send now** when typed while a turn runs: the agent's CLI holds it until the next tool boundary or the turn's end. Mounted after the transcript, a turn still on its way stays last while the agent's steps land above it; one the agent took (`accepted`, `takenByAgent`) is drawn above the reply it is streaming, where its line will land — so the first message never sits under the agent's first thinking; Send now interrupts the running turn (`POST /api/conversations/:id/interrupt`), and the CLI starts the queued message next |
-| `returned` / `withdrawn` | nothing: the draft has it |
-| `failed` / `unsent` (tab only) | Retry + Copy to draft, with the error |
+| `returned` / `withdrawn` | nothing: the user took it back |
+| `failed` / `unsent` (tab only) | Retry + Copy to draft, with the error; Dismiss for a kind that is no draft (`returnsToDraft`), with Copy for one a person sent |
 
 **An echo is the host's own user row, not a look-alike.** `PendingTurnCard`
 takes a required `renderEcho(turn, status)`: the host draws the turn with the
@@ -107,8 +107,8 @@ days, so this goes a week after the column reached main.
 
 An `answer` draws no in-flight echo (its question card is its in-flight state)
 but its failure card like any other. A ledger row's Retry is
-`retryConversationTurn`; its Copy to draft is `withdrawConversationTurn`
-(→ `withdrawn`) plus the draft write. Every state's card is one exhaustive
+`retryConversationTurn`; its Copy to draft / Dismiss is `withdrawConversationTurn`
+(→ `withdrawn`) plus, for Copy to draft, the draft write. Every state's card is one exhaustive
 Record, `CARD_OF` (`internal/pending.ts`).
 
 ## `useTurnAwaitingStart`
@@ -116,9 +116,10 @@ Record, `CARD_OF` (`internal/pending.ts`).
 Whether a turn waits for a starting agent (`held`, or `typing` / `typed` as
 the launch message) — over the same ledger window as the cards. Push & Close's
 button reads it to offer **Stop while the conversation is `starting`**: the
-server takes the waiting turns back (`returned`), the echo goes, and their
+server takes the user's waiting turns back (`returned`; a held app message
+stays and does not offer Stop), the echo goes, and their
 text comes back into the draft; the workspace and the agent keep coming up,
-idle, so the user edits the prompt and sends it again.
+so the user edits the prompt and sends it again.
 
 ## `useOptimisticConversationStatus`
 
@@ -147,7 +148,7 @@ render (`reports/turn-unconfirmed`).
 
 - Description: The single entry point for sending a turn from the browser (useSendConversationTurn, bound to the subtree's transport: mints the turn's ledger id, shows its echo at once, then runs its delivery), and the view of the server's turn ledger (conversations/turn-ledger): usePendingTurns merges a conversation's live ledger rows with this tab's sends whose row has not arrived, PendingTurnCard renders each by state (echo while held or being typed until the transcript holds its line, Retry + Copy to draft when it failed), useSentTurnFollowKey is the transcript's followKey (moves only when the user sends a turn, never on an automatic event turn or a retiring echo), and useOptimisticConversationStatus reads a conversation as working from the instant a turn is sent. Every surface (prompt input, template chips, Send/Queue/Go, Push & Close, AskUserQuestion answers) sends through it and differs only in its delivery. Contributes the turn-send-safety lint rule.
 - Web:
-  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra/endpoints` ×5
     - `network/live/live-state` ×4
     - `primitives/kept-state` ×3
@@ -157,6 +158,7 @@ render (`reports/turn-unconfirmed`).
     - `shell/notifications` ×2
     - `conversations/conversation-view/user-message.UserMessageText`
     - `network/live.useLive`
+    - `primitives/copy-to-clipboard.CopyButton`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/working-dots.WorkingText`

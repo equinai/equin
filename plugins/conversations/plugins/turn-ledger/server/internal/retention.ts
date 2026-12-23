@@ -1,6 +1,6 @@
-import { and, eq, inArray, not } from "drizzle-orm";
+import { and, eq, inArray, not, or } from "drizzle-orm";
 import { defineRetention } from "@plugins/infra/plugins/retention/server";
-import { CITABLE_TURN_KINDS, SETTLED_TURN_STATES } from "../../core";
+import { SETTLED_TURN_STATES, USER_WORDS_TURN_KINDS } from "../../core";
 import { _conversationTurns } from "./tables";
 
 // A turn is worth keeping while it is still on its way, plus a week to debug
@@ -9,8 +9,8 @@ import { _conversationTurns } from "./tables";
 // is deleted (the FK cascade). Per worktree: the table lives in each fork.
 //
 // Except what a claim that "the user asked" is checked against
-// (`citableTurns`, tasks/task-request) that
-// reached the agent — an accepted `turn` or `launch` (CITABLE_TURN_KINDS):
+// (`citableTurns`, tasks/task-request) — an accepted `turn`, and the `launch`
+// however it settled (one taken back tells its words from the user's own):
 // kept for the conversation's life, since a supervisor's conversation runs
 // for weeks and the ask it files from may be its first turn or its launch
 // prompt. A few hundred `turn` rows a week on main (2026-12-18: 256 in 7
@@ -19,9 +19,12 @@ import { _conversationTurns } from "./tables";
 export const sweepableTurns = and(
   inArray(_conversationTurns.state, [...SETTLED_TURN_STATES]),
   not(
-    and(
-      inArray(_conversationTurns.kind, [...CITABLE_TURN_KINDS]),
-      eq(_conversationTurns.state, "accepted"),
+    or(
+      eq(_conversationTurns.kind, "launch"),
+      and(
+        inArray(_conversationTurns.kind, [...USER_WORDS_TURN_KINDS]),
+        eq(_conversationTurns.state, "accepted"),
+      ),
     )!,
   ),
 )!;

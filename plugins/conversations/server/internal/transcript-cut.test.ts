@@ -122,6 +122,7 @@ describe("cutTranscriptAt", () => {
     ]);
     const merged = cutTranscriptAt(transcript, "u2");
     if (!merged.ok) throw new Error(merged.reason);
+    expect(merged.messageSends).toEqual(["u2", "s3"]);
     expect(merged.removedSends).toEqual(["u2", "s3", "s4", "u5"]);
     // Back to the first message: every send goes, whatever the clocks say —
     // a turn queued while the launch was held is older than the launch's line.

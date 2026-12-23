@@ -84,11 +84,21 @@ export interface AnswerPromptOptions {
 
 /** What {@link ConversationRuntime.stop} did with the stopped turn. */
 export interface StopResult {
-  /** The transcript line uuid of the turn taken back, or null when it stays. */
-  returnedPromptUuid: string | null;
+  /**
+   * The sends taken back, by the uuid the ledger confirmed each with — more
+   * than one when the CLI merged them into one line. Empty when the turn stays.
+   */
+  returnedPromptUuids: readonly string[];
   /** Why relaunching the agent after taking the turn back failed, or null. */
   relaunchFailure: string | null;
 }
+
+/**
+ * Whether Stop may take the turn made of these sends out of the session; false
+ * keeps it there, interrupted. Asked once the turn is interrupted, before
+ * anything is taken out.
+ */
+export type MayTakeBack = (promptUuids: readonly string[]) => Promise<boolean>;
 
 export interface ConversationRuntime {
   /** One of the closed list `CONVERSATION_RUNTIMES` (conversations core). */
@@ -165,21 +175,21 @@ export interface ConversationRuntime {
   send(conversationId: string, turn: OutgoingTurn): Promise<void>;
   interrupt(conversationId: string): Promise<void>;
   /**
-   * Stop the running turn: interrupt it and, when it got no reply, take it back
-   * out of the session — the transcript no longer holds it and nothing of it is
-   * left for the next turn to ride on. Resolves with the transcript line uuid
-   * of the turn taken back (the turn ledger returns the row confirmed as it,
-   * whose text the web hands back to the composer), or null when the turn
-   * stays (it had a reply, or there was none). Runs as the conversation's
+   * Stop the running turn: interrupt it and, when it got no reply and
+   * `mayTakeBack` agrees, take it back out of the session — the transcript no longer holds it and nothing of it is
+   * left for the next turn to ride on. Resolves with the uuids
+   * of the sends taken back (the turn ledger returns the rows confirmed as
+   * them), none when the turn stays (it had a reply, it is not to be taken
+   * back, or there was none). Runs as the conversation's
    * terminal writer.
    *
    * Taking the turn back relaunches the agent; when that relaunch fails the
    * stop still resolves, with `relaunchFailure` saying why (and the runtime
    * has reported it). The turn is then in one of two defined states:
-   * returned (`returnedPromptUuid` set — the runtime drops it from the
-   * session at the agent's next start) or kept in the session (null).
+   * returned (`returnedPromptUuids` set — the runtime drops it from the
+   * session at the agent's next start) or kept in the session (empty).
    */
-  stop(conversationId: string): Promise<StopResult>;
+  stop(conversationId: string, mayTakeBack: MayTakeBack): Promise<StopResult>;
   /**
    * Reply to an open question (AskUserQuestion) with `turn` instead of an
    * answer, as ONE operation: dismiss the question, then send `turn` as a
@@ -304,7 +314,8 @@ export function serializeLifecycle(
     create: (id, ...rest) =>
       agentLifecycles.run(id, () => runtime.create(id, ...rest)),
     delete: (id) => agentLifecycles.run(id, () => runtime.delete(id)),
-    stop: (id) => agentLifecycles.run(id, () => runtime.stop(id)),
+    stop: (id, mayTakeBack) =>
+      agentLifecycles.run(id, () => runtime.stop(id, mayTakeBack)),
     // A send may restart the agent on another account or model (the sdk
     // runtime's `moveToNextLaunch`), and either way must not reach a process that is
     // mid-start or mid-stop.

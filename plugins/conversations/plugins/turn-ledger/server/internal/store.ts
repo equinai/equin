@@ -22,6 +22,8 @@ import {
   CITABLE_TURN_KINDS,
   isFromPerson,
   resumesStopped,
+  SETTLED_TURN_STATES,
+  staysOnStop,
   TurnKindSchema,
   typedTextOf,
 } from "../../core";
@@ -472,9 +474,9 @@ export async function latestPersonTurnAt(
 
 /**
  * The turns of this conversation a claim that "the user asked" may point to
- * ({@link CITABLE_TURN_KINDS} the agent got: `accepted`), newest first. Which
+ * ({@link CITABLE_TURN_KINDS}, settled), newest first. Which
  * of them holds a quote is core's to say (`findUserTurnSaying`,
- * `findLaunchTurnSaying`). The retention sweep keeps exactly these rows, so a
+ * `findLaunchTurnSaying`). The retention sweep keeps the ones that count, so a
  * long conversation's first ask is still found.
  */
 export async function citableTurns(
@@ -485,6 +487,7 @@ export async function citableTurns(
     .select({
       id: _conversationTurns.id,
       kind: _conversationTurns.kind,
+      state: _conversationTurns.state,
       text: _conversationTurns.text,
     })
     .from(_conversationTurns)
@@ -492,7 +495,7 @@ export async function citableTurns(
       and(
         eq(_conversationTurns.conversationId, conversationId),
         inArray(_conversationTurns.kind, [...CITABLE_TURN_KINDS]),
-        eq(_conversationTurns.state, "accepted"),
+        inArray(_conversationTurns.state, [...SETTLED_TURN_STATES]),
       ),
     )
     .orderBy(desc(_conversationTurns.createdAt));
@@ -670,9 +673,10 @@ export async function dropTypedTurns(
 }
 
 /**
- * Mark `returned` every held turn — Stop while the conversation is starting:
- * none of them reached the agent, so the web draft takes them back and the
- * agent comes up with nothing to answer. Each write is conditional on `held`,
+ * Mark `returned` every held turn Stop takes back — while the conversation is
+ * starting, none of them reached the agent. One that is not the user's to take
+ * back ({@link staysOnStop}: an app message) stays held, for the flush to
+ * deliver once the agent is up. Each write is conditional on `held`,
  * like the `deliver` claim of the launch and the flush, so a turn being
  * claimed at this moment is either taken back whole or delivered whole.
  * Returns the turns taken back, oldest first.
@@ -683,6 +687,7 @@ export async function returnHeldTurns(
 ): Promise<TurnRow[]> {
   const returned: TurnRow[] = [];
   for (const held of await listHeldTurns(conversationId, conn)) {
+    if (staysOnStop(held.kind)) continue;
     const row = await applyTurnEvent(held.id, { kind: "returned" }, conn);
     if (row.state === "returned") returned.push(row);
   }
@@ -735,19 +740,30 @@ export async function hasTypedTurn(
 }
 
 /**
- * Mark `returned` every turn the agent took as one of these transcript lines —
- * the sends a rewind cut out (`removedSends`), named by identity, never by a
- * send time. Lines no row was confirmed as (a tool result, a send from before
- * the ledger recorded uuids) are skipped. Returns the rows, oldest first.
+ * The turns sent as these uuids, oldest first, whichever conversation sent
+ * them: a fork's transcript holds its source's lines under the same uuids.
  */
-export async function returnTurnsByPromptUuids(
-  conversationId: string,
+export async function turnsOfSends(
   promptUuids: readonly string[],
-  conn: NodePgDatabase = db,
+  conn: Pick<NodePgDatabase, "select"> = db,
 ): Promise<TurnRow[]> {
   if (promptUuids.length === 0) return [];
-  const cut = await conn
-    .select({ id: _conversationTurns.id })
+  return conn
+    .select()
+    .from(_conversationTurns)
+    .where(inArray(_conversationTurns.promptUuid, [...promptUuids]))
+    .orderBy(asc(_conversationTurns.createdAt), asc(_conversationTurns.id));
+}
+
+/** The turns the agent took as one of these transcript lines, oldest first. */
+export async function turnsByPromptUuids(
+  conversationId: string,
+  promptUuids: readonly string[],
+  conn: Pick<NodePgDatabase, "select"> = db,
+): Promise<TurnRow[]> {
+  if (promptUuids.length === 0) return [];
+  return conn
+    .select()
     .from(_conversationTurns)
     .where(
       and(
@@ -756,33 +772,26 @@ export async function returnTurnsByPromptUuids(
       ),
     )
     .orderBy(asc(_conversationTurns.createdAt), asc(_conversationTurns.id));
-  const returned: TurnRow[] = [];
-  for (const { id } of cut) {
-    returned.push(await applyTurnEvent(id, { kind: "returned" }, conn));
-  }
-  return returned;
 }
 
 /**
- * Mark `returned` the turn the agent took as transcript line `promptUuid` —
- * the turn Stop took back out of the session, or the message a rewind cut at.
- * Returns the row, or null when this conversation has no turn with that uuid
- * (a turn confirmed before the ledger recorded uuids).
+ * Mark `returned` every turn the agent took as one of these transcript lines —
+ * the sends Stop took back or a rewind cut out, named by identity, never by a
+ * send time. Lines no row was confirmed as (a tool result, a send from before
+ * the ledger recorded uuids) are skipped. Returns the rows, oldest first.
  */
-export async function returnTurnByPromptUuid(
+export async function returnTurnsByPromptUuids(
   conversationId: string,
-  promptUuid: string,
+  promptUuids: readonly string[],
   conn: NodePgDatabase = db,
-): Promise<TurnRow | null> {
-  const [match] = await conn
-    .select({ id: _conversationTurns.id })
-    .from(_conversationTurns)
-    .where(
-      and(
-        eq(_conversationTurns.conversationId, conversationId),
-        eq(_conversationTurns.promptUuid, promptUuid),
-      ),
-    );
-  if (!match) return null;
-  return applyTurnEvent(match.id, { kind: "returned" }, conn);
+): Promise<TurnRow[]> {
+  const returned: TurnRow[] = [];
+  for (const { id } of await turnsByPromptUuids(
+    conversationId,
+    promptUuids,
+    conn,
+  )) {
+    returned.push(await applyTurnEvent(id, { kind: "returned" }, conn));
+  }
+  return returned;
 }

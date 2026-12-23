@@ -8,6 +8,7 @@ import {
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
   conversationTurns,
+  staysOnStop,
   type LedgerTurn,
   type TurnKind,
   type TurnState,
@@ -53,9 +54,9 @@ export type PendingCard = "echo" | "failure";
  *   echo, until the agent confirmed the turn AND the transcript holds its line
  *   (`transcriptShows`): the echo stands in for the message, so it retires
  *   only once the message is on screen — never on a guess;
- * - `failed` / `unsent` (tab only) — Retry and Copy to draft.
+ * - `failed` / `unsent` (tab only) — Retry, and Copy to draft or Dismiss.
  *
- * `returned` and `withdrawn` draw nothing: the draft holds them.
+ * `returned` and `withdrawn` draw nothing: the user took them back.
  */
 export const CARD_OF: Record<PendingTurnState, PendingCard | null> = {
   sending: "echo",
@@ -352,8 +353,7 @@ function useRunsAhead(conversation: { id: string; updatedAt: Date }): boolean {
 
 /**
  * The ledger states of a turn still waiting for a starting agent: held for it,
- * or riding its launch and not confirmed yet. What Stop takes back while the
- * conversation is `starting`.
+ * or riding its launch and not confirmed yet.
  */
 const AWAITS_START: Record<TurnState, boolean> = {
   held: true,
@@ -365,10 +365,17 @@ const AWAITS_START: Record<TurnState, boolean> = {
   withdrawn: false,
 };
 
+/** Whether this turn waits for a starting agent and Stop would act on it. */
+export function awaitsStart(row: Pick<LedgerTurn, "state" | "kind">): boolean {
+  if (row.state === "held" && staysOnStop(row.kind)) return false;
+  return AWAITS_START[row.state];
+}
+
 /**
  * Whether a turn of this conversation is waiting for its agent to start — the
- * launch prompt, or a message sent since — so Stop has something to take back
- * while the conversation is `starting`. The same ledger window the transcript's
+ * launch prompt, or a message sent since — so Stop has something to stop
+ * while the conversation is `starting`. A held turn Stop would leave held (an app
+ * message: `staysOnStop`) is not one. The same ledger window the transcript's
  * cards read ({@link usePendingTurns}), so the two never disagree.
  */
 export function useTurnAwaitingStart(
@@ -376,10 +383,7 @@ export function useTurnAwaitingStart(
 ): ResourceResult<boolean> {
   const ledger = useLive(conversationTurns, { where: { conversationId } });
   return useMemo(
-    () =>
-      mapResource(ledger, (rows) =>
-        rows.some((row) => AWAITS_START[row.state]),
-      ),
+    () => mapResource(ledger, (rows) => rows.some(awaitsStart)),
     [ledger],
   );
 }

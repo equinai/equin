@@ -59,13 +59,13 @@ runtime's input-box check produced). The data migration
 - **No timer anywhere.** A `typed` row waits for its confirmation, or for its
   agent's exit (`dropped`). Every turn gets one — a slash command or a `!`
   line included: the agent confirms whatever its CLI starts.
-- `withdraw` (failed → `withdrawn`): the card's Copy to draft — the user takes
-  the text back instead of retrying; the error stays, for history. Without it
+- `withdraw` (failed → `withdrawn`): the card's Copy to draft or Dismiss — the user
+  takes the turn back instead of retrying; the error stays, for history. Without it
   a failed row would hold its card until it left the window. A late
   confirmation of it still makes it `accepted` (the truth wins). Stop's
   `returned` ignores confirmations: the agent handed that turn back.
 - `returned` from `held`: Stop while the conversation's agent is coming up
-  (`returnHeldTurns`, conversations `stopTurn`) takes every held turn back into
+  (`returnHeldTurns`, conversations `stopTurn`) takes the user's held turns back into
   the draft at once — none reached the agent. Conditional on `held` like the
   `deliver` claim, so a turn the launch is claiming at that moment is either
   taken back whole or delivered whole (then stopped as a running turn).
@@ -215,18 +215,36 @@ ends it through the same evidence signal.
 
 ## Stop and rewind: the turn taken back, by its transcript line
 
-- **Stop** (conversations `stopTurn`): `ConversationRuntime.stop` answers the
-  transcript uuid of the turn it took back out of the session (the sdk
-  runtime's `lastPromptUuid`), or null when the turn stays (it had a reply).
-  `returnTurnByPromptUuid` makes THAT row `returned`, and the draft gets the
-  row's own `text` — never text read back from the agent. A uuid no row was
-  confirmed as is a ledger hole and throws.
+- **What is taken back is the kind's to say** (`TAKEN_BACK`, core): the
+  composer's text is recorded as the user's words when sent, so only a `turn`
+  or `launch` goes there (`returnsToDraft`). A `push-and-exit` is taken out of
+  the session and dropped (one click away). An `event`, `compact` or `answer`
+  **stays** (`staysOnStop`): Stop interrupts it and leaves it in the session,
+  where the agent reads it with the next message — nobody would send it again;
+  one still `held` is delivered once the agent is up. A failed card follows the
+  same table: Copy to draft, else Dismiss (with Copy for one a person sent:
+  an answer's typed text). An app message still **queued** in the CLI behind the
+  turn Stop takes back is not kept: the relaunch ends its queue, so it fails
+  with Retry.
+- **Stop** (conversations `stopTurn`): `ConversationRuntime.stop` asks
+  `mayTakeBack` before taking the interrupted turn out of the session, and
+  answers the uuids of the sends it took back (several when the CLI merged them
+  into one line, which goes or stays whole), none when the turn stays (it had a
+  reply, or is not to be taken back). `returnTurnsByPromptUuids` makes THOSE
+  rows `returned`, and the draft gets the rows' own `text` — never text read
+  back from the agent. A uuid no row was confirmed as is a ledger hole and
+  throws, before anything leaves the session.
   A turn `typed` into an idle agent is not running yet: an interrupt finds
   nothing and the turn runs right after. So Stop first waits for the agent to
   take it (`awaitTypedTurnTaken`: `hasTypedTurn` re-read on each
   `onStatusEvidence`; 60 s bound, then `TypedTurnNotTakenError`), then
   interrupts. A turn queued behind a running one is not waited for.
-- **Rewind** (conversations `rewindConversationAt`): `returnTurnsByPromptUuids`
+- **A `launch` taken back** does not say who wrote it, and its text went to the
+  composer: a quote it holds is the user's only when a person typed it for the
+  task (`findTakenBackLaunchSaying`, task-request's `findSaid`), so the
+  retention sweep keeps it.
+- **Rewind** (conversations `rewindConversationAt`; what it and a fork hand to
+  the composer is `cutDraft`, by the same table): `returnTurnsByPromptUuids`
   returns every turn whose transcript line the cut removed, by uuid (the cut's
   `removedSends`: the cut line, every later user line, merged and folded-in
   sends), and `returnTurnsSince(conversationId, cutMessageAt)` adds the turns
@@ -263,7 +281,7 @@ sweep (`server/`, every host) removes settled rows (accepted, returned,
 withdrawn) — except what reached the agent that a claim that "the user
 asked" is checked against (`tasks/task-request`), kept for the
 conversation's life (`CITABLE_TURN_KINDS`, read by `citableTurns`): an
-accepted `turn` (core's `findUserTurnSaying`) and the accepted `launch`
+accepted `turn` (core's `findUserTurnSaying`) and the `launch`
 (`findLaunchTurnSaying` — which says nothing about who wrote the prompt; task-request checks that
 against what a person typed for the task).
 
@@ -271,7 +289,7 @@ against what a person typed for the task).
 
 ## Plugin reference
 
-- Description: Registers the turn id kind (turn) with the web id registry — the server barrel registers the same kind. The turn ledger's backend: the conversation_turns table (one row per turn sent to an agent, its state moved only by applyTurnEvent's pure transition), the accept that holds a turn while its conversation starts, confirmTurn (the agent's confirmation that it took a turn, applied to that row by the turn id it echoed, with the transcript line's uuid; resolvePromptSubmit is its temporary equality-matched fallback for an agent started before turn ids), Stop's and rewind's returnTurnByPromptUuid (the turn taken back, by its transcript line), the turn-ledger.turns live collection, the conversation.userTurnSent event (emitted once the agent confirmed a user's turn) citableTurns (the user's accepted messages and the launch prompt of a conversation — what a claim that the user asked is checked against, matched by core's findUserTurnSaying / findLaunchTurnSaying) and the 7-day retention sweep of settled rows, which keeps exactly those.
+- Description: Registers the turn id kind (turn) with the web id registry — the server barrel registers the same kind. The turn ledger's backend: the conversation_turns table (one row per turn sent to an agent, its state moved only by applyTurnEvent's pure transition), the accept that holds a turn while its conversation starts, confirmTurn (the agent's confirmation that it took a turn, applied to that row by the turn id it echoed, with the transcript line's uuid; resolvePromptSubmit is its temporary equality-matched fallback for an agent started before turn ids), Stop's and rewind's returnTurnsByPromptUuids (the turns taken back, by the uuids their transcript line holds), the turn-ledger.turns live collection, the conversation.userTurnSent event (emitted once the agent confirmed a user's turn) citableTurns (the user's messages and the launch prompt of a conversation — what a claim that the user asked is checked against, matched by core's findUserTurnSaying / findLaunchTurnSaying) and the 7-day retention sweep of settled rows, which keeps the accepted messages and the launch prompt.
 - Web:
   - Contributes: `IdKinds.Kind` "turn"
   - Uses: `ids.IdKinds`
@@ -322,9 +340,10 @@ against what a person typed for the task).
     - `pendingTurnsSince`
     - `resolvePromptSubmit`
     - `returnHeldTurns`
-    - `returnTurnByPromptUuid`
     - `returnTurnsByPromptUuids`
     - `returnTurnsSince`
+    - `turnsByPromptUuids`
+    - `turnsOfSends`
     - `userTurnSent`
   - Register:
     - `defineTriggerEvent('conversation.userTurnSent')`
@@ -361,15 +380,18 @@ against what a person typed for the task).
     - `CITABLE_TURN_KINDS`
     - `conversationTurns`
     - `findLaunchTurnSaying`
+    - `findTakenBackLaunchSaying`
     - `findUserTurnSaying`
     - `isFromPerson`
     - `LedgerTurnSchema`
     - `ledgerTurnsEntityRef`
     - `resumesStopped`
     - `RETRYABLE_TURN_STATES`
+    - `returnsToDraft`
     - `saysWords`
     - `SETTLED_TURN_STATES`
     - `splitQuestionWithdrawn`
+    - `staysOnStop`
     - `transcriptUuidOfTurn`
     - `turnIdKind`
     - `TurnKindSchema`

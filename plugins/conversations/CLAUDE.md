@@ -115,9 +115,9 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `report-kind` "conversation-stuck-turn"
     - `report-kind` "held-turn-undelivered"
     - `resource.declare` "conversations.partial-message"
-  - Uses: 101 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 102 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/tasks-core` ×30
-    - `conversations/turn-ledger` ×17
+    - `conversations/turn-ledger` ×18
     - `conversations/transcript-watcher` ×7
     - `tasks/auto-start` ×6
     - `conversations/conversation-preprompt` ×3
@@ -152,6 +152,7 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `ConversationTurnCompletedPayload`
     - `IfAlreadyStarted`
     - `LaunchTaskNowResult`
+    - `MayTakeBack`
     - `OutgoingTurn`
     - `QuestionHold`
     - `QuestionHoldSource`

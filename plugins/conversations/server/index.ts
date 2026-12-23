@@ -79,6 +79,7 @@ export type {
   OutgoingTurn,
   RunningAccount,
   StopResult,
+  MayTakeBack,
 } from "./internal/runtime";
 export { submitTurn } from "./internal/turns";
 export {

@@ -201,6 +201,35 @@ describe("PendingTurnCard", () => {
     expect(stored.kind === "value" ? stored.value : null).toBe("fix the build");
   });
 
+  it("a failed app message or answer is dismissed, never copied to the draft", async () => {
+    for (const kind of ["event", "answer", "push-and-exit"] as const) {
+      render(
+        <PendingTurnCard
+          renderEcho={renderEcho}
+          conversationId={CONV}
+          turn={turn("failed", { kind })}
+          agentStarting={false}
+          turnRunning={false}
+        />,
+      );
+      expect(
+        screen.queryByRole("button", { name: "Copy to draft" }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      await waitFor(() =>
+        expect(routes()).toEqual([
+          "POST /api/conversations/:id/turns/:turnId/withdraw",
+        ]),
+      );
+      const stored = conversationPromptDraft
+        .in(storageScopeOf(null))
+        .read(CONV);
+      expect(stored.kind).not.toBe("value");
+      cleanup();
+      fake.calls.length = 0;
+    }
+  });
+
   it("an unsent request retries and withdraws in the tab: no ledger call", () => {
     render(
       <PendingTurnCard

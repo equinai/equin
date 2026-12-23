@@ -39,6 +39,7 @@ import {
   confirmTurn,
   pendingTurnsSince,
   dropTypedTurns,
+  returnHeldTurns,
   failOrphanedTypingTurns,
   citableTurns,
   getTurn,
@@ -47,7 +48,6 @@ import {
   latestSubmitAt,
   listHeldTurns,
   resolvePromptSubmit,
-  returnTurnByPromptUuid,
   returnTurnsByPromptUuids,
   returnTurnsSince,
   type AcceptOutcome,
@@ -532,31 +532,6 @@ describe("resolvePromptSubmit", () => {
   });
 });
 
-describe("returnTurnByPromptUuid", () => {
-  test("Stop's turn is the row the agent confirmed as that transcript line", async () => {
-    const id = await seedConversation("waiting");
-    const first = await acceptTurn(id, turn("same"), conn);
-    const second = await acceptTurn(id, turn("same"), conn);
-    await confirmTurn(id, sentId(first), "uuid-first", AT, conn);
-    await confirmTurn(id, sentId(second), "uuid-second", AT, conn);
-    expect<string | undefined>(
-      (await returnTurnByPromptUuid(id, "uuid-first", conn))?.id,
-    ).toBe(sentId(first));
-    expect((await getTurn(sentId(first), conn))?.state).toBe("returned");
-    expect((await getTurn(sentId(second), conn))?.state).toBe("accepted");
-  });
-
-  test("a uuid no row of this conversation carries returns nothing", async () => {
-    const id = await seedConversation("waiting");
-    const other = await seedConversation("waiting");
-    const theirs = await acceptTurn(other, turn("theirs"), conn);
-    await confirmTurn(other, sentId(theirs), "uuid-theirs", AT, conn);
-    expect(await returnTurnByPromptUuid(id, "uuid-theirs", conn)).toBe(null);
-    expect(await returnTurnByPromptUuid(id, "uuid-none", conn)).toBe(null);
-    expect((await getTurn(sentId(theirs), conn))?.state).toBe("accepted");
-  });
-});
-
 describe("returnTurnsByPromptUuids", () => {
   test("a rewind returns the turns of the lines it removed, whenever they were sent", async () => {
     const id = await seedConversation("waiting");
@@ -577,6 +552,19 @@ describe("returnTurnsByPromptUuids", () => {
     expect((await getTurn(sentId(kept), conn))?.state).toBe("accepted");
     expect((await getTurn(sentId(theirs), conn))?.state).toBe("accepted");
     expect(await returnTurnsByPromptUuids(id, [], conn)).toEqual([]);
+  });
+});
+
+describe("returnHeldTurns", () => {
+  test("takes back the user's held turns; an app message stays held", async () => {
+    const id = await seedConversation("starting");
+    const mine: NewTurn = { ...turn("my prompt"), kind: "turn" };
+    const event: NewTurn = { ...turn("a report"), kind: "event" };
+    await acceptTurn(id, mine, conn);
+    await acceptTurn(id, event, conn);
+    const returned = await returnHeldTurns(id, conn);
+    expect<string[]>(returned.map((r) => r.id)).toEqual([mine.id]);
+    expect((await getTurn(event.id, conn))?.state).toBe("held");
   });
 });
 
@@ -786,7 +774,12 @@ describe("findUserTurnSaying: the user's own words, as written", () => {
     const id = await seedConversation("waiting");
     const keptTurn = await row(id, "turn", "kept");
     const keptLaunch = await row(id, "launch", "kept launch");
-    const launch = await row(id, "launch", "swept returned launch", "returned");
+    const takenBack = await row(
+      id,
+      "launch",
+      "kept returned launch",
+      "returned",
+    );
     const answer = await row(id, "answer", "swept answer");
     const event = await row(id, "event", "swept event");
     const returned = await row(id, "turn", "swept returned", "returned");
@@ -798,9 +791,9 @@ describe("findUserTurnSaying: the user's own words, as written", () => {
         sql`${sweepableTurns} AND ${_conversationTurns.conversationId} = ${id}`,
       );
     const swept = new Set(rows.map((r) => r.id));
-    expect(swept).toEqual(new Set([launch, answer, event, returned]));
+    expect(swept).toEqual(new Set([answer, event, returned]));
     expect(
-      swept.has(keptTurn) || swept.has(keptLaunch) || swept.has(held),
+      [keptTurn, keptLaunch, takenBack, held].some((kept) => swept.has(kept)),
     ).toBe(false);
   });
 });

@@ -128,7 +128,7 @@ export async function retryLedgerTurn(
   );
 }
 
-/** Take a `failed` ledger row back: it becomes `returned`. */
+/** Take a `failed` ledger row back: it becomes `withdrawn`. */
 export async function withdrawLedgerTurn(
   fetchEndpoint: FetchEndpoint,
   conversationId: string,

@@ -235,11 +235,13 @@ describe("backingProblem", () => {
               {
                 id: turnIdKind.mint(),
                 kind: "turn",
+                state: "accepted",
                 text: "<go>Remove Flashcards'\n override</go> please",
               },
               {
                 id: turnIdKind.mint(),
                 kind: "launch",
+                state: "accepted",
                 text: "Investigate the crash. Also fix the theme pass",
               },
             ],

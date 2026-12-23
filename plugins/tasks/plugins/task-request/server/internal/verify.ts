@@ -41,7 +41,7 @@ export async function verifyUserRequest(
         words: citation.said,
       };
     throw new Error(
-      `\`user_request.said\`: no message the user wrote in this conversation (${filer.conversationId}) contains ${JSON.stringify(citation.said)}, nor words they typed into your task's prompt. Quote the user's own words verbatim from a message they typed here, or from your task's prompt where they typed it — not a template around it, a supervisor's message, an event, your question's options, or your summary. If the user did not ask for this task here, drop \`user_request\`: the task is recorded as yours.`,
+      `\`user_request.said\`: no message the user wrote in this conversation (${filer.conversationId}) contains ${JSON.stringify(citation.said)}, nor words they typed into your task's prompt. Quote the user's own words verbatim from a message they typed here, or from your task's prompt where they typed it — not a template around it, a supervisor's message, an event, your question's options, your summary, or a launch prompt they took back and sent again without having typed it. If the user did not ask for this task here, drop \`user_request\`: the task is recorded as yours.`,
     );
   }
 

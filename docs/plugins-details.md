@@ -24876,9 +24876,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `report-kind` "conversation-stuck-turn"
       - `report-kind` "held-turn-undelivered"
       - `resource.declare` "conversations.partial-message"
-    - Uses: 101 symbols — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
+    - Uses: 102 symbols — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
       - `tasks/tasks-core` ×30
-      - `conversations/turn-ledger` ×17
+      - `conversations/turn-ledger` ×18
       - `conversations/transcript-watcher` ×7
       - `tasks/auto-start` ×6
       - `conversations/conversation-preprompt` ×3
@@ -24913,6 +24913,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ConversationTurnCompletedPayload`
       - `IfAlreadyStarted`
       - `LaunchTaskNowResult`
+      - `MayTakeBack`
       - `OutgoingTurn`
       - `QuestionHold`
       - `QuestionHoldSource`
@@ -29905,7 +29906,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by: `hints`
         - **`pending-turn`** — The single entry point for sending a turn from the browser (useSendConversationTurn, bound to the subtree's transport: mints the turn's ledger id, shows its echo at once, then runs its delivery), and the view of the server's turn ledger (conversations/turn-ledger): usePendingTurns merges a conversation's live ledger rows with this tab's sends whose row has not arrived, PendingTurnCard renders each by state (echo while held or being typed until the transcript holds its line, Retry + Copy to draft when it failed), useSentTurnFollowKey is the transcript's followKey (moves only when the user sends a turn, never on an automatic event turn or a retiring echo), and useOptimisticConversationStatus reads a conversation as working from the instant a turn is sent. Every surface (prompt input, template chips, Send/Queue/Go, Push & Close, AskUserQuestion answers) sends through it and differs only in its delivery. Contributes the turn-send-safety lint rule.
           - Web:
-            - Uses: 27 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/pending-turn/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/pending-turn/REFERENCE.md)
+            - Uses: 28 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/pending-turn/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/pending-turn/REFERENCE.md)
               - `infra/endpoints` ×5
               - `network/live/live-state` ×4
               - `primitives/kept-state` ×3
@@ -29915,6 +29916,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell/notifications` ×2
               - `conversations/conversation-view/user-message.UserMessageText`
               - `network/live.useLive`
+              - `primitives/copy-to-clipboard.CopyButton`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/css/working-dots.WorkingText`
@@ -32415,6 +32417,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
           - `conversations/conversation-view/jsonl-viewer/transcript-stats`
           - `conversations/question-relay`
+          - `conversations/runtime-sdk`
           - `conversations/system-prompt/composer`
           - `conversations/transcript-source/memory`
           - `conversations/transcript-watcher`
@@ -32499,7 +32502,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/decisions/ask`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `server/internal/chain-signature.ts`, `server/internal/find-transcript-path.ts`, `server/internal/session-writes.ts`, `server/internal/watcher.ts` (debt)
-    - **`turn-ledger`** — Registers the turn id kind (turn) with the web id registry — the server barrel registers the same kind. The turn ledger's backend: the conversation_turns table (one row per turn sent to an agent, its state moved only by applyTurnEvent's pure transition), the accept that holds a turn while its conversation starts, confirmTurn (the agent's confirmation that it took a turn, applied to that row by the turn id it echoed, with the transcript line's uuid; resolvePromptSubmit is its temporary equality-matched fallback for an agent started before turn ids), Stop's and rewind's returnTurnByPromptUuid (the turn taken back, by its transcript line), the turn-ledger.turns live collection, the conversation.userTurnSent event (emitted once the agent confirmed a user's turn) citableTurns (the user's accepted messages and the launch prompt of a conversation — what a claim that the user asked is checked against, matched by core's findUserTurnSaying / findLaunchTurnSaying) and the 7-day retention sweep of settled rows, which keeps exactly those.
+    - **`turn-ledger`** — Registers the turn id kind (turn) with the web id registry — the server barrel registers the same kind. The turn ledger's backend: the conversation_turns table (one row per turn sent to an agent, its state moved only by applyTurnEvent's pure transition), the accept that holds a turn while its conversation starts, confirmTurn (the agent's confirmation that it took a turn, applied to that row by the turn id it echoed, with the transcript line's uuid; resolvePromptSubmit is its temporary equality-matched fallback for an agent started before turn ids), Stop's and rewind's returnTurnsByPromptUuids (the turns taken back, by the uuids their transcript line holds), the turn-ledger.turns live collection, the conversation.userTurnSent event (emitted once the agent confirmed a user's turn) citableTurns (the user's messages and the launch prompt of a conversation — what a claim that the user asked is checked against, matched by core's findUserTurnSaying / findLaunchTurnSaying) and the 7-day retention sweep of settled rows, which keeps the accepted messages and the launch prompt.
       - Web:
         - Contributes: `IdKinds.Kind` "turn"
         - Uses: `ids.IdKinds`
@@ -32550,9 +32553,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `pendingTurnsSince`
           - `resolvePromptSubmit`
           - `returnHeldTurns`
-          - `returnTurnByPromptUuid`
           - `returnTurnsByPromptUuids`
           - `returnTurnsSince`
+          - `turnsByPromptUuids`
+          - `turnsOfSends`
           - `userTurnSent`
         - Register:
           - `defineTriggerEvent('conversation.userTurnSent')`
@@ -32589,15 +32593,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CITABLE_TURN_KINDS`
           - `conversationTurns`
           - `findLaunchTurnSaying`
+          - `findTakenBackLaunchSaying`
           - `findUserTurnSaying`
           - `isFromPerson`
           - `LedgerTurnSchema`
           - `ledgerTurnsEntityRef`
           - `resumesStopped`
           - `RETRYABLE_TURN_STATES`
+          - `returnsToDraft`
           - `saysWords`
           - `SETTLED_TURN_STATES`
           - `splitQuestionWithdrawn`
+          - `staysOnStop`
           - `transcriptUuidOfTurn`
           - `turnIdKind`
           - `TurnKindSchema`
@@ -64075,10 +64082,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CopyButton`
           - `useCopyToClipboard`
       - Cross-plugin:
-        - Imported by: 49 plugins — full list in [`plugins/primitives/plugins/copy-to-clipboard/REFERENCE.md`](../plugins/primitives/plugins/copy-to-clipboard/REFERENCE.md)
+        - Imported by: 50 plugins — full list in [`plugins/primitives/plugins/copy-to-clipboard/REFERENCE.md`](../plugins/primitives/plugins/copy-to-clipboard/REFERENCE.md)
           - `apps` ×17
+          - `conversations` ×7
           - `primitives` ×7
-          - `conversations` ×6
           - `page` ×4
           - `debug` ×3
           - `infra` ×3
@@ -81881,6 +81888,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2/prompts.promptField`
           - `conversations/turn-ledger.CitableTurn`
           - `conversations/turn-ledger.findLaunchTurnSaying`
+          - `conversations/turn-ledger.findTakenBackLaunchSaying`
           - `conversations/turn-ledger.findUserTurnSaying`
           - `conversations/turn-ledger.saysWords`
           - `fields/json/config.jsonField`

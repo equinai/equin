@@ -1,6 +1,7 @@
 import {
   RETRYABLE_TURN_STATES,
   resumesStopped,
+  staysOnStop,
   turnIdKind,
   type TurnId,
   type TurnOrigin,
@@ -17,7 +18,8 @@ import {
   listHeldTurns,
   onStatusEvidence,
   returnHeldTurns,
-  returnTurnByPromptUuid,
+  returnTurnsByPromptUuids,
+  turnsByPromptUuids,
   type LedgerTx,
   type TurnRow,
 } from "@plugins/conversations/plugins/turn-ledger/server";
@@ -32,6 +34,7 @@ import {
 } from "./lifecycle";
 import { getConversation } from "@plugins/tasks/plugins/tasks-core/server";
 import { withDeadline } from "@plugins/packages/plugins/deadline/core";
+import { draftOf } from "./turn-draft";
 import {
   conversationRuntime,
   withTerminal,
@@ -174,9 +177,9 @@ export type WithdrawOutcome =
   | { kind: "withdrawn" | "not-withdrawable"; turn: TurnRow };
 
 /**
- * The user took a `failed` turn back into the draft instead of retrying it
- * (the card's Copy to draft): the row becomes `withdrawn`, the draft its only
- * copy. Touches no agent.
+ * The user took a `failed` turn back instead of retrying it (the card's Copy
+ * to draft, or Dismiss for a turn that is no draft of theirs): the row becomes
+ * `withdrawn`. Touches no agent.
  */
 export async function withdrawTurn(
   conversationId: string,
@@ -300,16 +303,22 @@ async function withOldestHeldTurn(
 
 /**
  * Stop: the runtime interrupts the turn and, when it got no reply, takes it
- * back out of the session (`ConversationRuntime.stop`). The web's draft
- * becomes the turn's only copy, and its ledger row is `returned`. Returns the
- * text taken back — the row's own text, the row named by the transcript line
- * the runtime took back.
+ * back out of the session (`ConversationRuntime.stop`), its ledger row
+ * `returned`. Returns the text for the web's draft — the row's own, the row
+ * named by the transcript line the runtime took back.
+ *
+ * What is taken back is the turn's kind to say (turn-ledger's `TAKEN_BACK`): an
+ * app message (another agent's, a watched task's report, the resume after an
+ * API error) is not the user's draft, so it stays in the session, interrupted,
+ * and the agent reads it with the next message; one still held is delivered
+ * once the agent is up. A line the CLI merged such a message into stays whole.
  *
  * While the conversation is starting there is no turn running yet, only turns
  * waiting for the agent (`held` — the launch prompt, and whatever was sent
- * since): Stop takes those back at once, without waiting for the workspace or
- * the agent. The spawn goes on and the agent comes up idle, so the user edits
- * the prompt and sends it again. A launch message already riding the agent's
+ * since): Stop takes the user's back at once, without waiting for the workspace or
+ * the agent. The spawn goes on and the agent comes up with nothing of the user's
+ * to answer, so they edit the prompt and send it again; an app message held
+ * beside it still goes in (the first one as the launch message). A launch message already riding the agent's
  * start (`typing` / `typed`) is stopped as a running turn, once the launch has
  * the terminal back.
  *
@@ -326,7 +335,7 @@ export async function stopTurn(
     (row.status === "starting" || row.resumingSince !== null) &&
     !(await hasTurnInFlight(conversationId))
   ) {
-    // Coming up with nothing on its way in: take every held turn back first,
+    // Coming up with nothing on its way in: take the held turns back first,
     // racing the launch's claim (both conditional on `held`), then look again
     // — a launch that won the claim is stopped as a running turn below.
     const takenBack = await returnHeldTurns(conversationId);
@@ -367,7 +376,7 @@ function joinStopTexts(
   stopped: string | null,
   takenBack: readonly TurnRow[],
 ): string | null {
-  const texts = [stopped, ...takenBack.map((turn) => turn.text)].filter(
+  const texts = [stopped, draftOf(takenBack)].filter(
     (text): text is string => text !== null && text.trim().length > 0,
   );
   return texts.length > 0 ? texts.join("\n\n") : null;
@@ -375,8 +384,8 @@ function joinStopTexts(
 
 /**
  * Stop the agent's running turn — first waiting for it to take a turn typed
- * into it ({@link awaitTypedTurnTaken}) — and return the text of the turn it
- * took back, or null when the turn stays (it had a reply, or there was none).
+ * into it ({@link awaitTypedTurnTaken}) — and return the draft text of the turn
+ * it took back, or null when there is none (the turn stays, or is no draft).
  */
 async function stopRunningTurn(
   conversationId: string,
@@ -389,22 +398,29 @@ async function stopRunningTurn(
     // it as it stands rather than wait out the bound.
     if (waitingFor !== STUCK_TURN_WAITING_FOR)
       await awaitTypedTurnTaken(conversationId, runtime);
-    const { returnedPromptUuid, relaunchFailure } =
-      await runtime.stop(conversationId);
-    if (returnedPromptUuid === null) return { text: null, relaunchFailure };
-    const returned = await returnTurnByPromptUuid(
+    const { returnedPromptUuids, relaunchFailure } = await runtime.stop(
       conversationId,
-      returnedPromptUuid,
+      async (promptUuids) => {
+        const turns = await turnsByPromptUuids(conversationId, promptUuids);
+        // Every send an agent takes is a ledger row confirmed with its uuid:
+        // one without a row is a ledger hole, and taking it out of the session
+        // would lose its text — say so while the session still holds it.
+        const missing = promptUuids.filter(
+          (uuid) => !turns.some((turn) => turn.promptUuid === uuid),
+        );
+        if (missing.length > 0) {
+          throw new Error(
+            `Stop would take turn ${missing.join(", ")} out of conversation ${conversationId}, but no ledger turn was confirmed as it`,
+          );
+        }
+        return !turns.some((turn) => staysOnStop(turn.kind));
+      },
     );
-    // Every turn an agent takes is a ledger row confirmed with its line's
-    // uuid: one without a row is a ledger hole, and its text is gone from
-    // the session — say so rather than hand back nothing.
-    if (!returned) {
-      throw new Error(
-        `Stop took turn ${returnedPromptUuid} out of conversation ${conversationId}, but no ledger turn was confirmed as it`,
-      );
-    }
-    return { text: returned.text, relaunchFailure };
+    const returned = await returnTurnsByPromptUuids(
+      conversationId,
+      returnedPromptUuids,
+    );
+    return { text: draftOf(returned), relaunchFailure };
   };
   return locked ? run() : withTerminal(conversationId, run);
 }
