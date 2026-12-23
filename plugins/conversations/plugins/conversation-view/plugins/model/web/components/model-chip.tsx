@@ -121,6 +121,9 @@ function ModelMenu({
             key={choice}
             checked={runs(choice)}
             disabled={runs(choice)}
+            // Checkbox, not radio: a family and its pinned version can both be
+            // what runs. Picking one is still the whole job, so it closes.
+            closeOnClick
             onCheckedChange={() => switchTo([conversationId], choice)}
           >
             <ModelChoiceLabel choice={choice} />

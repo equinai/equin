@@ -54,11 +54,7 @@ export function VoiceInputButton(props: VoiceInputProps) {
         <DropdownMenuSection label="Voice input engine">
           <DropdownMenuRadioGroup
             value={engine}
-            onValueChange={(value: string) => {
-              setConfig("engine", value);
-              // A radio item keeps its menu open; one pick is the whole job.
-              setMenu(null);
-            }}
+            onValueChange={(value: string) => setConfig("engine", value)}
           >
             {VOICE_INPUT_ENGINES.map((option) => (
               <DropdownMenuRadioItem key={option.value} value={option.value}>

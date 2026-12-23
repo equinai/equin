@@ -131,7 +131,7 @@ export function TipsBar({
                 onValueChange={(value: TipSort) => onSort(value)}
               >
                 {(Object.keys(TIP_SORTS) as TipSort[]).map((id) => (
-                  <DropdownMenuRadioItem key={id} value={id} closeOnClick>
+                  <DropdownMenuRadioItem key={id} value={id}>
                     <Icon icon={SORT_ICON[id]} active />
                     {TIP_SORTS[id].label}
                   </DropdownMenuRadioItem>

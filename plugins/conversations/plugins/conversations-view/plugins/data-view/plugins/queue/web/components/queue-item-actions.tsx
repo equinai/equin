@@ -5,11 +5,11 @@ import type { ItemActionProps } from "@plugins/primitives/plugins/data-view/web"
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSection,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -122,15 +122,14 @@ export function MoveToAction({
     label: string,
     icon: typeof sectionIcon,
   ): ReactElement => (
-    <DropdownMenuCheckboxItem
+    <DropdownMenuRadioItem
       key={key ?? "queue"}
-      checked={current === key}
+      value={key}
       disabled={current === key}
-      onCheckedChange={() => file(row.id, key)}
     >
       <Icon icon={icon} className="size-4" />
       {label}
-    </DropdownMenuCheckboxItem>
+    </DropdownMenuRadioItem>
   );
   return (
     <DropdownMenu>
@@ -138,12 +137,16 @@ export function MoveToAction({
         render={<IconButton icon={moveToIcon} label="Move to…" />}
       />
       <DropdownMenuContent align="end">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Move to</DropdownMenuLabel>
-          {choice(PINNED_SECTION, "Pinned", keepIcon)}
-          {sections.map((s) => choice(s.id, s.name, sectionIcon))}
-          {choice(null, "Queue", queueIcon)}
-        </DropdownMenuGroup>
+        <DropdownMenuSection label="Move to">
+          <DropdownMenuRadioGroup
+            value={current}
+            onValueChange={(key: QueueSectionKey) => file(row.id, key)}
+          >
+            {choice(PINNED_SECTION, "Pinned", keepIcon)}
+            {sections.map((s) => choice(s.id, s.name, sectionIcon))}
+            {choice(null, "Queue", queueIcon)}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuSection>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => create({ conversationId: row.id })}>
           <Icon icon={addIcon} className="size-4" />

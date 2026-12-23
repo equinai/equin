@@ -453,6 +453,10 @@ so arrow keys show it too, and a click on it never selects the row), in the
 order action · shortcut · check. A selected default is a `RadioGroup` value,
 not a hand-placed check.
 
+A `RadioItem` closes its menu when picked (one pick is the whole job); a
+`CheckboxItem` keeps it open (several may be toggled). A list where only one row
+can be checked is a `RadioGroup`.
+
 **Menu widths — one rule** (the common one: as wide as the content between a
 floor and a cap, and a surface never resizes while open), both bounds density
 tokens `popoverWidthMenuMin` / `popoverWidthMenuMax` (200px / 300px):

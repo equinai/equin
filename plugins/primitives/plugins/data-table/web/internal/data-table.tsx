@@ -1798,11 +1798,11 @@ function ColumnMenu({
             value={direction}
             onValueChange={(value: "asc" | "desc") => onSort(columnId, value)}
           >
-            <DropdownMenuRadioItem value="asc" closeOnClick>
+            <DropdownMenuRadioItem value="asc">
               <Icon icon={arrowUpwardIcon} />
               Sort ascending
             </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="desc" closeOnClick>
+            <DropdownMenuRadioItem value="desc">
               <Icon icon={arrowDownwardIcon} />
               Sort descending
             </DropdownMenuRadioItem>

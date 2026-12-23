@@ -775,7 +775,7 @@ function Pill({
 
 function PillItem({ option: o }: { option: PillOption }): ReactNode {
   return (
-    <DropdownMenuRadioItem value={o.id} disabled={o.disabled} closeOnClick>
+    <DropdownMenuRadioItem value={o.id} disabled={o.disabled}>
       <Line className="studio-pill-option">
         {o.glyph}
         <Fill>{o.label}</Fill>

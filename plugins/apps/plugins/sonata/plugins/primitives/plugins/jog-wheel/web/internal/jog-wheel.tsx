@@ -191,7 +191,7 @@ function PresetReadout({
           }}
         >
           {presets.options.map((p) => (
-            <DropdownMenuRadioItem key={p.label} value={p.label} closeOnClick>
+            <DropdownMenuRadioItem key={p.label} value={p.label}>
               {p.label}
             </DropdownMenuRadioItem>
           ))}

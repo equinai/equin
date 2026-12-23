@@ -577,12 +577,19 @@ function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
   );
 }
 
+/**
+ * One choice of a `DropdownMenuRadioGroup`. Picking one is the whole job, so it
+ * closes the menu, as an item does (base-ui keeps it open). A checkbox item
+ * stays open instead: several may be toggled in one visit. A list where only
+ * one row can be checked is therefore a radio group, never checkbox items.
+ */
 function DropdownMenuRadioItem({
   className,
   children,
   inset,
   shortcut,
   action,
+  closeOnClick = true,
   ...props
 }: MenuPrimitive.RadioItem.Props &
   MenuRowTrailProps & {
@@ -592,6 +599,7 @@ function DropdownMenuRadioItem({
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
+      closeOnClick={closeOnClick}
       className={cn(
         MENU_ROW,
         "grid grid-cols-[minmax(0,1fr)_auto] items-center data-highlighted:menu-row-lit data-inset:pl-xl",

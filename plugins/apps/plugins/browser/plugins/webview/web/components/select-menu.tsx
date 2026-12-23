@@ -38,7 +38,6 @@ export function SelectMenu({
             key={`${i}:${o.value}`}
             value={o.value}
             disabled={o.disabled}
-            closeOnClick
           >
             {o.label}
           </DropdownMenuRadioItem>

@@ -242,7 +242,10 @@ async function deleteSection(page: Page, name: string) {
 await withBrowser(async (h) => {
   const r = report("conversations queue — user sections");
   const { page, captured } = await h.session();
-  await page.setViewportSize({ width: 1400, height: 1400 });
+  // Tall: the drags are at viewport coordinates, so the Queue's head must be on
+  // screen below however many filed rows the user has.
+  await page.setViewportSize({ width: 1400, height: 3000 });
+  page.setDefaultTimeout(10_000);
   await page.goto(pathUrl("agents"), { waitUntil: "domcontentloaded" });
   await page
     .locator(HEADER)
@@ -251,6 +254,12 @@ await withBrowser(async (h) => {
     .waitFor({ state: "visible", timeout: 30_000 });
   await page.waitForTimeout(1000);
   r.note(`headers: ${JSON.stringify(await headers(page))}`);
+
+  // Sections an interrupted run left behind.
+  for (const name of [A, B]) {
+    while ((await headers(page)).some((t) => t.startsWith(name)))
+      await deleteSection(page, name);
+  }
 
   // 1. Create + rename from the Queue header.
   await createSectionFromQueueHeader(page, A);
@@ -421,7 +430,8 @@ await withBrowser(async (h) => {
   const wb = await rowBox(page, w);
   const wx = wb.x + wb.width / 2;
   const wy = wb.y + wb.height / 2;
-  const top = (await headerBox(page, "Pinned")).y + 40;
+  // The first section's header: Pinned is drawn only when it holds a row.
+  const top = (await page.locator(HEADER).first().boundingBox())!.y + 40;
   await page.mouse.move(wx, wy);
   await page.mouse.down();
   await page.mouse.move(wx, wy - 6, { steps: 3 });
@@ -494,7 +504,14 @@ await withBrowser(async (h) => {
   await zRow.getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: "Move to…" }).click();
   await snap(page, OUT, "6-move-to-menu");
-  await page.getByRole("menuitemcheckbox", { name: A }).click();
+  await page.getByRole("menuitemradio", { name: A }).click();
+  const menuClosed = await waitFor(
+    () => page.getByRole("menuitemradio").count(),
+    (n) => n === 0,
+    { timeoutMs: 3000 },
+  );
+  r.ok("picking a section closes the menu", menuClosed.ok);
+  await snap(page, OUT, "6b-after-pick");
   const moved = await waitFor(
     () => sectionRows(page, A),
     (rows) => rows.includes(z),

@@ -1,6 +1,7 @@
 import {
-  DropdownMenuCheckboxItem,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuSub,
@@ -211,16 +212,20 @@ export function WindowSystemMenu({
             Move to desktop
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
-            {desktops.map((desktop, index) => (
-              <DropdownMenuCheckboxItem
-                key={desktop.id}
-                checked={desktop.id === currentDesktopId}
-                disabled={desktop.id === currentDesktopId}
-                onClick={() => onMoveToDesktop(desktop.id)}
-              >
-                {`Desktop ${index + 1}`}
-              </DropdownMenuCheckboxItem>
-            ))}
+            <DropdownMenuRadioGroup
+              value={currentDesktopId}
+              onValueChange={(id: string) => onMoveToDesktop(id)}
+            >
+              {desktops.map((desktop, index) => (
+                <DropdownMenuRadioItem
+                  key={desktop.id}
+                  value={desktop.id}
+                  disabled={desktop.id === currentDesktopId}
+                >
+                  {`Desktop ${index + 1}`}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onMoveToNewDesktop}>
               <Icon icon={addIcon} />

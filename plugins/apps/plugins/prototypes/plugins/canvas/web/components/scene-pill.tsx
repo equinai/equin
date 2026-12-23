@@ -92,9 +92,7 @@ export function ScenePill({
           </WithTooltip>
           <DropdownMenuContent align="center">
             <SceneRadioGroup frame={frame}>
-              <DropdownMenuRadioItem value={START} closeOnClick>
-                Start
-              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value={START}>Start</DropdownMenuRadioItem>
             </SceneRadioGroup>
             {groupScenes(scenes).map((group, i) => {
               // A run is keyed by its place: two runs may share a label.
@@ -166,7 +164,7 @@ function SceneItems({
   return (
     <>
       {scenes.map((scene) => (
-        <DropdownMenuRadioItem key={scene.name} value={scene.name} closeOnClick>
+        <DropdownMenuRadioItem key={scene.name} value={scene.name}>
           {sceneLabel(scene)}{" "}
           <Text variant="code" tone="muted">
             {scene.name}

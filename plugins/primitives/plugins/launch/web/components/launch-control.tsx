@@ -194,7 +194,6 @@ export function LaunchModelMenuContent({
           <DropdownMenuRadioItem
             key={id}
             value={id}
-            closeOnClick
             shortcut={formatShortcutLabel(`mod+${i + 1}`)}
             action={{
               icon: playArrowIcon,
