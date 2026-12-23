@@ -108,9 +108,9 @@
       {
         "names": ["typescript"],
         "below": "7.0.0",
-        "reason": "TypeScript 7.0 ships no programmatic compiler API (its main entry exports only `version`; the API is under `typescript/unstable/*` until 7.1). typescript-eslint, which runs our type-aware lint in the type-check check, does not support TS 7 (closed as not planned in #12518, tracked in #10940), and our 25 compiler-API users (codegen, scanners) crash on `ts.ScriptTarget`. Checked 2026-10-19 against 7.0.2: regen-generated fails with `undefined is not an object (evaluating 'ts.ScriptTarget.Latest')`. Lift when typescript-eslint supports TS 7.",
+        "reason": "Two things hold it. Upstream: typescript-eslint, which runs our type-aware lint in the type-check check, refuses TS 7 (8.77.0 and canary 8.77.1-alpha.0 peer `typescript: >=4.8.4 <6.1.0`; #10940 open, #12518 closed as not planned). Ours: TS 7 does not bring the old compiler API back (`require(\"typescript\")` on 7.1.2 exports only `version` and `versionMajorMinor`; `ts.ScriptTarget`, `ts.createProgram` and `ts.createSourceFile` are undefined), so our compiler-API users (codegen, scanners, checks, lint rules: about 60 non-test files import `typescript` as a value) would crash. The new API is at stable entry points since 7.1 (`typescript/sync`, `typescript/async`, `typescript/ast`), but it is a different API: moving to it is a port, not a version bump, and nothing upstream blocks starting it. Checked 2026-12-23 against 7.1.2 (npm registry and a scratch install). Lift when typescript-eslint supports TS 7 and that port is done.",
         "issue": "https://github.com/typescript-eslint/typescript-eslint/issues/10940",
-        "reviewBy": "2027-01-15"
+        "reviewBy": "2027-03-23"
       }
     ]
   },

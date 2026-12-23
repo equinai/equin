@@ -4,9 +4,10 @@ The advisory `ts7:bun-check` check: `bun check` (Bun's type checker, a
 typescript-go port targeting TypeScript 7.1) over the root tsconfig, on every
 check pass. The repo still runs TypeScript 6 (`type-check` is the gate; the
 `typescript` override in the root `package.json` holds it below 7 until
-typescript-eslint supports TS 7), so this check is **advisory**
-(`Check.advisory`): its errors print as `⚠ ts7:bun-check ... advisory` and
-never fail the pass, `build` or `push`. A fix must compile under both.
+typescript-eslint supports TS 7 and our own compiler-API users are ported), so
+this check is **advisory** (`Check.advisory`): its errors print as
+`⚠ ts7:bun-check ... advisory` and never fail the pass, `build` or `push`. A
+fix must compile under both.
 
 - Runs under the pass's host grant (one unit: a cold run peaks at ~2.3 GB, ~40
   CPU-s, ~24 s wall on an 18-core Mac), held to 4 threads.

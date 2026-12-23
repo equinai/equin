@@ -26,7 +26,7 @@ const TIMEOUT_MS = 600_000;
 const THREADS = 4;
 
 const WHY =
-  "the repo runs TypeScript 6 (package.json's typescript override holds it below 7 until typescript-eslint supports TS 7, typescript-eslint#10940); bun check is a TypeScript 7.1 port, so its errors are drift to fix before the move, not a broken build";
+  "the repo runs TypeScript 6 (package.json's typescript override holds it below 7 until typescript-eslint supports TS 7, typescript-eslint#10940, and our own compiler-API users are ported); bun check is a TypeScript 7.1 port, so its errors are drift to fix before the move, not a broken build";
 
 /**
  * `ts7:bun-check` — the repo's root tsconfig under Bun's own type checker
