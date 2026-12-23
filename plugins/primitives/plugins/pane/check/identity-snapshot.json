@@ -319,6 +319,18 @@
       "parent": null
     },
     {
+      "paneId": "debug-piano-session",
+      "segment": "piano-session/:id",
+      "appIndex": false,
+      "parent": "debug-piano-sessions"
+    },
+    {
+      "paneId": "debug-piano-sessions",
+      "segment": "piano-sessions",
+      "appIndex": false,
+      "parent": null
+    },
+    {
       "paneId": "debug-profiling",
       "segment": "profiling",
       "appIndex": false,

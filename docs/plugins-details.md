@@ -2044,8 +2044,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots:
               - `DebugApp.Sidebar`
               - `DebugApp.Toolbar`
-            - Slot contributors: 31 contributors — full list in [`plugins/apps/plugins/debug/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/debug/plugins/shell/REFERENCE.md)
-              - `DebugApp.Sidebar` ×31
+            - Slot contributors: 32 contributors — full list in [`plugins/apps/plugins/debug/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/debug/plugins/shell/REFERENCE.md)
+              - `DebugApp.Sidebar` ×32
             - Contributes: `Apps.App` "Debug" → `DebugLayout`
             - Uses:
               - `apps-core.Apps`
@@ -2059,8 +2059,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/icons.symbol`
             - Exports (values): `debugApp`
           - Cross-plugin:
-            - Imported by: 45 plugins — full list in [`plugins/apps/plugins/debug/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/debug/plugins/shell/REFERENCE.md)
-              - `debug` ×32
+            - Imported by: 46 plugins — full list in [`plugins/apps/plugins/debug/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/debug/plugins/shell/REFERENCE.md)
+              - `debug` ×33
               - `apps` ×2
               - `infra` ×2
               - `shell` ×2
@@ -15422,7 +15422,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/theme-engine/theme-customizer`
     - **`sonata`** — Sonata — extensible piano and music app.
       - Cross-plugin:
-        - Imported by: `apps/sonata/sources/midi/folders`
+        - Imported by:
+          - `apps/sonata/piano-capture`
+          - `apps/sonata/sources/midi/folders`
       - Exemptions:
         - Exempts itself from:
           - `surface-parts/no-spacing-in-feature` — `plugins/audio/plugins/engine/web/components/volume-control.tsx`, `plugins/chord-chart/web/components/chord-chart.tsx`, `plugins/library/web/components/now-playing-bar.tsx`, `plugins/library/web/components/onboarding.tsx`, `plugins/library/web/components/player-header.tsx`, `plugins/library/web/components/section-pane.tsx`, `plugins/library/web/components/song-library.tsx`, `plugins/library/web/components/song-peek.tsx`, `plugins/library/web/components/song-title-field.tsx`, `plugins/library/web/panes.tsx`, `plugins/mini-player/web/components/mini-player.tsx`, `plugins/notation/web/components/notation.tsx`, `plugins/player/web/components/parts.tsx`, `plugins/primitives/plugins/jog-wheel/web/internal/jog-wheel.tsx`, `plugins/primitives/plugins/toolbar-control/web/internal/toolbar-control.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-edge.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-region.tsx`, `plugins/progress/plugins/scrubber/web/components/label-lane.tsx`, `plugins/progress/plugins/sections/web/components/section-label.tsx`, `plugins/recording/web/components/recording-video.tsx`, `plugins/rich/plugins/circle-of-fifths/web/components/circle-of-fifths.tsx`, `plugins/rich/plugins/key-chip/web/components/key-chip.tsx`, `plugins/rich/plugins/rhythm-controls/web/components/hand-block.tsx`, `plugins/rich/plugins/swing/web/components/swing-chip.tsx`, `plugins/songsheet/web/components/songsheet-line.tsx`, `plugins/songsheet/web/components/songsheet.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folder-notice.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folder-path.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folders-settings.tsx`, `plugins/sources/plugins/midi/web/loader.tsx`, `plugins/sources/plugins/musicxml/web/loader.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/alignment-status.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/video-replace.tsx`, `plugins/track-mixer/web/components/track-mixer-panel.tsx`, `plugins/transpose/web/components/transpose-control.tsx` (debt)
@@ -16215,6 +16217,57 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses tokens:
                   - `ui/tokens/color-palette --primary`
                   - `ui/tokens/shadow --shadow-sm`
+        - **`piano-capture`** — Registers the piano session id kind (piano) in the browser. No Sonata surface shows the sessions yet; Debug → Piano sessions lists them. Recorded piano sessions: the sonata_piano_sessions table (an index of the recorder's files) and the live sonata.piano-sessions collection over it.
+          - Web:
+            - Contributes: `IdKinds.Kind` "piano"
+            - Uses: `ids.IdKinds`
+          - Server:
+            - Contributes:
+              - `ids.kind` "piano"
+              - `resource.declare` "sonata.piano-sessions"
+              - `resource.declare` "sonata.piano-sessions:groups"
+              - `resource.declare` "sonata.piano-sessions:rows"
+            - Uses:
+              - `ids.IdKinds`
+              - `infra/entities.defineEntity`
+              - `network/live.serveCollection`
+            - DB schema: `plugins/apps/plugins/sonata/plugins/piano-capture/server/internal/tables.ts`
+            - Exports (values): `_pianoSessions`
+            - Resources:
+              - `sonata.piano-sessions` (keyed, window)
+              - `sonata.piano-sessions:groups` (push)
+              - `sonata.piano-sessions:rows` (keyed, point)
+          - Core:
+            - Uses:
+              - `fields/date/config.dateField`
+              - `fields/duration/config.durationField`
+              - `fields/int/config.intField`
+              - `fields/text/config.enumTextField`
+              - `fields/text/config.textField`
+              - `ids.defineIdKind`
+              - `ids.idKindField`
+              - `ids.IdOf`
+              - `infra/entities.entityRef`
+              - `network/live.liveCollection`
+            - Exports (types):
+              - `PianoSessionId`
+              - `PianoSessionSidecar`
+            - Exports (values):
+              - `pianoSessionIdKind`
+              - `pianoSessions`
+              - `pianoSessionsEntityRef`
+              - `PianoSessionSidecarSchema`
+          - Deps:
+            - Uses:
+              - `infra/deps.defineDep`
+              - `infra/deps/rust.cargoBuild`
+            - Exports (values): `pianoRecorder`
+          - Cross-plugin:
+            - Imported by: `debug/piano-sessions`
+          - Machine:
+            - Register:
+              - `defineFileWatcher('sonata.piano-sessions')`
+              - `defineWarmup('sonata.piano-sessions-catch-up')`
         - **`piano-keyboard`** — Sonata PitchAxis: full 88-key piano keyboard rendered below the vertical roll. Requires the pitch-plane capability and draws every key from the display's published projection, so falling-note columns land exactly on their keys. Server registration of the piano-keyboard config (key-label scope).
           - Web:
             - Contributes:
@@ -33196,8 +33249,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `readDatabaseConfigSync`
       - `sortsByCodePoint`
   - Cross-plugin:
-    - Imported by: 248 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×77
+    - Imported by: 249 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×78
       - `tasks` ×27
       - `conversations` ×24
       - `infra` ×19
@@ -36220,6 +36273,32 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `boundaries/no-platform-api` — `server/internal/probe-host.ts`, `server/internal/probe/entry.ts` (debt)
           - `user-path/no-unproven-claim` — `server/internal/probe/entry.ts` (sanctioned)
     - **`phone-audit`** — Phone audit: an e2e that loads routes at the Phone size (390×844) with touch and no hover and counts what a finger cannot use — hit areas under 44 px, controls invisible at rest (hover-only), content running past the screen edge, controls off screen with no scroller, and hint anchors shown on a laptop with nothing to point at on a phone — with a pass/fail table, annotated screenshots and a JSON for before/after.
+    - **`piano-sessions`** — Debug → Piano sessions: every session the piano recorder saved, newest first, each opening its MIDI file in the file viewer.
+      - Web:
+        - Slots:
+          - `piano-sessions.actions`
+          - `piano-session.actions`
+        - Slot contributors:
+          - `piano-sessions.actions` ← `primitives.pane`
+          - `piano-session.actions` ← `primitives.pane`
+        - Contributes:
+          - `Pane.Register` "debug-piano-session"
+          - `Pane.Register` "debug-piano-sessions"
+          - `DebugApp.Sidebar` "Piano sessions"
+        - Uses:
+          - `apps/debug/shell.DebugApp`
+          - `network/live.RowView`
+          - `network/live.useLive`
+          - `primitives/data-view.DataView`
+          - `primitives/data-view.defineDataView`
+          - `primitives/data-view.liveDataSource`
+          - `primitives/file-viewer.FileView`
+          - `primitives/pane.defineRoute`
+          - `primitives/pane.Pane`
+          - `primitives/pane.PaneChrome`
+          - `primitives/pane.ResolveResult`
+          - `primitives/pane.resolveRow`
+          - `primitives/pane.useOpenPane`
     - **`profiling`** — Gantt chart of build steps and server startup phases.
       - Web:
         - Slots:
@@ -39377,8 +39456,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `DateFieldDef`
             - Exports (values): `dateField`
           - Cross-plugin:
-            - Imported by: 92 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
-              - `apps` ×31
+            - Imported by: 93 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
+              - `apps` ×32
               - `conversations` ×13
               - `infra` ×9
               - `tasks` ×9
@@ -39643,6 +39722,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/home/usage-fields`
               - `apps/jukebox/library-core`
               - `apps/sonata/library`
+              - `apps/sonata/piano-capture`
               - `conversations/conversation-view/op-status`
               - `debug/slow-ops`
               - `debug/tests`
@@ -40219,8 +40299,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `intField`
               - `intSample`
           - Cross-plugin:
-            - Imported by: 81 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
-              - `apps` ×29
+            - Imported by: 82 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
+              - `apps` ×30
               - `debug` ×14
               - `conversations` ×11
               - `infra` ×7
@@ -41354,8 +41434,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 147 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
-              - `apps` ×47
+            - Imported by: 148 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+              - `apps` ×48
               - `conversations` ×26
               - `tasks` ×19
               - `infra` ×10
@@ -45585,8 +45665,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Slots:
       - `IdKinds.Kind`
       - `IdKinds.Presenter`
-    - Slot contributors: 69 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `IdKinds.Kind` ×55
+    - Slot contributors: 70 contributors — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `IdKinds.Kind` ×56
       - `IdKinds.Presenter` ×14
     - Exports (types):
       - `IdPresenter`
@@ -45643,8 +45723,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `storedIdSchema`
       - `UUID_BODY`
   - Cross-plugin:
-    - Imported by: 86 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `apps` ×36
+    - Imported by: 87 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `apps` ×37
       - `conversations` ×10
       - `tasks` ×9
       - `infra` ×4
@@ -46812,9 +46892,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/font-family --font-mono`
-        - Imported by: 54 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
+        - Imported by: 55 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
           - `infra` ×21
-          - `apps` ×6
+          - `apps` ×7
           - `framework` ×6
           - `companions` ×4
           - `database` ×4
@@ -47278,6 +47358,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isCargoSource`
           - Cross-plugin:
             - Imported by:
+              - `apps/sonata/piano-capture`
               - `companions/menu-bar`
               - `infra/deps/rust/cargo-updater`
               - `installer/window`
@@ -47641,8 +47722,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `entityRef`
           - `wireSchema`
       - Cross-plugin:
-        - Imported by: 77 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
-          - `apps` ×22
+        - Imported by: 78 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
+          - `apps` ×23
           - `conversations` ×10
           - `infra` ×9
           - `page` ×7
@@ -48048,10 +48129,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Register: `file-sink-exit-flush`
     - **`file-watcher`** — defineFileWatcher: the one declared in-process file watcher — a named, described declaration (static policy: extensions, ignore, debounce, ceiling, writesWhileOpen, depth, mainOnly) whose start({dirs, label, onChange, onLost}) — start({files, …}) for a writesWhileOpen one, which follows writes to the named files only (kqueue on darwin, one descriptor per file; every follow of a directory shares one subscription) — opens instances over one @parcel/watcher engine (debounce + ceiling flush; no timer — a dropped event is reported to onLost, the one backstop). Records per declaration its open instances, last change batch and a ring of handler runs for the Background activity catalog (onWatcherActivity / listFileWatchers / fileWatcherRecentRuns). The cli barrel's watchForCommand is the same engine for a foreground command, with no registry. acquireDirWatch({dir, scope, onChange}) is the shared directory-watch hub: refcounted native watches, a dir under a watched root riding its watch (a watcher never moved off a live root: a root opening above leaves it where it is), with subtree or children (depth-1 listing) scope — a children request with no root above it opening only a single-directory watch (depth children), never a recursive one. On macOS a children watch is kqueue's (a descriptor on the dir and each entry that is no folder, budgeted — a dir past the budget rides FSEvents), so watching / or ~ puts nothing on fseventsd; every other FSEvents watch with no ignore rides the process's stream pool — one stream per watched root, a dir under an open recursive stream riding it, whatever declaration asks (fsEventsStreams reads it).
       - Cross-plugin:
-        - Imported by: 54 plugins — full list in [`plugins/infra/plugins/file-watcher/REFERENCE.md`](../plugins/infra/plugins/file-watcher/REFERENCE.md)
+        - Imported by: 55 plugins — full list in [`plugins/infra/plugins/file-watcher/REFERENCE.md`](../plugins/infra/plugins/file-watcher/REFERENCE.md)
           - `infra` ×16
           - `debug` ×10
-          - `apps` ×7
+          - `apps` ×8
           - `conversations` ×6
           - `build` ×5
           - `framework` ×3
@@ -51105,10 +51186,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 180 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+        - Imported by: 181 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
           - `infra` ×46
           - `framework` ×30
-          - `apps` ×26
+          - `apps` ×27
           - `debug` ×16
           - `conversations` ×11
           - `build` ×8
@@ -51880,10 +51961,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `VARIANT_COUNT_CAP`
           - `waitSplit`
       - Cross-plugin:
-        - Imported by: 96 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
+        - Imported by: 97 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
           - `infra` ×28
           - `debug` ×24
-          - `apps` ×13
+          - `apps` ×14
           - `conversations` ×6
           - `database` ×5
           - `auth` ×3
@@ -52456,8 +52537,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `WarmupHost`
           - `warmupRunOf`
       - Cross-plugin:
-        - Imported by: 44 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
-          - `apps` ×10
+        - Imported by: 45 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
+          - `apps` ×11
           - `infra` ×7
           - `tasks` ×7
           - `conversations` ×5
@@ -55701,11 +55782,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 444 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `apps` ×135
+        - Imported by: 446 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `apps` ×136
           - `conversations` ×78
           - `tasks` ×39
-          - `debug` ×37
+          - `debug` ×38
           - `infra` ×29
           - `active-data` ×15
           - `page` ×15
@@ -56794,9 +56875,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `createCoalescer`
           - `createKeyedCoalescer`
       - Cross-plugin:
-        - Imported by: 34 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
+        - Imported by: 35 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
           - `infra` ×11
-          - `apps` ×6
+          - `apps` ×7
           - `debug` ×5
           - `conversations` ×4
           - `integrations` ×2
@@ -57974,10 +58055,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withChangedFilesWork`
           - `withFsCallTally`
       - Cross-plugin:
-        - Imported by: 219 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
+        - Imported by: 220 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
           - `infra` ×64
           - `framework` ×34
-          - `apps` ×24
+          - `apps` ×25
           - `debug` ×17
           - `conversations` ×15
           - `backup` ×11
@@ -66358,8 +66439,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 169 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×158
+        - Contributes: 170 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×159
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -66711,8 +66792,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wearsTimeInk`
           - `withRowReadCells`
       - Server:
-        - Contributes: 160 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×158
+        - Contributes: 161 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×159
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -66966,10 +67047,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shadow` ×5
           - `ui/tokens/type-scale` ×5
           - `ui/tokens/shape` ×3
-        - Imported by: 155 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Imported by: 156 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `apps` ×46
           - `fields` ×40
-          - `debug` ×18
+          - `debug` ×19
           - `primitives` ×11
           - `conversations` ×10
           - `tasks` ×9
@@ -69374,6 +69455,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/conversation-view/code/file-pane`
           - `conversations/conversation-view/jsonl-viewer/tool-call/read`
           - `conversations/conversation-view/markdown-extensions`
+          - `debug/piano-sessions`
           - `primitives/file-viewer/calendar`
           - `primitives/file-viewer/code`
           - `primitives/file-viewer/diff`
@@ -71677,9 +71759,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`pane`** — Unified pane primitive: Pane.define and chrome components.
       - Web:
         - Slots: `Pane.Register`
-        - Slot contributors: 120 contributors — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
-          - `Pane.Register` ×120
-        - Contributes: 162 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Slot contributors: 121 contributors — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+          - `Pane.Register` ×121
+        - Contributes: 164 contributions — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `FileBrowserHeader` "title" → `PaneTitleItem`
           - `FilePreviewHeader` "title" → `PaneTitleItem`
           - `SlotRender.ListMiddleware`
@@ -71781,6 +71863,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `pageDetailPane.Actions` "title" → `PaneTitleItem`
           - `pages-root.actions` "title" → `PaneTitleItem`
           - `pagesTreePane.Actions` "title" → `PaneTitleItem`
+          - `piano-session.actions` "title" → `PaneTitleItem`
+          - `piano-sessions.actions` "title" → `PaneTitleItem`
           - `places-map.actions` "title" → `PaneTitleItem`
           - `plugin-conv-side.actions` "title" → `PaneTitleItem`
           - `pluginViewPane.Actions` "title" → `PaneTitleItem`
@@ -72024,10 +72108,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 247 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Imported by: 248 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `apps` ×98
           - `conversations` ×33
-          - `debug` ×31
+          - `debug` ×32
           - `active-data` ×14
           - `tasks` ×13
           - `primitives` ×11
@@ -74795,8 +74879,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 366 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×366
+    - Contributes: 368 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×368
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -74822,8 +74906,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useReorderedEntries`
       - `useReorderMove`
   - Server:
-    - Contributes: 365 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×365
+    - Contributes: 367 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×367
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:
@@ -82866,13 +82950,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 693 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 694 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×201
           - `conversations` ×136
           - `primitives` ×62
           - `page` ×51
           - `fields` ×45
-          - `debug` ×31
+          - `debug` ×32
           - `tasks` ×28
           - `plugin-meta` ×16
           - `ui` ×13

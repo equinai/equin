@@ -3472,8 +3472,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ← `primitives.data-view`
     - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
     - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-  - Contributes: 169 contributions — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ConfigV2.WebRegister` ×158
+  - Contributes: 170 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ConfigV2.WebRegister` ×159
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
@@ -3825,8 +3825,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `wearsTimeInk`
     - `withRowReadCells`
 - Server:
-  - Contributes: 160 contributions — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ConfigV2.Register` ×158
+  - Contributes: 161 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ConfigV2.Register` ×159
     - `ids.kind` ×2
   - Uses:
     - `config_v2.getAllDescriptors`
@@ -4080,10 +4080,10 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `ui/tokens/shadow` ×5
     - `ui/tokens/type-scale` ×5
     - `ui/tokens/shape` ×3
-  - Imported by: 155 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 156 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×46
     - `fields` ×40
-    - `debug` ×18
+    - `debug` ×19
     - `primitives` ×11
     - `conversations` ×10
     - `tasks` ×9

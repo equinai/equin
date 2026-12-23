@@ -1,0 +1,18 @@
+// @hash 6ec84829688d
+// Every recorded session, newest first.
+{
+  "views": [
+    {
+      "id": "all",
+      "name": "All",
+      "icon": "piano",
+      "view": {
+        "type": "table",
+        "sort": { "fieldId": "startedAt", "direction": "desc" }
+      }
+    }
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": []
+}

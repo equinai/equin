@@ -351,6 +351,8 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"debug.mcp-tools.mcp-tool.actions","plugin":"debug.mcp-tools","key":"mcp-tool.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"debug.mcp-tools.mcp-tools.actions","plugin":"debug.mcp-tools","key":"mcp-tools.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"debug.memory.debug-memory.actions","plugin":"debug.memory","key":"debug-memory.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
+  {"id":"debug.piano-sessions.piano-session.actions","plugin":"debug.piano-sessions","key":"piano-session.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
+  {"id":"debug.piano-sessions.piano-sessions.actions","plugin":"debug.piano-sessions","key":"piano-sessions.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"debug.profiling.build.debug-profiling-build-detail.actions","plugin":"debug.profiling.build","key":"debug-profiling-build-detail.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"debug.profiling.debug-profiling.actions","plugin":"debug.profiling","key":"debug-profiling.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"debug.profiling.ops.debug-profiling-op-detail.actions","plugin":"debug.profiling.ops","key":"debug-profiling-op-detail.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},

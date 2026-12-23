@@ -83,8 +83,8 @@ like `defineJob`.
     - `WarmupHost`
     - `warmupRunOf`
 - Cross-plugin:
-  - Imported by: 44 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×10
+  - Imported by: 45 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×11
     - `infra` ×7
     - `tasks` ×7
     - `conversations` ×5

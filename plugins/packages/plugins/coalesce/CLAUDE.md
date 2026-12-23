@@ -86,9 +86,9 @@ is bounded by construction.
     - `createCoalescer`
     - `createKeyedCoalescer`
 - Cross-plugin:
-  - Imported by: 34 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 35 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×11
-    - `apps` ×6
+    - `apps` ×7
     - `debug` ×5
     - `conversations` ×4
     - `integrations` ×2

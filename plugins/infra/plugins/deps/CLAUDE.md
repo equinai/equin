@@ -534,9 +534,9 @@ torch.
   - Uses tokens:
     - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/font-family --font-mono`
-  - Imported by: 54 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 55 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×21
-    - `apps` ×6
+    - `apps` ×7
     - `framework` ×6
     - `companions` ×4
     - `database` ×4

@@ -1,4 +1,4 @@
-// @hash f4f7307a76ac
+// @hash 69197909b7d4
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -26,6 +26,7 @@
     "debug.logs:logs",
     "debug.mcp-tools:mcp-tools",
     "debug.memory:memory",
+    "debug.piano-sessions:piano-sessions",
     "debug.profiling:profiling",
     "debug.profiling.tab-memory:tab-memory",
     "debug.queue:queue",

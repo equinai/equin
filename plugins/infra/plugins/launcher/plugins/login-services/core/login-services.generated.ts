@@ -13,6 +13,7 @@ export interface CollectedEntry {
 }
 
 export const loginServicesEntries: CollectedEntry[] = [
+  { pluginPath: "apps/plugins/sonata/plugins/piano-capture", id: "apps.sonata.piano-capture", loader: () => import("@plugins/apps/plugins/sonata/plugins/piano-capture/login-services"), dependsOn: [] },
   { pluginPath: "companions/plugins/menu-bar", id: "companions.menu-bar", loader: () => import("@plugins/companions/plugins/menu-bar/login-services"), dependsOn: [] },
   { pluginPath: "infra/plugins/host/plugins/io-health/plugins/monitor", id: "infra.host.io-health.monitor", loader: () => import("@plugins/infra/plugins/host/plugins/io-health/plugins/monitor/login-services"), dependsOn: [] },
 ];

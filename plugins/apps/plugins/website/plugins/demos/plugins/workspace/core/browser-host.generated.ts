@@ -194,6 +194,7 @@ export const browserHost = {
     "apps.sonata.notation",
     "apps.sonata.now-playing",
     "apps.sonata.pedal.lane",
+    "apps.sonata.piano-capture",
     "apps.sonata.piano-keyboard",
     "apps.sonata.piano-roll",
     "apps.sonata.piano-roll.fx-comets",

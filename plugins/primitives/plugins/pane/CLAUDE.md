@@ -1001,9 +1001,9 @@ out of the way: **what it opens takes its column**.
 - Load-bearing: yes
 - Web:
   - Slots: `Pane.Register`
-  - Slot contributors: 120 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `Pane.Register` ×120
-  - Contributes: 162 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+  - Slot contributors: 121 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `Pane.Register` ×121
+  - Contributes: 164 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `FileBrowserHeader` "title" → `PaneTitleItem`
     - `FilePreviewHeader` "title" → `PaneTitleItem`
     - `SlotRender.ListMiddleware`
@@ -1105,6 +1105,8 @@ out of the way: **what it opens takes its column**.
     - `pageDetailPane.Actions` "title" → `PaneTitleItem`
     - `pages-root.actions` "title" → `PaneTitleItem`
     - `pagesTreePane.Actions` "title" → `PaneTitleItem`
+    - `piano-session.actions` "title" → `PaneTitleItem`
+    - `piano-sessions.actions` "title" → `PaneTitleItem`
     - `places-map.actions` "title" → `PaneTitleItem`
     - `plugin-conv-side.actions` "title" → `PaneTitleItem`
     - `pluginViewPane.Actions` "title" → `PaneTitleItem`
@@ -1348,10 +1350,10 @@ out of the way: **what it opens takes its column**.
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/shape --spacing`
-  - Imported by: 247 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 248 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×98
     - `conversations` ×33
-    - `debug` ×31
+    - `debug` ×32
     - `active-data` ×14
     - `tasks` ×13
     - `primitives` ×11

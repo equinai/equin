@@ -24,6 +24,7 @@
     - `apps/home/usage-fields`
     - `apps/jukebox/library-core`
     - `apps/sonata/library`
+    - `apps/sonata/piano-capture`
     - `conversations/conversation-view/op-status`
     - `debug/slow-ops`
     - `debug/tests`

@@ -41,6 +41,7 @@ export const dataViews: DataViewEntry[] = [
   { id: "debug.logs.lines", pluginId: "debug.logs" },
   { id: "debug.mcp-tools", pluginId: "debug.mcp-tools" },
   { id: "debug.memory", pluginId: "debug.memory" },
+  { id: "debug.piano-sessions", pluginId: "debug.piano-sessions" },
   { id: "debug.profiling.runtime", pluginId: "debug.profiling.runtime" },
   { id: "debug.queue.dead", pluginId: "debug.queue" },
   { id: "debug.queue.events", pluginId: "debug.queue" },

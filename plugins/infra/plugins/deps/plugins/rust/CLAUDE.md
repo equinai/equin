@@ -97,6 +97,7 @@ CLI in `framework/cli/release`), and the toolchain updater's `cargo check
     - `isCargoSource`
 - Cross-plugin:
   - Imported by:
+    - `apps/sonata/piano-capture`
     - `companions/menu-bar`
     - `infra/deps/rust/cargo-updater`
     - `installer/window`

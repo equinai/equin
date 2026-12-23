@@ -1600,6 +1600,10 @@
       "name": "@equin/plugin-apps-sonata-pedal-lane",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/sonata/plugins/piano-capture": {
+      "name": "@equin/plugin-apps-sonata-piano-capture",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/sonata/plugins/piano-keyboard": {
       "name": "@equin/plugin-apps-sonata-piano-keyboard",
       "version": "0.0.1",
@@ -3583,6 +3587,10 @@
     },
     "plugins/debug/plugins/phone-audit": {
       "name": "@equin/plugin-debug-phone-audit",
+      "version": "0.0.1",
+    },
+    "plugins/debug/plugins/piano-sessions": {
+      "name": "@equin/plugin-debug-piano-sessions",
       "version": "0.0.1",
     },
     "plugins/debug/plugins/profiling": {
@@ -10191,6 +10199,8 @@
 
     "@equin/plugin-apps-sonata-pedal-lane": ["@equin/plugin-apps-sonata-pedal-lane@workspace:plugins/apps/plugins/sonata/plugins/pedal/plugins/lane"],
 
+    "@equin/plugin-apps-sonata-piano-capture": ["@equin/plugin-apps-sonata-piano-capture@workspace:plugins/apps/plugins/sonata/plugins/piano-capture"],
+
     "@equin/plugin-apps-sonata-piano-keyboard": ["@equin/plugin-apps-sonata-piano-keyboard@workspace:plugins/apps/plugins/sonata/plugins/piano-keyboard"],
 
     "@equin/plugin-apps-sonata-piano-roll": ["@equin/plugin-apps-sonata-piano-roll@workspace:plugins/apps/plugins/sonata/plugins/piano-roll"],
@@ -11148,6 +11158,8 @@
     "@equin/plugin-debug-paging-probe": ["@equin/plugin-debug-paging-probe@workspace:plugins/debug/plugins/paging-probe"],
 
     "@equin/plugin-debug-phone-audit": ["@equin/plugin-debug-phone-audit@workspace:plugins/debug/plugins/phone-audit"],
+
+    "@equin/plugin-debug-piano-sessions": ["@equin/plugin-debug-piano-sessions@workspace:plugins/debug/plugins/piano-sessions"],
 
     "@equin/plugin-debug-profiling": ["@equin/plugin-debug-profiling@workspace:plugins/debug/plugins/profiling"],
 

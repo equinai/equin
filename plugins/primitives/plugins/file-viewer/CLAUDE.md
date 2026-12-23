@@ -167,6 +167,7 @@ text (`<Markdown untrusted>`).
     - `conversations/conversation-view/code/file-pane`
     - `conversations/conversation-view/jsonl-viewer/tool-call/read`
     - `conversations/conversation-view/markdown-extensions`
+    - `debug/piano-sessions`
     - `primitives/file-viewer/calendar`
     - `primitives/file-viewer/code`
     - `primitives/file-viewer/diff`
