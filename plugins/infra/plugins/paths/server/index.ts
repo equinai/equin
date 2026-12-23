@@ -58,6 +58,7 @@ export {
   GETCONF,
   GIT,
   LSAPPINFO,
+  MACOS_LOG,
   LSOF,
   MACOS_TRASH,
   SYSTEM_ZIP,

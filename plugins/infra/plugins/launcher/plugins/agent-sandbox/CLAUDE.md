@@ -95,6 +95,18 @@ Plan and measurements:
   folder outside the list (`request_permission`, `folder.write`). The note names its call (the command, one line,
   clipped, and the refusal line): Claude Code shows a hook's note beside the
   results, so in a parallel batch an agent read one as its neighbour's.
+  **The output's words only raise the question; the kernel's log answers it**
+  (`confirmedRefusal`): a printed transcript, log or fixture holds the same
+  lines. On such words the agent process, which runs outside the sandbox, reads
+  what the kernel denied during the call (`log show`, 1 to 3 s, 5.6 s for a
+  5 min call; only then) and drops a refusal it does not record. A denial
+  reaches that log late on a loaded machine, so the agent process first makes
+  one of its own (`sandbox-exec`, a marker file) and reads until it is there.
+  When the log cannot say, the agent still gets the note, and the report says it is
+  not confirmed and why. What the kernel records does not say whose call it
+  was: a printed line naming no path is still confirmed by another agent's
+  denial during the call. Not seen: a refused read named only relatively
+  (`cd` into a folder macOS privacy protects, then `ls`).
   A refusal in a background command's output (`run_in_background`) gets no
   note: the hook sees the call's launch, not its output. Each refusal is recorded as an `agent-sandbox-refusal`
   report (Debug → Reports), one row per folder aimed at (`refusalPlaceOf`).
@@ -160,12 +172,17 @@ Plan and measurements:
     - `fields/bool/config.boolField`
     - `framework/cli/cli-name.CLI_NAME_PATTERN`
     - `infra/launcher/env-names.envName`
-  - Exports (types): `SandboxRefusal`
+  - Exports (types):
+    - `KernelDenial`
+    - `SandboxRefusal`
   - Exports (values):
     - `agentSandboxApplies`
     - `agentSandboxConfig`
     - `agentSandboxSettings`
+    - `confirmedRefusal`
+    - `DENIAL_MARKER`
     - `oldCheckoutPushRefusal`
+    - `parseKernelDenials`
     - `PUSH_READY_MARKER`
     - `refusalPlaceOf`
     - `refusedWrites`

@@ -15,3 +15,9 @@ export {
   sandboxRefusalOf,
 } from "./internal/refusal";
 export type { SandboxRefusal } from "./internal/refusal";
+export {
+  DENIAL_MARKER,
+  confirmedRefusal,
+  parseKernelDenials,
+} from "./internal/denials";
+export type { KernelDenial } from "./internal/denials";

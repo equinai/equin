@@ -552,6 +552,8 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   settings and adds one in-process hook on `PostToolUse` and
   `PostToolUseFailure` (a refused write shows only the tool's "Operation not
   permitted"; a call like `mkdir ~/x; echo ok` succeeds, so both are read):
+  on refusal words, what the kernel denied during the call decides whether
+  it was one (`bin/sandbox-denials.ts`), a printed log being none;
   the agent gets where the file should go (`sandboxRefusalHint`), and a
   `sandbox_refused` line (at most 50 per process) the consumer records as an
   `agent-sandbox-refusal` report, one row per folder aimed at. Not seen: a

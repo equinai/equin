@@ -666,6 +666,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `loadDeclaredDataDirs`
     - `LSAPPINFO`
     - `LSOF`
+    - `MACOS_LOG`
     - `MACOS_TRASH`
     - `MKFIFO`
     - `NOTIFYUTIL`

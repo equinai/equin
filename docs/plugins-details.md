@@ -50180,12 +50180,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `fields/bool/config.boolField`
               - `framework/cli/cli-name.CLI_NAME_PATTERN`
               - `infra/launcher/env-names.envName`
-            - Exports (types): `SandboxRefusal`
+            - Exports (types):
+              - `KernelDenial`
+              - `SandboxRefusal`
             - Exports (values):
               - `agentSandboxApplies`
               - `agentSandboxConfig`
               - `agentSandboxSettings`
+              - `confirmedRefusal`
+              - `DENIAL_MARKER`
               - `oldCheckoutPushRefusal`
+              - `parseKernelDenials`
               - `PUSH_READY_MARKER`
               - `refusalPlaceOf`
               - `refusedWrites`
@@ -51135,6 +51140,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `loadDeclaredDataDirs`
           - `LSAPPINFO`
           - `LSOF`
+          - `MACOS_LOG`
           - `MACOS_TRASH`
           - `MKFIFO`
           - `NOTIFYUTIL`

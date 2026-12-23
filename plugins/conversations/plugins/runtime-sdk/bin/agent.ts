@@ -57,6 +57,7 @@ import { centralSecretStore } from "@plugins/infra/plugins/secrets/cli";
 import { basename, dirname, join } from "node:path";
 import { promptContent } from "./prompt-content";
 import { checkDisplayName, lsAppInfoAt } from "./display-name";
+import { kernelDenialsSince } from "./sandbox-denials";
 import { startExitWatchdog, type ExitWatchdog } from "./exit-watchdog";
 import { parseArgs } from "node:util";
 import { ZodError, z } from "zod";
@@ -77,6 +78,7 @@ import {
   oldCheckoutPushRefusal,
   refusalPlaceOf,
   refusedWrites,
+  confirmedRefusal,
   sandboxRefusalHint,
   sandboxRefusalOf,
 } from "@plugins/infra/plugins/launcher/plugins/agent-sandbox/core";
@@ -311,10 +313,11 @@ const contextNudgeHook: HookCallback = (input) => {
 
 // ── Agent Bash sandbox: a refusal the agent can act on ──────────────────────
 // A sandboxed command refused a write shows only its own error ("Operation
-// not permitted"), with no note from the CLI. On a Bash result carrying one —
+// not permitted"), with no note from the CLI. On a Bash result wording one —
 // failed (`PostToolUseFailure`, the output in `error`) or not (`mkdir ~/x;
-// echo done` exits 0: `PostToolUse`, in `tool_response`) — the agent is told
-// where the file should go, and the refusal is written as a `sandbox_refused`
+// echo done` exits 0: `PostToolUse`, in `tool_response`) — and
+// denied by the kernel's own log, since a printed log words one too, the agent
+// is told where the file should go, and the refusal is written as a `sandbox_refused`
 // line the backend records as a report. Subagents' calls too: they write
 // through the same sandbox. Bounded per process, so a loop cannot flood the
 // events file; the hint is still given past the bound.
@@ -333,7 +336,18 @@ function bashOutputOf(input: HookInput): { text: string; failed: boolean } {
     failed: false,
   };
 }
-const sandboxRefusalHook: HookCallback = (input) => {
+/** When each running Bash call of a sandboxed session started (wall clock), by tool use id: since when its denials are read. */
+const bashStartedAt = new Map<string, number>();
+const bashStartHook: HookCallback = (input) => {
+  if (
+    options.bashSandbox !== null &&
+    input.hook_event_name === "PreToolUse" &&
+    input.tool_name === "Bash"
+  )
+    bashStartedAt.set(input.tool_use_id, Date.now());
+  return Promise.resolve({});
+};
+const sandboxRefusalHook: HookCallback = async (input) => {
   const box = options.bashSandbox;
   if (
     box === null ||
@@ -341,15 +355,45 @@ const sandboxRefusalHook: HookCallback = (input) => {
       input.hook_event_name !== "PostToolUseFailure") ||
     input.tool_name !== "Bash"
   )
-    return Promise.resolve({});
+    return {};
+  const callStartedAt = bashStartedAt.get(input.tool_use_id);
+  bashStartedAt.delete(input.tool_use_id);
   const { text, failed } = bashOutputOf(input);
-  const refusal = sandboxRefusalOf(text, failed);
-  if (refusal === null) return Promise.resolve({});
-  const command = clip(
-    String((input.tool_input as { command?: unknown }).command ?? ""),
-    500,
+  const worded = sandboxRefusalOf(text, failed);
+  if (worded === null) return {};
+  const typed = String(
+    (input.tool_input as { command?: unknown }).command ?? "",
   );
-  log(`● sandbox refusal: ${refusal.line}`);
+  const command = clip(typed, 500);
+  // The words may be quoted (a printed log): what the kernel denied during
+  // the call decides.
+  const startedAt = performance.now();
+  const read =
+    callStartedAt === undefined
+      ? {
+          kind: "unreadable" as const,
+          why: "the call's start was not seen",
+        }
+      : await kernelDenialsSince(callStartedAt);
+  const readMs = Math.round(performance.now() - startedAt);
+  const refusal =
+    read.kind === "unreadable"
+      ? worded
+      : confirmedRefusal({
+          refusal: worded,
+          output: text,
+          failed,
+          command: typed,
+          denials: read.denials,
+        });
+  if (refusal === null) {
+    log(`● no sandbox refusal, only its words (${readMs} ms): ${worded.line}`);
+    return {};
+  }
+  const unconfirmed = read.kind === "unreadable" ? read.why : null;
+  log(
+    `● sandbox refusal (${unconfirmed === null ? "confirmed" : `not confirmed: ${unconfirmed}`}, ${readMs} ms): ${refusal.line}`,
+  );
   if (sandboxRefusalEvents < MAX_SANDBOX_REFUSAL_EVENTS && !closed) {
     sandboxRefusalEvents++;
     emit({
@@ -360,12 +404,13 @@ const sandboxRefusalHook: HookCallback = (input) => {
         paths: refusedWrites(refusal, box.writePlaces),
         place: refusalPlaceOf(refusal, box.writePlaces, box.home),
         line: refusal.line,
+        unconfirmed,
       },
     });
     if (sandboxRefusalEvents === MAX_SANDBOX_REFUSAL_EVENTS)
       log("● sandbox refusals: no more are recorded for this process");
   }
-  return Promise.resolve({
+  return {
     hookSpecificOutput: {
       hookEventName: input.hook_event_name,
       additionalContext: sandboxRefusalHint({
@@ -377,7 +422,7 @@ const sandboxRefusalHook: HookCallback = (input) => {
         pushOutside: box.pushOutside,
       }),
     },
-  });
+  };
 };
 
 /**
@@ -693,9 +738,12 @@ const session = claudeQuery({
     allowDangerouslySkipPermissions: true,
     canUseTool,
     hooks: {
-      PreToolUse: [{ hooks: [oldCheckoutPushHook] }],
-      PostToolUse: [{ hooks: [contextNudgeHook, sandboxRefusalHook] }],
-      PostToolUseFailure: [{ hooks: [sandboxRefusalHook] }],
+      PreToolUse: [{ hooks: [oldCheckoutPushHook, bashStartHook] }],
+      // Seconds, above the bound of the refusal hook's log read (30 s).
+      PostToolUse: [
+        { hooks: [contextNudgeHook, sandboxRefusalHook], timeout: 60 },
+      ],
+      PostToolUseFailure: [{ hooks: [sandboxRefusalHook], timeout: 60 }],
     },
     // Stream events carry the text as the model writes it (the partial
     // message); they are folded here and never written to events.jsonl.

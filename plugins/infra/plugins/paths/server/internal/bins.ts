@@ -23,6 +23,12 @@ export const LSAPPINFO: string | null = Bun.which("lsappinfo", {
   PATH: "/usr/bin",
 });
 /**
+ * macOS's `log`: reads the unified log, where the kernel records what it
+ * denied a process. Looked up in the system's own bin folder only; `null`
+ * where it is not there (Linux).
+ */
+export const MACOS_LOG: string | null = Bun.which("log", { PATH: "/usr/bin" });
+/**
  * macOS's `sandbox-exec`: runs a program under a sandbox profile
  * (`infra/spawn/confined`). Looked up in the system's own bin folder only,
  * never a same-named tool on PATH (it is what confines a stranger's file);

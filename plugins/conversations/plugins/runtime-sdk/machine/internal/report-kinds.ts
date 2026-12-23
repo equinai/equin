@@ -350,6 +350,8 @@ const SandboxRefusalSchema = z.object({
   paths: z.array(z.string()),
   place: z.string(),
   line: z.string(),
+  /** Why the kernel's log could not confirm the refusal; none when it did, or on an older row. */
+  unconfirmed: z.string().nullable().optional(),
 });
 type SandboxRefusalData = z.infer<typeof SandboxRefusalSchema>;
 
@@ -383,6 +385,11 @@ export const agentSandboxRefusalKind = ReportKind({
         "",
         `**Refused paths:** ${d.paths.length === 0 ? "none named (a `ps` / `pgrep`, a signal to an outside process, a browser launch, or a path inside the write list)" : d.paths.map((p) => `\`${p}\``).join(", ")}`,
         `**Output line:** \`${d.line}\``,
+        ...(typeof d.unconfirmed === "string"
+          ? [
+              `**Not confirmed:** the kernel's log could not be read (${d.unconfirmed}), so the command may only have printed this line.`,
+            ]
+          : []),
         "**Command:**",
         "```",
         d.command,

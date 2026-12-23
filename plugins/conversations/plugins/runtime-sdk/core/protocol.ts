@@ -200,7 +200,8 @@ export type DisplayNameUnset = z.infer<typeof DisplayNameUnsetSchema>;
 
 /**
  * `sandbox_refused`: a Bash call of a session in the Agent Bash sandbox
- * (`bashSandbox` below) came back with a refusal in its output — a write
+ * (`bashSandbox` below) was refused something, by its output's words
+ * and the kernel's log — a write
  * outside the launch's write list, or something else the sandbox forbids (a
  * `ps`, a signal). Written by the agent's tool-result hook, which also tells
  * the agent where the file should go; at most a fixed number per process
@@ -216,6 +217,12 @@ export const SandboxRefusedSchema = z.object({
   place: z.string(),
   /** The first refusal line of the output, clipped. */
   line: z.string(),
+  /**
+   * Why the kernel's log could not confirm it (then the output's words are all
+   * there is), `null` when it did. Absent: written by an agent started before
+   * refusals were confirmed.
+   */
+  unconfirmed: z.string().nullable().optional(),
 });
 export type SandboxRefused = z.infer<typeof SandboxRefusedSchema>;
 

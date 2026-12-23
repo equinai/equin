@@ -42,20 +42,26 @@ function pathIn(line: string): string | null {
   return bare ? bare[1]! : null;
 }
 
-/**
- * The refusal in `output`, the text of one Bash result, or `null` when it
- * holds none. `failed`: the call itself failed (its output is its error).
- */
-export function sandboxRefusalOf(
-  output: string,
-  failed: boolean,
-): SandboxRefusal | null {
-  const lines = output
+/** The lines of `output` worded as a refusal. `failed`: as in {@link sandboxRefusalOf}. */
+export function refusalLines(output: string, failed: boolean): string[] {
+  return output
     .split("\n")
     .filter(
       (l) =>
         PHRASE.test(l) && (failed || SUCCESS_SHAPES.some((s) => s.test(l))),
     );
+}
+
+/**
+ * The refusal `output`, the text of one Bash result, words, or `null` when it
+ * holds none. `failed`: the call itself failed (its output is its error). Words
+ * only: a printed log holds the same lines, so `confirmedRefusal` decides.
+ */
+export function sandboxRefusalOf(
+  output: string,
+  failed: boolean,
+): SandboxRefusal | null {
+  const lines = refusalLines(output, failed);
   if (lines.length === 0) return null;
   const paths: string[] = [];
   for (const l of lines) {
