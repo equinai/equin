@@ -24935,6 +24935,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `deleteConversation`
       - `ensureResumed`
       - `getConversationRow`
+      - `holdUnqueuedTurn`
       - `interruptConversation`
       - `launchTaskNow`
       - `maybeLaunchTaskJob`
@@ -32544,11 +32545,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `getTurn`
           - `hasHeldTurns`
           - `hasTurnInFlight`
-          - `hasTypedTurn`
           - `holdIfStarting`
           - `latestPersonTurnAt`
           - `latestSubmitAt`
           - `listHeldTurns`
+          - `listTypedTurns`
           - `onStatusEvidence`
           - `pendingTurnsSince`
           - `recordUntypedDrafts`

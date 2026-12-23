@@ -13,7 +13,7 @@ import {
   applyTurnEvent,
   getTurn,
   hasTurnInFlight,
-  hasTypedTurn,
+  listTypedTurns,
   holdIfStarting,
   listHeldTurns,
   onStatusEvidence,
@@ -34,6 +34,7 @@ import {
 } from "./lifecycle";
 import { getConversation } from "@plugins/tasks/plugins/tasks-core/server";
 import { withDeadline } from "@plugins/packages/plugins/deadline/core";
+import { deliverHeldTurnsJob } from "./deliver-held-turns-job";
 import { draftOf } from "./turn-draft";
 import {
   conversationRuntime,
@@ -47,8 +48,9 @@ import {
 // where the turn stands; the agent's own `turn_started` event says whether it
 // went in. See research/2026-10-15-conversations-turn-ledger.md.
 //
-// A held turn — sent while its conversation was `starting` — is delivered by
-// exactly one of two paths:
+// A held turn — sent while its conversation was `starting`, or taken unread out
+// of the CLI's queue by a Stop, which then delivers it itself — is otherwise
+// delivered by exactly one of two paths:
 //
 //   A. The launch message: the oldest held turn is the launch prompt — typed
 //      into the agent the spawn started early, once its workspace is ready
@@ -202,23 +204,70 @@ export async function withdrawTurn(
  */
 export async function deliverHeldTurns(conversationId: string): Promise<void> {
   await withTerminal(conversationId, async () => {
-    let firstError: unknown = null;
-    for (const held of await listHeldTurns(conversationId)) {
-      const claimed = await applyTurnEvent(held.id, {
-        kind: "deliver",
-        typedText: held.typedText,
-      });
-      if (claimed.state !== "typing") continue;
-      try {
-        // Held turns wait for an agent coming up; one that stopped instead is
-        // not brought back by its own flush.
-        await deliverLocked(claimed, { resumeStopped: false });
-      } catch (err) {
-        firstError ??= err;
-      }
-    }
-    if (firstError !== null) throw firstError;
+    const [firstError] = await deliverHeldLocked(
+      conversationId,
+      await listHeldTurns(conversationId),
+    );
+    if (firstError !== undefined) throw firstError;
   });
+}
+
+/**
+ * Deliver these held turns, in order, as the conversation's terminal writer.
+ * Answers the failures, each already on its own row (`failed`: Retry). With no
+ * agent running they all stay held: its next start flushes them. One that does
+ * not answer is a failure too, with every turn still held.
+ */
+async function deliverHeldLocked(
+  conversationId: string,
+  turns: readonly TurnRow[],
+): Promise<unknown[]> {
+  if (turns.length === 0) return [];
+  const { runtime } = await conversationRuntime(conversationId);
+  const errors: unknown[] = [];
+  try {
+    if (!(await runtime.isRunning(conversationId))) return [];
+  } catch (err) {
+    return [err];
+  }
+  for (const held of turns) {
+    const claimed = await applyTurnEvent(held.id, {
+      kind: "deliver",
+      typedText: held.typedText,
+    });
+    if (claimed.state !== "typing") continue;
+    try {
+      // Held turns wait for an agent coming up; one that stopped instead is
+      // not brought back by its own flush.
+      await deliverLocked(claimed, { resumeStopped: false });
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+  return errors;
+}
+
+/**
+ * The agent's CLI gave this turn back unread at `at` (Stop empties its queue):
+ * held again, for the Stop that asked to deliver or take back. The flush asked
+ * for here is the backstop of a Stop that never gets there (it throws, the
+ * backend restarts); it waits for the terminal, so it runs after the Stop and
+ * normally finds nothing. A row typed since `at` was sent again already (a
+ * replayed event), and is left alone; one a crash left held without its flush
+ * gets it from the replay.
+ */
+export async function holdUnqueuedTurn(
+  conversationId: string,
+  turnId: string,
+  at: Date,
+): Promise<void> {
+  const turn = await getTurn(turnId);
+  // No such row: it went with its deleted conversation.
+  if (turn?.conversationId !== conversationId) return;
+  if (turn.state === "typed" && turn.updatedAt > at) return;
+  const held = await applyTurnEvent(turnId, { kind: "unqueued" });
+  if (held.state === "held")
+    await deliverHeldTurnsJob.enqueue({ conversationId });
 }
 
 /**
@@ -313,6 +362,11 @@ async function withOldestHeldTurn(
  * and the agent reads it with the next message; one still held is delivered
  * once the agent is up. A line the CLI merged such a message into stays whole.
  *
+ * Turns queued in the CLI behind the stopped one come back out of its queue,
+ * unread, and are held (`unqueued`): the app's always go in again, in order. The
+ * user's follow the turn they were queued behind — back to the composer with
+ * it, or, when it stays, on to the agent.
+ *
  * While the conversation is starting there is no turn running yet, only turns
  * waiting for the agent (`held` — the launch prompt, and whatever was sent
  * since): Stop takes the user's back at once, without waiting for the workspace or
@@ -355,7 +409,12 @@ export async function stopTurn(
     // taking them back here — after the wait, which may throw — is race-free
     // and loses none.
     return {
-      text: joinStopTexts(stopped.text, await returnHeldTurns(conversationId)),
+      text: joinStopTexts(
+        stopped.text,
+        await returnHeldTurns(conversationId, {
+          mayTake: (turn) => !stopped.unqueued.includes(turn.id),
+        }),
+      ),
       relaunchFailure: stopped.relaunchFailure,
     };
   });
@@ -369,7 +428,16 @@ export interface StopTurnResult {
   relaunchFailure: string | null;
 }
 
-const NOTHING_STOPPED = { text: null, relaunchFailure: null } as const;
+interface StoppedRunningTurn extends StopTurnResult {
+  /** The turns taken out of the CLI's queue: not the caller's to take back. */
+  unqueued: readonly string[];
+}
+
+const NOTHING_STOPPED: StoppedRunningTurn = {
+  text: null,
+  relaunchFailure: null,
+  unqueued: [],
+};
 
 /** Oldest first: the running turn was sent before any turn held behind it. */
 function joinStopTexts(
@@ -386,18 +454,24 @@ function joinStopTexts(
  * Stop the agent's running turn — first waiting for it to take a turn typed
  * into it ({@link awaitTypedTurnTaken}) — and return the draft text of the turn
  * it took back, or null when there is none (the turn stays, or is no draft).
+ *
+ * The turns queued behind it are held by the time the runtime's stop resolves
+ * ({@link holdUnqueuedTurn}). They are delivered here, before the terminal is
+ * let go, so no later message overtakes them. An agent left down by a failed
+ * relaunch gets them at its next start.
  */
 async function stopRunningTurn(
   conversationId: string,
   waitingFor: string | null,
   { locked }: { locked: boolean } = { locked: false },
-): Promise<StopTurnResult> {
-  const run = async (): Promise<StopTurnResult> => {
+): Promise<StoppedRunningTurn> {
+  const run = async (): Promise<StoppedRunningTurn> => {
     const { runtime } = await conversationRuntime(conversationId);
     // A stuck agent (its CLI wedged holding a turn) will never take it: stop
     // it as it stands rather than wait out the bound.
     if (waitingFor !== STUCK_TURN_WAITING_FOR)
       await awaitTypedTurnTaken(conversationId, runtime);
+    const queued = await listTypedTurns(conversationId);
     const { returnedPromptUuids, relaunchFailure } = await runtime.stop(
       conversationId,
       async (promptUuids) => {
@@ -420,7 +494,29 @@ async function stopRunningTurn(
       conversationId,
       returnedPromptUuids,
     );
-    return { text: draftOf(returned), relaunchFailure };
+    // Typed before, held now, in the order the agent had them. Any other held
+    // turn (sent meanwhile, the conversation starting) is not this Stop's.
+    const held = await listHeldTurns(conversationId);
+    const unqueued = queued.flatMap(
+      ({ id }) => held.find((turn) => turn.id === id) ?? [],
+    );
+    if (returnedPromptUuids.length > 0)
+      returned.push(
+        ...(await returnHeldTurns(conversationId, {
+          mayTake: ({ id }) => unqueued.some((turn) => turn.id === id),
+        })),
+      );
+    // Never fails the Stop, whose text would be lost with it: a failed turn
+    // says so on its card, one still held is the backstop flush's.
+    await deliverHeldLocked(
+      conversationId,
+      unqueued.filter((turn) => !returned.some((r) => r.id === turn.id)),
+    );
+    return {
+      text: draftOf(returned),
+      relaunchFailure,
+      unqueued: unqueued.map((turn) => turn.id),
+    };
   };
   return locked ? run() : withTerminal(conversationId, run);
 }
@@ -449,14 +545,16 @@ export class TypedTurnNotTakenError extends Error {
  * up). Wait for the agent to take it (`accepted`) — or the ledger to settle it
  * otherwise (the agent went away: `dropped`) — so the interrupt that follows
  * stops it, and Stop's rewind hands it back. Push-based: re-read on each of
- * the ledger's status-evidence signals for this conversation. A turn queued
- * behind a running one is not waited for: the interrupt has a turn to stop.
+ * the ledger's status-evidence signals for this conversation. Only the oldest
+ * is waited for: one queued behind it, or behind a turn already running, starts
+ * after the turn the interrupt has to stop.
  */
 async function awaitTypedTurnTaken(
   conversationId: string,
   runtime: ConversationRuntime,
 ): Promise<void> {
-  if (!(await hasTypedTurn(conversationId))) return;
+  const [first] = await listTypedTurns(conversationId);
+  if (first === undefined) return;
   const inspection = (await runtime.inspect([conversationId])).get(
     conversationId,
   );
@@ -476,7 +574,7 @@ async function awaitTypedTurnTaken(
         for (;;) {
           // Armed before the read, so a signal landing during it is not lost.
           const signalled = new Promise<void>((resolve) => (wake = resolve));
-          if (!(await hasTypedTurn(conversationId))) return;
+          if ((await getTurn(first.id))?.state !== "typed") return;
           await signalled;
         }
       })(),

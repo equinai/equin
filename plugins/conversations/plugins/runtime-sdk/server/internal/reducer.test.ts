@@ -279,6 +279,29 @@ describe("reduceEvents", () => {
     ]);
   });
 
+  test("a turn the CLI gave back unread is an effect, before its exit drops the rest", () => {
+    const at = new Date(1_000);
+    const { effects, cursorOnly } = reduceEvents(EMPTY_PROJECTION, [
+      {
+        seq: 1,
+        t: at.getTime(),
+        kind: "agent",
+        payload: { event: "turn_unqueued", turnId: "turn-q" },
+      },
+      {
+        seq: 2,
+        t: at.getTime(),
+        kind: "agent",
+        payload: { event: "exited", reason: "shutdown command" },
+      },
+    ]);
+    expect(effects).toEqual([
+      { kind: "turn-unqueued", turnId: "turn-q", at },
+      { kind: "turns-dropped", at },
+    ]);
+    expect(cursorOnly).toBe(false);
+  });
+
   test("an agent started before turn ids: its id-less launch turn is matched by text", () => {
     const { state, effects } = reduceEvents(EMPTY_PROJECTION, [
       startedLegacy(1),

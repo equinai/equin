@@ -10,11 +10,12 @@ import { deliverHeldTurns } from "./turns";
 // conversation was starting, once the agent can take input. Enqueued by the
 // status reconciler when its plan says the agent came up (`agentCameUp`: a row
 // out of `starting` or `gone` taking a live status, or a hibernation resume's
-// `resumingSince` cleared), and by a resume — a push trigger, never a poll.
+// `resumingSince` cleared), by a resume, and for a turn a Stop took out of the
+// CLI's queue (`holdUnqueuedTurn`) — a push trigger, never a poll.
 export const deliverHeldTurnsJob = defineJob({
   name: "conversations.deliver-held-turns",
   description:
-    "Types the messages a user sent while their agent was still starting, once the agent has drawn its input box.",
+    "Types the messages held for an agent (sent while it was starting, or taken out of its queue by a Stop), once it can take input.",
   // minutes: it waits (bounded at 60 s) for a just-started agent to draw its
   // input box, then delivers each held turn through the verified send to
   // the agent process, several seconds each. Nothing shorter than the work bounds it.
@@ -23,7 +24,7 @@ export const deliverHeldTurnsJob = defineJob({
     "A held turn leaves `held` only as its delivery starts, so a run killed " +
     "by a restart re-runs and types only what was still held.",
   input: z.object({ conversationId: z.string() }),
-  // Direct-enqueue only (the status reconciler and beginRespawnResume).
+  // Direct-enqueue only (the status reconciler, beginRespawnResume, holdUnqueuedTurn).
   event: z.never(),
   // jobKey "conversations.deliver-held-turns:<conversationId>" — a second flip
   // while one is queued folds into it; one enqueued while a run is in flight
@@ -36,12 +37,14 @@ export const deliverHeldTurnsJob = defineJob({
     if (!(await hasHeldTurns(conversationId))) return;
 
     if ((await waitUntilReady(conversationId, signal)) === "timeout") {
+      // A Stop's slow relaunch, which delivered them itself.
+      if (!(await hasHeldTurns(conversationId))) return;
       // Left held, not dropped: the next flip out of `starting` or a Resume
       // enqueues this again and can still deliver it.
       await recordReport({
         kind: "held-turn-undelivered",
         source: "server-caught",
-        message: `${conversationId}: the agent never drew its input box, so the messages sent while it was starting are still held`,
+        message: `${conversationId}: the agent never drew its input box, so the messages held for it are still waiting`,
         data: { conversationId },
       });
       return;
@@ -77,7 +80,7 @@ export const heldTurnUndeliveredKind = ReportKind({
       description: [
         `Conversation \`${d.conversationId}\` left \`starting\`, but its agent never ` +
           "drew its input box within 60 s, so the `conversations.deliver-held-turns` " +
-          "job could not type the messages the user sent while it was starting. " +
+          "job could not type the messages held for it (sent while it was starting, or taken out of its queue by a Stop). " +
           "They are still `held` in `conversation_turns`; the next flip out of " +
           "`starting` or a Resume delivers them.",
         "",

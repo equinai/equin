@@ -143,8 +143,9 @@ export function staysOnStop(kind: TurnKind): boolean {
  * send, the agent's confirmation (`turn_started`: its CLI started the turn),
  * the agent going away, or Stop — never a timer.
  *
- * - `held` — the conversation was still `starting`; delivered once the agent
- *   can take it (as the launch prompt, or sent once it is up).
+ * - `held` — the conversation was still `starting`, or Stop took it back out of
+ *   the CLI's queue; delivered once the agent can take it (as the launch prompt,
+ *   or sent once it is up).
  * - `typing` — being sent to the agent.
  * - `typed` — the agent's socket took it; waiting on its CLI to start it. A
  *   busy agent's CLI holds it in its command queue until the next tool

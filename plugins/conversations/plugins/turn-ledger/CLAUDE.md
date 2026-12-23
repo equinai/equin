@@ -38,6 +38,7 @@ held ─▶ typing ─▶ typed ─▶ accepted ─▶ returned   the agent conf
   ▲       │         │                              Stop / a rewind took it back
   └─hold──┤         └────▶ returned               a rewind cut it before its confirmation
           └─▶ failed       never reached the agent — Retry
+typed ─unqueued─▶ held     Stop took it out of the CLI's queue, unread
 typed ─dropped─▶ failed    the agent went away with it still in its CLI's queue — Retry
 failed ─withdraw─▶ withdrawn ─confirmation─▶ accepted
 held ─Stop while starting─▶ returned
@@ -223,9 +224,18 @@ ends it through the same evidence signal.
   where the agent reads it with the next message — nobody would send it again;
   one still `held` is delivered once the agent is up. A failed card follows the
   same table: Copy to draft, else Dismiss (with Copy for one a person sent:
-  an answer's typed text). An app message still **queued** in the CLI behind the
-  turn Stop takes back is not kept: the relaunch ends its queue, so it fails
-  with Retry.
+  an answer's typed text).
+- **Turns queued in the CLI behind the stopped one** are taken out of its queue
+  before the interrupt (`interrupt` with `withdrawQueued`, runtime-sdk): the CLI
+  answers for each whether it was still unread, and only those become `held`
+  again (`unqueued`, from the agent's `turn_unqueued` event, so a restart or a
+  lost reply loses none), before the relaunch that would drop them. One it was
+  already taking stays with it, so nothing is read twice. Stop then delivers
+  them in order before it lets the terminal go; the held-turn flush is the
+  backstop of a Stop that did not get there. A user's own message goes where the turn it was
+  queued behind went: to the composer when that was taken back, on to the agent
+  when it stays. When the relaunch fails they stay held for the next start. An
+  agent process started before the flag still loses its queue (failed, Retry).
 - **Stop** (conversations `stopTurn`): `ConversationRuntime.stop` asks
   `mayTakeBack` before taking the interrupted turn out of the session, and
   answers the uuids of the sends it took back (several when the CLI merged them
@@ -236,7 +246,7 @@ ends it through the same evidence signal.
   throws, before anything leaves the session.
   A turn `typed` into an idle agent is not running yet: an interrupt finds
   nothing and the turn runs right after. So Stop first waits for the agent to
-  take it (`awaitTypedTurnTaken`: `hasTypedTurn` re-read on each
+  take it (`awaitTypedTurnTaken`: the oldest `typed` row re-read on each
   `onStatusEvidence`; 60 s bound, then `TypedTurnNotTakenError`), then
   interrupts. A turn queued behind a running one is not waited for.
 - **A `launch` taken back** does not say who wrote it, and its text went to the
@@ -338,11 +348,11 @@ against what a person typed for the task).
     - `getTurn`
     - `hasHeldTurns`
     - `hasTurnInFlight`
-    - `hasTypedTurn`
     - `holdIfStarting`
     - `latestPersonTurnAt`
     - `latestSubmitAt`
     - `listHeldTurns`
+    - `listTypedTurns`
     - `onStatusEvidence`
     - `pendingTurnsSince`
     - `recordUntypedDrafts`

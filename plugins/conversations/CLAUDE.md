@@ -174,6 +174,7 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `deleteConversation`
     - `ensureResumed`
     - `getConversationRow`
+    - `holdUnqueuedTurn`
     - `interruptConversation`
     - `launchTaskNow`
     - `maybeLaunchTaskJob`

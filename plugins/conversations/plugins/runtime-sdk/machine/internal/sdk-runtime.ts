@@ -985,7 +985,15 @@ export const sdkRuntime: ConversationRuntime = {
     if (!before?.working)
       return { returnedPromptUuids: [], relaunchFailure: null };
     const interruptedAt = before.cursorSeq;
-    await commandAgent(id, { type: "interrupt" }, UnknownReplySchema);
+    // The turns queued behind it come back as `turn_unqueued` events, on disk
+    // before this reply. Applied here, not left to the settle below: a turn
+    // that ended by itself just before the interrupt has already settled.
+    await commandAgent(
+      id,
+      { type: "interrupt", withdrawQueued: true },
+      UnknownReplySchema,
+    );
+    await catchUpNow(id);
     const settled = await interruptSettled(id, interruptedAt);
     // A turn the agent has begun answering (an assistant message or a tool result) stays.
     if (settled.turnReplied || !settled.lastPromptUuid) {

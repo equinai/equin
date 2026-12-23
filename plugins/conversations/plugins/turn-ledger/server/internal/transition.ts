@@ -38,6 +38,8 @@ import type { TurnState } from "../../core";
  *   before turn ids runs (the sdk projection's `turn_ids` false on no live row).
  * - `dropped` — the agent went away while the turn waited in its CLI's
  *   queue: it never ran. Fails it (Retry); a late confirmation still wins.
+ * - `unqueued` — the turn left its CLI's queue unread (Stop took it out, or
+ *   the CLI cancelled it): it is held again, to be delivered or taken back.
  * - `returned` — the turn was taken back: Stop took it out of the
  *   session, a rewind cut it, or Stop took a `held` turn back before the agent
  *   it was waiting for was up.
@@ -58,6 +60,7 @@ export type TurnEvent =
       at: Date;
     }
   | { kind: "dropped" }
+  | { kind: "unqueued" }
   | { kind: "returned" }
   | { kind: "withdraw" };
 
@@ -165,6 +168,8 @@ export function transitionTurn(
             },
           }
         : null;
+    case "unqueued":
+      return state === "typed" ? { state: "held", patch: {} } : null;
     case "returned":
       return state === "held" || state === "typed" || state === "accepted"
         ? { state: "returned", patch: {} }

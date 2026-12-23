@@ -1,6 +1,9 @@
 import { mkdir } from "node:fs/promises";
 import type { BootStep } from "@plugins/framework/plugins/server-core/core";
-import type { RuntimeSignal } from "@plugins/conversations/server";
+import {
+  holdUnqueuedTurn,
+  type RuntimeSignal,
+} from "@plugins/conversations/server";
 import { recordContextUsage } from "@plugins/conversations/plugins/context-usage/server";
 import { markAgentLaunchPhase } from "@plugins/conversations/plugins/launch-timeline/server";
 import {
@@ -447,6 +450,9 @@ async function runEffect(id: string, effect: AgentEffect): Promise<void> {
       return;
     case "turns-dropped":
       await dropTypedTurns(id, effect.at);
+      return;
+    case "turn-unqueued":
+      await holdUnqueuedTurn(id, effect.turnId, effect.at);
       return;
     case "question":
       if (effect.pid === null) {

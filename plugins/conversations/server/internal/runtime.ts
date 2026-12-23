@@ -180,7 +180,9 @@ export interface ConversationRuntime {
    * left for the next turn to ride on. Resolves with the uuids
    * of the sends taken back (the turn ledger returns the rows confirmed as
    * them), none when the turn stays (it had a reply, it is not to be taken
-   * back, or there was none). Runs as the conversation's
+   * back, or there was none). A turn queued behind it that the agent gave back
+   * unread is held in the ledger by then (`holdUnqueuedTurn`), before any
+   * relaunch. Runs as the conversation's
    * terminal writer.
    *
    * Taking the turn back relaunches the agent; when that relaunch fails the

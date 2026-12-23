@@ -542,11 +542,15 @@ let closed = false;
 // never sends one (older than the lifecycle; known once its first `init` came
 // with none seen) confirms at hand-off, as before.
 const inCliQueue = new Map<string, QueuedTurn>();
-// Every ledger turn id this process queued: a `turn` is idempotent by its id.
+// Every ledger turn id this process queued, with the uuid it went under: a `turn` is idempotent by its id.
 // A backend whose `turn` timed out does not know whether it landed (an agent
 // starved of CPU answers late), so it may send the same id again (the user's
 // Retry); queueing it twice would type the message twice.
-const queuedTurnIds = new Set<string>();
+const queuedTurns = new Map<string, string>();
+// Turn ids the CLI cancelled unread. It skips a message whose uuid it was
+// already sent, silently (measured, SDK 0.3.354), so one sent again here goes
+// under a fresh uuid, never its id's own.
+const cancelledTurnIds = new Set<string>();
 let cliReportsLifecycle: boolean | null = null;
 
 function turnStarted(turn: QueuedTurn): void {
@@ -580,11 +584,7 @@ function followCliQueue(msg: SDKMessage): void {
       inCliQueue.delete(uuid);
       turnStarted(turn);
     } else if (state === "cancelled") {
-      // Nothing here cancels a queued turn; the backend fails it when the
-      // agent exits without having taken it.
-      inCliQueue.delete(uuid);
-      // Never taken: a retry of it must reach the CLI.
-      if (turn.turnId !== null) queuedTurnIds.delete(turn.turnId);
+      turnCancelled(turn);
       log(`✕ the CLI cancelled a queued turn: ${clip(turn.text)}`);
     }
     return;
@@ -598,6 +598,52 @@ function followCliQueue(msg: SDKMessage): void {
     log("● this CLI reports no command lifecycle: turns confirm at hand-off");
     for (const turn of inCliQueue.values()) turnStarted(turn);
     inCliQueue.clear();
+  }
+}
+
+/**
+ * The CLI will never take this turn: said to the backend, which sends it again
+ * (it must then reach the CLI). Not while exiting, which fails what is queued.
+ */
+function turnCancelled({ message, turnId }: QueuedTurn): void {
+  inCliQueue.delete(message.uuid!);
+  if (turnId === null) return;
+  queuedTurns.delete(turnId);
+  cancelledTurnIds.add(turnId);
+  if (closed) return;
+  emit({ kind: "agent", payload: { event: "turn_unqueued", turnId } });
+}
+
+/** Runs in the SDK's `Query`, but missing from its types (0.3.354). */
+interface CancelsQueued {
+  /**
+   * True: withdrawn unread. False: the CLI took it or is folding it in — or, in
+   * rare cases, still drops it, which its `cancelled` lifecycle then says.
+   */
+  cancelAsyncMessage(uuid: string): Promise<boolean>;
+}
+
+/**
+ * Take back every turn the CLI has not started. The CLI says of each whether
+ * it was still unread; one it is taking stays with it, so no turn is both read
+ * here and sent again. Newest first: were the CLI to take one meanwhile, it
+ * takes the oldest, and the order holds. Asked before the interrupt, never
+ * after: the CLI starts the next queued turn in the same millisecond the
+ * running one ends.
+ */
+async function withdrawQueued(): Promise<void> {
+  // Not handed to the SDK yet. A turn with no id is nobody's to send again.
+  for (const turn of pendingInput.filter((t) => t.turnId !== null)) {
+    pendingInput.splice(pendingInput.indexOf(turn), 1);
+    turnCancelled(turn);
+  }
+  const cli = session as typeof session & CancelsQueued;
+  for (const turn of [...inCliQueue.values()].reverse()) {
+    const uuid = turn.message.uuid!;
+    if (turn.turnId === null) continue;
+    // Its `cancelled` lifecycle can come first, and has then said it.
+    if ((await cli.cancelAsyncMessage(uuid)) && inCliQueue.has(uuid))
+      turnCancelled(turn);
   }
 }
 
@@ -617,20 +663,20 @@ async function* inputStream(): AsyncGenerator<SDKUserMessage> {
  * Queues a user turn; its uuid is the transcript entry's (rewind targets it).
  * A turn with a ledger id is queued under the id's own uuid
  * (`transcriptUuidOfTurn`), so its line is findable from the id alone — and
- * only once: an id already queued answers the same uuid, queueing nothing.
+ * only once: an id already queued answers the same uuid, queueing nothing. One
+ * the CLI cancelled gets a fresh uuid (`cancelledTurnIds`).
  */
 function pushInput(text: string, turnId: string | null): string {
+  const queued = turnId === null ? undefined : queuedTurns.get(turnId);
+  if (queued !== undefined) {
+    log(`› ${turnId} already queued, not typed again: ${clip(text)}`);
+    return queued;
+  }
   const uuid =
-    turnId === null
+    turnId === null || cancelledTurnIds.has(turnId)
       ? crypto.randomUUID()
       : transcriptUuidOfTurn(turnIdKind.parse(turnId));
-  if (turnId !== null) {
-    if (queuedTurnIds.has(turnId)) {
-      log(`› ${turnId} already queued, not typed again: ${clip(text)}`);
-      return uuid;
-    }
-    queuedTurnIds.add(turnId);
-  }
+  if (turnId !== null) queuedTurns.set(turnId, uuid);
   pendingInput.push({
     message: {
       type: "user",
@@ -933,8 +979,14 @@ async function run(cmd: AgentCommand): Promise<unknown> {
     case "turn":
       return { promptUuid: pushInput(cmd.text, cmd.turnId) };
     case "interrupt":
-      clearPartial();
-      return session.interrupt();
+      try {
+        if (cmd.withdrawQueued) await withdrawQueued();
+      } finally {
+        // A withdrawal that throws does not cost the interrupt.
+        clearPartial();
+        await session.interrupt();
+      }
+      return;
     case "answer": {
       const resolve = parked.get(cmd.requestId);
       if (!resolve) throw new Error(`no open request ${cmd.requestId}`);

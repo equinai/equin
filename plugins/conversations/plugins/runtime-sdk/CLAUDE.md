@@ -273,6 +273,17 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   sends of the transcript line holding the projection's `lastPromptUuid`.
   The conversations server returns the ledger rows confirmed as them and
   hands back the rows' own text; the agent's prompt text is never read back.
+- **Stop empties the CLI's queue before it interrupts** (`withdrawQueued`,
+  `bin/agent.ts`): the CLI starts the next queued turn in the same millisecond
+  the running one ends, so asking afterwards is too late. Each queued message is
+  cancelled by its uuid (`cancelAsyncMessage`: in the SDK's `Query`, missing from
+  its types), and `false` means the CLI is taking it (or cancelled it itself, which its
+  `cancelled` lifecycle says). Each cancelled turn is a
+  `turn_unqueued` event, on disk before the command's reply; `stop` applies them as
+  soon as it has that reply, so before any relaunch (conversations' `holdUnqueuedTurn`). The CLI silently skips a uuid it
+  was already sent, so a withdrawn turn sent again to the same process gets a
+  fresh one (measured 2026-12-23, SDK 0.3.354, against a fake API). A plain
+  `interrupt` (Send now) leaves the queue alone.
 - **A launch's session is one `LaunchSession`** (`server/internal/launch-options.ts`:
   `new`, `fork`, `resume`, `rewind`, `start-over`), and `sessionFields` is the
   only place an intent's `resume` / `resumeAt` / `resumeDropsTurn` / `fork` /

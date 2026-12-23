@@ -23,7 +23,7 @@ export {
   resolvePromptSubmit,
   returnHeldTurns,
   hasTurnInFlight,
-  hasTypedTurn,
+  listTypedTurns,
   returnTurnsByPromptUuids,
   returnTurnsSince,
   turnsByPromptUuids,

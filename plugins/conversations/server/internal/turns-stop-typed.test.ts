@@ -36,12 +36,17 @@ import {
 import {
   citableTurns,
   confirmTurn,
+  dropTypedTurns,
   recordUntypedDrafts,
 } from "@plugins/conversations/plugins/turn-ledger/server";
+import { registerPluginJobs } from "@plugins/infra/plugins/jobs/server/testing";
+import { JobQueue } from "@plugins/infra/plugins/jobs/server";
+import { settleJobQueue } from "@plugins/infra/plugins/jobs/plugins/in-process/server";
+import { createInProcessQueue } from "@plugins/infra/plugins/jobs/plugins/in-process/server/testing";
 import { partialFake } from "@plugins/framework/plugins/tooling/plugins/test-layout/core/testing";
 import { Runtime, type ConversationRuntime } from "./runtime";
 import { cutDraft } from "./turn-draft";
-import { stopTurn } from "./turns";
+import { holdUnqueuedTurn, stopTurn, type StopTurnResult } from "./turns";
 
 let t: TestDb;
 
@@ -91,16 +96,24 @@ const agent = {
   /** Other sends its CLI merged into that turn's line. */
   merged: [] as TurnId[],
   stateAtStop: null as string | null,
+  /** Turns in its CLI's queue behind that one, oldest first. */
+  queued: [] as TurnId[],
+  /** Whether it had begun to reply: the stopped turn then stays. */
+  replied: false,
+  /** Whether its interrupt fails once the queue was given back. */
+  interruptFails: false,
+  /** What it was sent, in order. */
+  sent: [] as string[],
   /** The relaunch failure the runtime's stop answers (null: it went through). */
   relaunchFailure: null as string | null,
   async take(): Promise<void> {
+    this.running = true;
     await confirmTurn(
       this.conversationId,
       this.turnId,
       transcriptUuidOfTurn(this.turnId),
       new Date(),
     );
-    this.running = true;
   },
 };
 
@@ -122,17 +135,35 @@ const fakeRuntime = partialFake<ConversationRuntime>("ConversationRuntime", {
       ]),
     );
   },
-  async stop(_id, mayTakeBack) {
+  async waitUntilReady() {
+    return "ready" as const;
+  },
+  async send(_id, turn) {
+    agent.sent.push(turn.text);
+  },
+  async isRunning() {
+    return agent.relaunchFailure === null;
+  },
+  async stop(id, mayTakeBack) {
     agent.stateAtStop = await turnState(agent.turnId);
     if (!agent.running)
       return { returnedPromptUuids: [], relaunchFailure: null };
     agent.running = false;
+    // As the consumer applies the agent's `turn_unqueued` lines.
+    for (const turnId of agent.queued)
+      await holdUnqueuedTurn(id, turnId, new Date());
+    agent.queued = [];
+    if (agent.interruptFails) throw new Error("no result");
+    if (agent.replied)
+      return { returnedPromptUuids: [], relaunchFailure: null };
     const sends = [
       transcriptUuidOfTurn(agent.turnId),
       ...agent.merged.map(transcriptUuidOfTurn),
     ];
     if (!(await mayTakeBack(sends)))
       return { returnedPromptUuids: [], relaunchFailure: null };
+    // The relaunch: whatever still sits in the old process's queue is lost.
+    await dropTypedTurns(id, new Date());
     return {
       returnedPromptUuids: sends,
       relaunchFailure: agent.relaunchFailure,
@@ -146,6 +177,9 @@ beforeAll(async () => {
     derived: taskDerivedLayer,
   });
   await Runtime.define(fakeRuntime).register();
+  await registerPluginJobs({
+    conversations: () => import("@plugins/conversations/server"),
+  });
 });
 
 afterAll(async () => {
@@ -267,6 +301,198 @@ async function runningTurns(
   agent.running = true;
   return { conv, ids };
 }
+
+/**
+ * {@link runningTurns} for one `running` turn, `queued` behind it in the CLI;
+ * then Stop, and the flush it asks for. Answers what Stop gave back, what the
+ * agent was sent after it, and the queued rows' states.
+ */
+async function stopWithQueue(
+  name: string,
+  running: { kind: TurnKind; text: string },
+  queued: readonly { kind: TurnKind; text: string }[],
+) {
+  const { conv } = await runningTurns(name, [running]);
+  const ids: TurnId[] = [];
+  for (const [i, { kind, text }] of queued.entries()) {
+    const id = turnIdKind.mint();
+    ids.push(id);
+    await t.db.execute(sql`
+      INSERT INTO conversation_turns
+        (id, conversation_id, kind, text, typed_text, state, created_at)
+      VALUES (${id}, ${conv}, ${kind}, ${text}, ${text}, 'typed',
+              now() - interval '1 minute' + ${i} * interval '1 second')
+    `);
+  }
+  agent.queued = [...ids];
+  agent.sent = [];
+  const queue = createInProcessQueue();
+  let result: StopTurnResult | Error;
+  try {
+    result = await withHostServices(
+      [
+        DatabaseDriver.provide(throwawayDriver(t.db as unknown as Db)),
+        JobQueue.provide(queue),
+      ],
+      async () => {
+        await queue.start();
+        try {
+          const stopped = await stopTurn(conv).catch((err: unknown) => {
+            if (err instanceof Error) return err;
+            throw err;
+          });
+          await settleJobQueue();
+          return stopped;
+        } finally {
+          await queue.stop();
+        }
+      },
+    );
+  } finally {
+    agent.replied = false;
+    agent.interruptFails = false;
+    agent.relaunchFailure = null;
+  }
+  const states = await Promise.all(ids.map(turnState));
+  return { result, sent: agent.sent, states };
+}
+
+const REPORTS = [
+  { kind: "event", text: "worker one reported" },
+  { kind: "event", text: "worker two reported" },
+] as const;
+
+test("app messages queued behind the user's stopped turn are delivered, in order, once", async () => {
+  expect(
+    await stopWithQueue(
+      "stop-queue-app",
+      { kind: "turn", text: "mine" },
+      REPORTS,
+    ),
+  ).toEqual({
+    result: { text: "mine", relaunchFailure: null },
+    sent: ["worker one reported", "worker two reported"],
+    states: ["typed", "typed"],
+  });
+});
+
+test("the user's message queued behind their stopped turn comes back with it", async () => {
+  expect(
+    await stopWithQueue("stop-queue-mine", { kind: "turn", text: "mine" }, [
+      REPORTS[0],
+      { kind: "turn", text: "and this" },
+    ]),
+  ).toEqual({
+    result: { text: "mine\n\nand this", relaunchFailure: null },
+    sent: ["worker one reported"],
+    states: ["typed", "returned"],
+  });
+});
+
+test("behind a turn that stays, every queued message goes on to the agent", async () => {
+  agent.replied = true;
+  expect(
+    await stopWithQueue("stop-queue-replied", { kind: "turn", text: "mine" }, [
+      { kind: "turn", text: "and this" },
+      REPORTS[0],
+    ]),
+  ).toEqual({
+    result: { text: null, relaunchFailure: null },
+    sent: ["and this", "worker one reported"],
+    states: ["typed", "typed"],
+  });
+});
+
+test("an agent that could not be relaunched leaves them held for its next start", async () => {
+  agent.relaunchFailure = "no agent";
+  expect(
+    await stopWithQueue(
+      "stop-queue-down",
+      { kind: "turn", text: "mine" },
+      REPORTS,
+    ),
+  ).toEqual({
+    result: { text: "mine", relaunchFailure: "no agent" },
+    sent: [],
+    states: ["held", "held"],
+  });
+});
+
+test("a replayed withdrawal does not take back a turn sent again since", async () => {
+  const { conv } = await runningTurns("stop-queue-replay", [
+    { kind: "turn", text: "mine" },
+  ]);
+  const id = turnIdKind.mint();
+  await t.db.execute(sql`
+    INSERT INTO conversation_turns (id, conversation_id, kind, text, typed_text, state)
+    VALUES (${id}, ${conv}, 'event', 'again', 'again', 'typed')
+  `);
+  await withThrowaway(() =>
+    holdUnqueuedTurn(conv, id, new Date(Date.now() - 60_000)),
+  );
+  expect(await turnState(id)).toBe("typed");
+});
+
+test("a withdrawal replayed after a crash left its row held asks for the flush again", async () => {
+  const { conv } = await runningTurns("stop-queue-crash", [
+    { kind: "turn", text: "mine" },
+  ]);
+  agent.sent = [];
+  const id = turnIdKind.mint();
+  await t.db.execute(sql`
+    INSERT INTO conversation_turns (id, conversation_id, kind, text, typed_text, state)
+    VALUES (${id}, ${conv}, 'event', 'a report', 'a report', 'held')
+  `);
+  const queue = createInProcessQueue();
+  await withHostServices(
+    [
+      DatabaseDriver.provide(throwawayDriver(t.db as unknown as Db)),
+      JobQueue.provide(queue),
+    ],
+    async () => {
+      await queue.start();
+      try {
+        await holdUnqueuedTurn(conv, id, new Date(Date.now() - 60_000));
+        await settleJobQueue();
+      } finally {
+        await queue.stop();
+      }
+    },
+  );
+  expect(agent.sent).toEqual(["a report"]);
+});
+
+test("Stop waits for the turn the agent takes first, not for one behind it", async () => {
+  const { conv, ids } = await runningTurns("stop-queue-idle", [
+    { kind: "turn", text: "mine" },
+  ]);
+  agent.running = false;
+  await t.db.execute(sql`
+    UPDATE conversation_turns SET state = 'typed', prompt_uuid = NULL,
+           created_at = now() - interval '1 minute' WHERE id = ${ids[0]!}
+  `);
+  await t.db.execute(sql`
+    INSERT INTO conversation_turns (id, conversation_id, kind, text, typed_text, state)
+    VALUES (${turnIdKind.mint()}, ${conv}, 'event', 'a report', 'a report', 'typed')
+  `);
+  await withThrowaway(async () => {
+    const stopping = stopTurn(conv);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await agent.take();
+    expect((await stopping).text).toBe("mine");
+  });
+}, 20_000);
+
+test("a Stop that fails after the queue was given back still delivers it", async () => {
+  agent.interruptFails = true;
+  const { result, sent } = await stopWithQueue(
+    "stop-queue-throws",
+    { kind: "turn", text: "mine" },
+    REPORTS,
+  );
+  expect(result).toBeInstanceOf(Error);
+  expect(sent).toEqual(["worker one reported", "worker two reported"]);
+});
 
 test("an app message stays in the session: nothing in the composer, its row untouched", async () => {
   for (const kind of ["event", "compact", "answer"] as const) {

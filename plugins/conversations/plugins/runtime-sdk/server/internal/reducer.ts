@@ -145,6 +145,8 @@ export type AgentEffect =
    * queue, which died with it — the turn ledger fails it.
    */
   | { kind: "turns-dropped"; at: Date }
+  /** The CLI gave turn `turnId` back unread: the ledger holds it again. */
+  | { kind: "turn-unqueued"; turnId: string; at: Date }
   /**
    * The agent measured its context window: the conversation's reading is
    * recorded. Only a batch's latest — an earlier one in it is already stale.
@@ -369,6 +371,9 @@ export function reduceEvents(
                 text: p.text,
               });
             }
+            break;
+          case "turn_unqueued":
+            effects.push({ kind: "turn-unqueued", turnId: p.turnId, at });
             break;
           case "exited":
             effects.push({ kind: "turns-dropped", at });

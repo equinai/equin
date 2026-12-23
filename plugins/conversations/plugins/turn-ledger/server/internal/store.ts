@@ -713,15 +713,19 @@ export async function dropTypedTurns(
  * deliver once the agent is up. Each write is conditional on `held`,
  * like the `deliver` claim of the launch and the flush, so a turn being
  * claimed at this moment is either taken back whole or delivered whole.
- * Returns the turns taken back, oldest first.
+ * `mayTake` narrows it further. Returns the turns taken back,
+ * oldest first.
  */
 export async function returnHeldTurns(
   conversationId: string,
-  conn: NodePgDatabase = db,
+  {
+    mayTake = () => true,
+    conn = db,
+  }: { mayTake?: (turn: TurnRow) => boolean; conn?: NodePgDatabase } = {},
 ): Promise<TurnRow[]> {
   const returned: TurnRow[] = [];
   for (const held of await listHeldTurns(conversationId, conn)) {
-    if (staysOnStop(held.kind)) continue;
+    if (staysOnStop(held.kind) || !mayTake(held)) continue;
     const row = await applyTurnEvent(held.id, { kind: "returned" }, conn);
     if (row.state === "returned") returned.push(row);
   }
@@ -751,17 +755,18 @@ export async function hasTurnInFlight(
 }
 
 /**
- * Whether the conversation holds a `typed` turn: handed to its agent, not
- * taken yet (no `turn_started`). Left only by an event — the confirmation,
- * or `dropped` when the agent goes away — each of which signals
- * `onStatusEvidence`, so a caller can wait for it push-based.
+ * The conversation's `typed` turns: handed to its agent, not taken yet (no
+ * `turn_started`), in the order they were handed over, which is the order it
+ * takes them (a retried turn keeps its first `createdAt`). One leaves `typed`
+ * only by an event, each of which signals `onStatusEvidence`, so a caller can
+ * wait push-based.
  */
-export async function hasTypedTurn(
+export async function listTypedTurns(
   conversationId: string,
   conn: Pick<NodePgDatabase, "select"> = db,
-): Promise<boolean> {
-  const [row] = await conn
-    .select({ id: _conversationTurns.id })
+): Promise<TurnRow[]> {
+  return conn
+    .select()
     .from(_conversationTurns)
     .where(
       and(
@@ -769,8 +774,7 @@ export async function hasTypedTurn(
         eq(_conversationTurns.state, "typed"),
       ),
     )
-    .limit(1);
-  return row !== undefined;
+    .orderBy(asc(_conversationTurns.updatedAt), asc(_conversationTurns.id));
 }
 
 /**

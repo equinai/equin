@@ -62,7 +62,16 @@ export const AgentCommandSchema = z.discriminatedUnion("type", [
     turnId: z.string().nullable(),
     text: z.string(),
   }),
-  z.object({ type: z.literal("interrupt") }),
+  /**
+   * Interrupt the running turn. `withdrawQueued` (Stop): first take back the
+   * turns still waiting in the CLI's queue, so none starts the instant the
+   * running one ends; each is a `turn_unqueued` event. An agent started before
+   * it existed ignores the flag and leaves its queue as it is.
+   */
+  z.object({
+    type: z.literal("interrupt"),
+    withdrawQueued: z.literal(true).optional(),
+  }),
   /** Resolves the open `permission_request` with this id. */
   z.object({
     type: z.literal("answer"),
@@ -252,6 +261,12 @@ export const AgentLifecycleSchema = z.discriminatedUnion("event", [
     promptUuid: z.string(),
     text: z.string(),
   }),
+  /**
+   * The CLI cancelled the turn `turnId` while it was still in its queue: the
+   * agent never read it. An event, not a reply, so a backend that restarts or
+   * times out meanwhile still learns it.
+   */
+  z.object({ event: z.literal("turn_unqueued"), turnId: z.string() }),
   z.object({ event: z.literal("context_usage"), usage: z.unknown() }),
   z.object({ event: z.literal("context_usage_failed"), error: z.string() }),
   z.object({ event: z.literal("exited"), reason: z.string() }),

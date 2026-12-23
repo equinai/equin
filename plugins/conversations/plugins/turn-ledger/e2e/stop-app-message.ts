@@ -9,6 +9,10 @@
  *      still has it.
  *   3. The user's own message, stopped the same way, is back in the composer.
  *
+ *   4. An event sent while the user's message runs, then Stop: whether the message
+ *      goes back to the composer or stays (it had a reply), the agent gets the
+ *      event by itself, exactly once.
+ *
  * Haiku may reply before the click lands (Stop then keeps any turn): each part
  * is tried again until the Stop wins, and fails when it never does.
  *
@@ -93,6 +97,49 @@ async function awaitIdle(conv: string): Promise<void> {
   if (!idle.ok) throw new Error(`the agent never went idle (${idle.value})`);
 }
 
+/** Open a decision; what it answers submits the user's pick, an event to the agent. */
+async function openDecision(
+  conv: { id: string; taskId: string },
+  label: string,
+  word: string,
+): Promise<() => Promise<unknown>> {
+  const decision = `dec-${crypto.randomUUID()}`;
+  await db.query(
+    `INSERT INTO decisions (id, task_id, opened_by_conversation_id, label, state, question, body, options)
+     VALUES ($1, $2, $3, $4, 'decision', $5, '', $6::jsonb)`,
+    [
+      decision,
+      conv.taskId,
+      conv.id,
+      label,
+      `Which code word, ${label}?`,
+      JSON.stringify([
+        { key: "A", text: "The one in my note.", recommended: true },
+        { key: "B", text: "None.", recommended: false },
+      ]),
+    ],
+  );
+  return () =>
+    post("/api/decisions/answers", {
+      submissionId: crypto.randomUUID(),
+      answers: [{ decision, pick: "A", note: `The word is ${word}.` }],
+    });
+}
+
+/** How many user-side transcript lines (a message, or one folded in) hold `word`. */
+async function linesHolding(conv: string, word: string): Promise<number> {
+  const res = await agentFetch(`/api/conversations/${conv}/transcript`);
+  const { paths } = (await res.json()) as { paths: string[] };
+  const files = await Promise.all(paths.map((path) => Bun.file(path).text()));
+  return files
+    .join("\n")
+    .split("\n")
+    .filter((raw) => raw.includes(word))
+    .map((raw) => JSON.parse(raw) as { type?: string })
+    .filter((line) => line.type === "user" || line.type === "attachment")
+    .length;
+}
+
 /** How many assistant messages the conversation's transcript holds. */
 async function replies(conv: string): Promise<number> {
   const res = await agentFetch(`/api/conversations/${conv}/transcript`);
@@ -144,28 +191,8 @@ try {
     let won = false;
     for (let i = 1; i <= TRIES && !won; i++) {
       word = `MARMOT${i}`;
-      const decision = `dec-${crypto.randomUUID()}`;
-      await db.query(
-        `INSERT INTO decisions (id, task_id, opened_by_conversation_id, label, state, question, body, options)
-         VALUES ($1, $2, $3, $4, 'decision', $5, '', $6::jsonb)`,
-        [
-          decision,
-          conv.taskId,
-          conv.id,
-          `D${i}`,
-          `Which code word, try ${i}?`,
-          JSON.stringify([
-            { key: "A", text: "The one in my note.", recommended: true },
-            { key: "B", text: "None.", recommended: false },
-          ]),
-        ],
-      );
-      won = await stopped(() =>
-        post("/api/decisions/answers", {
-          submissionId: crypto.randomUUID(),
-          answers: [{ decision, pick: "A", note: `The word is ${word}.` }],
-        }),
-      );
+      const answer = await openDecision(conv, `D${i}`, word);
+      won = await stopped(answer);
       if (!won) r.note(`event, try ${i}: the reply beat the Stop`);
     }
     r.ok("Stop landed before the agent replied to the event", won);
@@ -214,6 +241,39 @@ try {
       state: "returned",
     });
     if (out) await page.screenshot({ path: `${out}-own-stopped.png` });
+
+    // 4. An event queued behind the user's message when it is stopped.
+    won = false;
+    for (let i = 1; i <= TRIES && !won; i++) {
+      const queued = `BADGER${i}`;
+      const answer = await openDecision(conv, `Q${i}`, queued);
+      await composer.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type(mine);
+      await page.keyboard.press("Enter");
+      await stop.waitFor({ timeout: 60_000 });
+      await answer();
+      const before = await newestTurn(conv.id);
+      await stop.click({ timeout: 60_000 });
+      const taken = await waitFor(
+        () => newestTurn(conv.id),
+        (turn) => turn?.kind === "event" && turn.state === "accepted",
+        { timeoutMs: 90_000 },
+      );
+      await awaitIdle(conv.id);
+      won = before?.state === "typed" && (await composerText()) === mine;
+      const how = won ? "taken back" : "kept";
+      r.note(`try ${i}: event ${before?.state} at Stop, message ${how}`);
+      r.ok(`try ${i}: the agent took the event`, taken.ok);
+      r.eq(
+        `try ${i}: the agent has it exactly once`,
+        await linesHolding(conv.id, queued),
+        1,
+      );
+    }
+    r.ok("Stop took the message back with the event queued behind it", won);
+    if (out) await page.screenshot({ path: `${out}-queued-event.png` });
     await page.close();
     await r.finish();
   });

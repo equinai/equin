@@ -562,7 +562,7 @@ describe("returnHeldTurns", () => {
     const event: NewTurn = { ...turn("a report"), kind: "event" };
     await acceptTurn(id, mine, conn);
     await acceptTurn(id, event, conn);
-    const returned = await returnHeldTurns(id, conn);
+    const returned = await returnHeldTurns(id, { conn });
     expect<string[]>(returned.map((r) => r.id)).toEqual([mine.id]);
     expect((await getTurn(event.id, conn))?.state).toBe("held");
   });
