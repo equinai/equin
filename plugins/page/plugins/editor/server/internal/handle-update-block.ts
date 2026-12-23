@@ -12,27 +12,15 @@ import { rewriteBlockData } from "./parse-block-data";
 export const handleUpdateBlock = implement(
   updateBlock,
   async ({ params, body }) => {
-    // The row's page scope names the forest to lock; its `type` is what `data`
-    // must be validated against (`body.type ?? row.type`), not blindly persisted.
-    // A trashed row is not addressable (404, like an unknown id) — writing onto
-    // it would edit content the user cannot see.
+    // The row's page scope names the forest to lock. A trashed row is not
+    // addressable (404, like an unknown id) — writing onto it would edit content
+    // the user cannot see.
     const [existing] = await db
-      .select({ type: liveBlocks.type, pageId: liveBlocks.pageId })
+      .select({ pageId: liveBlocks.pageId })
       .from(liveBlocks)
       .where(eq(liveBlocks.id, params.id))
       .limit(1);
     if (!existing) throw new HttpError(404, "Not found");
-
-    // A `type` change without a new `data` would strand the old type's payload under
-    // the new type — always malformed against the new schema. Reject loudly rather
-    // than persist an invalid row. (A `type`-less, `data`-less update — e.g. toggling
-    // `expanded` — is valid and skips validation entirely.)
-    if (typeof body.type === "string" && body.data === undefined) {
-      throw new HttpError(
-        400,
-        `Changing block type to "${body.type}" requires a matching \`data\` payload.`,
-      );
-    }
 
     const { value: updated } = await withPageForest(
       existing.pageId,
@@ -52,10 +40,9 @@ export const handleUpdateBlock = implement(
         if (!row) throw new HttpError(404, "Not found");
 
         const patch: BlockColumnChanges = {};
-        if (typeof body.type === "string") patch.type = body.type;
         if (body.data !== undefined) {
           patch.data = rewriteBlockData({
-            type: body.type ?? row.type,
+            type: row.type,
             before: row,
             next: body.data,
           });

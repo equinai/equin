@@ -24,8 +24,14 @@ export const CreateBlockBodySchema = z.object({
 });
 export type CreateBlockBody = z.infer<typeof CreateBlockBodySchema>;
 
-export const UpdateBlockBodySchema = z.object({
-  type: z.string().optional(),
+/**
+ * A block's own payload and fold state, never its `type`: into or out of `page`
+ * a retype also re-scopes the block's descendants (`page_id`), which a write to
+ * one row cannot do. `turnIntoPage` turns a block into a page; every other
+ * retype is a `BlockPatch` (`patchBlocks`). Strict, so a body naming `type` is
+ * a 400 instead of a write that silently ignores it.
+ */
+export const UpdateBlockBodySchema = z.strictObject({
   data: z.unknown().optional(),
   expanded: z.boolean().optional(),
 });
@@ -121,7 +127,7 @@ export const createBlock = defineEndpoint({
   response: BlockSchema,
 });
 
-// Predicted: the block reads the given type / data / expanded at once (a page
+// Predicted: the block reads the given data / expanded at once (a page
 // header's title, icon or cover edit, a fold toggle). `updatedAt` and every
 // projection of `data` (a list's title) follow the row; the server's answer
 // is the block itself, which the push already carries.
