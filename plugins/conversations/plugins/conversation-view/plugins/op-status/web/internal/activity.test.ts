@@ -4,6 +4,7 @@ import type {
   UsualDurations,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/core";
 import type { RunningJob } from "@plugins/infra/plugins/jobs/plugins/supervised-job/plugins/running/core";
+import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
 import type { ActivityRow } from "../../core";
 import { opInFlight, type OpInFlightSpec } from "./op-in-flight";
 import { activityRows, othersCount, readOwnOp, slowAgainst } from "./activity";
@@ -143,6 +144,65 @@ describe("the groups and their order", () => {
       rowsOf([op({ opId: "s", kind: "script", slug: "a", waited: 0, ran })]);
     expect(script(9)).toEqual([]);
     expect(script(10).map((r) => r.status)).toEqual(["Running"]);
+  });
+
+  test("what equin started is background, main's build included; an agent's is not", () => {
+    const rows = rowsOf([
+      op({ opId: "main", kind: "build", slug: MAIN_WORKTREE_NAME, phases: [1, 9], startedBy: "equin" }), // prettier-ignore
+      op({ opId: "budget", kind: "e2e", slug: MAIN_WORKTREE_NAME, waited: 0, ran: 5, startedBy: "equin", subject: "some/e2e/switch-budget.ts" }), // prettier-ignore
+      // Inherited from the job that started the agent: the conversation wins.
+      op({ opId: "agent", kind: "build", slug: "att-1", conversationId: "conv-1", phases: [1, 9], startedBy: "equin" }), // prettier-ignore
+      op({ opId: "user", kind: "test", slug: MAIN_WORKTREE_NAME, waited: 0, ran: 5, startedBy: "user" }), // prettier-ignore
+      op({ opId: "untold", kind: "check", slug: MAIN_WORKTREE_NAME, waited: 0, ran: 5 }), // prettier-ignore
+      op({ opId: "push", kind: "push", slug: "att-2", phases: [4], startedBy: "equin" }), // prettier-ignore
+    ]);
+    expect(rows.map((r) => [r.section, r.id, r.title])).toEqual([
+      ["push", "push", "Push in att-2"],
+      ["build", "agent", "Build in att-1"],
+      ["check", "untold", "Check in main"],
+      ["test", "user", "Test run in main"],
+      ["background", "main", "Build main"],
+      ["background", "budget", "Browser run: switch-budget"],
+    ]);
+
+    expect(current(rows[4]!)?.detail).toBe("Run by equin, not by an agent");
+    expect(current(rows[5]!)?.detail).toBe("switch-budget.ts");
+  });
+
+  test("a script run says which: beside its conversation's title, or as its own", () => {
+    const spec = { kind: "e2e", slug: "a", waited: 0, ran: 5, subject: "some/e2e/compare-diff.ts" } as const; // prettier-ignore
+    const [titled] = rowsOf([op({ opId: "e", ...spec })], {
+      titleBySlug: { a: "Match the prototype" },
+    });
+    expect(titled?.title).toBe("Match the prototype");
+    expect(current(titled!)?.detail).toBe("compare-diff.ts");
+    expect(only({ opId: "e", ...spec }).title).toBe(
+      "Browser run: compare-diff",
+    );
+  });
+
+  test("the count of a push or build is its checks', on their own step", () => {
+    const progress = { done: 29, total: 41 };
+    const details = (row: OpRow) =>
+      rowsOf([row])[0]!.steps.flatMap((s) =>
+        s.detail === null ? [] : [[s.id, s.when, s.detail]],
+      );
+    const push = op({ opId: "p", kind: "push", slug: "a", phases: [4, 0, 9, 30], progress }); // prettier-ignore
+    expect(details(push)).toEqual([["checks", "current", "29 of 41 checks"]]);
+    const checking = op({ opId: "b", kind: "build", slug: "a", phases: [1, 9, 30], progress }); // prettier-ignore
+    expect(details(checking)).toEqual([["check", "current", "29 of 41 checks"]]); // prettier-ignore
+    // It bundles while its checks run.
+    const both: OpRow = {
+      ...checking,
+      openSteps: [
+        ...checking.openSteps,
+        { id: 99, name: "build:frontend/artifacts", atMs: 12_000 },
+      ],
+    };
+    expect(details(both)).toEqual([["check", "past", "29 of 41 checks"]]);
+    // Past them the count is gone, and nothing is said of it.
+    const bundling = op({ opId: "b", kind: "build", slug: "a", phases: [1, 9, 30, 5] }); // prettier-ignore
+    expect(details(bundling)).toEqual([]);
   });
 
   test("background jobs not known yet add nothing", () => {

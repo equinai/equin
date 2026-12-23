@@ -4,6 +4,7 @@ import {
   hasPhases,
   linePosition,
   linePositionText,
+  opOwner,
   ordinal,
   phasesOf,
   waitersAhead,
@@ -20,6 +21,7 @@ import {
 } from "@plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/core";
 import type { SleepNow } from "@plugins/infra/plugins/host/plugins/machine-sleep/core";
 import type { RunningJob } from "@plugins/infra/plugins/jobs/plugins/supervised-job/plugins/running/core";
+import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
 import type { OpKind } from "@plugins/infra/plugins/worktree/core";
 import {
   ACTIVITY_GROUPS,
@@ -73,7 +75,7 @@ const KIND_WORDS: Record<
     noun: "Build",
     doing: "Building",
     waiting: "Waiting to build",
-    unit: "steps",
+    unit: "checks",
   },
   check: {
     noun: "Check",
@@ -257,10 +259,28 @@ function currentDetail(op: OpReading, ops: readonly OpRow[]): string | null {
   const { row } = op;
   if (row.openWait !== null)
     return pushesAhead(row, ops) ?? waitSentence(row, ops);
-  const count = countOf(row);
-  if (count !== null) return `${count} ${KIND_WORDS[row.kind].unit}`;
-  return row.opportunistic ? BACKGROUND_DETAIL : null;
+  if (op.phases === null) {
+    const counted = countedOf(row);
+    if (counted !== null) return counted;
+  }
+  if (row.subject !== null) return fileName(row.subject);
+  return isBackground(row) ? BACKGROUND_DETAIL : null;
 }
+
+/** "29 of 41 checks". */
+function countedOf(row: OpRow): string | null {
+  const count = countOf(row);
+  return count === null ? null : `${count} ${KIND_WORDS[row.kind].unit}`;
+}
+
+/**
+ * The phase whose work a phased op counts. A build bundles while its checks
+ * run, so it is not always the current one.
+ */
+const COUNTED_PHASE: ReadonlySet<OpPhaseId> = new Set(["checks", "check"]);
+
+const fileName = (path: string): string =>
+  path.slice(path.lastIndexOf("/") + 1);
 
 /** "Queued behind 2 pushes": the one landing and those ahead in the line. */
 function pushesAhead(row: OpRow, ops: readonly OpRow[]): string | null {
@@ -301,7 +321,10 @@ function tooltipSteps(
     );
 }
 
-/** What an activity is called: its conversation's title, else what and where. */
+/**
+ * What an activity is called: its conversation's title, else what it is and
+ * which script it runs, or where.
+ */
 function titleOf(
   row: OpRow,
   titleBySlug: Readonly<Record<string, string>>,
@@ -312,7 +335,13 @@ function titleOf(
       ? "Run main's tests while idle"
       : `${noun} while idle`;
   const slug = opSlugOf(row);
-  return titleBySlug[slug] ?? `${noun} in ${slug}`;
+  const title = titleBySlug[slug];
+  if (title !== undefined) return title;
+  if (row.subject !== null)
+    return `${noun}: ${fileName(row.subject).replace(/\.tsx?$/, "")}`;
+  const onMain = slug === MAIN_WORKTREE_NAME;
+  if (onMain && row.kind === "build") return "Build main";
+  return `${noun} in ${onMain ? "main" : slug}`;
 }
 
 // ── the list ────────────────────────────────────────────────────────────────
@@ -342,8 +371,15 @@ const KIND_GROUP: Record<OpKind, Exclude<ActivityGroup, "background">> = {
   upgrade: "other",
 };
 
+/**
+ * What equin runs by itself: main's automatic build, a job's own run, the idle
+ * tests. A push stays in its queue whoever made it: the line is one.
+ */
+const isBackground = (row: OpRow): boolean =>
+  row.kind !== "push" && (row.opportunistic || opOwner(row) === "equin");
+
 const groupOf = (row: OpRow): ActivityGroup =>
-  row.opportunistic ? "background" : KIND_GROUP[row.kind];
+  isBackground(row) ? "background" : KIND_GROUP[row.kind];
 
 /**
  * Whether an op is listed yet. Its age is measured awake, like every clock of
@@ -701,7 +737,12 @@ function stepsOf(
       ms: told(p.elapsedMs),
       skipped: p.state === "skipped",
       usualMs: usualMs === null ? null : told(usualMs),
-      detail: p.current ? detail : null,
+      detail:
+        COUNTED_PHASE.has(p.id) && p.state === "running"
+          ? (countedOf(row) ?? (p.current ? detail : null))
+          : p.current
+            ? detail
+            : null,
     };
   });
 }

@@ -2,6 +2,7 @@ import type {
   OpRow,
   UsualDurations,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/core";
+import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
 import type { RunningJob } from "@plugins/infra/plugins/jobs/plugins/supervised-job/plugins/running/core";
 import {
   opInFlight,
@@ -70,7 +71,11 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
   ? Omit<T, K>
   : never;
 
-const HOLDER = op("att-holder", { kind: "push", phases: [4, 26, 38, 611] });
+const HOLDER = op("att-holder", {
+  kind: "push",
+  phases: [4, 26, 38, 611],
+  progress: { done: 219, total: 242 },
+});
 const MINE = op(SELF_SLUG, { kind: "push", phases: [5, 433] });
 const OTHERS: OpRow[] = [
   op("att-q2", { kind: "push", phases: [93, 212] }),
@@ -92,7 +97,8 @@ const OTHERS: OpRow[] = [
     kind: "e2e",
     waited: 0,
     ran: 462,
-    progress: { done: 9, total: 14 },
+    subject:
+      "plugins/apps/plugins/prototypes/plugins/compare/e2e/compare-diff.ts",
   }),
   op("att-test", { kind: "test", waited: 164 }),
 ];
@@ -103,6 +109,24 @@ const IDLE_RUN = op("main", {
   progress: { done: 9, total: 24 },
   opportunistic: true,
 });
+
+/** What main's own backend and gateway run: nobody's work. */
+const OWN_RUNS = [
+  op(MAIN_WORKTREE_NAME, {
+    kind: "build",
+    phases: [2, 31, 44],
+    startedBy: "equin",
+    progress: { done: 88, total: 243 },
+  }),
+  op(`${MAIN_WORKTREE_NAME}-budget`, {
+    kind: "e2e",
+    waited: 0,
+    ran: 21,
+    startedBy: "equin",
+    subject:
+      "plugins/apps/plugins/desktop/plugins/fullscreen-budget/e2e/fullscreen-switch-budget.ts",
+  }),
+];
 
 const job = (title: string, doing: string, seconds: number): RunningJob => ({
   id: title,
@@ -119,7 +143,7 @@ const ownOpId = MINE.opId;
 
 /** An ordinary busy moment: a late push landing, this one next. */
 export const BUSY: Scene = {
-  ops: [HOLDER, MINE, ...OTHERS, IDLE_RUN],
+  ops: [HOLDER, MINE, ...OTHERS, IDLE_RUN, ...OWN_RUNS],
   jobs: JOBS,
   ownOpId,
 };
@@ -150,6 +174,7 @@ export const TOLD: Scene = {
     MINE,
     ...OTHERS.filter((o) => o.opId !== "op-att-q2"),
     IDLE_RUN,
+    ...OWN_RUNS,
   ],
   jobs: JOBS.slice(0, 1),
   ownOpId,

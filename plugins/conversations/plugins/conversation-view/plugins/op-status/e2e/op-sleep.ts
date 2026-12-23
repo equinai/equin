@@ -36,7 +36,7 @@ import {
   expandBanner,
   rowTooltip,
   startSynthetic,
-  waitBanner,
+  waitOwn,
   type Synthetic,
 } from "./synthetic";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
@@ -98,7 +98,7 @@ await withBrowser(async (h) => {
     started.push(op);
     r.ok("synthetic asleep op written", await op.step(0));
     r.note(`synthetic op ${op.opId}`);
-    const parked = await waitBanner(page, (t) =>
+    const parked = await waitOwn(page, op.opId, (t) =>
       t.includes("Waiting to build"),
     );
     r.ok(
@@ -108,7 +108,9 @@ await withBrowser(async (h) => {
     );
 
     await expandBanner(page);
-    const tooltip = await rowTooltip(page, "asleep");
+    const { all: tooltip } = await rowTooltip(page, op.opId, (t) =>
+      t.all.includes("asleep"),
+    );
     // Each line is a name and its time, `~` before a usual one.
     const spent = [
       ...tooltip.matchAll(/([A-Z][A-Za-z, ]+)\s+(\d+(?::\d\d)+)/g),

@@ -18,6 +18,10 @@ export type OpInFlightSpec = {
   slug: string;
   conversationId?: string | null;
   opportunistic?: boolean;
+  /** Who started it, where no conversation says so. */
+  startedBy?: OpRow["startedBy"];
+  /** The script it runs. */
+  subject?: string;
   progress?: OpCount;
   /** The kind of its open wait (default: its kind's first). */
   waitKind?: WaitKind;
@@ -95,9 +99,9 @@ export function opInFlight(now: number, spec: OpInFlightSpec): OpRow {
     opSlug: spec.slug,
     branch: `claude-web/${spec.slug}`,
     conversationId: spec.conversationId ?? null,
-    startedBy: null,
+    startedBy: spec.startedBy ?? null,
     parentId: null,
-    subject: null,
+    subject: spec.subject ?? null,
     lane: "background",
     mode: spec.kind === "push" ? "worktree" : null,
     buildId: null,

@@ -53,7 +53,7 @@ import {
   expandBanner,
   rowTooltip,
   startSynthetic,
-  waitBanner,
+  waitOwn,
   type Synthetic,
 } from "./synthetic";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
@@ -162,8 +162,9 @@ await withBrowser(async (h) => {
       await op.step(0),
     );
     r.note(`synthetic op ${op.opId}`);
-    const held = await waitBanner(
+    const held = await waitOwn(
       page,
+      op.opId,
       (t) => t.includes("Waiting to build") && t.includes("host under duress"),
     );
     r.ok(
@@ -177,7 +178,9 @@ await withBrowser(async (h) => {
       `banner text: ${JSON.stringify(held.value)}`,
     );
     await expandBanner(page);
-    const tooltip = await rowTooltip(page, "host under duress");
+    const { current: tooltip } = await rowTooltip(page, op.opId, (t) =>
+      t.current.includes("host under duress"),
+    );
     r.ok(
       "row tooltip: the reason, with its requeue",
       tooltip.includes("requeue #2"),
@@ -201,7 +204,7 @@ await withBrowser(async (h) => {
     // ── 2. granted: working ──────────────────────────────────────────────────
     op.advance(1);
     r.ok("synthetic op appended wait-end + granted", await op.step(1));
-    const working = await waitBanner(page, (t) => t.includes("Building"));
+    const working = await waitOwn(page, op.opId, (t) => t.includes("Building"));
     r.ok(
       "head: Building",
       working.ok,
@@ -224,7 +227,7 @@ await withBrowser(async (h) => {
     op.advance(2);
     r.ok("synthetic op appended completed and released", await op.step(2));
     await op.exited;
-    const gone = await waitBanner(page, (t) => !t.includes("Building"));
+    const gone = await waitOwn(page, op.opId, (t) => !t.includes("Building"));
     r.ok(
       "banner: the synthetic build is gone",
       gone.ok,
@@ -244,7 +247,7 @@ await withBrowser(async (h) => {
     const victim = startSynthetic(dir, slug, "kill");
     started.push(victim);
     r.ok("victim op parked", await victim.step(0));
-    const victimHeld = await waitBanner(page, (t) =>
+    const victimHeld = await waitOwn(page, victim.opId, (t) =>
       t.includes("host under duress"),
     );
     r.ok("banner shows the victim parked", victimHeld.ok);
@@ -252,8 +255,9 @@ await withBrowser(async (h) => {
     await victim.exited;
     r.note(`victim ${victim.opId} SIGKILLed with no terminal`);
     if (mainReconciles) {
-      const closed = await waitBanner(
+      const closed = await waitOwn(
         page,
+        victim.opId,
         (t) => !t.includes("host under duress"),
         RECONCILE_TIMEOUT_MS,
       );
@@ -277,8 +281,9 @@ await withBrowser(async (h) => {
           "helper's reconciler stand-in instead, so no dead row lingers.",
       );
       await closeSynthetic(victim.opId);
-      const closed = await waitBanner(
+      const closed = await waitOwn(
         page,
+        victim.opId,
         (t) => !t.includes("host under duress"),
       );
       r.ok(
@@ -300,7 +305,7 @@ await withBrowser(async (h) => {
     const push = startSynthetic(dir, slug, "push", "run-push");
     started.push(push);
     r.ok("synthetic push preparing", await push.step(0));
-    await waitBanner(page, (t) => t.includes("Preparing to push"));
+    await waitOwn(page, push.opId, (t) => t.includes("Preparing to push"));
     await expandBanner(page);
     // Each step reaches the page that is already open: its row, the head and
     // the row's tooltip all move without a reload.
@@ -322,7 +327,7 @@ await withBrowser(async (h) => {
     for (const [step, says, head, tip] of pushStates) {
       push.advance(step);
       await push.step(step);
-      const shown = await waitBanner(page, (t) => t.includes(says));
+      const shown = await waitOwn(page, push.opId, (t) => t.includes(says));
       r.ok(
         `push at step ${step}: "${says}"`,
         shown.ok,
@@ -334,9 +339,14 @@ await withBrowser(async (h) => {
         head.test(headText),
         `head: ${JSON.stringify(headText)}`,
       );
-      const told = await rowTooltip(page, tip);
-      r.ok(`push at step ${step}: its tooltip tells "${tip}"`, told !== "");
-      r.note(`tooltip: ${JSON.stringify(told)}`);
+      const told = await rowTooltip(page, push.opId, (t) =>
+        t.current.includes(tip),
+      );
+      r.ok(
+        `push at step ${step}: its tooltip's current step tells "${tip}"`,
+        told.current !== "",
+      );
+      r.note(`tooltip: ${JSON.stringify(told.all)}`);
       await snap(page, out, `5-push-${step}`);
       await page.mouse.move(0, 0);
     }
@@ -352,13 +362,13 @@ await withBrowser(async (h) => {
     const check = startSynthetic(dir, slug, "check", "run-check");
     started.push(check);
     r.ok("synthetic check waiting", await check.step(0));
-    const checkWaits = await waitBanner(page, (t) =>
+    const checkWaits = await waitOwn(page, check.opId, (t) =>
       t.includes("Waiting to check"),
     );
     r.ok("check: Waiting to check", checkWaits.ok);
     check.advance(1);
     await check.step(1);
-    const counted = await waitBanner(page, (t) =>
+    const counted = await waitOwn(page, check.opId, (t) =>
       t.includes("Checking, 29 of 41"),
     );
     r.ok(

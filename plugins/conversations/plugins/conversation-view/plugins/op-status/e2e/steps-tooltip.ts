@@ -95,7 +95,17 @@ async function check(
   await open("sections");
   const marks = page.locator(".op-segments");
   const n = await marks.count();
-  for (const i of [0, 1, Math.floor(n / 2), n - 1]) {
+  // The last row whole in the list before any scroll, whatever the scene holds.
+  const panel = await page.locator(".part-card:has(.op-own)").boundingBox();
+  if (panel === null) throw new Error("the panel is not drawn");
+  const boxes = await Promise.all(
+    Array.from({ length: n }, (_, i) => marks.nth(i).boundingBox()),
+  );
+  // Its foot fades out over the rows it cuts.
+  const inView = boxes.filter(
+    (b) => b !== null && b.y + b.height < panel.y + panel.height - 48,
+  ).length;
+  for (const i of [0, 1, inView - 1, n - 1]) {
     // With the wheel, over the list: a scroll no input asked for is undone.
     if (i === n - 1) {
       await marks.first().hover();

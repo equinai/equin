@@ -17,7 +17,9 @@ const HELPER = join(import.meta.dir, "..", "scripts", "synthetic-op.ts");
 
 // The panel's card, by its head.
 export const OWN_HEAD = ".op-own";
-export const BANNER = `.part-card:has(${OWN_HEAD})`;
+const BANNER = `.part-card:has(${OWN_HEAD})`;
+/** The row of one op, while the list is open. */
+const rowOf = (opId: string): string => `${BANNER} [data-row-key="${opId}"]`;
 // Log append → watcher → ingest → change feed → push → render.
 export const LIVE_TIMEOUT_MS = 30_000;
 
@@ -101,9 +103,16 @@ export async function closeSynthetic(opId: string): Promise<void> {
     throw new Error(`synthetic-op close ${opId} exited ${res.exitCode}`);
 }
 
-export async function bannerText(page: Page): Promise<string> {
-  const n = await page.locator(BANNER).count();
-  return n === 0 ? "" : await page.locator(BANNER).first().innerText();
+/**
+ * What the panel says of one op of this conversation: the head and, while the
+ * list is open, its row. The other rows are left out: they are whatever runs on
+ * the machine, and another agent's build reads "Building" too.
+ */
+async function ownText(page: Page, opId: string): Promise<string> {
+  const parts = await page
+    .locator(`${BANNER} ${OWN_HEAD}, ${rowOf(opId)}`)
+    .allInnerTexts();
+  return parts.join("\n");
 }
 
 /** Show the panel's rows, if they are folded. */
@@ -112,37 +121,85 @@ export async function expandBanner(page: Page): Promise<void> {
   if ((await head.count()) > 0) await head.first().click();
 }
 
-/** The text of the tooltip shown now; "" when there is none. */
-async function tooltipText(page: Page): Promise<string> {
+/** The tooltip shown now, whole and its current step's line; "" for none. */
+async function tooltipText(page: Page): Promise<RowTooltip> {
   // The visible body: the role="tooltip" node is a hidden copy for screen readers.
   const tip = page.locator('[data-slot="tooltip-card"]:visible').first();
-  return (await tip.count()) > 0 ? tip.innerText() : "";
+  if ((await tip.count()) === 0) return NO_TOOLTIP;
+  const current = tip.locator(".op-tip-step:has(.font-semibold)");
+  return {
+    all: await tip.innerText(),
+    current: (await current.allInnerTexts()).join("\n"),
+  };
+}
+
+export interface RowTooltip {
+  all: string;
+  current: string;
+}
+const NO_TOOLTIP: RowTooltip = { all: "", current: "" };
+
+/**
+ * Put the pointer on an op's progress mark, wheeling the list to its row as a
+ * person would: a scroll no input asked for is undone. False while it is not
+ * there yet.
+ */
+async function hoverRow(page: Page, opId: string): Promise<boolean> {
+  const panel = await page.locator(BANNER).first().boundingBox();
+  if (panel === null) return false;
+  const mark = await page
+    .locator(`${rowOf(opId)} .op-segments`)
+    .first()
+    .boundingBox({ timeout: 1_000 })
+    .catch((err: unknown) => {
+      // Not drawn: the list draws only the rows near what it shows.
+      if (err instanceof Error && err.name === "TimeoutError") return null;
+      throw err;
+    });
+  if (mark !== null) {
+    const at = { x: mark.x + mark.width / 2, y: mark.y + mark.height / 2 };
+    const shown = await page.evaluate(
+      ({ x, y, key }) =>
+        document
+          .elementFromPoint(x, y)
+          ?.closest("[data-row-key]")
+          ?.getAttribute("data-row-key") === key,
+      { ...at, key: opId },
+    );
+    if (shown) {
+      await page.mouse.move(at.x, at.y);
+      return true;
+    }
+  }
+  const middle = panel.y + panel.height / 2;
+  await page.mouse.move(panel.x + 40, panel.y + panel.height - 40);
+  await page.mouse.wheel(0, mark === null ? 200 : mark.y - middle);
+  return false;
 }
 
 /**
- * Hover each row of the open panel until one's tooltip holds `text`, and
- * answer it; "" when none does. The row stays hovered.
+ * The tooltip of an op's row in the open panel, once it passes; empty when it
+ * never does. The rows above come and go, so the row is found again each time.
  */
-export async function rowTooltip(page: Page, text: string): Promise<string> {
-  const marks = page.locator(BANNER).locator(".op-segments");
-  const n = await marks.count();
-  for (let i = 0; i < n; i++) {
-    await marks.nth(i).hover();
-    const shown = await waitFor(
-      () => tooltipText(page),
-      (t) => t.includes(text),
-      { timeoutMs: 2_000 },
-    );
-    if (shown.ok) return shown.value;
-    await page.mouse.move(0, 0);
-  }
-  return "";
+export async function rowTooltip(
+  page: Page,
+  opId: string,
+  ok: (tip: RowTooltip) => boolean,
+): Promise<RowTooltip> {
+  const shown = await waitFor(
+    async () => ((await hoverRow(page, opId)) ? tooltipText(page) : NO_TOOLTIP),
+    ok,
+    { timeoutMs: LIVE_TIMEOUT_MS },
+  );
+  return shown.ok ? shown.value : NO_TOOLTIP;
 }
 
-export async function waitBanner(
+/** Waits until what the panel says of one op of this conversation passes. */
+export async function waitOwn(
   page: Page,
+  opId: string,
   ok: (text: string) => boolean,
   timeoutMs = LIVE_TIMEOUT_MS,
 ) {
-  return waitFor(() => bannerText(page), ok, { timeoutMs });
+  return waitFor(() => ownText(page, opId), ok, { timeoutMs });
 }

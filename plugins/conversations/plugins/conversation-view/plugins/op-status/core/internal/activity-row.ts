@@ -72,7 +72,7 @@ export const StepSchema = z.object({
   skipped: z.boolean(),
   /** What it usually takes, for one not over; `null` when not known. */
   usualMs: z.number().nullable(),
-  /** The current one: how far it got, or what it waits for. */
+  /** One under way: how far it got, what it runs, or what it waits for. */
   detail: z.string().nullable(),
 });
 export type Step = z.infer<typeof StepSchema>;

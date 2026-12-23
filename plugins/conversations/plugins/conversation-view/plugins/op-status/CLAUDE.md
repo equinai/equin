@@ -35,14 +35,18 @@ waits). The panel's design is the prototype `proto-1797892842-vh43nt`, direction
   queue's own order (`compareInLine`, op-log core: a sidequest push yields to
   the others), then those not there yet; work that runs, then
   work that waits; the background oldest first.
-- **The background** is the opportunistic ops, plus the supervised jobs running
+- **The background** is what equin runs by itself: the opportunistic ops, every
+  op it started (`opOwner`, op-log core: main's automatic build, a job's run; a
+  push stays in its queue), plus the supervised jobs running
   now (`runningJobs`, `infra/jobs/supervised-job/running`). A job's words are
   its own declaration's `activity`; a job whose child records an op says
   `{ ownOp: true }` and is not listed twice. It holds this database's jobs only,
   while ops are the whole machine's.
 - **The open list takes at most half the window**, then scrolls under its head:
   the message box stays in reach on a busy machine.
-- **A script** is listed once it has run 10 s (`SCRIPT_SHOWN_AFTER_MS`).
+- **A script** is listed once it has run 10 s (`SCRIPT_SHOWN_AFTER_MS`). A script
+  or browser run names its file: as its title when no conversation gives one,
+  else in the tooltip.
 
 **The progress mark** is one segment per phase of the op (`phasesOf`, op-log
 core): filled behind it, coloured while it runs, outlined while it waits, faint
@@ -66,7 +70,9 @@ direction `steps`) stands the row's segments upright, a line each: what a phase
 took, `none` for one gone past without being gone through, `~` its usual for one
 not reached. The current one says more: a count when the row has one, its usual
 when known, or why it waits ("Queued behind 2 pushes", else the wait's own words
-with its place in that line and the requeue). Time asleep has a line of its own.
+with its place in that line and the requeue). A push or build counts its checks: that
+count is on their step, which is not the current one while a build also bundles.
+Time asleep has a line of its own.
 They are the `Step`s of the folded head (`stepsOf`). The pointer opens it on the
 title and on the mark; the keyboard on the row (`useControlFocusOpen`, ui-kit).
 Activating a row opens
@@ -143,6 +149,9 @@ killing a real process is the honest way to test a death. A control file it
 watches moves it one step at a time: `run` (waits, then works), `run-push`
 (through every phase, its checks counted), `run-check` (counted, no phases),
 `run-asleep` (events stamped with a 2 h nap, without sleeping the machine).
+
+Both read only the head and the row of their own op (`waitOwn`, `rowTooltip`):
+the other rows are whatever the machine runs.
 
 - `e2e/op-status-waits.ts` asserts what the panel, the chip and the op detail
   pane show at each state, the push's phases included, then a SIGKILLed op. The
