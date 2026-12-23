@@ -41,6 +41,14 @@ ruleTester.run("no-scrolling-focus", rule, {
     // Not the DOM method: a Lexical-style editor, a caret surface's handle.
     valid(`editor.focus();`),
     valid(`handle.focus({ scroll: true });`),
+    // A module's own handle, even one taking the DOM's options.
+    valid(
+      `export interface Handle { focus(options?: FocusOptions): void }
+declare const own: Handle;
+own.focus();`,
+    ),
+    // Focuses the window, scrolls nothing.
+    valid(`window.focus();`),
     // A property merely named focus.
     valid(`const o = { focus: 1 }; o.focus;`),
   ],
@@ -49,6 +57,15 @@ ruleTester.run("no-scrolling-focus", rule, {
     invalid(`input?.focus();`),
     invalid(`ref.current?.focus();`),
     invalid(`svg.focus();`),
+    invalid(`declare const math: MathMLElement; math.focus();`),
+    invalid(`declare const some: HTMLElement | typeof editor; some.focus();`),
+    // Whatever the global interface declaring it is called: TypeScript renamed
+    // lib.dom's in 7.1. (This case is a script, so its interface is global.)
+    invalid(
+      `interface RenamedMixin { focus(options?: FocusOptions): void }
+declare const renamed: RenamedMixin;
+renamed.focus();`,
+    ),
     // Even with preventScroll: the funnel is the one spelling.
     invalid(`el.focus({ preventScroll: true });`),
   ],

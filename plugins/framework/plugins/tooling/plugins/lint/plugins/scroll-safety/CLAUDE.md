@@ -51,8 +51,8 @@ read (a trace field) is no write and passes.
 
 ## `no-scrolling-focus`
 
-A DOM `element.focus(...)` (type-aware: the method declared on lib.dom's
-`HTMLOrSVGElement`, so a Lexical editor's or a caret surface's `focus()` is not
+A DOM `element.focus(...)` (type-aware: the globally declared method that
+takes `preventScroll`, whatever interface lib.dom declares it on, so a Lexical editor's or a caret surface's `focus()` is not
 matched) is banned everywhere except the funnel. A bare `focus()` scrolls the
 element into view — a scroll write invisible at the call site; it made the page
 jump when a table grip's menu opened (the caret host pulled focus back with a

@@ -1,10 +1,28 @@
 import { lintRuleCreator } from "@plugins/framework/plugins/tooling/plugins/lint/core";
 import { ESLintUtils, type TSESTree } from "@typescript-eslint/utils";
+import ts from "typescript";
 
 const createRule = lintRuleCreator(import.meta.url);
 
-/** The lib.dom interface `HTMLElement.focus` / `SVGElement.focus` come from. */
-const DOM_FOCUS_OWNER = "HTMLOrSVGElement";
+/**
+ * Whether a declaration is the DOM's scrolling `focus`: a method declared
+ * globally (not by a module) that takes `preventScroll`. Both are the web
+ * platform's own terms. The interface holding the method is TypeScript's
+ * choice, and matching its name silenced the rule when TypeScript 7.1 renamed
+ * it (`HTMLOrSVGElement` → `HTMLOrSVGOrMathMLElement`). `window.focus()` takes
+ * no options and scrolls nothing.
+ */
+function isScrollingFocus(
+  declaration: ts.Declaration,
+  checker: ts.TypeChecker,
+): boolean {
+  if (!ts.isMethodSignature(declaration)) return false;
+  if (ts.isExternalModule(declaration.getSourceFile())) return false;
+  const [options] = declaration.parameters;
+  if (options === undefined) return false;
+  const type = checker.getTypeAtLocation(options).getNonNullableType();
+  return type.getProperty("preventScroll") !== undefined;
+}
 
 /**
  * A DOM `element.focus()` scrolls: the browser brings the focused element
@@ -13,7 +31,7 @@ const DOM_FOCUS_OWNER = "HTMLOrSVGElement";
  * reader (a table grip's menu made the page jump by the table's height: the
  * caret host pulled focus back with a bare `.focus()`).
  *
- * Type-aware: it matches the DOM method by where it is DECLARED, so a
+ * Type-aware: it matches the DOM method by its DECLARATION, so a
  * `.focus()` of anything else — a Lexical editor, a caret surface, a block's
  * focus handle — is not its business.
  */
@@ -49,11 +67,8 @@ export default createRule({
         const symbol = checker.getSymbolAtLocation(
           services.esTreeNodeToTSNodeMap.get(callee.property),
         );
-        const owners = (symbol?.declarations ?? []).map((d) => {
-          const parent = d.parent as { name?: { getText(): string } };
-          return parent.name?.getText();
-        });
-        if (!owners.includes(DOM_FOCUS_OWNER)) return;
+        const declarations = symbol?.declarations ?? [];
+        if (!declarations.some((d) => isScrollingFocus(d, checker))) return;
         context.report({ node, messageId: "scrollingFocus" });
       },
     };
