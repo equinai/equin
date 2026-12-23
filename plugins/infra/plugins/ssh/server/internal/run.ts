@@ -35,7 +35,7 @@ export async function sshRun(
      * process list, the remote shell's history): a deploy secret. Never echoed
      * or logged here.
      */
-    stdin?: string;
+    stdin?: string | Uint8Array;
   },
 ): Promise<SshRunResult> {
   return await runHermetic({

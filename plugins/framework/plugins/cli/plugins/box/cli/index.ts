@@ -18,6 +18,8 @@ export interface BoxOptions {
   server?: string;
   out?: string;
   tier?: string;
+  /** `box run` only. */
+  stdin?: boolean;
 }
 
 const siteOption = {
@@ -42,6 +44,12 @@ const tierOption = {
     "1 (default): read-only as equin-inspect. 2: as the site's equin-site-<site> (sudo -u svc-<site>, restart the site's unit). 3: as root. Tiers 2 and 3 run only inside a window the user opened: ask with the MCP tool request_permission (permission box.window).",
 };
 
+const stdinOption = {
+  flags: "--stdin",
+  description:
+    "Forward the input piped to this command to the remote one (`… --stdin 'cat >/var/tmp/x' < file`), with --tier 3 only. It is written to a temporary file here and on the box (removed after) and must arrive within the command's 600 s; the box journals its sha256 and runs the command only if the bytes match.",
+};
+
 export interface BoxEnrollOptions {
   host?: string;
   user?: string;
@@ -63,7 +71,7 @@ export default defineCliCommand({
           description: "The shell command, as ONE quoted argument",
         },
       ],
-      options: [siteOption, serverOption, outOption, tierOption],
+      options: [siteOption, serverOption, outOption, tierOption, stdinOption],
       run: () => import("./run"),
     }),
     defineCliCommand<[string], BoxOptions>({

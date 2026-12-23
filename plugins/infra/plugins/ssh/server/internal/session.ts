@@ -305,7 +305,7 @@ export async function runHermetic(opts: {
   defaultTimeoutMs: number;
   ownFailureExit: number | null;
   /** Whole-buffer stdin for the child (`ssh` forwards it to the remote command). */
-  stdin?: string;
+  stdin?: string | Uint8Array;
 }): Promise<HermeticSuccess | SshFailure> {
   const { program, target, positionals, ownFailureExit } = opts;
   const timeoutMs = target.timeoutMs ?? opts.defaultTimeoutMs;

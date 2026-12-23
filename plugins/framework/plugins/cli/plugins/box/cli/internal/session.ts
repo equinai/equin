@@ -168,7 +168,7 @@ export async function runOnBox(opts: {
   tier: BoxTier;
   /** The command, given the site's composition id (null: addressed by server). */
   command: (compositionId: string | null) => string;
-  stdin?: string;
+  stdin?: string | Uint8Array;
 }): Promise<InspectResult> {
   if (opts.site !== undefined && opts.server !== undefined)
     throw new BoxRefusal(

@@ -91,6 +91,10 @@ it needs `site` (`box sql` too). Exactly one of `site` / `server` is given.
   gate journals a command, not its stdin: the command carries the script's
   sha256 and runs nothing else (`sha256sum -c`), so the journal names which
   script ran. (Any tier-3 command may read its stdin; root is root.)
+- **Sending a file: `./equin box run --tier 3 --stdin '<command>' < file`**,
+  tier 3 only (the CLI refuses the others). Same pattern: the command sent
+  carries the input's sha256 and runs the caller's command only once the bytes
+  that arrived match it (`verifiedInputCommand`, `framework/cli/box`).
 - What an agent is told to type names the server by **id**
   (`--server srv-…`, the opened turn's `server="…"`): a registry name may
   hold a space or a quote. Sentences use the name.
