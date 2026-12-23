@@ -1296,3 +1296,37 @@ describe("an update applies only to the type it was computed for", () => {
     expect(isPatchAbsorbed([mk("A", null, a)], projection, none)).toBe(false);
   });
 });
+
+describe("a patch that would leave a block inside itself predicts nothing", () => {
+  const under = (id: string, parentId: string | null) => ({
+    creates: [],
+    updates: [{ id, ofType: "text", changes: { parentId } }],
+    deleteIds: [],
+  });
+  const undo = under("Y", "X");
+
+  test("the undo's old parent was moved into the block: the rows stay as they are", () => {
+    const base = [mk("Y", null, a), mk("X", "Y", a)];
+    expect(applyPatch(base, undo, none)).toBe(base);
+    // Not taken for a landed write, so only the server's refusal ends it.
+    expect(isPatchReflected(base, undo, none)).toBe(false);
+  });
+
+  test("the same undo with nothing in the way moves the block", () => {
+    const next = applyPatch(
+      [mk("X", null, a), mk("Y", null, after(a))],
+      undo,
+      none,
+    );
+    expect(next.find((b) => b.id === "Y")!.parentId).toBe("X");
+  });
+
+  test("one patch may swap a parent and its child", () => {
+    const swap = {
+      ...under("X", "Y"),
+      updates: [...under("X", "Y").updates, ...under("Y", null).updates],
+    };
+    const next = applyPatch([mk("X", null, a), mk("Y", "X", a)], swap, none);
+    expect(next.map((b) => b.parentId)).toEqual(["Y", null]);
+  });
+});

@@ -14,6 +14,9 @@
 //      parked behind the rejected op
 //   C. one Cmd+Z undoes B's indent; a second undoes nothing the server never
 //      held (the rejected step was dropped from the stack)
+//   D. a REAL refusal: another writer moves alpha under bravo, then Cmd+Z would
+//      put bravo back under alpha. The toast says why, both lines stay on
+//      screen, and the server keeps the other writer's move
 //
 // Usage: ./equin run plugins/page/plugins/editor/e2e/rejected-op-verify.ts
 import {
@@ -139,6 +142,51 @@ await withBrowser(async (h) => {
     "C: bravo is still a top-level line",
     await parentOf(doc.pageId, bravoId),
     doc.pageId, // a top-level line's parent is the page row
+  );
+
+  // ---- D: an undo that would put a block inside itself --------------------------
+  await editableBlocks(page).nth(1).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("Shift+Tab");
+  await page.waitForTimeout(2500);
+  r.eq(
+    "D: setup — bravo went under alpha and back out",
+    await parentOf(doc.pageId, bravoId),
+    doc.pageId,
+  );
+  const moved = await agentFetch(`/api/pages/${doc.pageId}/blocks/patch`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      creates: [],
+      updates: [
+        { id: alphaId, ofType: "text", changes: { parentId: bravoId } },
+      ],
+      deleteIds: [],
+    }),
+  });
+  r.eq("D: setup — the other writer's move is accepted", moved.status, 200);
+  await page.waitForTimeout(1500);
+  const alphaLeft = await indentOf(alphaId);
+  r.eq("D: setup — alpha renders under bravo", alphaLeft > topLevelLeft, true);
+  await page.keyboard.press(`${mod}+z`);
+  await page
+    .getByText("that block is inside it")
+    .first()
+    .waitFor({ state: "visible", timeout: 10_000 });
+  await page.waitForTimeout(1000);
+  r.eq("D: both lines are on screen", await editableBlocks(page).count(), 2);
+  r.eq("D: bravo is still top level", await indentOf(bravoId), topLevelLeft);
+  r.eq("D: alpha is still under it", await indentOf(alphaId), alphaLeft);
+  r.eq(
+    "D: ... which is server truth",
+    [
+      await parentOf(doc.pageId, bravoId),
+      await parentOf(doc.pageId, alphaId),
+    ].join(),
+    [doc.pageId, bravoId].join(),
   );
 
   await r.finish();

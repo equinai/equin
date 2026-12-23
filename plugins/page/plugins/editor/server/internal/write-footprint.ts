@@ -15,8 +15,9 @@ import type { PageForestTx, PageScope } from "./page-forest";
  * it. A caller that knows it is crossing pages names it up front, which only
  * saves that second run. Edits and moves within one page never take it.
  *
- * It makes a cycle check trustworthy, it is not one: a new writer that gives a
- * page another parent still has to ask.
+ * It makes a cycle check trustworthy, it is not one. The check every write gets
+ * is `withPageForest`'s own, before the commit: no re-parented row may be
+ * inside itself. A handler that asks earlier only refuses in better words.
  */
 export const PAGE_TREE = Symbol("page-tree");
 
@@ -54,6 +55,8 @@ interface WriteFootprint {
   born: Set<string>;
   /** Rows given a parent, or brought back from the trash. */
   placed: Set<string>;
+  /** Rows whose chain of parents this write may have closed on itself. */
+  reparented: Set<string>;
 }
 
 const footprints = new WeakMap<PageForestTx, WriteFootprint>();
@@ -61,7 +64,12 @@ const footprints = new WeakMap<PageForestTx, WriteFootprint>();
 function footprintOf(tx: PageForestTx): WriteFootprint {
   let footprint = footprints.get(tx);
   if (!footprint) {
-    footprint = { scopes: new Set(), born: new Set(), placed: new Set() };
+    footprint = {
+      scopes: new Set(),
+      born: new Set(),
+      placed: new Set(),
+      reparented: new Set(),
+    };
     footprints.set(tx, footprint);
   }
   return footprint;
@@ -96,6 +104,20 @@ export function recordPlacedRows(
   for (const id of ids) footprint.placed.add(id);
 }
 
+/**
+ * Record rows given ANOTHER parent, and new rows listed before their parent in
+ * one insert (or naming themselves). A write that closes a loop of parents
+ * always records one of its rows: a chain that ended at a root still does until
+ * one of its rows changes parent.
+ */
+export function recordReparentedRows(
+  tx: PageForestTx,
+  ids: Iterable<string>,
+): void {
+  const footprint = footprintOf(tx);
+  for (const id of ids) footprint.reparented.add(id);
+}
+
 /** What `tx` wrote that must have been locked. */
 export function writtenScopes(tx: PageForestTx): LockScope[] {
   const footprint = footprints.get(tx);
@@ -107,4 +129,8 @@ export function writtenScopes(tx: PageForestTx): LockScope[] {
 
 export function placedRows(tx: PageForestTx): string[] {
   return [...(footprints.get(tx)?.placed ?? [])];
+}
+
+export function reparentedRows(tx: PageForestTx): string[] {
+  return [...(footprints.get(tx)?.reparented ?? [])];
 }

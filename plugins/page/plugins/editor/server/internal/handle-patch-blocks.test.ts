@@ -1066,3 +1066,128 @@ describe("applyPageBlockPatch — a move that names only `parentId`", () => {
     expect(await liveChildren("A")).toEqual([]);
   });
 });
+
+describe("applyPageBlockPatch — a block never ends up inside itself", () => {
+  const text = (id: string, parentId: string, rank: string) =>
+    seedBlock({ id, parentId, pageId: "P", type: "text", rank });
+  const reparent = (id: string, parentId: string, rank: string) => ({
+    id,
+    ofType: "text",
+    changes: { parentId, rank: Rank.from(rank) },
+  });
+
+  test("an undo whose parent was moved into the block meanwhile is a 409, and writes nothing", async () => {
+    await seedPage();
+    await text("x", "P", "a5");
+    await text("y", "x", "a0");
+    // Tab 1 moves y out of x; its undo is "y's parent is x".
+    await patch({ updates: [reparent("y", "P", "a6")] });
+    // Tab 2 moves x under y.
+    await patch({ updates: [reparent("x", "y", "a0")] });
+    // Tab 1 presses undo.
+    const message = await refusedWith(
+      patch({ updates: [reparent("y", "x", "a0")] }),
+      409,
+    );
+    expect(message).toMatch(/block y under x: that block is inside it/);
+    expect(await row("y")).toMatchObject({ parentId: "P", rank: "a6" });
+    expect(await row("x")).toMatchObject({ parentId: "y", rank: "a0" });
+  });
+
+  test("the refusal names the block that would be inside itself, not its sibling", async () => {
+    await seedPage();
+    await text("s1", "P", "a5");
+    await text("s2", "P", "a6");
+    await text("x", "s2", "a0");
+    const message = await refusedWith(
+      patch({
+        updates: [reparent("s1", "x", "a0"), reparent("s2", "x", "a1")],
+      }),
+      409,
+    );
+    expect(message).toMatch(/block s2 under x/);
+  });
+
+  test("the same undo with nothing in the way still lands", async () => {
+    await seedPage();
+    await text("x", "P", "a5");
+    await text("y", "x", "a0");
+    await patch({ updates: [reparent("y", "P", "a6")] });
+    await patch({ updates: [reparent("y", "x", "a0")] });
+    expect(await row("y")).toMatchObject({ parentId: "x", rank: "a0" });
+  });
+
+  test("one patch may swap a parent and its child", async () => {
+    await seedPage();
+    await text("x", "P", "a5");
+    await text("y", "x", "a0");
+    await patch({
+      updates: [reparent("x", "y", "a0"), reparent("y", "P", "a5")],
+    });
+    expect(await row("y")).toMatchObject({ parentId: "P" });
+    expect(await row("x")).toMatchObject({ parentId: "y" });
+  });
+
+  test("a loop the same patch trashes is refused too: it could never be restored", async () => {
+    await seedPage();
+    await text("x", "P", "a5");
+    await text("y", "x", "a0");
+    await text("z", "y", "a0");
+    await refusedWith(
+      patch({ updates: [reparent("x", "z", "a0")], deleteIds: ["y"] }),
+      409,
+    );
+    expect(await row("y")).toMatchObject({ deletedAt: null, parentId: "x" });
+  });
+
+  test("two new pages naming each other as parent are refused", async () => {
+    await seedPage();
+    await refusedWith(
+      patch({
+        creates: [
+          newPage({ id: "N1", parentId: "N2", pageId: "N2", rank: "a0" }),
+          newPage({ id: "N2", parentId: "N1", pageId: "N1", rank: "a0" }),
+        ],
+      }),
+      409,
+    );
+    expect(await row("N1")).toBeUndefined();
+    expect(await row("N2")).toBeUndefined();
+  });
+
+  test("a new page that is its own parent is refused", async () => {
+    await seedPage();
+    await refusedWith(
+      patch({
+        creates: [
+          newPage({ id: "N1", parentId: "N1", pageId: "N1", rank: "a0" }),
+        ],
+      }),
+      409,
+    );
+    expect(await row("N1")).toBeUndefined();
+  });
+
+  test("new rows listed child-first still land", async () => {
+    await seedPage();
+    await patch({
+      creates: [
+        blockOf({
+          id: "in",
+          parentId: "out",
+          pageId: "P",
+          type: "text",
+          rank: "a0",
+        }),
+        blockOf({
+          id: "out",
+          parentId: "P",
+          pageId: "P",
+          type: "text",
+          rank: "a7",
+        }),
+      ],
+    });
+    expect(await row("in")).toMatchObject({ parentId: "out" });
+  });
+});

@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
+import { HttpError } from "@plugins/infra/plugins/endpoints/server";
 import { Rank } from "@plugins/primitives/plugins/rank/core";
 import {
   recordTrashEntry,
@@ -27,6 +28,7 @@ import {
   recordBornPages,
   recordPageMoved,
   recordPlacedRows,
+  recordReparentedRows,
   recordWrittenScopes,
 } from "./write-footprint";
 
@@ -128,7 +130,9 @@ const LANDING_COLUMNS = [
 
 /**
  * Insert rows in the given order. Callers must order parent-before-descendant —
- * `parent_id` is a self-FK.
+ * `parent_id` is a self-FK, which Postgres checks per statement: rows of one
+ * call may name each other in any order, so one naming a row that does not
+ * precede it is recorded as re-parented (every loop among new rows has one).
  */
 export async function insertBlocks(
   tx: PageForestTx,
@@ -140,6 +144,13 @@ export async function insertBlocks(
     tx,
     rows.map((r) => r.id),
   );
+  const later = new Set(rows.map((r) => r.id));
+  const forward: string[] = [];
+  for (const r of rows) {
+    if (r.parentId != null && later.has(r.parentId)) forward.push(r.id);
+    later.delete(r.id);
+  }
+  recordReparentedRows(tx, forward);
   recordBornPages(tx, pageIdsOf(rows));
   markDocOrderDirty(
     tx,
@@ -252,6 +263,10 @@ export async function updateBlocks(
           batch.map((r) => r.id),
         );
       }
+      recordReparentedRows(
+        tx,
+        written.filter((r) => r.reparented).map((r) => r.id),
+      );
       if (placement) {
         markDocOrderDirty(
           tx,
@@ -279,13 +294,14 @@ function encodeColumn(column: UpdatableColumn, value: unknown): string | null {
 /**
  * One UPDATE for rows naming the same columns: the values ride as parallel text
  * arrays, `unnest`ed into the row source the UPDATE joins on (as
- * {@link writeDocRanks}).
+ * {@link writeDocRanks}). A write naming `parentId` also joins each row as it was,
+ * to tell a row that really changed parent from one whose parent was restated.
  */
 async function updateBatch(
   tx: PageForestTx,
   columns: readonly UpdatableColumn[],
   rows: readonly { id: string; values: ColumnValues }[],
-): Promise<{ pageId: string | null }[]> {
+): Promise<{ id: string; pageId: string | null; reparented: boolean }[]> {
   const names = columns.map((_, i) => sql.raw(`c${i}`));
   const arrays = [
     rows.map((r) => r.id),
@@ -297,14 +313,26 @@ async function updateBatch(
       sql`v.${names[i]!}::${sql.raw(_blocks[c].getSQLType())}`,
     ]),
   );
+  const namesParent = columns.includes("parentId");
   return tx
     .update(_blocks)
     .set(set)
     .from(
-      sql`unnest(${sql.join(arrays, sql`, `)}) AS v(${sql.join([sql.raw("id"), ...names], sql`, `)})`,
+      sql`unnest(${sql.join(arrays, sql`, `)}) AS v(${sql.join([sql.raw("id"), ...names], sql`, `)})${
+        namesParent
+          ? sql` JOIN page_blocks AS was ON was.id = v.id`
+          : sql.empty()
+      }`,
     )
     .where(eq(_blocks.id, sql`v.id`))
-    .returning({ pageId: _blocks.pageId });
+    .returning({
+      id: _blocks.id,
+      pageId: _blocks.pageId,
+      reparented: (namesParent
+        ? sql`was.parent_id IS DISTINCT FROM ${_blocks.parentId}`
+        : sql`false`
+      ).mapWith(Boolean),
+    });
 }
 
 /**
@@ -910,6 +938,15 @@ async function trashBeforePlacing(
 ): Promise<Omit<ForestWriteResult, "createdPageIds" | "claimedFromPageIds">> {
   const deletedRows = deleteClosureOf(args.asWritten, args.deleteIds);
   const deleteRootIds = deleteRootsOf(deletedRows);
+  if (deletedRows.length > 0 && deleteRootIds.length === 0) {
+    // Every row to remove hangs off another one: the write closed them into a
+    // loop. `withPageForest` refuses any loop before the commit; this one has
+    // no root to name the trash entry after, so it is refused here.
+    throw new HttpError(
+      409,
+      `Cannot delete block ${deletedRows[0]!.id}: this change would put it inside itself`,
+    );
+  }
   const deferredToChokepoint = deletedRows.some(
     (r) => r.type === PAGE_BLOCK_TYPE,
   );

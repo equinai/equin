@@ -12,6 +12,7 @@ import { reconcileDocRanks } from "./doc-rank";
 import {
   PAGE_TREE,
   placedRows,
+  reparentedRows,
   writtenScopes,
   type LockScope,
 } from "./write-footprint";
@@ -191,8 +192,10 @@ const MAX_RUNS = 8;
  * that moves a page to another page, whether or not its caller named it.
  *
  * Before the commit it also refuses any live row left under a trashed parent,
- * or on another page than its parent's ({@link assertRowsLanded}). With both
- * partitions held, neither can become true after the check.
+ * or on another page than its parent's ({@link assertRowsLanded}), and any row
+ * left inside itself ({@link assertNoRowInsideItself}). With the partitions held
+ * (and the page tree, for a page that changed page), none can become true after
+ * the check.
  *
  * The watermark is `currentTxId` read INSIDE the transaction, so no handler
  * hand-rolls the ack token the optimistic-mutation primitive compares against.
@@ -284,6 +287,7 @@ async function runLocked<T>(
     const value = await fn(ctx);
     requireScopes(writtenScopes(ctx.tx));
     await assertRowsLanded(ctx.tx);
+    await assertNoRowInsideItself(ctx.tx);
     await reconcileDocRanks(ctx.tx);
     // Ack token: the commit's xid8, read inside the write transaction (Rule A).
     return { value, watermark: await currentTxId(tx) };
@@ -330,6 +334,49 @@ async function assertRowsLanded(tx: PageForestTx): Promise<void> {
   throw new HttpError(
     409,
     `Cannot place block ${stray.id} under ${stray.parent_id}: that block is on another page`,
+  );
+}
+
+/**
+ * Refuse (409) to commit a row this write left inside itself: its chain of
+ * parents would come back to it and never reach a root, so no page would show it
+ * or anything nested in it.
+ *
+ * Asked here because a writer may be blind. A patch (undo, redo) writes the
+ * `parentId` it recorded, and the block that was the parent then may have been
+ * moved inside the row since.
+ *
+ * Walks up from the re-parented rows only, once per destination, so an edit that
+ * re-parents nothing asks nothing: a new loop always runs through one of them.
+ * Trashed rows are not skipped: a loop among them has no root to restore from.
+ * `UNION` ends the walk of a loop.
+ */
+async function assertNoRowInsideItself(tx: PageForestTx): Promise<void> {
+  const ids = reparentedRows(tx);
+  if (ids.length === 0) return;
+  const [looped] = await executeRows(tx, {
+    label: "page_blocks re-parented rows not inside themselves",
+    query: sql`
+      WITH RECURSIVE up AS (
+        SELECT DISTINCT parent_id AS dest, parent_id AS above
+          FROM page_blocks
+         WHERE id = ANY(${sql.param(ids)}::text[]) AND parent_id IS NOT NULL
+        UNION
+        SELECT up.dest, b.parent_id
+          FROM up JOIN page_blocks b ON b.id = up.above
+         WHERE b.parent_id IS NOT NULL
+      )
+      SELECT c.id, c.parent_id
+        FROM page_blocks c JOIN up ON up.dest = c.parent_id AND up.above = c.id
+       WHERE c.id = ANY(${sql.param(ids)}::text[])
+       ORDER BY c.id
+       LIMIT 1`,
+    row: z.object({ id: z.string(), parent_id: z.string() }),
+  });
+  if (!looped) return;
+  throw new HttpError(
+    409,
+    `Cannot place block ${looped.id} under ${looped.parent_id}: that block is inside it`,
   );
 }
 

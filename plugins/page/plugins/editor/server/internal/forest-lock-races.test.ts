@@ -693,3 +693,26 @@ describe("purge", () => {
     await t.db.update(_blocks).set({ pageId: "Q" }).where(eq(_blocks.id, "q1"));
   });
 });
+
+describe("a loop of parents", () => {
+  test("no writer can commit one: a bare re-parent that asked nothing is refused", async () => {
+    await expect(
+      withPageForest("P", (ctx) => move(ctx, "T", "child", "a0"), writers),
+    ).rejects.toMatchObject({ status: 409 });
+    expect((await row("T"))!.parentId).toBe("P");
+  });
+
+  test("re-scoping a subtree already caught in one ends", async () => {
+    await t.db.execute(
+      sql`UPDATE page_blocks SET parent_id = 'child' WHERE id = 'T'`,
+    );
+    await withPageForest(
+      "P",
+      (ctx) => recomputePageIdSubtree(ctx.tx, "T"),
+      writers,
+    );
+    // Back out of the loop: the file's own invariant holds again.
+    await withPageForest("P", (ctx) => move(ctx, "T", "P", "a0"), writers);
+    expect((await row("T"))!.parentId).toBe("P");
+  });
+});

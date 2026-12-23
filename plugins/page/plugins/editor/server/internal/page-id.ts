@@ -144,7 +144,7 @@ export async function recomputePageIdSubtree(
       FROM page_blocks b
       LEFT JOIN page_blocks p ON p.id = b.parent_id
       WHERE b.id = ${rootId}
-      UNION ALL
+      UNION -- not ALL: ends on rows caught in a loop of parents
       -- Children inherit from the already-resolved parent row.
       SELECT
         c.id,

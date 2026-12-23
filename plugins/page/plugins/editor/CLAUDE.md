@@ -397,7 +397,11 @@ that mutates `_blocks`) requires one — an unlocked write is a **tsc error**, i
   and run again holding it. So `fn` may run twice: derive everything from `ctx`
   reads, keep effects in `ctx.afterCommit`. `ctx.requireScopes(…)` says so before
   writing. A live row left under a trashed parent or off its parent's page is
-  refused (404 / 409).
+  refused (404 / 409), and so is any re-parented row whose chain of parents no
+  longer ends at a root (409): an undo puts a block back under a parent since
+  moved inside it. Checked for every writer (`assertNoRowInsideItself`), walking up
+  only from rows whose parent really changed; the client predicts nothing for
+  such a patch (`applyPatch`).
 - **`ctx.afterCommit(cb)`** for notify, reindex, re-push — never inside
   (`database/no-pool-await-in-transaction`).
 - **Rank parking is unconditional** in `writeForestTarget` (`(parent_id, rank)` index
@@ -1397,6 +1401,8 @@ and the undo visibly does nothing.
   under the page-tree lock (`PAGE_TREE`, `write-footprint.ts`): any write moving a
   page row to another page holds it (the checks require it, the mutators record
   it). It makes a check trustworthy, it is not one. In-page writes never take it.
+  The handlers' own check gives the better refusal; the one no writer can skip is
+  `assertNoRowInsideItself`, before the commit.
 
 ## With nothing selected, the caret's block IS the selection
 

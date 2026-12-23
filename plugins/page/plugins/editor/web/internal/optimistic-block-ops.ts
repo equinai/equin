@@ -419,6 +419,9 @@ export function isPatchAbsorbed(
  * server decided (re-ranked, reparented, toggled since the delete), and the
  * recorded copy must not paint over it: the create asserts presence, nothing
  * more. A genuine create landing on a present row still replaces it whole.
+ *
+ * A patch that would leave a block inside itself predicts nothing: `blocks`
+ * comes back as it is ({@link closesLoop}).
  */
 export function applyPatch(
   blocks: Block[],
@@ -496,7 +499,36 @@ export function applyPatch(
   for (const c of patch.creates) {
     if (!seen.has(c.id) && !dropped.has(c.id)) next.push(c);
   }
-  return next;
+  return closesLoop(next, patch) ? blocks : next;
+}
+
+/**
+ * Whether `patch` left a row inside itself: an undo puts a block back under a
+ * parent that another writer has since moved into that block. The server refuses
+ * such a write (409, `assertNoRowInsideItself`), so it predicts nothing: the page
+ * keeps the rows as they are until the refusal drops the op and says why,
+ * instead of hiding both blocks meanwhile. A page's rows end at a parent that is
+ * not among them, so a chain ends at the first row it cannot find.
+ */
+function closesLoop(rows: readonly Block[], patch: BlockPatch): boolean {
+  const placed = [
+    ...patch.creates.map((c) => c.id),
+    ...patch.updates
+      .filter((u) => namesField(u.changes, "parentId"))
+      .map((u) => u.id),
+  ];
+  if (placed.length === 0) return false;
+  const parents = new Map(rows.map((b) => [b.id, b.parentId]));
+  return placed.some((id) => {
+    const above = new Set<string>();
+    let cur: string | null | undefined = id;
+    while (cur) {
+      if (above.has(cur)) return true;
+      above.add(cur);
+      cur = parents.get(cur);
+    }
+    return false;
+  });
 }
 
 // `toNodes` now lives in `core/block-ops.ts`, beside the two types it maps
