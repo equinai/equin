@@ -169,12 +169,7 @@ export function MarkedFace({ value, size }: FieldFaceProps): ReactElement {
 /** `figure`: an allow-listed SVG of shapes and text, coloured by the theme. */
 export function FigureFace({ value, size }: FieldFaceProps): ReactElement {
   const figure = FigureValueSchema.parse(value);
-  if (
-    size === "inline" ||
-    size === "title" ||
-    size === "glyph" ||
-    size === "extra"
-  )
+  if (size === "inline" || size === "title" || size === "glyph")
     return <>{figure.alt}</>;
   // Checked on write; checked again here because it is drawn as markup.
   const problem = figureProblem(figure.svg);
@@ -198,7 +193,6 @@ export function FigureFace({ value, size }: FieldFaceProps): ReactElement {
  */
 export function ImageFace({ value, size }: FieldFaceProps): ReactElement {
   const image = ImageValueSchema.parse(value);
-  if (size === "extra") return <>{image.alt}</>;
   return (
     <img
       className="fc-image"

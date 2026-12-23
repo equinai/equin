@@ -11,7 +11,7 @@ checked on every host) and drawn through `Flashcards.FieldType` (`web/`).
 | `text` | plain text (≤ 4000), formulas allowed | `options.look`: `prompt` (the card's serif, the default) or `word` (larger, italics); in a fold, a paragraph |
 | `text-list` | 1–20 distinct texts | joined by `; ` on a face; in a fold, `Label a · b` |
 | `marked` | a line, or 2–8 bullets (`core/marked.ts`: only `<b>`, `<br>`, five entities; formulas) | parsed into runs and drawn as React nodes, never as HTML |
-| `figure` | `{ svg, alt }`, an allow-listed inline SVG (`core/figure.ts`) coloured by the theme | smaller on the card (max 200px tall) than under the answer |
+| `figure` | `{ svg, alt }`, an allow-listed inline SVG (`core/figure.ts`) coloured by the theme | smaller on the card (max 200px tall) than under the answer or in a fold |
 | `image` | `{ svg, alt }`, any SVG | an `<img>` of a data URL: isolated, its own colours |
 | `key` | an id (≤ 200) | never drawn |
 | `number` | an integer | never drawn |
