@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import type { WritePlace } from "@plugins/infra/plugins/launcher/plugins/agent-write-places/core";
 import {
+  isSandboxLimit,
   refusalPlaceOf,
   refusedWrites,
   sandboxRefusalHint,
@@ -33,6 +34,7 @@ describe("sandboxRefusalOf", () => {
     ).toEqual({
       paths: ["/h/u/x"],
       line: "mkdir: /h/u/x: Operation not permitted",
+      operation: null,
     });
     expect(
       sandboxRefusalOf(
@@ -54,7 +56,11 @@ describe("sandboxRefusalOf", () => {
         "Exit code 127\n(eval):1: operation not permitted: ps",
         true,
       ),
-    ).toEqual({ paths: [], line: "(eval):1: operation not permitted: ps" });
+    ).toEqual({
+      paths: [],
+      line: "(eval):1: operation not permitted: ps",
+      operation: null,
+    });
   });
 
   test("a successful call is read for error-line shapes only", () => {
@@ -82,7 +88,11 @@ describe("sandboxRefusalOf", () => {
 });
 
 describe("refusedWrites / refusalPlaceOf", () => {
-  const of = (path: string) => ({ paths: [path], line: "x" });
+  const of = (path: string) => ({
+    paths: [path],
+    line: "x",
+    operation: "file-write-create",
+  });
   test("a path inside the list is not a refused write", () => {
     expect(refusedWrites(of("/h/u/repo/wt/a"), places)).toEqual([]);
     expect(refusedWrites(of("/private/tmp/x"), places)).toEqual([]);
@@ -103,10 +113,45 @@ describe("refusedWrites / refusalPlaceOf", () => {
     expect(refusalPlaceOf(of("/usr/local/bin/x"), places, "/h/u")).toBe(
       "/usr/local",
     );
-    expect(refusalPlaceOf({ paths: [], line: "x" }, places, "/h/u")).toBe(
-      "none",
+  });
+  test("a cause without a folder outside the list has a row of its own", () => {
+    const place = (paths: string[], operation: string | null) =>
+      refusalPlaceOf({ paths, line: "x", operation }, places, "/h/u");
+    expect(
+      place(["/h/u/repo/wt/.claude/skills/plan/a"], "file-write-unlink"),
+    ).toBe("write list: .claude");
+    expect(place(["/h/u/repo/wt/a"], "file-write-create")).toBe(
+      "write list: .",
     );
-    expect(refusalPlaceOf(of("/h/u/repo/wt/a"), places, "/h/u")).toBe("none");
+    expect(place([], "file-write-create")).toBe("file-write-create");
+    // Whatever the words name: nothing says it was refused.
+    expect(place(["/h/u/x"], null)).toBe("unconfirmed");
+    expect(place([], null)).toBe("unconfirmed");
+  });
+});
+
+describe("isSandboxLimit", () => {
+  const limit = (operation: string | null) =>
+    isSandboxLimit({ paths: [], line: "x", operation });
+  test("what no setting opens, by what the kernel denied", () => {
+    for (const op of ["forbidden-exec-sugid", "signal", "system-sched"])
+      expect(limit(op)).toBe(true);
+    for (const op of ["file-write-create", "file-read-data", "network-bind"])
+      expect(limit(op)).toBe(false);
+    expect(limit(null)).toBe(false);
+  });
+  test("the agent is told it is a limit, not where a file goes", () => {
+    const hint = sandboxRefusalHint({
+      ...at,
+      refusal: {
+        paths: ["/bin/ps"],
+        line: "x",
+        operation: "forbidden-exec-sugid",
+      },
+    });
+    expect(hint).toContain("no setting or permission opens that");
+    expect(hint).toContain("./equin await");
+    expect(hint).not.toContain("request_permission(");
   });
 });
 
@@ -114,7 +159,7 @@ describe("sandboxRefusalHint", () => {
   test("a refused write names the path, scratch, output and the request", () => {
     const hint = sandboxRefusalHint({
       ...at,
-      refusal: { paths: ["/h/u/x"], line: "x" },
+      refusal: { paths: ["/h/u/x"], line: "x", operation: null },
     });
     expect(hint).toContain("/h/u/x is outside it");
     expect(hint).toContain(
@@ -129,7 +174,7 @@ describe("sandboxRefusalHint", () => {
   test("no refused write: what else the sandbox refuses, and the push shape", () => {
     const hint = sandboxRefusalHint({
       ...at,
-      refusal: { paths: [], line: "x" },
+      refusal: { paths: [], line: "x", operation: null },
     });
     expect(hint).toContain("ps or pgrep");
     expect(hint).toContain("./equin push");
@@ -170,12 +215,15 @@ describe("review additions", () => {
   test("a workspace that does not land by push is told nothing about push", () => {
     const repo = { ...at, pushOutside: false };
     expect(
-      sandboxRefusalHint({ ...repo, refusal: { paths: [], line: "x" } }),
+      sandboxRefusalHint({
+        ...repo,
+        refusal: { paths: [], line: "x", operation: null },
+      }),
     ).not.toContain("equin push");
     expect(
       sandboxRefusalHint({
         ...repo,
-        refusal: { paths: ["/h/u/x"], line: "x" },
+        refusal: { paths: ["/h/u/x"], line: "x", operation: null },
         command: "./equin push -m x",
       }),
     ).not.toContain("whole Bash call");
@@ -185,6 +233,7 @@ describe("review additions", () => {
     const refusal = {
       paths: ["/h/u/Library/Application Support/Godot/x"],
       line: "x",
+      operation: null,
     };
     const place = "Folders its tools write";
     expect(
@@ -198,10 +247,17 @@ describe("review additions", () => {
       ...places,
       { path: "/private/var/folders/aa/bb/T", use: "files" },
     ];
-    const refusal = { paths: ["/var/folders/aa/bb/T/x"], line: "x" };
+    const refusal = {
+      paths: ["/var/folders/aa/bb/T/x"],
+      line: "x",
+      operation: null,
+    };
     expect(refusedWrites(refusal, withTemp)).toEqual([]);
     expect(
-      refusedWrites({ paths: ["/var/folders/aa/bb/C/x"], line: "x" }, withTemp),
+      refusedWrites(
+        { paths: ["/var/folders/aa/bb/C/x"], line: "x", operation: null },
+        withTemp,
+      ),
     ).toEqual(["/var/folders/aa/bb/C/x"]);
   });
 
@@ -213,7 +269,13 @@ describe("review additions", () => {
     expect(refusedWrites(refusal, places)).toEqual([
       "/h/u/.claude/settings.json",
     ]);
-    expect(refusalPlaceOf(refusal, places, "/h/u")).toBe("~/.claude");
+    expect(
+      refusalPlaceOf(
+        { ...refusal, operation: "file-write-data" },
+        places,
+        "/h/u",
+      ),
+    ).toBe("~/.claude");
   });
 });
 
@@ -225,6 +287,7 @@ describe("a note names its call (2026-12-20: parallel batch notes read as a neig
       refusal: {
         paths: ["/h/u/.claude.json"],
         line: "(eval):1: operation not permitted: /h/u/.claude.json",
+        operation: null,
       },
     });
     expect(hint).toStartWith(
@@ -233,7 +296,7 @@ describe("a note names its call (2026-12-20: parallel batch notes read as a neig
     const long = sandboxRefusalHint({
       ...at,
       command: `mkdir ${"x".repeat(400)}`,
-      refusal: { paths: [], line: "x" },
+      refusal: { paths: [], line: "x", operation: null },
     });
     expect(long).toContain(`${"x".repeat(154)}…"`);
     expect(long).not.toContain("x".repeat(200));

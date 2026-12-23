@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { DENIAL_MARKER, confirmedRefusal, parseKernelDenials } from "./denials";
+import {
+  DENIAL_MARKER,
+  confirmedRefusal,
+  parseKernelDenials,
+  refusalRecorded,
+} from "./denials";
 import { sandboxRefusalOf } from "./refusal";
 
 const logged = (...messages: string[]) =>
@@ -40,9 +45,13 @@ describe("parseKernelDenials", () => {
         ),
       ),
     ).toEqual([
-      { operation: "file-write-create", target: "/h/u/my file" },
-      { operation: "file-write-create", target: "/usr/x" },
-      { operation: "forbidden-exec-sugid", target: null },
+      {
+        process: "touch",
+        operation: "file-write-create",
+        target: "/h/u/my file",
+      },
+      { process: "mkdir", operation: "file-write-create", target: "/usr/x" },
+      { process: "zsh", operation: "forbidden-exec-sugid", target: null },
     ]);
   });
 });
@@ -85,13 +94,16 @@ describe("confirmedRefusal", () => {
     ).toEqual(["/h/u/b"]);
   });
 
-  test("lines naming no path: the command's own path, else any stopping denial", () => {
+  test("lines naming no path: the command's own path, else unconfirmed", () => {
     const bare = "PermissionError: [Errno 1] Operation not permitted";
     const denied = "Sandbox: Python(9) deny(1) file-write-create /h/u/s.sock";
     expect(
       confirm(bare, "python3 -c \"s.bind('/h/u/s.sock')\"", [denied])?.paths,
     ).toEqual(["/h/u/s.sock"]);
-    expect(confirm(bare, "python3 bind.py", [denied])?.paths).toEqual([]);
+    expect(confirm(bare, "python3 bind.py", [denied])).toMatchObject({
+      paths: [],
+      operation: null,
+    });
     expect(confirm(bare, "cat out.txt", [])).toBeNull();
     expect(
       confirm("(eval):1: operation not permitted: ps", "ps", [
@@ -101,18 +113,24 @@ describe("confirmedRefusal", () => {
   });
 
   test("a program that may not run, by its path, in each caller's wording", () => {
-    const denied = "Sandbox: bash(9) deny(1) forbidden-exec-sugid";
-    for (const line of [
-      "bash: /bin/ps: Operation not permitted",
-      "/tmp/p.sh: line 2: /bin/ps: Operation not permitted",
-      "(eval):8: operation not permitted: /bin/ps",
-      "PermissionError: [Errno 1] Operation not permitted: '/bin/ps'",
+    const by = (name: string) =>
+      `Sandbox: ${name}(9) deny(1) forbidden-exec-sugid`;
+    for (const [line, name] of [
+      ["bash: /bin/ps: Operation not permitted", "bash"],
+      ["/tmp/p.sh: line 2: /bin/ps: Operation not permitted", "bash"],
+      ["(eval):8: operation not permitted: /bin/ps", "zsh"],
+      [
+        "PermissionError: [Errno 1] Operation not permitted: '/bin/ps'",
+        "Python",
+      ],
     ]) {
-      expect(confirm(line, "./p.sh", [denied], true)).not.toBeNull();
-      expect(confirm(line, "./p.sh", [], true)).toBeNull();
+      expect(confirm(line!, "./p.sh", [by(name!)], true)?.operation).toBe(
+        "forbidden-exec-sugid",
+      );
+      expect(confirm(line!, "./p.sh", [], true)).toBeNull();
     }
     // Another agent's `ps` does not confirm a quoted write.
-    expect(confirm(line, "cat log", [denied])).toBeNull();
+    expect(confirm(line, "cat log", [by("bash")])).toBeNull();
   });
 
   test("a signal from a script, whose line names the script", () => {
@@ -180,5 +198,130 @@ describe("confirmedRefusal", () => {
         "Sandbox: touch(9) deny(1) file-write-create /Volumes/D/real/x",
       ])?.paths,
     ).toEqual(["/Volumes/D/real/x"]);
+  });
+});
+
+describe("what was denied (report-1797985998-izah2h)", () => {
+  // Other processes' denials, there in any second of a busy machine.
+  const OTHERS = [
+    "Sandbox: perl(9) deny(1) forbidden-exec-sugid",
+    "Sandbox: touch(9) deny(1) file-write-create /h/u/other",
+    "Sandbox: zsh(9) deny(1) file-write-create /h/u/other2",
+    "Sandbox: Chrome(9) deny(1) mach-register x",
+  ];
+  const PS = "Sandbox: zsh(9) deny(1) forbidden-exec-sugid";
+  const cases: [line: string, denied: string, operation: string][] = [
+    [
+      "(eval):1: operation not permitted: ps",
+      "Sandbox: zsh(9) deny(1) forbidden-exec-sugid\nCMD64_x_SBX",
+      "forbidden-exec-sugid",
+    ],
+    [
+      "taskpolicy: setpriority(): Operation not permitted",
+      "Sandbox: taskpolicy(9) deny(1) system-sched self\nCMD64_x_SBX",
+      "system-sched",
+    ],
+    [
+      "renice: 1: setpriority: Operation not permitted",
+      "Sandbox: renice(9) deny(1) system-sched others",
+      "system-sched",
+    ],
+    [
+      "PermissionError: [Errno 1] Operation not permitted",
+      "Sandbox: Python(9) deny(1) signal initproc",
+      "signal",
+    ],
+    [
+      "error: unable to unlink old '.claude/skills/plan/SKILL.md': Operation not permitted",
+      "Sandbox: git(9) deny(1) file-write-unlink /h/u/repo/wt/.claude/skills/plan/SKILL.md",
+      "file-write-unlink",
+    ],
+  ];
+  test("the operation is the stopped process's own, among others'", () => {
+    for (const [line, denied, operation] of cases)
+      expect(confirm(line, "x", [...OTHERS, denied], true)?.operation).toBe(
+        operation,
+      );
+  });
+
+  test("a line nothing recorded is about: no guess from others' denials", () => {
+    for (const line of [
+      "Error: spawn EPERM: operation not permitted",
+      "touch: .claude/skills/x: Operation not permitted",
+      "PermissionError: [Errno 1] Operation not permitted: 'ps'",
+    ])
+      expect(confirm(line, "x", [...OTHERS, PS], true)?.operation).toBeNull();
+  });
+
+  test("a redirection zsh refused is no `ps`, whoever ran one", () => {
+    const line = "(eval):1: operation not permitted: /h/u/f";
+    expect(confirm(line, "echo > ~/f", [...OTHERS, PS])).toBeNull();
+    expect(
+      confirm("(eval):1: operation not permitted: .claude/x", "x", [PS])
+        ?.operation,
+    ).toBeNull();
+  });
+
+  test("a line about a file is never someone's `ps`", () => {
+    for (const [line, name] of [
+      ["bash: line 1: /h/u/f: Operation not permitted", "bash"],
+      [
+        "PermissionError: [Errno 1] Operation not permitted: '/h/u/f'",
+        "python3.12",
+      ],
+      ["cp: /sbin/foo: Operation not permitted", "zsh"],
+      ["(eval):1: operation not permitted: /usr/local/bin/foo", "zsh"],
+    ])
+      expect(
+        confirm(
+          line!,
+          "x",
+          [`Sandbox: ${name!}(9) deny(1) forbidden-exec-sugid`],
+          true,
+        ),
+      ).toBeNull();
+  });
+
+  test("a refused connection, by its tool", () => {
+    expect(
+      confirm("ping: sendto: Operation not permitted", "ping 1.1.1.1", [
+        ...OTHERS,
+        "Sandbox: ping(9) deny(1) network-outbound 1.1.1.1:0",
+      ]),
+    ).toMatchObject({ paths: [], operation: "network-outbound" });
+  });
+
+  test("a limit and a refused write in one call: the write, once it is recorded", () => {
+    const out =
+      "(eval):1: operation not permitted: ps\nmkdir: /h/u/x: Operation not permitted";
+    const at = (messages: string[]) => ({
+      refusal: sandboxRefusalOf(out, true)!,
+      output: out,
+      failed: true,
+      command: "ps; mkdir ~/x",
+      denials: parseKernelDenials(logged(...messages)),
+    });
+    expect(refusalRecorded(at([PS]))).toBe(false);
+    const both = at([PS, "Sandbox: mkdir(9) deny(1) file-write-create /h/u/x"]);
+    expect(refusalRecorded(both)).toBe(true);
+    expect(confirmedRefusal(both)).toMatchObject({
+      paths: ["/h/u/x"],
+      operation: "file-write-create",
+    });
+  });
+
+  test("recorded only by a denial that is about the call: anyone else's settles nothing", () => {
+    const recorded = (line: string, messages: string[]) =>
+      refusalRecorded({
+        refusal: sandboxRefusalOf(line, true)!,
+        output: line,
+        failed: true,
+        command: "x",
+        denials: parseKernelDenials(logged(NOISE, ...messages)),
+      });
+    for (const [line, denied] of cases) {
+      expect(recorded(line, OTHERS)).toBe(false);
+      expect(recorded(line, [...OTHERS, denied])).toBe(true);
+    }
   });
 });

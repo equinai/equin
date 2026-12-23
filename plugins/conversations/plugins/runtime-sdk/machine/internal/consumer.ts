@@ -501,7 +501,7 @@ async function runEffect(id: string, effect: AgentEffect): Promise<void> {
       await recordReport({
         kind: "agent-sandbox-refusal",
         source: "server-caught",
-        message: `SDK agent ${id}: the Agent Bash sandbox refused ${effect.paths.length > 0 ? `access to ${effect.paths.join(", ")} (a write outside the list; a read macOS privacy protects; a program it may not run)` : "a call"} (${effect.line})${typeof effect.unconfirmed === "string" ? ` — not confirmed: ${effect.unconfirmed}` : ""}`,
+        message: `SDK agent ${id}: the Agent Bash sandbox refused ${effect.paths.length > 0 ? `access to ${effect.paths.join(", ")} (${effect.place})` : `a call [${effect.place}]`} (${effect.line})${typeof effect.unconfirmed === "string" ? ` — not confirmed: ${effect.unconfirmed}` : ""}`,
         data: {
           conversationId: id,
           command: effect.command,

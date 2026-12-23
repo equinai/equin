@@ -100,16 +100,30 @@ Plan and measurements:
   lines. On such words the agent process, which runs outside the sandbox, reads
   what the kernel denied during the call (`log show`, 1 to 3 s, 5.6 s for a
   5 min call; only then) and drops a refusal it does not record. A denial
-  reaches that log late on a loaded machine, so the agent process first makes
-  one of its own (`sandbox-exec`, a marker file) and reads until it is there.
-  When the log cannot say, the agent still gets the note, and the report says it is
-  not confirmed and why. What the kernel records does not say whose call it
-  was: a printed line naming no path is still confirmed by another agent's
-  denial during the call. Not seen: a refused read named only relatively
+  reaches that log late on a loaded machine, or never (the kernel drops
+  records in a flood), so an absence counts only once a denial the agent
+  process made itself (`sandbox-exec`, a marker file, a new one per read) is
+  there; records about every refusal line answer at once, with no marker.
+  When neither is there after 10 s (30 s if a read is still running), the agent still gets the note, and the report
+  says it is not confirmed and why. A real refusal whose record was dropped
+  while a marker's was not reads as a quoted one: no note, no report. What the kernel records does not say whose call it
+  was, so each line is matched to denials about it (`recordedLines`: its path,
+  its program, the tool it starts with). A line naming no path that matches
+  none, while the kernel stopped some process, is noted and recorded as
+  unconfirmed: real or quoted, nothing says which.
+  **A limit of the sandbox itself is told, never reported** (`isSandboxLimit`):
+  the kernel names the operation it denied, and a setting opens only files and
+  the network. A set-uid program (`ps`: `forbidden-exec-sugid`), a signal, a
+  priority (`taskpolicy`, `renice`: `system-sched`) get a note that says so and
+  what to do instead.
+  Not seen: a refused read named only relatively
   (`cd` into a folder macOS privacy protects, then `ls`).
   A refusal in a background command's output (`run_in_background`) gets no
   note: the hook sees the call's launch, not its output. Each refusal is recorded as an `agent-sandbox-refusal`
-  report (Debug → Reports), one row per folder aimed at (`refusalPlaceOf`).
+  report (Debug → Reports), one row per cause (`refusalPlaceOf`): the folder
+  aimed at, a folder the write list holds and Claude Code closes
+  (`write list: .claude`), the operation when no path is known, and one
+  row for all that could not be confirmed.
 - **A refusal whose output the command discarded is not seen**
   (`mkdir ~/x 2>/dev/null`): the write is still refused, but there is no
   hint and no report. It can be seen: `log stream --predicate 'sender ==
@@ -181,11 +195,12 @@ Plan and measurements:
     - `agentSandboxSettings`
     - `confirmedRefusal`
     - `DENIAL_MARKER`
+    - `isSandboxLimit`
     - `oldCheckoutPushRefusal`
     - `parseKernelDenials`
     - `PUSH_READY_MARKER`
     - `refusalPlaceOf`
-    - `refusedWrites`
+    - `refusalRecorded`
     - `SANDBOX_EXCLUDED_COMMANDS`
     - `sandboxRefusalHint`
     - `sandboxRefusalOf`

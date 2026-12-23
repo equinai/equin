@@ -30,6 +30,28 @@ export interface SandboxRefusal {
   paths: string[];
   /** Its first refusal line, clipped. */
   line: string;
+  /** What the kernel denied (`file-write-create`, `forbidden-exec-sugid`, …); `null` while only the words say it was refused. */
+  operation: string | null;
+}
+
+/**
+ * What a setting of the sandbox opens or closes: files (the write list) and
+ * the network (sockets, hosts).
+ */
+const SETTABLE = /^(?:file-|network-)/;
+
+/** Whether `operation` is one no setting opens: a limit of the sandbox itself. */
+export function isLimitOperation(operation: string): boolean {
+  return !SETTABLE.test(operation);
+}
+
+/**
+ * The refusal is a known limit of the sandbox (a set-uid program such as `ps`,
+ * a signal, a priority): the agent is told, and there is nothing to correct, so
+ * nothing is recorded. Read from what the kernel denied, never from the command.
+ */
+export function isSandboxLimit(refusal: SandboxRefusal): boolean {
+  return refusal.operation !== null && isLimitOperation(refusal.operation);
 }
 
 const MAX_PATHS = 5;
@@ -40,6 +62,11 @@ function pathIn(line: string): string | null {
   if (quoted) return quoted[1]!;
   const bare = /(?:^|[\s:])(\/[^\s:'"]+)/.exec(line);
   return bare ? bare[1]! : null;
+}
+
+/** Whether a refusal line names an absolute path. */
+export function namesPath(line: string): boolean {
+  return pathIn(line) !== null;
 }
 
 /** The lines of `output` worded as a refusal. `failed`: as in {@link sandboxRefusalOf}. */
@@ -69,7 +96,11 @@ export function sandboxRefusalOf(
     if (path !== null && !paths.includes(path) && paths.length < MAX_PATHS)
       paths.push(path);
   }
-  return { paths, line: lines[0]!.trim().slice(0, MAX_LINE) };
+  return {
+    paths,
+    line: lines[0]!.trim().slice(0, MAX_LINE),
+    operation: null,
+  };
 }
 
 function within(path: string, dir: string): boolean {
@@ -115,6 +146,32 @@ function aboutCall(command: string, refusal: SandboxRefusal): string {
   return `Agent Bash sandbox, about the Bash call ${JSON.stringify(call)} (its output: ${JSON.stringify(refusal.line)}): `;
 }
 
+/** What to do instead, for the limits agents meet; any other is only named. */
+const INSTEAD: readonly [RegExp, string][] = [
+  [
+    /^(?:forbidden-exec|process-exec)/,
+    "macOS starts no set-uid program inside it (ps, top, sudo). There is no process list inside: follow what you started yourself by its $!, jobs and wait, and an ./equin op with ./equin await <op>.",
+  ],
+  [
+    /^signal/,
+    "a command can signal only a process it started itself, in that same call.",
+  ],
+  [
+    /^system-sched/,
+    "a command cannot change a scheduling priority (taskpolicy, renice, nice below its own). Run the command without it.",
+  ],
+  [
+    /^mach-register/,
+    "a command cannot start Chromium itself. An e2e script using withBrowser gets one from outside.",
+  ],
+];
+
+function limitNote(refusal: SandboxRefusal): string {
+  const operation = refusal.operation ?? "";
+  const instead = INSTEAD.find(([op]) => op.test(operation))?.[1];
+  return `the sandbox this session's Bash commands run in refused it (${operation}), and no setting or permission opens that. ${instead ?? "Do it another way, or do without."}`;
+}
+
 /**
  * What the agent is told after a refused call: which call it is about, where
  * the file should go, and how to ask the user for a folder outside the list
@@ -131,6 +188,8 @@ export function sandboxRefusalHint(at: {
   /** The session's workspace lands by `./equin push`, run outside (a worktree). */
   pushOutside: boolean;
 }): string {
+  if (isSandboxLimit(at.refusal))
+    return aboutCall(at.command, at.refusal) + limitNote(at.refusal);
   const writes = refusedWrites(at.refusal, at.places);
   const where =
     `Put a file only this session needs in $${envName("SCRATCH")} (${at.scratchDir}) and a file meant to last in $${envName("OUTPUT")}/<topic>/ (${at.outputDir}/<topic>/, made with mkdir -p; reuse the topic's folder if it exists). ` +
@@ -157,18 +216,30 @@ export function sandboxRefusalHint(at: {
 }
 
 /**
- * What a refusal's record is grouped by: the folder a refused write aimed at
- * (`~/Downloads` for anything below it, `~` for an entry directly in the
- * home, `/usr/local`), so a loop writing a thousand files there is one row —
- * or `none` for a refusal naming no write.
+ * What a refusal's record is grouped by, one row per cause:
+ *
+ * - the folder a refused access aimed at (`~/Downloads` for anything below it,
+ *   `~` for an entry directly in the home, `/usr/local`), so a loop writing a
+ *   thousand files there is one row;
+ * - for a path the write list holds and the sandbox still closes (Claude
+ *   Code's own files in a checkout), its first folder below the list's
+ *   place: `write list: .claude`, the same in every worktree;
+ * - with no path, what the kernel denied (`network-outbound`);
+ * - `unconfirmed` when the kernel's log could not say.
  */
 export function refusalPlaceOf(
   refusal: SandboxRefusal,
   places: readonly WritePlace[],
   home: string,
 ): string {
+  if (refusal.operation === null) return "unconfirmed";
   const [first] = refusedWrites(refusal, places);
-  if (first === undefined) return "none";
+  if (first === undefined) {
+    const [inside] = refusal.paths;
+    return inside === undefined
+      ? refusal.operation
+      : `write list: ${folderInList(inside, places)}`;
+  }
   if (within(first, home)) {
     const below = first
       .slice(home.length + 1)
@@ -179,4 +250,21 @@ export function refusalPlaceOf(
   }
   const folders = first.split("/").filter(Boolean).slice(0, -1);
   return `/${folders.slice(0, 2).join("/")}`;
+}
+
+/** The first folder of `path` below the closest place of the list that holds it; deeper ones can be generated names. */
+function folderInList(path: string, places: readonly WritePlace[]): string {
+  const spelled = listSpelling(path);
+  const closest = Math.max(
+    ...places
+      .map((p) => listSpelling(p.path))
+      .filter((p) => within(spelled, p))
+      .map((p) => p.length),
+  );
+  const folders = spelled
+    .slice(closest + 1)
+    .split("/")
+    .filter(Boolean)
+    .slice(0, -1);
+  return folders[0] ?? ".";
 }

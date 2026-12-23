@@ -571,7 +571,8 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   it was one (`bin/sandbox-denials.ts`), a printed log being none;
   the agent gets where the file should go (`sandboxRefusalHint`), and a
   `sandbox_refused` line (at most 50 per process) the consumer records as an
-  `agent-sandbox-refusal` report, one row per folder aimed at. Not seen: a
+  `agent-sandbox-refusal` report, one row per cause; a limit no setting opens
+  (`ps`, a signal, a priority) gets the note only. Not seen: a
   refusal whose output the command discarded.
 
 Gotchas the spike hit:

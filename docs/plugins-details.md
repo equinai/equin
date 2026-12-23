@@ -50383,11 +50383,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `agentSandboxSettings`
               - `confirmedRefusal`
               - `DENIAL_MARKER`
+              - `isSandboxLimit`
               - `oldCheckoutPushRefusal`
               - `parseKernelDenials`
               - `PUSH_READY_MARKER`
               - `refusalPlaceOf`
-              - `refusedWrites`
+              - `refusalRecorded`
               - `SANDBOX_EXCLUDED_COMMANDS`
               - `sandboxRefusalHint`
               - `sandboxRefusalOf`

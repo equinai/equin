@@ -211,9 +211,9 @@ export type DisplayNameUnset = z.infer<typeof DisplayNameUnsetSchema>;
 /**
  * `sandbox_refused`: a Bash call of a session in the Agent Bash sandbox
  * (`bashSandbox` below) was refused something, by its output's words
- * and the kernel's log — a write
- * outside the launch's write list, or something else the sandbox forbids (a
- * `ps`, a signal). Written by the agent's tool-result hook, which also tells
+ * and the kernel's log, and it was something a setting could open (a file, a
+ * socket) or that log could not say. A limit of the sandbox itself (`ps`, a
+ * signal) only gets the agent's note. Written by the agent's tool-result hook, which also tells
  * the agent where the file should go; at most a fixed number per process
  * (bin/agent.ts), so a loop cannot flood the file.
  */
@@ -221,9 +221,9 @@ export const SandboxRefusedSchema = z.object({
   event: z.literal("sandbox_refused"),
   /** The command, clipped. */
   command: z.string(),
-  /** The absolute paths outside the write list the refusal lines name; empty when none (a `ps`, a signal, a path inside the list). */
+  /** The absolute paths refused, as the kernel names them (as the output does when unconfirmed); empty when neither names one. */
   paths: z.array(z.string()),
-  /** What the record is grouped by: the folder a refused write aimed at (`~/Downloads`), or `none`. */
+  /** What the record is grouped by (agent-sandbox's `refusalPlaceOf`): the folder aimed at (`~/Downloads`), what was denied, or `unconfirmed`; `none` from an agent started before causes were told apart. */
   place: z.string(),
   /** The first refusal line of the output, clipped. */
   line: z.string(),

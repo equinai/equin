@@ -78,8 +78,9 @@ import {
   PUSH_READY_MARKER,
   oldCheckoutPushRefusal,
   refusalPlaceOf,
-  refusedWrites,
   confirmedRefusal,
+  isSandboxLimit,
+  refusalRecorded,
   sandboxRefusalHint,
   sandboxRefusalOf,
 } from "@plugins/infra/plugins/launcher/plugins/agent-sandbox/core";
@@ -366,6 +367,7 @@ const sandboxRefusalHook: HookCallback = async (input) => {
     (input.tool_input as { command?: unknown }).command ?? "",
   );
   const command = clip(typed, 500);
+  const call = { refusal: worded, output: text, failed, command: typed };
   // The words may be quoted (a printed log): what the kernel denied during
   // the call decides.
   const startedAt = performance.now();
@@ -375,34 +377,40 @@ const sandboxRefusalHook: HookCallback = async (input) => {
           kind: "unreadable" as const,
           why: "the call's start was not seen",
         }
-      : await kernelDenialsSince(callStartedAt);
+      : await kernelDenialsSince(callStartedAt, (denials) =>
+          refusalRecorded({ ...call, denials }),
+        );
   const readMs = Math.round(performance.now() - startedAt);
   const refusal =
     read.kind === "unreadable"
       ? worded
-      : confirmedRefusal({
-          refusal: worded,
-          output: text,
-          failed,
-          command: typed,
-          denials: read.denials,
-        });
+      : confirmedRefusal({ ...call, denials: read.denials });
   if (refusal === null) {
     log(`● no sandbox refusal, only its words (${readMs} ms): ${worded.line}`);
     return {};
   }
-  const unconfirmed = read.kind === "unreadable" ? read.why : null;
+  const unconfirmed =
+    read.kind === "unreadable"
+      ? read.why
+      : refusal.operation === null
+        ? "the kernel's log holds no denial that is surely this one"
+        : null;
   log(
-    `● sandbox refusal (${unconfirmed === null ? "confirmed" : `not confirmed: ${unconfirmed}`}, ${readMs} ms): ${refusal.line}`,
+    `● sandbox refusal (${unconfirmed === null ? `confirmed: ${refusal.operation ?? ""}` : `not confirmed: ${unconfirmed}`}, ${readMs} ms): ${refusal.line}`,
   );
-  if (sandboxRefusalEvents < MAX_SANDBOX_REFUSAL_EVENTS && !closed) {
+  // A limit of the sandbox is nothing to correct: the agent is told, no more.
+  if (
+    !isSandboxLimit(refusal) &&
+    sandboxRefusalEvents < MAX_SANDBOX_REFUSAL_EVENTS &&
+    !closed
+  ) {
     sandboxRefusalEvents++;
     emit({
       kind: "agent",
       payload: {
         event: "sandbox_refused",
         command,
-        paths: refusedWrites(refusal, box.writePlaces),
+        paths: refusal.paths,
         place: refusalPlaceOf(refusal, box.writePlaces, box.home),
         line: refusal.line,
         unconfirmed,

@@ -9,8 +9,8 @@ export {
   oldCheckoutPushRefusal,
 } from "./internal/old-checkout";
 export {
+  isSandboxLimit,
   refusalPlaceOf,
-  refusedWrites,
   sandboxRefusalHint,
   sandboxRefusalOf,
 } from "./internal/refusal";
@@ -19,5 +19,6 @@ export {
   DENIAL_MARKER,
   confirmedRefusal,
   parseKernelDenials,
+  refusalRecorded,
 } from "./internal/denials";
 export type { KernelDenial } from "./internal/denials";
