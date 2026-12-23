@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
 import {
   attributeProcesses,
+  linkWorkers,
   parsePs,
   postgresForkTrees,
   sumByBucket,
@@ -213,5 +214,31 @@ describe("postgresForkTrees", () => {
   it("does not root a tree at a postgres its own parent is", () => {
     const procs = [proc(10, 1, PG), proc(11, 10, PG)];
     expect(postgresForkTrees(procs).map((t) => t.root)).toEqual([10]);
+  });
+});
+
+describe("linkWorkers", () => {
+  const procs = () => [
+    proc(10, 1, "bin/equin · server · main bin/index.ts"),
+    proc(11, 10, "bun lease.js"),
+    proc(12, 11, PLAYWRIGHT),
+    proc(20, 1, "bun cli/bin/index.ts run x.ts"),
+    proc(21, 20, "bun x.ts"),
+  ];
+  const roots = { agentBrowser: null, agentOps: [20] };
+
+  it("gives a browser a backend started to the op whose script it works for", () => {
+    const linked = procs();
+    linkWorkers(linked, [{ pid: 11, forPid: 21 }]);
+    const owner = attributeProcesses(linked, roots);
+    expect(owner.get(10)).toBe("backends");
+    expect(owner.get(11)).toBe("agent-ops");
+    expect(owner.get(12)).toBe("agent-ops");
+  });
+
+  it("leaves it with its kernel parent once the script is gone", () => {
+    const linked = procs();
+    linkWorkers(linked, [{ pid: 11, forPid: 99 }]);
+    expect(attributeProcesses(linked, roots).get(12)).toBe("backends");
   });
 });

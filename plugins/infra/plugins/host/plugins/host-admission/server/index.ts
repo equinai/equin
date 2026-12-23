@@ -25,6 +25,7 @@ export {
   readHolderPeaks,
   recordHolderPeak,
 } from "./internal/holders";
+export { listWorksFor, publishWorksFor } from "./internal/works-for";
 export type { RepoPushLock } from "./internal/push";
 // The pure `Grant` TYPE lives in `../core` (both runtimes share it); consumers
 // import it from there. Only the runtime impl (`withHostGrant`/`inheritedGrant`)

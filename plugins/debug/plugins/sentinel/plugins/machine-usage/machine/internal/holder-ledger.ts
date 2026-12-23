@@ -7,7 +7,7 @@ import {
   type HolderPeakRecord,
   type HolderReading,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
-import type { PsProcess } from "../../core";
+import { ownedChildren, type PsProcess } from "../../core";
 
 // Each `cpu` share's memory, measured per holder: its process tree's footprint
 // at every reading, its peak recorded in host-admission's holder-peak ledger
@@ -29,7 +29,8 @@ export interface HolderTree {
 }
 
 /**
- * Each holder's process tree: its own process and every descendant, stopping
+ * Each holder's process tree: its own process and every descendant, those
+ * started elsewhere to work for one of them included (`ownedChildren`), stopping
  * at another holder's process (a descendant that holds a share of its own is
  * measured as that holder, never twice).
  */
@@ -39,14 +40,8 @@ export function measureHolderTrees(
   memBytesOf: (p: PsProcess) => number,
   peakBytesOf: (p: PsProcess) => number,
 ): Map<CpuHolderMarker, HolderTree> {
-  const children = new Map<number, PsProcess[]>();
-  const byPid = new Map<number, PsProcess>();
-  for (const p of procs) {
-    byPid.set(p.pid, p);
-    const list = children.get(p.ppid);
-    if (list) list.push(p);
-    else children.set(p.ppid, [p]);
-  }
+  const children = ownedChildren(procs);
+  const byPid = new Map(procs.map((p) => [p.pid, p]));
   const holderPids = new Set(holders.map((h) => h.pid));
   const out = new Map<CpuHolderMarker, HolderTree>();
   for (const h of holders) {

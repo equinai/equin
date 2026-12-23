@@ -22,6 +22,11 @@ const STALE_TMP_MS = 60_000;
 
 let sequence = 0;
 
+// Every marker this process holds, kept here and not only by whoever published
+// it: a collected FileHandle closes its file and throws in Bun, so a caller
+// that dropped its `HeldMarker` lost the lock and then the process.
+const heldHandles = new Set<FileHandle>();
+
 /** A published holder marker; `release()` unlinks it and drops its lock. */
 export interface HeldMarker {
   release(): Promise<void>;
@@ -54,6 +59,7 @@ export async function publishMarker<S extends z.ZodType>(
     await rm(tmp, { force: true });
     throw err;
   }
+  heldHandles.add(handle);
   let released = false;
   return {
     release: async () => {
@@ -66,6 +72,7 @@ export async function publishMarker<S extends z.ZodType>(
       try {
         await rm(path, { force: true });
       } finally {
+        heldHandles.delete(handle);
         await handle.close();
       }
     },

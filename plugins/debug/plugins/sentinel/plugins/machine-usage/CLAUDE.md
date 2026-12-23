@@ -30,6 +30,15 @@ an `equin · agent` agent (and its `equin · conv-… · <title>` Claude
 Code) — the names `packages/process-name` gives, read back with its
 `processKindOf`. The rest is Chrome by its bundle, else other.
 
+**A process may work for one it does not descend from.** A sandboxed script's
+browser is started by a backend (`agent-sandbox/outside-browser`), so by the
+kernel's tree it was the backend's: from 2026-12-21 to 12-23 e2e browsers read
+as "backends", and a `cpu` holder's recorded peak left its layout-suite browser
+out. The lease process publishes whom it works for (host-admission's `works-for`
+markers) and `linkWorkers` adds that edge; `ownedChildren` is the one tree the
+buckets and the holder ledger both read. CPU roll-up and fork memory keep the
+kernel's parent, which is who the kernel charges.
+
 **CPU is CPU time, reaped children included.** On a busy host ~30 processes
 start every second (hooks, `git`, `rg`, test workers); a `ps` snapshot lists
 none of them, and diffing two snapshots attributed 23 % of what the host
@@ -134,6 +143,7 @@ so Postgres is the only owner measured this way:
     - `UsageRoots`
   - Exports (values):
     - `attributeProcesses`
+    - `linkWorkers`
     - `MACHINE_USAGE_BUCKET_COLOR`
     - `MACHINE_USAGE_BUCKET_HINT`
     - `MACHINE_USAGE_BUCKET_LABEL`
@@ -143,6 +153,7 @@ so Postgres is the only owner measured this way:
     - `MachineUsageBucketSchema`
     - `MachineUsageGroupSchema`
     - `MachineUsageSchema`
+    - `ownedChildren`
     - `OwnerSampleSchema`
     - `OwnerUsageSchema`
     - `parsePs`

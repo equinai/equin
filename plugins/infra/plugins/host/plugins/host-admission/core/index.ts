@@ -69,3 +69,5 @@ export {
   fleetMemoryUnmeasuredMessage,
 } from "./internal/unmeasured-report";
 export type { FleetMemoryUnmeasuredPayload } from "./internal/unmeasured-report";
+export { WorksForMarkerSchema } from "./internal/works-for";
+export type { WorksForMarker } from "./internal/works-for";

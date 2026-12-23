@@ -27,7 +27,47 @@ export interface PsProcess {
    * account's processes); absent where it does not. `ps` has no column for it.
    */
   reapedChildrenMs?: number;
+  /**
+   * The process it works for, where that is not the one that started it
+   * (`linkWorkers`). Who a process belongs to follows this edge; what the
+   * kernel accounts (a reaped child's CPU, a fork's shared memory) follows
+   * `ppid`.
+   */
+  worksFor?: number;
   args: string;
+}
+
+/**
+ * Sets `worksFor` on each process a link names, where both ends are listed: a
+ * process whose owner is gone is read by its kernel parent again.
+ */
+export function linkWorkers(
+  procs: readonly PsProcess[],
+  links: readonly { pid: number; forPid: number }[],
+): void {
+  const byPid = new Map(procs.map((p) => [p.pid, p]));
+  for (const { pid, forPid } of links) {
+    const worker = byPid.get(pid);
+    if (worker && byPid.has(forPid)) worker.worksFor = forPid;
+  }
+}
+
+/**
+ * Every process's children as owned: the ones it started, less those that work
+ * for another, plus those that work for it. The one tree both the owner
+ * buckets and a `cpu` holder's measured memory are read from.
+ */
+export function ownedChildren(
+  procs: readonly PsProcess[],
+): Map<number, PsProcess[]> {
+  const children = new Map<number, PsProcess[]>();
+  for (const p of procs) {
+    const parent = p.worksFor ?? p.ppid;
+    const list = children.get(parent);
+    if (list) list.push(p);
+    else children.set(parent, [p]);
+  }
+  return children;
 }
 
 /** The `-o` list `parsePs` reads. */
@@ -122,12 +162,7 @@ export function attributeProcesses(
   procs: readonly PsProcess[],
   roots: UsageRoots,
 ): Map<number, MachineUsageBucket> {
-  const children = new Map<number, PsProcess[]>();
-  for (const p of procs) {
-    const list = children.get(p.ppid);
-    if (list) list.push(p);
-    else children.set(p.ppid, [p]);
-  }
+  const children = ownedChildren(procs);
   const owner = new Map<number, MachineUsageBucket>();
   const claim = (root: number, bucket: MachineUsageBucket): void => {
     const stack = [root];

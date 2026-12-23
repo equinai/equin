@@ -14,10 +14,12 @@
 import { cpus } from "node:os";
 import { readProcRusage } from "@plugins/packages/plugins/proc-rusage/core";
 import { readAgentBrowserStatus } from "@plugins/infra/plugins/mcp/plugins/browser/server";
+import { listWorksFor } from "@plugins/infra/plugins/host/plugins/host-admission/server";
 import { spawnExpectOk } from "@plugins/infra/plugins/spawn/core";
 import { listActiveWorktreeOps } from "@plugins/infra/plugins/worktree/server";
 import {
   attributeProcesses,
+  linkWorkers,
   parsePs,
   PS_COLUMNS,
   summarizeOwners,
@@ -28,14 +30,16 @@ const windowArg = process.argv.indexOf("--window");
 const windowSec = windowArg === -1 ? 10 : Number(process.argv[windowArg + 1]);
 
 async function read(baseline: CpuBaseline | null) {
-  const [ps, ops] = await Promise.all([
+  const [ps, ops, workers] = await Promise.all([
     spawnExpectOk(["ps", "-A", "-o", PS_COLUMNS], { timeoutMs: 5_000 }).then(
       (r) => ({ stdout: r.stdout, atMs: Date.now() }),
     ),
     listActiveWorktreeOps(),
+    listWorksFor(),
   ]);
   const browser = await readAgentBrowserStatus();
   const procs = parsePs(ps.stdout, ps.atMs);
+  linkWorkers(procs, workers);
   const memBytes = new Map<number, number>();
   // The proportional reading (Linux's Pss), as the owner sampler reads it.
   const reads = await Promise.all(procs.map((p) => readProcRusage(p.pid)));

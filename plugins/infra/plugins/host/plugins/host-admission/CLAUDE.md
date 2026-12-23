@@ -192,7 +192,10 @@ window  = clamp(heldUnits + max(0, admittedUnits − unmarkedUnits)
   interactive lane or at low priority, a holder larger than the lane) is
   still booked the holder's whole weight.
   Holder trees count as agent ops wherever they run (a backend's supervised
-  job child too), so their memory leaves `otherBytes`.
+  job child too), so their memory leaves `otherBytes`. A process started
+  elsewhere to work for one of a holder's (a sandboxed script's outside
+  browser) is in its tree too: it says so with a `works-for` marker
+  (`publishWorksFor`, `locks/works-for/`).
 - `withHostGrant` hands the acquire a **capacity feed** (`fleetCapacity`):
   `laneCapacity(window, lane)` (`AcquireHooks.capacity`,
   `packages/host-semaphore`), so the acquire only touches the low `capacity`
@@ -680,7 +683,9 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `hostOccupancy`
     - `inheritedGrant`
     - `listCpuHolders`
+    - `listWorksFor`
     - `publishFleetMemory`
+    - `publishWorksFor`
     - `pushPool`
     - `readHolderPeaks`
     - `recordHolderPeak`
@@ -716,6 +721,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `Priority`
     - `RigidShareFit`
     - `UnmeasuredCause`
+    - `WorksForMarker`
   - Exports (values):
     - `admissionSlots`
     - `admittedSinceReading`
@@ -752,6 +758,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `rigidShareFit`
     - `shareReserve`
     - `unmeasuredWindow`
+    - `WorksForMarkerSchema`
 - Cross-plugin:
   - Imported by:
     - `database/admin`

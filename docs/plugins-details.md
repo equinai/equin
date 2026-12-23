@@ -37677,6 +37677,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `UsageRoots`
             - Exports (values):
               - `attributeProcesses`
+              - `linkWorkers`
               - `MACHINE_USAGE_BUCKET_COLOR`
               - `MACHINE_USAGE_BUCKET_HINT`
               - `MACHINE_USAGE_BUCKET_LABEL`
@@ -37686,6 +37687,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MachineUsageBucketSchema`
               - `MachineUsageGroupSchema`
               - `MachineUsageSchema`
+              - `ownedChildren`
               - `OwnerSampleSchema`
               - `OwnerUsageSchema`
               - `parsePs`
@@ -48988,7 +48990,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hostOccupancy`
               - `inheritedGrant`
               - `listCpuHolders`
+              - `listWorksFor`
               - `publishFleetMemory`
+              - `publishWorksFor`
               - `pushPool`
               - `readHolderPeaks`
               - `recordHolderPeak`
@@ -49024,6 +49028,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Priority`
               - `RigidShareFit`
               - `UnmeasuredCause`
+              - `WorksForMarker`
             - Exports (values):
               - `admissionSlots`
               - `admittedSinceReading`
@@ -49060,6 +49065,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `rigidShareFit`
               - `shareReserve`
               - `unmeasuredWindow`
+              - `WorksForMarkerSchema`
           - Cross-plugin:
             - Imported by:
               - `database/admin`

@@ -4,13 +4,17 @@ import {
   procMemory,
 } from "@plugins/framework/plugins/server-core/core";
 import { readAgentBrowserStatus } from "@plugins/infra/plugins/mcp/plugins/browser/server";
-import { listCpuHolders } from "@plugins/infra/plugins/host/plugins/host-admission/server";
+import {
+  listCpuHolders,
+  listWorksFor,
+} from "@plugins/infra/plugins/host/plugins/host-admission/server";
 import type { CpuHolderMarker } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { spawnExpectOk } from "@plugins/infra/plugins/spawn/core";
 import { listActiveWorktreeOps } from "@plugins/infra/plugins/worktree/server";
 import { serveValue } from "@plugins/network/plugins/live/server";
 import {
   attributeProcesses,
+  linkWorkers,
   machineUsage,
   parsePs,
   postgresForkTrees,
@@ -100,15 +104,17 @@ export interface AttributedProcesses {
  * backend / agent / Postgres) or by what it runs (Chrome).
  */
 export async function readAttributedProcesses(): Promise<AttributedProcesses> {
-  const [ps, ops, holders] = await Promise.all([
+  const [ps, ops, holders, workers] = await Promise.all([
     // Stamped as `ps` returns: its elapsed times are read back from then.
     spawnExpectOk(["ps", "-A", "-o", PS_COLUMNS], { timeoutMs: PS_MS }).then(
       (r) => ({ stdout: r.stdout, atMs: Date.now() }),
     ),
     listActiveWorktreeOps(),
     listCpuHolders(),
+    listWorksFor(),
   ]);
   const procs = parsePs(ps.stdout, ps.atMs);
+  linkWorkers(procs, workers);
   const { memBytesOf, peakBytesOf } = await readKernelUsage(procs);
   const owner = attributeProcesses(procs, {
     agentBrowser: await agentBrowserRoot(),

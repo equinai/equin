@@ -18,12 +18,14 @@ import type { BrowserServer } from "playwright";
 import playwrightPackage from "playwright/package.json" with { type: "json" };
 import { readyNow } from "@plugins/infra/plugins/deps/deps";
 import { launchChromiumServer } from "@plugins/infra/plugins/deps/plugins/playwright-browser/deps";
+import { publishWorksFor } from "@plugins/infra/plugins/host/plugins/host-admission/server";
 import { chromium } from "@plugins/infra/plugins/safe-fetch/plugins/browser-fetch/deps";
 import {
   OutsideBrowserDisplaySchema,
   type LeaseGreeting,
   type OutsideBrowserDisplay,
 } from "../core/internal/protocol";
+import { peerPid } from "./internal/peer-pid";
 
 /** A Chromium launch on a loaded host (the layout suite's own launch allows as much). */
 const LAUNCH_MS = 120_000;
@@ -139,6 +141,8 @@ async function serve(socket: Socket): Promise<void> {
   if (!(await tokenSaid(socket)))
     return end(1, `the socket at ${holdSocket} did not say this lease's token`);
   if (socket.destroyed) return end(0, "released before the launch");
+  // Whose browser this is, asked while the script is known to be there.
+  const script = peerPid(socket);
   // Nothing more is read from it; its close still arrives.
   socket.resume();
   let released = false;
@@ -157,6 +161,11 @@ async function serve(socket: Socket): Promise<void> {
     });
     return end(1, `chromium ${installed.kind}`);
   }
+  // Before the launch: this process is its backend's child, and the browser is
+  // the script's — for what the script's run is measured to use, and for who
+  // the machine's memory and CPU are charged to. Held until this process is
+  // gone (the kernel drops the lock).
+  await publishWorksFor(script);
   let launched: BrowserServer;
   try {
     launched = await launchChromiumServer(installed.ready, {

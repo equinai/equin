@@ -22,6 +22,8 @@ export type {
 } from "./internal/machine-usage";
 export {
   attributeProcesses,
+  linkWorkers,
+  ownedChildren,
   parsePs,
   postgresForkTrees,
   PS_COLUMNS,

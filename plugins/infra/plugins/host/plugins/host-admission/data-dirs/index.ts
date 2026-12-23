@@ -112,6 +112,21 @@ export const e2eHoldersDir = defineDataDir({
 });
 
 /**
+ * One marker per process working for one it does not descend from
+ * (`<pid>-<n>.json`: its pid, and whose work it is), written by
+ * `publishWorksFor` and flocked for its life. Main's owner sampler reads the
+ * process tree through them.
+ */
+export const worksForDir = defineDataDir({
+  kind: "locks",
+  name: "works-for",
+  owner: "infra/host/host-admission",
+  description:
+    "One flocked marker per process that works for a process it does not descend from (a sandboxed script's outside browser) — the edge main's owner sampler adds to the process tree",
+  reclaim: { kind: "restart" },
+});
+
+/**
  * The holder-peak ledger (`holder-peaks.jsonl` + rotations): per finished
  * `cpu` share, its kind of work, units and the largest footprint its process
  * tree was read at. What each work's reservation is derived from
@@ -134,5 +149,6 @@ export default [
   fleetMemoryDir,
   cpuHoldersDir,
   e2eHoldersDir,
+  worksForDir,
   holderPeaksLogDir,
 ];

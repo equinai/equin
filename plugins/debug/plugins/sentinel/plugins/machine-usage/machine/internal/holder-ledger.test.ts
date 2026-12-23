@@ -4,7 +4,7 @@ import {
   type CpuHolderMarker,
   type HolderPeakRecord,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
-import type { PsProcess } from "../../core";
+import { linkWorkers, type PsProcess } from "../../core";
 import { createHolderLedger, measureHolderTrees } from "./holder-ledger";
 
 const GB = 1e9;
@@ -59,6 +59,23 @@ test("a holder is measured on its whole tree, stopping at a nested holder", () =
   expect(got.get(inner)).toEqual({
     bytes: 4 * GB,
     peakBytes: 4 * GB,
+    shared: false,
+  });
+});
+
+test("a browser started elsewhere for a holder's script is in the holder's tree", () => {
+  const procs = [
+    proc(10, 1, 1 * GB),
+    proc(11, 10, 1 * GB),
+    proc(50, 1, 8 * GB), // the backend that started the browser
+    proc(51, 50, 0.5 * GB),
+    proc(52, 51, 2 * GB, 3 * GB),
+  ];
+  linkWorkers(procs, [{ pid: 51, forPid: 11 }]);
+  const check = marker(10, { work: "check" });
+  expect(measureHolderTrees(procs, [check], memOf, peakOf).get(check)).toEqual({
+    bytes: 4.5 * GB,
+    peakBytes: 5.5 * GB,
     shared: false,
   });
 });

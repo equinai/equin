@@ -25,6 +25,10 @@ process outside the sandbox, and nothing is exempted from the sandbox for it.
    (`launchChromiumServer`, `infra/deps/playwright-browser`), and writes one
    line there: the server's endpoint and its Playwright version, or why it has
    no browser.
+   Before the launch it says whose browser it is: the process at the other end
+   of that socket, as the kernel names it (`bin/internal/peer-pid.ts`), in a
+   `works-for` marker (`infra/host/host-admission`). Main's owner sampler then
+   counts the browser as the script's run, not as this backend.
 4. The script `chromium.connect(endpoint)`s and works as usual. When the
    socket closes — `release()`, the script's exit, a kill — the lease process
    closes the browser and exits. Nothing polls. Left behind: the temp dir of
