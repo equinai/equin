@@ -406,6 +406,11 @@ async function resolveCompositionIconKey(opts: {
  * (`--compile-executable-path` is the offline/pinned fallback). Passing the
  * host's own tag is byte-for-byte identical to omitting the target, so this is
  * unconditional rather than a cross-build-only branch.
+ *
+ * Bun's `bytecode` + `trim` were measured on the server binary and are not
+ * worth their slower build: the `website` release on ms-a2 (linux-x64, medians
+ * of 3 full boots) went from 1.61 to 1.44 s of CPU at ready, 3.5 to 3.2 s to
+ * ready, 202 to 155 MB of binary, and used as much memory once running.
  */
 async function compile(opts: {
   entry: string;
@@ -418,46 +423,21 @@ async function compile(opts: {
   // something a call site can be trusted to list. The launcher reaching the
   // unfiltered `deps` registry is how Playwright got into the website release.
   registries: RegistryRedirects;
-  /**
-   * Ship the entry's bytecode, and a Bun runtime without the parts it cannot
-   * reach (`--bytecode --trim`): the process loads without parsing its source,
-   * for a slower build. The build judges what is reachable from the entry
-   * alone, so code the process loads from disk (the `VENDORED_WORKERS`) is
-   * covered only because trim keeps every runtime API once the program can run
-   * code from a string (zod does); what it drops then is Bun's own commands.
-   * A dropped API throws ERR_FEATURE_REMOVED.
-   */
-  precompiled?: boolean;
 }): Promise<void> {
-  const {
-    entry,
-    outfile,
-    root,
-    platform,
-    registries,
-    precompiled = false,
-  } = opts;
+  const { entry, outfile, root, platform, registries } = opts;
   mkdirSync(dirname(outfile), { recursive: true });
-
-  // `trim` is Bun 1.5's; the installed bun-types do not declare it yet.
-  const compileOptions: Bun.CompileBuildOptions & { trim: boolean } = {
-    outfile,
-    // Bun types the target as a template-literal union it cannot prove a
-    // computed string belongs to; `bunCompileTarget` is the single place the
-    // spelling is decided, so assert rather than duplicate the union here.
-    target: bunCompileTarget(platform) as Bun.Build.CompileTarget,
-    trim: precompiled,
-  };
 
   const plugins: Bun.BunPlugin[] = [registryRedirectPlugin(registries)];
 
   const result = await Bun.build({
     entrypoints: [join(root, entry)],
-    compile: compileOptions,
-    // `bytecode` alone would switch the output to CommonJS, which has no
-    // top-level await.
-    format: "esm",
-    bytecode: precompiled,
+    compile: {
+      outfile,
+      // Bun types the target as a template-literal union it cannot prove a
+      // computed string belongs to; `bunCompileTarget` is the single place the
+      // spelling is decided, so assert rather than duplicate the union here.
+      target: bunCompileTarget(platform) as Bun.Build.CompileTarget,
+    },
     plugins,
   });
 
@@ -1233,7 +1213,6 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
     root,
     platform,
     registries,
-    precompiled: true,
   });
 
   console.log("  • launcher");
