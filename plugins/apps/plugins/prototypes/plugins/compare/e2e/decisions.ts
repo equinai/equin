@@ -154,6 +154,33 @@ export const DecisionEntrySchema = z
       .optional(),
     /** app-better: in which way the app is better. */
     better: z.string().min(1).optional(),
+    /**
+     * primitive-gap: the shared parts (`primitives/icon-button`) and theme
+     * settings (`--primary-action`) weighed, and what each lacks to draw the
+     * mock. Held against what the run knows of the difference (./gap-claims.ts).
+     */
+    tried: z
+      .array(
+        z.union([
+          z
+            .object({
+              part: z.string().min(1),
+              lacks: z.string().trim().min(1),
+            })
+            .strict(),
+          z
+            .object({
+              setting: z.union([
+                z.string().min(1),
+                z.array(z.string().min(1)).min(1),
+              ]),
+              lacks: z.string().trim().min(1),
+            })
+            .strict(),
+        ]),
+      )
+      .min(1)
+      .optional(),
     /** Only under these mock picks. */
     when: z.record(z.string(), z.string()).optional(),
     /** Only in this declared state (`start` or a scene); for `view`, the view. */
@@ -220,6 +247,10 @@ export type Target =
       against: string[];
     };
 
+/** A shared part, or theme settings, a gap was weighed against, and what it lacks. */
+export type Tried =
+  { part: string; lacks: string } | { settings: string[]; lacks: string };
+
 /** One decision, read and shape-checked. */
 export interface Decision {
   /** `decisions.3` — how every line names it. */
@@ -231,6 +262,7 @@ export interface Decision {
   decision?: string;
   said?: { conversation: string; words: string };
   better?: string;
+  tried?: Tried[];
   when?: Record<string, string>;
   /** The state it is scoped to (not for `view`). */
   scene?: string;
@@ -301,6 +333,14 @@ export function parseDecisions(
       );
     if (e.kind !== "app-better" && e.better !== undefined)
       own.push(`"better" belongs to kind app-better`);
+    if (e.kind !== "primitive-gap" && e.tried !== undefined)
+      own.push(`"tried" belongs to kind primitive-gap`);
+    if (e.kind === "primitive-gap" && e.on === "view")
+      own.push(
+        `a view is no primitive: measure it, or decide it deferred-app-work`,
+      );
+    if (e.kind === "primitive-gap" && e.on === "token-group")
+      own.push(`a token group is the theme's to set: no primitive gap`);
     const sceneOk = (s: string, field: string): void => {
       if (!states.includes(s))
         own.push(
@@ -383,6 +423,14 @@ export function parseDecisions(
       decision: e.decision,
       said: e.said,
       better: e.better,
+      tried: e.tried?.map((t) =>
+        "part" in t
+          ? t
+          : {
+              settings: typeof t.setting === "string" ? [t.setting] : t.setting,
+              lacks: t.lacks,
+            },
+      ),
       when: e.when,
       scene: e.on === "view" ? undefined : e.scene,
     });
@@ -914,6 +962,10 @@ export function decisionsText(arg: {
         );
         if (s.kind === "holds")
           for (const n of s.notes) out.push(`        note: ${n}`);
+        for (const t of d.tried ?? [])
+          out.push(
+            `        tried ${"part" in t ? t.part : t.settings.join(", ")}: lacks ${t.lacks}`,
+          );
       }
     }
   }

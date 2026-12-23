@@ -98,6 +98,8 @@ function items(cases: Case[], values: Record<string, TokenValue> = {}) {
         element: "span.label",
         classes: c.classes ?? [],
         root: 0,
+        stamped: true,
+        source: null,
         owner: {
           name: c.owner ?? "Station",
           file: c.file ?? "plugins/apps/plugins/jukebox/web/pane.tsx",
@@ -152,11 +154,19 @@ describe("an item is the change that closes its differences", () => {
   });
 
   test("the body's ink is no tone; a colour set by hand is named as such", () => {
-    const [it] = items([ink("title", token("--muted-foreground"))], {
+    const body = {
       "--muted-foreground": { color: MUTED },
       "--foreground": { color: FAINT },
-    });
+    };
+    const title = ink("title", token("--muted-foreground"));
+    const [it] = items(
+      [{ ...title, classes: ["text-muted-foreground"] }],
+      body,
+    );
     expect(it!.change).toContain('use tone="default" instead of tone="muted"');
+    // The ink is what the words sit in (a link Button's): no tone to drop.
+    const [inherited] = items([title], body);
+    expect(inherited!.change).not.toContain('tone="default"');
     const [hand] = items(
       [
         ink("title", {

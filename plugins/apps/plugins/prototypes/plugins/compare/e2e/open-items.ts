@@ -47,7 +47,12 @@ import {
   type PairDifference,
 } from "./pair-differences";
 import { isAboutPair } from "./decisions";
-import type { TokenOwner, ValueSource } from "./value-source";
+import {
+  SCALE,
+  settingsOf,
+  type TokenOwner,
+  type ValueSource,
+} from "./value-source";
 import {
   colorDistance,
   colorHex,
@@ -94,6 +99,10 @@ export type TraceRead =
       classes: string[];
       /** Index into the token values: the theme scope it sits in. */
       root: number;
+      /** It carries `owner` itself: that call renders it. Else `owner` is the call around it. */
+      stamped: boolean;
+      /** The plain element in the source that is this one (`data-source`), in whichever component writes it; null: a library's. */
+      source: Callsite | null;
       /** The nearest component drawing it; null: the build stamped none. */
       owner: Callsite | null;
       /** The nearest one written in an app's own folder, when the owner is a shared part. */
@@ -179,7 +188,7 @@ const wordsOf = (s: string): string[] =>
     .filter((w) => w.length > 2 && w !== "part" && w !== "var");
 
 /** The word a token deciding this property carries. */
-function propWord(prop: string): RegExp | null {
+export function propWord(prop: string): RegExp | null {
   if (prop === "box-shadow") return /shadow/;
   if (prop === "border-radius") return /radius/;
   const side = /^padding-(top|right|bottom|left)$/.exec(prop)?.[1];
@@ -283,7 +292,7 @@ const namesOf = (read: Read, s: ValueSource | null): string =>
 /** Each tone → the token its class reads (`text-faint-foreground` → `--faint-foreground`). */
 const TONE_TOKENS = Object.entries(TEXT_TONE_CLASS)
   .filter(([, cls]) => cls !== "")
-  .map(([tone, cls]) => ({ tone, token: cls.replace(/^text-/, "--") }));
+  .map(([tone, cls]) => ({ tone, cls, token: cls.replace(/^text-/, "--") }));
 
 const toneOf = (token: string | null): string | null =>
   TONE_TOKENS.find((t) => t.token === token)?.tone ?? null;
@@ -344,14 +353,11 @@ function roleOfTokens(tokens: readonly string[]): string | null {
 
 // --- the change that closes a difference ----------------------------------------
 
-/** The spacing scale: a vocabulary parts pick a step of, never one part's setting. */
-const SCALE = /^--spac(e-|ing$)/;
-
 type Read = Extract<TraceRead, { kind: "read" }>;
 type PropRead = Read["props"][string];
 
 /** The declaration when it draws what is seen, else null: the layout does. */
-function drawnBy(p: TracedProp, r: PropRead): ValueSource | null {
+export function drawnBy(p: TracedProp, r: PropRead): ValueSource | null {
   if (r.source === null || r.source.kind === "none") return null;
   if (p.seen !== undefined && Math.abs((r.px ?? NaN) - p.seen) > 1) return null;
   if (p.seen !== undefined && r.px === null) return null;
@@ -365,25 +371,23 @@ function wantText(v: TraceValue): string {
   return v.text;
 }
 
-/** Tokens a source's value depends on that a theme can set for this part (the scale, and global factors, aside). */
-function settingsOf(s: ValueSource): { token: string; owner: TokenOwner }[] {
-  const all =
-    s.kind === "token"
-      ? [{ token: s.token, owner: s.owner }]
-      : s.kind === "derived"
-        ? s.tokens
-        : [];
-  return all.some((t) => SCALE.test(t.token)) ? [] : all;
-}
-
-interface Change {
+export interface Change {
   key: string;
   /** What to do. */
   text: string;
+  /**
+   * What the change is made on, when the difference itself says (else a
+   * component, whose variants are not read): what the call draws (`words`,
+   * `glyph`), the text tone or role picked for the words (`text`), the shared
+   * part they are drawn with (`part`), or theme settings to set.
+   */
+  by?:
+    | { kind: "glyph" | "words" | "text" | "part" }
+    | { kind: "set"; settings: string[] };
 }
 
 /** A length at 0, no fill, no shadow: the part should not use the setting, not set it so. */
-const isNone = (v: TraceValue): boolean =>
+export const isNone = (v: TraceValue): boolean =>
   v !== null &&
   (("px" in v && v.px === 0) || ("text" in v && v.text === "none"));
 
@@ -428,7 +432,12 @@ const askOf = (r: SettingRead): string =>
 function wantedSetting(
   d: OpenDiff,
   asks: Asks,
-): { key: string; want: string; owner: TokenOwner } | null {
+): {
+  key: string;
+  want: string;
+  owner: TokenOwner;
+  tokens: string[];
+} | null {
   const reads = settingReads(d);
   if (reads.length === 0) return null;
   const wants = new Map<string, string>();
@@ -446,6 +455,7 @@ function wantedSetting(
     key: said.map(([t]) => t).join(" "),
     want: said.map(([t, v]) => `${t} ${v}`).join(", "),
     owner: reads[0]!.owner,
+    tokens: [...new Set(reads.flatMap((r) => r!.tokens))],
   };
 }
 
@@ -498,11 +508,13 @@ function changeOf(d: OpenDiff, asks: Asks, tol: Tol): Change {
   if (d.aspect === "icon")
     return {
       key: `icon ${d.area}`,
+      by: { kind: "glyph" },
       text: `the glyphs of the ${d.area}: draw the mock's icons, or ask the user whether they only stand in for one`,
     };
   if (d.aspect === "label")
     return {
       key: `label ${d.area}`,
+      by: { kind: "words" },
       text: `the words of the ${d.area}: the app's copy to change, or sample content (the mapping's sampleContent)`,
     };
   if (d.read.kind === "gone")
@@ -527,10 +539,17 @@ function changeOf(d: OpenDiff, asks: Asks, tol: Tol): Change {
             ? "the ink around them"
             : `${source.declaration.name}: ${source.declaration.value.slice(0, 40)} (${source.declaration.where})`;
       const instead = now ? ` instead of tone="${now}"` : "";
-      // The body's own ink first: words wanting it need no tone at all.
-      if (now !== null && holds(p.mock, d.values.get("--foreground"), tol))
+      // The body's own ink first: words wearing a tone and wanting it need
+      // none. Words inheriting the tone's ink (a link Button's) have none to
+      // drop: tone="default" sets nothing.
+      if (
+        now !== null &&
+        read.classes.includes(TONE_TOKENS.find((t) => t.tone === now)!.cls) &&
+        holds(p.mock, d.values.get("--foreground"), tol)
+      )
         return {
           key: `tone ${now} → default`,
+          by: { kind: "text" },
           text: `use tone="default"${instead} on these words: the mock draws them in the body's ink (--foreground, ${wantText(p.mock)}), and they read ${reads}`,
         };
       const to = TONE_TOKENS.find(
@@ -539,6 +558,7 @@ function changeOf(d: OpenDiff, asks: Asks, tol: Tol): Change {
       if (to)
         return {
           key: `tone ${now ?? "default"} → ${to.tone}`,
+          by: { kind: "text" },
           text: `use tone="${to.tone}"${instead} on these words: the theme's ${to.token} already holds the mock's ${wantText(p.mock)}, and they read ${reads}`,
         };
     }
@@ -557,6 +577,7 @@ function changeOf(d: OpenDiff, asks: Asks, tol: Tol): Change {
       const tokens = [...new Set(picks.map((p) => p.token))];
       return {
         key: `pick ${tokens.join(" ")} ${want}`,
+        by: { kind: "set", settings: tokens },
         text: `the theme picks this type: set ${tokens.join(", ")} (group "${picks[0]!.owner.group}") so they draw the mock's ${want}${fits.length > 0 ? ` — the ${fits[0]!.name.replace(/variant=|"/g, "")} role holds it` : " — no role holds it yet: set one role's metrics too"}`,
       };
     }
@@ -565,6 +586,7 @@ function changeOf(d: OpenDiff, asks: Asks, tol: Tol): Change {
       const same = now !== null && fits[0]!.role === now;
       return {
         key: `role ${now ?? "inherited"} → ${fits[0]!.name}`,
+        by: { kind: "text" },
         text: `use ${fits
           .map((f) => f.name)
           .slice(0, NAMED)
@@ -582,6 +604,10 @@ function changeOf(d: OpenDiff, asks: Asks, tol: Tol): Change {
       if (asks.get(key)?.size === 1)
         return {
           key,
+          by: {
+            kind: "set",
+            settings: [`--font-size-${now}`, `--line-height-${now}`],
+          },
           text: `set the theme's ${now} role to the mock's ${want} (--font-size-${now}, --line-height-${now}, its weight; group "type-scale"): every open difference drawn in it directly wants that, and no role holds it — words already matching in this role move too, and a part whose role the theme picks can draw it as well`,
         };
     }
@@ -592,6 +618,7 @@ function changeOf(d: OpenDiff, asks: Asks, tol: Tol): Change {
     if (s !== null)
       return {
         key: `set ${s.key}`,
+        by: { kind: "set", settings: s.tokens },
         text: `in the theme, set ${s.want} (group "${s.owner.group}", ${s.owner.file}) — every open difference reading it wants that; parts already matching that read it move too`,
       };
   }
@@ -636,6 +663,7 @@ function otherPart(d: OpenDiff, read: Read, tol: Tol): Change | null {
   if (held.length === 0) return null;
   return {
     key: `part ${from} → ${held[0]!}`,
+    by: { kind: "part" },
     text: `draw these with the shared part that reads ${held[0]!}: the theme already holds the mock's value there (${wantText(p.mock)}), and they read ${from}`,
   };
 }
@@ -653,12 +681,19 @@ export interface OpenItem {
   shows: number;
 }
 
+/** The change closing each difference; a setting is one only when all of these ask the same of it. */
+export function changesOf(
+  diffs: readonly OpenDiff[],
+  tol: Tol,
+): Map<OpenDiff, Change> {
+  const asks = asksOf(diffs);
+  return new Map(diffs.map((d) => [d, changeOf(d, asks, tol)]));
+}
+
 /** The open differences as items, one per change, the most visible first. */
 export function openItems(diffs: readonly OpenDiff[], tol: Tol): OpenItem[] {
-  const asks = asksOf(diffs);
   const byKey = new Map<string, OpenItem>();
-  for (const d of diffs) {
-    const { key, text } = changeOf(d, asks, tol);
+  for (const [d, { key, text }] of changesOf(diffs, tol)) {
     const item = byKey.get(key) ?? { change: text, diffs: [], shows: 0 };
     item.diffs.push(d);
     byKey.set(key, item);

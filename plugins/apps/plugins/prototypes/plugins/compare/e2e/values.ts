@@ -215,4 +215,6 @@ export interface MetricRow extends Compared {
    * token does (./value-source.ts `describeSource`). Printed under an off row.
    */
   appSource?: string;
+  /** The theme settings that value reads (the spacing scale aside): what a claim that nothing sets it answers for (./gap-claims.ts). */
+  appSettings?: string[];
 }

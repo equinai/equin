@@ -424,6 +424,7 @@ a normal wait:
     - `runInBuildSlot`
 - Cross-plugin:
   - Imported by:
+    - `apps/prototypes/compare`
     - `conversations/compaction-context`
     - `conversations/runtime-sdk`
     - `conversations/stop-gate`

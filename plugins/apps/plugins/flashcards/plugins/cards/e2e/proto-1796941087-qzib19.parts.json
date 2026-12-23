@@ -331,7 +331,13 @@
       "mock": ".filters .sep",
       "kind": "primitive-gap",
       "task": "task-1797819168-x0napn",
-      "reason": "the rule between the section chip and the Memory chips: the app's section chip cannot stand at the start of the quick-filters row yet (a control there is that task), so there is nothing for a rule to divide"
+      "reason": "the rule between the section chip and the Memory chips: the app's section chip cannot stand at the start of the quick-filters row yet (a control there is that task), so there is nothing for a rule to divide",
+      "tried": [
+        {
+          "part": "primitives/data-view",
+          "lacks": "a place for a surface's own control before the quick-filter chips, so there is nothing for a rule to divide"
+        }
+      ]
     },
     {
       "on": "value",
@@ -347,7 +353,17 @@
       "kind": "primitive-gap",
       "task": "task-1797819165-2rn8bv",
       "reason": "a section's card is painted piece by piece (each row its own raised Surface), so it wears the surface's own small shadow: the mock's one large --shadow per section needs one shadow per section card, which is that task",
-      "appValue": "oklch(0 0 0 / 0.1) 0px 1px 3px 0px, oklch(0 0 0 / 0.1) 0px 1px 2px -1px"
+      "appValue": "oklch(0 0 0 / 0.1) 0px 1px 3px 0px, oklch(0 0 0 / 0.1) 0px 1px 2px -1px",
+      "tried": [
+        {
+          "part": "primitives/data-view",
+          "lacks": "one shadow behind a whole section's card: each row piece is its own raised surface"
+        },
+        {
+          "setting": "--shadow-sm",
+          "lacks": "a section to be cast from: each row piece reads it, so a shadow the mock's size spills onto the piece above"
+        }
+      ]
     },
     {
       "on": "value",
@@ -362,7 +378,13 @@
       "kind": "primitive-gap",
       "task": "task-1797819162-787qbi",
       "reason": "the mock lines the words up in a fixed 92px column, so every row's English starts at one x; a list row's title takes its own width, so the English follows each word: a lined-up title column is that task",
-      "appValue": "55.91"
+      "appValue": "55.91",
+      "tried": [
+        {
+          "part": "primitives/data-view",
+          "lacks": "a title column as wide as its widest title: a list row's title takes its own width"
+        }
+      ]
     },
     {
       "on": "view",

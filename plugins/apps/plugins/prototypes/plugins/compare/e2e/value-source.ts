@@ -584,6 +584,33 @@ export type ValueSource = (
   };
 };
 
+/** The spacing scale: a vocabulary parts pick a step of, never one part's setting. */
+export const SCALE = /^--spac(e-|ing$)/;
+
+/** Tokens a source's value depends on that a theme can set for this part (the scale, and global factors, aside). */
+export function settingsOf(s: ValueSource): TokenRef[] {
+  const all =
+    s.kind === "token"
+      ? [{ token: s.token, owner: s.owner }]
+      : s.kind === "derived"
+        ? s.tokens
+        : [];
+  return all.some((t) => SCALE.test(t.token)) ? [] : all;
+}
+
+/**
+ * Every setting a value reads, one the app's own CSS sets over included, the
+ * spacing scale (a vocabulary, no setting of one part) left out: what
+ * a claim that no setting draws the mock's value answers for (./gap-claims.ts).
+ */
+export const settingsReadBy = (s: ValueSource): string[] =>
+  (s.kind === "overridden" || s.kind === "token"
+    ? [s.token]
+    : s.kind === "derived"
+      ? s.tokens.map((t) => t.token)
+      : []
+  ).filter((t) => !SCALE.test(t));
+
 /** A rule the theme engine writes token values into. */
 const isThemeRule = (where: string): boolean =>
   /:root|\.dark\b|\[data-theme-scope|\[data-color-scheme/.test(where);

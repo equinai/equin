@@ -44277,6 +44277,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`exempt`** — Inverted exemptions: a plugin declares, in its own exempt/index.ts, which of its files may violate which lint rule or check — with a reason, and a task when it is debt. The manifest types, the generated rule-id union, the file-category vocabulary rule owners scope by, and the one loader + hit-recording matcher the ESLint config, the type-check worker and the check runner all read.
           - Cross-plugin:
             - Imported by:
+              - `apps/prototypes/compare`
               - `framework/tooling/checks`
               - `framework/tooling/codegen`
               - `framework/tooling/lint`
@@ -48602,6 +48603,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `runInBuildSlot`
           - Cross-plugin:
             - Imported by:
+              - `apps/prototypes/compare`
               - `conversations/compaction-context`
               - `conversations/runtime-sdk`
               - `conversations/stop-gate`
@@ -49576,10 +49578,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by: `media/image-gen/images`
         - **`user-path`** — Which host paths a synchronous fs call may touch: AppPath (a path the app owns — its data dirs, its checkout; the only kind a sync fs call in runtime code may take) and UserPath (one the user or their config chose), with the type-aware lint that refuses a sync fs call on any path not proven app-owned — so a macOS Files & Folders prompt can never freeze a backend's JS thread, whether or not anyone marked the user's path.
           - Cross-plugin:
-            - Imported by: 126 plugins — full list in [`plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md`](../plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md)
+            - Imported by: 127 plugins — full list in [`plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md`](../plugins/infra/plugins/host-fs/plugins/user-path/REFERENCE.md)
               - `infra` ×47
               - `framework` ×23
-              - `apps` ×9
+              - `apps` ×10
               - `debug` ×8
               - `packages` ×6
               - `plugin-meta` ×6
@@ -52298,10 +52300,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `spawnToFile`
           - `watchChildKills`
       - Cross-plugin:
-        - Imported by: 132 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
+        - Imported by: 133 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
           - `infra` ×38
           - `framework` ×35
-          - `apps` ×15
+          - `apps` ×16
           - `database` ×7
           - `debug` ×5
           - `conversations` ×4
@@ -66191,8 +66193,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×5
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 549 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×150
+            - Imported by: 550 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×151
               - `primitives` ×124
               - `conversations` ×56
               - `page` ×27

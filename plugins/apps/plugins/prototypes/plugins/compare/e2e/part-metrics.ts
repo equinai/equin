@@ -86,6 +86,7 @@ import {
 import {
   describeSource,
   loadTokenOwners,
+  settingsReadBy,
   matchedStyles,
   sourceOf,
   themePicks,
@@ -2002,7 +2003,10 @@ export function compareMetrics(
           ? { relativeTo: parent }
           : {}),
         ...(am.sources?.[prop]
-          ? { appSource: describeSource(prop, am.sources[prop]) }
+          ? {
+              appSource: describeSource(prop, am.sources[prop]),
+              appSettings: settingsReadBy(am.sources[prop]),
+            }
           : {}),
         ...(WORDS_PROPS.has(prop)
           ? {
@@ -2332,6 +2336,8 @@ export async function readTraces(
           element: at.el,
           classes: at.classes,
           root: at.root,
+          stamped: at.stamped,
+          source: at.source === null ? null : parseCallsite(at.source),
           owner: at.owner === null ? null : parseCallsite(at.owner),
           usedAt: at.usedAt === null ? null : parseCallsite(at.usedAt),
           props,
@@ -2360,6 +2366,8 @@ function markTracesInPage(arg: {
     el: string;
     classes: string[];
     root: number;
+    stamped: boolean;
+    source: string | null;
     owner: string | null;
     usedAt: string | null;
     px: Record<string, number>;
@@ -2420,6 +2428,8 @@ function markTracesInPage(arg: {
       el: `${t.tagName.toLowerCase()}${cls}${hook ? `[${hook}]` : ""}`,
       classes: [...t.classList].filter((c) => !c.includes(":")),
       root: ri,
+      stamped: t.hasAttribute("data-ui-owner"),
+      source: t.getAttribute("data-source"),
       owner,
       usedAt:
         owner === null || inApp(owner) ? null : (owners.find(inApp) ?? null),

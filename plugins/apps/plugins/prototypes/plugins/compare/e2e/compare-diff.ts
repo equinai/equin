@@ -217,6 +217,7 @@ import {
 } from "./pair-differences";
 import {
   attachReads,
+  changesOf,
   isReplaced,
   openEntries,
   openItems,
@@ -233,6 +234,14 @@ import {
 } from "./matcher";
 import { MappingSchema } from "./part-metrics";
 import { runEachFromBaseline } from "./state-runs";
+import {
+  joinAppPath,
+  type AppPath,
+} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import { servedMainRoot } from "@plugins/infra/plugins/git/plugins/main-slots/core";
+import { getMainRepoRoot } from "@plugins/infra/plugins/spawn/core";
+import { readCallSites, readPartCatalog } from "./call-sites";
+import { gapRefusal, unknownTried, type GapFacts } from "./gap-claims";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
 
@@ -511,6 +520,8 @@ const undecided: Undecided = {
  * run's states: the open items, and the entries to paste.
  */
 const openPairs: OpenDiff[] = [];
+/** The differences a `primitive-gap` decision covers, traced like the open ones: the claim is held against them at the close (./gap-claims.ts). */
+const gapPairs: (TracedPair & { open: OpenDiff })[] = [];
 /** Every pair decision of the mapping that holds each (`decisions.3`), whichever covers it first. */
 const decisionsHolding = new Map<OpenDiff, readonly string[]>();
 
@@ -1501,8 +1512,10 @@ async function runMatch(
     );
     attachReads({ diffs: open.map((o) => o.diff), ...traced }).forEach(
       (d, i) => {
-        openPairs.push(d);
-        decisionsHolding.set(d, open[i]!.heldBy);
+        const pair = open[i]!;
+        if (pair.holders[0]?.kind === "primitive-gap")
+          gapPairs.push({ ...pair, open: d });
+        else leaveOpen(d, pair.holders);
       },
     );
   }
@@ -1570,6 +1583,22 @@ async function runMatch(
   return matched;
 }
 
+/** A difference to trace: undecided, held by an `open` entry, or claimed a primitive gap. */
+interface TracedPair {
+  diff: PairDifference;
+  /** Every backed decision holding it: the first one covers it. */
+  holders: Decision[];
+}
+
+/** An undecided difference (or one an `open` entry holds): an open item. */
+function leaveOpen(d: OpenDiff, holders: readonly Decision[]): void {
+  openPairs.push(d);
+  decisionsHolding.set(
+    d,
+    holders.map((h) => h.at),
+  );
+}
+
 /**
  * Every aspect a paired element differs in, against the mapping's decisions
  * on pairs: each is covered (decided, or open), or left undecided — failing
@@ -1584,7 +1613,7 @@ function judgePairDifferences(
   mock: ElementTree,
   app: ElementTree,
   measured: ReadonlyMap<string, readonly Aspect[]>,
-): { diff: PairDifference; heldBy: string[] }[] {
+): TracedPair[] {
   const diffs = pairDifferences({
     state: st.name,
     verdicts,
@@ -1609,19 +1638,16 @@ function judgePairDifferences(
     seen.pairsInScope += scopes.filter((x) => pairInScope(t, x)).length;
   }
   const left: PairDifference[] = [];
-  /** Nobody decided: no decision covers it, or only an `open` one. */
-  const open: { diff: PairDifference; heldBy: string[] }[] = [];
+  const open: TracedPair[] = [];
   let decided = 0;
   for (const diff of diffs) {
     const by = coveringPairDecision(diff, usable);
     if (by === null) left.push(diff);
     else decided++;
-    if (by === null || by.kind === "open")
+    if (by === null || by.kind === "open" || by.kind === "primitive-gap")
       open.push({
         diff,
-        heldBy: usable
-          .filter((d) => coveringPairDecision(diff, [d]) !== null)
-          .map((d) => d.at),
+        holders: usable.filter((d) => coveringPairDecision(diff, [d]) !== null),
       });
     for (const d of here)
       if (d.target.on === "pair" && isAboutPair(d.target, diff))
@@ -1632,6 +1658,9 @@ function judgePairDifferences(
         });
   }
   undecided.pairAspects += left.length;
+  const claimed = open.filter(
+    (o) => o.holders[0]?.kind === "primitive-gap",
+  ).length;
   const skipped = verdicts.reduce(
     (n, v) =>
       n +
@@ -1641,7 +1670,7 @@ function judgePairDifferences(
     0,
   );
   console.log(
-    `pair differences: ${diffs.length} differing aspect(s) to decide — ${decided} covered by a decision, ${left.length} not${skipped > 0 ? `; ${skipped} more measured by a mapping entry's values (the value gate's)` : ""}`,
+    `pair differences: ${diffs.length} differing aspect(s) to decide — ${decided} covered by a decision${claimed > 0 ? ` (${claimed} claimed a primitive gap: judged when the run closes)` : ""}, ${left.length} not${skipped > 0 ? `; ${skipped} more measured by a mapping entry's values (the value gate's)` : ""}`,
   );
   for (const x of left.slice(0, 12))
     console.log(
@@ -2175,12 +2204,109 @@ async function runViews(
 }
 
 /**
+ * Each `primitive-gap` decision against what the run knows of the differences
+ * it covers (./gap-claims.ts). One that does not stand is not backed, as if it
+ * had not been from the start: what it covered goes to the next decision
+ * holding it, else is undecided again, an open item with its change.
+ */
+async function judgeGapClaims(): Promise<void> {
+  const claims = allDecisions.filter(
+    (d) => d.kind === "primitive-gap" && !backing.has(d.at),
+  );
+  if (claims.length === 0) return;
+  const root = await appSourceRoot();
+  const facts: GapFacts = {
+    parts: await readPartCatalog(root ?? REPO_ROOT),
+    tokens: await tokenOwners(),
+    callsOf: (at) => (root === null ? [] : readCallSites(root, at)),
+  };
+  // A setting closes a difference only when every one reading it, claimed
+  // or open, asks the same of it.
+  const changes = changesOf(
+    [...openPairs, ...gapPairs.map((g) => g.open)],
+    metricsTolerance,
+  );
+  // By `at`: each state holds its own copies of the decisions.
+  const holderOf = (g: TracedPair): Decision | undefined =>
+    g.holders.find((h) => !backing.has(h.at));
+  // A refusal hands differences to a later claim, which is then judged on them too.
+  for (let refused = true; refused;) {
+    refused = false;
+    for (const d of claims) {
+      if (backing.has(d.at)) continue;
+      const rows = sighting(d)
+        .rows.map((x) => x.row)
+        .filter((row) => coveringDecision(row, [d]) !== null);
+      const why =
+        unknownTried(d, facts) ??
+        gapRefusal({
+          decision: d,
+          diffs: gapPairs
+            .filter((g) => holderOf(g)?.at === d.at)
+            .map((g) => ({ diff: g.open, change: changes.get(g.open)! })),
+          rows,
+          facts,
+          tol: metricsTolerance,
+        });
+      if (why === null) continue;
+      backing.set(d.at, why);
+      refused = true;
+      const left = rows.filter(
+        (row) =>
+          !allDecisions.some(
+            (h) =>
+              !backing.has(h.at) &&
+              sighting(h).rows.some((x) => x.row === row) &&
+              coveringDecision(row, [h]) !== null,
+          ),
+      );
+      undecided.values += left.length;
+      undecided.differences += new Set(
+        left.map((r) => `${r.prop}\u0000${r.mock}\u0000${r.app}`),
+      ).size;
+    }
+  }
+  for (const g of gapPairs) {
+    const by = holderOf(g);
+    for (const d of allDecisions)
+      for (const x of sighting(d).pairDiffs)
+        if (x.diff === g.diff) {
+          x.covered = by?.at === d.at;
+          x.decided = by !== undefined;
+        }
+    if (by === undefined) undecided.pairAspects++;
+    if (by === undefined || by.kind === "open")
+      leaveOpen(
+        g.open,
+        g.holders.filter((h) => !backing.has(h.at)),
+      );
+  }
+}
+
+/** The checkout the app under test was built from (an owner stamp's line is a line of its source); null: not on this machine. */
+async function appSourceRoot(): Promise<AppPath | null> {
+  // A composition's deploy is named `<composition>.<checkout>`.
+  const checkout = String(targetNamespace()).split(".").at(-1)!;
+  if (checkout === String(MAIN_WORKTREE_NAME)) return servedMainRoot();
+  const dir = joinAppPath(
+    await getMainRepoRoot(REPO_ROOT),
+    ".claude/worktrees",
+    checkout,
+  );
+  return existsSync(dir) ? dir : null;
+}
+
+/**
  * The closing decisions block and the gate: every decision judged from its
  * backing and what the states saw (./decisions.ts), the decided differences
  * listed by kind with their reasons, the open items, the stale ones, and one
  * line — pass, clean / pass, with N decided differences / not a pass.
  */
-function closeDecisions(r: Report, unmeasured: readonly string[]): void {
+async function closeDecisions(
+  r: Report,
+  unmeasured: readonly string[],
+): Promise<void> {
+  await judgeGapClaims();
   undecided.views = [
     ...(onlyScene ? notRun.map((s) => s.name) : []),
     ...unmeasured,
@@ -2362,7 +2488,7 @@ await withBrowser(async (h) => {
   }
   const left = accountForText();
   if (left !== null) console.log(left);
-  if (metricsPath !== undefined) closeDecisions(r, unmeasured);
+  if (metricsPath !== undefined) await closeDecisions(r, unmeasured);
   // The raw count, always: collapsed causes can read short while many
   // values are still off.
   if (rawCounts.length > 0) {

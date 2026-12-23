@@ -198,7 +198,10 @@ A theme is one way to close a difference, never the whole job.
      to the UI Design background supervisor (`background_supervisor:
      "srole-1796404424-6pdu1o"`, `start: "manual"`), naming the component,
      the missing setting and the mock's measured value, and decide it
-     `primitive-gap`. No hand CSS, inline style or app-local override stands
+     `primitive-gap`, its `tried` naming each shared part and setting you
+     weighed and what it lacks. The run refuses a gap the app can close itself
+     (its words, its layout, a tone) and one leaving out the part it is drawn
+     with or that part's own settings: read what the refusal names first. No hand CSS, inline style or app-local override stands
      in for it.
    - A compare tool failure (a crash, a value it misreads, a pair it gets
      wrong and no correction fixes, a mock it can't drive): `add_task` to

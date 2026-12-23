@@ -82,7 +82,7 @@ describe("parseDecisions", () => {
         task: TASK,
         reason: "x",
       },
-      { on: "view", scene: "explore", kind: "primitive-gap", reason: "x" },
+      { on: "mock", mock: ".x", kind: "primitive-gap", reason: "x" },
       {
         on: "view",
         scene: "explore",
@@ -104,6 +104,49 @@ describe("parseDecisions", () => {
       'decisions.1: kind primitive-gap needs "task": the open task filed for it',
       'decisions.2: kind app-better needs "better": in which way the app is better',
       'decisions.3: kind open takes no "decision"',
+    ]);
+  });
+  test("a primitive gap is about a part, and only it says what was tried", () => {
+    const tried = [{ setting: "--a", lacks: "a second value" }];
+    const { problems, decisions } = parse([
+      {
+        on: "view",
+        scene: "explore",
+        kind: "primitive-gap",
+        task: TASK,
+        reason: "x",
+      },
+      {
+        on: "token-group",
+        group: "chart",
+        kind: "primitive-gap",
+        task: TASK,
+        reason: "x",
+      },
+      {
+        on: "mock",
+        mock: ".x",
+        kind: "deferred-app-work",
+        task: TASK,
+        reason: "x",
+        tried,
+      },
+      {
+        on: "mock",
+        mock: ".x",
+        kind: "primitive-gap",
+        task: TASK,
+        reason: "x",
+        tried,
+      },
+    ]);
+    expect(problems).toEqual([
+      "decisions.0: a view is no primitive: measure it, or decide it deferred-app-work",
+      "decisions.1: a token group is the theme's to set: no primitive gap",
+      'decisions.2: "tried" belongs to kind primitive-gap',
+    ]);
+    expect(decisions[0]!.tried).toEqual([
+      { settings: ["--a"], lacks: "a second value" },
     ]);
   });
   test("a target takes its own fields, and names declared states", () => {

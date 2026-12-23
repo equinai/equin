@@ -768,13 +768,47 @@ as old as the worktree):
 
 | `kind` | Backed by | Set by |
 |---|---|---|
-| `primitive-gap` | `task`: an open task in the UI Design supervisor's tree | an agent |
+| `primitive-gap` | `task`: an open task in the UI Design supervisor's tree, and `tried` (below) | an agent |
 | `deferred-app-work` | `task`: an open task | an agent |
 | `tool-limit` | `task`: an open task in the Harness supervisor's tree | an agent |
 | `app-better` | the user's own word (below), and `better`: in which way | the user |
 | `mock-placeholder` | the user's own word (below) | the user |
 | `user-decided` | the user's own word (below) | the user |
 | `open` | nothing: written while nobody has decided; always fails the gate | — |
+
+**A primitive gap has to stand up to what the run knows** (`e2e/gap-claims.ts`).
+It claims no setting and no shared part draws the difference; an open task
+only proves someone filed it (20 player-bar differences once passed on one,
+while `PrimaryActionLook` drew the disc). Each difference it covers is traced
+like an open item: its stamps say which call of the app renders it, read in
+the source the app was built from (`e2e/call-sites.ts`), and which file writes
+the element. Then:
+
+- **refused, whatever the entry says**, when it is the app's own: the glyph or
+  words its call passes, the gap or place its own container gives, a tone,
+  type role or part it picks while another holds the mock's value, its own
+  markup reading no setting; or another plugin's element, no shared part;
+- **refused until answered** otherwise: the entry's `tried` names the part
+  drawing it (one the app calls around it counts only when it draws with that
+  part), that part's own settings for the property (the tokens no other
+  shared part reads), and each setting the value reads, with what it
+  lacks: `"tried": [{ "part": "primitives/icon-button", "lacks": "…" },
+  { "setting": "--primary-action", "lacks": "…" }]` (`setting` takes a list
+  too). The refusal quotes the part's description, where a look it already
+  has is named. An off value (`on: "value"`) answers for the settings it reads; a
+  `mock` / `app` selector for at least one name. A name that is no shared part
+  or theme token is refused;
+- **refused as not checked** when the element re-rendered before it was read,
+  or the source at its stamp is not the one built.
+
+A refused entry is unbacked: its pair differences go to the next decision
+holding them, else are undecided again and join the open items. Claims are
+judged when the run closes, so a state's own lines still count them covered.
+A view and a token group are never a primitive gap.
+**Limits**: whether a part's variant fits is not read, so what a part `lacks` is
+the agent's word (printed with the decision); ui-kit's own settings are not
+told apart (its stylesheet reads every token); an element no build stamp
+reaches (a library's own) asks for one name only.
 
 The user's own word is one of:
 

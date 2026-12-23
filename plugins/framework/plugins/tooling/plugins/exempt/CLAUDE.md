@@ -178,6 +178,7 @@ owner is silent (the rule names no owner, so it fires there).
 - Description: Inverted exemptions: a plugin declares, in its own exempt/index.ts, which of its files may violate which lint rule or check — with a reason, and a task when it is debt. The manifest types, the generated rule-id union, the file-category vocabulary rule owners scope by, and the one loader + hit-recording matcher the ESLint config, the type-check worker and the check runner all read.
 - Cross-plugin:
   - Imported by:
+    - `apps/prototypes/compare`
     - `framework/tooling/checks`
     - `framework/tooling/codegen`
     - `framework/tooling/lint`
