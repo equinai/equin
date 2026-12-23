@@ -43,13 +43,28 @@ while its op runs, from this process or from one it started:
 - Any other, and one that starts while another is open, is a step named
   `waiting/<what>` once it has lasted 1 s. No phase lists that group.
   It overlaps the step whose work waited: a sum over steps skips it
-  (`isWaitingStep`).
+  (`isDetailStep`).
 - **Never add a `WaitKind` for one.** Checkouts on older code read this file and
   index their own `WAIT_KINDS` by it: they would break. A step name is free.
 - A `test` op's own grant units are left out: its runner queues every file.
 
 `waitStart` / `waitEnd` / `waitPromoted` stay for a synthetic op in a test or
 script.
+
+## Who started an op, and what it is part of
+
+Three optional identity fields, on `requested` and the terminal, written only
+when there is something to say (an older line has none; the fold reads `null`):
+
+- `startedBy`: `agent` / `user` / `equin`, told through one env entry
+  (`packages/started-by`). Read it through `opOwner(identity)`: an op run in a
+  conversation is its agent's, whatever it inherited. `null` is not known (a
+  command typed in a terminal), never a guess.
+- `parentId`: the job run or operation it is part of. A build started by its job
+  has the job run's id, so it has no parent.
+- `subject`: what it runs, an `e2e` or `script` op's path or a project's command.
+
+It is not `opportunistic`, which says an op yields: most of equin's own do not.
 
 ## The event stream (v2) and the one reducer
 
@@ -66,7 +81,7 @@ change — see
 | `granted` | the op stops queuing for its ENTRY ticket | — |
 | `step-start` | a step opens | `step` (its id in the op), `name`, `atMs` |
 | `step-end` | a step closes, or one is recorded after the fact (then with no `step-start`) | `step` and the whole `OpStep` |
-| `count` | the counted work under way advances, at most once a second | `done`, `total` |
+| `count` | the counted work under way advances, at most every 5 s | `done`, `total`; a `total` of 0 says nothing is counted any more |
 | `completed` | terminal, `by: "self"` or `"reconciler"` | a **self-contained summary**: identity, times, every wait, outcome, steps |
 
 Every event carries a per-op `seq`, the wall instant `at`, and `t` (monotonic ms
@@ -144,9 +159,17 @@ terminal, whose `steps` replace everything folded before it.
 - `profiler.progress({ done, total })` may be called on every advance; the
   profiler writes the first at once, then at most one `count` every 5 s
   (`PROGRESS_INTERVAL_MS`), and always the latest. The fold
-  drops the count when the last open step ends and at the terminal. Who writes
-  one: `check` (checks) and `test` (files). A push, a build and a script have
-  none.
+  drops the count when the last open step ends and at the terminal; the next step
+  says it again (a test run counts its files across its steps). Who writes
+  one: `check` (checks), `test` (files), and a `build` or `push` while its check
+  pass runs (checks). A script has none.
+- **A check pass inside a build or push** runs in a child that has no record. It
+  tells the op its count, and as a step `check/<id>` each of its last three
+  checks that keeps it waiting 10 s, timed from when it was down to them, beside the pass's own (`packages/wait-record` `parentOp`). No
+  phase lists the group and `isDetailStep` keeps it out of sums. The count goes
+  when the child does, though the build has other steps open.
+- **`test`** has three: `bun:test`, `vitest`, `harvest`. `e2e` and `script` have
+  none: `subject` says which script it is.
 
 **A step, a count or a wait never fails the work.** If one cannot be appended,
 the profiler says so once and writes no more of them; the terminal still holds
@@ -306,17 +329,19 @@ through `foldOpLines`. The before/after ruler of
     - `awakeWithin`
     - `BEHIND_LONE_BUILD_REASON`
     - `buildStepName`
+    - `checkStepName`
     - `compareInLine`
     - `emptyOpState`
     - `foldOpLines`
     - `hasPhases`
+    - `isDetailStep`
     - `isOpEvent`
     - `isTerminalState`
-    - `isWaitingStep`
     - `linePosition`
     - `linePositionText`
     - `liveTimes`
     - `OP_PHASES`
+    - `opOwner`
     - `ordinal`
     - `orphanedOps`
     - `parseOpLine`
@@ -363,6 +388,7 @@ through `foldOpLines`. The before/after ruler of
     - `debug/profiling/ops/op-gantt`
     - `framework/cli/await`
     - `framework/cli/build`
+    - `framework/cli/check`
     - `framework/cli/op-runtime`
     - `framework/cli/push`
     - `installer/waits`

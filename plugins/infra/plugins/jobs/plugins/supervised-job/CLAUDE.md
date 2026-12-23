@@ -12,7 +12,7 @@ child**; the supervisor underneath has no public spelling.
 defineSupervisedJob({
   name, input, channel,
   // WHAT runs — exactly one of:
-  argv:  (input, runId) => ({ argv, cwd?, envOverrides? }),  // one child, a command line
+  argv:  (input, runId) => ({ argv, cwd?, envOverrides?, startedBy? }),  // one child, a command line
   run:   async (input, { runId, log, exec, read }) => { … }, // one child, in-process code
   steps: async (input, { runId, step, ctx }) => { … },       // several children, sequenced
   // WHERE runs are recorded:
@@ -107,6 +107,9 @@ the `@ts-expect-error` for each.
     it. Without it, an `argv` child's error was the transcript's last 2 KB —
     for a crash, its stack frames: the type-check backstop was dead-lettered
     as "recorded no error" while its message sat 3 KB further up.
+  - **Every child is told who started it** (`packages/started-by`): `equin`, and
+    this run's id as its parent, unless the command's `startedBy` says a `user`
+    or an `agent` asked. An op the child is records both.
   - **`activity` is what a run is called while it runs** — required, and copied
     onto the row at the claim (`title`, `doing`): the activity panel lists the
     open rows that have words, through [`running`](plugins/running/CLAUDE.md).

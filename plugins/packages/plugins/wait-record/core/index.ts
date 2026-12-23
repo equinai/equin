@@ -10,6 +10,8 @@ export {
   MAX_SLOW_WAITS,
   SLOW_WAIT_MS,
 } from "./internal/slow-waits";
-export type { SlowWaitSink } from "./internal/slow-waits";
-export { serveChildWaits } from "./internal/serve";
-export type { ChildWaits } from "./internal/serve";
+export type { SlowSpan, SlowSpanSink } from "./internal/slow-spans";
+export { parentOp } from "./internal/parent";
+export type { ParentOp } from "./internal/parent";
+export { serveChildReports } from "./internal/serve";
+export type { ChildReportHandlers, ChildReports } from "./internal/serve";

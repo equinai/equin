@@ -50,6 +50,7 @@ export {
   isOpEvent,
   isTerminalState,
   liveTimes,
+  opOwner,
   orphanedOps,
   reconcilerCompletedEvent,
   stepPlacement,
@@ -59,8 +60,9 @@ export {
 } from "./internal/fold";
 export {
   buildStepName,
+  checkStepName,
   hasPhases,
-  isWaitingStep,
+  isDetailStep,
   OP_PHASES,
   phasesOf,
   waitingStepName,

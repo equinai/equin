@@ -1,3 +1,4 @@
+import type { Starter } from "@plugins/packages/plugins/started-by/core";
 import { z } from "zod";
 import { wholeList } from "@plugins/packages/plugins/list-bound/core";
 import { fieldsToZodObject, nullable } from "@plugins/fields/core";
@@ -65,6 +66,9 @@ export const LANES = [
   "background",
 ] as const satisfies readonly Lane[];
 
+/** On whose account an op runs (packages/started-by), pinned below. */
+export const OP_STARTERS = ["agent", "user", "equin"] as const;
+
 export const PUSH_MODES = ["worktree", "from-main"] as const;
 
 /**
@@ -81,6 +85,7 @@ export const WaitKindSchema = z.enum(WAIT_KIND_IDS);
 export const WaitResultSchema = z.enum(WAIT_RESULTS);
 export const TerminalOutcomeSchema = z.enum(TERMINAL_OUTCOMES);
 export const LaneSchema = z.enum(LANES);
+export const OpStarterSchema = z.enum(OP_STARTERS);
 export const PushModeSchema = z.enum(PUSH_MODES);
 export const StoreClosedBySchema = z.enum(STORE_CLOSED_BY);
 
@@ -171,6 +176,15 @@ export const OP_ROW_CARRIED = {
    * test batch): background lane, low priority, not work to the idle signal.
    */
   opportunistic: boolField(),
+  /**
+   * Who started it, when it was told; `null` also on every op stored before the
+   * column existed. Read through `opOwner` (op-log core).
+   */
+  startedBy: nullable(parsedTextField(OpStarterSchema, { default: "equin" })),
+  /** The job run or operation it is part of. */
+  parentId: nullable(textField()),
+  /** The script an `e2e` or `script` op runs, or a project's command. */
+  subject: nullable(textField()),
   grantedAt: nullable(dateField()),
   interrupted: boolField(),
   /** Non-null ⇔ terminal. THE in-flight predicate (`completedAt` is not one). */
@@ -256,6 +270,7 @@ export type _PinOutcome = Assert<
   Equal<(typeof TERMINAL_OUTCOMES)[number], TerminalOutcome>
 >;
 export type _PinLane = Assert<Equal<(typeof LANES)[number], Lane>>;
+export type _PinStarter = Assert<Equal<(typeof OP_STARTERS)[number], Starter>>;
 export type _PinWaitResult = Assert<
   Equal<(typeof WAIT_RESULTS)[number], WaitResult>
 >;
@@ -280,6 +295,9 @@ export function opRowToFoldState(row: OpRow): OpFoldState {
       buildId: row.buildId,
       pid: row.pid,
       opportunistic: row.opportunistic,
+      startedBy: row.startedBy,
+      parentId: row.parentId,
+      subject: row.subject,
     },
     requestedAt: row.requestedAt.toISOString(),
     grantedAt: row.grantedAt?.toISOString() ?? null,

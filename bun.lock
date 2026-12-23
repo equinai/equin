@@ -6275,6 +6275,10 @@
       "name": "@equin/plugin-packages-spawn-priority",
       "version": "0.0.1",
     },
+    "plugins/packages/plugins/started-by": {
+      "name": "@equin/plugin-packages-started-by",
+      "version": "0.0.1",
+    },
     "plugins/packages/plugins/string-hash": {
       "name": "@equin/plugin-packages-string-hash",
       "version": "0.0.1",
@@ -12422,6 +12426,8 @@
     "@equin/plugin-packages-spawn-disclaim": ["@equin/plugin-packages-spawn-disclaim@workspace:plugins/packages/plugins/spawn-disclaim"],
 
     "@equin/plugin-packages-spawn-priority": ["@equin/plugin-packages-spawn-priority@workspace:plugins/packages/plugins/spawn-priority"],
+
+    "@equin/plugin-packages-started-by": ["@equin/plugin-packages-started-by@workspace:plugins/packages/plugins/started-by"],
 
     "@equin/plugin-packages-string-hash": ["@equin/plugin-packages-string-hash@workspace:plugins/packages/plugins/string-hash"],
 

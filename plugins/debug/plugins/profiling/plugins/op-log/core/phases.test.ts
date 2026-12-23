@@ -2,11 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { emptyOpState } from "./internal/fold";
 import {
   buildStepName,
+  checkStepName,
+  isDetailStep,
   OP_PHASES,
   phasesOf,
+  waitingStepName,
   type OpPhase,
 } from "./internal/phases";
-import type { OpFoldState, OpWait, WaitKind } from "./internal/types";
+import type { OpenStep, OpFoldState, OpWait, WaitKind } from "./internal/types";
 
 const T0 = Date.parse("2026-12-21T23:18:38.445Z");
 const at = (ms: number): string => new Date(T0 + ms).toISOString();
@@ -27,6 +30,9 @@ function op(
       buildId: null,
       pid: 1,
       opportunistic: false,
+      startedBy: null,
+      parentId: null,
+      subject: null,
     },
     requestedAt: at(0),
     ...over,
@@ -310,6 +316,19 @@ describe("live ops", () => {
     );
     expect(currentOf(phases)).toEqual([]);
     expect(phases.every((p) => p.elapsedMs === 0)).toBe(true);
+  });
+
+  test("a slow check, beside its pass, moves nothing and is counted once", () => {
+    const live = (openSteps: OpenStep[]) =>
+      phasesOf(op("push", { openSteps }), T0 + 60_000, null);
+    const pass = open("checks", 1_000);
+    expect(live([pass, open(checkStepName("type-check"), 5_000)])).toEqual(
+      live([pass]),
+    );
+    expect(isDetailStep(checkStepName("type-check"))).toBe(true);
+    expect(isDetailStep(waitingStepName("build lock"))).toBe(true);
+    for (const name of ["checks", "check", "build:checks/pass", "vitest"])
+      expect(isDetailStep(name)).toBe(false);
   });
 
   test("a kind without phases, or a headless op, has none", () => {

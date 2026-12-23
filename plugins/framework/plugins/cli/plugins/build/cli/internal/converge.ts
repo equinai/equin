@@ -16,6 +16,7 @@ import {
   type AppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { envEntries } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import { startedByEnv } from "@plugins/packages/plugins/started-by/core";
 import {
   actAsCheckoutNamespace,
   checkoutRef,
@@ -588,6 +589,9 @@ async function convergeBuilds(
             ? { BUILD_ID: buildId }
             : { BUILD_ID: buildId, BUILD_RELAYED: "1" },
         ),
+        // Main moved, or what it should serve did: equin builds it by itself,
+        // whoever landed the commit or changed the config.
+        ...startedByEnv({ by: "equin", parent: null }),
       };
       // Read around the child: a build the kernel OOM-killed whole records
       // nothing itself, and this run's close is its row's first write.

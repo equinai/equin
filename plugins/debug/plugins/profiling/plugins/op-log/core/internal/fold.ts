@@ -1,5 +1,6 @@
 import type { SleepNow } from "@plugins/infra/plugins/host/plugins/machine-sleep/core";
 import { OP_KIND_IDS, type OpKind } from "@plugins/infra/plugins/worktree/core";
+import type { Starter } from "@plugins/packages/plugins/started-by/core";
 import type {
   LegacyOpenWait,
   OpEvent,
@@ -17,6 +18,7 @@ import type {
   OpenWait,
   RawOpRecord,
   SleepStamp,
+  WireOpIdentity,
 } from "./types";
 import {
   length,
@@ -231,6 +233,28 @@ function wallOf(
   return { atMs: startMs - requestedMs, wallMs: Math.max(0, endMs - startMs) };
 }
 
+/** The identity fields a line may leave out. */
+function optionalIdentity(
+  wire: Partial<WireOpIdentity>,
+): Pick<OpIdentity, "opportunistic" | "startedBy" | "parentId" | "subject"> {
+  return {
+    opportunistic: wire.opportunistic === true,
+    startedBy: wire.startedBy ?? null,
+    parentId: wire.parentId ?? null,
+    subject: wire.subject ?? null,
+  };
+}
+
+/**
+ * On whose account an op runs; `null` when nobody said (a command typed in a
+ * terminal, or an op an older checkout recorded).
+ */
+export function opOwner(
+  op: Pick<OpIdentity, "conversationId" | "startedBy">,
+): Starter | null {
+  return op.conversationId !== null ? "agent" : op.startedBy;
+}
+
 // ── v2 ──────────────────────────────────────────────────────────────────────
 
 function applyV2(s: OpFoldState, ev: OpEvent): OpFoldState {
@@ -255,7 +279,7 @@ function applyV2(s: OpFoldState, ev: OpEvent): OpFoldState {
         mode: summary.mode,
         buildId: summary.buildId,
         pid: summary.pid,
-        opportunistic: summary.opportunistic === true,
+        ...optionalIdentity(summary),
       },
       requestedAt: summary.requestedAt,
       grantedAt: summary.grantedAt,
@@ -297,7 +321,7 @@ function applyV2Change(
         mode: ev.mode,
         buildId: ev.buildId,
         pid: ev.pid,
-        opportunistic: ev.opportunistic === true,
+        ...optionalIdentity(ev),
       };
       next.requestedAt = ev.at;
       return next;
@@ -373,7 +397,8 @@ function applyV2Change(
       return next;
     }
     case "count":
-      next.progress = { done: ev.done, total: ev.total };
+      next.progress =
+        ev.total === 0 ? null : { done: ev.done, total: ev.total };
       return next;
     default: {
       // Unreachable for a parsed line: `parseOpLine` skips an event kind this
@@ -440,8 +465,8 @@ function legacyIdentity(r: RawOpRecord, known: OpIdentity | null): OpIdentity {
     mode: r.mode !== undefined ? r.mode : (known?.mode ?? null),
     buildId: r.buildId !== undefined ? r.buildId : (known?.buildId ?? null),
     pid: known?.pid ?? null,
-    // A legacy (pre-v2) writer predates opportunistic ops.
-    opportunistic: false,
+    // A legacy (pre-v2) writer predates all of these.
+    ...optionalIdentity({}),
   };
 }
 

@@ -1,3 +1,7 @@
+import {
+  startedByEnv,
+  type Starter,
+} from "@plugins/packages/plugins/started-by/core";
 import { isSuspendSignal } from "@plugins/infra/plugins/jobs/server";
 import { HARD_KILL_EXIT_CODE, type RunTerminal } from "../../core";
 import { awaitSupervisedRun, type LoopCtx } from "./loop";
@@ -13,6 +17,28 @@ export interface SupervisedJobSpawn {
    * Handed to the supervisor unchanged.
    */
   readonly envOverrides?: Record<string, string>;
+  /**
+   * On whose account this run works, recorded on the operation its child is.
+   * Default `equin`: a job runs by itself. Say `user` for one a person asked
+   * for, `agent` for one an agent did, `null` when it is not known.
+   */
+  readonly startedBy?: Starter | null;
+}
+
+/** The environment one child starts with. */
+export function spawnEnv(
+  spawn: Pick<SupervisedJobSpawn, "envOverrides" | "startedBy">,
+  runId: string,
+  switchEnv: Record<string, string>,
+): Record<string, string> {
+  return {
+    ...switchEnv,
+    ...startedByEnv({
+      by: spawn.startedBy === undefined ? "equin" : spawn.startedBy,
+      parent: runId,
+    }),
+    ...spawn.envOverrides,
+  };
 }
 
 /** How one step of a `steps` body came out. */

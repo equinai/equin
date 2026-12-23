@@ -351,7 +351,25 @@ function OpDetailView({
           <Badge variant="attention">from main</Badge>
         )}
         {data.interrupted && <Badge variant="failed">interrupted</Badge>}
+        {/* An agent's op has its conversation's link below instead. */}
+        {data.startedBy !== null && data.conversationId === null && (
+          <Badge variant="muted">started by {data.startedBy}</Badge>
+        )}
       </Cluster>
+      {(data.subject !== null || data.parentId !== null) && (
+        <Stack gap="2xs">
+          {data.subject !== null && (
+            <Text as="span" variant="caption" className="truncate font-mono">
+              {data.subject}
+            </Text>
+          )}
+          {data.parentId !== null && (
+            <Text as="span" variant="caption" tone="muted">
+              Part of {data.parentId}
+            </Text>
+          )}
+        </Stack>
+      )}
 
       <div
         // eslint-disable-next-line layout/no-adhoc-layout -- fixed 3- or 4-column hairline stat grid: the 1px (gap-px) gaps reveal the bg-border as cell separators, a hairline technique the Grid gap ramp can't express

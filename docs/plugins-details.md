@@ -36432,17 +36432,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `awakeWithin`
               - `BEHIND_LONE_BUILD_REASON`
               - `buildStepName`
+              - `checkStepName`
               - `compareInLine`
               - `emptyOpState`
               - `foldOpLines`
               - `hasPhases`
+              - `isDetailStep`
               - `isOpEvent`
               - `isTerminalState`
-              - `isWaitingStep`
               - `linePosition`
               - `linePositionText`
               - `liveTimes`
               - `OP_PHASES`
+              - `opOwner`
               - `ordinal`
               - `orphanedOps`
               - `parseOpLine`
@@ -36489,6 +36491,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/profiling/ops/op-gantt`
               - `framework/cli/await`
               - `framework/cli/build`
+              - `framework/cli/check`
               - `framework/cli/op-runtime`
               - `framework/cli/push`
               - `installer/waits`
@@ -50275,10 +50278,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `setEnvDefault`
               - `unsetEnv`
           - Cross-plugin:
-            - Imported by: 68 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
+            - Imported by: 69 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
               - `framework` ×21
               - `infra` ×18
-              - `packages` ×8
+              - `packages` ×9
               - `debug` ×5
               - `database` ×4
               - `conversations` ×3
@@ -57743,6 +57746,25 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Test helpers:
         - Core: `@plugins/packages/plugins/spawn-priority/core/testing`
           - `canWriteOwnDarwinTier` — Whether THIS process may change its own darwinbg state — for suites (this plugin's, and any other that demotes a process for real) which assert real kernel transitions and have nothing to assert where the kernel refuses the write.
+    - **`started-by`** — Who started this process, told through one env entry: startedByEnv({ by, parent }) for the spawn (an agent, the user or equin itself, and the id of the job run or operation it is part of), readStartedBy() in the child. An entry that is missing or not one of these reads as not known, never as a guess. A leaf with no npm package.
+      - Core:
+        - Uses:
+          - `infra/launcher/env-names.envEntries`
+          - `infra/launcher/env-names.readEnv`
+          - `infra/launcher/env-names.setEnv`
+        - Exports (types):
+          - `StartedBy`
+          - `Starter`
+        - Exports (values):
+          - `readStartedBy`
+          - `setStartedBy`
+          - `startedByEnv`
+          - `STARTERS`
+      - Cross-plugin:
+        - Imported by:
+          - `debug/profiling/op-log`
+          - `framework/cli/build`
+          - `infra/jobs/supervised-job`
     - **`string-hash`** — Portable string hashes in plain JS (no node:crypto, no Bun.hash), so every host — the Bun server, central and a browser page — computes the same value: hash53 (cyrb53, a 53-bit number, optionally seeded), hashHex (two seeded cyrb53s, ~106 bits as hex), hash64 (a 64-bit bigint), fnv1a32 (32-bit FNV-1a, for seeding), sha256Hex (a synchronous SHA-256, identical to node:crypto's hex digest), createSha256 (the same SHA-256, incremental over strings and bytes) and sha1Hex (SHA-1 for values already stored as one).
       - Cross-plugin:
         - Imported by: 71 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
@@ -57985,15 +58007,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `applyValuePatch`
           - `diffValue`
-    - **`wait-record`** — Waits recorded by what makes them: a lock or slot primitive calls askWait(on) and says when it is blocked and how it ended; the operation running in this process (recordWaits) or, over a unix socket, in a parent process (serveChildWaits) records it. No operation: nothing is recorded and nothing is paid.
+    - **`wait-record`** — Waits recorded by what makes them: a lock or slot primitive calls askWait(on) and says when it is blocked and how it ended; the operation running in this process (recordWaits) or, over a unix socket, in a parent process (serveChildReports) records it. The same socket carries what else a child tells that operation: its slow steps and its count (parentOp). No operation: nothing is recorded and nothing is paid.
       - Core:
         - Uses:
           - `infra/launcher/env-names.readEnv`
           - `infra/launcher/env-names.setEnv`
           - `infra/launcher/env-names.unsetEnv`
         - Exports (types):
-          - `ChildWaits`
-          - `SlowWaitSink`
+          - `ChildReportHandlers`
+          - `ChildReports`
+          - `ParentOp`
+          - `SlowSpan`
+          - `SlowSpanSink`
           - `Wait`
           - `WaitEnd`
           - `WaitOn`
@@ -58002,8 +58027,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `askWait`
           - `createSlowWaits`
           - `MAX_SLOW_WAITS`
+          - `parentOp`
           - `recordWaits`
-          - `serveChildWaits`
+          - `serveChildReports`
           - `SLOW_WAIT_MS`
           - `UNRECORDED`
           - `waitWords`
@@ -58011,6 +58037,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `debug/profiling/op-log`
           - `framework/cli/bootstrap`
+          - `framework/cli/check`
           - `framework/cli/op-runtime`
           - `infra/deps`
           - `infra/host/host-admission`

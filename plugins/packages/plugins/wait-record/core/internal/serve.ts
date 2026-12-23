@@ -7,7 +7,7 @@ import {
   setEnv,
   unsetEnv,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
-import { parseChildWaitLine } from "./protocol";
+import { parseChildLine, type ChildCount } from "./protocol";
 
 /** The longest path a unix socket may have on macOS (Linux allows 107). */
 const MAX_SOCKET_PATH = 103;
@@ -15,49 +15,73 @@ const MAX_SOCKET_PATH = 103;
 /** More than this without a newline is no report of ours. */
 const MAX_PENDING_CHARS = 64 * 1024;
 
-export interface ChildWaits {
+export interface ChildReports {
   /** Stop listening and remove the socket: later descendants record nothing. */
   close(): void;
 }
 
+/** Ends a wait or a step; without a length when the child went away first. */
+type EndOf = (durationMs?: number) => void;
+
+export interface ChildReportHandlers {
+  onWait(words: string, atMs: number): EndOf;
+  onStep(name: string, atMs: number): EndOf;
+  /** `null`: the child that counted is gone, and its count with it. */
+  onCount(count: ChildCount | null): void;
+}
+
 /**
- * Hear the waits of the processes this one starts, from now on: `onStart` for
- * each, the function it returns when the wait ends: with its awake length, or
- * without one when the child went away first (killed, or crashed).
+ * Hear what the processes this one starts report (`askWait`, `parentOp`), from
+ * now on. The function a wait's or a step's handler returns is called when it
+ * ends: with its awake length, or without one when the child went away first
+ * (killed, or crashed).
  *
  * The socket's path is put in this process's env, which its children inherit.
  * A socket that cannot be opened is said once: the work goes on, its children's
  * waits unrecorded.
  */
-export function serveChildWaits(
-  onStart: (words: string, atMs: number) => (durationMs?: number) => void,
-): ChildWaits {
+export function serveChildReports(on: ChildReportHandlers): ChildReports {
   const path = join(tmpdir(), `equin-waits-${randomUUID().slice(0, 13)}.sock`);
   const off = (why: unknown): void => {
     if (readEnv("OP_WAITS") === path) unsetEnv("OP_WAITS");
-    console.error("[wait-record] child processes' waits not recorded:", why);
+    console.error(
+      "[wait-record] child processes' waits and steps not recorded:",
+      why,
+    );
   };
   if (path.length > MAX_SOCKET_PATH) {
     off(`the temp folder's path is too long for a socket (${path})`);
     return { close: () => {} };
   }
   const children = new Set<Socket>();
+  /** The child whose count shows: the last to give one. */
+  let counting: Socket | null = null;
   const server = createServer((child) => {
     children.add(child);
     child.unref();
     child.setEncoding("utf8");
-    const open = new Map<number, (durationMs?: number) => void>();
+    const open = new Map<number, EndOf>();
     let pending = "";
     const hear = (text: string): void => {
-      const line = parseChildWaitLine(text);
+      const line = parseChildLine(text);
       if (line === null) return;
-      if (line.e === "start") {
-        if (!open.has(line.id))
-          open.set(line.id, onStart(line.words, line.atMs));
-        return;
+      switch (line.e) {
+        case "count":
+          counting = child;
+          on.onCount({ done: line.done, total: line.total });
+          return;
+        case "start":
+          if (!open.has(line.id))
+            open.set(line.id, on.onWait(line.words, line.atMs));
+          return;
+        case "step":
+          if (!open.has(line.id))
+            open.set(line.id, on.onStep(line.name, line.atMs));
+          return;
+        case "end":
+          open.get(line.id)?.(line.durationMs);
+          open.delete(line.id);
       }
-      open.get(line.id)?.(line.durationMs);
-      open.delete(line.id);
     };
     child.on("data", (chunk: string) => {
       const lines = (pending + chunk).split("\n");
@@ -65,7 +89,7 @@ export function serveChildWaits(
       try {
         for (const line of lines) hear(line);
       } catch (err) {
-        console.error("[wait-record] a child's waits are not recorded:", err);
+        console.error("[wait-record] a child's reports are not recorded:", err);
         child.destroy();
       }
       if (pending.length > MAX_PENDING_CHARS) child.destroy();
@@ -77,6 +101,9 @@ export function serveChildWaits(
       children.delete(child);
       for (const end of open.values()) end();
       open.clear();
+      if (counting !== child) return;
+      counting = null;
+      on.onCount(null);
     });
   });
   server.on("error", off);

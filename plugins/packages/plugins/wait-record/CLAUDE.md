@@ -26,10 +26,22 @@ operation's own work. The one exception is a grant's own units (`grant-units`).
 
 - **This process's operation**: `recordWaits(recorder)`. The recorder is
   `createOpProfiler` (`debug/profiling/op-log`), which this package never names.
-- **The operation that started this process**: `serveChildWaits` listens on a
+- **The operation that started this process**: `serveChildReports` listens on a
   unix socket and puts its path in the env (`OP_WAITS`); `askWait` reports there.
   The operation stays the only writer of its own lines.
 - **Nobody**: `askWait` returns the one shared `UNRECORDED`, for one env read.
+
+## What else a child tells its operation
+
+A check pass run by a build or a push records nothing of its own, so the pass
+was one closed box in the parent's record. Over the same socket, `parentOp()`:
+
+- `count({ done, total })`: shown while the child runs, gone when it ends.
+- `slowSteps(minMs)`: a step begun and ended by the caller, reported only once
+  it lasts `minMs` (at most 20 per process).
+
+`null` when no operation started this process. An operation on older code skips
+the lines it does not know.
 
 ## What it may never do
 
@@ -54,15 +66,18 @@ primitive's own suite asserts with it that one wait is recorded once.
 
 ## Plugin reference
 
-- Description: Waits recorded by what makes them: a lock or slot primitive calls askWait(on) and says when it is blocked and how it ended; the operation running in this process (recordWaits) or, over a unix socket, in a parent process (serveChildWaits) records it. No operation: nothing is recorded and nothing is paid.
+- Description: Waits recorded by what makes them: a lock or slot primitive calls askWait(on) and says when it is blocked and how it ended; the operation running in this process (recordWaits) or, over a unix socket, in a parent process (serveChildReports) records it. The same socket carries what else a child tells that operation: its slow steps and its count (parentOp). No operation: nothing is recorded and nothing is paid.
 - Core:
   - Uses:
     - `infra/launcher/env-names.readEnv`
     - `infra/launcher/env-names.setEnv`
     - `infra/launcher/env-names.unsetEnv`
   - Exports (types):
-    - `ChildWaits`
-    - `SlowWaitSink`
+    - `ChildReportHandlers`
+    - `ChildReports`
+    - `ParentOp`
+    - `SlowSpan`
+    - `SlowSpanSink`
     - `Wait`
     - `WaitEnd`
     - `WaitOn`
@@ -71,8 +86,9 @@ primitive's own suite asserts with it that one wait is recorded once.
     - `askWait`
     - `createSlowWaits`
     - `MAX_SLOW_WAITS`
+    - `parentOp`
     - `recordWaits`
-    - `serveChildWaits`
+    - `serveChildReports`
     - `SLOW_WAIT_MS`
     - `UNRECORDED`
     - `waitWords`
@@ -80,6 +96,7 @@ primitive's own suite asserts with it that one wait is recorded once.
   - Imported by:
     - `debug/profiling/op-log`
     - `framework/cli/bootstrap`
+    - `framework/cli/check`
     - `framework/cli/op-runtime`
     - `infra/deps`
     - `infra/host/host-admission`

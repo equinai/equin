@@ -44,6 +44,7 @@ export const runNowJob = defineSupervisedJob({
     argv: [`./${CLI_NAME}`, "test", ...input.paths],
     cwd: REPO_ROOT,
     envOverrides: envEntries({ TEST_ORIGIN: "run-now" }),
+    startedBy: "user",
   }),
 });
 

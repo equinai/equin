@@ -5,10 +5,12 @@ import { db } from "@plugins/database/server";
 import { CLI_NAME } from "@plugins/framework/plugins/cli/plugins/cli-name/core";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { defineSupervisedJob } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
+import type { Starter } from "@plugins/packages/plugins/started-by/core";
 import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
 import { _projectRuns } from "../../server";
 import {
   describeProjectRunResult,
+  PROJECT_RUN_PURPOSES,
   parseProjectRunResult,
   ProjectRunOutcomeFileSchema,
   projectRunIdKind,
@@ -16,6 +18,7 @@ import {
   RUN_FILES,
   type ProjectRun,
   type ProjectRunId,
+  type ProjectRunPurpose,
   type ProjectRunResult,
   type ProjectRunStatus,
 } from "../../core";
@@ -182,6 +185,22 @@ export async function readRun(runId: ProjectRunId): Promise<ProjectRun | null> {
   return row ?? null;
 }
 
+/** Who a run works for; `null` for one enqueued before the input said. */
+function starterOf(purpose: ProjectRunPurpose | undefined): Starter | null {
+  switch (purpose) {
+    case "land":
+    case "agent":
+      return "agent";
+    case "manual":
+    case "app":
+      return "user";
+    case "auto":
+      return "equin";
+    case undefined:
+      return null;
+  }
+}
+
 /**
  * Runs one project command: `./equin project-exec <runId>` from equin's own
  * checkout, which takes the host CPU grant, records the `project` op and runs
@@ -193,7 +212,10 @@ export const projectRunJob = defineSupervisedJob({
   name: "workspace.project-run",
   description:
     "Runs a registered project's declared command (a land's check, an agent's run_project_command) under the host's CPU grants, recording it as a `project` op and a project run.",
-  input: z.object({ runId: projectRunIdKind.schema }),
+  input: z.object({
+    runId: projectRunIdKind.schema,
+    purpose: z.enum(PROJECT_RUN_PURPOSES).optional(),
+  }),
   channel: projectRunsLog,
   // Its child is an `./equin` command, whose op the list already shows.
   activity: { ownOp: true },
@@ -206,6 +228,7 @@ export const projectRunJob = defineSupervisedJob({
   argv: (input) => ({
     argv: [`./${CLI_NAME}`, "project-exec", input.runId],
     cwd: REPO_ROOT,
+    startedBy: starterOf(input.purpose),
   }),
   async onEnded(_runId, terminal, { input, cancelled }) {
     const close = cancelled

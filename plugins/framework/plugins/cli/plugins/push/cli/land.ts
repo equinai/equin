@@ -109,6 +109,7 @@ async function normalize(
 // which this push's own rebase moves the tree past by construction.
 async function runRebasedChecks(
   root: AppPath,
+  pushId: string,
   grant: Grant,
   report: LandReporter,
 ): Promise<boolean> {
@@ -122,6 +123,8 @@ async function runRebasedChecks(
           root,
           grant: share,
           select: { scope: "tree" },
+          // The pass's transcript and progress records answer to the push's id.
+          runId: pushId,
           output: "inherit",
         }),
       { units: grant.units },
@@ -154,7 +157,7 @@ async function landWorktree(
 
   // 4. Run checks on the rebased tree — exactly what will land on main, and the
   //    pass is scoped to exactly that (`--scope tree`).
-  if (!(await runRebasedChecks(root, grant, report))) {
+  if (!(await runRebasedChecks(root, pushId, grant, report))) {
     failChecks(
       report,
       `Checks failed after rebasing ${branch} onto main. ` +
@@ -291,7 +294,7 @@ async function landFromMain(
 
   await normalize(root, pushId, report);
 
-  if (!(await runRebasedChecks(root, grant, report))) {
+  if (!(await runRebasedChecks(root, pushId, grant, report))) {
     failChecks(
       report,
       "Checks failed after rebase. Fix the issue and re-run ./equin push " +

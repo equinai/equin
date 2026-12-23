@@ -118,6 +118,11 @@ export interface RunChecksOptions {
     advisory: boolean,
   ) => void;
   /**
+   * Called as each check begins; the function it returns, once that check has
+   * settled, whatever it did.
+   */
+  onCheckStart?: (id: string) => () => void;
+  /**
    * Called as the pass advances: once with `done: 0` when the selection is
    * known, then as each check settles. `onCheckDone` cannot say it: it is
    * called for every check together, once the last one has settled.
@@ -909,6 +914,7 @@ export async function runChecks(
         // (`CheckRunProgress.queued`).
         const wallStart = performance.now();
         progress.checkStarted(check.id);
+        const onSettled = options.onCheckStart?.(check.id);
         if (--notStarted === 0) holds.admissionClosed();
         const holder = holds.forCheck();
         const observations: CheckObservation[] = [];
@@ -964,6 +970,7 @@ export async function runChecks(
             Math.round(queuedMs),
             outcome?.sharedFrom ?? null,
           );
+          onSettled?.();
           options.onProgress?.({
             done: ++settledCount,
             total: selected.length,

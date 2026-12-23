@@ -1,12 +1,16 @@
 import {
   createSlowWaits,
   recordWaits,
-  serveChildWaits,
+  serveChildReports,
   UNRECORDED,
   type Wait,
   type WaitOn,
 } from "@plugins/packages/plugins/wait-record/core";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
+import {
+  readStartedBy,
+  setStartedBy,
+} from "@plugins/packages/plugins/started-by/core";
 import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import type {
   HostPoolId,
@@ -24,6 +28,7 @@ import {
 import {
   advanceSleeps,
   hasPhases,
+  opOwner,
   waitingStepName,
   type OpCount,
   type OpEvent,
@@ -85,6 +90,8 @@ export interface OpProfilerOptions {
    * (direct ops under `EQUIN_OP_OPPORTUNISTIC`). Omitted: `false`.
    */
   opportunistic?: boolean;
+  /** The script an `e2e` or `script` op runs, or a project's command. */
+  subject?: string;
   /**
    * When the op really began, for one started by an earlier process (a push's
    * rebase stub): both clocks read THERE, at that instant. Omitted: now.
@@ -97,10 +104,11 @@ export interface OpProfilerOptions {
    */
   sink?: (event: OpEvent) => void;
   /**
-   * Hear the waits of the processes this op starts (packages/wait-record
-   * `serveChildWaits`). Defaults to yes for an op writing the real log.
+   * Hear what the processes this op starts report (packages/wait-record
+   * `serveChildReports`), and tell them they are part of it (packages/
+   * started-by). Defaults to yes for an op writing the real log.
    */
-  childWaits?: boolean;
+  children?: boolean;
   /**
    * Told of each wait that gets an event of its own as it opens (a lock, a
    * slot, the gate); the returned function is called as it ends.
@@ -268,6 +276,8 @@ export function createOpProfiler<K extends OpKind>(
   opts: OpProfilerOptions,
 ): OpProfiler<K> {
   const conversationId = readEnv("CONVERSATION_ID") ?? null;
+  // Read before this op puts its own answer in the env, for its children.
+  const starter = readStartedBy();
   const sink = opts.sink ?? ((event: OpEvent) => appendOpLogSync(event));
   const readSleep = opts.readSleep ?? readSleepClock;
 
@@ -340,6 +350,15 @@ export function createOpProfiler<K extends OpKind>(
     mode: opts.mode ?? null,
     buildId: opts.buildId ?? null,
     opportunistic: opts.opportunistic ?? false,
+    // Left out when there is nothing to say: older lines have none either.
+    ...(conversationId !== null || starter.by === null
+      ? {}
+      : { startedBy: starter.by }),
+    // A build is its job's run: same id, no parent.
+    ...(starter.parent === null || starter.parent === opts.opId
+      ? {}
+      : { parentId: starter.parent }),
+    ...(opts.subject === undefined ? {} : { subject: opts.subject }),
   });
 
   type Body = OpEvent extends infer E
@@ -514,7 +533,14 @@ export function createOpProfiler<K extends OpKind>(
     atMs: Math.round(startedAtMs - requestedMs),
   });
 
+  /**
+   * The count when the last open step ended, where every reader drops it. The
+   * next step says it again: a test run's files are counted across its runners.
+   */
+  let carriedCount: OpCount | null = null;
+
   const dropCount = (): void => {
+    carriedCount = null;
     if (countTimer !== null) clearTimeout(countTimer);
     countTimer = null;
     pendingCount = null;
@@ -558,13 +584,22 @@ export function createOpProfiler<K extends OpKind>(
       name,
       atMs: Math.round(startWallMs - requestedMs),
     });
+    if (carriedCount !== null) {
+      pendingCount = carriedCount;
+      carriedCount = null;
+      writeCount();
+    }
     return {
       end: (durationMs) => {
         // Already ended, or closed by the terminal, which holds it.
         if (!openSteps.has(open.id)) return;
         const step = closeStep(open, durationMs);
         // The reader drops the count here too (the fold's `step-end`).
-        if (openSteps.size === 0) dropCount();
+        if (openSteps.size === 0) {
+          const count = pendingCount ?? writtenCount ?? carriedCount;
+          dropCount();
+          carriedCount = count;
+        }
         emitLive({ e: "step-end", step: open.id, ...step });
       },
     };
@@ -583,6 +618,7 @@ export function createOpProfiler<K extends OpKind>(
 
   const progress = ({ done, total }: OpCount): void => {
     if (written) return;
+    carriedCount = null;
     const latest = pendingCount ?? writtenCount;
     if (latest?.done === done && latest.total === total) return;
     pendingCount = { done, total };
@@ -595,18 +631,25 @@ export function createOpProfiler<K extends OpKind>(
     }
   };
 
+  /** Nothing is counted any more. Says so only if a count shows. */
+  const clearCount = (): void => {
+    const shown = writtenCount !== null;
+    dropCount();
+    if (shown && !written) emitLive({ e: "count", done: 0, total: 0 });
+  };
+
   /**
-   * A wait with no kind of its own, from this process or a child's: a step, so
-   * any number may be open at once and every reader already knows it.
+   * A step beside the op's own: a wait with no kind of its own, or what a child
+   * process reports. Any number may be open at once.
    */
-  const openWaitingStep = (
-    words: string,
+  const openDetailStep = (
+    name: string,
     atMs: number,
   ): ((durationMs?: number) => void) => {
     // Over: the terminal is written, and nothing may follow it.
     if (written) return () => {};
     const now = clockStamp(Date.now(), null);
-    const step = openStep(waitingStepName(words), {
+    const step = openStep(name, {
       // Another process's clock: never before the op, never after now.
       startedAt: clockStamp(
         Math.min(now.wallMs, Math.max(requestedMs, atMs)),
@@ -624,6 +667,8 @@ export function createOpProfiler<K extends OpKind>(
       }
     };
   };
+  const openWaitingStep = (words: string, atMs: number) =>
+    openDetailStep(waitingStepName(words), atMs);
   const slowWaits = createSlowWaits(openWaitingStep);
 
   // Every lock and slot primitive of this process says here that it makes the
@@ -670,10 +715,18 @@ export function createOpProfiler<K extends OpKind>(
       },
     };
   });
-  const childWaits =
-    (opts.childWaits ?? opts.sink === undefined)
-      ? serveChildWaits(openWaitingStep)
-      : null;
+  let childReports: ReturnType<typeof serveChildReports> | null = null;
+  if (opts.children ?? opts.sink === undefined) {
+    childReports = serveChildReports({
+      onWait: openWaitingStep,
+      onStep: openDetailStep,
+      onCount: (count) => (count === null ? clearCount() : progress(count)),
+    });
+    setStartedBy({
+      by: opOwner({ conversationId, startedBy: starter.by }),
+      parent: opts.opId,
+    });
+  }
 
   return {
     markRequested,
@@ -724,7 +777,7 @@ export function createOpProfiler<K extends OpKind>(
       if (written) return;
       written = true;
       stopRecording();
-      childWaits?.close();
+      childReports?.close();
       dropCount();
       closeOpenWait("aborted");
       // The summary below holds them, so they need no `step-end` of their own.

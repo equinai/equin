@@ -749,6 +749,10 @@ const run: CliAction<[string[]], object> = async (paths) => {
         };
         writeTestStatus(slug, status);
         // The op's live count: test files finished, over both runners.
+        // Its three parts are steps: which one a long run is in. A nested run
+        // has no record of its own.
+        const step = <T>(name: string, fn: () => Promise<T>): Promise<T> =>
+          ctx.profiler ? ctx.profiler.step(name, fn) : fn();
         const filesDone = (done: number): void =>
           ctx.profiler?.progress({ done, total: bun.length + dom.length });
         filesDone(0);
@@ -767,20 +771,22 @@ const run: CliAction<[string[]], object> = async (paths) => {
 
           const bunRun =
             bun.length > 0
-              ? await runBunFiles(bun, {
-                  root,
-                  env,
-                  scratch,
-                  reportPath: bunReport,
-                  grant,
-                  onFilesDone: filesDone,
-                  churn,
-                  samplePath: (index) =>
-                    join(
-                      worktreeDataDir(slug),
-                      `test-wedged-${ctx.opId}-bun-${index}-sample.txt`,
-                    ),
-                })
+              ? await step("bun:test", () =>
+                  runBunFiles(bun, {
+                    root,
+                    env,
+                    scratch,
+                    reportPath: bunReport,
+                    grant,
+                    onFilesDone: filesDone,
+                    churn,
+                    samplePath: (index) =>
+                      join(
+                        worktreeDataDir(slug),
+                        `test-wedged-${ctx.opId}-bun-${index}-sample.txt`,
+                      ),
+                  }),
+                )
               : null;
           const bunExit = bunRun?.exitCode ?? null;
           // `bun x vitest` resolves the repo's own vitest and honors its
@@ -815,31 +821,33 @@ const run: CliAction<[string[]], object> = async (paths) => {
                       domDone,
                       (done) => filesDone(bun.length + done),
                       () =>
-                        runRunner(
-                          "vitest",
-                          [
-                            process.execPath,
-                            "x",
+                        step("vitest", () =>
+                          runRunner(
                             "vitest",
-                            "run",
-                            `--maxWorkers=${share.units}`,
-                            // `default` first: naming any reporter replaces vitest's
-                            // console output unless it is named too.
-                            "--reporter=default",
-                            "--reporter=junit",
-                            "--reporter=./test/vitest-file-count.ts",
-                            `--outputFile.junit=${domReport}`,
-                            `--fsModuleCachePath=${domCache}`,
-                          ],
-                          root,
-                          {
-                            ...env,
-                            ...share.env(),
-                            ...tmpdirEnv(domTmp),
-                            ...testDataRootEnv(asAppPath(domDataRoot)),
-                            [envName("TEST_DOM_FILES")]: domList,
-                            [envName("TEST_DOM_DONE")]: domDone,
-                          },
+                            [
+                              process.execPath,
+                              "x",
+                              "vitest",
+                              "run",
+                              `--maxWorkers=${share.units}`,
+                              // `default` first: naming any reporter replaces vitest's
+                              // console output unless it is named too.
+                              "--reporter=default",
+                              "--reporter=junit",
+                              "--reporter=./test/vitest-file-count.ts",
+                              `--outputFile.junit=${domReport}`,
+                              `--fsModuleCachePath=${domCache}`,
+                            ],
+                            root,
+                            {
+                              ...env,
+                              ...share.env(),
+                              ...tmpdirEnv(domTmp),
+                              ...testDataRootEnv(asAppPath(domDataRoot)),
+                              [envName("TEST_DOM_FILES")]: domList,
+                              [envName("TEST_DOM_DONE")]: domDone,
+                            },
+                          ),
                         ),
                     ),
                   // Every unit the grant holds now (grown during bun:test
@@ -924,16 +932,20 @@ const run: CliAction<[string[]], object> = async (paths) => {
           writeTestStatus(slug, status);
           // The harvest record, by the LEADER only: a run that joined an
           // identical in-flight run (`testFlight`'s adopt) never gets here.
-          if (harvest.ok)
-            await finishHarvest({
-              start: harvest.start,
-              root,
-              slug,
-              opId: ctx.opId,
-              treeHashBefore: treeHash,
-              treeHashAfter: () => computeTreeHash(root),
-              runners: harvested,
-            });
+          if (harvest.ok) {
+            const { start } = harvest;
+            await step("harvest", () =>
+              finishHarvest({
+                start,
+                root,
+                slug,
+                opId: ctx.opId,
+                treeHashBefore: treeHash,
+                treeHashAfter: () => computeTreeHash(root),
+                runners: harvested,
+              }),
+            );
+          }
           // Cleanup, once the verdict and the harvest are written: a failure
           // here must not cost the run its result.
           if (domRun !== null) await pruneVitestModuleCaches();

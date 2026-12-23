@@ -190,11 +190,16 @@ const run: CliAction<[string, string[]], object> = async (script, args) => {
     kind === "e2e"
       ? { max: 1, subject: rel }
       : heavy === null
-        ? { max: 1, admitted: false }
+        ? { max: 1, subject: rel, admitted: false }
         : // One process as large as what it runs: it cannot narrow to a short
           // share, so exactly its units or keep waiting.
           // Reserved its own measured peak, whatever units it is granted.
-          { max: heavy.units, rigid: true, weightBytes: heavy.reserveBytes };
+          {
+            max: heavy.units,
+            subject: rel,
+            rigid: true,
+            weightBytes: heavy.reserveBytes,
+          };
   const outcome = await withDirectOp(kind, opOptions, async (grant, ctx) => {
     const spawnScript = (share: GrantShare | null) =>
       spawnPassthrough(

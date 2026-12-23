@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { isWaitingStep } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
+import { isDetailStep } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import { db } from "@plugins/database/server";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import type { PushBucket } from "../../shared/values";
@@ -72,8 +72,8 @@ export async function loadStepBreakdown({ bucket }: { bucket: PushBucket }) {
       };
       buckets.set(r.bucket, entry);
     }
-    // A wait's time is already in the step that waited.
-    if (r.name !== null && r.ms !== null && !isWaitingStep(r.name))
+    // A wait's or one check's time is already in the step it is inside.
+    if (r.name !== null && r.ms !== null && !isDetailStep(r.name))
       entry.sums[STEP_GROUPS[r.name] ?? "other"] += r.ms;
   }
 

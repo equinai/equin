@@ -256,6 +256,7 @@ describe("withDirectOp — top-level path", () => {
       `acquire-e2e:script:background:normal:1:e2e e2e/shot.ts (wt-a)`,
     );
     expect(h.events.some((e) => e.startsWith("acquire:"))).toBe(false);
+    expect(terminalOf(h.records)?.subject).toBe("e2e/shot.ts");
   });
 
   test("an unadmitted script op is recorded but not admitted: no grant, marker and log intact", async () => {

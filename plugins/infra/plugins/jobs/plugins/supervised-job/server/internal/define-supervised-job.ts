@@ -36,7 +36,12 @@ import {
 } from "./run/registry";
 import { startSupervisedRun } from "./run/supervisor";
 import { spawnClaimedRun } from "./spawn-claimed";
-import { runStepsBody, type RunStep, type SupervisedJobSpawn } from "./steps";
+import {
+  runStepsBody,
+  spawnEnv,
+  type RunStep,
+  type SupervisedJobSpawn,
+} from "./steps";
 import { runEnded } from "./tables-run-ended";
 import {
   acrossSwitchEnv,
@@ -733,7 +738,7 @@ async function runSingleChildJob<I>(opts: {
                 runId,
                 argv: command.argv,
                 cwd: command.cwd,
-                envOverrides: { ...opts.switchEnv, ...command.envOverrides },
+                envOverrides: spawnEnv(command, runId, opts.switchEnv),
               }),
             closeRow: ledger.closeRow,
           },
@@ -866,7 +871,7 @@ async function runStepsJob<I>(
           runId: childId,
           argv: spawn.argv,
           cwd: spawn.cwd,
-          envOverrides: { ...switchEnv, ...spawn.envOverrides },
+          envOverrides: spawnEnv(spawn, childId, switchEnv),
         }),
       body: (step) => body(input, { runId, step, ctx }),
     });

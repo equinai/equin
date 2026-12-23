@@ -29,7 +29,10 @@ row, its kill line and its `check-<id>.log` transcript, so adopting a parent's
 would collide.
 
 A top-level run also records its count, checks settled of checks selected, from
-the runner's `onProgress`; a nested one has no profiler, so it writes nothing.
+the runner's `onProgress`; a nested one has no profiler, so it writes nothing
+itself. It tells the build or push it runs in its count, and which checks
+hold the pass up: each of the last three still running, once it has kept the
+pass waiting 10 s (`cli/last-checks.ts`).
 
 ## Identical concurrent checks share one run
 

@@ -186,9 +186,10 @@ export interface DirectOpOptions<K extends OpKind = OpKind> {
    */
   weightBytes?: number;
   /**
-   * What this op runs, in words — an e2e run's script path. Joined with the
-   * checkout as the words its `e2e` slot is held under (`withE2eGrant`'s
-   * `holder`), so a browser call or e2e run queued behind it names it.
+   * What this op runs, in words — a script's path. Recorded on the op, and for
+   * an e2e run joined with the checkout as the words its `e2e` slot is held
+   * under (`withE2eGrant`'s `holder`), so a browser call or e2e run queued
+   * behind it names it.
    */
   subject?: string;
   /**
@@ -550,6 +551,7 @@ export async function withDirectOp<K extends OpKind>(
         opSlug: slug,
         lane,
         opportunistic,
+        subject: opts.subject,
       });
 
   // The marker first, THEN `requested`: an op in the log with no locked marker

@@ -1,6 +1,6 @@
 {
-  "id": "6194d77b-2032-4625-82ab-2f9e74061807",
-  "prevId": "1f49e7fc-4c2d-43d9-a828-90ec798caf1e",
+  "id": "69d3bc67-0e24-4666-b0fb-1f43a5f0b24b",
+  "prevId": "6194d77b-2032-4625-82ab-2f9e74061807",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16640,6 +16640,24 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "started_by": {
+          "name": "started_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "granted_at": {
           "name": "granted_at",

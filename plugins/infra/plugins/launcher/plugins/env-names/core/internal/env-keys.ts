@@ -133,7 +133,9 @@ export const RUNTIME_WITHHELD_ENV = {
     "a host CPU admission grant, set by a grant holder for the subprocess it spawns (infra/host/host-admission grant.ts)",
   LANE: "the admission lane of a CLI op, set by the op for the subprocesses it spawns (cli/op-runtime lane.ts)",
   OP_WAITS:
-    "the unix socket a running operation hears its child processes' waits on, set by that operation in its own env for the processes it starts (packages/wait-record serveChildWaits) and gone with it",
+    "the unix socket a running operation hears its child processes on (their waits, a check pass's count and slow checks), set by that operation in its own env for the processes it starts (packages/wait-record serveChildReports) and gone with it",
+  OP_STARTED_BY:
+    "who started this process (an agent, the user or equin) and the job run or operation it is part of, set for the process it spawns by the supervised-job supervisor, by main's convergence run and by a running operation (packages/started-by), and recorded on the operation that reads it",
   BUILD_ID:
     "the build_runs row a build writes to, set for the build it spawns by whoever claimed that row: the backend (build/machine run-build.ts) or main's convergence run (cli/build converge.ts)",
   BUILD_SLOT:

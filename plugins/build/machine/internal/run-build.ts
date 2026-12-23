@@ -157,6 +157,7 @@ export const buildJob = defineSupervisedJob({
       envOverrides: {
         ...envEntries({ BUILD_ID: runId, BUILD_DETACHED: "1" }),
       },
+      startedBy: input.trigger === "manual" ? "user" : "equin",
     };
   },
 

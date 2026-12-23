@@ -2,5 +2,5 @@
   "name": "@equin/plugin-packages-wait-record",
   "private": true,
   "version": "0.0.1",
-  "description": "Waits recorded by what makes them: a lock or slot primitive calls askWait(on) and says when it is blocked and how it ended; the operation running in this process (recordWaits) or, over a unix socket, in a parent process (serveChildWaits) records it. No operation: nothing is recorded and nothing is paid."
+  "description": "Waits recorded by what makes them: a lock or slot primitive calls askWait(on) and says when it is blocked and how it ended; the operation running in this process (recordWaits) or, over a unix socket, in a parent process (serveChildReports) records it. The same socket carries what else a child tells that operation: its slow steps and its count (parentOp). No operation: nothing is recorded and nothing is paid."
 }

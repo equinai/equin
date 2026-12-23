@@ -257,7 +257,7 @@ export async function startProjectRun(
           .returning();
         if (inserted === undefined)
           throw new Error(`project_runs: insert of ${runId} returned no row`);
-        await projectRunJob.enqueue({ runId }, { tx });
+        await projectRunJob.enqueue({ runId, purpose }, { tx });
         return inserted;
       });
       return { kind: "started", run: row };

@@ -44,7 +44,7 @@ per test file, at most `cpuBudget().B`; the acquire hands back what it could
 get), and each runner in turn spends all of it: bun:test as that many
 concurrent one-file processes, vitest as `--maxWorkers=<units>`.
 
-Its op records one count, test files done of all files, over both runners.
+Its op records three steps, `bun:test`, `vitest` and `harvest`, and one count, test files done of all files, over both runners.
 bun:test files count as their processes end. vitest's are followed live: a small
 reporter (`test/vitest-file-count.ts`) appends one byte per finished file to a
 file in the run's scratch dir, which the command follows (`cli/dom-file-count.ts`).

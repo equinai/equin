@@ -10,6 +10,7 @@ import {
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import {
   LANES,
+  OP_STARTERS,
   PUSH_MODES,
   TERMINAL_OUTCOMES,
   WAIT_KIND_IDS,
@@ -131,6 +132,9 @@ export function stateToRow(s: OpFoldState): OpInsert | null {
     buildId: s.identity.buildId,
     pid: s.identity.pid,
     opportunistic: s.identity.opportunistic,
+    startedBy: knownOrNull(OP_STARTERS, s.identity.startedBy, "starter", id),
+    parentId: s.identity.parentId,
+    subject: s.identity.subject,
     requestedAt: new Date(s.requestedAt),
     grantedAt: s.grantedAt === null ? null : new Date(s.grantedAt),
     completedAt: s.completedAt === null ? null : new Date(s.completedAt),
@@ -162,7 +166,7 @@ const UPSERT_SET = Object.fromEntries(
     .map(([key, col]) => [key, sql.raw(`excluded."${col.name}"`)]),
 );
 
-/** Rows per INSERT: 28 columns each, far under Postgres' 65535 bind params. */
+/** Rows per INSERT: 31 columns each, far under Postgres' 65535 bind params. */
 const UPSERT_CHUNK = 500;
 /** Ids per `IN (…)` lookup. */
 const LOOKUP_CHUNK = 1000;

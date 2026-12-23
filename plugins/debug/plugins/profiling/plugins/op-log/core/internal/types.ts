@@ -2,6 +2,7 @@ import type {
   Lane,
   Priority,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
+import type { Starter } from "@plugins/packages/plugins/started-by/core";
 import type { OpKind } from "@plugins/infra/plugins/worktree/core";
 
 // The one durable record for every op that competes for a host resource. Before
@@ -284,15 +285,26 @@ export interface OpIdentity {
    * priority, and not counted as work by the host idle signal.
    */
   opportunistic: boolean;
+  /**
+   * Who started it, when it was told (packages/started-by). `null`: not known.
+   * Read it through `opOwner`: an op of a conversation is its agent's.
+   */
+  startedBy: Starter | null;
+  /** The job run or operation it is part of; `null` when none is known. */
+  parentId: string | null;
+  /** The script an `e2e` or `script` op runs, or a project's command. */
+  subject: string | null;
 }
 
+/** The fields a writer leaves out when it has nothing to say. */
+type OptionalOnWire = "opportunistic" | "startedBy" | "parentId" | "subject";
+
 /**
- * The identity as the WIRE carries it: `opportunistic` is absent from a line an
- * older writer appended, which reads as `false`.
+ * The identity as the WIRE carries it. An older writer's line has none of the
+ * optional fields: `opportunistic` then reads as `false`, the others as `null`.
  */
-export type WireOpIdentity = Omit<OpIdentity, "opportunistic"> & {
-  opportunistic?: boolean;
-};
+export type WireOpIdentity = Omit<OpIdentity, OptionalOnWire> &
+  Partial<Pick<OpIdentity, OptionalOnWire>>;
 
 /**
  * The self-contained terminal: identity, timing, every wait, outcome, steps. A
@@ -379,6 +391,7 @@ export type OpEvent = OpEventBase &
     /**
      * Not `progress`: an unpushed checkout once wrote events of that name
      * without a count into the shared log (2026-11-23), still skipped as unknown.
+     * A `total` of 0 means nothing is counted any more.
      */
     | ({ e: "count" } & OpCount)
     | { e: "completed"; by: OpClosedBy; summary: OpSummary }
@@ -490,6 +503,9 @@ export interface OpRecord {
   mode: "worktree" | "from-main" | null;
   buildId: string | null;
   pid: number | null;
+  startedBy: Starter | null;
+  parentId: string | null;
+  subject: string | null;
   requestedAt: string;
   grantedAt: string;
   completedAt: string | null;

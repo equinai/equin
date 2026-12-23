@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-packages-started-by",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Who started this process, told through one env entry: startedByEnv({ by, parent }) for the spawn (an agent, the user or equin itself, and the id of the job run or operation it is part of), readStartedBy() in the child. An entry that is missing or not one of these reads as not known, never as a guess. A leaf with no npm package."
+}

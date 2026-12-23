@@ -1,7 +1,25 @@
-import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
+import {
+  afterEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
+import { connect } from "node:net";
+import {
+  readEnv,
+  setEnv,
+  unsetEnv,
+} from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import {
+  readStartedBy,
+  setStartedBy,
+} from "@plugins/packages/plugins/started-by/core";
 import {
   foldOpLines,
   liveTimes,
+  opOwner,
   type OpEvent,
   type OpSummary,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
@@ -565,7 +583,7 @@ describe("the locks and slots of the process record their own waits", () => {
   const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const start = <K extends "build" | "test" | "push">(
     kind: K,
-    more: { childWaits?: boolean } = {},
+    more: { children?: boolean } = {},
   ) => {
     const records: OpEvent[] = [];
     const p = createOpProfiler(kind, {
@@ -671,6 +689,22 @@ describe("the locks and slots of the process record their own waits", () => {
     expect(records.at(-1)?.e).toBe("completed");
   });
 
+  test("a count goes on from one step to the next, and ends with the op", () => {
+    const { p, records } = start("test");
+    p.markGranted();
+    const shown = () => foldOpLines(records).get("op-test")?.progress ?? null;
+    const bun = p.openStep("bun:test");
+    p.progress({ done: 3, total: 5 });
+    // Owed, not written yet: at most one every 5 s.
+    p.progress({ done: 4, total: 5 });
+    bun.end();
+    const vitest = p.openStep("vitest");
+    expect(shown()).toMatchObject({ done: 4, total: 5 });
+    vitest.end();
+    p.write();
+    expect(records.filter((e) => e.e === "count")).toHaveLength(2);
+  });
+
   test("a test run's own units are not recorded", async () => {
     const { p, records } = start("test");
     const wait = askWait({ kind: "grant-units" });
@@ -744,5 +778,145 @@ describe("the locks and slots of the process record their own waits", () => {
     wait.blocked();
     wait.end("acquired");
     expect(records.at(-1)?.e).toBe("completed");
+  });
+});
+
+describe("who started the op, and what it runs", () => {
+  afterEach(() => {
+    unsetEnv("OP_STARTED_BY");
+    unsetEnv("CONVERSATION_ID");
+  });
+  const record = (opts: { subject?: string; children?: boolean } = {}) => {
+    const records: OpEvent[] = [];
+    const p = createOpProfiler("e2e", {
+      ...baseOpts,
+      sink: (r) => records.push(r),
+      ...opts,
+    });
+    p.markRequested();
+    const told = readStartedBy();
+    p.write();
+    const summary = summaryOf(records);
+    // The first line and the terminal say the same.
+    const said = (of: object) =>
+      Object.entries(of).filter(([key]) =>
+        ["startedBy", "parentId", "subject"].includes(key),
+      );
+    expect(said(records[0]!)).toEqual(said(summary));
+    return { summary, told, state: foldOpLines(records).get("op-test")! };
+  };
+
+  test("a job's child is equin's, and says so to its own children", () => {
+    setStartedBy({ by: "equin", parent: "sjr-1" });
+    const { summary, told, state } = record({
+      subject: "scripts/y.ts",
+      children: true,
+    });
+    expect(summary).toMatchObject({ startedBy: "equin", parentId: "sjr-1" });
+    expect(state.identity).toMatchObject({
+      startedBy: "equin",
+      parentId: "sjr-1",
+      subject: "scripts/y.ts",
+    });
+    expect(opOwner(state.identity!)).toBe("equin");
+    expect(told).toEqual({ by: "equin", parent: "op-test" });
+  });
+
+  test("in a conversation it is the agent's, whatever it inherited", () => {
+    setStartedBy({ by: "equin", parent: null });
+    setEnv("CONVERSATION_ID", "conv-1");
+    const { summary, told, state } = record({ children: true });
+    expect("startedBy" in summary).toBe(false);
+    expect(opOwner(state.identity!)).toBe("agent");
+    expect(told).toEqual({ by: "agent", parent: "op-test" });
+  });
+
+  test("told nothing, or nonsense, it writes nothing and guesses nothing", () => {
+    for (const raw of [null, "{{"]) {
+      if (raw !== null) setEnv("OP_STARTED_BY", raw);
+      const { summary, state } = record();
+      for (const key of ["startedBy", "parentId", "subject"])
+        expect(key in summary).toBe(false);
+      expect(state.identity).toMatchObject({
+        startedBy: null,
+        parentId: null,
+        subject: null,
+      });
+      expect(opOwner(state.identity!)).toBeNull();
+    }
+  });
+
+  test("a build is its job's run, not a child of itself", () => {
+    setStartedBy({ by: "user", parent: "op-test" });
+    expect("parentId" in record().summary).toBe(false);
+  });
+});
+
+describe("the check pass of a child process", () => {
+  const until = async (ok: () => boolean): Promise<void> => {
+    const deadline = performance.now() + 5_000;
+    while (!ok()) {
+      if (performance.now() > deadline) throw new Error("not within 5 s");
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  };
+
+  test("its count shows while it runs and goes with it, other steps still open", async () => {
+    const records: OpEvent[] = [];
+    const p = createOpProfiler("build", {
+      ...baseOpts,
+      sink: (r) => records.push(r),
+      children: true,
+    });
+    const state = () => foldOpLines(records).get("op-test")!;
+    p.markGranted();
+    const bundle = p.openStep("build:frontend/bundle");
+    const pass = p.openStep("build:checks/pass");
+    const child = connect(readEnv("OP_WAITS")!);
+    child.write('{"e":"count","done":4,"total":41}\n');
+    child.write(
+      `{"e":"step","id":1,"name":"check/type-check","atMs":${Date.now()}}\n`,
+    );
+    await until(() => state().openSteps.length === 3);
+    expect(state().progress).toEqual({ done: 4, total: 41 });
+    child.destroy();
+    await until(() => state().openSteps.length === 2);
+    await until(() => state().progress === null);
+    pass.end();
+    bundle.end();
+    p.complete("success");
+    p.write();
+    expect(records.at(-1)?.e).toBe("completed");
+    expect(summaryOf(records).steps.map((s) => s.name)).toEqual([
+      "check/type-check",
+      "build:checks/pass",
+      "build:frontend/bundle",
+    ]);
+  });
+
+  test("a log that cannot be written costs neither the op nor the child", async () => {
+    const errors = spyOn(console, "error").mockImplementation(() => {});
+    let heard = 0;
+    const p = createOpProfiler("push", {
+      ...baseOpts,
+      sink: (r) => {
+        if (r.e === "requested" || r.e === "completed") return;
+        heard++;
+        throw new Error("disk full");
+      },
+      children: true,
+    });
+    p.markRequested();
+    const child = connect(readEnv("OP_WAITS")!);
+    child.write('{"e":"count","done":4,"total":41}\n');
+    child.write('{"e":"step","id":1,"name":"check/a","atMs":1}\n');
+    await until(() => heard > 0);
+    child.end();
+    await new Promise((r) => setTimeout(r, 50));
+    p.complete("success");
+    p.write();
+    expect(heard).toBe(1);
+    expect(errors).toHaveBeenCalledTimes(1);
+    errors.mockRestore();
   });
 });

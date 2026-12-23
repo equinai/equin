@@ -59,6 +59,8 @@ import {
   type HostCheckPayload,
 } from "@plugins/reports/plugins/host-check/core";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
+import { parentOp } from "@plugins/packages/plugins/wait-record/core";
+import { reportPassTo } from "./last-checks";
 
 /**
  * Deliver each failing check's verdict as a `host-check` report through the
@@ -507,6 +509,10 @@ const run: CliAction<
         : undefined;
       installRecordStore(verification?.store ?? sharedRecords);
       const { profiler } = ctx;
+      // A nested pass writes no record: the op that started it does, from what
+      // this one tells it.
+      const parent = ctx.nested ? parentOp() : null;
+      const report = parent === null ? null : reportPassTo(parent);
       const failures: { id: string; result: CheckResult }[] = [];
       const inconclusive: string[] = [];
       const runOpts: RunChecksOptions = {
@@ -546,7 +552,8 @@ const run: CliAction<
           );
         },
         // The op's live count: checks settled of those selected.
-        onProgress: profiler?.progress,
+        onProgress: profiler?.progress ?? report?.onProgress,
+        onCheckStart: report?.onCheckStart,
         noCache,
         treeHash,
         // `--no-cache` means "really run": every grep runs whole as well.

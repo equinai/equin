@@ -188,13 +188,23 @@ export const waitingStepName = (words: string): string =>
   `${WAITING_GROUP}/${words}`;
 
 /**
- * Whether a step is a recorded wait. It overlaps the step whose work waited, so
- * a sum over an op's steps leaves these out.
+ * A check that holds up the pass an op runs in a child process, beside the step
+ * that is the whole pass: `check/type-check`. In no phase, like a wait.
  */
-export const isWaitingStep = (name: string): boolean =>
-  name.startsWith(`${WAITING_GROUP}/`);
+export const checkStepName = (checkId: string): string =>
+  `${CHECK_GROUP}/${checkId}`;
+
+/**
+ * Whether a step is a detail of another: a recorded wait, or one check of a
+ * pass. It overlaps the step it is inside, so a sum over an op's steps leaves
+ * these out.
+ */
+export const isDetailStep = (name: string): boolean =>
+  name.includes("/") && DETAIL_GROUPS.includes(stepGroup(name));
 
 const WAITING_GROUP = "waiting";
+const CHECK_GROUP = "check";
+const DETAIL_GROUPS: readonly string[] = [WAITING_GROUP, CHECK_GROUP];
 
 const stepGroup = (name: string): string => {
   const slash = name.indexOf("/");
