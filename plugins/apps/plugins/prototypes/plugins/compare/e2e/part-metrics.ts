@@ -54,6 +54,7 @@ import { pageLifecycleScript } from "@plugins/infra/plugins/mcp/plugins/browser/
 import { compareChildren, type ChildReading } from "./children";
 import { positionParents, type Box, type Placed } from "./positions";
 import { TREE_ELEMENTS_GLOBAL } from "./tree";
+import type { SideMeasure } from "./compared";
 import type {
   Callsite,
   TokenValue,
@@ -2033,17 +2034,22 @@ export interface CoveredKinds {
 /** What the run measured of the mock, and what it did not. */
 export interface Coverage extends CoverageInPage {
   mapped: number;
+  /** Kinds the matcher only found missing or extra: neither measured nor a hole. */
+  reported: number;
   total: number;
 }
 
 /**
- * One side's coverage, counting the kinds its measuring pass read — none
- * with no mapping at all.
+ * One side's coverage: the kinds the matcher's pairs compared (`matched`,
+ * ./compared.ts) and those the mapping's entries read (none with no mapping).
+ * A kind with an instance nothing compared is unmeasured, whatever else read
+ * another of it.
  */
 export async function measureCoverage(
   scope: MetricsScope,
   side: "mock" | "app",
   covered: CoveredKinds | null,
+  matched: SideMeasure,
   sampleContent: readonly string[],
   /** What this side draws and the other does not, decided (a `mock` / `app` decision): whole subtrees left out. */
   sideOnly: readonly string[] = [],
@@ -2051,9 +2057,13 @@ export async function measureCoverage(
   openSideOnly: readonly string[] = [],
 ): Promise<Coverage> {
   await scope.frame.evaluate(installPageKit, MAX_CHILDREN_IN_PAGE);
+  const holes = new Set(matched.unmeasured);
   const res = await scope.frame.evaluate(coverageInPage, {
     root: scope.root,
-    covered: [...(covered?.resting ?? [])],
+    covered: [...new Set([...(covered?.resting ?? []), ...matched.measured])]
+      // The mapping reads one instance; a hole is another nothing looked at.
+      .filter((k) => !holes.has(k)),
+    reported: matched.reported,
     hoverCovered: [...(covered?.hovered ?? [])],
     sampleContent: [...sampleContent],
     sideOnly: [...sideOnly],
@@ -2063,6 +2073,7 @@ export async function measureCoverage(
   return {
     ...res,
     mapped: res.kinds.filter((k) => k.covered).length,
+    reported: res.kinds.filter((k) => !k.covered && k.reported).length,
     total: res.kinds.length,
   };
 }
@@ -2077,18 +2088,21 @@ export function coverageText(
   c: Coverage,
   side: "mock" | "app",
   notes: ReadonlyMap<string, string>,
+  /** Per area, how much was compared (./compared.ts `measureText`). */
+  areas: readonly string[] = [],
 ): string {
   const out: string[] = [];
   const instances = c.kinds.reduce((n, k) => n + k.count, 0);
   out.push(
-    `coverage ${side === "mock" ? "(mock)" : "(app) "}: ${c.mapped} of ${c.total} visible ${side} element kinds measured (${instances} elements)`,
+    `coverage ${side === "mock" ? "(mock)" : "(app) "}: ${c.mapped} of ${c.total} visible ${side} element kinds measured (${instances} elements)${c.reported > 0 ? `, ${c.reported} only missing or extra` : ""}`,
+    ...areas,
   );
-  const unmapped = c.kinds.filter((k) => !k.covered);
+  const unmapped = c.kinds.filter((k) => !k.covered && !k.reported);
   if (unmapped.length > 0) {
     out.push(
       side === "mock"
-        ? `  not measured (${unmapped.length}) — map each, or the run does not judge it:`
-        : `  drawn by the app, read by no entry (${unmapped.length}) — each is its mock counterpart's to map, or a thing the mock does not draw:`,
+        ? `  not measured (${unmapped.length}) — pair each (a "match" pin) or map it, or the run does not judge it:`
+        : `  drawn by the app, compared with nothing (${unmapped.length}) — pair each with its mock counterpart (a "match" pin), or decide it (on: app):`,
     );
     const w = Math.min(64, Math.max(...unmapped.map((k) => k.display.length)));
     for (const k of unmapped) {
@@ -2104,7 +2118,7 @@ export function coverageText(
   if (c.unmappedParts.length > 0) {
     out.push(
       side === "mock"
-        ? `  unmapped parts, largest first — each is values left off until an entry maps it or a decision covers it:`
+        ? `  unmeasured parts, largest first — nothing looked at each until a pin pairs it, an entry maps it or a decision covers it:`
         : `  unread parts of the app, largest first:`,
     );
     out.push(...unmappedPartsText(c.unmappedParts, UNMAPPED_PARTS_SHOWN));

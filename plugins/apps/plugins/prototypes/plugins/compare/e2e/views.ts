@@ -178,6 +178,7 @@ async function kindsOf(
   const res = await page.evaluate(coverageInPage, {
     root: null,
     covered: [],
+    reported: [],
     hoverCovered: [],
     sampleContent: exclude.sampleContent,
     sideOnly: exclude.mockOnly,

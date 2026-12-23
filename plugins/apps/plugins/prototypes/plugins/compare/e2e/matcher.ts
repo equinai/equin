@@ -15,8 +15,9 @@
 //             alt (the mock's "≡ Queue" pill and the app's icon button
 //             labelled "Queue");
 //   group     repeated siblings (rows ×38, rows ×27): the groups pair, and
-//             one representative of each is compared — the rest are the
-//             same part with other content;
+//             a representative of each is compared — the rest are the
+//             same part with other content, and a member drawing something
+//             no compared one does is compared too (`also`);
 //   order     inside a paired container, between elements already paired,
 //             the elements left pair in order when they play the same role
 //             (the mock's Play disc between Previous and Next meets the
@@ -37,6 +38,7 @@
 // equally, in order.
 
 import type { ElementTree, NodeRole, TreeNode } from "./tree";
+import { lookKeys } from "./compared";
 import { colorDistance } from "./values";
 
 export type How =
@@ -72,6 +74,8 @@ export interface GroupPair {
   mock: number[];
   app: number[];
   rep: { mock: number; app: number };
+  /** Further members compared, each for a look no compared one has (`compareEveryLook`). */
+  also: { mock: number; app: number }[];
   area: string;
   /**
    * Its members are labels, not content: every member of one side pairs by
@@ -98,8 +102,10 @@ export interface Leftover {
 export interface Absorbed {
   side: "mock" | "app";
   id: number;
-  /** The paired node on the other side drawing it itself. */
+  /** The paired node on the other side drawing it itself; for a `surface`, its own side's paired node. */
   by: number;
+  /** A wrapper on its paired ancestor's own box, read as that ancestor's surface. */
+  surface?: true;
 }
 
 export interface MatchResult {
@@ -270,6 +276,15 @@ function regionNode(
   return best?.id ?? null;
 }
 
+/** A folded member of a repeated group, as `compareEveryLook` weighs it. */
+interface FoldedMember {
+  id: number;
+  fresh: number;
+  all: number;
+  roles: string;
+  words: ReadonlySet<string>;
+}
+
 // --- the matcher -------------------------------------------------------------
 
 export function matchTrees(arg: {
@@ -416,18 +431,180 @@ export function matchTrees(arg: {
   }
 
   // 3–5 per scope, then containers by contents, until nothing pairs.
-  for (;;) {
-    while (queue.length > 0) {
-      const [sm, sa] = queue.shift()!;
-      byName(sm, sa);
-      byGroup(sm, sa);
-      byOrder(sm, sa);
+  const looksM = lookKeys(M.nodes);
+  const looksA = lookKeys(A.nodes);
+  do {
+    for (;;) {
+      while (queue.length > 0) {
+        const [sm, sa] = queue.shift()!;
+        byName(sm, sa);
+        byGroup(sm, sa);
+        byOrder(sm, sa);
+      }
+      if (!byContents()) break;
     }
-    if (!byContents()) break;
-  }
-  foldSiblingGroups(M, m2a, coveredM, pairedGroupsM, "mock");
-  foldSiblingGroups(A, a2m, coveredA, pairedGroupsA, "app");
+    foldSiblingGroups(M, m2a, coveredM, pairedGroupsM, "mock");
+    foldSiblingGroups(A, a2m, coveredA, pairedGroupsA, "app");
+  } while (compareEveryLook());
   pairNestedBoxes();
+
+  /**
+   * One more member of a repeated group to compare: a folded member drawing
+   * something — an artist line, a chip, an avatar — of a place and look that
+   * no element left standing has, so that nothing looked at it. It pairs with
+   * the other side's folded member of about the same size, holding no pair
+   * made elsewhere, that is most surely the same thing: the one saying the
+   * same words (the same song), else holding the same kinds of element, else
+   * drawing the most such looks too, else the most looks at all (the fullest
+   * row: a song without an artist says nothing of how the app draws one).
+   * What it then holds pairs by the same rules, or is reported missing or
+   * extra. False when no look is left, or no
+   * group has a member left on both sides to show it (./compared.ts then
+   * names it unmeasured). Each call unfolds a look for good, so it ends.
+   */
+  function compareEveryLook(): boolean {
+    const unseen = (
+      looks: readonly (string | null)[],
+      covered: Set<number>,
+    ): Set<string> => {
+      const seen = new Set<string>();
+      const all = new Set<string>();
+      looks.forEach((k, id) => {
+        if (k !== null) (covered.has(id) ? all : seen).add(k);
+      });
+      return new Set([...all].filter((k) => !seen.has(k)));
+    };
+    const newM = unseen(looksM, coveredM);
+    const newA = unseen(looksA, coveredA);
+    if (newM.size + newA.size === 0) return false;
+    /**
+     * A group's folded members, each with the looks it draws (the unseen
+     * ones, and all), the kinds of element it holds, and the words only it
+     * says among them ("youtube", said by every row, tells none apart).
+     */
+    const folded = (
+      side: Side,
+      paired: Map<number, number>,
+      covered: Set<number>,
+      looks: readonly (string | null)[],
+      fresh: ReadonlySet<string>,
+      members: readonly number[],
+    ): FoldedMember[] => {
+      const saidBy = new Map<string, number>();
+      const out = members
+        .filter((id) => covered.has(id) && !paired.has(id))
+        .map((id) => {
+          const has = new Set<string>();
+          const roles = new Set<string>();
+          const words = new Set<string>();
+          const stack = [id];
+          while (stack.length > 0) {
+            const k = stack.pop()!;
+            const n = side.nodes[k]!;
+            if (looks[k] !== null) has.add(looks[k]!);
+            if (n.role !== "group") roles.add(n.role);
+            for (const x of n.names) {
+              const key = x.from === "words" ? nameKey(x.text) : null;
+              if (key !== null) words.add(key);
+            }
+            stack.push(...side.kids[k]!);
+          }
+          for (const w of words) saidBy.set(w, (saidBy.get(w) ?? 0) + 1);
+          return {
+            id,
+            fresh: [...has].filter((k) => fresh.has(k)).length,
+            all: has.size,
+            roles: [...roles].sort().join(" "),
+            words,
+          };
+        });
+      return out.map((x) => ({
+        ...x,
+        words: new Set([...x.words].filter((w) => saidBy.get(w) === 1)),
+      }));
+    };
+    let next = null as {
+      gp: GroupPair;
+      m: number;
+      a: number;
+      rank: number[];
+    } | null;
+    /** Whether `x` outranks `y`: the first place they differ decides. */
+    const above = (x: readonly number[], y: readonly number[]): boolean => {
+      const i = x.findIndex((v, k) => v !== y[k]);
+      return i >= 0 && x[i]! > y[i]!;
+    };
+    for (const gp of groupPairs) {
+      const ms = folded(M, m2a, coveredM, looksM, newM, gp.mock);
+      const as = folded(A, a2m, coveredA, looksA, newA, gp.app);
+      for (const m of ms)
+        for (const a of as) {
+          const fresh = m.fresh + a.fresh;
+          if (fresh === 0) continue;
+          let shared = 0;
+          for (const w of m.words) if (a.words.has(w)) shared++;
+          const rank = [
+            shared,
+            m.roles === a.roles ? 1 : 0,
+            fresh,
+            m.all + a.all,
+          ];
+          if (next !== null && !above(rank, next.rank)) continue;
+          // A folded group and an open one, a row and a whole section drawn
+          // by the same wrapper, are not the same part with other content;
+          // and what either holds paired already must sit in the other.
+          if (
+            shapeCost(M.nodes[m.id]!.box, A.nodes[a.id]!.box) > ORDER_SHAPE ||
+            forbidden(m.id, a.id) ||
+            pairedUnder(M, m2a, m.id).some(
+              (x) => !isUnder(A, m2a.get(x)!, a.id),
+            ) ||
+            pairedUnder(A, a2m, a.id).some(
+              (y) => !isUnder(M, a2m.get(y)!, m.id),
+            )
+          )
+            continue;
+          next = { gp, m: m.id, a: a.id, rank };
+        }
+    }
+    if (next === null) return false;
+    unfold(M, m2a, coveredM, next.m);
+    unfold(A, a2m, coveredA, next.a);
+    next.gp.also.push({ mock: next.m, app: next.a });
+    pair(next.m, next.a, "group");
+    return true;
+  }
+
+  /** The paired nodes inside `id`. */
+  function pairedUnder(
+    side: Side,
+    paired: Map<number, number>,
+    id: number,
+  ): number[] {
+    const out: number[] = [];
+    const stack = [...side.kids[id]!];
+    while (stack.length > 0) {
+      const k = stack.pop()!;
+      if (paired.has(k)) out.push(k);
+      stack.push(...side.kids[k]!);
+    }
+    return out;
+  }
+
+  /** Undoes {@link coverGroup}: like it, stops at what is paired, whose insides are settled already. */
+  function unfold(
+    side: Side,
+    paired: Map<number, number>,
+    covered: Set<number>,
+    root: number,
+  ): void {
+    const stack = [root];
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      covered.delete(id);
+      stack.push(...side.kids[id]!.filter((k) => !paired.has(k)));
+    }
+  }
 
   /**
    * One box on one side, two nested on the other (a bar the mock draws as
@@ -515,6 +692,9 @@ export function matchTrees(arg: {
       const key = manySide === A ? "app" : "mock";
       for (const g of groupPairs) {
         if (g.rep[key] === was) g.rep = { ...g.rep, [key]: best };
+        g.also = g.also.map((x) =>
+          x[key] === was ? { ...x, [key]: best } : x,
+        );
         g[key] = g[key].map((id) => (id === was ? best : id));
       }
     }
@@ -569,7 +749,7 @@ export function matchTrees(arg: {
       if (gp === undefined) continue;
       pairedGroups.add(gi);
       // Labels: a named member no word paired is an item of its own, left
-      // uncovered to be reported (pairing is over: nothing pairs it now);
+      // uncovered to be reported, unless a member compared later pairs it;
       // the rest join the group as its content.
       if (gp.labels) {
         const [, rest] = splitWorded(side, members, labelsByWords.get(gp)!);
@@ -787,6 +967,7 @@ export function matchTrees(arg: {
         mock: M.groups[gi]!.filter((id) => !distinctM.has(id)),
         app: A.groups[gj]!.filter((id) => !distinctA.has(id)),
         rep,
+        also: [],
         area: M.area[rep.mock]!,
         ...(labels ? { labels: true as const } : {}),
       };
@@ -999,20 +1180,6 @@ export function matchTrees(arg: {
   /** Containers whose paired nodes sit in one container on the other side. Returns whether any paired. */
   function byContents(): boolean {
     let any = false;
-    const pairedUnder = (
-      side: Side,
-      paired: Map<number, number>,
-      id: number,
-    ): number[] => {
-      const out: number[] = [];
-      const stack = [...side.kids[id]!];
-      while (stack.length > 0) {
-        const k = stack.pop()!;
-        if (paired.has(k)) out.push(k);
-        stack.push(...side.kids[k]!);
-      }
-      return out;
-    };
     for (let m = M.nodes.length - 1; m > 0; m--) {
       if (m2a.has(m) || coveredM.has(m)) continue;
       const inner = pairedUnder(M, m2a, m);
@@ -1053,7 +1220,7 @@ export function matchTrees(arg: {
   }
 
   // 6. What is left.
-  const wrappers: { side: "mock" | "app"; id: number; by: number }[] = [];
+  const wrappers: Absorbed[] = [];
   const sameBoxAsScope = (
     side: Side,
     paired: Map<number, number>,
@@ -1069,8 +1236,10 @@ export function matchTrees(arg: {
     const out: number[] = [];
     const walk = (id: number, inLeftover: boolean): void => {
       for (const k of side.kids[id]!) {
-        if (covered.has(k)) continue;
-        if (paired.has(k)) {
+        // A folded member's insides are folded with it, but one of them can
+        // be paired by its own words (a shelf's title button): what that one
+        // holds is looked at like any pair's.
+        if (covered.has(k) || paired.has(k)) {
           walk(k, false);
           continue;
         }
@@ -1089,6 +1258,7 @@ export function matchTrees(arg: {
             side: side === M ? "mock" : "app",
             id: k,
             by: scopeOf(side, paired, k),
+            surface: true,
           });
           walk(k, false);
           continue;
@@ -1148,10 +1318,33 @@ export function matchTrees(arg: {
       absorbed.push({ side: sideName, id, by: q });
       return false;
     });
+    // Repeated siblings are one leftover, and so is one part drawn in several
+    // members of a group (a source tag in every row's title): the same place
+    // and look, the nth of them in its member.
+    const looks = side === M ? looksM : looksA;
+    const nth = new Map<string, number>();
+    const partKey = (id: number): string => {
+      const own = side.groupOf.get(id);
+      if (own !== undefined) return `g${own}`;
+      const look = looks[id];
+      if (look === null || look === undefined) return `n${id}`;
+      for (
+        let p = side.nodes[id]!.parent;
+        p !== null;
+        p = side.nodes[p]!.parent
+      ) {
+        const g = side.groupOf.get(p);
+        if (g === undefined) continue;
+        const at = `${p} ${look}`;
+        const i = nth.get(at) ?? 0;
+        nth.set(at, i + 1);
+        return `p${g} ${i} ${side.nodes[id]!.decided?.selector ?? ""} ${look}`;
+      }
+      return `n${id}`;
+    };
     const byGroup = new Map<string, number[]>();
     for (const id of tops) {
-      const g = side.groupOf.get(id);
-      const key = g === undefined ? `n${id}` : `g${g}`;
+      const key = partKey(id);
       byGroup.set(key, [...(byGroup.get(key) ?? []), id]);
     }
     return [...byGroup.values()].map((ids) => {
@@ -1318,7 +1511,8 @@ export function nodeText(n: TreeNode): string {
 
 function leftoverText(l: Leftover, side: ElementTree): string {
   const n = side.nodes[l.id]!;
-  return `${nodeText(n)}${l.ids.length > 1 ? ` ×${l.ids.length}` : ""}${l.holds > 0 ? ` (+${l.holds} inside)` : ""}${l.decided ? ` [decided: ${l.decided}]` : ""}`;
+  const names = new Set(l.ids.map((id) => nodeText(side.nodes[id]!)));
+  return `${nodeText(n)}${l.ids.length > 1 ? ` ×${l.ids.length}` : ""}${names.size > 1 ? ` (${names.size} different)` : ""}${l.holds > 0 ? ` (+${l.holds} inside)` : ""}${l.decided ? ` [decided: ${l.decided}]` : ""}`;
 }
 
 /** Per area: how many pairs and how each was made, and what is missing or extra. */
@@ -1382,11 +1576,12 @@ export function matchText(arg: {
   const shown = arg.shown ?? Infinity;
   const undecidedOf = (ls: readonly Leftover[]) =>
     ls.filter((l) => l.decided === undefined).length;
+  const further = r.groups.reduce((n, g) => n + g.also.length, 0);
   const all: Partial<Record<How, number>> = {};
   for (const p of r.pairs) all[p.how] = (all[p.how] ?? 0) + 1;
   const out = [
     `matched areas (mock ↔ app${arg.files ? `; ${arg.files}` : ""}):`,
-    `  ${mock.nodes.length} mock and ${app.nodes.length} app elements: ${r.pairs.length} paired (${byText(all)}), ${r.groups.length} repeated group(s) compared by one representative, ${r.missing.length} missing (${undecidedOf(r.missing)} not decided), ${r.extra.length} extra (${undecidedOf(r.extra)} not decided)`,
+    `  ${mock.nodes.length} mock and ${app.nodes.length} app elements: ${r.pairs.length} paired (${byText(all)}), ${r.groups.length} repeated group(s) compared by a representative${further > 0 ? ` and ${further} further member(s)` : ""}, ${r.missing.length} missing (${undecidedOf(r.missing)} not decided), ${r.extra.length} extra (${undecidedOf(r.extra)} not decided)`,
   ];
   for (const c of r.conflicts) out.push(`  CONFLICT ${c}`);
   for (const s of summarizeByArea(r, mock)) {
@@ -1400,7 +1595,7 @@ export function matchText(arg: {
         );
       for (const g of r.groups.filter((x) => x.area === s.area))
         out.push(
-          `    group    ${nodeText(mock.nodes[g.rep.mock]!)} ×${g.mock.length}  ↔  ${nodeText(app.nodes[g.rep.app]!)} ×${g.app.length}`,
+          `    group    ${nodeText(mock.nodes[g.rep.mock]!)} ×${g.mock.length}  ↔  ${nodeText(app.nodes[g.rep.app]!)} ×${g.app.length}${g.also.map((x) => `\n             also ${nodeText(mock.nodes[x.mock]!)}  ↔  ${nodeText(app.nodes[x.app]!)}`).join("")}`,
         );
     }
     const list = (label: string, ls: Leftover[], side: ElementTree) => {

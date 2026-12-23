@@ -992,8 +992,10 @@ export interface CoverageKind {
   count: number;
   /** What it draws: text, icon, box, control, image. */
   draws: string[];
-  /** Some instance was measured (as an entry, its words, or a drawn child of one). */
+  /** Every visible instance was measured: judged in a pair (or drawn like one that was), or read by a mapping entry. */
   covered: boolean;
+  /** Not measured, but only ever missing or extra: a difference of its own, not a hole. */
+  reported: boolean;
   /** A sample of what it shows, for a reader. */
   sample: string;
 }
@@ -1058,8 +1060,10 @@ export interface CoverageInPage {
 export function coverageInPage(arg: {
   /** The counterpart drawn inline in the page (an exhibit): its frame screen; null = the whole document. */
   root: string | null;
-  /** Kind keys (kindOf) the measuring passes read at rest. */
+  /** Kind keys (kindOf) measured at rest: by the matcher's pairs and the mapping's entries. */
   covered: string[];
+  /** Kind keys the matcher only found missing or extra. */
+  reported: string[];
   /** Kind keys a hover entry read hovered. */
   hoverCovered: string[];
   sampleContent: string[];
@@ -1075,6 +1079,7 @@ export function coverageInPage(arg: {
     arg.root === null ? document.body : document.querySelector(arg.root);
   if (!scope) throw new Error(`coverage: root ${arg.root} not found`);
   const covered = new Set(arg.covered);
+  const reported = new Set(arg.reported);
   const hoverCovered = new Set(arg.hoverCovered);
   // Once per element per call: the :hover pass asks again for every rule
   // matching it, and each answer hit-tests up to nine points.
@@ -1178,6 +1183,7 @@ export function coverageInPage(arg: {
         count: 0,
         draws: [],
         covered: false,
+        reported: false,
         sample: text.length > 24 ? `${text.slice(0, 23)}…` : text,
       };
       kinds.set(k.key, kind);
@@ -1185,6 +1191,11 @@ export function coverageInPage(arg: {
     kind.count++;
     for (const d of draws) if (!kind.draws.includes(d)) kind.draws.push(d);
     if (covered.has(k.key)) kind.covered = true;
+    else if (reported.has(k.key)) {
+      // Missing or extra: gated as that, never listed as unmeasured too.
+      kind.reported = true;
+      continue;
+    }
     drawn.push({ el, key: k.key, covered: covered.has(k.key) });
   }
 

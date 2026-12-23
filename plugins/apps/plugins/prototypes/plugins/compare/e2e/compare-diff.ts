@@ -158,6 +158,12 @@ import {
 import { parseTolerance } from "./values";
 import { areaOf, readAreasInPage } from "./areas";
 import {
+  measureCompared,
+  measureText,
+  unmeasuredAreas,
+  type SideMeasure,
+} from "./compared";
+import {
   causesSummary,
   deltaSinceLast,
   metricsReportText,
@@ -872,7 +878,7 @@ const areaVerdicts: { state: string; lines: string[] }[] = [];
 const rawCounts: { state: string; off: number; total: number }[] = [];
 
 /**
- * What each measured state leaves off the mock — its unmapped parts and the
+ * What each measured state leaves off the mock — its unmeasured parts and the
  * parts its open items (not decided) take out — gathered for the run's
  * closing "account for" block: the list a report must cover, one line per
  * part.
@@ -889,7 +895,7 @@ const accountFor: {
 
 /**
  * The closing block: per state, every part the run left off the mock — the
- * unmapped ones (largest first) and the open items (not decided) with their
+ * unmeasured ones (largest first) and the open items (not decided) with their
  * reasons. A coverage failure listed kinds; agents stopped on it anyway, and
  * their worst misses were in parts they never mapped. This names the parts.
  */
@@ -904,8 +910,8 @@ function accountForText(): string | null {
   if (open.length === 0) return null;
   const out = [
     metricsPath === undefined
-      ? "left off the mock — no --metrics mapping, so nothing below is measured: write one (<app>/e2e/<proto>.parts.json) mapping each part, or deciding it (its decisions):"
-      : "left off the mock — map each part, or decide it in the mapping's decisions; the report lists every one (part, values, decision):",
+      ? "left off the mock — no --metrics mapping, so nothing below can be decided: write one (<app>/e2e/<proto>.parts.json), its pins, entries and decisions covering each part:"
+      : "left off the mock — pair or map each part, or decide it in the mapping's decisions; the report lists every one (part, values, decision):",
   ];
   for (const a of open) {
     out.push(`  [${a.state}]`);
@@ -929,8 +935,24 @@ function accountForText(): string | null {
   return out.join("\n");
 }
 
+/** A state's line in the closing block, made the first time a pass has something for it. */
+function accountEntry(state: string): (typeof accountFor)[number] {
+  let entry = accountFor.find((a) => a.state === state);
+  if (entry === undefined) {
+    entry = { state, parts: [], open: [], atDefaults: [] };
+    accountFor.push(entry);
+  }
+  return entry;
+}
+
 /** The kinds each side's measuring passes read, for the coverage pass: null with no mapping. */
 type SidesCovered = { mock: CoveredKinds; app: CoveredKinds } | null;
+
+/** What the matcher's pairs compared on each side, beside the tree it read. */
+type SidesMatched = Record<
+  "mock" | "app",
+  { measure: SideMeasure; tree: ElementTree }
+>;
 
 /**
  * The part-metrics pass: both documents measured per mapping entry, the table
@@ -1108,8 +1130,8 @@ async function runMetrics(
 }
 
 /**
- * What the run did NOT measure, said every run: every visible mock element
- * kind no mapping entry read (all of them without --metrics), the sample
+ * What the run did NOT measure, said every run: every visible element kind
+ * neither the matcher's pairs nor a mapping entry compared, by area, the sample
  * content the mapping left out and why, what no selector can reach, the hover
  * states not measured hovered, and the scenes this run did not open. Under
  * --fail-on-metrics an unmeasured kind is a FAIL: "N of N values match" over
@@ -1120,6 +1142,7 @@ async function runCoverage(
   r: ReturnType<typeof report>,
   st: RunState,
   covered: SidesCovered,
+  matched: SidesMatched,
 ): Promise<void> {
   const mapping = st.mapping;
   const out = st.out;
@@ -1151,6 +1174,7 @@ async function runCoverage(
     { frame: mockFrame, root: null },
     "mock",
     covered?.mock ?? null,
+    matched.mock.measure,
     sample.map((s) => s.mock),
     mockSide.decided,
     mockSide.open,
@@ -1159,6 +1183,7 @@ async function runCoverage(
     await appMetricsScope(page),
     "app",
     covered?.app ?? null,
+    matched.app.measure,
     sample.flatMap((s) => (s.app === undefined ? [] : [s.app])),
     appSide.decided,
     appSide.open,
@@ -1183,6 +1208,7 @@ async function runCoverage(
         ...sample.map((s): [string, string] => [s.mock, s.note]),
         ...mockSide.notes,
       ]),
+      measureText(matched.mock.measure, matched.mock.tree, nodeText),
     ),
   );
   console.log(
@@ -1195,6 +1221,7 @@ async function runCoverage(
         ),
         ...appSide.notes,
       ]),
+      measureText(matched.app.measure, matched.app.tree, nodeText),
     ),
   );
   const path = `${out}-coverage.json`;
@@ -1207,25 +1234,31 @@ async function runCoverage(
     ) + "\n",
   );
   console.log(`wrote ${path}`);
-  const mockLeft = mock.total - mock.mapped;
-  const appLeft = app.total - app.mapped;
+  const mockLeft = mock.total - mock.mapped - mock.reported;
+  const appLeft = app.total - app.mapped - app.reported;
   if (mapping) {
     undecided.mockParts += mockLeft;
     undecided.appParts += appLeft;
   }
-  accountFor.push({
-    state: st.name,
-    atDefaults: [],
-    parts: mock.unmappedParts,
-    open: mockSide.ds
-      .filter((d) => d.kind === "open")
-      .map((d) => ({
-        selector: selectorOf(d),
-        at: d.at,
-        reason: d.reason,
-        count: countOf(mock, selectorOf(d)),
-      })),
-  });
+  const entry = accountEntry(st.name);
+  entry.parts = mock.unmappedParts;
+  entry.open = mockSide.ds
+    .filter((d) => d.kind === "open")
+    .map((d) => ({
+      selector: selectorOf(d),
+      at: d.at,
+      reason: d.reason,
+      count: countOf(mock, selectorOf(d)),
+    }));
+  /** The areas left thin, then the parts by size. */
+  const left = (c: Coverage, side: "mock" | "app"): string => {
+    const areas = unmeasuredAreas(
+      matched[side].measure,
+      matched[side].tree,
+      nodeText,
+    );
+    return `${areas === "" ? "" : `by area — ${areas}; `}largest part(s): ${largest(c)}`;
+  };
   const largest = (c: Coverage): string =>
     c.unmappedParts
       .filter((p) => !p.container)
@@ -1237,18 +1270,18 @@ async function runCoverage(
       .join("; ");
   if (!mapping) {
     r.note(
-      `${tag(st, "")}chrome not measured: no --metrics mapping (0 of ${mock.total} mock element kinds) — the pixel and colour diff cannot judge chrome when the content differs`,
+      `${tag(st, "")}no --metrics mapping: the pairs are judged (${mock.mapped} of ${mock.total} mock element kinds compared), but no difference can be decided and the run gates none`,
     );
   } else if (failOnMetrics) {
     r.ok(
       tag(st, "every visible mock element kind is measured"),
       mockLeft === 0,
-      `${mockLeft} of ${mock.total} not mapped, in ${mock.unmappedParts.length} part(s) — largest: ${largest(mock)}. Map each, or decide it (a decision on: mock); every one is under "unmapped parts" above`,
+      `${mockLeft} of ${mock.total} compared with nothing — ${left(mock, "mock")}. Pair each (a "match" pin), or decide it (a decision on: mock); every one is under "coverage" above`,
     );
     r.ok(
-      tag(st, "every visible app element kind is read by an entry"),
+      tag(st, "every visible app element kind is measured"),
       appLeft === 0,
-      `${appLeft} of ${app.total} drawn by the app and read by no entry, in ${app.unmappedParts.length} part(s) — largest: ${largest(app)}; listed above`,
+      `${appLeft} of ${app.total} drawn by the app and compared with nothing — ${left(app, "app")}. Pair each (a "match" pin), or decide it (a decision on: app); listed above`,
     );
     const decidedHere = [...mock.sideOnly, ...app.sideOnly].filter(
       (x) => x.count > 0,
@@ -1260,7 +1293,7 @@ async function runCoverage(
     }
   } else if (mockLeft > 0 || appLeft > 0) {
     r.note(
-      `${tag(st, "")}not measured: ${mockLeft} of ${mock.total} mock element kinds in ${mock.unmappedParts.length} part(s) (largest: ${largest(mock)}), ${appLeft} of ${app.total} app element kinds — the metrics judge only what is mapped`,
+      `${tag(st, "")}not measured: ${mockLeft} of ${mock.total} mock element kinds (${left(mock, "mock")}), ${appLeft} of ${app.total} app element kinds (${left(app, "app")})`,
     );
   }
 }
@@ -1274,14 +1307,15 @@ const STRONG: ReadonlySet<How> = new Set<How>(["pin", "text", "name"]);
  * names, repeated groups, order inside a pair, containers by their contents —
  * and every area left printed as missing (the mock draws it, the app not) or
  * extra, per layout area. Under --fail-on-metrics a leftover no decision
- * covers fails the run. Writes `<out>-match.json` (both trees and every pair)
+ * covers fails the run. Returns what the pairs compared of each side, for the
+ * coverage pass. Writes `<out>-match.json` (both trees and every pair)
  * and `<out>-match.txt` (every pair, by area).
  */
 async function runMatch(
   page: Page,
   r: ReturnType<typeof report>,
   st: RunState,
-): Promise<void> {
+): Promise<SidesMatched> {
   const mapping = st.mapping;
   const mockFrame = await iframeIn(screen(page, "A"));
   if (!mockFrame) throw new Error("frame A (the mock) has no live iframe");
@@ -1387,6 +1421,15 @@ async function runMatch(
     app: app.tree,
     tol: metricsTolerance,
   });
+  const sides = { mock: mock.tree, app: app.tree };
+  const measured = (side: "mock" | "app") => ({
+    measure: measureCompared({ tree: sides[side], side, result, verdicts }),
+    tree: sides[side],
+  });
+  const matched: SidesMatched = {
+    mock: measured("mock"),
+    app: measured("app"),
+  };
   const areas = rollUp({ verdicts, result, mock: mock.tree, app: app.tree });
   const crops = await writeCropSheets(page, st, mock.tree, app.tree, verdicts);
   const jsonPath = `${st.out}-match.json`;
@@ -1500,7 +1543,7 @@ async function runMatch(
   const open = [...result.missing, ...result.extra].filter(
     (l) => l.decided === undefined,
   );
-  if (!mapping) return;
+  if (!mapping) return matched;
   undecided.unpaired += open.length;
   const say = (l: (typeof open)[number], tree: typeof mock.tree): string =>
     `${l.area}: ${nodeText(tree.nodes[l.id]!)}${l.ids.length > 1 ? ` ×${l.ids.length}` : ""}`;
@@ -1512,16 +1555,7 @@ async function runMatch(
       .filter((l) => l.decided === undefined)
       .map((l) => say(l, app.tree)),
   };
-  const entry = accountFor.find((a) => a.state === st.name);
-  if (entry) entry.unpaired = unpaired;
-  else
-    accountFor.push({
-      state: st.name,
-      parts: [],
-      open: [],
-      atDefaults: [],
-      unpaired,
-    });
+  accountEntry(st.name).unpaired = unpaired;
   if (failOnMetrics) {
     r.ok(
       tag(st, "every visible area is paired, or decided"),
@@ -1533,6 +1567,7 @@ async function runMatch(
       `${tag(st, "")}${open.length} area(s) missing or extra, not decided — pass --fail-on-metrics to make it a verdict`,
     );
   }
+  return matched;
 }
 
 /**
@@ -1745,9 +1780,7 @@ async function runThemeGroups(
   }
   const atDefaults = groupsAtDefaults(groups, new Set(declared.keys()));
   if (st.mapping) undecided.tokenGroups += atDefaults.length;
-  const entry = accountFor.find((a) => a.state === st.name);
-  if (entry) entry.atDefaults = atDefaults;
-  else accountFor.push({ state: st.name, parts: [], open: [], atDefaults });
+  accountEntry(st.name).atDefaults = atDefaults;
   const why = `${atDefaults.length} token group(s) this view reads that the app's theme sets none of, so they paint their schema defaults: ${atDefaults
     .map((g) => `${g.group} (read by ${g.readBy})`)
     .join(
@@ -1971,8 +2004,8 @@ async function runState(
     return unmeasured();
   }
   const covered = await runMetrics(page, r, size, st);
-  await runCoverage(page, r, st, covered);
-  await runMatch(page, r, st);
+  const matched = await runMatch(page, r, st);
+  await runCoverage(page, r, st, covered, matched);
   await runThemeGroups(page, r, st);
   if (metricsOnly) {
     for (const err of captured.pageErrors)

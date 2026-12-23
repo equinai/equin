@@ -861,8 +861,7 @@ export function gateVerdict(
     left.values > 0 &&
       `${left.values} value(s) off in ${left.differences} difference(s)`,
     left.mockParts > 0 && `${left.mockParts} mock element kind(s) not measured`,
-    left.appParts > 0 &&
-      `${left.appParts} app element kind(s) read by no entry`,
+    left.appParts > 0 && `${left.appParts} app element kind(s) not measured`,
     left.tokenGroups > 0 && `${left.tokenGroups} token group(s) at defaults`,
     left.unpaired > 0 &&
       `${left.unpaired} area(s) missing or extra (the matcher's leftovers)`,

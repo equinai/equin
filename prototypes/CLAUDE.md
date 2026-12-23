@@ -149,8 +149,10 @@ A theme is one way to close a difference, never the whole job.
    entries measuring a part's values property by property, the data the
    scenes need (seeds, run before each scene opens), the app's setup for
    each scene, the sample content, corrections to a pairing, the
-   decisions. Every part the run names unmapped holds values left off the
-   mock, not out of scope: map it, or decide it (step 7). What it measures
+   decisions. A view counts as measured only when every visible element in it
+   was compared: one the run names `NOT COMPARED` was looked at by nothing,
+   not out of scope — pair it with its counterpart (a `match` pin), or decide
+   it (step 7). What it measures
    and fails on:
    [`compare`](../plugins/apps/plugins/prototypes/plugins/compare/CLAUDE.md).
 6. **Read the areas and their crops, then fix what a setting or part draws.**

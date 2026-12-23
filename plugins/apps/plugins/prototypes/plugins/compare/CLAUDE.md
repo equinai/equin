@@ -516,7 +516,7 @@ which rule made it:
 | `region` | each of the mock's layout areas (`e2e/areas.ts`) with the app element on the same box (overlap ≥ 0.6): the app's layout need not tile for its sidebar to be found |
 | `text` | the same words on both sides (case, accents and symbols folded: `≡ Queue` = `Queue`) |
 | `name` | the same name where a side names it by `aria-label`, `title` or `alt` — the mock's `≡ Queue` pill and the app's icon button labelled Queue |
-| `group` | repeated siblings (3 or more, one tag, class and hook): the groups pair (rows ×40 ↔ rows ×20; two unlike roles — a chip and an image — only when they hold a role in common, a plain box against any role) and their first instances are compared, the rest are the same part with other content and are neither missing nor extra. A group split over several containers (a heat map's cells drawn row by row) joins the paired group of its signature under the same paired ancestor — the closest in size when several are. **Labels are not content**: when every member of one side's group pairs by its words or name (a nav list, a tag list, an icon rail), a member of the other side named the same way that nothing paired (the app's "Most played" view) is an item of its own — reported missing or extra, and never paired by position or contents (it, or what it holds); a member named otherwise (a heat map's cells, only aria-labelled, sharing the row labels' element) stays the group's content |
+| `group` | repeated siblings (3 or more, one tag, class and hook): the groups pair (rows ×40 ↔ rows ×20; two unlike roles — a chip and an image — only when they hold a role in common, a plain box against any role) and their first instances are compared, the rest are the same part with other content and are neither missing nor extra — **as long as they draw nothing the compared ones do not**: a member drawing a place and look no compared element has (the artist line, the chip, the avatar the first row lacks) is paired too, with the other side's member of about the same size (the group's `also`) — the one saying the same words, else holding the same kinds of element, else drawing the most — until every look is compared. Where such a member sits, and where what it holds starts, is content and not judged; the rest of it is, like any pair's. A group split over several containers (a heat map's cells drawn row by row) joins the paired group of its signature under the same paired ancestor — the closest in size when several are. **Labels are not content**: when every member of one side's group pairs by its words or name (a nav list, a tag list, an icon rail), a member of the other side named the same way that nothing paired (the app's "Most played" view) is an item of its own — reported missing or extra, and never paired by position or contents (it, or what it holds); a member named otherwise (a heat map's cells, only aria-labelled, sharing the row labels' element) stays the group's content |
 | `order` | inside a paired container, between elements already paired, the ones left pair in order — same role only, at about the same place in their containers (within 15% across, 50% down): the Play disc between Previous and Next pairs with the app's Play button between its own |
 | `contents` | a container whose paired elements all sit in one container on the other side (the closest in size among those holding nothing else paired) |
 
@@ -534,7 +534,8 @@ repeat them equally; words a button and its label both carry are the
 button's. **What is left is reported, never guessed**: `missing` (the mock
 draws it, the app not) or `extra`, the topmost element of each unpaired
 subtree (its unpaired insides folded in, `(+N inside)`), unpaired repeated
-siblings counted together (`×15`). Not reported: a glyph or words inside a
+siblings counted together (`×15`), as is one part drawn in several members of
+a group (a source tag in every row's title). Not reported: a glyph or words inside a
 pair whose other side draws them itself — a glyph where it draws an icon, words
 where it says the same words, and nothing unpaired inside (the mock's own `▶` in its button,
 the app's svg inside its labelled one), a wrapper on its paired ancestor's
@@ -572,7 +573,11 @@ children, and — for what says words or shows a glyph (a button, a link, a
 heading, a text, an icon; never a container, whose words are its
 children's) — its ink (an svg's own fill or stroke, unless currentColor) and
 its words' type (size, weight, line height with `normal` laid out, first
-declared family, tracking, case). Every pair is then judged **same** or **different**, by
+declared family, tracking, case). A box drawn by several
+elements of its size (a card and the ring inside it) is judged as one, their
+paint laid over each other. So is the page itself (the two documents' roots,
+with every box painted over the whole of each): one more pair, in the `page`
+area. Every pair is then judged **same** or **different**, by
 aspect, each with its values (mock → app):
 
 | Aspect | Compares |
@@ -634,11 +639,41 @@ one extra). Tested on element trees dumped from saved Jukebox builds
 
 #### What the run did not measure: coverage
 
-A table of matching values says nothing about the parts nobody mapped — a
-mapping once read "28 of 33 values match" over 9 parts of a mock drawing
-~260 CSS rules, and the mismatches the user then found were in the parts it
-never named. So every run (with or without `--metrics`) says what it
-did NOT measure, in a **coverage** block and `<out>-coverage.json`:
+**A view is measured when every visible element of every area was compared,
+not when a mapping sampled it.** A mapping once compared four search-field
+parts (96 values) of a view drawing 430 elements, and that view counted as
+measured like any other. Counting only what a mapping names is no better: it
+reads "4 of 50" on every view, so agents stop reading it. The matcher pairs
+by itself, so the run asks it (`e2e/compared.ts`). Each visible element is:
+
+- **compared** — judged in a pair (a pin, words, a group's member…), or read
+  with one (a button's own glyph);
+- **drawn like one compared** — an element of the same **place** (its chain of
+  ancestors by tag, first class, hook and role) and **look** (whether it
+  paints a fill, its border, corners and shadow, its words' size, weight,
+  family and case, which svg icon it draws) is. The rows of a list stand for each other only where they
+  look alike;
+- **missing or extra** — reported as that, and gated as that;
+- **NOT COMPARED** — none of these: nothing looked at it.
+
+Why place and look: a repeated group is compared by some of its members, and
+"the same part with other content" is a guess until the folded member draws
+nothing new. The matcher compares more members until each look is
+(`group`, above), so what stays uncompared is a member no counterpart fits,
+or an element the page drew after the trees were read. **What the data
+decides is left out of the look**, since each value would ask for a pair of its
+own: a colour (a tag's dot, a heat map's cell), how many of one look a member
+holds (its tags), which glyph a font draws (a mock's `▶`, a pictographic
+word). One that differs only on a folded member is not seen — the known limit.
+
+The **coverage** block (and `<out>-coverage.json`), printed by every run with
+or without `--metrics`, says it per area, the uncompared named:
+
+```
+coverage (app) : 78 of 83 visible app element kinds measured (724 elements), 24 only missing or extra
+    main: 660 element(s) — 98 compared, 480 drawn like one compared, 27 missing or extra, 55 NOT COMPARED
+      not compared: div.overflow-hidden.part-reset ×55
+```
 
 - **N of M visible element kinds measured, on each side.** Every element of the mock
   that draws something by itself — its own words, an icon (an svg, or a
@@ -660,23 +695,23 @@ did NOT measure, in a **coverage** block and `<out>-coverage.json`:
   an element scrolled below the fold still
   counts, so it is mapped too. Grouped
   into **kinds** by ancestry (`div.bar > button.tool > span.ms`, its
-  instances counted together). A kind is measured when some instance was compared
-  at rest by the metrics pass: as an entry's element (when the entry's `props`
+  instances counted together). A kind is measured when every visible instance was compared or
+  is drawn like one that was, or a mapping entry read it at rest: as its
+  element (when the entry's `props`
   read each thing it draws — paint or border for a box, type or colour for
   words, width or height for an icon, image or control), the element its words
   were read off (when `props` read type or colour), or one of its drawn
-  children (below). A kind only a hover entry read is still unmeasured at
-  rest. Pure wrappers draw nothing and
+  children (below). A kind with an instance nothing compared is unmeasured
+  whatever an entry read of another. A kind only a hover entry read is still
+  unmeasured at rest. Pure wrappers draw nothing and
   are never listed: what they decide (spacing) shows in their children's
   places. Each unmeasured kind is printed with its count, what it draws and a
-  sample of its words. The app side is read the same way (`coverage
-  (app)`): an app kind no entry reads is something the app draws that the
-  comparison never looked at — a divider, an extra icon, a chip the mock does
-  not have — and it is listed by the hook it carries (`data-part`,
-  `data-slot`, `aria-label`).
-- **Unmapped parts, largest first.** The kinds above, gathered into the
+  sample of its words, the app's by the hook it carries (`data-part`,
+  `data-slot`, `aria-label`): something the app draws that the
+  comparison never looked at.
+- **Unmeasured parts, largest first.** The kinds above, gathered into the
   parts a reader names: around each unmeasured element, the largest box
-  holding no measured element, at most a third of the view (so an unmapped
+  holding no measured element, at most a third of the view (so an unmeasured
   column names its cards, not itself), instances of one kind counted
   together — `div.station-card ×6  220×140 at 260,96  14.2% of the view  4
   kinds "Lo-fi beats…"` (a list running below the fold reads `1.7× the
@@ -684,8 +719,8 @@ did NOT measure, in a **coverage** block and `<out>-coverage.json`:
   over a third of the view (a page wrapper with a fill), is a **container**:
   listed after the parts as `its own fill / border only`, its area not
   counted. The first 8 per side are printed (every one in
-  `<out>-coverage.json`), and the FAIL line names the largest. Each is values
-  left off the mock until an entry maps it, or a decision covers it (below).
+  `<out>-coverage.json`), and the FAIL line names the largest. Each stays
+  unjudged until a pin pairs it, an entry maps it, or a decision covers it (below).
 - **Sample content** the mapping leaves out on each side, with its note (`sampleContent`,
   below) and how many elements it took out.
 - **Not readable**: `::before` / `::after` that draw (no selector reaches a
@@ -700,11 +735,11 @@ did NOT measure, in a **coverage** block and `<out>-coverage.json`:
   says which states the run did not measure and which the mock reaches
   undeclared.
 
-**Under `--fail-on-metrics` an unmeasured mock kind or an unread app kind is
-a FAIL**; without it the run
-notes "N of M not measured". The verdict gates on coverage because a verdict
-over a list the implementer chose is no verdict: the mapping, not the mock,
-would decide what "matches" means. Hover states are listed but not gated —
+**Under `--fail-on-metrics` an unmeasured kind on either side is a FAIL**,
+naming the areas left thin and what in them; without it the run
+notes them. The fix is a `match` pin pairing the element with its
+counterpart (which compares it), or a decision when only one side draws it. A
+kind only missing or extra fails as that, never twice. Hover states are listed but not gated —
 they need their own entries, and the list says so. Declared states not
 measured and states the mock reaches undeclared are gated (the views block).
 
@@ -719,7 +754,7 @@ the app should be is updated. What one side draws and the other does not is a
 decision (below).
 
 **The run closes with what it left off the mock**, after every state: per
-state, its unmapped parts (largest first), its open items, and the token
+state, its unmeasured parts (largest first), its open items, and the token
 groups its theme leaves at their defaults (below) — the list a report covers,
 one line each. Agents stopped on a coverage FAIL that listed element kinds,
 and their worst misses were in parts they never mapped; this names the parts.

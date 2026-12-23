@@ -123,6 +123,12 @@ interface SideIndex {
   readWith: Map<number, number[]>;
   /** What this side draws and the other not (the matcher's missing or extra): every instance's node. */
   leftovers: number[];
+  /**
+   * Further members of a repeated group compared for their looks (the
+   * matcher's `also`): the third row on one side, the ninth on the other, so
+   * where they sit says nothing.
+   */
+  unplaced: Set<number>;
 }
 
 function indexSides(
@@ -166,12 +172,15 @@ function indexSides(
       scope,
       pairedIn,
       leftovers: [],
+      unplaced: new Set(),
     };
   };
   const M = side(mock.nodes, m2a);
   const A = side(app.nodes, a2m);
   M.leftovers = r.missing.flatMap((l) => l.ids);
   A.leftovers = r.extra.flatMap((l) => l.ids);
+  M.unplaced = new Set(r.groups.flatMap((g) => g.also.map((x) => x.mock)));
+  A.unplaced = new Set(r.groups.flatMap((g) => g.also.map((x) => x.app)));
   for (const a of r.absorbed) {
     const side = a.side === "mock" ? M : A;
     const owner = side.scope[a.id] ?? null;
@@ -208,16 +217,56 @@ const SPEAKS = new Set<string>([
 const speaks = (n: TreeNode): boolean =>
   SPEAKS.has(n.role) || n.draws.includes("text") || n.draws.includes("icon");
 
-/** Its painted box: its own, else a surface read with it on its own box (a sidebar's inner panel). */
+/** The node, then the surfaces read with it on its own box (a sidebar's inner panel), bottom to top. */
+function layersOf(side: SideIndex, id: number): TreeNode[] {
+  const n = side.nodes[id]!;
+  return [
+    n,
+    ...(side.readWith.get(id) ?? [])
+      .map((k) => side.nodes[k]!)
+      .filter((w) => sameBox(w.box, n.box)),
+  ];
+}
+
+/** One colour painted over another. */
+function over(top: RawColor, under: RawColor | null): RawColor {
+  if (under === null || !top.rgba || !under.rgba || top.rgba[3] >= 1)
+    return top;
+  const [tr, tg, tb, ta] = top.rgba;
+  const [ur, ug, ub, ua] = under.rgba;
+  const a = ta + ua * (1 - ta);
+  if (a === 0) return top;
+  const mix = (t: number, u: number): number =>
+    (t * ta + u * ua * (1 - ta)) / a;
+  const rgba: RawColor["rgba"] = [mix(tr, ur), mix(tg, ug), mix(tb, ub), a];
+  return { css: `rgb(${rgba.join(" ")})`, rgba };
+}
+
+/**
+ * Its painted box as a person sees it: its own paint with that of every
+ * surface on its box — the fills one over the other, the edge, the roundest
+ * corners, the shadow, whichever of them draws each.
+ */
 function paintOf(side: SideIndex, id: number): NodeLook | null {
   const n = side.nodes[id]!;
   if (n.look === undefined) return null;
-  if (paintsBox(n.look)) return n.look;
-  for (const k of side.readWith.get(id) ?? []) {
-    const w = side.nodes[k]!;
-    if (w.look && paintsBox(w.look) && sameBox(w.box, n.box)) return w.look;
-  }
-  return n.look;
+  const painting = layersOf(side, id).flatMap((w) =>
+    w.look && paintsBox(w.look) ? [w.look] : [],
+  );
+  const first = painting[0];
+  if (first === undefined) return n.look;
+  return painting.slice(1).reduce(
+    (l, w): NodeLook => ({
+      ...l,
+      fill: w.fill ? over(w.fill, l.fill ?? l.ownFill) : l.fill,
+      ownFill: w.ownFill ? over(w.ownFill, l.ownFill) : l.ownFill,
+      fillImage: l.fillImage || w.fillImage,
+      border: l.border ?? w.border,
+      shadow: l.shadow || w.shadow,
+      radius: Math.max(l.radius, w.radius),
+    }),
+    first,
+  );
 }
 
 function sameBox(p: NodeBox, q: NodeBox): boolean {
@@ -275,15 +324,16 @@ function lookAt<K extends keyof NodeLook>(
   return null;
 }
 
-/** The node whose look paintOf returned (the node itself, or a surface read with it). */
-function paintNode(side: SideIndex, id: number): number {
-  const n = side.nodes[id]!;
-  if (n.look === undefined || paintsBox(n.look)) return id;
-  for (const k of side.readWith.get(id) ?? []) {
-    const w = side.nodes[k]!;
-    if (w.look && paintsBox(w.look) && sameBox(w.box, n.box)) return k;
-  }
-  return id;
+/** The node of its painted box ({@link paintOf}) drawing `part` of it, else the first painting any. */
+function paintNode(
+  side: SideIndex,
+  id: number,
+  part: (l: NodeLook) => boolean = paintsBox,
+): number {
+  const layers = layersOf(side, id);
+  const drawing = (f: (l: NodeLook) => boolean): number | undefined =>
+    layers.find((w) => w.look !== undefined && f(w.look))?.id;
+  return drawing(part) ?? drawing(paintsBox) ?? id;
 }
 
 /** The share of an element's box its words' ink covers, about. */
@@ -307,7 +357,69 @@ const signed = (d: number): string =>
 
 // --- the verdicts ----------------------------------------------------------------
 
-/** Each pair judged (the root aside), in the match's pair order; a repeated group's representative carries its counts. */
+/**
+ * The page's own surface, judged like any pair for what it paints: the two
+ * documents' roots, each with every box painted over the whole of it (an app
+ * paints its page on a wrapper, not on the body). None for an inline
+ * counterpart (no areas: its root is the canvas's frame, not a page), nor
+ * where a side's page paints nothing seen.
+ */
+function judgePage(
+  M: SideIndex,
+  A: SideIndex,
+  mock: ElementTree,
+  app: ElementTree,
+  tol: Tolerance,
+): PairVerdict[] {
+  if (mock.areas.length === 0 || app.areas.length === 0) return [];
+  const surface = (side: SideIndex) => {
+    const layers = withReadWith(side, 0).filter(
+      (n) =>
+        n.look !== undefined &&
+        !n.offScreen &&
+        (n.look.ownFill !== null || paintsBox(n.look)),
+    );
+    let fill: RawColor | null = null;
+    const edges = new Set<string>();
+    for (const { look } of layers) {
+      if (look!.ownFill) fill = over(look!.ownFill, fill);
+      if (look!.fillImage) edges.add("image fill");
+      if (look!.border) edges.add(`border ${fmtNum(look!.border.width)}`);
+      if (look!.shadow) edges.add("shadow");
+    }
+    return { layers, fill, edges: [...edges].join(", ") };
+  };
+  const m = surface(M);
+  const a = surface(A);
+  const top = a.layers.at(-1);
+  if (m.layers.length === 0 || top === undefined) return [];
+  const { w, h } = top.box;
+  const differences: Difference[] = [];
+  if (m.edges !== a.edges)
+    differences.push({
+      aspect: "shape",
+      what: `page paint ${m.edges || "a plain fill"} → ${a.edges || "a plain fill"}`,
+      visible: Math.round(0.5 * w * h),
+      trace: { node: top.id, on: "self", props: [] },
+    });
+  const d = m.fill && a.fill ? colorDistance(m.fill, a.fill) : null;
+  if (d !== null && d > tol.de)
+    differences.push({
+      aspect: "colour",
+      what: `fill ${colorHex(m.fill!)} → ${colorHex(a.fill!)} (ΔE ${d.toFixed(1)})`,
+      visible: Math.round(Math.min(d / 30, 1) * w * h),
+      trace: {
+        node: a.layers.findLast((n) => n.look!.ownFill)!.id,
+        on: "self",
+        props: [{ prop: "background-color", mock: { color: m.fill! } }],
+      },
+    });
+  return [
+    { mock: 0, app: 0, how: "root", area: "page", differences, unread: false },
+  ];
+}
+
+/** The page's surface, then each pair judged, in the match's pair order; a repeated group's representative carries its counts. */
 export function judgePairs(arg: {
   result: MatchResult;
   mock: ElementTree;
@@ -322,13 +434,15 @@ export function judgePairs(arg: {
   );
   const pairedApp = new Set(r.pairs.map((p) => p.app));
   /** Group representatives on the mock side: a pair inside one compares content, not labels. */
-  const reps = new Set(r.groups.map((g) => g.rep.mock));
+  const reps = new Set(
+    r.groups.flatMap((g) => [g.rep.mock, ...g.also.map((x) => x.mock)]),
+  );
   const inRepeated = (id: number): boolean => {
     for (let p: number | null = id; p !== null; p = mock.nodes[p]!.parent)
       if (reps.has(p)) return true;
     return false;
   };
-  return r.pairs.map((p) => {
+  const pairs = r.pairs.map((p): PairVerdict => {
     const m = mock.nodes[p.mock]!;
     const a = app.nodes[p.app]!;
     const diffs: Difference[] = [];
@@ -350,6 +464,7 @@ export function judgePairs(arg: {
     };
     const cancelling: Record<Axis, Difference[]> = { x: [], y: [] };
     const pn = paintNode(A, p.app);
+    const edgeNode = paintNode(A, p.app, (l) => l.border !== null);
     const self = (props: TracedProp[], node = pn): DiffTrace => ({
       node,
       on: "self",
@@ -510,12 +625,15 @@ export function judgePairs(arg: {
             (lm.radius - la.radius) ** 2,
             self([{ prop: "border-radius", mock: { px: lm.radius } }]),
           );
-        const bw = self([
-          {
-            prop: borderProp(lm, "width"),
-            mock: { px: lm.border?.width ?? 0 },
-          },
-        ]);
+        const bw = self(
+          [
+            {
+              prop: borderProp(lm, "width"),
+              mock: { px: lm.border?.width ?? 0 },
+            },
+          ],
+          edgeNode,
+        );
         if ((lm.border === null) !== (la.border === null))
           add(
             "shape",
@@ -592,9 +710,15 @@ export function judgePairs(arg: {
           la.border.color,
           "border",
           2 * (W + H) * la.border.width,
-          self([
-            { prop: borderProp(la, "color"), mock: { color: lm.border.color } },
-          ]),
+          self(
+            [
+              {
+                prop: borderProp(la, "color"),
+                mock: { color: lm.border.color },
+              },
+            ],
+            edgeNode,
+          ),
         );
       const im = talks ? lookOf(M, p.mock, "ink") : null;
       const ia = talks ? lookAt(A, p.app, "ink") : null;
@@ -725,7 +849,12 @@ export function judgePairs(arg: {
       }
     }
 
-    for (const x of contentInsetDiffs(M, A, p.mock, p.app, geo, saidPadding)) {
+    // A further member of a group holds other content than its partner: where
+    // that starts (a row centring one line, or two) is content too.
+    const insets = M.unplaced.has(p.mock)
+      ? []
+      : contentInsetDiffs(M, A, p.mock, p.app, geo, saidPadding);
+    for (const x of insets) {
       // Where what it holds starts: its own padding on that edge, when that
       // computes to what is seen (else a wrapper's, or a child's margin).
       const at = /^content inset (left|top) (-?[\d.]+) → (-?[\d.]+)/.exec(x)!;
@@ -779,11 +908,13 @@ export function judgePairs(arg: {
       unread,
     };
   });
+  return [...judgePage(M, A, mock, app, tol), ...pairs];
 }
 
 /**
  * The pairs held by a paired container on both sides: mock ids whose nearest
- * paired ancestor is `sm` and whose pair's is `sa`.
+ * paired ancestor is `sm` and whose pair's is `sa` — those whose place there
+ * can be compared (not `unplaced`).
  */
 function heldPairs(
   M: SideIndex,
@@ -792,7 +923,10 @@ function heldPairs(
   sa: number,
 ): number[] {
   return (M.pairedIn.get(sm) ?? []).filter(
-    (x) => M.scope[x] === sm && A.scope[M.pairOf.get(x)!] === sa,
+    (x) =>
+      M.scope[x] === sm &&
+      A.scope[M.pairOf.get(x)!] === sa &&
+      !M.unplaced.has(x),
   );
 }
 
@@ -963,7 +1097,7 @@ function insetDiffs(
   const sm = M.scope[m] ?? null;
   if (sm === null) return [];
   const sa = M.pairOf.get(sm)!;
-  if (A.scope[a] !== sa) return [];
+  if (A.scope[a] !== sa || M.unplaced.has(m)) return [];
   const bm = M.nodes[m]!.box;
   const ba = A.nodes[a]!.box;
   const held = heldPairs(M, A, sm, sa);

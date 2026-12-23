@@ -123,6 +123,10 @@ export interface TreeNode {
   pins?: number[];
   /** How it looks (absent in a tree dumped before looks were read). */
   look?: NodeLook;
+  /** Its element kind (page-kit `kindOf`), an index into the tree's `kinds`; only on a node that draws. */
+  kind?: number;
+  /** It draws, but no pixel of it is on screen (clipped away, or covered whole): the coverage pass's rule. */
+  offScreen?: true;
 }
 
 /** The page global the last tree read leaves each node's element in, by id (`elementTreeInPage` writes it). */
@@ -134,6 +138,8 @@ export interface ElementTree {
   /** The side's layout areas (./areas.ts), the same boxes the nodes are in. */
   areas: Area[];
   nodes: TreeNode[];
+  /** The element kinds its drawing nodes are of (absent in a tree dumped before they were read). */
+  kinds?: string[];
 }
 
 /** One element a pin names on this side: the selector and which match (0-based). */
@@ -154,6 +160,7 @@ export function elementTreeInPage(arg: {
   decided: string[];
 }): {
   nodes: TreeNode[];
+  kinds: string[];
   view: { w: number; h: number };
   missingPins: number[];
 } {
@@ -426,6 +433,13 @@ export function elementTreeInPage(arg: {
   };
 
   const nodes: TreeNode[] = [];
+  const kindAt = new Map<string, number>();
+  const kindIndex = (el: Element): number => {
+    const { key } = kit.kindOf(el);
+    const at = kindAt.get(key) ?? kindAt.size;
+    kindAt.set(key, at);
+    return at;
+  };
   /** Each node's element, by id: kept on the page for a later pass to find (./open-items.ts traces what sets a difference). */
   const elements: Element[] = [];
   /**
@@ -554,6 +568,12 @@ export function elementTreeInPage(arg: {
         : { decided: { selector: dec.selector, root: own !== undefined } }),
       ...(pinsOf.has(el) ? { pins: pinsOf.get(el)! } : {}),
       look: lookOf(el, b.draws, b.role),
+      ...(b.draws.length === 0
+        ? {}
+        : {
+            kind: kindIndex(el),
+            ...(kit.onScreen(el) ? {} : { offScreen: true as const }),
+          }),
     });
     for (const k of b.kids) emit(k, id, dec);
   };
@@ -564,7 +584,7 @@ export function elementTreeInPage(arg: {
   else emit({ el: scope, kids: top, draws: [], role: "group" }, null, null);
   // Runs in the page: the name is written here, TREE_ELEMENTS_GLOBAL spells it for the node side.
   (window as unknown as Record<string, unknown>).__cmpTreeElements = elements;
-  return { nodes, view, missingPins };
+  return { nodes, kinds: [...kindAt.keys()], view, missingPins };
 }
 
 /**
@@ -584,7 +604,7 @@ export async function readTree(
     ...arg,
   });
   return {
-    tree: { view: res.view, areas, nodes: res.nodes },
+    tree: { view: res.view, areas, nodes: res.nodes, kinds: res.kinds },
     missingPins: res.missingPins,
   };
 }
