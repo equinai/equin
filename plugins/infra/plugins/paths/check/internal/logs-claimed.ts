@@ -9,13 +9,13 @@ import { getWorktreeRoot } from "@plugins/infra/plugins/spawn/core";
 // Own plugin, so relative (see ../index.ts).
 import { checkoutWorktreeName } from "../../core/internal/paths";
 import { getDataDirs } from "../../core/internal/data-dir";
-import type { DataDirKind } from "../../core/internal/data-dir";
 import { settleDeclaredDataDirMoves } from "../../core/internal/settle-declared-moves";
 import {
   readForeignManifestsSync,
   type DataDirsManifest,
 } from "../../core/internal/data-dirs-manifest";
 import {
+  claimsLogs,
   globMatches,
   LOG_FILE_RE,
   logPatternMatches,
@@ -43,9 +43,6 @@ import {
 // Host-scoped like `paths:no-undeclared-data-dirs`, for the same reason: the
 // root holds the union of every branch on the machine, so a claim another live
 // branch declares (published in its data-dirs manifest) excuses its file here.
-
-/** The kinds whose every dir is scanned, claims or not. */
-const SCANNED_KINDS: ReadonlySet<DataDirKind> = new Set(["logs", "services"]);
 
 /** One declared dir to audit: its key, where it is, and what it claims. */
 export interface ClaimingDir {
@@ -191,10 +188,7 @@ export const logsClaimedCheck: Check = {
     const roots = new Set([...declared.values()].map((d) => d.path));
     const scanned = await Promise.all(
       [...declared]
-        .filter(
-          ([, d]) =>
-            SCANNED_KINDS.has(d.spec.kind) || (d.spec.logs ?? []).length > 0,
-        )
+        .filter(([, d]) => claimsLogs(d.spec))
         .map(async ([key, d]) => {
           const root = d.path;
           const others = new Set([...roots].filter((r) => r !== root));

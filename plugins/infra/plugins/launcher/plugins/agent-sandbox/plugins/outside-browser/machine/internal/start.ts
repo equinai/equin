@@ -16,6 +16,7 @@ import { bundleDaemon } from "@plugins/infra/plugins/spawn/plugins/daemon/plugin
 import { openOwnedFd } from "@plugins/packages/plugins/owned-fd/core";
 import { startOutsideBrowser, type OutsideBrowserDisplay } from "../../core";
 import { outsideBrowserBundlesDir, outsideBrowserDir } from "../../data-dirs";
+import { sweepEndedLeases } from "./sweep";
 
 /** The lease process's entry, repo-relative: what each launch bundles. */
 const LEASE_ENTRY =
@@ -108,7 +109,7 @@ async function startLease(body: {
       );
     }
     const lease = `ob-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
-    await outsideBrowserDir.ensure();
+    await sweepEndedLeases(await outsideBrowserDir.ensure());
     // Never run from this checkout: main's is a per-commit slot a later build
     // may rewrite or delete under a lease that outlives this backend.
     const bundle = await bundleDaemon({

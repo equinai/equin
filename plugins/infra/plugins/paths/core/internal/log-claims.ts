@@ -8,9 +8,12 @@
 // PgBouncer's `logfile`) grew to gigabytes unnoticed, and so did the per-file
 // bounded but never-deleted logs of every reaped namespace.
 //
-// A claim is that tie, declared on the data dir that holds the file:
-// `paths:logs-claimed` fails on every log file under a scanned data dir that no
-// claim matches. The writer side is not re-verified — a `file-sink` claim
+// A claim is that tie, declared on the data dir that holds the file. Without
+// one, `DataDir.file()` refuses to name the log file at all, so its writer fails
+// the first time it runs; `paths:logs-claimed` then fails on every log file on
+// disk no claim matches, for the writers that never ask `file()` (a shell
+// script, a daemon handed the directory, a path joined on `.path`).
+// The writer side is not re-verified — a `file-sink` claim
 // trusts that the sink is one — but a NEW unbounded writer can no longer appear
 // without someone writing down what bounds it, at review.
 //
@@ -53,6 +56,39 @@ export interface NotLogs {
 
 /** A file the scan treats as a log: `*.log` / `*.jsonl`, and their numbered rotations. */
 export const LOG_FILE_RE = /\.(log|jsonl)(\.[0-9]+)?$/;
+
+/** The kinds every dir of which must claim its log files, claims or not. */
+const CLAIMED_KINDS: ReadonlySet<string> = new Set(["logs", "services"]);
+
+/** What a declaration says about the logs under it (a `DataDirSpec`). */
+export interface LogClaiming {
+  kind: string;
+  logs?: readonly LogClaim[];
+  notLogs?: readonly NotLogs[];
+}
+
+/** Whether the log files under this dir must be claimed: a `logs` or `services` dir, or any that declares claims. */
+export function claimsLogs(dir: LogClaiming): boolean {
+  return CLAIMED_KINDS.has(dir.kind) || (dir.logs ?? []).length > 0;
+}
+
+/**
+ * Whether `rel` (relative to the dir, `/`-separated) names a log file its
+ * declaration must claim and does not: the rule `DataDir.file()` refuses a path
+ * by. `paths:logs-claimed` applies the same one to the files on disk as it
+ * walks them, and also accepts a claim another live worktree publishes.
+ */
+export function isUnclaimedLog(dir: LogClaiming, rel: string): boolean {
+  if (!claimsLogs(dir) || !LOG_FILE_RE.test(rel)) return false;
+  if ((dir.logs ?? []).some((c) => logPatternMatches(c.pattern, rel)))
+    return false;
+  const parents = rel.split("/").slice(0, -1);
+  return !parents.some((_, i) =>
+    (dir.notLogs ?? []).some((n) =>
+      globMatches(n.pattern, parents.slice(0, i + 1).join("/")),
+    ),
+  );
+}
 
 /** A log path with its rotation suffix dropped (`a/b.log.3` → `a/b.log`). */
 export function liveLogPath(rel: string): string {

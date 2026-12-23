@@ -445,7 +445,13 @@ dir (`*` within a segment, `**` across; rotations `<file>.N` match implicitly),
 `rotatingWriter`), `rotates-itself` (`how`), `truncate-on-start` (`reason`) or
 `debt` (`reason` + the `task` that bounds it). First match wins.
 
-`paths:logs-claimed` (host-scoped, never cached) walks every declared `logs`
+In a `logs` or `services` dir, and in any other dir that declares claims,
+`DataDir.file()` (and an area's) **throws** on a log file name no claim
+matches: a new writer fails on its first run, in its author's worktree.
+
+Behind it, for writers that never ask `file()` (a shell script, a daemon handed
+the directory, a path joined on `.path`), `paths:logs-claimed` (host-scoped,
+never cached) walks every declared `logs`
 and `services` dir — and any other dir that declares claims — and fails on
 each `*.log` / `*.jsonl` (and rotation) no claim matches, naming its size; it
 logs every debt claim with what it holds. `cache`, `state`, `apps` and

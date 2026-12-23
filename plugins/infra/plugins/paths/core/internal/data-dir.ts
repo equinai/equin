@@ -25,7 +25,7 @@ import {
 } from "./paths";
 import { hostRootOfTest } from "./test-data-root";
 import { mainFamilyRepo, mainFamilyRepoSync } from "./checkout-admin-dir";
-import { publishedLogClaim } from "./log-claims";
+import { isUnclaimedLog, publishedLogClaim } from "./log-claims";
 import {
   recordInDataDirsManifest,
   recordInDataDirsManifestSync,
@@ -165,9 +165,9 @@ export interface DataDirSpec {
   movedFrom?: readonly MovedFrom[];
   /**
    * The log files this directory holds, each family with what keeps it finite
-   * (see `./log-claims.ts`). `paths:logs-claimed` fails on a `*.log` /
-   * `*.jsonl` file in a `logs` or `services` dir — or in any dir that declares
-   * claims — that no claim matches.
+   * (see `./log-claims.ts`). In a `logs` or `services` dir — or in any dir
+   * that declares claims — `file()` refuses to name a `*.log` / `*.jsonl` file
+   * no claim matches, and `paths:logs-claimed` fails on one found on disk.
    */
   logs?: readonly LogClaim[];
   /**
@@ -334,7 +334,7 @@ export type DataDirInput =
 export interface DataDirArea {
   /** The absolute directory. A GETTER, like `DataDir.path`. */
   readonly path: AppPath;
-  /** A path INSIDE this area. */
+  /** A path INSIDE this area. Throws on an unclaimed log file, like {@link DataDir.file}. */
   file(...segments: string[]): AppPath;
   /** `mkdir -p` the area, and return its path. See {@link DataDir.ensure}. */
   ensure(): Promise<AppPath>;
@@ -349,7 +349,10 @@ export interface DataDir {
    * frozen at declaration time. See {@link dataRoot}.
    */
   readonly path: AppPath;
-  /** A path INSIDE this directory. The only sanctioned way to name a child. */
+  /**
+   * A path INSIDE this directory. The only sanctioned way to name a child.
+   * Throws on a log file the declaration does not claim (`logs`).
+   */
   file(...segments: string[]): AppPath;
   /**
    * `mkdir -p` the directory, and return its path — without holding the
@@ -660,6 +663,28 @@ function assertWritableHere(key: string, spec: DataDirSpec): void {
     );
 }
 
+/**
+ * A log file is named only by a declaration that says what keeps it finite, so
+ * a new log writer fails on its first run instead of once its file is found on
+ * the machine (report-1794583383-n6to84, one writer after another).
+ * No flaw: whether a computed file name matches a claim's pattern is known only
+ * once the name is.
+ */
+function assertLogClaimed(
+  key: string,
+  spec: DataDirSpec,
+  segments: readonly string[],
+): void {
+  const rel = join(".", ...segments)
+    .split(sep)
+    .join("/");
+  if (!isUnclaimedLog(spec, rel)) return;
+  throw new Error(
+    `[data-dir] ${key} (owner ${spec.owner}) claims no log file ${JSON.stringify(rel)}. ` +
+      `Declare it in that dir's defineDataDir — logs: [{ pattern, bound }] — with what keeps it finite (infra/paths CLAUDE.md, § Log claims).`,
+  );
+}
+
 function makeDataDir(spec: DataDirSpec): DataDir {
   const key = `${spec.kind}/${spec.name}`;
   const moves = spec.movedFrom ?? [];
@@ -709,6 +734,7 @@ function makeDataDir(spec: DataDirSpec): DataDir {
         return resolveIn([name]);
       },
       file(...segments: string[]): AppPath {
+        assertLogClaimed(key, spec, [name, ...segments]);
         return resolveIn([name, ...segments]);
       },
       async ensure(): Promise<AppPath> {
@@ -732,6 +758,7 @@ function makeDataDir(spec: DataDirSpec): DataDir {
       return resolveIn([]);
     },
     file(...segments: string[]): AppPath {
+      assertLogClaimed(key, spec, segments);
       return resolveIn(segments);
     },
     async ensure(): Promise<AppPath> {

@@ -767,3 +767,35 @@ test("a test run started from a test keeps naming the machine's root", () => {
     [envName("TEST_HOST_DATA_ROOT")]: hostRoot(),
   });
 });
+
+test("file() refuses a log file its logs or services dir does not claim", () => {
+  const dir = defineDataDir({
+    kind: "services",
+    name: "test-log-claims",
+    owner: "infra/paths",
+    description: "fixture",
+    reclaim: { kind: "safe" },
+    logs: [{ pattern: "claimed-*.log", bound: { kind: "file-sink" } }],
+    notLogs: [{ pattern: "data/*", reason: "fixture" }],
+  });
+  expect(() => dir.file("lease-1.log")).toThrow(/claims no log file/);
+  expect(() => dir.file("sub", "a.jsonl.2")).toThrow(/claims no log file/);
+  expect(() => dir.subdir("area").file("a.log")).toThrow(/"area\/a.log"/);
+  expect(dir.file("claimed-1.log")).toBe(
+    joinAppPath(dir.path, "claimed-1.log"),
+  );
+  expect(dir.file("claimed-1.log.3")).toEndWith("claimed-1.log.3");
+  expect(dir.file("lease-1.pid")).toEndWith("lease-1.pid");
+  expect(dir.file("data", "run", "deep", "a.log")).toEndWith("deep/a.log");
+});
+
+test("file() names a log freely in a dir whose files are data", () => {
+  const dir = defineDataDir({
+    kind: "cache",
+    name: "test-log-claims-data",
+    owner: "infra/paths",
+    description: "fixture",
+    reclaim: { kind: "safe" },
+  });
+  expect(dir.file("a.log")).toEndWith("a.log");
+});
