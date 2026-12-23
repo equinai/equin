@@ -1,5 +1,5 @@
-# Applies to `bun test` only. vitest does not read bunfig, so
-# the jsdom suite is unaffected.
+# Applies to the co-located suites only. The DOM suites run on a config of their
+# own, `test/bunfig.dom.toml`.
 #
 # The preload declares this process's runtime namespace as the current checkout, so
 # server-side / DB-backed `bun:test` suites need nothing set in the environment. It
@@ -10,8 +10,8 @@ preload = ["./test/bun-preload.ts"]
 # The other half of the runner split. `vitest.config.ts` scopes itself with
 # `include: ["plugins/**/web/__tests__/**/*.test.{ts,tsx}"]`; without the line
 # below `bun test` scoped itself to NOTHING, so the asymmetry — not the file
-# layout — was what made `bun test <plugin-dir>` load the vitest-only jsdom
-# suites and die on imports only vite resolves. A plausible command produced
+# layout — was what made `bun test <plugin-dir>` load the jsdom suites
+# without a DOM and die. A plausible command produced
 # failures indistinguishable from real ones.
 #
 # This is deliberately `**/web/__tests__/**` and not the looser

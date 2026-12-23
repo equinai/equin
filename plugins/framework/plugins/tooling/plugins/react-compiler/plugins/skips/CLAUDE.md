@@ -68,7 +68,7 @@ and is not reported.
 The same pass reads each compiled module's OUTPUT for a name bound out of
 place: unbound (an implicit global), or read / written before its `let` /
 `const` / `class` in the same function (a temporal-dead-zone throw) — when
-the source had no such name. vitest runs uncompiled, so only the browser
+the source had no such name. the DOM tests run uncompiled, so only the browser
 would show it. babel-plugin-react-compiler 1.0.0 lowers a destructuring
 ASSIGNMENT whose targets split across a memo scope, `({ a, b } = f())`, to
 `({ a, b: t8 } = f()); b = t8;` with no `let t8`, so `t8` binds to a later

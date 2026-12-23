@@ -44,7 +44,7 @@ const VITEST_CONFIG = "vitest.config.ts";
  *   (d) both scope literals are still present in their config files — this is
  *       what makes the fix structural instead of deletable
  *   (e) no bun:test file builds itself a fake DOM — see {@link FAKE_DOM_GLOBALS}
- *   (f) the shared vitest setup file still pins the clock — same spirit as (d):
+ *   (f) the shared DOM setup file still pins the clock — same spirit as (d):
  *       a jsdom test must not be able to depend on what day it runs on, and the
  *       pin is a few lines in a file otherwise full of DOM stubs, easy to delete
  *       while chasing something else. The bill arrives much later, as a suite
@@ -65,7 +65,7 @@ const VITEST_CONFIG = "vitest.config.ts";
 const check: Check = defineFoldCheck({
   id: "test-layout:runner-split",
   description:
-    "bun:test and vitest scopes stay exact complements: no test file imports the other runner, no stray `__tests__/` suite, both scope literals survive in bunfig.toml / vitest.config.ts, the shared vitest setup still pins the clock, and vitest.config.ts still pins the workers' locale and timezone",
+    "bun:test and vitest scopes stay exact complements: no test file imports the other runner, no stray `__tests__/` suite, both scope literals survive in bunfig.toml / vitest.config.ts, the shared DOM setup still pins the clock, and vitest.config.ts still pins the workers' locale and timezone",
   // A fold check: each test file's per-file offenses (rules a, b, e) are its
   // record (./runner-split.scan.ts), kept along the directory tree, so a pass
   // after an edit reads only the edited test files. Rule (c) is a fact of the
@@ -86,12 +86,12 @@ const check: Check = defineFoldCheck({
 
     if (crossVitest.length > 0) {
       sections.push(
-        `(a) ${crossVitest.length} bun:test file(s) import \`vitest\` — bun:test runs these and cannot resolve it:\n    ${crossVitest.sort().join("\n    ")}`,
+        `(a) ${crossVitest.length} bun:test file(s) import \`vitest\`, which only the DOM suites do:\n    ${crossVitest.sort().join("\n    ")}`,
       );
     }
     if (crossBunTest.length > 0) {
       sections.push(
-        `(b) ${crossBunTest.length} vitest file(s) under \`web/__tests__/\` import \`bun:test\` — vitest runs these and cannot resolve it:\n    ${crossBunTest.sort().join("\n    ")}`,
+        `(b) ${crossBunTest.length} vitest file(s) under \`web/__tests__/\` import \`bun:test\` — DOM suites import from \`vitest\` until vitest is removed (it cannot resolve \`bun:test\`):\n    ${crossBunTest.sort().join("\n    ")}`,
       );
     }
 
@@ -138,7 +138,7 @@ const check: Check = defineFoldCheck({
     return {
       ok: false,
       message: `test-runner layout violations:\n  ${sections.join("\n  ")}`,
-      hint: `The runner is chosen by where the file lives: pure-logic tests are \`*.test.ts(x)\` next to their source and run under \`bun:test\`; jsdom/React tests live in the plugin's \`web/__tests__/\` and run under vitest. Move the file to the folder that matches its runner rather than swapping the import (or stubbing the DOM it lacks) — and never introduce a \`__tests__/\` dir outside \`web/\`. The two scope literals in \`bunfig.toml\` and \`vitest.config.ts\` are a complementary pair; edit neither alone. And \`${DOM_TEST_SETUP_FILE}\` must keep pinning the clock: every jsdom suite starts on a fixed instant so none of them can depend on the day it is run on — a suite that reads the wall clock is green until the calendar moves, then red for everyone with no code change. Change the pinned instant if you must, but keep the pin. Likewise \`${VITEST_CONFIG}\` must keep starting its workers in a fixed locale and timezone (\`pool\` + \`env\`), or a date-formatting suite passes or fails according to the \`LANG\` of whoever runs it.`,
+      hint: `The runner is chosen by where the file lives: pure-logic tests are \`*.test.ts(x)\` next to their source and run under \`bun:test\`; jsdom/React tests live in the plugin's \`web/__tests__/\` and run with a DOM (they still import from \`vitest\`). Move the file to the folder that matches its runner rather than swapping the import (or stubbing the DOM it lacks) — and never introduce a \`__tests__/\` dir outside \`web/\`. The two scope literals in \`bunfig.toml\` and \`vitest.config.ts\` are a complementary pair; edit neither alone. And \`${DOM_TEST_SETUP_FILE}\` must keep pinning the clock: every jsdom suite starts on a fixed instant so none of them can depend on the day it is run on — a suite that reads the wall clock is green until the calendar moves, then red for everyone with no code change. Change the pinned instant if you must, but keep the pin. Likewise \`${VITEST_CONFIG}\` must keep starting its workers in a fixed locale and timezone (\`pool\` + \`env\`), or a date-formatting suite passes or fails according to the \`LANG\` of whoever runs it.`,
     };
   },
 });
@@ -209,7 +209,7 @@ async function checkScopeLiterals(root: string): Promise<string | null> {
 async function checkClockPin(root: string): Promise<string | null> {
   const setupPath = join(root, DOM_TEST_SETUP_FILE);
   if (!existsSync(setupPath)) {
-    return `(f) \`${DOM_TEST_SETUP_FILE}\` is missing — it is the shared vitest setup named by \`setupFiles\` in \`${VITEST_CONFIG}\`, and the one place the jsdom clock is pinned.`;
+    return `(f) \`${DOM_TEST_SETUP_FILE}\` is missing — it is the DOM suites' shared setup, preloaded before each of them, and the one place the jsdom clock is pinned.`;
   }
 
   const setup = maskSource(await readFile(setupPath, "utf8"), {

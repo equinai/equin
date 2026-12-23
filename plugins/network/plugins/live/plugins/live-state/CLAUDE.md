@@ -150,7 +150,7 @@ Pinned by `notifications-derive.test.ts`.
 
 ## Hazard tests (H1–H7) — the executable correctness argument
 
-Transport hazards are pinned by named vitest tests in `web/__tests__/` (the test
+Transport hazards are pinned by named jsdom tests in `web/__tests__/` (the test
 names are the index):
 
 | File                               | Covers                                                                                                            |

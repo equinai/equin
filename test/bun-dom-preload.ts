@@ -5,7 +5,14 @@
 // leave it external, Bun leaves an unresolved dynamic import to fail when run.
 
 import { plugin } from "bun";
-import { join } from "node:path";
+import { afterAll, beforeAll } from "bun:test";
+import { appendFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import {
+  DOM_BEAT_EVERY_MS,
+  formatDomProgress,
+  type DomProgressStep,
+} from "@plugins/framework/plugins/cli/plugins/test/core";
 import {
   FONT_IMPORT_RE,
   fontDataUrl,
@@ -24,8 +31,34 @@ import { readFileSync } from "@plugins/packages/plugins/timed-fs/core";
 // root every running app uses.
 if (readEnv("TEST_DATA_ROOT") === undefined)
   throw new Error(
-    "[test] this DOM run has no data root of its own. Run it through plugins/framework/plugins/cli/plugins/test/scripts/dom-under-bun.ts.",
+    "[test] this DOM run has no data root of its own. Run tests with `./equin test [paths]`.",
   );
+
+// What this worker is doing, for the run that started it (cli/test core
+// dom-progress.ts): the preload runs once per test file, so it knows the file
+// and the process, and a run can end the one worker stuck in a loop that bun's
+// own limit, a timer on that same loop, can never interrupt.
+const progressPath = readEnv("TEST_DOM_PROGRESS");
+if (progressPath !== undefined) {
+  const file = relative(process.cwd(), Bun.main);
+  const say = (step: DomProgressStep): void => {
+    const { user, system } = process.cpuUsage();
+    const cpuMs = (user + system) / 1000;
+    appendFileSync(
+      progressPath,
+      formatDomProgress({ step, pid: process.pid, file, cpuMs }),
+    );
+  };
+  say("start");
+  const beat = setInterval(() => say("beat"), DOM_BEAT_EVERY_MS);
+  beat.unref();
+  beforeAll(() => say("loaded"));
+  // Hooks run last-registered first: this is the file's last one.
+  afterAll(() => {
+    clearInterval(beat);
+    say("end");
+  });
+}
 
 // Workaround for a Bun 1.5.0 bug: with the jsdom environment, the global
 // `reportError` is still Bun's own, which fails the run at once and never

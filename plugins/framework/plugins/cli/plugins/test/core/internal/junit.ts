@@ -3,8 +3,8 @@
  * facts a comparison needs: which test cases failed, and which test files the
  * report mentions at all.
  *
- * Both runners write JUnit (`bun test --reporter=junit`, vitest's `junit`
- * reporter). Their shapes differ in the details — bun nests a `<testsuite>` per
+ * Every runner writes JUnit (`bun test --reporter=junit`, and vitest's `junit`
+ * reporter while `DOM_TEST_RUNNER` can switch back to it). Their shapes differ in the details — bun nests a `<testsuite>` per
  * `describe` and puts `file` on every element, vitest puts the file in the
  * top-level suite's `name` and the describe path in the case `name` — so a
  * case is identified by its file plus every enclosing suite name below the file

@@ -7,12 +7,17 @@ export {
   DOM_TEST_LOCALE,
   DOM_TEST_TIME_ZONE,
   DOM_TEST_POOL,
+  DOM_TEST_RUNNER,
+  DOM_TEST_BUNFIG,
+  DOM_TEST_BUN_PRELOAD,
   TEST_FILE_GLOB,
   isTestFilePath,
   isDomTestPath,
   isBunTestPath,
   partitionTestPaths,
   bunTestExactArgs,
+  bunDomExactArgs,
   formatDomTestFiles,
   domTestExactInclude,
 } from "./test-layout";
+export type { DomTestRunner } from "./test-layout";

@@ -18,7 +18,7 @@ function record(opts: {
   }>;
 }): TestRunRecord {
   return {
-    v: 2,
+    v: 3,
     opId: opts.opId,
     repo: "/r",
     slug: opts.slug ?? "att-x",

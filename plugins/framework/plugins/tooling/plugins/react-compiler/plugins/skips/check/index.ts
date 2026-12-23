@@ -33,7 +33,7 @@ import {
  * The same pass fails, with no exemption, on a module the compiler
  * MISCOMPILES: its output reads or writes a name unbound, or before that
  * name's `let` in the same function — a throw the browser alone would show
- * (vitest runs without the compiler). No flaw on our side: the compiler is a
+ * (the DOM suites run without the compiler). No flaw on our side: the compiler is a
  * third-party transform; this is the bound around it (1.0.0 left a
  * destructuring temp undeclared, report-1797359748-d0ee9d).
  */
@@ -130,7 +130,7 @@ function describeMiscompile(m: CompilerMiscompile): string {
 }
 
 const MISCOMPILE_HINT =
-  "The React Compiler emitted code that throws when it runs (the source is fine; vitest runs uncompiled, so only the browser shows it). " +
+  "The React Compiler emitted code that throws when it runs (the source is fine; the tests run uncompiled, so only the browser shows it). " +
   "Rewrite the construct it mis-lowers — e.g. a destructuring ASSIGNMENT `({ a, b } = f())` to variables already declared: " +
   "destructure into a fresh `const { a, b } = f()` and assign each variable from it. " +
   "Compile the file alone to see the output: react-compiler/skips/check/miscompile.test.ts shows how.";

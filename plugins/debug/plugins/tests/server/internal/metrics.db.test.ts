@@ -51,7 +51,7 @@ function record(opts: {
   files: FileSpec[];
 }): TestRunRecord {
   return {
-    v: 2,
+    v: 3,
     opId: opts.opId,
     repo: "/repo",
     slug: opts.slug ?? OWN,

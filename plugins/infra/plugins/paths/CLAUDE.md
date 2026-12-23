@@ -56,7 +56,7 @@ split, it removes an inherited one instead. The roots:
 | a backend (main, worktree, central) | the first import of its serving entry (`server-core/bin/declare-data-root.ts`, `central-core/bin/declare-data-root.ts`) — before it listens, so a gateway that predates the declaration still leaves the backend's thread decided |
 | a Claude Code hook | `guards/bin/declare-data-root.ts`, first import of `hook.ts` / `stop-hook.ts` |
 | an SDK agent (and the claude it runs) | `runtime-sdk/bin/declare-data-root.ts`, first import of `agent.ts` — the backend starts it under `env -i` with the agent session's allowlist, so nothing reaches it from the gateway |
-| `./equin test` (each test file, and vitest) | `EQUIN_DIR`, a root of its own set by the runner (§ A test's data root) |
+| `./equin test` (each test file, and the DOM run) | `EQUIN_DIR`, a root of its own set by the runner (§ A test's data root) |
 | a release | `EQUIN_DIR`, set by the launcher before anything reads a path |
 
 **Why the environment of the tree, not just of the process.** A Bun child
@@ -94,12 +94,12 @@ starts the app.
 ## A test's data root
 
 A test never runs on the real root. `./equin test` starts each bun:test file
-(and vitest, once) with `EQUIN_DIR` at an empty directory of the run's scratch:
+(and the DOM run, once) with `EQUIN_DIR` at an empty directory of the run's scratch:
 what a suite, the code under it or a child it spawns writes under the data root
 dies with the run, and it reads nothing another process wrote. No fixture is
 needed for it. A suite that drops `EQUIN_DIR` has an undeclared root, which
 throws. A runner started any other way is refused (`test/bun-preload.ts`,
-`vitest.config.ts`).
+`test/bun-dom-preload.ts`).
 
 What a test uses of the machine is named (`core/internal/test-data-root.ts`):
 

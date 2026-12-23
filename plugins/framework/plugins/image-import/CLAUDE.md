@@ -24,7 +24,7 @@ cannot differ between them:
   desktop's, downloaded and parsed on every route that loaded the plugin.
 - **A Bun render** (`plugin-meta/barrel-import`'s `inlineAssetImports`, the
   crawlable snapshot): `src` is a `data:` URL — there is no served file.
-- **jsdom tests** (`vitest.config.ts`): a `data:` URL too.
+- **jsdom tests** (`test/bun-dom-preload.ts`): a `data:` URL too.
 
 The types are ambient (`web-core/web/image-imports.d.ts`, referenced before
 `vite/client` so they win). Only formats whose size the header gives are

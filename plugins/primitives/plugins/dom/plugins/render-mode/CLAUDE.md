@@ -45,7 +45,7 @@ into the markup. `renderMode()` is how a building block knows to.
     (`SurfaceOverlay`, `CursorAnchoredMenu` draw nothing statically).
 
   `dom-access-safety/no-render-time-dom` enforces it (no debt exemptions).
-- Tests: vitest runs each `web/__tests__/` file in its own module registry, so a
+- Tests: each `web/__tests__/` file runs in its own module registry, so a
   suite that declares `"static"` at its top reaches no other suite (see
   `link-gesture/web/__tests__/link-props-static.test.ts`).
 

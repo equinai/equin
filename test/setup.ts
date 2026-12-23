@@ -1,19 +1,19 @@
-// Shared vitest setup: pin the clock, assert the pinned locale and timezone, and
-// stub browser APIs missing from jsdom (loaded by every DOM suite via the root
-// vitest.config.ts `setupFiles`).
+// Shared setup of the DOM suites: pin the clock, assert the pinned locale and
+// timezone, and stub browser APIs missing from jsdom (loaded before every DOM
+// suite: `preload` in test/bunfig.dom.toml, `setupFiles` in vitest.config.ts).
 
 import { afterEach, beforeEach, vi } from "vitest";
 import { declareNoLayoutEngine } from "@plugins/primitives/plugins/dom/plugins/box-presence/web/testing";
 import { resetBrowserStorage } from "@plugins/primitives/plugins/dom/plugins/web-storage/web/testing";
 
-// The locale and timezone are pinned by `vitest.config.ts` (`test.env`), not
-// here: a process reads its default locale once, when it starts, and nothing
-// this file does can change it. What this file CAN do is refuse to run on a
-// worker the pin did not reach — a `threads` pool, where `test.env` lands in
-// `process.env` after the locale was already fixed, or a runner started some
-// other way — so a locale-dependent failure never gets as far as looking like a
-// real one. It compares what ICU resolved against what the config asked for,
-// so the values live in the config alone (their constants are in
+// The locale and timezone are pinned by what starts the worker (`./equin test`;
+// under vitest, `vitest.config.ts`'s `test.env`), not here: a process reads its
+// default locale once, when it starts, and nothing this file does can change
+// it. What this file CAN do is refuse to run on a worker the pin did not reach — a runner started some other way, or a vitest
+// `threads` pool, where `test.env` lands in `process.env` after the locale was
+// already fixed — so a locale-dependent failure never gets as far as looking like a
+// real one. It compares what ICU resolved against what the environment asks
+// for, so the values live there alone (their constants are in
 // test-layout/core, whose barrel this file cannot load: it needs Bun).
 function assertLocalePinned(): void {
   const { LC_ALL: lcAll, TZ: tz } = process.env;
@@ -25,9 +25,8 @@ function assertLocalePinned(): void {
   throw new Error(
     `jsdom test worker is not running in the pinned locale and timezone: ` +
       `LC_ALL=${lcAll ?? "(unset)"} TZ=${tz ?? "(unset)"}, but it resolved ` +
-      `locale "${got.locale}", timezone "${got.timeZone}". vitest.config.ts pins ` +
-      "both through `test.env`, which only reaches a worker vitest starts as its " +
-      'own process — keep `pool: "forks"` and the `env` block there.',
+      `locale "${got.locale}", timezone "${got.timeZone}". A process fixes both when it starts, so ` +
+      "whatever starts the worker must set them: run DOM suites with `./equin test`.",
   );
 }
 assertLocalePinned();

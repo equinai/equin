@@ -49,7 +49,9 @@ const BASE: Record<string, string> = {
     'import "./preload-dep";\nawait import("./dynamic-only");\n',
   "test/preload-dep.ts": "export const p = 1;\n",
   "test/dynamic-only.ts": "export const d = 1;\n",
-  "vitest.config.ts": "export default {};\n",
+  "test/bunfig.dom.toml": '[test]\nenvironment = "jsdom"\n',
+  "test/bun-dom-preload.ts": 'import "./dom-dep";\n',
+  "test/dom-dep.ts": "export const d = 1;\n",
   "test/setup.ts": "export {};\n",
   [BUN_A]: 'import { x } from "./dep";\n',
   [`${P}/a/core/dep.ts`]: "export const x = 1;\n",
@@ -74,7 +76,7 @@ describe("testDigests", () => {
     const two = await testDigests(snapshotOf({ ...BASE }), store, FILES);
     expect([...one]).toEqual([...two]);
     expect(one.get(BUN_A)!.runner).toBe("bun:test");
-    expect(one.get(DOM)!.runner).toBe("vitest");
+    expect(one.get(DOM)!.runner).toBe("bun:dom");
   });
 
   test("a dependency edit moves only the files that import it", async () => {
@@ -117,11 +119,20 @@ describe("testDigests", () => {
     expect(after).toEqual(before);
   });
 
-  test("the vitest setup file moves only vitest digests", async () => {
+  test("each of the DOM runner's setup files moves the DOM digests, and only them", async () => {
     const before = await digestsOf();
-    const after = await digestsOf({ "test/setup.ts": "export const s = 1;\n" });
-    expect(after[DOM]).not.toBe(before[DOM]);
-    expect(after[BUN_A]).toBe(before[BUN_A]);
+    const edits: Record<string, string>[] = [
+      { "test/bunfig.dom.toml": "[test]\n" },
+      { "test/bun-dom-preload.ts": "export {};\n" },
+      { "test/dom-dep.ts": "export const d = 2;\n" },
+      { "test/setup.ts": "export const s = 1;\n" },
+    ];
+    for (const edit of edits) {
+      const after = await digestsOf(edit);
+      expect(after[DOM]).not.toBe(before[DOM]);
+      expect(after[BUN_A]).toBe(before[BUN_A]);
+      expect(after[BUN_B]).toBe(before[BUN_B]);
+    }
   });
 });
 

@@ -42462,7 +42462,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `installer.reportInstallNotice`
               - `installer.reportInstallProgress`
         - **`stop`** — `./equin stop` — stop the gateway daemon (and with it every backend); `--disable` also stops it starting at login.
-        - **`test`** — `./equin test` — the ONLY way to run tests: both runners (bun:test for co-located logic suites, vitest for jsdom suites), with a summary naming both buckets so a green-but-partial result is impossible.
+        - **`test`** — `./equin test` — the ONLY way to run tests: both runners (bun:test for co-located logic suites, bun:dom for jsdom suites), with a summary naming both buckets so a green-but-partial result is impossible.
           - Core:
             - Uses:
               - `framework/cli/test/record.TEST_FAILURE_DETAIL_MAX`
@@ -42477,16 +42477,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `packages/timed-fs.readdirSync`
               - `packages/timed-fs.readFileSync`
             - Exports (types):
+              - `DomProgress`
+              - `DomProgressStep`
               - `JunitFailure`
               - `JunitFileStats`
               - `JunitSummary`
               - `RunnerHarvest`
               - `RunnerHarvestInput`
+              - `StuckBounds`
+              - `StuckWorker`
               - `TestRunnerName`
               - `TestRunnerOutcome`
               - `TestStatus`
             - Exports (values):
+              - `createDomProgress`
+              - `DOM_BEAT_EVERY_MS`
               - `fileResults`
+              - `formatDomProgress`
               - `formatLoopHeartbeat`
               - `JunitPathMismatchError`
               - `LOOP_HEARTBEAT_EVERY_MS`
@@ -42495,7 +42502,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `parseLoopHeartbeat`
               - `readLatestTestStatus`
               - `readTestStatus`
+              - `STUCK_BOUNDS`
               - `testFailureLines`
+              - `withStuckFiles`
               - `writeTestStatus`
           - Cli:
             - Uses:
@@ -42524,6 +42533,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Core:
                 - Uses:
                   - `framework/cli/bootstrap.lockedBunVersion`
+                  - `framework/tooling/test-layout.DOM_TEST_BUN_PRELOAD`
+                  - `framework/tooling/test-layout.DOM_TEST_BUNFIG`
+                  - `framework/tooling/test-layout.DOM_TEST_RUNNER`
+                  - `framework/tooling/test-layout.DOM_TEST_SETUP_FILE`
+                  - `framework/tooling/test-layout.DomTestRunner`
                   - `framework/tooling/test-layout.isDomTestPath`
                   - `framework/tooling/test-layout.isTestFilePath`
                   - `plugin-meta/plugin-records.buildModuleGraph`
@@ -42538,13 +42552,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (values):
                   - `BUN_RUNNER_CONFIG`
                   - `BUN_RUNNER_PRELOAD`
+                  - `DOM_RUNNER_INPUTS`
                   - `pinnedBunOf`
                   - `runnerOfTestPath`
                   - `TEST_DIGEST_VERSION`
                   - `testDigests`
                   - `testFilesOf`
                   - `TOOLCHAIN_LOCK`
-                  - `VITEST_RUNNER_ENTRIES`
               - Cli:
                 - Uses: `plugin-meta/plugin-records.openRecordStore`
               - Cross-plugin:
@@ -44848,17 +44862,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`react-compiler`** — Enables the React Compiler (Babel) across the frontend via a vite/ build contribution; presence of this folder is the on/off switch.
           - Plugins:
             - **`skips`** — The React Compiler's skips made visible: the react-compiler:no-silent-skips check runs the compiler over every browser-built module with the build's own options and fails on each component or hook it leaves uncompiled, unless the owning plugin declares the file exempt; and render-cost.ts, an e2e that counts what a skip re-renders on a real interaction.
-        - **`test-layout`** — The canonical bun:test ⇄ vitest split as data (core), enforced as the test-layout:runner-split check.
+        - **`test-layout`** — The canonical split between co-located and DOM test suites as data (core), enforced as the test-layout:runner-split check.
           - Core:
             - Uses: `plugin-meta/parse-utils.maskSource`
+            - Exports (types): `DomTestRunner`
             - Exports (values):
               - `BUN_TEST_IGNORE`
+              - `bunDomExactArgs`
               - `bunTestExactArgs`
+              - `DOM_TEST_BUN_PRELOAD`
+              - `DOM_TEST_BUNFIG`
               - `DOM_TEST_CLOCK_PIN`
               - `DOM_TEST_INCLUDE`
               - `DOM_TEST_LC_ALL`
               - `DOM_TEST_LOCALE`
               - `DOM_TEST_POOL`
+              - `DOM_TEST_RUNNER`
               - `DOM_TEST_SETUP_FILE`
               - `DOM_TEST_TIME_ZONE`
               - `domTestExactInclude`
@@ -57458,6 +57477,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/cli/build`
           - `framework/cli/build-progress`
           - `framework/cli/run`
+          - `framework/cli/test`
           - `framework/tooling/checks/type-check/backstop`
           - `infra/git/fsmonitor`
           - `infra/spawn`
@@ -57496,6 +57516,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/workspace/repo/project-runs`
           - `debug/sentinel`
           - `framework/cli/call-handoff`
+          - `framework/cli/test`
           - `infra/git/fsmonitor`
           - `infra/jobs/supervised-job`
           - `infra/secrets`

@@ -49,7 +49,7 @@ function record(
   slug = "wt",
 ): TestRunRecord {
   return {
-    v: 2,
+    v: 3,
     opId,
     repo: "/repo",
     slug,

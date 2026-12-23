@@ -112,6 +112,7 @@ which `./equin test` runs after every test file); the fsmonitor daemon list
     - `conversations/workspace/repo/project-runs`
     - `debug/sentinel`
     - `framework/cli/call-handoff`
+    - `framework/cli/test`
     - `infra/git/fsmonitor`
     - `infra/jobs/supervised-job`
     - `infra/secrets`

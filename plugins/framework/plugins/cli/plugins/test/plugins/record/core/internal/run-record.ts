@@ -16,7 +16,7 @@ import { z } from "zod";
  * runner that exited non-zero is `not-loaded`; a runner that wedged or wrote
  * no report contributes NO file rows (its failure stays on the run).
  */
-export const TEST_RUN_RECORD_VERSION = 2;
+export const TEST_RUN_RECORD_VERSION = 3;
 
 /**
  * Who started the run (`EQUIN_TEST_ORIGIN`; unset = an agent typed it).
@@ -30,7 +30,8 @@ export const TEST_FILE_OUTCOMES = ["passed", "failed", "not-loaded"] as const;
 export const TestFileOutcomeSchema = z.enum(TEST_FILE_OUTCOMES);
 export type TestFileOutcome = z.infer<typeof TestFileOutcomeSchema>;
 
-const RunnerSchema = z.enum(["bun:test", "vitest"]);
+/** `bun:dom` since v3: the DOM suites under `bun test`; `vitest` ran them before. */
+const RunnerSchema = z.enum(["bun:test", "bun:dom", "vitest"]);
 
 /**
  * What the run was asked to test: `all` = every test file (the command got no
@@ -132,7 +133,7 @@ export type ParsedTestRunRecord =
 
 /**
  * The ONE reader of a record's JSON (Debug → Tests' ingest, main-standing):
- * this version, or v1 upgraded; a newer version is `newer`; anything else is
+ * this version, or v1 and v2 upgraded; a newer version is `newer`; anything else is
  * `malformed`.
  */
 export function parseTestRunRecord(json: unknown): ParsedTestRunRecord {
@@ -157,7 +158,10 @@ export function parseTestRunRecord(json: unknown): ParsedTestRunRecord {
       },
     };
   }
-  const parsed = TestRunRecordSchema.safeParse(json);
+  // v2: the same shape, before the `bun:dom` runner.
+  const parsed = TestRunRecordSchema.safeParse(
+    v === 2 ? { ...(json as object), v: TEST_RUN_RECORD_VERSION } : json,
+  );
   return parsed.success
     ? { kind: "record", record: parsed.data }
     : { kind: "malformed", error: parsed.error.message };

@@ -213,8 +213,8 @@ see:
 - **`web/internal/*.test.ts` (bun:test)** — the pure derivation: `scanTrigger`,
   `reduceTriggerState`, `triggerId`, `atWordBoundary`. Scope the path to
   `web/internal`; `bun test <plugin-dir>` would recurse into `web/__tests__/` and
-  cross-load the vitest files.
-- **`web/__tests__/wedge.test.tsx` (vitest/jsdom)** — the wedge itself, against a
+  cross-load the jsdom files.
+- **`web/__tests__/wedge.test.tsx` (jsdom)** — the wedge itself, against a
   real `LexicalComposer`: dismiss → clear to a childless paragraph (no TextNode)
   → retype → `open` returns. It asserts the hook's derived `open`, not the
   rendered surface: the surface is caret-rect anchored and jsdom has no layout,

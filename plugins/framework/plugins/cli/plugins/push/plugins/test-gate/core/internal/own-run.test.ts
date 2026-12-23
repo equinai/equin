@@ -20,7 +20,7 @@ function baseRun(
   }>,
 ): TestRunRecord {
   return {
-    v: 2,
+    v: 3,
     opId: "base-run",
     repo: "/r",
     slug: "gate-base-1234abcd",

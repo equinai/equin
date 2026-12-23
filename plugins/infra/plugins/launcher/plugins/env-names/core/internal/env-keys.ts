@@ -160,6 +160,8 @@ export const RUNTIME_WITHHELD_ENV = {
     "the machine's data root, for a test process running on a root of its own: where the directories declared `inTests` resolve; set by `./equin test` for the runners it spawns (paths/core test-data-root.ts)",
   TEST_DOM_DONE:
     "the file a `./equin test` vitest run marks each finished test file in, one byte each, for the run's live count (test/vitest-file-count.ts)",
+  TEST_DOM_PROGRESS:
+    "the file the workers of a `./equin test` DOM run under bun append a line per step to (a file taken, loaded, over, a beat), set by the run so it can count files done and end a stuck worker (cli/test dom-watch.ts, test/bun-dom-preload.ts)",
   TEST_DOM_FILES:
     "the list file naming exactly the jsdom test files one vitest run executes, set by `./equin test` for the vitest it spawns and read by vitest.config.ts as its `include` — vitest has no exact-path argument (cli/test run.ts, test-layout core)",
   TEST_NO_STANDING:

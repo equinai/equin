@@ -370,7 +370,7 @@ function testRun(path: string, files: readonly TestFile[], ms: number): Turn {
       `Ran ${plural(total, "test")} across ${plural(files.length, "file")}. [${ms}ms]`,
       "",
       `bun:test  ${plural(files.length, "file")}   exit ${failed > 0 ? 1 : 0}`,
-      "vitest    no jsdom tests under this path",
+      "bun:dom   no jsdom tests under this path",
     ].join("\n"),
     failed > 0,
   );

@@ -34,7 +34,7 @@ import {
  */
 
 export interface TmpChurnEntry {
-  /** A test file, or `vitest (N files)` for the jsdom runner's one shared dir. */
+  /** A test file, or `bun:dom (N files, one dir)` for the DOM runner's one shared dir. */
   label: string;
   /** FSEvents reported under its dir (a path can have several): what it is ranked by. */
   events: number;

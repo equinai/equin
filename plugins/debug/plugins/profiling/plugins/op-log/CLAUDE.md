@@ -168,7 +168,7 @@ terminal, whose `steps` replace everything folded before it.
   checks that keeps it waiting 10 s, timed from when it was down to them, beside the pass's own (`packages/wait-record` `parentOp`). No
   phase lists the group and `isDetailStep` keeps it out of sums. The count goes
   when the child does, though the build has other steps open.
-- **`test`** has three: `bun:test`, `vitest`, `harvest`. `e2e` and `script` have
+- **`test`** has three: `bun:test`, `bun:dom`, `harvest`. `e2e` and `script` have
   none: `subject` says which script it is.
 
 **A step, a count or a wait never fails the work.** If one cannot be appended,

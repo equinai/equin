@@ -37,6 +37,7 @@ import {
   type TestCaseFailureRow,
   type TestFileRunRow,
   type TestFileStatusRow,
+  type TestRunner,
 } from "../../core";
 import { STATUS_META, TestStatusDot } from "./status-paint";
 import { testFileBrief } from "../internal/investigate";
@@ -52,6 +53,12 @@ const runsSource = liveDataSource(testFileRuns, {
       "one file's recorded results, a few dozen at most: custom columns would sort and filter nothing worth a scope",
   },
 });
+
+const RUNNER_NAMES: Record<TestRunner, string> = {
+  "bun:test": "bun:test",
+  "bun:dom": "jsdom (bun test)",
+  vitest: "jsdom (vitest)",
+};
 
 const ORIGIN_LABEL = {
   agent: "agent",
@@ -119,9 +126,7 @@ function FileDetailBody({ file }: { file: TestFileStatusRow }): ReactElement {
         </Inline>
         <Text variant="code">{file.path}</Text>
         <Inline gap="sm">
-          <Badge variant="muted">
-            {file.runner === "vitest" ? "jsdom (vitest)" : "bun:test"}
-          </Badge>
+          <Badge variant="muted">{RUNNER_NAMES[file.runner]}</Badge>
           {file.cases !== null && (
             <Text tone="muted" variant="caption">
               {file.failedCases ?? 0} of {file.cases} cases failed

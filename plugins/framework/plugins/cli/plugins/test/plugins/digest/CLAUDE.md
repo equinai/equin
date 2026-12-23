@@ -12,7 +12,8 @@ digest(f) = recordKey(TEST_DIGEST_VERSION, runtime, npm resolutions,
 runtime   = bun <the release mise.lock pins> <platform>-<arch>
             (no pin: the running Bun, plugin-records' store environment)
 runnerInputsKey(bun:test) = bunfig.toml + static closure of test/bun-preload.ts
-runnerInputsKey(vitest)   = static closures of vitest.config.ts and test/setup.ts
+runnerInputsKey(bun:dom)  = test/bunfig.dom.toml + static closures of test/bun-dom-preload.ts and test/setup.ts
+(vitest, when switched back: static closures of vitest.config.ts and test/setup.ts)
 ```
 
 The runtime is the snapshot's PIN, never the Bun computing the digest: the
@@ -20,11 +21,8 @@ push's test gate digests HEAD and its merge base in one process, and keyed by
 the running Bun a change moving only the pin digested alike on both sides and
 ran no test (task-1797871548-o0yjs7). Every `./equin` command re-executes under
 the pin (`bootstrap/core`'s `lockedBunVersion`, the one reading of it), and
-bun:test files are spawned from that process, so the Bun a run records is the
-Bun it ran on; the harvest refuses to record a run on another Bun. vitest is
-launched through it but runs on the host's Node (vitest's `#!/usr/bin/env
-node`): its digests move on a Bun change too (a needless re-run), and Node
-itself is unkeyed (below). Spelled as the store environment spells the
+both runners are spawned from that process, so the Bun a run records is the
+Bun it ran on; the harvest refuses to record a run on another Bun. Spelled as the store environment spells the
 running Bun, so a checkout on its own pin keys exactly as before.
 
 `keyOf(f)` is the file's Merkle key (static AND dynamic imports). A runner
@@ -41,8 +39,7 @@ What a digest cannot see — a change there leaves a verdict looking current:
 - processes a test spawns;
 - environment variables;
 - the migrations a DB-backed suite applies;
-- the `@composition-web-registry` alias (vitest);
-- the host's Node, which vitest runs on (unpinned, never keyed);
+- the `@composition-web-registry` alias, and the flags a runner is started with (`cli/run.ts`, `cli/dom-bun.ts`);
 - the other pinned tools (go, rust, uv): reached only through spawned processes.
 
 Bump `TEST_DIGEST_VERSION` when what a digest means changes without any keyed
@@ -56,6 +53,11 @@ input changing.
 - Core:
   - Uses:
     - `framework/cli/bootstrap.lockedBunVersion`
+    - `framework/tooling/test-layout.DOM_TEST_BUN_PRELOAD`
+    - `framework/tooling/test-layout.DOM_TEST_BUNFIG`
+    - `framework/tooling/test-layout.DOM_TEST_RUNNER`
+    - `framework/tooling/test-layout.DOM_TEST_SETUP_FILE`
+    - `framework/tooling/test-layout.DomTestRunner`
     - `framework/tooling/test-layout.isDomTestPath`
     - `framework/tooling/test-layout.isTestFilePath`
     - `plugin-meta/plugin-records.buildModuleGraph`
@@ -70,13 +72,13 @@ input changing.
   - Exports (values):
     - `BUN_RUNNER_CONFIG`
     - `BUN_RUNNER_PRELOAD`
+    - `DOM_RUNNER_INPUTS`
     - `pinnedBunOf`
     - `runnerOfTestPath`
     - `TEST_DIGEST_VERSION`
     - `testDigests`
     - `testFilesOf`
     - `TOOLCHAIN_LOCK`
-    - `VITEST_RUNNER_ENTRIES`
 - Cli:
   - Uses: `plugin-meta/plugin-records.openRecordStore`
 - Cross-plugin:

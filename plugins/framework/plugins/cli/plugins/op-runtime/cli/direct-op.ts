@@ -158,7 +158,7 @@ export interface DirectOpOptions<K extends OpKind = OpKind> {
    * How many host CPU units to ask for when acquiring a grant of our own. The
    * acquire is elastic — it hands back the slots it could get, `>= 1` — so this
    * is a ceiling, not a demand: `cpuBudget().B` for work that fans out (a check
-   * pass, a vitest worker pool), `1` for a single process driving a browser.
+   * pass, the DOM suites' worker pool), `1` for a single process driving a browser.
    * Unread by an op that runs unadmitted (`admitted: false`).
    */
   max: number;

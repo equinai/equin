@@ -25,6 +25,18 @@ const file = {
 };
 
 describe("parseTestRunRecord", () => {
+  test("the DOM suites' runner is read under either of its names", () => {
+    for (const runner of ["bun:dom", "vitest"])
+      expect(
+        parseTestRunRecord({
+          ...base,
+          v: TEST_RUN_RECORD_VERSION,
+          scope: null,
+          files: [{ ...file, runner, slowCases: null }],
+        }).kind,
+      ).toBe("record");
+  });
+
   test("a v2 record reads as written", () => {
     const json = {
       ...base,
@@ -48,7 +60,7 @@ describe("parseTestRunRecord", () => {
     ]);
   });
 
-  test("a v1 record reads as v2 that says nothing of its scope and cases", () => {
+  test("a v1 record reads as a current one that says nothing of its scope and cases", () => {
     const r = parseTestRunRecord({ ...base, v: 1, files: [file] });
     expect(r).toEqual({
       kind: "record",

@@ -159,7 +159,7 @@ the content box; don't simplify that away.
 - Contract-breaking ones also **throw in dev** — but `import.meta.env.DEV` is
   `false` in every built web artifact (`ARTIFACT_DEFINE` in
   [`web-artifacts`](../../../framework/plugins/tooling/plugins/web-artifacts/core/internal/vite-builder.ts))
-  and the layout-harness page, so the throw exists only under vitest.
+  and the layout-harness page, so the throw exists only under jsdom.
 - Handled cases (`empty-rung`, `iframe-relocation`, over-full row) report
   without throwing or latching.
 - Each fault carries `label` and `origin` (innermost UI-context node above the

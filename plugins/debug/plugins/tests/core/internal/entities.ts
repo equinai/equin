@@ -18,7 +18,7 @@ import { TEST_STATUSES } from "./status";
 // imported: that plugin's core is host tooling the page's browser bundle must
 // not load (`boundaries:web-loads-portable`), and the ingest parses every
 // record against its schema, so a value outside these lists fails there.
-export const TEST_RUNNERS = ["bun:test", "vitest"] as const;
+export const TEST_RUNNERS = ["bun:test", "bun:dom", "vitest"] as const;
 export type TestRunner = (typeof TEST_RUNNERS)[number];
 export const TEST_OUTCOMES = ["passed", "failed", "not-loaded"] as const;
 export type TestOutcome = (typeof TEST_OUTCOMES)[number];
@@ -35,7 +35,8 @@ const runnerField = () =>
     label: "Runner",
     options: {
       "bun:test": { label: "bun" },
-      vitest: { label: "jsdom" },
+      "bun:dom": { label: "jsdom" },
+      vitest: { label: "jsdom (vitest)" },
     },
   });
 

@@ -1,13 +1,18 @@
 # test-layout
 
-Owns the bun:test ⇄ vitest split as data (`core/`) and enforces it
+Owns the split between co-located suites (`bun:test`) and DOM suites (`bun:dom`) as data (`core/`) and enforces it
 (`check/index.ts`, id `test-layout:runner-split`). One plugin, so the constants
 and their enforcement cannot separate.
 
 | lives at | runner | scoped by |
 | --- | --- | --- |
 | `*.test.ts(x)` next to its source | `bun test` | `bunfig.toml` → `pathIgnorePatterns = ["**/web/__tests__/**"]` |
-| `plugins/<…>/web/__tests__/*.test.ts(x)` | `vitest` | `vitest.config.ts` → `include: ["plugins/**/web/__tests__/**/*.test.{ts,tsx}"]` |
+| `plugins/<…>/web/__tests__/*.test.ts(x)` | `bun test --parallel` with jsdom (`bun:dom`) | the files `./equin test` names, under `test/bunfig.dom.toml` |
+
+vitest ran the DOM suites before and is still installed: `DOM_TEST_RUNNER`
+(`core/`) is the one line that switches back, and `vitest.config.ts`'s `include`
+stays the complement of the bun ignore until vitest is removed. The suites still
+import from `"vitest"`: `bun test` answers that name itself.
 
 **The two globs must stay exact complements.** The bun ignore is deliberately
 `**/web/__tests__/**` and not the looser `**/__tests__/**`: under the loose
@@ -22,18 +27,13 @@ by both. Hence `isBunTestPath` is written out rather than derived as
 than folding leftovers into `bun` — a green run for tests that never executed is
 the exact failure this plugin prevents.
 
-## The DOM suites pass under `bun test` too
+## The DOM suites' setup under `bun test`
 
-vitest is their runner; `bun test` is where they are going, so every one of
-them must pass under both. The Bun setup is `test/bunfig.dom.toml` (jsdom, for
-these suites only — a co-located suite still has no DOM) and its preload,
-`test/bun-dom-preload.ts`: the aliases and asset imports `vitest.config.ts`
-declares, and a `reportError` that reaches `window`'s `error` listeners, which
-Bun's own does not. `test/setup.ts` is shared as it is. Run them with:
-
-```
-./equin run plugins/framework/plugins/cli/plugins/test/scripts/dom-under-bun.ts [paths…]
-```
+`test/bunfig.dom.toml` (jsdom, for these suites only — a co-located suite still
+has no DOM), its preload `test/bun-dom-preload.ts` (the aliases and asset imports
+`vitest.config.ts` declares too, a `reportError` that reaches `window`'s `error`
+listeners, which Bun's own does not, and the lines a run follows its workers by),
+then `test/setup.ts`. How they are run: `cli/test` CLAUDE.md.
 
 What differs under Bun, for whoever writes one:
 
@@ -48,7 +48,7 @@ What differs under Bun, for whoever writes one:
 ## No hand-built DOM in a bun:test file (rule e)
 
 `bun test` has no DOM. A suite for a DOM-bound module therefore has exactly one
-home — the plugin's `web/__tests__/`, where vitest hands it jsdom, whole. Rule
+home — the plugin's `web/__tests__/`, where the DOM runner hands it jsdom, whole. Rule
 **e** rejects the other move: installing `window` / `document` / `sessionStorage`
 / … on `globalThis` from a file bun:test runs (`core/fake-dom.ts` holds the name
 set and the detector; `core/fake-dom.test.ts` its fixtures).
@@ -66,7 +66,7 @@ spell out the banned idiom as fixtures without reporting itself.
 
 ## The jsdom clock is pinned (rule f)
 
-Every vitest suite starts on a fixed instant — Monday 15 June 2026, local noon —
+Every DOM suite starts on a fixed instant — Monday 15 June 2026, local noon —
 pinned in the shared setup `test/setup.ts`, which runs before the test module is
 evaluated, so module-scope `new Date()` constants are pinned too. A jsdom test
 must not be able to depend on the day it runs on: such a suite is green for a
@@ -99,13 +99,14 @@ resolves the ICU root locale `und` and renders `M06 17` where a laptop renders
 
 The pin cannot live beside the clock. A process reads its default locale once,
 when it starts, so assigning `process.env.LC_ALL` in the setup file changes
-nothing. It lives in `vitest.config.ts` instead, as `test.env`: vitest starts
-every fork with that as its environment. `pool: "forks"` is named explicitly,
+nothing. `./equin test` starts the bun workers with it (`cli/dom-bun.ts`, from
+the constants in `core/`). For vitest it lives in `vitest.config.ts`, as
+`test.env`: vitest starts every fork with that as its environment. `pool: "forks"` is named explicitly,
 because a `threads` worker shares the parent process, whose locale was fixed
 before the config was read. The setup file then asserts the pin arrived, and
 throws before any suite runs if it did not.
 
-Rule **g** keeps the pin from being deleted. `vitest.config.ts` must still
+Rule **g** keeps vitest's pin from being deleted. `vitest.config.ts` must still
 contain the `pool`, `LC_ALL` and `TZ` directives (the values are in `core/`),
 checked with the same comment-stripped substring assert as **d** and **f**.
 
@@ -172,17 +173,22 @@ not one — wrap it, `expect(Promise.resolve(db.update(t)…)).rejects…`.
 
 ## Plugin reference
 
-- Description: The canonical bun:test ⇄ vitest split as data (core), enforced as the test-layout:runner-split check.
+- Description: The canonical split between co-located and DOM test suites as data (core), enforced as the test-layout:runner-split check.
 - Core:
   - Uses: `plugin-meta/parse-utils.maskSource`
+  - Exports (types): `DomTestRunner`
   - Exports (values):
     - `BUN_TEST_IGNORE`
+    - `bunDomExactArgs`
     - `bunTestExactArgs`
+    - `DOM_TEST_BUN_PRELOAD`
+    - `DOM_TEST_BUNFIG`
     - `DOM_TEST_CLOCK_PIN`
     - `DOM_TEST_INCLUDE`
     - `DOM_TEST_LC_ALL`
     - `DOM_TEST_LOCALE`
     - `DOM_TEST_POOL`
+    - `DOM_TEST_RUNNER`
     - `DOM_TEST_SETUP_FILE`
     - `DOM_TEST_TIME_ZONE`
     - `domTestExactInclude`

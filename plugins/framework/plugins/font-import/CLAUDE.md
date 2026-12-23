@@ -8,7 +8,7 @@ an `ImportedFont` — `{ src, format }` — for a plugin-local `@font-face` (or
   emitted beside the importing plugin's modules (content-addressed with its
   artifact; `.otf` / `.ttf` precompressed), `src` its URL. Never base64 in the
   JS, which vite's library mode would otherwise do.
-- **jsdom tests** (`vitest.config.ts`): a `data:` URL.
+- **jsdom tests** (`test/bun-dom-preload.ts`): a `data:` URL.
 - **A Bun process** (docgen, barrel evaluation) gets Bun's default file
   loader (a path): nothing there draws text in a font.
 

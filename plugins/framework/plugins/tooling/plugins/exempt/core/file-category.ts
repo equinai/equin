@@ -28,7 +28,7 @@ export type FileCategory = (typeof FILE_CATEGORIES)[number];
  * same thing wherever it sits (`plugin-id`'s folder vocabulary).
  *
  * `test` is exactly `isTestCodePath` (`plugin-id/core`) plus the repo-wide
- * vitest harness under `test/` — the unit suite holds the two to each other.
+ * DOM-test harness under `test/` — the unit suite holds the two to each other.
  */
 export const FILE_CATEGORY_GLOBS: Readonly<
   Record<FileCategory, readonly string[]>

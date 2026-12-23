@@ -7,6 +7,6 @@ export {
   testDigests,
   testFilesOf,
   TOOLCHAIN_LOCK,
-  VITEST_RUNNER_ENTRIES,
+  DOM_RUNNER_INPUTS,
 } from "./internal/digest";
 export type { TestDigest, TestRunnerName } from "./internal/digest";

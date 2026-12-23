@@ -3,12 +3,14 @@
 `./equin test [paths...]` — runs the tests under the given paths with
 **both** runners and reports on both.
 
-The repo's test suites are split across two runners by file location:
-co-located `*.test.ts(x)` go to `bun test`, `web/__tests__/` goes to
-`vitest run`. The two scopes are exact complements (bunfig.toml's
-`pathIgnorePatterns` against vitest.config.ts's `include`), which means either
-runner on its own is *correct but partial* — it prints green while the other
-half never ran.
+The repo's test suites are split by file location: co-located `*.test.ts(x)` run
+one process per file (`bun:test`), `web/__tests__/` runs in one
+`bun test --parallel` with jsdom (`bun:dom`). Both are Bun, set up differently
+(`bunfig.toml` has no DOM, `test/bunfig.dom.toml` does), so either one on its own
+is *correct but partial* — it prints green while the other half never ran.
+
+vitest ran the DOM suites until 2026-12-23. It is still installed and
+`DOM_TEST_RUNNER` (`test-layout/core`) still switches back to it: one line.
 
 So this command's real output is not the pass/fail, it is the two-line summary:
 it names both buckets every time, including the empty one. "no jsdom tests
@@ -42,13 +44,12 @@ op-log record for the Ops Gantt. The lifecycle is `withDirectOp("test", …)` fr
 The grant is the elastic share (a ceiling of the run's own fan-out — one unit
 per test file, at most `cpuBudget().B`; the acquire hands back what it could
 get), and each runner in turn spends all of it: bun:test as that many
-concurrent one-file processes, vitest as `--maxWorkers=<units>`.
+concurrent one-file processes, bun:dom as that many workers (at least two, below).
 
-Its op records three steps, `bun:test`, `vitest` and `harvest`, and one count, test files done of all files, over both runners.
-bun:test files count as their processes end. vitest's are followed live: a small
-reporter (`test/vitest-file-count.ts`) appends one byte per finished file to a
-file in the run's scratch dir, which the command follows (`cli/dom-file-count.ts`).
-Where that watch cannot be armed the count moves once, at the end.
+Its op records three steps, `bun:test`, `bun:dom` and `harvest`, and one count, test files done of all files, over both runners.
+bun:test files count as their processes end; the DOM workers' lines (next
+section but one) are followed live. Where that watch cannot be armed the count
+moves once, at the end.
 
 The two classification failures (a file in neither scope, no files at all) are
 refused **before** the op, so a wrong path never queues for a host slot to be
@@ -78,6 +79,57 @@ and rejected: over the whole suite the process grew to 55 GB. A process costs
 Each file's output goes to a file of its own and is printed whole only when the
 file fails (concurrent files never interleave; a progress line every tenth of
 the run); its JUnit report is merged into the run's.
+
+## The DOM files: one `bun test --parallel`
+
+`cli/dom-bun.ts`, one worker per unit of the grant. bun prints a failing file's
+output as the file ends (`--only-failures`) and writes one JUnit report.
+
+- **At least two workers.** With one worker, or one file, bun runs the tests in
+  the runner's own process, so ending a stuck file would end every result.
+- **The pool is sized once.** A grant that grows while it runs is not used.
+- **bun's default isolation** (a fresh global per file), not `--isolate=modules`:
+  that mode keeps the globals, so a file sees what another changed on them, and
+  has a failure of its own, `ModuleGraph has been disposed`, when an import
+  outlives its file. It saved 5–6 s of a 29 s full run at 6 workers (2026-12-23).
+- **A file missing from the report fails the run.** bun reports even a file with
+  no case, so a missing one never ran.
+
+### A stuck file is ended, named, and the others go on
+
+bun's 5 s limit is a timer on the test's own event loop, so a test that loops
+(in microtasks too) is never timed out, and `--parallel` then waits for its
+worker for ever. But when a worker is killed, bun fails the file it held and
+gives the rest to a new worker. So the preload, which runs once per file in the
+worker, appends a line per step to one file of the run's (`start`, `loaded`, a
+`beat` every 10 s, `end`; `core/internal/dom-progress.ts`), and
+`cli/dom-watch.ts` ends a worker, its stack sampled first
+(`test-wedged-<opId>-dom-<pid>-sample.txt`), when:
+
+- it spent **60 s of CPU** with its loop not turning once. CPU, not the clock: a
+  starved host makes a worker slow, never a loop;
+- its file is still **loading after 10 min** (a top-level `await` that never
+  settles: the loop turns, and no test limit applies yet);
+- it gave **no sign of life for 10 min** (parked in native code).
+
+The file is recorded as failed, case `(stuck)`. Should nothing write a line
+for 10 min although no worker is left to end, the run is killed and no file gets
+a verdict. `cli/dom-watch.test.ts` drives a real `bun test --parallel` over such
+files, so a Bun release that changes any of this fails there.
+
+**Each bun worker leads a process group of its own.** Killing the runner's group
+leaves them, and a looping one spins on for good, reparented to pid 1. So
+whatever ends the run ends every worker's group (`cli/dom-workers.ts`), this
+CLI's own exit included. If this CLI is SIGKILLed, `--no-orphans` makes bun end
+itself and its workers.
+
+### What it does not trace to a file
+
+The workers share one TMPDIR (`dom-tmp`) and one data root, as vitest's did:
+temp-dir churn is counted for all DOM files together. bun itself ends what a
+test started when its file is over, without a line unless the test timed out;
+what outlives that (a grandchild, say) and is still in a worker's group when the
+run ends is killed and named for the run (killed only, on Linux).
 
 ## A test process starts from a sealed environment
 
@@ -119,12 +171,12 @@ host duress and killed healthy builds
 (`research/2026-07-28-global-retire-op-wedge-watchdog.md`); duress slows a
 turning loop by seconds, and a slow run runs as long as it needs. Awake time,
 so a machine that slept mid-run is not a stopped loop. darwin only (the awake
-clock); elsewhere the run says it is not watched. vitest is not watched: its
-tests run in its own worker pool.
+clock); elsewhere the run says it is not watched. The DOM workers have a watch of
+their own (above); its CPU bound works on Linux too.
 
 ## A file leaves no process behind
 
-Each bun:test file's process (and the vitest runner) is spawned as the leader
+Each bun:test file's process (and the DOM runner) is spawned as the leader
 of its own process group (`spawnToFile` / `spawnPassthrough`'s
 `processGroup: "own"`, `infra/spawn`). Whatever a suite starts — a helper
 server, a fixture's daemon, at any depth — stays in that group, so when the
@@ -161,18 +213,21 @@ outlive the run, and a runner killed mid-file leaks nothing. A run whose CLI
 died before its `finally` is reclaimed by the next run's sweep (a root whose pid
 is gone). A test that hardcodes `/tmp` escapes this — use `os.tmpdir()`.
 
-Each bun:test file's `TMPDIR` is a subdir of its own (`file-<n>`); vitest's
-pool shares `vitest-tmp`.
+Each bun:test file's `TMPDIR` is a subdir of its own (`file-<n>`); the DOM
+workers share `dom-tmp`.
 
 ## A test runs on a data root of its own
 
 Each bun:test file gets an empty `root-<n>` of the run's scratch as its
-`EQUIN_DIR`, and vitest one for its pool, so nothing a suite does under the
+`EQUIN_DIR`, and the DOM workers one between them, so nothing a suite does under the
 data root touches the one every running app uses. What a test still uses of the
 machine is declared where it is defined: infra/paths CLAUDE.md, § A test's data
 root. Both runners refuse to start without it.
 
 ## vitest's module cache lives outside the checkout
+
+Only when `DOM_TEST_RUNNER` is switched back. The dirs of gone namespaces are
+still removed after every run with DOM files.
 
 vitest caches each transformed module on disk (`fsModuleCache`, on by default
 since vitest 5), by default in `<checkout>/node_modules/.vitest-cache`. That is
@@ -264,7 +319,7 @@ queueing for a grant, writes its own record (the leader's runners,
 
 ## Plugin reference
 
-- Description: `./equin test` — the ONLY way to run tests: both runners (bun:test for co-located logic suites, vitest for jsdom suites), with a summary naming both buckets so a green-but-partial result is impossible.
+- Description: `./equin test` — the ONLY way to run tests: both runners (bun:test for co-located logic suites, bun:dom for jsdom suites), with a summary naming both buckets so a green-but-partial result is impossible.
 - Core:
   - Uses:
     - `framework/cli/test/record.TEST_FAILURE_DETAIL_MAX`
@@ -279,16 +334,23 @@ queueing for a grant, writes its own record (the leader's runners,
     - `packages/timed-fs.readdirSync`
     - `packages/timed-fs.readFileSync`
   - Exports (types):
+    - `DomProgress`
+    - `DomProgressStep`
     - `JunitFailure`
     - `JunitFileStats`
     - `JunitSummary`
     - `RunnerHarvest`
     - `RunnerHarvestInput`
+    - `StuckBounds`
+    - `StuckWorker`
     - `TestRunnerName`
     - `TestRunnerOutcome`
     - `TestStatus`
   - Exports (values):
+    - `createDomProgress`
+    - `DOM_BEAT_EVERY_MS`
     - `fileResults`
+    - `formatDomProgress`
     - `formatLoopHeartbeat`
     - `JunitPathMismatchError`
     - `LOOP_HEARTBEAT_EVERY_MS`
@@ -297,7 +359,9 @@ queueing for a grant, writes its own record (the leader's runners,
     - `parseLoopHeartbeat`
     - `readLatestTestStatus`
     - `readTestStatus`
+    - `STUCK_BOUNDS`
     - `testFailureLines`
+    - `withStuckFiles`
     - `writeTestStatus`
 - Cli:
   - Uses:

@@ -144,7 +144,7 @@ log's phase table does not place is a type error. Not steps:
 `fn` runs, and once at the end. A display never fails the work: a watch that
 cannot be armed is said once and `fn` runs anyway, and the watch is stopped when
 `fn` throws (an open one keeps the process alive for good). The push's land-phase
-steps and vitest's file count go through it.
+steps and the DOM tests' file count go through it.
 
 ## Direction of the dependency
 

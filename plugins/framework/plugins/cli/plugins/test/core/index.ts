@@ -21,6 +21,19 @@ export {
   formatLoopHeartbeat,
   parseLoopHeartbeat,
 } from "./internal/loop-heartbeat";
+export {
+  createDomProgress,
+  DOM_BEAT_EVERY_MS,
+  formatDomProgress,
+  STUCK_BOUNDS,
+} from "./internal/dom-progress";
+export type {
+  DomProgress,
+  DomProgressStep,
+  StuckBounds,
+  StuckWorker,
+} from "./internal/dom-progress";
+export { withStuckFiles } from "./internal/dom-outcome";
 export { fileResults, JunitPathMismatchError } from "./internal/file-results";
 export type {
   RunnerHarvest,

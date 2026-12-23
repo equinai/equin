@@ -322,7 +322,7 @@ const FIELDS: FieldDef<TestTreeRow>[] = [
     label: "Runner",
     type: "text",
     value: (r) =>
-      r.kind === "file" ? (r.file.runner === "vitest" ? "jsdom" : "bun") : "",
+      r.kind === "file" ? (r.file.runner === "bun:test" ? "bun" : "jsdom") : "",
     width: "4rem",
   },
   {

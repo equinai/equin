@@ -9,9 +9,10 @@ import {
   worktreeArtifacts,
   worktreeDataDir,
 } from "@plugins/infra/plugins/paths/core";
+import type { DomTestRunner } from "@plugins/framework/plugins/tooling/plugins/test-layout/core";
 import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 
-export type TestRunnerName = "bun:test" | "vitest";
+export type TestRunnerName = "bun:test" | DomTestRunner;
 
 export interface TestRunnerOutcome {
   runner: TestRunnerName;

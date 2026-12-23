@@ -1,10 +1,12 @@
 /**
- * The canonical bun:test ⇄ vitest split, as data.
+ * The canonical split between co-located and DOM suites, as data.
  *
  * The repo has two test runners and the runner is chosen by WHERE the file
  * lives. That is only true if the two scopes are exact complements:
  *
- *   - vitest  owns `plugins/**\/web/__tests__/**\/*.test.{ts,tsx}` (its `include`)
+ *   - the DOM runner owns `plugins/**\/web/__tests__/**\/*.test.{ts,tsx}`: `bun:dom`,
+ *     which is handed its files by name, or vitest (its `include`) when
+ *     {@link DOM_TEST_RUNNER} is switched back to it
  *   - bun:test owns everything else — expressed as the ignore `**\/web/__tests__/**`
  *
  * Those two literals live in two config files (`vitest.config.ts`,
@@ -30,7 +32,7 @@ export const DOM_TEST_INCLUDE = "plugins/**/web/__tests__/**/*.test.{ts,tsx}";
 export const BUN_TEST_IGNORE = "**/web/__tests__/**";
 
 /**
- * The shared vitest setup file, repo-relative — the one module every jsdom suite
+ * The DOM suites' shared setup file, repo-relative — the one module every jsdom suite
  * evaluates before its own. It is where the clock is pinned. Asserted by the
  * check.
  */
@@ -59,10 +61,10 @@ export const DOM_TEST_CLOCK_PIN = "vi.setSystemTime(TEST_NOW)";
  *
  * Unlike the clock, this cannot be pinned from the setup file: the default
  * locale is read once when the process starts, and assigning
- * `process.env.LC_ALL` afterwards changes nothing. So `vitest.config.ts` hands
- * it to each worker as `test.env` — the environment vitest starts every fork
- * with — and the setup file asserts it arrived. Rule (g) asserts the config
- * still carries it.
+ * `process.env.LC_ALL` afterwards changes nothing. So whatever starts
+ * a worker sets it (`./equin test` for bun, `vitest.config.ts`'s `test.env` for
+ * vitest), and the setup file asserts it arrived. Rule (g) asserts the vitest
+ * config still carries it.
  */
 export const DOM_TEST_LC_ALL = "en_US.UTF-8";
 export const DOM_TEST_LOCALE = "en-US";
@@ -70,7 +72,7 @@ export const DOM_TEST_LOCALE = "en-US";
 /**
  * The timezone every jsdom test worker runs in. The pinned clock is "local
  * noon", so without this the pinned instant itself moved with the runner's
- * `TZ`. Pinned beside the locale, through the same `test.env`.
+ * `TZ`. Pinned beside the locale, the same way.
  */
 export const DOM_TEST_TIME_ZONE = "UTC";
 
@@ -81,6 +83,23 @@ export const DOM_TEST_TIME_ZONE = "UTC";
  * nothing there.
  */
 export const DOM_TEST_POOL = "forks";
+
+/** What can run the DOM suites. Every one of them passes under both. */
+export type DomTestRunner = "bun:dom" | "vitest";
+
+/**
+ * What runs them: `bun:dom` is one `bun test --parallel` with jsdom
+ * (`test/bunfig.dom.toml`), `vitest` the runner before it, kept installed
+ * until it is removed. This line is the whole switch: the command, the digests
+ * a verdict is filed under and the runner's name in every record follow it.
+ */
+export const DOM_TEST_RUNNER = "bun:dom" as DomTestRunner;
+
+/** The Bun half's config, repo-relative: jsdom, for these suites only. */
+export const DOM_TEST_BUNFIG = "test/bunfig.dom.toml";
+
+/** The Bun half's preload, repo-relative; the shared setup file runs after it. */
+export const DOM_TEST_BUN_PRELOAD = "test/bun-dom-preload.ts";
 
 /** Every test file, either runner. The enumeration glob used to build a bucket list. */
 export const TEST_FILE_GLOB = "**/*.test.{ts,tsx}";
@@ -97,7 +116,7 @@ export function isTestFilePath(repoRelPath: string): boolean {
 }
 
 /**
- * Does vitest's `include` cover this path — i.e. is it a jsdom/React test?
+ * Is this a jsdom/React test — exactly what vitest's `include` covers?
  *
  * `repoRelPath` is repo-relative POSIX (a leading `./` is tolerated). This is
  * the ONE predicate; everything else in the split is derived from it.
@@ -172,6 +191,15 @@ export function bunTestExactArgs(files: readonly string[]): string[] {
   return files.map((file) => {
     if (!isBunTestPath(file))
       throw new Error(`[test-layout] not a bun:test file: ${file}`);
+    return `./${normalize(file)}`;
+  });
+}
+
+/** The same for the DOM suites, under {@link DOM_TEST_BUNFIG}. */
+export function bunDomExactArgs(files: readonly string[]): string[] {
+  return files.map((file) => {
+    if (!isDomTestPath(file))
+      throw new Error(`[test-layout] not a DOM test file: ${file}`);
     return `./${normalize(file)}`;
   });
 }

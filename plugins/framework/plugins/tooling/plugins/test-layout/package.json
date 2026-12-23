@@ -2,5 +2,5 @@
   "name": "@equin/plugin-framework-tooling-test-layout",
   "version": "0.0.1",
   "private": true,
-  "description": "The canonical bun:test ⇄ vitest split as data (core), enforced as the test-layout:runner-split check."
+  "description": "The canonical split between co-located and DOM test suites as data (core), enforced as the test-layout:runner-split check."
 }

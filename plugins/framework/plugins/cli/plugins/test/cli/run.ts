@@ -23,26 +23,31 @@ import {
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import {
   getWorktreeRoot,
-  spawnCaptured,
   spawnPassthrough,
   spawnToFile,
   type LeftBehindProcess,
 } from "@plugins/infra/plugins/spawn/core";
-import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import {
+  asAppPath,
+  type AppPath,
+} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import { countingDomFiles } from "./dom-file-count";
+import { runDomFilesUnderBun, type DomBunRun } from "./dom-bun";
+import { sampleAndKill } from "./end-wedged";
 import { sealedTestEnv } from "./sealed-env";
 import {
   testDataRootEnv,
   worktreeArtifacts,
   worktreeDataDir,
 } from "@plugins/infra/plugins/paths/core";
-import { SAMPLE } from "@plugins/infra/plugins/paths/server";
 import {
   LOOP_STOPPED_AFTER_MS,
   parseJunit,
   parseLoopHeartbeat,
   readTestStatus,
   testFailureLines,
+  withStuckFiles,
   writeTestStatus,
   type JunitSummary,
   type TestRunnerName,
@@ -54,6 +59,7 @@ import { computeTreeHash } from "@plugins/framework/plugins/tooling/plugins/chec
 import {
   TEST_FILE_GLOB,
   bunTestExactArgs,
+  DOM_TEST_RUNNER,
   formatDomTestFiles,
   isTestFilePath,
   partitionTestPaths,
@@ -80,7 +86,7 @@ import {
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 
 // No args ⇒ every test in the repo. `plugins/` is the whole of it: both runners
-// are scoped to that tree (vitest's `include` literally starts `plugins/**`).
+// are scoped to that tree (a DOM suite's path starts with `plugins/`, `isDomTestPath`).
 const DEFAULT_TARGET = "plugins";
 
 /**
@@ -126,62 +132,39 @@ async function enumerateTests(
   return { rel, files };
 }
 
-// Run one runner to completion, its output inherited (interleaving two runners'
+// Run vitest to completion, its output inherited (interleaving two runners'
 // output would be unreadable, so the caller keeps these sequential). The banner
 // is what makes a concatenated transcript attributable to a runner. `env`
 // carries the host grant, so a runner that spawns workers of its own spends
 // the units this op holds rather than acquiring host-wide again.
-//
-// `loop` (bun:test): the runner's event loop is watched through the preload's
-// heartbeat (core loop-heartbeat.ts). A loop stopped for LOOP_STOPPED_AFTER_MS
-// of awake time is a wedge nothing else can end — bun's own per-test timeout
-// runs on that loop — so its stack is sampled into `loop.samplePath`, the
-// runner is killed, and the run fails naming the sample. Never a wall-clock
-// bound: a slow run whose loop turns runs as long as it needs.
 async function runRunner(
   name: string,
   argv: string[],
   root: string,
   env: Record<string, string | undefined>,
-  loop?: { heartbeatPath: string; samplePath: string },
 ): Promise<RunnerRun> {
   console.log(`\n── ${name} ──`);
-  // Set from `onSpawn`, a callback: a holder, so the reads below are not
-  // narrowed to the initial null.
-  const armed: { watch: LoopWatch | null } = { watch: null };
-  try {
-    // Its own process group: whatever a suite starts and leaves behind — a
-    // helper a failed or killed test never ended — is in it, and is killed
-    // once the runner exits (2026-11-08: three socket-client.test helpers sat
-    // reparented to pid 1 for 45 h). Named, so the leaking suite can be found.
-    const { exitCode, leftBehind } = await spawnPassthrough(argv, {
-      processGroup: "own",
-      cwd: root,
-      env:
-        loop === undefined
-          ? env
-          : { ...env, [envName("TEST_HEARTBEAT")]: loop.heartbeatPath },
-      onSpawn: (child) => {
-        if (loop !== undefined) armed.watch = watchLoop(name, child, loop);
-      },
-    });
-    armed.watch?.cancel();
-    if (leftBehind.length > 0) {
-      console.error(
-        `\n${name} left ${leftBehind.length} process${leftBehind.length === 1 ? "" : "es"} behind in its process group — killed:\n` +
-          leftBehind.map((p) => `  ${p.pid}  ${p.command}`).join("\n"),
-      );
-    }
-    const wedged = (await armed.watch?.end()) ?? null;
-    return {
-      exitCode,
-      wedged: wedged === null ? [] : [wedged],
-      wedgedFiles: [],
-      leftBehind: leftBehind.map((p) => p.command),
-    };
-  } finally {
-    armed.watch?.cancel();
+  // Its own process group: whatever a suite starts and leaves behind — a
+  // helper a failed or killed test never ended — is in it, and is killed
+  // once the runner exits (2026-11-08: three socket-client.test helpers sat
+  // reparented to pid 1 for 45 h). Named, so the leaking suite can be found.
+  const { exitCode, leftBehind } = await spawnPassthrough(argv, {
+    processGroup: "own",
+    cwd: root,
+    env,
+  });
+  if (leftBehind.length > 0) {
+    console.error(
+      `\n${name} left ${leftBehind.length} process${leftBehind.length === 1 ? "" : "es"} behind in its process group — killed:\n` +
+        leftBehind.map((p) => `  ${p.pid}  ${p.command}`).join("\n"),
+    );
   }
+  return {
+    exitCode,
+    wedged: [],
+    wedgedFiles: [],
+    leftBehind: leftBehind.map((p) => p.command),
+  };
 }
 
 /**
@@ -475,23 +458,99 @@ async function declareWedged(
   console.error(
     `\n${name} (pid ${child.pid}) is WEDGED: its event loop has not turned for ${minutes} min of awake time, so no test timeout can fire. Sampling its stack to ${samplePath}, then killing it.`,
   );
-  // `sample` is macOS's, as is the awake clock that got us here. Its failure
-  // is reported (a non-zero exit) or rethrown (a spawn that threw) — and in
-  // either case the wedged runner is killed first: the kill is unconditional.
-  try {
-    const sampled = await spawnCaptured(
-      [SAMPLE, String(child.pid), "10", "-file", samplePath],
-      { timeoutMs: 60_000 },
-    );
-    if (sampled.exitCode !== 0) {
-      console.error(
-        `(sample exited ${sampled.exitCode}${sampled.signalCode ? ` (${sampled.signalCode})` : ""}: ${sampled.stderr.trim()})`,
-      );
-    }
-  } finally {
-    child.kill("SIGKILL");
-  }
+  await sampleAndKill({
+    pid: child.pid,
+    samplePath,
+    kill: () => child.kill("SIGKILL"),
+  });
   return samplePath;
+}
+
+interface DomRunOptions {
+  root: AppPath;
+  env: Record<string, string | undefined>;
+  share: GrantShare;
+  scratch: string;
+  slug: Namespace;
+  reportPath: string;
+  samplePath: (pid: number) => string;
+  onFilesDone: (done: number) => void;
+  churn: TmpChurnWatch | null;
+}
+
+type DomRun = RunnerRun & Pick<DomBunRun, "stuck" | "stalled">;
+
+/** The DOM files on the runner test-layout names (`DOM_TEST_RUNNER`). */
+async function runDomFiles(
+  dom: readonly string[],
+  o: DomRunOptions,
+): Promise<DomRun> {
+  // Its workers share one pool, so its files share one TMPDIR and are counted
+  // together.
+  const tmpName = "dom-tmp";
+  o.churn?.track(
+    tmpName,
+    `${DOM_TEST_RUNNER} (${dom.length} file${dom.length === 1 ? "" : "s"}, one dir)`,
+  );
+  if (DOM_TEST_RUNNER === "vitest") return runVitest(dom, tmpName, o);
+  const run = await runDomFilesUnderBun(dom, { ...o, tmpName });
+  return { ...run, wedged: [], wedgedFiles: [] };
+}
+
+/**
+ * The DOM files under vitest: what ran them before `bun:dom`, kept while
+ * switching back must stay one line (`DOM_TEST_RUNNER`).
+ */
+async function runVitest(
+  dom: readonly string[],
+  tmpName: string,
+  o: DomRunOptions,
+): Promise<DomRun> {
+  // vitest has no exact-path argument: its files go in as the config's
+  // `include`, from a list in the run's scratch root.
+  const list = join(o.scratch, "vitest-files.txt");
+  writeFileSync(list, formatDomTestFiles(dom));
+  const tmp = join(o.scratch, tmpName);
+  const dataRoot = join(o.scratch, "dom-root");
+  const done = join(o.scratch, "vitest-files-done");
+  // Its module cache, outside the checkout (vitest-cache.ts): its default
+  // under `node_modules` floods the checkout's watch.
+  const cache = await vitestModuleCachePath(o.slug);
+  await retireCheckoutVitestCache(o.root);
+  mkdirSync(tmp);
+  mkdirSync(dataRoot);
+  const run = await countingDomFiles(done, o.onFilesDone, () =>
+    // `bun x vitest` resolves the repo's own vitest and honors its
+    // `#!/usr/bin/env node` shebang — never Bun's runtime. `vitest run` picks
+    // up the root `vitest.config.ts` from `cwd`.
+    runRunner(
+      "vitest",
+      [
+        process.execPath,
+        "x",
+        "vitest",
+        "run",
+        `--maxWorkers=${o.share.units}`,
+        // `default` first: naming any reporter replaces vitest's console
+        // output unless it is named too.
+        "--reporter=default",
+        "--reporter=junit",
+        "--reporter=./test/vitest-file-count.ts",
+        `--outputFile.junit=${o.reportPath}`,
+        `--fsModuleCachePath=${cache}`,
+      ],
+      o.root,
+      {
+        ...o.env,
+        ...o.share.env(),
+        ...tmpdirEnv(tmp),
+        ...testDataRootEnv(asAppPath(dataRoot)),
+        [envName("TEST_DOM_FILES")]: list,
+        [envName("TEST_DOM_DONE")]: done,
+      },
+    ),
+  );
+  return { ...run, stuck: [], stalled: null };
 }
 
 /**
@@ -501,29 +560,45 @@ async function declareWedged(
  */
 function runnerOutcome(
   runner: TestRunnerName,
-  exitCode: number,
   files: readonly string[],
   reportPath: string,
-  run: Pick<RunnerRun, "wedged" | "leftBehind">,
+  run: { exitCode: number } & Pick<RunnerRun, "wedged" | "leftBehind"> &
+    Partial<Pick<DomBunRun, "stuck" | "stalled">>,
 ): { outcome: TestRunnerOutcome; report: JunitSummary | null } {
   const { wedged, leftBehind } = run;
+  let { exitCode } = run;
   const failures: string[] = [];
   for (const sample of wedged) {
     failures.push(
       `(${runner} wedged: its event loop stopped for ${LOOP_STOPPED_AFTER_MS / 60_000} min and it was killed; stack sampled to ${sample})`,
     );
   }
+  if (run.stalled != null) failures.push(`(${runner} killed: ${run.stalled})`);
   const unreported: string[] = [];
   // Also handed back whole: the harvest attributes it per file (harvest.ts).
   let report: JunitSummary | null = null;
   if (existsSync(reportPath)) {
     report = parseJunit(readFileSync(reportPath, "utf8"));
     rmSync(reportPath);
+  }
+  const stuck = run.stuck ?? [];
+  report = withStuckFiles(report, files, stuck);
+  if (report === null)
+    // Nothing can be said of the other files; these are known.
+    failures.push(...stuck.map((s) => `${s.file} > (stuck)`));
+  else {
     failures.push(...report.failures);
     // A file that threw while loading never reaches the report — nor does one
     // that registered no cases — so all that can be said is that it is missing.
     const reported = new Set(report.files);
     unreported.push(...files.filter((file) => !reported.has(file)));
+  }
+  // bun's parallel run reports every file it ran, even one with no case: a
+  // missing one never ran, so it fails the run (never green by silence).
+  if (runner === "bun:dom") {
+    failures.push(...unreported.map((file) => `${file} > (never reported)`));
+    if (report === null) failures.push(`(${runner} wrote no report)`);
+    if (exitCode === 0 && failures.length > 0) exitCode = 1;
   }
   if (exitCode !== 0 && failures.length === 0)
     failures.push(`(${runner} exited ${exitCode})`);
@@ -675,8 +750,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
 
   // Nothing to run at all. Reporting that as success would be the same lie
   // the command exists to prevent — a green result for tests that never ran —
-  // so it is an explicit failure naming the paths (vitest's own default for
-  // "no test files found" is likewise non-zero).
+  // so it is an explicit failure naming the paths.
   if (found.size === 0) {
     console.error(`\nNo test files under: ${runnerArgs.join(", ")}`);
     process.exit(1);
@@ -693,7 +767,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
   // is a ceiling; the acquire hands back what it could get, `>= 1`, and the
   // share grows toward it while bun:test files wait in it), and each runner
   // in turn spends it: bun:test one unit per one-file process
-  // (`runBunFiles`), vitest as `--maxWorkers=<units>`.
+  // (`runBunFiles`), bun:dom as `--parallel=<units>`.
   // The tree hash, before the op: the run-level single-flight is keyed on it, and
   // a duplicate must find the in-flight run before it queues for a host slot.
   const treeHash = await computeTreeHash(root);
@@ -710,7 +784,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
     "test",
     {
       // The ceiling is the run's own fan-out, never more: one bun:test process
-      // per file, one vitest worker per file, at most. Asking for B
+      // per file, one DOM worker per file, at most. Asking for B
       // regardless let a one-plugin run take every free slot and hold it while
       // using one core (2026-11-06: one test held all six background slots,
       // and a 1 s suite queued 4–6 min behind such holders).
@@ -723,7 +797,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
     // Every dir a test makes through `os.tmpdir()` lands in this run's own
     // scratch root, removed when the run ends — see run-tmpdir.ts.
     // The runners are the run's whole work, one after the other, each
-    // spending the grant: bun:test one unit per file, vitest every unit the
+    // spending the grant: bun:test one unit per file, bun:dom every unit the
     // grant holds when it starts.
     (grant, ctx) =>
       withRunTmpdir(async (scratch) => {
@@ -763,11 +837,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
           console.log(`(temp-dir churn is not counted: ${started.why})`);
         try {
           const bunReport = worktreeArtifacts.testReport(slug, ctx.opId, "bun");
-          const domReport = worktreeArtifacts.testReport(
-            slug,
-            ctx.opId,
-            "vitest",
-          );
+          const domReport = worktreeArtifacts.testReport(slug, ctx.opId, "dom");
 
           const bunRun =
             bun.length > 0
@@ -788,74 +858,43 @@ const run: CliAction<[string[]], object> = async (paths) => {
                   }),
                 )
               : null;
-          const bunExit = bunRun?.exitCode ?? null;
-          // `bun x vitest` resolves the repo's own vitest and honors its
-          // `#!/usr/bin/env node` shebang — never Bun's runtime. `vitest run` picks up the root `vitest.config.ts` from `cwd`.
-          // vitest has no exact-path argument: its files go in as the config's
-          // `include`, from a list in the run's scratch root.
-          const domList = join(scratch, "vitest-files.txt");
-          if (dom.length > 0) writeFileSync(domList, formatDomTestFiles(dom));
-          // vitest's workers share one process pool, so its files share one
-          // TMPDIR and are counted together.
-          const domTmp = join(scratch, "vitest-tmp");
-          const domDataRoot = join(scratch, "vitest-root");
-          const domDone = join(scratch, "vitest-files-done");
-          // vitest's module cache, outside the checkout (vitest-cache.ts):
-          // its default under `node_modules` floods the checkout's watch.
-          const domCache =
-            dom.length > 0 ? await vitestModuleCachePath(slug) : null;
-          if (dom.length > 0) {
-            await retireCheckoutVitestCache(root);
-            mkdirSync(domTmp);
-            mkdirSync(domDataRoot);
-            churn?.track(
-              "vitest-tmp",
-              `vitest (${dom.length} file${dom.length === 1 ? "" : "s"}, one dir)`,
-            );
-          }
           const domRun =
             dom.length > 0
               ? await grant.run(
                   (share) =>
-                    countingDomFiles(
-                      domDone,
-                      (done) => filesDone(bun.length + done),
-                      () =>
-                        step("vitest", () =>
-                          runRunner(
-                            "vitest",
-                            [
-                              process.execPath,
-                              "x",
-                              "vitest",
-                              "run",
-                              `--maxWorkers=${share.units}`,
-                              // `default` first: naming any reporter replaces vitest's
-                              // console output unless it is named too.
-                              "--reporter=default",
-                              "--reporter=junit",
-                              "--reporter=./test/vitest-file-count.ts",
-                              `--outputFile.junit=${domReport}`,
-                              `--fsModuleCachePath=${domCache}`,
-                            ],
-                            root,
-                            {
-                              ...env,
-                              ...share.env(),
-                              ...tmpdirEnv(domTmp),
-                              ...testDataRootEnv(asAppPath(domDataRoot)),
-                              [envName("TEST_DOM_FILES")]: domList,
-                              [envName("TEST_DOM_DONE")]: domDone,
-                            },
+                    step(DOM_TEST_RUNNER, () =>
+                      runDomFiles(dom, {
+                        root,
+                        env,
+                        share,
+                        scratch,
+                        slug,
+                        reportPath: domReport,
+                        samplePath: (pid) =>
+                          join(
+                            worktreeDataDir(slug),
+                            `test-wedged-${ctx.opId}-dom-${pid}-sample.txt`,
                           ),
-                        ),
+                        onFilesDone: (done) => filesDone(bun.length + done),
+                        churn,
+                      }),
                     ),
                   // Every unit the grant holds now (grown during bun:test
-                  // or not): vitest sizes its pool once.
+                  // or not): either DOM runner sizes its pool once.
                   { units: grant.units },
                 )
               : null;
-          const domExit = domRun?.exitCode ?? null;
+
+          const bunOutcome =
+            bunRun === null
+              ? null
+              : runnerOutcome("bun:test", bun, bunReport, bunRun);
+          const domOutcome =
+            domRun === null
+              ? null
+              : runnerOutcome(DOM_TEST_RUNNER, dom, domReport, domRun);
+          const bunExit = bunOutcome?.outcome.exitCode ?? null;
+          const domExit = domOutcome?.outcome.exitCode ?? null;
 
           // The summary names BOTH buckets, always — an empty one is stated, never
           // implied by silence. That line is the whole reason this command exists:
@@ -875,7 +914,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
             );
           console.log("");
           report("bun:test", bunExit, bun.length, "no bun:test files");
-          report("vitest", domExit, dom.length, "no jsdom tests");
+          report(DOM_TEST_RUNNER, domExit, dom.length, "no jsdom tests");
           if (churn !== null) {
             const counted = await churn.finish();
             for (const line of tmpChurnLines(counted)) console.log(line);
@@ -887,44 +926,34 @@ const run: CliAction<[string[]], object> = async (paths) => {
 
           const failed = [
             bunExit !== null && bunExit !== 0 ? "bun:test" : null,
-            domExit !== null && domExit !== 0 ? "vitest" : null,
+            domExit !== null && domExit !== 0 ? DOM_TEST_RUNNER : null,
           ].filter((name): name is string => name !== null);
           const harvested: HarvestRunner[] = [];
-          if (bunRun !== null) {
-            const r = runnerOutcome(
-              "bun:test",
-              bunRun.exitCode,
-              bun,
-              bunReport,
-              bunRun,
-            );
-            status.runners.push(r.outcome);
+          if (bunRun !== null && bunOutcome !== null) {
+            status.runners.push(bunOutcome.outcome);
             // A wedged file's process was killed before it could report: it is
             // left out of the per-file attribution, every other file kept.
             const wedgedFiles = new Set(bunRun.wedgedFiles);
             harvested.push({
               runner: "bun:test",
               files: bun.filter((file) => !wedgedFiles.has(file)),
-              exitCode: bunRun.exitCode,
+              exitCode: bunOutcome.outcome.exitCode,
               wedged: false,
-              report: r.report,
+              report: bunOutcome.report,
             });
           }
-          if (domRun !== null) {
-            const r = runnerOutcome(
-              "vitest",
-              domRun.exitCode,
-              dom,
-              domReport,
-              domRun,
-            );
-            status.runners.push(r.outcome);
+          if (domRun !== null && domOutcome !== null) {
+            status.runners.push(domOutcome.outcome);
+            for (const file of domOutcome.outcome.unreported)
+              console.error(`\n${file} is missing from the report`);
             harvested.push({
-              runner: "vitest",
+              runner: DOM_TEST_RUNNER,
               files: dom,
-              exitCode: domRun.exitCode,
-              wedged: domRun.wedged.length > 0,
-              report: r.report,
+              exitCode: domOutcome.outcome.exitCode,
+              // Killed as a whole: what it reported is not all that ran. A
+              // stuck file alone is that file's own failure.
+              wedged: domRun.stalled !== null,
+              report: domOutcome.report,
             });
           }
           status.status = failed.length === 0 ? "passed" : "failed";
