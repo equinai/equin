@@ -119,9 +119,18 @@ files, so a Bun release that changes any of this fails there.
 
 **Each bun worker leads a process group of its own.** Killing the runner's group
 leaves them, and a looping one spins on for good, reparented to pid 1. So
-whatever ends the run ends every worker's group (`cli/dom-workers.ts`), this
-CLI's own exit included. If this CLI is SIGKILLed, `--no-orphans` makes bun end
-itself and its workers.
+whatever ends the run ends every worker's group (`cli/dom-workers.ts`):
+
+- this CLI, on its way out: a normal exit, one on an error, Ctrl-C, SIGTERM (a
+  throw in a callback does not end it: Bun prints it and the watch goes on);
+- this CLI, once bun's runner is gone, crashed or not;
+- bun, when this CLI is SIGKILLed (`--no-orphans`), for a run of two files or
+  more.
+
+`cli/dom-watch.test.ts` holds each. **Not covered**, since only something outside
+bun could: with this CLI SIGKILLed, a looping file run alone (the runner is then
+the process that loops), what a test's own child started, and a looping worker
+whose runner was SIGKILLed too.
 
 ### What it does not trace to a file
 

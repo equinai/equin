@@ -60,6 +60,7 @@ export function watchDomRun(o: {
   read: () => void;
   /** The runner has exited: every stuck worker is accounted for. */
   end: () => Promise<DomWatchResult>;
+  /** Stop watching. A run `end` has not accounted for is ended with it. */
   cancel: () => void;
 } {
   const bounds = o.bounds ?? DEFAULT_BOUNDS;
@@ -96,11 +97,19 @@ export function watchDomRun(o: {
       // The workers are ended all the same.
       broken ??= { error };
     }
-    const refused = workers.killAll();
-    if (refused.length > 0)
-      console.error(
-        `\n[test] the system refused to end DOM worker(s) ${refused.join(", ")}: they may still be running.`,
-      );
+    try {
+      const refused = workers.killAll();
+      if (refused.length > 0)
+        console.error(
+          `\n[test] the system refused to end DOM worker(s) ${refused.join(", ")}: they may still be running.`,
+        );
+    } catch (error) {
+      // Every worker known is ended by now. Said here, for an exit (where
+      // throwing would skip the exit hooks after this one), and rethrown by
+      // `end` otherwise.
+      console.error("\n[test] ending the DOM workers:", error);
+      broken ??= { error };
+    }
   };
   // This process going first (a signal turned into an exit): spawn's reaper
   // ends the runner's group, which holds no worker. Before that reaper: a
@@ -118,8 +127,12 @@ export function watchDomRun(o: {
     const still = progress
       .stuck(awakeClock(), cpuMsOf)
       .some((s) => s.pid === w.pid && s.file === w.file);
-    if (still) killDomWorker(w.pid);
-    else console.error(`\n${w.file} went on by itself; left running.`);
+    if (still) {
+      killDomWorker(w.pid);
+      // Now: it can still read as alive at the next check, and would be
+      // reported a second time.
+      progress.forget(w.pid);
+    } else console.error(`\n${w.file} went on by itself; left running.`);
     return still;
   };
 
@@ -169,7 +182,7 @@ export function watchDomRun(o: {
     } catch (error) {
       // A watch that cannot read cannot vouch for the run: it is ended, and
       // `end` rethrows.
-      broken = { error };
+      broken ??= { error };
       killRun();
       return;
     }
@@ -181,8 +194,12 @@ export function watchDomRun(o: {
     if (timer !== null) clearTimeout(timer);
     timer = null;
   };
+  let accountedFor = false;
   const cancel = (): void => {
     stopChecks();
+    // The caller is unwinding from an error with bun still running: without
+    // the exit hook nothing would end its workers.
+    if (!accountedFor) killRun();
     process.off("exit", killRun);
   };
   return {
@@ -190,11 +207,21 @@ export function watchDomRun(o: {
     cancel,
     end: async () => {
       stopChecks();
+      let leftBehind: DomWatchResult["leftBehind"] = [];
       try {
-        const stuck = (await Promise.all(ended)).filter((s) => s !== null);
+        // Whatever went wrong, the workers are ended before it is thrown:
+        // the runner may have crashed and left one looping.
+        await Promise.allSettled(ended);
+        try {
+          read();
+        } finally {
+          leftBehind = workers.endLeftovers();
+          // Not when that throws: `cancel` then tries once more.
+          accountedFor = true;
+        }
         if (broken !== null) throw broken.error;
-        read();
-        return { stuck, stalled, leftBehind: workers.endLeftovers() };
+        const stuck = (await Promise.all(ended)).filter((s) => s !== null);
+        return { stuck, stalled, leftBehind };
       } finally {
         // Last: an exit until here still ends the workers.
         cancel();
