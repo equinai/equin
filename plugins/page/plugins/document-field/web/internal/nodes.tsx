@@ -7,6 +7,7 @@ import {
   DecoratorNode,
   ElementNode,
   ParagraphNode,
+  setDOMUnmanaged,
   type EditorConfig,
   type ElementDOMSlot,
   type LexicalNode,
@@ -129,6 +130,9 @@ export class DocLineNode extends ParagraphNode {
     }
     if (listy) {
       const marker = document.createElement("span");
+      // Its text is no Lexical node's: unmarked, Lexical's MutationObserver
+      // takes out what `MarkersPlugin` writes, which writes it again — forever.
+      setDOMUnmanaged(marker);
       marker.setAttribute(LINE_MARKER_ATTR, "");
       marker.setAttribute("aria-hidden", "true");
       marker.contentEditable = "false";

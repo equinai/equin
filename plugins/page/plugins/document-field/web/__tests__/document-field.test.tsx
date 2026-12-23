@@ -8,7 +8,7 @@
  * autoformat and block-shortcut listeners see from a real key.
  */
 
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { useState } from "react";
 import {
@@ -17,6 +17,7 @@ import {
   $isRangeSelection,
   $isTextNode,
   INSERT_LINE_BREAK_COMMAND,
+  INSERT_PARAGRAPH_COMMAND,
   KEY_DOWN_COMMAND,
   type LexicalEditor,
 } from "lexical";
@@ -322,5 +323,70 @@ describe("review fixes", () => {
       await flush();
     });
     expect(changes.at(-1)).toBe("* a\n* b");
+  });
+});
+
+describe("numbered lists", () => {
+  // The numbers are written outside Lexical, whose MutationObserver must leave
+  // them alone: it once took them out and they were written again, forever, in
+  // microtasks alone — the tab froze. Such a loop never lets a timer fire, so
+  // each test waits for one with the editor mounted and a selection set, and
+  // the observer is stopped (and the test failed) rather than hang the run.
+  const LOOP_CALLS = 1000;
+  const Native = globalThis.MutationObserver;
+  let looped = false;
+  beforeEach(() => {
+    looped = false;
+    globalThis.MutationObserver = class extends Native {
+      constructor(callback: MutationCallback) {
+        let calls = 0;
+        super((records, observer) => {
+          if (calls++ === 0) setTimeout(() => (calls = 0), 0);
+          if (calls > LOOP_CALLS) {
+            looped = true;
+            observer.disconnect();
+            return;
+          }
+          callback(records, observer);
+        });
+      }
+    };
+  });
+  afterEach(() => {
+    globalThis.MutationObserver = Native;
+  });
+
+  const numbers = (container: HTMLElement) =>
+    [
+      ...container.querySelectorAll(
+        '[data-block-type="numbered-list"] > [aria-hidden]',
+      ),
+    ].map((m) => m.textContent);
+
+  it("number a text's items on open, and with a caret in it", async () => {
+    const { container, rich } = mount("1. a\n2. b\n  1. c\n  2. d\n3. e");
+    await act(flush);
+    const all = ["1.", "2.", "1.", "2.", "3."];
+    expect(numbers(container)).toEqual(all);
+    await act(async () => {
+      rich.update(() => $getRoot().selectEnd(), { discrete: true });
+      await flush();
+    });
+    expect(looped).toBe(false);
+    expect(numbers(container)).toEqual(all);
+  });
+
+  it("number the next item as Enter makes it", async () => {
+    const { container, rich } = mount("");
+    await act(async () => {
+      rich.update(() => $getRoot().selectEnd(), { discrete: true });
+      typeInto(rich, "1. ");
+      await flush();
+      typeInto(rich, "one");
+      rich.dispatchCommand(INSERT_PARAGRAPH_COMMAND, undefined);
+      await flush();
+    });
+    expect(looped).toBe(false);
+    expect(numbers(container)).toEqual(["1.", "2."]);
   });
 });
