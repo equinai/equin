@@ -33,7 +33,9 @@ export function ColorSchemeRegion({
 }: ColorSchemeRegionProps) {
   return (
     <Comp ref={ref} {...rest} className={className} data-color-scheme={scheme}>
-      <ColorSchemeProvider scheme={scheme}>{children}</ColorSchemeProvider>
+      <ColorSchemeProvider scheme={scheme} forced>
+        {children}
+      </ColorSchemeProvider>
     </Comp>
   );
 }

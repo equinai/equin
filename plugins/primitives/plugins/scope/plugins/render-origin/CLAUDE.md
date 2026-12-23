@@ -26,6 +26,11 @@ const raised = origin.raise(node, { onGone });  // { update, remove, mounted }
 - **Inside a `PluginScope`, the origin must be the scope's own.**
   `useRenderOrigin()` throws, naming the scope, when the nearest origin was
   mounted outside it (or there is none) — never a fall-through to the page's.
+- Raised content wears the **caller's** theme, not the origin's place's: the
+  page's origin sits outside every app's `<Theme>`, so `raise` carries what a
+  popup opened by the caller would wear (`theme-boundary`'s `useCarriedTheme`),
+  read when it is raised. A raiser that wants another theme wraps its node in a
+  `<Theme>` of its own, as the toast stack does with the chrome's.
 - An origin that unmounts takes what was raised into it along, calling each
   raise's `onGone` (a dialog's promise settles, a toast is dismissed).
 - `raised.mounted` settles once the node committed — a host that adopts DOM
@@ -40,9 +45,13 @@ Users: `shell/toast`'s `useShowCustomToast` (a notification's body),
 
 ## Plugin reference
 
-- Description: Where content a caller hands to page chrome renders: <RenderOrigin> marks a subtree's own origin, and useRenderOrigin() captures the caller's (the nearest one, else outside every PluginScope the page's, mounted at Core.Root) — raise(node) renders it there, under the caller's transport, registry and navigator, while the chrome only places it. Inside a PluginScope with no origin of its own, useRenderOrigin throws rather than fall through to the page's.
+- Description: Where content a caller hands to page chrome renders: <RenderOrigin> marks a subtree's own origin, and useRenderOrigin() captures the caller's (the nearest one, else outside every PluginScope the page's, mounted at Core.Root) — raise(node) renders it there, under the caller's transport, registry and navigator and in the caller's theme, while the chrome only places it. Inside a PluginScope with no origin of its own, useRenderOrigin throws rather than fall through to the page's.
 - Web:
   - Contributes: `Core.Root` → `PageRenderOrigin`
+  - Uses:
+    - `primitives/css/theme-boundary.CarriedTheme`
+    - `primitives/css/theme-boundary.useCarriedTheme`
+    - `primitives/latest-ref.useLatestRef`
   - Exports (types):
     - `Raised`
     - `RaiseOptions`

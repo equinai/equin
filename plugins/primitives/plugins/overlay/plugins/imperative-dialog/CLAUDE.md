@@ -63,7 +63,8 @@ inside a controlled `Dialog`/`DialogContent`. So the dialog's content reads the
 caller's transport, plugin registry, navigator and theme scope: a dialog opened
 inside `/demo` (the desktop's wallpaper picker, Sonata's import dialogs) talks to
 the demo's server, never the page's. `DialogContent` portals to `document.body`
-(or the nearest `PortalHost`) and carries the forwarded theme scope. If the
+(or the nearest `PortalHost`) and wears the caller's theme, which the raise
+carries (the page's origin sits outside every app's theme). If the
 origin unmounts while the dialog is open, the dialog goes with it and the
 promise resolves.
 

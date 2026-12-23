@@ -10,7 +10,7 @@ const AppThemeScopeContext = createContext<string | undefined>(undefined);
 /**
  * Publishes `scope` as the enclosing app theme scope when it names one; any
  * other token (or undefined) keeps the enclosing app scope. Rendered by
- * `<Theme>` only.
+ * `<Theme>`, and by `<CarriedTheme>` for content rendered elsewhere.
  */
 export function AppThemeScopeProvider({
   scope,

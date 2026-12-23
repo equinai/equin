@@ -7,6 +7,11 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import {
+  CarriedTheme,
+  useCarriedTheme,
+} from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
+import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { usePluginScopeId } from "@plugins/framework/plugins/web-sdk/core";
 
 /** One node raised into an origin, as the raiser holds it. */
@@ -33,7 +38,8 @@ export interface RaiseOptions {
 
 /**
  * Where content a caller hands to page chrome renders: in the caller's own
- * origin, under its contexts (transport, plugin registry, navigator, theme).
+ * origin, under its contexts (transport, plugin registry, navigator), wearing
+ * the caller's own theme.
  */
 export interface RenderOriginHandle {
   raise(node: ReactNode, opts?: RaiseOptions): Raised;
@@ -47,7 +53,7 @@ interface Entry {
 }
 
 /** One origin's raised entries — the page's, or one `<RenderOrigin>` mount's. */
-class OriginStore implements RenderOriginHandle {
+class OriginStore {
   private nextId = 1;
   private entries: readonly Entry[] = [];
   private readonly listeners = new Set<() => void>();
@@ -214,8 +220,30 @@ export function PageRenderOrigin(): ReactNode {
  * outside the scope (the page's included) would render the caller's content
  * against the page's server, registry and navigator. So a scope with no
  * origin of its own throws here, naming it — never a silent fall-through.
+ *
+ * An origin may sit outside the caller's theme (the page's is outside every
+ * app's), so each raise carries the theme a popup opened by the caller would
+ * wear at that moment. The handle is stable per origin.
  */
 export function useRenderOrigin(): RenderOriginHandle {
+  const store = useOriginStore();
+  const theme = useLatestRef(useCarriedTheme());
+  return useMemo(
+    () => ({
+      raise: (node, opts) => {
+        const worn = theme.current;
+        const themed = (content: ReactNode) => (
+          <CarriedTheme theme={worn}>{content}</CarriedTheme>
+        );
+        const raised = store.raise(themed(node), opts);
+        return { ...raised, update: (next) => raised.update(themed(next)) };
+      },
+    }),
+    [store, theme],
+  );
+}
+
+function useOriginStore(): OriginStore {
   const scopeId = usePluginScopeId();
   const nearest = useContext(OriginContext);
   if (nearest !== null && nearest.scopeId === scopeId) return nearest;

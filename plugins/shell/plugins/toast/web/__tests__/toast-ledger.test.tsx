@@ -37,6 +37,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { Toaster, toast as sonnerToast } from "sonner";
 
 import { useLiveToastCount } from "../internal/live-toasts";
+import { chromeThemeScope } from "@plugins/apps-core/plugins/chrome-theme/web";
+import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
+import { usePortalThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { RenderOrigin } from "@plugins/primitives/plugins/scope/plugins/render-origin/web";
 import {
   ANNOUNCEMENT_DURATION_MS,
@@ -382,6 +385,25 @@ describe("a custom toast renders in its caller's origin", () => {
     const [li] = mountedToasts();
     expect(li?.textContent).toContain("body in demo");
     expect(ledgerCount()).toBe(1);
+  });
+
+  it("wears the chrome's theme, never the raising app's", async () => {
+    function PopupScope() {
+      return <span>{`popups wear ${usePortalThemeScope()}`}</span>;
+    }
+    render(
+      <RenderOrigin>
+        <Theme name="app:mail" surface="none">
+          <Raiser />
+        </Theme>
+        <Toaster />
+      </RenderOrigin>,
+    );
+    await raise({ ...textToast("themed"), render: () => <PopupScope /> });
+    const body = screen.getByText(`popups wear ${chromeThemeScope}`);
+    expect(
+      body.closest("[data-theme-scope]")?.getAttribute("data-theme-scope"),
+    ).toBe(chromeThemeScope);
   });
 
   it("is dismissed when its origin goes away", async () => {

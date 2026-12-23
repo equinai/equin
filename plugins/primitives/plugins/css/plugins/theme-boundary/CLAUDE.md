@@ -105,6 +105,15 @@ opens part of the frame: the app launcher's button sits in the app's header (app
 theme) and its grid is the chrome (`apps-core/app-launcher`). The popup's icons
 follow it — `OverlayPanel` draws its icons in the scope its portal re-stamps.
 
+### `useCarriedTheme()` / `<CarriedTheme theme>`: content rendered elsewhere
+
+A portal keeps React context, so an ordinary popup finds its theme by itself.
+Content handed to another place of the React tree does not: it reads that
+place's contexts. `useCarriedTheme()` captures what a popup opened here would
+wear (scope, app settings scope, a `<ColorSchemeRegion>`'s forced scheme) and
+`<CarriedTheme>` puts it back there. `scope/render-origin` does this for
+everything raised; feature code needs neither.
+
 ### The four surfaces
 
 | `surface` | paints | for |
@@ -195,24 +204,28 @@ the code:
 
 ## Plugin reference
 
-- Description: Theme-boundary primitive: <Theme name surface> is the one element that says 'everything below here wears theme X', complete — the data-theme-scope attribute, the PortalThemeScopeProvider that carries it across portals, the colour scheme its scope wears (data-color-scheme, published by the theme engine, forwarded to popups; useColorScheme reads the nearest region's in JS), and the canvas it paints, which no site can now forget because `surface` is required. <ColorSchemeRegion scheme> is a region that always wears one scheme (the image viewer's dark). And <PopupTheme name>: the popups opened from a region wear theme X while the region keeps its own. Plus the no-adhoc-theme-scope lint rule that keeps the three halves from being hand-assembled apart again.
+- Description: Theme-boundary primitive: <Theme name surface> is the one element that says 'everything below here wears theme X', complete — the data-theme-scope attribute, the PortalThemeScopeProvider that carries it across portals, the colour scheme its scope wears (data-color-scheme, published by the theme engine, forwarded to popups; useColorScheme reads the nearest region's in JS), and the canvas it paints, which no site can now forget because `surface` is required. <ColorSchemeRegion scheme> is a region that always wears one scheme (the image viewer's dark). And <PopupTheme name>: the popups opened from a region wear theme X while the region keeps its own. useCarriedTheme / <CarriedTheme> take the theme a popup opened here would wear to content rendered elsewhere in the React tree (scope/render-origin). Plus the no-adhoc-theme-scope lint rule that keeps the three halves from being hand-assembled apart again.
 - Web:
   - Uses:
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.PortalForwardProvider`
     - `primitives/css/ui-kit.PortalThemeScopeProvider`
     - `primitives/css/ui-kit.SURFACE_LEVELS`
+    - `primitives/css/ui-kit.usePortalThemeScope`
     - `primitives/dom/render-mode.useBrowserValue`
     - `ui/icons.IconScopeProvider`
   - Exports (types):
+    - `CarriedThemeValue`
     - `ColorSchemeRegionProps`
     - `PopupThemeProps`
     - `ThemeProps`
     - `ThemeSurface`
   - Exports (values):
+    - `CarriedTheme`
     - `ColorSchemeRegion`
     - `PopupTheme`
     - `Theme`
+    - `useCarriedTheme`
     - `useColorScheme`
     - `useEnclosingAppThemeScope`
     - `usePublishColorScheme`
@@ -221,10 +234,10 @@ the code:
   - Uses tokens:
     - `ui/tokens/sidebar-palette --sidebar`
     - `ui/tokens/sidebar-palette --sidebar-accent`
-  - Imported by: 37 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 38 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×13
     - `apps-core` ×8
-    - `primitives` ×3
+    - `primitives` ×4
     - `conversations` ×2
     - `hints` ×2
     - `shell` ×2

@@ -65826,24 +65826,28 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TYPE_ROLES`
               - `TYPE_SUBSCALE`
               - `typeVar`
-        - **`theme-boundary`** — Theme-boundary primitive: <Theme name surface> is the one element that says 'everything below here wears theme X', complete — the data-theme-scope attribute, the PortalThemeScopeProvider that carries it across portals, the colour scheme its scope wears (data-color-scheme, published by the theme engine, forwarded to popups; useColorScheme reads the nearest region's in JS), and the canvas it paints, which no site can now forget because `surface` is required. <ColorSchemeRegion scheme> is a region that always wears one scheme (the image viewer's dark). And <PopupTheme name>: the popups opened from a region wear theme X while the region keeps its own. Plus the no-adhoc-theme-scope lint rule that keeps the three halves from being hand-assembled apart again.
+        - **`theme-boundary`** — Theme-boundary primitive: <Theme name surface> is the one element that says 'everything below here wears theme X', complete — the data-theme-scope attribute, the PortalThemeScopeProvider that carries it across portals, the colour scheme its scope wears (data-color-scheme, published by the theme engine, forwarded to popups; useColorScheme reads the nearest region's in JS), and the canvas it paints, which no site can now forget because `surface` is required. <ColorSchemeRegion scheme> is a region that always wears one scheme (the image viewer's dark). And <PopupTheme name>: the popups opened from a region wear theme X while the region keeps its own. useCarriedTheme / <CarriedTheme> take the theme a popup opened here would wear to content rendered elsewhere in the React tree (scope/render-origin). Plus the no-adhoc-theme-scope lint rule that keeps the three halves from being hand-assembled apart again.
           - Web:
             - Uses:
               - `primitives/css/ui-kit.cn`
               - `primitives/css/ui-kit.PortalForwardProvider`
               - `primitives/css/ui-kit.PortalThemeScopeProvider`
               - `primitives/css/ui-kit.SURFACE_LEVELS`
+              - `primitives/css/ui-kit.usePortalThemeScope`
               - `primitives/dom/render-mode.useBrowserValue`
               - `ui/icons.IconScopeProvider`
             - Exports (types):
+              - `CarriedThemeValue`
               - `ColorSchemeRegionProps`
               - `PopupThemeProps`
               - `ThemeProps`
               - `ThemeSurface`
             - Exports (values):
+              - `CarriedTheme`
               - `ColorSchemeRegion`
               - `PopupTheme`
               - `Theme`
+              - `useCarriedTheme`
               - `useColorScheme`
               - `useEnclosingAppThemeScope`
               - `usePublishColorScheme`
@@ -65852,10 +65856,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/sidebar-palette --sidebar`
               - `ui/tokens/sidebar-palette --sidebar-accent`
-            - Imported by: 37 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
+            - Imported by: 38 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
               - `apps` ×13
               - `apps-core` ×8
-              - `primitives` ×3
+              - `primitives` ×4
               - `conversations` ×2
               - `hints` ×2
               - `shell` ×2
@@ -70139,8 +70143,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `seekPredicate`
     - **`latest-ref`** — Latest-value ref idiom as a primitive: useLatestRef(value) mirrors the latest value into a ref written in render (read only in callbacks/effects), useEventCallback(fn) is the stable-identity callback built on it, and useLatestStore(value) / useLatestSelector(store, select) hand a per-render value down to many memoized readers, each re-rendering only when its own selected answer changes. The single sanctioned home + exemption for the idiom, so react-hooks/refs can be enforced at error.
       - Cross-plugin:
-        - Imported by: 113 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
-          - `primitives` ×46
+        - Imported by: 114 plugins — full list in [`plugins/primitives/plugins/latest-ref/REFERENCE.md`](../plugins/primitives/plugins/latest-ref/REFERENCE.md)
+          - `primitives` ×47
           - `apps` ×28
           - `page` ×6
           - `conversations` ×4
@@ -72899,9 +72903,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `InstallSink`
               - `InstallSinkOptions`
             - Exports (values): `defineInstallSink`
-        - **`render-origin`** — Where content a caller hands to page chrome renders: <RenderOrigin> marks a subtree's own origin, and useRenderOrigin() captures the caller's (the nearest one, else outside every PluginScope the page's, mounted at Core.Root) — raise(node) renders it there, under the caller's transport, registry and navigator, while the chrome only places it. Inside a PluginScope with no origin of its own, useRenderOrigin throws rather than fall through to the page's.
+        - **`render-origin`** — Where content a caller hands to page chrome renders: <RenderOrigin> marks a subtree's own origin, and useRenderOrigin() captures the caller's (the nearest one, else outside every PluginScope the page's, mounted at Core.Root) — raise(node) renders it there, under the caller's transport, registry and navigator and in the caller's theme, while the chrome only places it. Inside a PluginScope with no origin of its own, useRenderOrigin throws rather than fall through to the page's.
           - Web:
             - Contributes: `Core.Root` → `PageRenderOrigin`
+            - Uses:
+              - `primitives/css/theme-boundary.CarriedTheme`
+              - `primitives/css/theme-boundary.useCarriedTheme`
+              - `primitives/latest-ref.useLatestRef`
             - Exports (types):
               - `Raised`
               - `RaiseOptions`

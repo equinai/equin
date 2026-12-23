@@ -12,6 +12,21 @@ import {
   PluginScope,
 } from "@plugins/framework/plugins/web-sdk/core";
 import {
+  ColorSchemeRegion,
+  PopupTheme,
+  Theme,
+  useColorScheme,
+  useEnclosingAppThemeScope,
+  usePublishColorScheme,
+} from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
+import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  appThemeScope,
+  qualifyThemeScope,
+  subThemeScope,
+  type ColorScheme,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
+import {
   PageRenderOrigin,
   RenderOrigin,
   useRenderOrigin,
@@ -178,5 +193,169 @@ describe("render origin", () => {
     });
     expect(screen.getByText("raised on mount")).toBeTruthy();
     expect(onGone).not.toHaveBeenCalled();
+  });
+});
+
+describe("the theme of raised content", () => {
+  const app = appThemeScope("mail");
+
+  function Publish({ scheme }: { scheme: ColorScheme }) {
+    usePublishColorScheme(app, scheme);
+    return null;
+  }
+
+  /** What a popup of the raised content is stamped with, and what JS reads. */
+  function Worn() {
+    const attrs = usePortalForwardedAttrs();
+    const js = useColorScheme();
+    const settings = useEnclosingAppThemeScope();
+    return (
+      <p data-testid="worn">
+        {[
+          attrs["data-theme-scope"] ?? "none",
+          attrs["data-color-scheme"] ?? "none",
+          js,
+          settings ?? "none",
+        ].join(" ")}
+      </p>
+    );
+  }
+
+  /** Raises from inside `wrap`, into an origin outside it (the page's). */
+  function raiseFrom(wrap: (caller: ReactNode) => ReactNode) {
+    let origin: RenderOriginHandle | null = null;
+    const tree = (scheme: ColorScheme) =>
+      inPlugins(
+        <>
+          <Publish scheme={scheme} />
+          <PageRenderOrigin />
+          {wrap(<Capture into={(o) => (origin = o)} />)}
+        </>,
+      );
+    const view = render(tree("dark"));
+    const first = origin!;
+    let raised: ReturnType<RenderOriginHandle["raise"]>;
+    act(() => {
+      raised = first.raise(<Worn />);
+    });
+    return {
+      worn: () => screen.getByTestId("worn").textContent,
+      update: () => act(() => raised.update(<Worn />)),
+      setScheme: (scheme: ColorScheme) => view.rerender(tree(scheme)),
+      isStable: () => origin === first,
+      done: () => act(() => raised.remove()),
+    };
+  }
+
+  it("is the caller's, scheme included, and follows a scheme change live", () => {
+    const r = raiseFrom((c) => (
+      <Theme name={app} surface="none">
+        {c}
+      </Theme>
+    ));
+    expect(r.worn()).toBe("app:mail dark dark app:mail");
+    r.update();
+    expect(r.worn()).toBe("app:mail dark dark app:mail");
+    r.setScheme("light");
+    expect(r.worn()).toBe("app:mail light light app:mail");
+    expect(r.isStable()).toBe(true);
+    r.done();
+  });
+
+  it("leaves a sub-theme for the theme around it, as a popup does", () => {
+    const r = raiseFrom((c) => (
+      <Theme name={app} surface="none">
+        <Theme
+          name={subThemeScope({ kind: "sub-theme", id: "hero" })}
+          surface="none"
+        >
+          {c}
+        </Theme>
+      </Theme>
+    ));
+    expect(r.worn()).toBe("app:mail dark dark app:mail");
+    r.done();
+  });
+
+  it("keeps a scheme a region forces on the caller", () => {
+    const r = raiseFrom((c) => (
+      <Theme name={app} surface="none">
+        <ColorSchemeRegion scheme="light">{c}</ColorSchemeRegion>
+      </Theme>
+    ));
+    expect(r.worn()).toBe("app:mail light light app:mail");
+    r.done();
+  });
+
+  it("keeps a forced scheme that was the app's own when raised", () => {
+    const r = raiseFrom((c) => (
+      <Theme name={app} surface="none">
+        <ColorSchemeRegion scheme="dark">{c}</ColorSchemeRegion>
+      </Theme>
+    ));
+    expect(r.worn()).toBe("app:mail dark dark app:mail");
+    r.setScheme("light");
+    expect(r.worn()).toBe("app:mail dark dark app:mail");
+    r.done();
+  });
+
+  it("drops a forced scheme at a theme with a scheme of its own", () => {
+    const inTheme = raiseFrom((c) => (
+      <ColorSchemeRegion scheme="light">
+        <Theme name={app} surface="none">
+          {c}
+        </Theme>
+      </ColorSchemeRegion>
+    ));
+    expect(inTheme.worn()).toBe("app:mail dark dark app:mail");
+    inTheme.done();
+    cleanup();
+
+    const inPopupTheme = raiseFrom((c) => (
+      <ColorSchemeRegion scheme="light">
+        <PopupTheme name={app}>{c}</PopupTheme>
+      </ColorSchemeRegion>
+    ));
+    expect(inPopupTheme.worn()).toBe("app:mail dark dark app:mail");
+    inPopupTheme.done();
+  });
+
+  it("is a popup theme's when the caller sits in one, as a popup's", () => {
+    const r = raiseFrom((c) => (
+      <Theme name={appThemeScope("pages")} surface="none">
+        <PopupTheme name={app}>{c}</PopupTheme>
+      </Theme>
+    ));
+    expect(r.worn()).toBe("app:mail dark dark app:pages");
+    r.done();
+  });
+
+  it("is stamped as the plugin scope's own inside a PluginScope", () => {
+    let origin: RenderOriginHandle | null = null;
+    render(
+      inPlugins(
+        <PluginScope composition={demo}>
+          <RenderOrigin>
+            <Theme name={app} surface="none">
+              <Capture into={(o) => (origin = o)} />
+            </Theme>
+          </RenderOrigin>
+        </PluginScope>,
+      ),
+    );
+    act(() => {
+      origin!.raise(<Worn />);
+    });
+    const [scope, , , settings] = screen
+      .getByTestId("worn")
+      .textContent.split(" ");
+    expect(scope).toBe(qualifyThemeScope("demo-composition", app));
+    expect(settings).toBe(app);
+  });
+
+  it("is the page's outside every theme boundary", () => {
+    const r = raiseFrom((c) => c);
+    expect(r.worn()).toBe("none none light none");
+    r.done();
   });
 });

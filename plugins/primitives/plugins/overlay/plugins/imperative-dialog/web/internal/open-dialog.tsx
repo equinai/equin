@@ -41,7 +41,7 @@ export type OpenDialog = (
  * The dialog opener of this caller: the returned function mounts a modal
  * `Dialog` from any callback (no JSX host, no `open` state), RENDERED IN THE
  * CALLER'S RENDER ORIGIN (`scope/render-origin`) — so the dialog's content
- * reads the caller's transport, plugin registry and navigator. A dialog
+ * reads the caller's transport, plugin registry, navigator and theme. A dialog
  * opened inside the demo writes to the demo's server, never the page's.
  * Stable per origin.
  */
@@ -77,7 +77,7 @@ export function useOpenDialog(): OpenDialog {
  * the ROOT rather than on the panel — base-ui decides the outside press, so it
  * is split off here and the rest of the options spread onto `DialogContent`
  * as presentation. `DialogContent` portals to the page (or the nearest
- * `PortalHost`) and carries the origin's theme scope.
+ * `PortalHost`) and carries the caller's theme scope.
  */
 function ImperativeDialog({
   options,

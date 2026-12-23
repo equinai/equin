@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { DialogTitle } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { RenderOrigin } from "@plugins/primitives/plugins/scope/plugins/render-origin/web";
 import { useOpenDialog, type OpenDialog } from "../internal/open-dialog";
 
@@ -70,5 +71,24 @@ describe("useOpenDialog", () => {
       await Promise.resolve();
     });
     expect(settled).toBe(true);
+  });
+
+  // An app's tab has no origin of its own: what it raises renders at the
+  // page's, outside the app's theme.
+  it("wears the caller's theme when its origin is outside it", async () => {
+    render(
+      <RenderOrigin>
+        <Theme name="app:jukebox" surface="none">
+          <Opener into={(o) => (open = o)} />
+        </Theme>
+      </RenderOrigin>,
+    );
+    act(() => {
+      void open!((close) => <Body close={close} />);
+    });
+    const title = await screen.findByText("dialog in page");
+    expect(
+      title.closest("[data-theme-scope]")?.getAttribute("data-theme-scope"),
+    ).toBe("app:jukebox");
   });
 });

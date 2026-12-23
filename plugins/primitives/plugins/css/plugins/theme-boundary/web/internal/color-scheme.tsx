@@ -155,25 +155,39 @@ export function useColorScheme(): ColorScheme {
   return ctx ?? root;
 }
 
+/** The scheme a popup opened from here is held in by a `<ColorSchemeRegion>`,
+ *  or undefined when it just wears its theme scope's own. */
+const ForcedSchemeContext = createContext<ColorScheme | undefined>(undefined);
+
+export function useForcedColorScheme(): ColorScheme | undefined {
+  return useContext(ForcedSchemeContext);
+}
+
 /**
  * Makes `scheme` the scheme of the subtree: the React context
  * ({@link useColorScheme}) and the portal forward that re-stamps
  * `data-color-scheme` on popups opened from it (`reach` as the theme token's).
  * The caller stamps the attribute on its own element. `undefined` keeps the
  * scheme around it; `reach: "popups"` themes only the popups, the region keeps
- * its own.
+ * its own. `forced` says the scheme is the region's, not a theme scope's own
+ * ({@link useForcedColorScheme}).
  */
 export function ColorSchemeProvider({
   scheme,
   reach = "all",
+  forced = false,
   children,
 }: {
   scheme: ColorScheme | undefined;
   reach?: "all" | "popups";
+  forced?: boolean;
   children: ReactNode;
 }) {
   const parent = useContext(ColorSchemeContext);
   const value = scheme === undefined || reach === "popups" ? parent : scheme;
+  const parentForced = useContext(ForcedSchemeContext);
+  const nextForced =
+    scheme === undefined ? parentForced : forced ? scheme : undefined;
   return (
     <PortalForwardProvider
       name={COLOR_SCHEME_ATTR}
@@ -181,7 +195,9 @@ export function ColorSchemeProvider({
       reach={reach}
     >
       <ColorSchemeContext.Provider value={value}>
-        {children}
+        <ForcedSchemeContext.Provider value={nextForced}>
+          {children}
+        </ForcedSchemeContext.Provider>
       </ColorSchemeContext.Provider>
     </PortalForwardProvider>
   );
