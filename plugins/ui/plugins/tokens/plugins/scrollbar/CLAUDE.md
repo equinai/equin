@@ -38,6 +38,7 @@ the overlay bar draws behind its thumb while hovered.
   - Imported by:
     - `apps/agent-manager/shell`
     - `apps/flashcards/shell`
+    - `apps/mail/shell`
     - `ui/tokens/scrollbar/customizer`
 - Sub-plugins:
   - **`customizer`** — Customizer section for the scrollbar token group.

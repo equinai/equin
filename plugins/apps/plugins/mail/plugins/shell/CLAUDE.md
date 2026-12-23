@@ -50,6 +50,7 @@ groups without counts), selected in `config/ui/theme-engine/@app/mail/theme.json
     - `shortName`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --foreground`
     - `ui/tokens/shadow --shadow`
     - `ui/tokens/shadow --shadow-lg`
     - `ui/tokens/shadow --shadow-md`

@@ -9,6 +9,7 @@ import { dataViewGroup } from "@plugins/ui/plugins/tokens/plugins/data-view/core
 import { densityGroup } from "@plugins/ui/plugins/tokens/plugins/density/core";
 import { overlayGroup } from "@plugins/ui/plugins/tokens/plugins/overlay/core";
 import { sidebarMetricsGroup } from "@plugins/ui/plugins/tokens/plugins/sidebar-metrics/core";
+import { scrollbarGroup } from "@plugins/ui/plugins/tokens/plugins/scrollbar/core";
 
 // The approved Mail prototype's dark palette (proto-1795656296-rtsmk5 `:root`).
 // Dark only: the Mail app declares `colorMode: { only: "dark" }`, so its
@@ -183,6 +184,18 @@ const dataView = dataViewGroup.fragment(
 );
 
 /**
+ * A softer thumb than the scrollbar group's default (the text colour at 35%):
+ * the same text colour at 16%, about 1.5:1 against the page — the user's pick
+ * for Mail alone (dec-1797774533-ogtxdp).
+ */
+const scrollbar = scrollbarGroup.fragment(
+  both({
+    scrollbarColor:
+      "color-mix(in oklab, var(--foreground) 16%, transparent) transparent",
+  }),
+);
+
+/**
  * The Mail app's own theme (dark only): the prototype's slate ground, raised
  * cards and a soft blue accent. Selected for the app in
  * `config/ui/theme-engine/@app/mail/theme.jsonc`. A group it does not mention
@@ -202,5 +215,6 @@ export const mailTheme = defineTheme({
     shadow,
     overlay,
     dataView,
+    scrollbar,
   ],
 });

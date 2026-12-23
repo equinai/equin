@@ -11504,6 +11504,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shortName`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/color-palette --foreground`
               - `ui/tokens/shadow --shadow`
               - `ui/tokens/shadow --shadow-lg`
               - `ui/tokens/shadow --shadow-md`
@@ -84193,8 +84194,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `colorPaletteGroup`
               - `DEFAULT_DARK_PRIMARY_TEXT`
           - Cross-plugin:
-            - Tokens used by: 630 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×154
+            - Tokens used by: 631 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×155
               - `conversations` ×100
               - `primitives` ×93
               - `debug` ×45
@@ -84782,6 +84783,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/agent-manager/shell`
               - `apps/flashcards/shell`
+              - `apps/mail/shell`
               - `ui/tokens/scrollbar/customizer`
           - Plugins:
             - **`customizer`** — Customizer section for the scrollbar token group.
