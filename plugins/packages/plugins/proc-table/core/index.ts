@@ -1,6 +1,11 @@
 // `core/` here means RUNTIME-NEUTRAL NODE, not web-safe: the binding is
 // `bun:ffi` (as packages/proc-rusage). Never import it from `web/`.
 export {
+  GroupSignalRefusedError,
+  signalProcessGroup,
+} from "./internal/group-signal";
+export type { GroupSignalOutcome } from "./internal/group-signal";
+export {
   BACKGROUND_PRIORITY,
   demoteToBackground,
   processArgv,

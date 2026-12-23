@@ -1,6 +1,7 @@
 import { rmdirSync, writeFileSync, renameSync } from "node:fs";
 import { readFileSync } from "@plugins/packages/plugins/timed-fs/core";
 import { armAwakeDeadline } from "@plugins/packages/plugins/deadline/core";
+import { signalProcessGroup } from "@plugins/packages/plugins/proc-table/core";
 import { dirname } from "node:path";
 import type { CliAction } from "@plugins/framework/plugins/cli/core";
 import { withForeignOp } from "@plugins/framework/plugins/cli/plugins/op-runtime/cli";
@@ -62,16 +63,6 @@ function dropEmptyOpDirs(opSlug: string): void {
 /** How long a timed-out command has after SIGTERM before SIGKILL. */
 const KILL_GRACE_MS = 10_000;
 
-/** Signal a process group that may have just emptied (ESRCH: nobody left). */
-function signalGroup(group: number | null, signal: NodeJS.Signals): void {
-  if (group === null) return;
-  try {
-    process.kill(-group, signal);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "ESRCH") throw err;
-  }
-}
-
 const run: CliAction<[string], Record<string, never>> = async (runIdArg) => {
   const runId = projectRunIdKind.parse(runIdArg);
   const spec = ProjectRunSpecSchema.parse(
@@ -108,9 +99,9 @@ const run: CliAction<[string], Record<string, never>> = async (runIdArg) => {
             timedOut = true;
             // The whole group: what the command started dies with it. A
             // command that outlives TERM by the grace is killed outright.
-            signalGroup(group, "SIGTERM");
+            if (group !== null) signalProcessGroup(group, "SIGTERM");
             disarmKill = armAwakeDeadline(KILL_GRACE_MS, () => {
-              signalGroup(group, "SIGKILL");
+              if (group !== null) signalProcessGroup(group, "SIGKILL");
             });
           });
           try {

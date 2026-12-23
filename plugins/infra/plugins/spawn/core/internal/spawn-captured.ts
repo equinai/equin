@@ -13,7 +13,7 @@ import { describeSpawnEnd } from "./spawn-end";
 import { ChildKilledError } from "./child-killed";
 import { noteChildEnded } from "./kill-watch";
 import { childEnv } from "./child-env";
-import { killProcessGroup } from "./group-signal";
+import { killProcessGroup } from "./kill-process-group";
 import { trackLiveChild } from "./live-children";
 import { peakFootprintRequest, readResourceUsage } from "./resource-usage";
 import { signalName } from "./signal-code";

@@ -148,9 +148,9 @@ descendant stays in that group unless it starts a session of its own, so:
   type (`SpawnGroupResult`) has the field only in this mode (an overload).
   Zombies (exited, parent not yet reaping) are members on macOS but cannot
   be signalled, so a group of only zombies answers `kill(-pgid)` with EPERM:
-  `signalProcessGroup` reports that as `none-signallable`, zombies are
-  neither killed nor listed, and a live member that still cannot be
-  signalled throws naming it.
+  `signalProcessGroup` (`packages/proc-table`) reads that as `exited`, zombies
+  are neither killed nor listed, and live members that cannot be signalled
+  throw naming them.
 - **The parent exits first:** the exit reaper SIGKILLs the whole group rather
   than SIGTERMing the child alone. SIGKILL, so don't use this mode for a child
   that is itself an op CLI with exit hooks of its own.
@@ -398,7 +398,9 @@ presence only — **no re-exports**; import from `core/`.
     - `packages/proc-rusage.PeakFootprint`
     - `packages/proc-rusage.peakFootprintReportEnv`
     - `packages/proc-rusage.readPeakFootprintReport`
+    - `packages/proc-table.GroupSignalRefusedError`
     - `packages/proc-table.readProcessGroup`
+    - `packages/proc-table.signalProcessGroup`
     - `packages/spawn-priority.spawnAtTier`
     - `packages/timed-fs.readdir`
     - `packages/timed-fs.readFile`

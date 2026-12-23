@@ -1,5 +1,8 @@
-import { readProcessGroup } from "@plugins/packages/plugins/proc-table/core";
-import { signalProcessGroup } from "./group-signal";
+import {
+  GroupSignalRefusedError,
+  readProcessGroup,
+  signalProcessGroup,
+} from "@plugins/packages/plugins/proc-table/core";
 import { spawnCaptured } from "./spawn-captured";
 import type { LeftBehindProcess } from "./types";
 
@@ -21,10 +24,9 @@ import type { LeftBehindProcess } from "./types";
  * Zombies are members too (macOS): a descendant that exited while its parent
  * — one that left the group with `setsid`, or one that just died, leaving it to
  * launchd — has not reaped it yet. They are already dead, so they are neither
- * killed nor returned; a group of ONLY zombies answers the probe with EPERM
- * (`none-signallable`), which is how `./equin test` once exited 1 after every
- * test passed. A member that is alive yet cannot be signalled is a leak this
- * call cannot end, and it throws naming it.
+ * killed nor returned; a group of ONLY zombies reads as exited
+ * (`signalProcessGroup`). Members that are alive yet cannot be signalled are a
+ * leak this call cannot end, and it throws naming them.
  *
  * The listing is one read of the kernel's table (no change signal exists for
  * "a group emptied"; this runs once, after the leader's exit, never in a
@@ -34,7 +36,16 @@ import type { LeftBehindProcess } from "./types";
 export async function endProcessGroup(
   pgid: number,
 ): Promise<LeftBehindProcess[]> {
-  if (signalProcessGroup(pgid, 0) === "empty") return [];
+  try {
+    if (signalProcessGroup(pgid, 0) === "exited") return [];
+  } catch (err) {
+    // Refused where proc-table cannot list the group (Linux): `ps` can.
+    if (!(err instanceof GroupSignalRefusedError) || err.members !== null)
+      throw err;
+    const refusing = (await listGroup(pgid)).filter((p) => !p.zombie);
+    if (refusing.length === 0) return [];
+    throw new GroupSignalRefusedError(pgid, 0, refusing);
+  }
   let listed: GroupMember[] | Error;
   try {
     listed = await listGroup(pgid);
@@ -42,22 +53,9 @@ export async function endProcessGroup(
     if (!(err instanceof Error)) throw err;
     listed = err;
   }
-  const killed = signalProcessGroup(pgid, "SIGKILL");
+  signalProcessGroup(pgid, "SIGKILL");
   if (listed instanceof Error) throw listed;
   const alive = listed.filter((p) => !p.zombie);
-  // Nothing received the kill although the listing saw a live member: either it died
-  // between the listing and the kill (a zombie now), or it really cannot be
-  // signalled. Look again to tell which.
-  if (killed === "none-signallable" && alive.length > 0) {
-    const unkillable = (await listGroup(pgid)).filter((p) => !p.zombie);
-    if (unkillable.length > 0) {
-      throw new Error(
-        `process group ${pgid} still holds processes that cannot be signalled (EPERM), so they outlive their spawner: ${unkillable
-          .map((p) => `${p.pid} ${p.command}`)
-          .join("; ")}`,
-      );
-    }
-  }
   return alive.map(({ pid, command }) => ({ pid, command }));
 }
 

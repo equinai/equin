@@ -52243,7 +52243,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `packages/proc-rusage.PeakFootprint`
           - `packages/proc-rusage.peakFootprintReportEnv`
           - `packages/proc-rusage.readPeakFootprintReport`
+          - `packages/proc-table.GroupSignalRefusedError`
           - `packages/proc-table.readProcessGroup`
+          - `packages/proc-table.signalProcessGroup`
           - `packages/spawn-priority.spawnAtTier`
           - `packages/timed-fs.readdir`
           - `packages/timed-fs.readFile`
@@ -57398,31 +57400,40 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/proc-rusage.ts`, `core/internal/proc-linux.ts`, `core/internal/peak-footprint.ts` (debt)
         - Exempted by: `debug/heap-snapshot` (0 debt)
-    - **`proc-table`** — Every process on the machine in one pass of syscalls, no spawn: readProcessTable() lists each process this account may read (pid, parent, uid, name, start time and CPU time in ns) through libproc on macOS; schedulingPriority(pid) the highest base priority of its threads (4 when darwinbg — the task's own priority misses darwinbg inherited across a spawn); processArgv0(pid) its argv[0] and processArgv(pid) the whole command line; readProcessGroup(pgid) a process group's members, zombies included, in one sysctl (what `ps -g` reads); processPath(pid) its executable's path; demoteToBackground(pid) puts another process of this account in darwinbg (setpriority PRIO_DARWIN_PROCESS) and reads the priority back. A `ps` spawn can block for many seconds on a machine whose cores are saturated; these calls do not spawn. Says so where it cannot tell (unsupported off macOS).
+    - **`proc-table`** — Every process on the machine in one pass of syscalls, no spawn: readProcessTable() lists each process this account may read (pid, parent, uid, name, start time and CPU time in ns) through libproc on macOS; schedulingPriority(pid) the highest base priority of its threads (4 when darwinbg — the task's own priority misses darwinbg inherited across a spawn); processArgv0(pid) its argv[0] and processArgv(pid) the whole command line; readProcessGroup(pgid) a process group's members, zombies included, in one sysctl (what `ps -g` reads); signalProcessGroup(pgid, signal) signals a whole group and tells one that has exited (zombies included) from one it may not signal, which throws; processPath(pid) its executable's path; demoteToBackground(pid) puts another process of this account in darwinbg (setpriority PRIO_DARWIN_PROCESS) and reads the priority back. A `ps` spawn can block for many seconds on a machine whose cores are saturated; these calls do not spawn. Says so where it cannot tell (unsupported off macOS).
       - Cross-plugin:
         - Imported by:
+          - `conversations/workspace/repo/project-runs`
           - `debug/sentinel`
+          - `framework/cli/call-handoff`
           - `infra/git/fsmonitor`
+          - `infra/jobs/supervised-job`
           - `infra/secrets`
           - `infra/spawn`
       - Exemptions:
-        - Exempts itself from: `boundaries/no-platform-api` — `core/internal/proc-table.ts` (debt)
+        - Exempts itself from:
+          - `boundaries/no-platform-api` — `core/internal/proc-table.ts` (debt)
+          - `proc-table/no-raw-group-signal` — `core/internal/group-signal.ts` (sanctioned)
+        - Exempted by: `packages/proc-table` (0 debt)
       - Core:
         - Exports (types):
           - `Demotion`
           - `GroupProcess`
+          - `GroupSignalOutcome`
           - `ProcessEntry`
           - `ProcessGroup`
           - `ProcessTable`
         - Exports (values):
           - `BACKGROUND_PRIORITY`
           - `demoteToBackground`
+          - `GroupSignalRefusedError`
           - `processArgv`
           - `processArgv0`
           - `processPath`
           - `readProcessGroup`
           - `readProcessTable`
           - `schedulingPriority`
+          - `signalProcessGroup`
     - **`process-alive`** — Writer liveness by pid: isProcessAlive(pid) — kill(pid, 0), ESRCH dead, EPERM alive (another account's), anything else thrown, a non-pid refused; isProcessGroupAlive(pgid) the same for kill(-pgid, 0) — and isOrphanedTemp(name, pattern) / writerPidOf: a temp file whose name carries its writer's pid is orphaned exactly when that writer is gone, so a sweep never reaps a live writer's temp across a machine sleep the way an mtime-age grace does.
       - Cross-plugin:
         - Imported by: 35 plugins — full list in [`plugins/packages/plugins/process-alive/REFERENCE.md`](../plugins/packages/plugins/process-alive/REFERENCE.md)

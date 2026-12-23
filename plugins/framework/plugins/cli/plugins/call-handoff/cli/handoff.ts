@@ -6,6 +6,7 @@ import {
 } from "@plugins/packages/plugins/timed-fs/core";
 import { writeAllSync } from "@plugins/packages/plugins/blocking-write/machine";
 import { adoptFd } from "@plugins/packages/plugins/owned-fd/core";
+import { signalProcessGroup } from "@plugins/packages/plugins/proc-table/core";
 import { isProcessAlive } from "@plugins/packages/plugins/process-alive/core";
 import { constants, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -141,12 +142,8 @@ export async function runHandedOff(
   let ended = false;
   const stopOp = () => {
     if (leftRunning || ended) return;
-    try {
-      // The whole group: the op and every worker it started.
-      process.kill(-opGroup, "SIGTERM");
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "ESRCH") throw err;
-    }
+    // The whole group: the op and every worker it started.
+    signalProcessGroup(opGroup, "SIGTERM");
   };
 
   // Synchronous writes: every byte must be out before `process.exit`. A

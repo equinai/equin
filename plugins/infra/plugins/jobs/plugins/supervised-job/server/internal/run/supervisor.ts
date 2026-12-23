@@ -3,6 +3,7 @@ import { crashFieldsOf } from "@plugins/packages/plugins/error-subject/core";
 import { basename } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { openOwnedFd } from "@plugins/packages/plugins/owned-fd/core";
+import { signalProcessGroup } from "@plugins/packages/plugins/proc-table/core";
 import { exists } from "@plugins/packages/plugins/timed-fs/core";
 import { PRODUCT_NAME } from "@plugins/framework/plugins/product-name/core";
 import {
@@ -725,7 +726,7 @@ export type KillOutcome =
   | { readonly ok: false; readonly reason: "not-running" }
   /** Claimed, but no pid was ever recorded — nothing to signal. */
   | { readonly ok: false; readonly reason: "no-pid" }
-  /** The pid was gone by the time we signalled; the reconciler will close the row. */
+  /** The run's whole group had exited by the time we signalled; the reconciler will close the row. */
   | { readonly ok: false; readonly reason: "already-exited" }
   /**
    * The row still holds the pid its claiming backend seeded it with — THIS
@@ -762,12 +763,8 @@ export async function killSupervisedRun(
   if (row === undefined) return { ok: false, reason: "not-running" };
   if (row.pid === null) return { ok: false, reason: "no-pid" };
   if (row.pid === process.pid) return { ok: false, reason: "not-spawned" };
-  try {
-    process.kill(-row.pid, signal);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ESRCH")
-      return { ok: false, reason: "already-exited" };
-    throw err;
-  }
+  // Throws when the group is alive and not ours to signal.
+  if (signalProcessGroup(row.pid, signal) === "exited")
+    return { ok: false, reason: "already-exited" };
   return { ok: true, pid: row.pid };
 }

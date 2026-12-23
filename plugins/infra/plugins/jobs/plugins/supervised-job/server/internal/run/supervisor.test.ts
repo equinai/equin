@@ -34,6 +34,7 @@ import type { LogChannel } from "@plugins/primitives/plugins/log-channels/server
 import type { RunTerminal } from "../../../core";
 import { defineSupervisedRunKind, type UnfinishedRun } from "./registry";
 import {
+  killSupervisedRun,
   reconcileSupervisedRuns,
   startSupervisedRun,
   SupervisedSpawnError,
@@ -468,5 +469,31 @@ describe("startSupervisedRun: output is published while the run is live", () => 
       }
       await waitUntil(() => groupGone(pid));
     }
+  });
+});
+
+describe("killSupervisedRun", () => {
+  test("a run that exited but is not reaped yet reads as already exited", async () => {
+    // report-1797993566-uj8jom: the run ended 10 ms before its cancel, its
+    // group held only zombies, and macOS answered the signal with EPERM.
+    const parent = Bun.spawn(
+      [
+        "perl",
+        "-MPOSIX",
+        "-e",
+        "$| = 1; my $c = fork(); if (!$c) { setpgid(0, 0); exit 0 } select(undef, undef, undef, 0.2); print $c; close STDOUT; sleep 30",
+      ],
+      { stdout: "pipe" },
+    );
+    children.push(parent);
+    const pid = Number(await new Response(parent.stdout).text());
+    const runId = uniqueRunId("zombie");
+    ledger = [{ runId, pid }];
+    // Linux delivers a signal to a zombie, so there the kill just succeeds.
+    expect(await killSupervisedRun(kind, runId)).toEqual(
+      process.platform === "darwin"
+        ? { ok: false, reason: "already-exited" }
+        : { ok: true, pid },
+    );
   });
 });

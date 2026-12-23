@@ -101,6 +101,7 @@ export const lintEntries: CollectedEntry[] = [
   { pluginPath: "packages/plugins/error-subject", id: "packages.error-subject", loader: () => import("@plugins/packages/plugins/error-subject/lint"), dependsOn: [] },
   { pluginPath: "packages/plugins/owned-fd", id: "packages.owned-fd", loader: () => import("@plugins/packages/plugins/owned-fd/lint"), dependsOn: [] },
   { pluginPath: "packages/plugins/proc-rusage", id: "packages.proc-rusage", loader: () => import("@plugins/packages/plugins/proc-rusage/lint"), dependsOn: [] },
+  { pluginPath: "packages/plugins/proc-table", id: "packages.proc-table", loader: () => import("@plugins/packages/plugins/proc-table/lint"), dependsOn: [] },
   { pluginPath: "packages/plugins/process-alive", id: "packages.process-alive", loader: () => import("@plugins/packages/plugins/process-alive/lint"), dependsOn: [] },
   { pluginPath: "packages/plugins/semaphore", id: "packages.semaphore", loader: () => import("@plugins/packages/plugins/semaphore/lint"), dependsOn: [] },
   { pluginPath: "packages/plugins/timed-fs", id: "packages.timed-fs", loader: () => import("@plugins/packages/plugins/timed-fs/lint"), dependsOn: [] },

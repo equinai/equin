@@ -1,5 +1,5 @@
 // The process between the hand-off launcher and the op: run by Bun directly
-// (`<bun> op-wrapper.ts <role> …`), node builtins and three small modules only, so
+// (`<bun> op-wrapper.ts <role> …`), node builtins and four small modules only, so
 // it starts in milliseconds and holds next to nothing for the op's life.
 //
 // Two roles, one file:
@@ -29,6 +29,7 @@
 import { spawn } from "node:child_process";
 import { renameSync, writeFileSync } from "node:fs";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
+import { signalProcessGroup } from "@plugins/packages/plugins/proc-table/core";
 import { isProcessAlive } from "@plugins/packages/plugins/process-alive/core";
 import { isCallLimitSignal } from "../../core";
 
@@ -96,7 +97,7 @@ if (role === "detach") {
     if (isProcessAlive(launcher)) return;
     // The call's limit is the harness's, on the wall clock: so is this.
     if (isCallLimitSignal(wallNow("external"), deadline)) return;
-    process.kill(-group, "SIGTERM");
+    signalProcessGroup(group, "SIGTERM");
   }, LAUNCHER_POLL_MS).unref();
   const op = spawn(bin!, args, { stdio: ["ignore", "inherit", "inherit"] });
   op.on("error", (err) => {

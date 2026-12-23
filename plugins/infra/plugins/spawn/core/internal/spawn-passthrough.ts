@@ -6,7 +6,7 @@ import { spawnAtTier } from "@plugins/packages/plugins/spawn-priority/core";
 import { noteChildEnded } from "./kill-watch";
 import { childEnv } from "./child-env";
 import { trackLiveChild } from "./live-children";
-import { killProcessGroup } from "./group-signal";
+import { killProcessGroup } from "./kill-process-group";
 import { endProcessGroup } from "./process-group";
 import { peakFootprintRequest, readResourceUsage } from "./resource-usage";
 import { signalName } from "./signal-code";
