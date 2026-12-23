@@ -170,6 +170,68 @@ describe("attributeProcesses — named roots", () => {
   });
 });
 
+describe("attributeProcesses — a named root under another", () => {
+  // As on a live host: the gateway started the backend, which started an
+  // agent, which works through a shell.
+  const gateway = proc(
+    10,
+    1,
+    "/h/u/.equin/state/macos-app/equin.app/Contents/MacOS/gateway -listen x",
+  );
+  const backend = proc(11, 10, "/h/u/main/bin/equin · server · main");
+  const git = proc(12, 11, "/opt/git/git status");
+  const agent = proc(20, 11, "/h/u/bin/equin · agent /repo/agent.ts");
+  const claude = proc(21, 20, "/h/u/bin/equin · conv-1 · Fix it --print");
+  const shell = proc(22, 21, "/bin/zsh -c ls /h/u/equin.app/Contents");
+  const op = proc(23, 21, "verbs/equin · build cli/bin/index.ts build");
+  const opsAgent = proc(24, 23, "/h/u/bin/equin · agent /repo/agent.ts");
+  const ownBackend = proc(30, 22, "/h/u/att/bin/equin · server · att-1");
+  const procs = [
+    gateway,
+    backend,
+    git,
+    agent,
+    claude,
+    shell,
+    op,
+    opsAgent,
+    ownBackend,
+  ];
+  const expected = {
+    10: "backends",
+    11: "backends",
+    12: "backends",
+    20: "agents",
+    21: "agents",
+    22: "agents",
+    23: "agent-ops",
+    24: "agent-ops",
+    30: "backends",
+  } as const;
+  const roots = { agentBrowser: null, agentOps: [23] };
+
+  it("gives an agent its own subtree, its backend listed before it", () => {
+    expect(Object.fromEntries(attributeProcesses(procs, roots))).toEqual(
+      expected,
+    );
+  });
+
+  it("reads the app bundle in a folder whose name holds a space", () => {
+    const spaced = proc(
+      10,
+      1,
+      "/opt/x y/equin.app/Contents/MacOS/gateway -listen x",
+    );
+    expect(attributeProcesses([spaced], roots).get(10)).toBe("backends");
+  });
+
+  it("reads the same with the backend listed after it", () => {
+    expect(
+      Object.fromEntries(attributeProcesses([...procs].reverse(), roots)),
+    ).toEqual(expected);
+  });
+});
+
 describe("sumByBucket", () => {
   it("totals every bucket, in display order, empty ones included", () => {
     const procs = [

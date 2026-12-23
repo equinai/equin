@@ -127,6 +127,14 @@ const CHROME_BUNDLE = "/Google Chrome.app/";
 /** The app's own bundle: the gateway (and the native helper beside it). */
 const APP_BUNDLE = `/${PRODUCT_NAME}.app/`;
 
+/**
+ * Whether the executable is in the app's bundle. Its path may hold spaces, so
+ * it is read up to the first argument that is a flag or an absolute path.
+ */
+function runsFromAppBundle(args: string): boolean {
+  return args.split(/ [-/]/, 1)[0]!.includes(APP_BUNDLE);
+}
+
 /** The executable's file name: the command line up to its first space. */
 function executableName(args: string): string {
   const exe = args.split(" ", 1)[0] ?? "";
@@ -136,12 +144,13 @@ function executableName(args: string): string {
 /**
  * The bucket a process heads by what it runs — the names the build and the
  * agent runtime give their processes (packages/process-name), the app bundle,
- * Postgres's binaries — or null. Its whole subtree goes with it.
+ * Postgres's binaries — or null. Read from the executable alone: a shell whose
+ * arguments mention the bundle heads nothing.
  */
 function namedRootBucket(args: string): MachineUsageBucket | null {
   const exe = executableName(args);
   if (exe === "postgres" || exe === "pgbouncer") return "postgres";
-  if (args.includes(APP_BUNDLE)) return "backends";
+  if (runsFromAppBundle(args)) return "backends";
   const kind = processKindOf(args);
   if (kind === "server" || kind === "central") return "backends";
   // The SDK agent wrapper, and its Claude Code (named for its conversation),
@@ -151,12 +160,12 @@ function namedRootBucket(args: string): MachineUsageBucket | null {
 }
 
 /**
- * Which bucket each process belongs to. Roots claim their whole subtree, in
- * precedence order: the agent browser host, then each running op (so an
- * agent's build is the op's, not the agent's), then each process heading a
- * bucket by its name (Postgres, a backend, an agent). The rest is Chrome by
- * its bundle, else other. A process another root already claimed keeps its
- * first owner.
+ * Which bucket each process belongs to, whatever order they are listed in.
+ * The agent browser host, then each running op, claim their whole subtree (so
+ * an agent's build is the op's, not the agent's). Everything else goes to its
+ * nearest ancestor (itself included) heading a bucket by its name — Postgres,
+ * a backend, an agent — so an agent is not its backend's, though the backend
+ * started it. The rest is Chrome by its bundle, else other.
  */
 export function attributeProcesses(
   procs: readonly PsProcess[],
@@ -164,13 +173,24 @@ export function attributeProcesses(
 ): Map<number, MachineUsageBucket> {
   const children = ownedChildren(procs);
   const owner = new Map<number, MachineUsageBucket>();
-  const claim = (root: number, bucket: MachineUsageBucket): void => {
+  const named = new Map<number, MachineUsageBucket>();
+  for (const p of procs) {
+    const bucket = namedRootBucket(p.args);
+    if (bucket !== null) named.set(p.pid, bucket);
+  }
+  const claim = (
+    root: number,
+    bucket: MachineUsageBucket,
+    stopsAt?: ReadonlyMap<number, unknown>,
+  ): void => {
     const stack = [root];
     while (stack.length > 0) {
       const pid = stack.pop()!;
       if (owner.has(pid)) continue;
       owner.set(pid, bucket);
-      for (const c of children.get(pid) ?? []) stack.push(c.pid);
+      for (const c of children.get(pid) ?? []) {
+        if (!stopsAt?.has(c.pid)) stack.push(c.pid);
+      }
     }
   };
   const listed = new Set(procs.map((p) => p.pid));
@@ -180,10 +200,7 @@ export function attributeProcesses(
   for (const pid of roots.agentOps) {
     if (listed.has(pid)) claim(pid, "agent-ops");
   }
-  for (const p of procs) {
-    const bucket = namedRootBucket(p.args);
-    if (bucket !== null) claim(p.pid, bucket);
-  }
+  for (const [pid, bucket] of named) claim(pid, bucket, named);
   for (const p of procs) {
     if (owner.has(p.pid)) continue;
     owner.set(p.pid, p.args.includes(CHROME_BUNDLE) ? "chrome" : "other");

@@ -19,16 +19,21 @@ attribution (`core/internal/attribute.ts`):
   it ends, and its reservation derived from that ledger
   (`machine/internal/holder-ledger.ts`).
 
-**Who owns a process.** Roots claim their whole subtree, in precedence order:
+**Who owns a process.** Some roots claim their whole subtree, in order:
 the agent browser host, each running op's CLI process (op markers — so an
 agent's build is the op's) and each `cpu` share's holder (host-admission's
 holder markers — a backend's supervised job child holding a grant is admitted
-work, so it is an agent op too), then processes heading a bucket by name — Postgres
+work, so it is an agent op too). Any other process goes to its **nearest**
+ancestor heading a bucket by name, whatever order `ps` lists them in — Postgres
 and PgBouncer (executable name), the app bundle (`equin.app`: the gateway, and
 through it every backend), a `equin · server · …` / `equin · central` backend,
 an `equin · agent` agent (and its `equin · conv-… · <title>` Claude
 Code) — the names `packages/process-name` gives, read back with its
 `processKindOf`. The rest is Chrome by its bundle, else other.
+
+Until 2026-12-23 the first named root listed claimed everything under it, so an
+agent usually counted under "backends" until the backend that started it exited:
+`health-owners` lines before then read agents too low and backends too high.
 
 **A process may work for one it does not descend from.** A sandboxed script's
 browser is started by a backend (`agent-sandbox/outside-browser`), so by the

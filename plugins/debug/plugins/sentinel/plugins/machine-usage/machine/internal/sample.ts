@@ -100,8 +100,8 @@ export interface AttributedProcesses {
 
 /**
  * One `ps` over every process, each attributed to the bucket of the root it
- * descends from (the agent browser host, a running op's CLI process, a named
- * backend / agent / Postgres) or by what it runs (Chrome).
+ * descends from (the agent browser host, a running op's CLI process, else the
+ * nearest named backend / agent / Postgres) or by what it runs (Chrome).
  */
 export async function readAttributedProcesses(): Promise<AttributedProcesses> {
   const [ps, ops, holders, workers] = await Promise.all([

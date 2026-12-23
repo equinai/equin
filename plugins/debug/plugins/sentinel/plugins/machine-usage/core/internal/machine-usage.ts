@@ -44,7 +44,7 @@ export const MACHINE_USAGE_BUCKET_HINT: Record<MachineUsageBucket, string> = {
   agents:
     "Each agent and its Claude Code, with the commands it runs outside an op",
   backends:
-    "The gateway, central and every worktree backend, with what they started",
+    "The gateway, central and every worktree backend, with what they started, agents aside",
   postgres: "The embedded Postgres cluster and PgBouncer",
   other: "Every other process on the machine",
 };
