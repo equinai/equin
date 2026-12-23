@@ -20,8 +20,11 @@ import {
   waitPlacement,
 } from "@plugins/debug/plugins/profiling/plugins/ops/plugins/op-gantt/web";
 import {
+  accountOf,
   stepPlacement,
   toOpRecord,
+  type OpAccount,
+  type OpGap,
   type OpRecord,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import {
@@ -161,6 +164,8 @@ function OpTimeline({ op }: { op: OpRecord }): ReactElement {
   );
 }
 
+const UNACCOUNTED = "unaccounted";
+
 /**
  * The step breakdown, on the same axis as the timeline above (origin =
  * `requestedAt`), so a step reads against the waits, and one that ran before
@@ -174,9 +179,12 @@ function OpTimeline({ op }: { op: OpRecord }): ReactElement {
  */
 function OpStepsGantt({
   op,
+  gaps,
   colorClass,
 }: {
   op: OpRecord;
+  /** The holes no step, wait or sleep covers: rows of their own. */
+  gaps: readonly OpGap[];
   colorClass: string;
 }): ReactElement {
   const [hovered, setHovered] = useState<Span | null>(null);
@@ -186,15 +194,21 @@ function OpStepsGantt({
   );
   const spans: Span[] = useMemo(
     () =>
-      op.steps
-        .map((step, i) => ({
+      [
+        ...op.steps.map((step, i) => ({
           id: `step:${i}:${step.name}`,
           phase: "work",
           label: step.name,
           ...stepPlacement(op, step),
-        }))
-        .sort((a, b) => a.startMs - b.startMs),
-    [op],
+        })),
+        ...gaps.map((gap, i) => ({
+          id: `unaccounted:${i}`,
+          phase: UNACCOUNTED,
+          label: "Unaccounted",
+          ...gap,
+        })),
+      ].sort((a, b) => a.startMs - b.startMs),
+    [op, gaps],
   );
   const totalMs = Math.max(
     op.totalMs,
@@ -207,7 +221,15 @@ function OpStepsGantt({
         <GanttContainer title="Steps" totalMs={totalMs}>
           <Stack gap="2xs" className="px-lg py-sm">
             {spans.map((s) => (
-              <SpanRow key={s.id} span={s} color={colorClass} />
+              <SpanRow
+                key={s.id}
+                span={s}
+                color={
+                  s.phase === UNACCOUNTED
+                    ? "bg-muted-foreground/40"
+                    : colorClass
+                }
+              />
             ))}
           </Stack>
         </GanttContainer>
@@ -317,6 +339,19 @@ function LiveOpDetail({ row }: { row: OpRow }): ReactElement {
   return <OpDetailView row={row} now={now} sleepNow={sleepNow} />;
 }
 
+/** Why an op has no Unaccounted figure: silence would read as no hole. */
+function untoldNote(
+  op: OpRecord,
+  account: Exclude<OpAccount, { kind: "told" }>,
+): string {
+  if (account.kind === "unplaced")
+    return "Unaccounted time is not known: an older version recorded this, without saying when each step ran.";
+  // A killed op has no known length to state.
+  if (op.interrupted) return "No work steps recorded.";
+  const soFar = op.closedBy === null ? " so far" : "";
+  return `No work steps recorded${soFar}: ${formatDuration(account.workMs)} of work is not broken down.`;
+}
+
 function OpDetailView({
   row,
   now,
@@ -329,6 +364,7 @@ function OpDetailView({
   const openPane = useOpenPane();
   const data = toOpRecord(opRowToFoldState(row), now, sleepNow);
   if (!data) return <Placeholder tone="muted">Op not found.</Placeholder>;
+  const account = accountOf(data);
   const branchShort = stripAttemptBranchPrefix(data.branch);
   return (
     <Stack gap="lg">
@@ -372,14 +408,15 @@ function OpDetailView({
       )}
 
       <div
-        // eslint-disable-next-line layout/no-adhoc-layout -- fixed 3- or 4-column hairline stat grid: the 1px (gap-px) gaps reveal the bg-border as cell separators, a hairline technique the Grid gap ramp can't express
-        className={`grid ${data.asleepMs > 0 ? "grid-cols-4" : "grid-cols-3"} gap-px overflow-hidden rounded-md border bg-border`}
+        // eslint-disable-next-line layout/no-adhoc-layout -- hairline stat strip: the 1px (gap-px) gaps reveal the bg-border as cell separators, and the cells wrap on a narrow pane, each row filled
+        className="flex flex-wrap gap-px overflow-hidden rounded-md border bg-border *:grow *:basis-24"
       >
         {/* Wait, Asleep and Work come from the reducer's ONE breakdown: Wait
                 is the waits' wall extent minus any nap inside them, Asleep the
-                union of the naps (shown only when there was one), and Work the
-                rest of the span. Wait + Work + Asleep == Total exactly, for
-                every kind — a nap is never counted as a wait or as work.
+                union of the naps (shown only when there was one). The rest of
+                the span is Work, less what no step explains (Unaccounted,
+                `accountOf`, shown only when there is some). They add up to
+                Total exactly, for every kind — a nap is never counted as a wait or as work.
 
                 Deliberately NOT `holdMs`: it is `completedAt - grantedAt`, and a
                 build grants at the build lock ~1ms in, so its later host-grant /
@@ -388,10 +425,10 @@ function OpDetailView({
                 build's real work by the whole queue time. `holdMs` is still on
                 the wire for anyone who wants the entry-ticket hold. */}
         <Stat label="Wait" value={data.waitMs} />
-        <Stat
-          label="Work"
-          value={Math.max(0, data.totalMs - data.waitMs - data.asleepMs)}
-        />
+        <Stat label="Work" value={account.workMs} />
+        {account.kind === "told" && account.unaccountedMs > 0 && (
+          <Stat label="Unaccounted" value={account.unaccountedMs} />
+        )}
         {data.asleepMs > 0 && <Stat label="Asleep" value={data.asleepMs} />}
         <Stat label="Total" value={data.totalMs} />
       </div>
@@ -440,10 +477,15 @@ function OpDetailView({
         </Text>
       )}
 
-      {data.steps.length > 0 ? (
-        <OpStepsGantt op={data} colorClass={opFillClass(data.kind)} />
-      ) : (
-        <Placeholder tone="muted">No step breakdown recorded.</Placeholder>
+      {data.steps.length > 0 && (
+        <OpStepsGantt
+          op={data}
+          gaps={account.kind === "told" ? account.gaps : []}
+          colorClass={opFillClass(data.kind)}
+        />
+      )}
+      {account.kind !== "told" && (
+        <Placeholder tone="muted">{untoldNote(data, account)}</Placeholder>
       )}
     </Stack>
   );

@@ -33,11 +33,14 @@ than as work. A closed op's sleeps are stored on its row, so it takes `null`.
   (`LiveOpGantt`'s `capped`; a read of exactly `OPS_READ_LIMIT` says so too —
   full cannot tell "exactly" from "more").
 - **Op detail** (`opDetailPane`): `useLive(opsHistory, { id: opId })` — the stat
-  grid **Wait / Work / Asleep / Total** (Asleep only when the op slept; the
-  four reconcile exactly, off the fold's one breakdown), the timeline with every
+  grid **Wait / Work / Unaccounted / Asleep / Total** (Asleep only when the op
+  slept, Unaccounted only when its steps leave a hole of 1 s or more; in ms they add
+  up exactly, off the fold's one breakdown and `accountOf`), the timeline with every
   wait and every nap (hatched, titled `Asleep 3h 40m`, or `… (position
   approximate)` when no wake instant placed it), every wait's reason, requeue
-  cycle and result, every step (on the timeline's axis, `stepPlacement`), the lane — and **Around this op**: every op
+  cycle and result, every step (on the timeline's axis, `stepPlacement`) with each
+  unaccounted hole as a grey row where it was, or a line saying why there is no
+  such figure (no steps recorded, or by an older version), the lane — and **Around this op**: every op
   in the repo (any worktree, any kind) overlapping the op's span ± 20 min /
   1 h / 6 h (`windowOf`, the same read as the worktree Gantt's second step,
   shared as `WindowOpGantt`), the op ringed (`OpGantt`'s `highlightOpId`) and
@@ -124,6 +127,7 @@ The orphan reconciler lives in `op-log/plugins/op-store` (`reconcile.ts`).
     - `ui/tokens/density --space-sm`
     - `ui/tokens/font-family --font-mono`
     - `ui/tokens/shape --radius`
+    - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-scale`
     - `ui/tokens/type-scale --font-size-3xs`
     - `ui/tokens/type-scale --font-weight-medium`

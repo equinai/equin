@@ -36519,6 +36519,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `LegacyOpenWait`
               - `LineOp`
               - `LinePosition`
+              - `OpAccount`
               - `OpClosedBy`
               - `OpCount`
               - `OpenStep`
@@ -36526,6 +36527,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `OpEvent`
               - `OpEventKind`
               - `OpFoldState`
+              - `OpGap`
               - `OpIdentity`
               - `OpLine`
               - `OpLiveTimes`
@@ -36551,6 +36553,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `WaitResult`
               - `YieldsTo`
             - Exports (values):
+              - `accountOf`
               - `advanceSleeps`
               - `applyOpEvent`
               - `awakeWithin`
@@ -36757,6 +36760,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --space-sm`
               - `ui/tokens/font-family --font-mono`
               - `ui/tokens/shape --radius`
+              - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-scale`
               - `ui/tokens/type-scale --font-size-3xs`
               - `ui/tokens/type-scale --font-weight-medium`

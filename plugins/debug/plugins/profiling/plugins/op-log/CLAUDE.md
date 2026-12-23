@@ -195,6 +195,20 @@ excluded too; the number to compare with its usual duration).
 - Nothing recorded means nothing claimed: an older CLI writes its steps only at
   the end, so once past its waits its push has no current phase.
 
+## Unaccounted time
+
+`accountOf(record)` (`core/internal/account.ts`) says what no step, wait or
+sleep covers: the op's holes of 1 s or more. Derived on every read, never
+stored. An op that recorded no steps (`e2e`, `script`) has no such figure: its
+whole work is one unnamed stretch, and the reader is told that instead. Nor
+has one whose older writer did not say when its steps ran (no `atMs`).
+
+Work running with **no op at all** is not watched for. Measured over 7 days
+(2026-12-23, from machine-usage's `health-owners` samples, the largest processes
+every 30 s): about 1 % of the CPU time ops used, nearly all test runners and
+linters agents started by hand. No `./equin` build, push or test went without
+its op for longer than one sample.
+
 ## Sleep: a nap is neither work nor waiting
 
 `t` is `performance.now()`, which **pauses while the machine sleeps**; `at`,
@@ -292,6 +306,7 @@ through `foldOpLines`. The before/after ruler of
     - `LegacyOpenWait`
     - `LineOp`
     - `LinePosition`
+    - `OpAccount`
     - `OpClosedBy`
     - `OpCount`
     - `OpenStep`
@@ -299,6 +314,7 @@ through `foldOpLines`. The before/after ruler of
     - `OpEvent`
     - `OpEventKind`
     - `OpFoldState`
+    - `OpGap`
     - `OpIdentity`
     - `OpLine`
     - `OpLiveTimes`
@@ -324,6 +340,7 @@ through `foldOpLines`. The before/after ruler of
     - `WaitResult`
     - `YieldsTo`
   - Exports (values):
+    - `accountOf`
     - `advanceSleeps`
     - `applyOpEvent`
     - `awakeWithin`

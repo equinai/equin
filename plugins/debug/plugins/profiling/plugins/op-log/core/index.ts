@@ -58,6 +58,8 @@ export {
   toOpRecord,
   toOpRecords,
 } from "./internal/fold";
+export { accountOf } from "./internal/account";
+export type { OpAccount, OpGap } from "./internal/account";
 export {
   buildStepName,
   checkStepName,
