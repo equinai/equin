@@ -46,7 +46,12 @@ import { createInProcessQueue } from "@plugins/infra/plugins/jobs/plugins/in-pro
 import { partialFake } from "@plugins/framework/plugins/tooling/plugins/test-layout/core/testing";
 import { Runtime, type ConversationRuntime } from "./runtime";
 import { cutDraft } from "./turn-draft";
-import { holdUnqueuedTurn, stopTurn, type StopTurnResult } from "./turns";
+import {
+  failUnansweredTurn,
+  holdUnqueuedTurn,
+  stopTurn,
+  type StopTurnResult,
+} from "./turns";
 
 let t: TestDb;
 
@@ -102,6 +107,8 @@ const agent = {
   replied: false,
   /** Whether its interrupt fails once the queue was given back. */
   interruptFails: false,
+  /** Whether it never answers for its queue. */
+  silent: false,
   /** What it was sent, in order. */
   sent: [] as string[],
   /** The relaunch failure the runtime's stop answers (null: it went through). */
@@ -151,7 +158,11 @@ const fakeRuntime = partialFake<ConversationRuntime>("ConversationRuntime", {
     agent.running = false;
     // As the consumer applies the agent's `turn_unqueued` lines.
     for (const turnId of agent.queued)
-      await holdUnqueuedTurn(id, turnId, new Date());
+      await (agent.silent ? failUnansweredTurn : holdUnqueuedTurn)(
+        id,
+        turnId,
+        new Date(),
+      );
     agent.queued = [];
     if (agent.interruptFails) throw new Error("no result");
     if (agent.replied)
@@ -351,6 +362,7 @@ async function stopWithQueue(
   } finally {
     agent.replied = false;
     agent.interruptFails = false;
+    agent.silent = false;
     agent.relaunchFailure = null;
   }
   const states = await Promise.all(ids.map(turnState));
@@ -416,6 +428,27 @@ test("an agent that could not be relaunched leaves them held for its next start"
     sent: [],
     states: ["held", "held"],
   });
+});
+
+test("messages an agent never answers for are failed with why, and not sent again", async () => {
+  agent.silent = true;
+  expect(
+    await stopWithQueue(
+      "stop-queue-silent",
+      { kind: "turn", text: "mine" },
+      REPORTS,
+    ),
+  ).toEqual({
+    result: { text: "mine", relaunchFailure: null },
+    sent: [],
+    states: ["failed", "failed"],
+  });
+  const res = await t.db.execute<{ error: string }>(
+    sql`SELECT DISTINCT error FROM conversation_turns WHERE conversation_id = 'conv-stop-queue-silent' AND state = 'failed'`,
+  );
+  expect(res.rows.map((row) => row.error)).toEqual([
+    "the agent did not say whether it had read this message when it was stopped, so it was not sent again",
+  ]);
 });
 
 test("a replayed withdrawal does not take back a turn sent again since", async () => {

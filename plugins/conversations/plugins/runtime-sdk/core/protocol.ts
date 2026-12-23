@@ -65,7 +65,8 @@ export const AgentCommandSchema = z.discriminatedUnion("type", [
   /**
    * Interrupt the running turn. `withdrawQueued` (Stop): first take back the
    * turns still waiting in the CLI's queue, so none starts the instant the
-   * running one ends; each is a `turn_unqueued` event. An agent started before
+   * running one ends; each is a `turn_unqueued` event, or `turn_unanswered`
+   * when the CLI does not say in time. An agent started before
    * it existed ignores the flag and leaves its queue as it is.
    */
   z.object({
@@ -267,6 +268,11 @@ export const AgentLifecycleSchema = z.discriminatedUnion("event", [
    * times out meanwhile still learns it.
    */
   z.object({ event: z.literal("turn_unqueued"), turnId: z.string() }),
+  /**
+   * Stop asked the CLI for the queued turn `turnId` back and got no answer in
+   * time: it may have been read or not. A later `turn_started` settles it.
+   */
+  z.object({ event: z.literal("turn_unanswered"), turnId: z.string() }),
   z.object({ event: z.literal("context_usage"), usage: z.unknown() }),
   z.object({ event: z.literal("context_usage_failed"), error: z.string() }),
   z.object({ event: z.literal("exited"), reason: z.string() }),

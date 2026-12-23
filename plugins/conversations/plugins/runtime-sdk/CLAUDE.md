@@ -282,7 +282,10 @@ agents without tmux, per-namespace paths, the Claude Code health row:
   `turn_unqueued` event, on disk before the command's reply; `stop` applies them as
   soon as it has that reply, so before any relaunch (conversations' `holdUnqueuedTurn`). The CLI silently skips a uuid it
   was already sent, so a withdrawn turn sent again to the same process gets a
-  fresh one (measured 2026-12-23, SDK 0.3.354, against a fake API). A plain
+  fresh one (measured 2026-12-23, SDK 0.3.354, against a fake API). The CLI gets
+  3 s to answer for the whole queue (`bin/withdraw-queue.ts`), then the interrupt
+  is sent regardless (its own reply is still waited for, within the socket's 10 s). A turn with no answer is
+  a `turn_unanswered` event, failed with that reason and never resent. A plain
   `interrupt` (Send now) leaves the queue alone.
 - **A launch's session is one `LaunchSession`** (`server/internal/launch-options.ts`:
   `new`, `fork`, `resume`, `rewind`, `start-over`), and `sessionFields` is the

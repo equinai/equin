@@ -81,7 +81,11 @@ export type {
   StopResult,
   MayTakeBack,
 } from "./internal/runtime";
-export { holdUnqueuedTurn, submitTurn } from "./internal/turns";
+export {
+  failUnansweredTurn,
+  holdUnqueuedTurn,
+  submitTurn,
+} from "./internal/turns";
 export {
   resolveAttachmentRefs,
   resolvePromptAttachments,

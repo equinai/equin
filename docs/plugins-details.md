@@ -24934,6 +24934,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `createConversation`
       - `deleteConversation`
       - `ensureResumed`
+      - `failUnansweredTurn`
       - `getConversationRow`
       - `holdUnqueuedTurn`
       - `interruptConversation`

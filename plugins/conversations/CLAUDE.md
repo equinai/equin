@@ -173,6 +173,7 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `createConversation`
     - `deleteConversation`
     - `ensureResumed`
+    - `failUnansweredTurn`
     - `getConversationRow`
     - `holdUnqueuedTurn`
     - `interruptConversation`

@@ -156,7 +156,8 @@ export function staysOnStop(kind: TurnKind): boolean {
  * - `returned` — Stop rewound it, or took it back while held: it is out of the
  *   session (its text in the web draft when {@link returnsToDraft}).
  * - `failed` — it never reached the agent (a resume that was refused, a socket
- *   error), or the agent went away before its CLI started it. Retry.
+ *   error), the agent went away before its CLI started it, or Stop asked for it back
+ *   and the CLI did not say whether it had read it. Retry.
  * - `withdrawn` — a `failed` turn the user took back instead of retrying
  *   (the card's Copy to draft, or Dismiss); its error stays for history. A
  *   late confirmation of it still makes it `accepted` (the agent's word is the

@@ -39,6 +39,7 @@ held ─▶ typing ─▶ typed ─▶ accepted ─▶ returned   the agent conf
   └─hold──┤         └────▶ returned               a rewind cut it before its confirmation
           └─▶ failed       never reached the agent — Retry
 typed ─unqueued─▶ held     Stop took it out of the CLI's queue, unread
+typed ─unanswered─▶ failed Stop asked for it back, the CLI did not say if it was read — Retry
 typed ─dropped─▶ failed    the agent went away with it still in its CLI's queue — Retry
 failed ─withdraw─▶ withdrawn ─confirmation─▶ accepted
 held ─Stop while starting─▶ returned
@@ -230,7 +231,8 @@ ends it through the same evidence signal.
   answers for each whether it was still unread, and only those become `held`
   again (`unqueued`, from the agent's `turn_unqueued` event, so a restart or a
   lost reply loses none), before the relaunch that would drop them. One it was
-  already taking stays with it, so nothing is read twice. Stop then delivers
+  already taking stays with it, and one it does not answer for in 3 s is
+  `failed` (`unanswered`: Retry), so nothing is read twice. Stop then delivers
   them in order before it lets the terminal go; the held-turn flush is the
   backstop of a Stop that did not get there. A user's own message goes where the turn it was
   queued behind went: to the composer when that was taken back, on to the agent

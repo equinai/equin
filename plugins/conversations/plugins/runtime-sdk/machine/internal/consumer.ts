@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import type { BootStep } from "@plugins/framework/plugins/server-core/core";
 import {
+  failUnansweredTurn,
   holdUnqueuedTurn,
   type RuntimeSignal,
 } from "@plugins/conversations/server";
@@ -453,6 +454,9 @@ async function runEffect(id: string, effect: AgentEffect): Promise<void> {
       return;
     case "turn-unqueued":
       await holdUnqueuedTurn(id, effect.turnId, effect.at);
+      return;
+    case "turn-unanswered":
+      await failUnansweredTurn(id, effect.turnId, effect.at);
       return;
     case "question":
       if (effect.pid === null) {

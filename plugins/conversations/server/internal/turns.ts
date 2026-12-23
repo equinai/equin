@@ -261,13 +261,38 @@ export async function holdUnqueuedTurn(
   turnId: string,
   at: Date,
 ): Promise<void> {
-  const turn = await getTurn(turnId);
-  // No such row: it went with its deleted conversation.
-  if (turn?.conversationId !== conversationId) return;
-  if (turn.state === "typed" && turn.updatedAt > at) return;
+  if (!(await isStillWithCli(conversationId, turnId, at))) return;
   const held = await applyTurnEvent(turnId, { kind: "unqueued" });
   if (held.state === "held")
     await deliverHeldTurnsJob.enqueue({ conversationId });
+}
+
+/**
+ * Stop asked for this turn back and the agent's CLI had not said by `at`
+ * whether it had read it: `failed`, for the user to Retry, never sent again
+ * by itself. The CLI starting it after all still makes it `accepted`.
+ */
+export async function failUnansweredTurn(
+  conversationId: string,
+  turnId: string,
+  at: Date,
+): Promise<void> {
+  if (await isStillWithCli(conversationId, turnId, at))
+    await applyTurnEvent(turnId, { kind: "unanswered" });
+}
+
+/**
+ * Whether what the agent said of this turn at `at` still concerns it. Not when
+ * it was typed again since, nor when its row went with a deleted conversation.
+ */
+async function isStillWithCli(
+  conversationId: string,
+  turnId: string,
+  at: Date,
+): Promise<boolean> {
+  const turn = await getTurn(turnId);
+  if (turn?.conversationId !== conversationId) return false;
+  return !(turn.state === "typed" && turn.updatedAt > at);
 }
 
 /**

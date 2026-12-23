@@ -40,6 +40,9 @@ import type { TurnState } from "../../core";
  *   queue: it never ran. Fails it (Retry); a late confirmation still wins.
  * - `unqueued` — the turn left its CLI's queue unread (Stop took it out, or
  *   the CLI cancelled it): it is held again, to be delivered or taken back.
+ * - `unanswered` — Stop asked for the turn back and the CLI did not say whether
+ *   it had read it. Fails it (Retry), never held: sending it again by itself
+ *   could make the agent read it twice. A late confirmation still wins.
  * - `returned` — the turn was taken back: Stop took it out of the
  *   session, a rewind cut it, or Stop took a `held` turn back before the agent
  *   it was waiting for was up.
@@ -61,6 +64,7 @@ export type TurnEvent =
     }
   | { kind: "dropped" }
   | { kind: "unqueued" }
+  | { kind: "unanswered" }
   | { kind: "returned" }
   | { kind: "withdraw" };
 
@@ -170,6 +174,16 @@ export function transitionTurn(
         : null;
     case "unqueued":
       return state === "typed" ? { state: "held", patch: {} } : null;
+    case "unanswered":
+      return state === "typed"
+        ? {
+            state: "failed",
+            patch: {
+              error:
+                "the agent did not say whether it had read this message when it was stopped, so it was not sent again",
+            },
+          }
+        : null;
     case "returned":
       return state === "held" || state === "typed" || state === "accepted"
         ? { state: "returned", patch: {} }

@@ -292,11 +292,18 @@ describe("reduceEvents", () => {
         seq: 2,
         t: at.getTime(),
         kind: "agent",
+        payload: { event: "turn_unanswered", turnId: "turn-r" },
+      },
+      {
+        seq: 3,
+        t: at.getTime(),
+        kind: "agent",
         payload: { event: "exited", reason: "shutdown command" },
       },
     ]);
     expect(effects).toEqual([
       { kind: "turn-unqueued", turnId: "turn-q", at },
+      { kind: "turn-unanswered", turnId: "turn-r", at },
       { kind: "turns-dropped", at },
     ]);
     expect(cursorOnly).toBe(false);

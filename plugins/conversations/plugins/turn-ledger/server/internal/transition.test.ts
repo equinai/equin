@@ -35,6 +35,7 @@ const EVENTS = {
   },
   dropped: { kind: "dropped" },
   unqueued: { kind: "unqueued" },
+  unanswered: { kind: "unanswered" },
   returned: { kind: "returned" },
   withdraw: { kind: "withdraw" },
 } as const satisfies Record<string, TurnEvent>;
@@ -52,6 +53,7 @@ const NOTHING: Record<EventName, null> = {
   "confirmed-other": null,
   dropped: null,
   unqueued: null,
+  unanswered: null,
   returned: null,
   withdraw: null,
 };
@@ -83,6 +85,7 @@ const MATRIX: Record<TurnState, Record<EventName, TurnState | null>> = {
     "confirmed-equal": "accepted",
     dropped: "failed",
     unqueued: "held",
+    unanswered: "failed",
     returned: "returned",
   },
   accepted: { ...NOTHING, returned: "returned" },

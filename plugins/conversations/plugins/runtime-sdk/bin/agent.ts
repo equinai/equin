@@ -58,6 +58,7 @@ import { basename, dirname, join } from "node:path";
 import { promptContent } from "./prompt-content";
 import { checkDisplayName, lsAppInfoAt } from "./display-name";
 import { kernelDenialsSince } from "./sandbox-denials";
+import { withdrawFromCli } from "./withdraw-queue";
 import { startExitWatchdog, type ExitWatchdog } from "./exit-watchdog";
 import { parseArgs } from "node:util";
 import { ZodError, z } from "zod";
@@ -626,7 +627,8 @@ interface CancelsQueued {
 /**
  * Take back every turn the CLI has not started. The CLI says of each whether
  * it was still unread; one it is taking stays with it, so no turn is both read
- * here and sent again. Newest first: were the CLI to take one meanwhile, it
+ * here and sent again. One it does not answer for in time may have been read:
+ * said as such, never sent again by itself. Newest first: were the CLI to take one meanwhile, it
  * takes the oldest, and the order holds. Asked before the interrupt, never
  * after: the CLI starts the next queued turn in the same millisecond the
  * running one ends.
@@ -638,13 +640,27 @@ async function withdrawQueued(): Promise<void> {
     turnCancelled(turn);
   }
   const cli = session as typeof session & CancelsQueued;
-  for (const turn of [...inCliQueue.values()].reverse()) {
-    const uuid = turn.message.uuid!;
-    if (turn.turnId === null) continue;
-    // Its `cancelled` lifecycle can come first, and has then said it.
-    if ((await cli.cancelAsyncMessage(uuid)) && inCliQueue.has(uuid))
-      turnCancelled(turn);
-  }
+  // Its lifecycle can come before the answer, and has then said it.
+  const undecided = (turn: QueuedTurn) => inCliQueue.has(turn.message.uuid!);
+  await withdrawFromCli(
+    [...inCliQueue.values()].filter((t) => t.turnId !== null).reverse(),
+    {
+      cancel: (turn) => cli.cancelAsyncMessage(turn.message.uuid!),
+      withdrawn: (turn) => {
+        if (undecided(turn)) turnCancelled(turn);
+      },
+      unanswered: (turn, why) => {
+        log(
+          `✕ the CLI did not give back a queued turn (${why}): ${clip(turn.text)}`,
+        );
+        if (closed || turn.turnId === null || !undecided(turn)) return;
+        emit({
+          kind: "agent",
+          payload: { event: "turn_unanswered", turnId: turn.turnId },
+        });
+      },
+    },
+  );
 }
 
 async function* inputStream(): AsyncGenerator<SDKUserMessage> {
@@ -982,7 +998,8 @@ async function run(cmd: AgentCommand): Promise<unknown> {
       try {
         if (cmd.withdrawQueued) await withdrawQueued();
       } finally {
-        // A withdrawal that throws does not cost the interrupt.
+        // A withdrawal that throws does not cost the interrupt, nor does one
+        // the CLI never answers (withdrawFromCli's bound).
         clearPartial();
         await session.interrupt();
       }
