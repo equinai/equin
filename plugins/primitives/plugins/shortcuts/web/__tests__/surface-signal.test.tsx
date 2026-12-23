@@ -71,7 +71,7 @@ describe("surface signals", () => {
   it("a value published inside a PluginScope never reaches page chrome", () => {
     render(
       <Page>
-        <PluginScope composition={DEMO}>
+        <PluginScope frame={null} composition={DEMO}>
           <Publish surface="embed-tab" value="task-demo" />
           <Read testId="inside" />
         </PluginScope>

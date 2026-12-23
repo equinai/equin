@@ -1,3 +1,4 @@
+import { createContext, useContext, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import {
@@ -65,11 +66,13 @@ describe("root hosts and plugin scopes", () => {
       >
         <RenderCoreRoot />
         <PluginScope
+          frame={null}
           composition={{ id: "demo", home: null, plugins: ["hosts", "scoped"] }}
         >
           <div />
         </PluginScope>
         <PluginScope
+          frame={null}
           composition={{ id: "narrow", home: null, plugins: ["hosts"] }}
         >
           <div />
@@ -97,10 +100,40 @@ describe("root hosts and plugin scopes", () => {
     expect(screen.queryByTestId("slot-page@demo")).toBeNull();
   });
 
+  it("mounts a scope's hosts inside its `frame`, in the contexts its children read", () => {
+    const Framed = createContext("outside");
+    const Reads = ({ label }: { label: string }) => (
+      <span data-testid={`${label}@${usePluginScopeId() ?? "page"}`}>
+        {useContext(Framed)}
+      </span>
+    );
+    const Frame = ({ children }: { children: ReactNode }) => (
+      <Framed.Provider value="framed">{children}</Framed.Provider>
+    );
+    const reader = plugin("reader", [
+      Core.Root({ component: () => <Reads label="host" />, scope: "each" }),
+    ]);
+    render(
+      <PluginProvider plugins={[reader]} scopeRoots={<RenderScopeRoot />}>
+        <RenderCoreRoot />
+        <PluginScope
+          frame={Frame}
+          composition={{ id: "demo", home: null, plugins: ["reader"] }}
+        >
+          <Reads label="child" />
+        </PluginScope>
+      </PluginProvider>,
+    );
+    expect(screen.getByTestId("host@page").textContent).toBe("outside");
+    expect(screen.getByTestId("host@demo").textContent).toBe("framed");
+    expect(screen.getByTestId("child@demo").textContent).toBe("framed");
+  });
+
   it("mounts no hosts in a scope under a provider given none", () => {
     render(
       <PluginProvider plugins={[hosts]}>
         <PluginScope
+          frame={null}
           composition={{ id: "demo", home: null, plugins: ["hosts"] }}
         >
           <div />

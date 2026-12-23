@@ -157,7 +157,9 @@ function mount({
   );
   const inScope = (children: ReactNode) =>
     scoped ? (
-      <PluginScope composition={withoutOther}>{children}</PluginScope>
+      <PluginScope frame={null} composition={withoutOther}>
+        {children}
+      </PluginScope>
     ) : (
       children
     );

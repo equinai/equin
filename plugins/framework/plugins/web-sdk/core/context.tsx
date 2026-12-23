@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type ReactNode,
 } from "react";
 import type { SlotHandle } from "@plugins/framework/plugins/slot-declaration/core";
@@ -567,15 +568,23 @@ export type ScopedComposition = CompositionIdentity & {
  * of `children`, so the scope is served by hosts of its own — reading its
  * contributions, its transport and its id — never by the page's.
  *
+ * `frame` holds the contexts the scope needs of its own that only exist inside
+ * it (its render origin, icon store, root theme). It wraps the hosts AND
+ * `children`: a context mounted around `children` alone would leave the hosts
+ * out of it, so it is asked for here. `null`: the scope adds none.
+ *
  * Limits: the global `register` phase (module writes applied once per page) is
  * not scopable; and the first read of a slot from inside a scope records the
  * scope's contributors in its `slot-read:` timing mark.
  */
 export function PluginScope({
   composition,
+  frame: Frame,
   children,
 }: {
   composition: ScopedComposition;
+  /** A stable component: another identity remounts the whole scope. */
+  frame: ComponentType<{ children: ReactNode }> | null;
   children: ReactNode;
 }) {
   const view = useContext(PluginRegistryContext);
@@ -613,14 +622,19 @@ export function PluginScope({
     () => (unlisted === undefined ? { id, home } : { id, home, unlisted }),
     [id, home, unlisted],
   );
+  const inside = (
+    <>
+      {scopeRoots}
+      {children}
+    </>
+  );
   return (
     <PluginRegistryContext.Provider value={reader}>
       {/* A nested scope narrows this one. */}
       <PluginScopeBaseContext.Provider value={null}>
         <CompositionContext.Provider value={identity}>
           <PluginScopeIdContext.Provider value={id}>
-            {scopeRoots}
-            {children}
+            {Frame === null ? inside : <Frame>{inside}</Frame>}
           </PluginScopeIdContext.Provider>
         </CompositionContext.Provider>
       </PluginScopeBaseContext.Provider>

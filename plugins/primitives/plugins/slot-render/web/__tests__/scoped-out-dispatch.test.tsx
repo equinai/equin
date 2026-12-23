@@ -69,6 +69,7 @@ function mount(names: string[], negated?: string[]) {
   render(
     <PluginProvider plugins={plugins}>
       <PluginScope
+        frame={null}
         composition={{
           id: `scope-${names.join("-")}-${negated?.join("-") ?? "none"}`,
           home: null,
@@ -110,6 +111,7 @@ describe(".Dispatch inside a PluginScope", () => {
     render(
       <PluginProvider plugins={linkPlugins}>
         <PluginScope
+          frame={null}
           composition={{ id: "scope-link", home: null, plugins: ["link-in"] }}
         >
           <Link.Dispatch href="https://example.com" />

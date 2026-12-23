@@ -110,7 +110,7 @@ describe("PluginScope", () => {
           <ItemList />
           <CompositionProbe />
         </section>
-        <PluginScope composition={host}>
+        <PluginScope frame={null} composition={host}>
           <section aria-label="scoped">
             <ItemList />
             <CompositionProbe />
@@ -132,7 +132,7 @@ describe("PluginScope", () => {
     render(
       <PluginProvider plugins={plugins}>
         <RegistrySync />
-        <PluginScope composition={host}>
+        <PluginScope frame={null} composition={host}>
           <RegistrySync />
         </PluginScope>
       </PluginProvider>,

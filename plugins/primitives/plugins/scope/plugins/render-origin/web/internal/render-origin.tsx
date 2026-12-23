@@ -249,6 +249,6 @@ function useOriginStore(): OriginStore {
   if (nearest !== null && nearest.scopeId === scopeId) return nearest;
   if (scopeId === null) return pageStore;
   throw new Error(
-    `useRenderOrigin: rendered inside PluginScope "${scopeId}", which has no <RenderOrigin> of its own — content raised here would render against the page's server. Mount a <RenderOrigin> inside the scope.`,
+    `useRenderOrigin: rendered inside PluginScope "${scopeId}", which has no <RenderOrigin> of its own — content raised here would render against the page's server. Mount a <RenderOrigin> in the scope's \`frame\` (PluginScope), which holds its root hosts and its children.`,
   );
 }

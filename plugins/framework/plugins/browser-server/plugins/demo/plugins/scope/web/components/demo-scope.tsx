@@ -73,6 +73,7 @@ import {
   markPageReach,
   pageReachLostSince,
   PluginScope,
+  usePluginScopeId,
   useScopePlugins,
   whenPageCanFetch,
 } from "@plugins/framework/plugins/web-sdk/core";
@@ -549,6 +550,40 @@ export type DemoBoot =
 export type DemoEntry = "gate" | "joined";
 
 /**
+ * What everything in the demo's scope renders in — its children and its root
+ * hosts (`scope: "each"`) alike: `PluginScope` mounts both inside it.
+ */
+function DemoScopeFrame({ children }: { children: ReactNode }) {
+  const scopeId = usePluginScopeId();
+  if (scopeId === null)
+    throw new Error("DemoScopeFrame: rendered outside a PluginScope");
+  return (
+    // Every page-origin request issued in here names the scope (it must issue
+    // none — e2e fails on one as a leak).
+    <RequestIssuerScope issuer={scopeIssuer(scopeId)}>
+      {/* The scope's saved icons are drawn from the host — never asked of the
+          page's sprite host, which reads the page's server. */}
+      <ScopeIconSymbols>
+        {/* The scope's own `:root`: its base theme, painted by the scope's
+            theme hosts (`PLUGIN_SCOPE_ROOT_THEME`, qualified by the scope) —
+            so nothing the page's `:root` declares reaches the demo's glue.
+            `contents`: a theme region, not a box. */}
+        <Theme
+          name={PLUGIN_SCOPE_ROOT_THEME}
+          surface="none"
+          className="contents"
+        >
+          {/* What the scope's code hands to page chrome (a toast's body, an
+              imperative dialog) renders here, against the host — never in the
+              page's tree, against the page's server. */}
+          <RenderOrigin>{children}</RenderOrigin>
+        </Theme>
+      </ScopeIconSymbols>
+    </RequestIssuerScope>
+  );
+}
+
+/**
  * Renders `children` against the scenario's browser host — real server code
  * in a worker, on the scenario's data — and scoped to the host's composition
  * (`<PluginScope>`), so the page shows exactly what the worker serves.
@@ -961,30 +996,8 @@ export function DemoScope({
         ))}
       <TransportProvider transport={transport}>
         <NotificationsProvider>
-          <PluginScope composition={scenario.host}>
-            {/* Every page-origin request issued in here names the scope
-                (it must issue none — e2e fails on one as a leak). */}
-            <RequestIssuerScope issuer={scopeIssuer(scenario.host.id)}>
-              {/* The scope's saved icons are drawn from the host — never
-                  asked of the page's sprite host, which reads the page's
-                  server. */}
-              <ScopeIconSymbols>
-                {/* The scope's own `:root`: its base theme, painted by the
-                    scope's theme hosts (`PLUGIN_SCOPE_ROOT_THEME`, qualified by
-                    the scope) — so nothing the page's `:root` declares reaches
-                    the demo's glue. `contents`: a theme region, not a box. */}
-                <Theme
-                  name={PLUGIN_SCOPE_ROOT_THEME}
-                  surface="none"
-                  className="contents"
-                >
-                  {/* What the scope's code hands to page chrome (a toast's body,
-                      an imperative dialog) renders here, against the host —
-                      never in the page's tree, against the page's server. */}
-                  <RenderOrigin>{children}</RenderOrigin>
-                </Theme>
-              </ScopeIconSymbols>
-            </RequestIssuerScope>
+          <PluginScope composition={scenario.host} frame={DemoScopeFrame}>
+            {children}
           </PluginScope>
         </NotificationsProvider>
       </TransportProvider>

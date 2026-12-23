@@ -95,7 +95,7 @@ function Demo({ enabled }: { enabled: boolean }) {
   if (state.kind !== "ready")
     return <span data-testid="demo">{state.kind}</span>;
   return (
-    <PluginScope composition={SCOPE}>
+    <PluginScope frame={null} composition={SCOPE}>
       <Items testId="demo" />
     </PluginScope>
   );
@@ -159,7 +159,10 @@ describe("on-demand plugins", () => {
       page(
         <>
           <Demo enabled />
-          <PluginScope composition={{ id: "other", home: null, plugins: [] }}>
+          <PluginScope
+            frame={null}
+            composition={{ id: "other", home: null, plugins: [] }}
+          >
             <ScopedOut />
           </PluginScope>
         </>,
@@ -176,7 +179,7 @@ describe("on-demand plugins", () => {
     expect(() =>
       render(
         page(
-          <PluginScope composition={SCOPE}>
+          <PluginScope frame={null} composition={SCOPE}>
             <Items testId="demo" />
           </PluginScope>,
         ),

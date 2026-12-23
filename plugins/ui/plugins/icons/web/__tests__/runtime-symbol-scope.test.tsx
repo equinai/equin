@@ -47,7 +47,7 @@ describe("runtime symbols in a plugin scope", () => {
     const offPage = pageRuntimeSymbols.installLoader((e) => pageWants.push(e));
     const { container } = render(
       inPlugins(
-        <PluginScope composition={demo}>
+        <PluginScope frame={null} composition={demo}>
           <RuntimeSymbolScope store={store}>
             <Icon icon={star} />
             <RuntimeSymbolSheet store={store} />
@@ -81,7 +81,7 @@ describe("runtime symbols in a plugin scope", () => {
     const offPage = pageRuntimeSymbols.installLoader((e) => pageWants.push(e));
     render(
       inPlugins(
-        <PluginScope composition={demo}>
+        <PluginScope frame={null} composition={demo}>
           <RuntimeSymbolScope store={store}>
             <Icon icon={symbol("add")} />
           </RuntimeSymbolScope>
@@ -100,7 +100,7 @@ describe("runtime symbols in a plugin scope", () => {
       render(
         inPlugins(
           <RuntimeSymbolScope store={createScopedRuntimeSymbols()}>
-            <PluginScope composition={demo}>
+            <PluginScope frame={null} composition={demo}>
               <Icon icon={star} />
             </PluginScope>
           </RuntimeSymbolScope>,

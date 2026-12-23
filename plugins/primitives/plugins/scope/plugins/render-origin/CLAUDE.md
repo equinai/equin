@@ -18,7 +18,8 @@ const raised = origin.raise(node, { onGone });  // { update, remove, mounted }
 
 - `<RenderOrigin>` renders its children, then every node raised into it, at
   its own place in the tree. Mount one wherever a subtree stands for another
-  world than the page around it: `DemoScope` (inside its `PluginScope`) and
+  world than the page around it: `DemoScope` (in its `PluginScope`'s
+  `frame`, so the scope's root hosts raise into it too) and
   `AppEmbed` (inside its tab set and theme) do. The nearest one wins.
 - Outside every origin and every `PluginScope`, the origin is the page's —
   this plugin's `Core.Root` host, where the toast and dialog hosts rendered

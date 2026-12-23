@@ -243,7 +243,7 @@ Those layouts in turn call `.useContributions()` on the slots they define.
 
 ### Scoping a subtree to a composition: `<PluginScope>`
 
-`<PluginScope composition={{ id, home, plugins }}>` renders its subtree as if
+`<PluginScope composition={{ id, home, plugins }} frame={Frame}>` renders its subtree as if
 the page had been deployed as that composition: every slot read inside sees
 only the contributions whose stamped `_pluginId` is in `plugins`
 (`scopedReader` in `core/registry.ts`), and `useComposition()` answers its
@@ -305,9 +305,12 @@ and an out-of-composition read has no spelling inside the demo.
   look the same whether the page bundles its plugins (main's /demo) or holds
   them on demand (the standalone website). The keys assume ONE live scope
   per composition id on a page (two at once would share style ids, icon
-  styles and families). A scope's renderer draws a root theme boundary inside
-  it (`DemoScope`: `<Theme name={PLUGIN_SCOPE_ROOT_THEME}>`), so popups below
-  never inherit a forwarded page token. Design:
+  styles and families). The scope's renderer passes the contexts the scope needs of
+  its own as `PluginScope`'s required `frame` (`DemoScope`'s: a render origin,
+  an icon store, a root theme boundary `<Theme name={PLUGIN_SCOPE_ROOT_THEME}>`
+  so popups below never inherit a forwarded page token), which wraps the hosts
+  and the children alike — never as a wrapper around the children, which would
+  leave the hosts outside it. Design:
   `research/2026-11-10-global-plugin-scope-hosts.md`.
 - **A `"page"` host of an on-demand plugin runs nowhere on that page.** The
   check `page-hosts-on-demand` (composition-closure) lists, per composition,

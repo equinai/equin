@@ -62,6 +62,7 @@ import { z } from "zod";
 import {
   createPluginRegistry,
   PluginProvider,
+  usePluginScopeId,
   type LoadedPlugin,
   type OnDemandPlugins,
 } from "@plugins/framework/plugins/web-sdk/core";
@@ -112,6 +113,7 @@ import {
   type TransportSocket,
 } from "@plugins/primitives/plugins/networking/web";
 import { renderWithTransport } from "@plugins/primitives/plugins/networking/web/testing";
+import { useRenderOrigin } from "@plugins/primitives/plugins/scope/plugins/render-origin/web";
 import { DemoScope } from "../components/demo-scope";
 
 let seq = 0;
@@ -925,6 +927,35 @@ describe("<DemoScope>", () => {
     localStorage.clear();
   });
 
+  it("a root host of the scope raises content into the scope's own origin, as its children do", async () => {
+    // A `scope: "each"` root host is mounted by the scope, not by its children.
+    function RaisingHost() {
+      const origin = useRenderOrigin();
+      useEffect(() => {
+        const raised = origin.raise(<RaisedIn />);
+        return () => raised.remove();
+      }, [origin]);
+      return null;
+    }
+    function RaisedIn() {
+      return <p>{`raised in ${usePluginScopeId() ?? "the page"}`}</p>;
+    }
+    const view = await renderAsync(
+      <PluginProvider plugins={PLUGINS} scopeRoots={<RaisingHost />}>
+        <Boundary>
+          <DemoScope scenario={scenarioOf(storyServer, "raising")}>
+            <p>in the demo</p>
+          </DemoScope>
+        </Boundary>
+      </PluginProvider>,
+    );
+    await waitFor(() =>
+      expect(view.getByText("raised in raising")).toBeTruthy(),
+    );
+    expect(view.queryByTestId("boundary")).toBeNull();
+    localStorage.clear();
+  });
+
   it("a host declining because the same host serves elsewhere sends the tab there: it joins, no screen", async () => {
     let boots = 0;
     const view = await renderAsync(
@@ -1372,12 +1403,12 @@ function pageBackend(): Transport {
               socket.onmessage?.({
                 arrivedAt: Date.now(),
                 data: JSON.stringify({
-                    kind: "sub-ack",
-                    key: sub.key,
-                    params: sub.params,
-                    value,
-                    version: 1,
-                  }),
+                  kind: "sub-ack",
+                  key: sub.key,
+                  params: sub.params,
+                  value,
+                  version: 1,
+                }),
               }),
             );
           }

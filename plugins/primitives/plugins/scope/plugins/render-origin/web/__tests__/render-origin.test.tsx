@@ -118,7 +118,7 @@ describe("render origin", () => {
       render(
         inPlugins(
           <RenderOrigin>
-            <PluginScope composition={demo}>
+            <PluginScope frame={null} composition={demo}>
               <Capture into={() => {}} />
             </PluginScope>
           </RenderOrigin>,
@@ -132,7 +132,7 @@ describe("render origin", () => {
     let origin: RenderOriginHandle | null = null;
     render(
       inPlugins(
-        <PluginScope composition={demo}>
+        <PluginScope frame={null} composition={demo}>
           <World.Provider value="demo">
             <RenderOrigin>
               <Capture into={(o) => (origin = o)} />
@@ -334,7 +334,7 @@ describe("the theme of raised content", () => {
     let origin: RenderOriginHandle | null = null;
     render(
       inPlugins(
-        <PluginScope composition={demo}>
+        <PluginScope frame={null} composition={demo}>
           <RenderOrigin>
             <Theme name={app} surface="none">
               <Capture into={(o) => (origin = o)} />

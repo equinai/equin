@@ -119,7 +119,10 @@ seed — so the unchanged app reads demo data through `useLive` /
   `<PluginScope composition={scenario.host}>` (`web-sdk`), so only the plugins
   the worker's composition ships contribute to any slot read inside the demo
   (page-wide slots such as `Pane.Register` excepted). An out-of-composition
-  read has no spelling in the demo.
+  read has no spelling in the demo. What the scope needs of its own (render
+  origin, icon store, root theme, request issuer) is `DemoScopeFrame`, its
+  `frame`: it holds the scope's root hosts (`scope: "each"`) as well as the
+  children.
 - **Everything is the host's**: the story, config (its registry runs over a
   memory store seeded lazily from the bundled committed layer,
   `config_v2/bundled-layer`), and every other key (real portable server code,
