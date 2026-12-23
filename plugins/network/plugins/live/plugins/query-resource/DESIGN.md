@@ -268,6 +268,20 @@ The fix is to require a source on the hop table that sees every re-key:
   the pk tiebreaker (a window must be a prefix of a strict total order),
   renders explicit `NULLS LAST`, and derives the keyset cuts from the same
   keys.
+- **Why the page is cut before the projected joins.** Each exposure on an
+  entity adds a LEFT JOIN to every collection reaching it, and Postgres's join
+  search grows steeply with their number: with 12–14 joins in one flat
+  statement it spent 25–100 ms PLANNING, on every read (statements are sent
+  unnamed), what then ran in 1 ms for `conversations-gone.v2`; `tasks.tree.v2`
+  also joined all 7,000 matching rows before its LIMIT
+  (report-1797771936-tpju2k). A projected join adds at most one side row per
+  host, so joining it after the LIMIT changes no row and no order. The
+  membership joins are repeated outside, where their columns are projected and
+  ordered by; the ORDER BY too, since a join may return the page in any order.
+  The page is a derived table under the base's own name, which its LIMIT keeps
+  Postgres from flattening back. A base table in a named schema keeps the flat
+  statement (its columns render schema-qualified). The scoped and point
+  shapes stay flat: by id, planning them measured 2–5 ms.
 - **Why `limitOf` is required.** A window holding fewer rows than its limit is
   not full, so its exits need no `windowIdsOf` query. With `familyOf` it also
   lets the runtime seed a fresh tuple from rows other tuples of the same query

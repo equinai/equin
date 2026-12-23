@@ -50,10 +50,12 @@ liveReadCode.include(import.meta);
 // declared `liveCollection(key, { all })`). One declaration derives, per kind:
 //
 // - **window**: the windowed FULL loader (`where → ORDER BY (declared keys +
-//   pk tiebreaker, NULLS LAST) → LIMIT`, the limit decoded from the params via
+//   pk tiebreaker, NULLS LAST) → LIMIT` over the membership joins,
+//   then every join of the tuple and the order again, over that page's rows
+//   alone; the limit decoded from the params via
 //   the descriptor codec and clamped to `maxLimit`), the Layer-2 scoped refill
 //   (`where ∧ pk IN affectedIds`, no order/limit), and `windowIdsOf` (the
-//   ids-only windowed query — SAME where/order/limit, so the loader and the
+//   ids-only windowed query — the loader's own page, so the loader and the
 //   membership authority cannot drift), and `orderSignatureOf` (the canonical
 //   encoding of the declared order columns' wire values — an UPDATE that moves
 //   an order column re-derives the window instead of going stale), emitted as
@@ -70,8 +72,9 @@ liveReadCode.include(import.meta);
 // Both kinds are ROUTED (research/2026-09-29-global-scoped-change-routing.md):
 // the scope policy is `routes` — an `identity` route on the base table plus one
 // route per declared join (`./joins`) — so `routeTableChange` serves them.
-// Every shape of one tuple (full, scoped, ids, point) joins exactly the
-// relations its `usesOf` names (`routedReads`), read off the SQL it renders.
+// The full, scoped and point shapes of one tuple join exactly the relations its
+// `usesOf` names (`routedReads`), read off the SQL it renders; the ids shape,
+// and the page inside the full one, the membership ones among them.
 // Hence a base table, never a view (A1: a view has no trigger and no route can
 // name it), and no cascade edges: a routed entry routes the tables it reads
 // itself.

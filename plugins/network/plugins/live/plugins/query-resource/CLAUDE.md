@@ -257,9 +257,10 @@ no drizzle):
   - `sql.raw` text is invisible to the walk — build routed SQL from drizzle
     columns (the one exception: *Aggregates*).
 - **A tuple reads a join** iff its SQL references it (projected, required, in
-  `where` / order, or hung off one that is). Every shape of that tuple joins
-  exactly those, and `usesOf(params)` names exactly them (provenance property
-  test: `network/live`'s `serve-collection-joins.test.ts`).
+  `where` / order, or hung off one that is). The full, scoped and point shapes
+  of that tuple join exactly those, and `usesOf(params)` names exactly them;
+  the ids shape and the full one's page join the `membership` ones alone
+  (provenance property test: `network/live`'s `serve-collection-joins.test.ts`).
 - **Role.**
   - `membership` when required or read by `where` / order (directly or via a
     later chained join); else `value`.
@@ -761,9 +762,13 @@ windowQueryResource(c.rows, {
 });
 ```
 
-- **window** — FULL `where → ORDER BY → LIMIT` (limit from params, clamped to
-  `maxLimit`), scoped refill, `windowIdsOf` (same where / order / limit, ids
-  only, so membership cannot drift) and `orderSignatureOf`, as
+- **window** — FULL = the page (`where → ORDER BY → LIMIT`, limit from params,
+  clamped to `maxLimit`, over the base and the `membership` joins alone), then
+  ALL the tuple's joins and the order again, over the page's rows (a `membership`
+  join is read twice: its columns are projected and ordered by outside too;
+  row oracle: `network/live`'s `window-page-oracle.test.ts`); scoped refill,
+  `windowIdsOf` (that same page, ids only, so membership cannot drift) and
+  `orderSignatureOf`, as
   `membership: { kind: "window", windowIdsOf, orderSignatureOf, limitOf,
   familyOf }`.
   - `limitOf` + `familyOf` let the runtime seed a tuple from rows other tuples

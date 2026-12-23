@@ -890,15 +890,38 @@ describe("serveCollection with joins — the SQL", () => {
       'left join "artists" "artist" on "artist"."id" = "songs"."artist_id" ' +
       'left join "labels" "label" on "label"."id" = "artist"."label_id"';
     const side =
-      'left join "custom_values" "cc" on ("cc"."row_key" = "songs"."id" and "cc"."data_view_id" = $1 and "cc"."column_id" = $2)';
-    for (const call of calls) {
-      expect(call.sql).toContain(extension);
-      expect(call.sql).toContain(chain);
-      expect(call.sql).toContain(side);
-    }
-    expect(calls[0]!.sql).toContain(
-      'order by "playback"."plays" ASC NULLS LAST, "songs"."id" ASC NULLS LAST',
+      'left join "custom_values" "cc" on ("cc"."row_key" = "songs"."id" and "cc"."data_view_id" = $N and "cc"."column_id" = $N)';
+    const [full, scoped, ids, point] = calls.map((call) =>
+      call.sql.replace(/\$\d+/g, "$N"),
     );
+    for (const text of [full, scoped, point]) {
+      expect(text).toContain(`${extension} ${chain} ${side}`);
+    }
+    // The ids query joins what decides membership — here the sort — alone.
+    const order =
+      'order by "playback"."plays" ASC NULLS LAST, "songs"."id" ASC NULLS LAST';
+    expect(ids).toBe(
+      `select "songs"."id" from "songs" ${extension} ${order} limit $N`,
+    );
+    // The full read's page is that same query, over the base columns read
+    // outside it; the joins that are only projected come after its LIMIT.
+    expect(full).toContain(
+      'from (select "songs"."id", "songs"."title", "songs"."created_at", "songs"."artist_id" ' +
+        `from "songs" ${extension} ${order} limit $N) "songs" ` +
+        `${extension} ${chain} ${side} ${order}`,
+    );
+  });
+
+  test("a read whose every join decides membership is one flat statement", async () => {
+    const { c, window, calls } = compile();
+    await window.loader(
+      c.window.window.encode({
+        orderBy: [["plays", "asc"]],
+        where: { labelName: "l", c1: "v" },
+      }),
+    );
+    expect(calls[0]!.sql).not.toContain("from (select");
+    expect(calls[0]!.sql).toEndWith("limit $5");
   });
 
   test("the joined columns are projected under their row fields", async () => {
@@ -910,7 +933,9 @@ describe("serveCollection with joins — the SQL", () => {
         '"label"."name", "cc"."value", ' +
         // …then the row key's parts: the order key, then the id.
         '"songs"."created_at"::text as "__row_key_0", "songs"."id"::text as "__row_key_1" ' +
-        'from "songs"',
+        'from (select "id", "title", "created_at", "artist_id" from "songs" ' +
+        'order by "songs"."created_at" DESC NULLS LAST, "songs"."id" ASC NULLS LAST ' +
+        'limit $1) "songs" left join',
     );
   });
 });
@@ -951,10 +976,7 @@ const COLUMN_REF = /"([^"]+)"\."[^"]+"/g;
  * join it makes is referenced OUTSIDE its own condition — projected, filtered,
  * ordered — or is required (INNER), or is an ancestor (`parents`) of one that
  * is. A `where` naming `"cc"."value"` without joining `cc`, or a join nothing
- * reads, fails here. The ids-only `windowIdsOf` query is exempt from the
- * second half: it joins its tuple's whole read-set by design (a projected-only
- * join included), so it and the loader read one relation set — which
- * `relationsOfSql` already compares.
+ * reads, fails here.
  */
 function expectJoinsMatchReferences(
   text: string,
@@ -973,7 +995,6 @@ function expectJoinsMatchReferences(
       joined: true,
     });
   }
-  if (/^select "(?:[^"]+"\.)?"?id" from/.test(text)) return;
   const outside = text.replace(JOIN_CLAUSE, "");
   const needed = new Set(required);
   for (const m of outside.matchAll(COLUMN_REF)) needed.add(m[1]!);
@@ -1085,8 +1106,32 @@ describe("serveCollection with joins — provenance property", () => {
         await window.loader(params);
         await window.loader(params, { affectedIds: ["s1", "s2"] });
         await idsOf(params);
-        for (const call of calls.slice(at)) {
-          expectReads(call, uses, JSON.stringify(params));
+        const [full, scoped, ids] = calls.slice(at);
+        const what = JSON.stringify(params);
+        // The ids query, and the page inside a full read, join exactly the
+        // relations `usesOf` calls membership; a full read split in two joins
+        // those again outside, beside the projected ones.
+        const membership = new Map(
+          [...uses].filter(([, use]) => use.role === "membership"),
+        );
+        expectReads(ids!, membership, `ids ${what}`);
+        expectReads(scoped!, uses, `scoped ${what}`);
+        const page = /from (\(select .* limit \$\d+\)) "songs"/s.exec(
+          full!.sql,
+        );
+        expect({ what, split: page !== null }).toEqual({
+          what,
+          split: membership.size < uses.size,
+        });
+        if (page === null) {
+          expectReads(full!, uses, `full ${what}`);
+        } else {
+          expect({
+            what,
+            page: relationsOfSql(page[1]!).map(routeIdOf).sort(),
+          }).toEqual({ what, page: [...membership.keys()].sort() });
+          const outside = full!.sql.replace(`${page[1]!} "songs"`, '"songs"');
+          expectReads({ ...full!, sql: outside }, uses, `full ${what}`);
         }
 
         const point = c.rows.point.encode(["s1"]);

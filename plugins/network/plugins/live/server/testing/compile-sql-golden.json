@@ -779,7 +779,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -877,7 +877,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -930,7 +930,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -1031,7 +1031,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -1081,7 +1081,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -1179,7 +1179,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           }
@@ -2546,17 +2546,17 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"id\", \"title\", \"created_at\", \"artist_id\" from \"golden_songs\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $1) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $2 and \"cc\".\"column_id\" = $3) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
+                    10,
                     "songs",
-                    "c1",
-                    10
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -2611,10 +2611,8 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"id\" from \"golden_songs\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $1",
                   "params": [
-                    "songs",
-                    "c1",
                     10
                   ]
                 }
@@ -2666,17 +2664,17 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"id\", \"title\", \"created_at\", \"artist_id\" from \"golden_songs\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $1) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $2 and \"cc\".\"column_id\" = $3) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
+                    10,
                     "songs",
-                    "c1",
-                    10
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -2761,18 +2759,18 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"label\".\"name\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where \"artist\".\"name\" = $3::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"label\".\"name\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where \"artist\".\"name\" = $1::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $3 and \"cc\".\"column_id\" = $4) order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
-                    "songs",
-                    "c1",
                     "x",
-                    10
+                    10,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -2828,10 +2826,8 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where \"artist\".\"name\" = $3::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where \"artist\".\"name\" = $1::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2",
                   "params": [
-                    "songs",
-                    "c1",
                     "x",
                     10
                   ]
@@ -2884,18 +2880,18 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"label\".\"name\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where \"artist\".\"name\" = $3::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"label\".\"name\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where \"artist\".\"name\" = $1::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $3 and \"cc\".\"column_id\" = $4) order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
-                    "songs",
-                    "c1",
                     "x",
-                    10
+                    10,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -2981,18 +2977,20 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"cc\".\"value\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"cc\".\"value\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $5 and \"cc\".\"column_id\" = $6) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "songs",
                     "c1",
                     3,
-                    20
+                    20,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -3048,7 +3046,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
                   "params": [
                     "songs",
                     "c1",
@@ -3104,18 +3102,20 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"cc\".\"value\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"cc\".\"value\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $5 and \"cc\".\"column_id\" = $6) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "songs",
                     "c1",
                     3,
-                    20
+                    20,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -3202,18 +3202,20 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"playback\".\"plays\"::text as \"__row_key_0\", \"golden_songs\".\"title\"::text as \"__row_key_1\", \"golden_songs\".\"id\"::text as \"__row_key_2\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"playback\".\"plays\"::text as \"__row_key_0\", \"golden_songs\".\"title\"::text as \"__row_key_1\", \"golden_songs\".\"id\"::text as \"__row_key_2\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $5 and \"cc\".\"column_id\" = $6) order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "songs",
                     "c1",
                     "%q%",
-                    10
+                    10,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -3269,7 +3271,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
                   "params": [
                     "songs",
                     "c1",
@@ -3325,18 +3327,20 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"playback\".\"plays\"::text as \"__row_key_0\", \"golden_songs\".\"title\"::text as \"__row_key_1\", \"golden_songs\".\"id\"::text as \"__row_key_2\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"playback\".\"plays\"::text as \"__row_key_0\", \"golden_songs\".\"title\"::text as \"__row_key_1\", \"golden_songs\".\"id\"::text as \"__row_key_2\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $5 and \"cc\".\"column_id\" = $6) order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "songs",
                     "c1",
                     "%q%",
-                    10
+                    10,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           }
@@ -4380,17 +4384,17 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $1) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $2 and \"cc\".\"column_id\" = $3) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
+                    10,
                     "songs",
-                    "c1",
-                    10
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -4445,10 +4449,8 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $1",
                   "params": [
-                    "songs",
-                    "c1",
                     10
                   ]
                 }
@@ -4500,17 +4502,17 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $1) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $2 and \"cc\".\"column_id\" = $3) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
+                    10,
                     "songs",
-                    "c1",
-                    10
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -4595,18 +4597,18 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"label\".\"name\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where \"artist\".\"name\" = $3::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"label\".\"name\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where \"artist\".\"name\" = $1::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $3 and \"cc\".\"column_id\" = $4) order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
-                    "songs",
-                    "c1",
                     "x",
-                    10
+                    10,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -4662,10 +4664,8 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where \"artist\".\"name\" = $3::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where \"artist\".\"name\" = $1::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2",
                   "params": [
-                    "songs",
-                    "c1",
                     "x",
                     10
                   ]
@@ -4718,18 +4718,18 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"label\".\"name\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where \"artist\".\"name\" = $3::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"label\".\"name\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where \"artist\".\"name\" = $1::text order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $3 and \"cc\".\"column_id\" = $4) order by \"label\".\"name\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
-                    "songs",
-                    "c1",
                     "x",
-                    10
+                    10,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -4819,18 +4819,20 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"cc\".\"value\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"cc\".\"value\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $5 and \"cc\".\"column_id\" = $6) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "songs",
                     "c1",
                     3,
-                    20
+                    20,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -4886,7 +4888,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
                   "params": [
                     "songs",
                     "c1",
@@ -4942,18 +4944,20 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"cc\".\"value\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"cc\".\"value\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $3::float8) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $5 and \"cc\".\"column_id\" = $6) order by \"cc\".\"value\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "songs",
                     "c1",
                     3,
-                    20
+                    20,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -5044,18 +5048,20 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"playback\".\"plays\"::text as \"__row_key_0\", \"golden_songs\".\"title\"::text as \"__row_key_1\", \"golden_songs\".\"id\"::text as \"__row_key_2\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"playback\".\"plays\"::text as \"__row_key_0\", \"golden_songs\".\"title\"::text as \"__row_key_1\", \"golden_songs\".\"id\"::text as \"__row_key_2\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $5 and \"cc\".\"column_id\" = $6) order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "songs",
                     "c1",
                     "%q%",
-                    10
+                    10,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -5111,7 +5117,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
                   "params": [
                     "songs",
                     "c1",
@@ -5167,18 +5173,20 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"playback\".\"plays\"::text as \"__row_key_0\", \"golden_songs\".\"title\"::text as \"__row_key_1\", \"golden_songs\".\"id\"::text as \"__row_key_2\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"cc\".\"value\", \"playback\".\"plays\"::text as \"__row_key_0\", \"golden_songs\".\"title\"::text as \"__row_key_1\", \"golden_songs\".\"id\"::text as \"__row_key_2\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) where lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") LIKE lower($3::text COLLATE \"pg_c_utf8\") order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $4) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $5 and \"cc\".\"column_id\" = $6) order by \"playback\".\"plays\" DESC NULLS LAST, \"golden_songs\".\"title\" ASC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "songs",
                     "c1",
                     "%q%",
-                    10
+                    10,
+                    "songs",
+                    "c1"
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           }
@@ -6219,7 +6227,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" <> 'hidden') order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" <> 'hidden') order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     0,
                     10
@@ -6228,7 +6236,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -6282,7 +6290,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" <> 'hidden') order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2",
+                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" <> 'hidden') order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2",
                   "params": [
                     0,
                     10
@@ -6336,7 +6344,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" <> 'hidden') order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" <> 'hidden') order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $2) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     0,
                     10
@@ -6345,7 +6353,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -6424,7 +6432,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where (\"playback\".\"plays\" > $1 and lower(\"artist\".\"name\" COLLATE \"pg_c_utf8\") LIKE lower($2::text COLLATE \"pg_c_utf8\")) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and lower(\"artist\".\"name\" COLLATE \"pg_c_utf8\") LIKE lower($2::text COLLATE \"pg_c_utf8\")) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     0,
                     "%x%",
@@ -6434,7 +6442,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -6489,7 +6497,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where (\"playback\".\"plays\" > $1 and lower(\"artist\".\"name\" COLLATE \"pg_c_utf8\") LIKE lower($2::text COLLATE \"pg_c_utf8\")) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"golden_songs\".\"id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and lower(\"artist\".\"name\" COLLATE \"pg_c_utf8\") LIKE lower($2::text COLLATE \"pg_c_utf8\")) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
                   "params": [
                     0,
                     "%x%",
@@ -6544,7 +6552,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where (\"playback\".\"plays\" > $1 and lower(\"artist\".\"name\" COLLATE \"pg_c_utf8\") LIKE lower($2::text COLLATE \"pg_c_utf8\")) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"playback\".\"last_played_at\", \"playback\".\"plays\", \"artist\".\"name\", \"label\".\"name\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\"::text as \"__row_key_0\", \"golden_songs\".\"id\"::text as \"__row_key_1\" from (select \"golden_songs\".\"id\", \"golden_songs\".\"title\", \"golden_songs\".\"created_at\", \"golden_songs\".\"artist_id\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and lower(\"artist\".\"name\" COLLATE \"pg_c_utf8\") LIKE lower($2::text COLLATE \"pg_c_utf8\")) order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST limit $3) \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" order by \"golden_songs\".\"created_at\" DESC NULLS LAST, \"golden_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     0,
                     "%x%",
@@ -6554,7 +6562,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -6646,7 +6654,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -6763,7 +6771,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           }
@@ -7471,7 +7479,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -7598,7 +7606,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -7672,7 +7680,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             },
             "scoped": {
@@ -7823,7 +7831,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             }
           },
@@ -7889,7 +7897,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             },
             "scoped": {
@@ -8019,7 +8027,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             }
           },
@@ -8087,7 +8095,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             },
             "scoped": {
@@ -8220,7 +8228,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             }
           },
@@ -8292,7 +8300,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             },
             "scoped": {
@@ -8431,7 +8439,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             }
           },
@@ -8496,7 +8504,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -8623,7 +8631,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           }
@@ -8964,7 +8972,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -9058,7 +9066,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -9132,7 +9140,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -9244,7 +9252,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -9323,7 +9331,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -9444,7 +9452,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -9522,7 +9530,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             },
             "scoped": {
@@ -9643,7 +9651,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             }
           },
@@ -9714,7 +9722,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -9817,7 +9825,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           }
@@ -10117,7 +10125,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_plays_songs\".\"id\", \"golden_plays_songs\".\"title\", COALESCE(\"golden_plays_songs_ext_playback\".\"play_count\", $1), \"golden_plays_songs_ext_playback\".\"last_played_at\", \"golden_plays_songs\".\"title\"::text as \"__row_key_0\", \"golden_plays_songs\".\"id\"::text as \"__row_key_1\" from \"golden_plays_songs\" left join \"golden_plays_songs_ext_playback\" on \"golden_plays_songs_ext_playback\".\"parent_id\" = \"golden_plays_songs\".\"id\" order by \"golden_plays_songs\".\"title\" ASC NULLS LAST, \"golden_plays_songs\".\"id\" ASC NULLS LAST limit $2",
+                  "sql": "select \"golden_plays_songs\".\"id\", \"golden_plays_songs\".\"title\", COALESCE(\"golden_plays_songs_ext_playback\".\"play_count\", $1), \"golden_plays_songs_ext_playback\".\"last_played_at\", \"golden_plays_songs\".\"title\"::text as \"__row_key_0\", \"golden_plays_songs\".\"id\"::text as \"__row_key_1\" from (select \"id\", \"title\" from \"golden_plays_songs\" order by \"golden_plays_songs\".\"title\" ASC NULLS LAST, \"golden_plays_songs\".\"id\" ASC NULLS LAST limit $2) \"golden_plays_songs\" left join \"golden_plays_songs_ext_playback\" on \"golden_plays_songs_ext_playback\".\"parent_id\" = \"golden_plays_songs\".\"id\" order by \"golden_plays_songs\".\"title\" ASC NULLS LAST, \"golden_plays_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     0,
                     10
@@ -10126,7 +10134,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -10182,7 +10190,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_plays_songs\".\"id\" from \"golden_plays_songs\" left join \"golden_plays_songs_ext_playback\" on \"golden_plays_songs_ext_playback\".\"parent_id\" = \"golden_plays_songs\".\"id\" order by \"golden_plays_songs\".\"title\" ASC NULLS LAST, \"golden_plays_songs\".\"id\" ASC NULLS LAST limit $1",
+                  "sql": "select \"id\" from \"golden_plays_songs\" order by \"golden_plays_songs\".\"title\" ASC NULLS LAST, \"golden_plays_songs\".\"id\" ASC NULLS LAST limit $1",
                   "params": [
                     10
                   ]
@@ -10237,7 +10245,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_plays_songs\".\"id\", \"golden_plays_songs\".\"title\", COALESCE(\"golden_plays_songs_ext_playback\".\"play_count\", $1), \"golden_plays_songs_ext_playback\".\"last_played_at\", \"golden_plays_songs\".\"title\"::text as \"__row_key_0\", \"golden_plays_songs\".\"id\"::text as \"__row_key_1\" from \"golden_plays_songs\" left join \"golden_plays_songs_ext_playback\" on \"golden_plays_songs_ext_playback\".\"parent_id\" = \"golden_plays_songs\".\"id\" order by \"golden_plays_songs\".\"title\" ASC NULLS LAST, \"golden_plays_songs\".\"id\" ASC NULLS LAST limit $2",
+                  "sql": "select \"golden_plays_songs\".\"id\", \"golden_plays_songs\".\"title\", COALESCE(\"golden_plays_songs_ext_playback\".\"play_count\", $1), \"golden_plays_songs_ext_playback\".\"last_played_at\", \"golden_plays_songs\".\"title\"::text as \"__row_key_0\", \"golden_plays_songs\".\"id\"::text as \"__row_key_1\" from (select \"id\", \"title\" from \"golden_plays_songs\" order by \"golden_plays_songs\".\"title\" ASC NULLS LAST, \"golden_plays_songs\".\"id\" ASC NULLS LAST limit $2) \"golden_plays_songs\" left join \"golden_plays_songs_ext_playback\" on \"golden_plays_songs_ext_playback\".\"parent_id\" = \"golden_plays_songs\".\"id\" order by \"golden_plays_songs\".\"title\" ASC NULLS LAST, \"golden_plays_songs\".\"id\" ASC NULLS LAST",
                   "params": [
                     0,
                     10
@@ -10246,7 +10254,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -10323,7 +10331,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -10453,7 +10461,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -10527,7 +10535,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             },
             "scoped": {
@@ -10650,7 +10658,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 5
+                "orderBy": 4
               }
             }
           }
@@ -14985,7 +14993,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $5",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $5) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -14997,7 +15005,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -15078,7 +15086,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $1",
+                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $1",
                   "params": [
                     10
                   ]
@@ -15155,7 +15163,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $5",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $5) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -15167,7 +15175,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -15290,7 +15298,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $5) = $6::text) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $7",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" where EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $5) = $6::text) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $7) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -15304,7 +15312,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -15387,7 +15395,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1) = $2::text) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $3",
+                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" where EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1) = $2::text) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $3",
                   "params": [
                     "main",
                     "sidequest",
@@ -15466,7 +15474,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $5) = $6::text) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $7",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" where EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $5) = $6::text) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $7) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -15480,7 +15488,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -15608,7 +15616,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $5)::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND (COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $6) = $7::text) IS NOT TRUE)) order by COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $8) DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $9",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $5)::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND (COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $6) = $7::text) IS NOT TRUE)) order by COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $8) DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $9) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $10) DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -15618,13 +15626,14 @@
                     "main",
                     "main",
                     0,
-                    10
+                    10,
+                    0
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -15708,7 +15717,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND (COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1) = $2::text) IS NOT TRUE)) order by COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $3) DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND (COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1) = $2::text) IS NOT TRUE)) order by COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $3) DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $4",
                   "params": [
                     "main",
                     "main",
@@ -15788,7 +15797,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $5)::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND (COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $6) = $7::text) IS NOT TRUE)) order by COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $8) DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $9",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $5)::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_tasks_ext_track\" \"golden_xp_tasks_ext_track\" WHERE \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" AND (COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $6) = $7::text) IS NOT TRUE)) order by COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $8) DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $9) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $10) DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -15798,13 +15807,14 @@
                     "main",
                     "main",
                     0,
-                    10
+                    10,
+                    0
                   ]
                 }
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -15928,7 +15938,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_convs_ext_usage\" \"golden_xp_convs_ext_usage\" WHERE \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" AND (\"golden_xp_convs_ext_usage\".\"plays\" IS NULL) IS NOT TRUE)) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $5",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_convs_ext_usage\" \"golden_xp_convs_ext_usage\" WHERE \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" AND (\"golden_xp_convs_ext_usage\".\"plays\" IS NULL) IS NOT TRUE)) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $5) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -15940,7 +15950,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -16021,7 +16031,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_convs_ext_usage\" \"golden_xp_convs_ext_usage\" WHERE \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" AND (\"golden_xp_convs_ext_usage\".\"plays\" IS NULL) IS NOT TRUE)) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $1",
+                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_convs_ext_usage\" \"golden_xp_convs_ext_usage\" WHERE \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" AND (\"golden_xp_convs_ext_usage\".\"plays\" IS NULL) IS NOT TRUE)) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $1",
                   "params": [
                     10
                   ]
@@ -16098,7 +16108,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_convs_ext_usage\" \"golden_xp_convs_ext_usage\" WHERE \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" AND (\"golden_xp_convs_ext_usage\".\"plays\" IS NULL) IS NOT TRUE)) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $5",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (NOT EXISTS (SELECT 1 FROM \"golden_xp_convs_ext_usage\" \"golden_xp_convs_ext_usage\" WHERE \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" AND (\"golden_xp_convs_ext_usage\".\"plays\" IS NULL) IS NOT TRUE)) order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $5) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -16110,7 +16120,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -16232,7 +16242,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL) = $5::boolean order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $6",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" where (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL) = $5::boolean order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $6) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -16245,7 +16255,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -16327,7 +16337,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL) = $1::boolean order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $2",
+                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" where (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL) = $1::boolean order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $2",
                   "params": [
                     true,
                     10
@@ -16405,7 +16415,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL) = $5::boolean order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $6",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" where (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL) = $5::boolean order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $6) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -16418,7 +16428,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           },
@@ -16541,7 +16551,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $5::text ELSE $6::text END) = $7::text order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $8",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $5::text ELSE $6::text END) = $7::text order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $8) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -16556,7 +16566,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             },
             "scoped": {
@@ -16640,7 +16650,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $1::text ELSE $2::text END) = $3::text order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $4",
+                  "sql": "select \"golden_xp_convs\".\"id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $1::text ELSE $2::text END) = $3::text order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $4",
                   "params": [
                     "agent",
                     "user",
@@ -16720,7 +16730,7 @@
               },
               "queries": [
                 {
-                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $5::text ELSE $6::text END) = $7::text order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $8",
+                  "sql": "select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2), \"golden_xp_convs_ext_usage\".\"plays\", (\"golden_xp_tasks_ext_starred\".\"parent_id\" IS NOT NULL), (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END), \"golden_xp_convs\".\"created_at\"::text as \"__row_key_0\", \"golden_xp_convs\".\"id\"::text as \"__row_key_1\" from (select \"golden_xp_convs\".\"id\", \"golden_xp_convs\".\"title\", \"golden_xp_convs\".\"created_at\", \"golden_xp_convs\".\"attempt_id\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" where (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $5::text ELSE $6::text END) = $7::text order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST limit $8) \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" left join \"golden_xp_tasks_ext_starred\" on \"golden_xp_tasks_ext_starred\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" order by \"golden_xp_convs\".\"created_at\" DESC NULLS LAST, \"golden_xp_convs\".\"id\" ASC NULLS LAST",
                   "params": [
                     "main",
                     0,
@@ -16735,7 +16745,7 @@
               ],
               "resolved": {
                 "where": 1,
-                "orderBy": 4
+                "orderBy": 3
               }
             }
           }

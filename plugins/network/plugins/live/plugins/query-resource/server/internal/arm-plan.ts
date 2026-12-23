@@ -1,6 +1,10 @@
 import { utf8ByteLength } from "./utf8";
-import { and, inArray, is, sql, SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import { and, inArray, is, sql, SQL, Subquery } from "drizzle-orm";
+import {
+  getTableConfig,
+  type PgColumn,
+  type PgTable,
+} from "drizzle-orm/pg-core";
 import type {
   ResourceParams,
   RoutedRecomputeOn,
@@ -68,8 +72,15 @@ export type ArmMode = { kind: "window" } | { kind: "point" };
 /** One tuple's SQL: its `where`, the joins it includes, and its read-set. */
 export interface TupleReads {
   where: SQL | undefined;
-  /** The joins this tuple's SQL includes — every shape of it (full, scoped, ids, point). */
+  /** The joins this tuple's rows are read through (full, scoped, point). */
   included: ReadonlySet<string>;
+  /**
+   * The included joins that decide WHICH rows the tuple holds, and in what
+   * order: the required ones, and those its `where` or order reads. The rest
+   * are only projected, one side row at most per host: they add columns to a
+   * row, never a row.
+   */
+  membership: ReadonlySet<string>;
   /** `usesOf`'s answer: the base, and every included join in its role (with its `moves`). */
   uses: ReadonlyMap<string, TupleUse>;
 }
@@ -148,11 +159,17 @@ export interface WindowArmPlan<
 > extends ArmPlanBase<Row, P> {
   mode: { kind: "window" };
   order: ArmOrder<P>;
-  /** The windowed query: `where ∧ cuts → ORDER BY → LIMIT limit`. */
+  /**
+   * The windowed query: the page (`where ∧ cuts → ORDER BY → LIMIT limit`,
+   * over the base and the membership joins alone — what `idsQuery` reads),
+   * then all the tuple's joins onto the page's rows — the membership ones
+   * again, for the columns the projection and the order read of them — and
+   * the order again, which a derived table does not promise to keep.
+   */
   fullQuery(params: P, limit: number): QueryStep<Row>;
   /** The scoped refill: `where ∧ cuts ∧ pk IN ids`, no order or limit. */
   scopedQuery(params: P, ids: readonly string[]): QueryStep<Row>;
-  /** The membership authority: the full query's where / cuts / order / limit, projecting the pk alone. */
+  /** The membership authority: the full query's page, projecting the pk alone. */
   idsQuery(params: P, limit: number): QueryStep<Record<string, unknown>>;
 }
 
@@ -427,7 +444,7 @@ export function routedReads<P extends ResourceParams>(opts: {
               },
       });
     }
-    return { where: w, included, uses };
+    return { where: w, included, membership, uses };
   };
 
   return { routes, tuple, derivedReads: joins.derivedReads };
@@ -478,13 +495,15 @@ export function planArm<Row, P extends ResourceParams>(
   const selectFrom = (
     included: ReadonlySet<string>,
     extra?: SelectMap,
+    /** What stands for the base table (its page, under its name); the table itself by default. */
+    source: PgTable | Subquery = rel,
   ): QueryStep<Row> => {
     const fields =
       extra === undefined || Object.keys(extra).length === 0
         ? selectMap
         : { ...projectionMap, ...extra };
     return joins.apply(
-      (fields ? db.select<Row>(fields) : db.select<Row>()).from(rel),
+      (fields ? db.select<Row>(fields) : db.select<Row>()).from(source),
       included,
     );
   };
@@ -732,7 +751,6 @@ export function planArm<Row, P extends ResourceParams>(
     }
     return plan;
   };
-  const orderSqlOf = (params: P): SQL[] => orderPlanOf(params).sql;
 
   // A page's cuts, compiled on the ORDER side over the tuple's own
   // keys: `after` exclusive (the keyset seek), `until` inclusive. Each operand
@@ -829,6 +847,57 @@ export function planArm<Row, P extends ResourceParams>(
     return w && cut ? and(w, cut) : (w ?? cut);
   };
 
+  // The tuple's page: which rows it holds, in order. It joins the membership
+  // joins alone — the others never add, drop or move a row — and is the ONE
+  // statement both the ids query and the full query's page render, so the
+  // membership authority and the rows it admits cannot disagree.
+  const pageQuery = <R>(
+    params: P,
+    limit: number,
+    { where: tw, membership }: TupleReads,
+    order: OrderPlan,
+    select: SelectMap,
+  ): QueryStep<R> => {
+    const w = whereOf(params, tw);
+    let q = joins.apply(db.select<R>(select).from(rel), membership);
+    if (w) q = q.where(w);
+    return q.orderBy(...order.sql).limit(limit);
+  };
+
+  const baseTable = getTableConfig(rel);
+  const baseColumns = new Map(baseTable.columns.map((c) => [c.name, c]));
+  // The base columns read OUTSIDE the page: by the projection, the order (its
+  // keys are read again there) and the conditions of the joins hung off it.
+  const outerBaseColumns = (
+    order: OrderPlan,
+    included: ReadonlySet<string>,
+  ): SelectMap => {
+    const on = [...included].map(
+      (alias) =>
+        (joins.joins.find((j) => j.alias === alias) ?? joins.memberJoin(alias)!)
+          .on,
+    );
+    const read = joins.columnsIn([
+      ...Object.values(projectionMap),
+      ...Object.values(order.keySelect),
+      ...order.sql,
+      ...on,
+    ]);
+    return Object.fromEntries(
+      read
+        .filter(([relation]) => relation === BASE_RELATION)
+        .map(([, name]) => {
+          const col = baseColumns.get(name);
+          if (col === undefined) {
+            throw new Error(
+              `${label}: the full read reads "${baseTable.name}"."${name}" outside its page, and the table declares no such column.`,
+            );
+          }
+          return [name, col];
+        }),
+    );
+  };
+
   return {
     mode: { kind: "window" },
     label,
@@ -850,12 +919,42 @@ export function planArm<Row, P extends ResourceParams>(
     // A row's key parts and the family members its order reads ride
     // the projection (see `planOrder`); a select-all spec projects the
     // source's columns explicitly so they can join them.
+    //
+    // The page is cut BEFORE the joins that are only projected: the base is
+    // read as a derived table of the page, under the base's own name (every
+    // rendered column still names it), and every side table is then joined to
+    // the page's rows alone — a membership join a second time, since its
+    // columns are projected and ordered by out here too. Joined flat, a
+    // tuple's 12–14 side tables were one join search: Postgres spent 25–100 ms
+    // PLANNING a statement that ran in 1 (each exposure on the entity adding
+    // to it), then joined every row of the table before the LIMIT
+    // (report-1797771936-tpju2k). The LIMIT keeps the derived table from being
+    // flattened back.
     fullQuery: (params, limit) => {
-      const { where: tw, included } = reads.tuple(params);
-      const w = whereOf(params, tw);
-      let q = selectFrom(included, orderPlanOf(params).keySelect);
-      if (w) q = q.where(w);
-      return q.orderBy(...orderSqlOf(params)).limit(limit);
+      const tuple = reads.tuple(params);
+      const { where: tw, included, membership } = tuple;
+      const order = orderPlanOf(params);
+      // Nothing is joined after the page: the page is the whole statement. A
+      // table in a named schema renders its columns schema-qualified, which no
+      // derived table can be named as: it keeps the flat statement.
+      if (included.size === membership.size || baseTable.schema !== undefined) {
+        const w = whereOf(params, tw);
+        let q = selectFrom(included, order.keySelect);
+        if (w) q = q.where(w);
+        return q.orderBy(...order.sql).limit(limit);
+      }
+      const page = pageQuery(
+        params,
+        limit,
+        tuple,
+        order,
+        outerBaseColumns(order, included),
+      );
+      return selectFrom(
+        included,
+        order.keySelect,
+        new Subquery(page.getSQL(), {}, baseTable.name),
+      ).orderBy(...order.sql);
     },
     scopedQuery: (params, ids) => {
       const { where: tw, included } = reads.tuple(params);
@@ -865,18 +964,10 @@ export function planArm<Row, P extends ResourceParams>(
         w ? and(w, pred)! : pred,
       );
     },
-    idsQuery: (params, limit) => {
-      // The SAME joins as the loader (the tuple's reads), so the membership
-      // authority and the rows it admits read one relation set.
-      const { where: tw, included } = reads.tuple(params);
-      const w = whereOf(params, tw);
-      let q: QueryStep<Record<string, unknown>> = joins.apply(
-        db.select<Record<string, unknown>>({ [keyField]: pkColumn }).from(rel),
-        included,
-      );
-      if (w) q = q.where(w);
-      return q.orderBy(...orderSqlOf(params)).limit(limit);
-    },
+    idsQuery: (params, limit) =>
+      pageQuery(params, limit, reads.tuple(params), orderPlanOf(params), {
+        [keyField]: pkColumn,
+      }),
     // By id, no cuts — but with the same order parts as the full and scoped
     // renders, so `fold` sees every part it folds.
     pointQuery: (params, ids) => {

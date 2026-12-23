@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { SQL } from "drizzle-orm";
+import type { SQL, Subquery } from "drizzle-orm";
 import type { PgColumn, PgTable, PgView } from "drizzle-orm/pg-core";
 import type { SqlExecutable } from "@plugins/database/plugins/sql-rows/core";
 import type {
@@ -81,7 +81,8 @@ export interface QueryStep<Row = unknown> extends PromiseLike<Row[]> {
   getSQL(): SQL;
 }
 export interface QueryFrom<Row = unknown> {
-  from(source: PgTable | PgView): QueryStep<Row>;
+  /** A table, or a derived table standing for one under its name. */
+  from(source: PgTable | PgView | Subquery): QueryStep<Row>;
 }
 /**
  * The query surface: drizzle's builder, plus its raw `execute` — for the
