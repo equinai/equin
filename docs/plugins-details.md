@@ -85008,7 +85008,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: `ui/theme-engine.defineTokenGroup`
             - Exports (types): `RichTextPaletteValues`
             - Exports (values): `richTextPaletteGroup`
-        - **`scrollbar`** — Scrollbar token group (the thumb and track colours of the native scrollbar, `auto` by default). Its customizer section is the `customizer` child.
+        - **`scrollbar`** — Scrollbar token group (the thumb and track colours of the native scrollbar, the theme's text colour at 35% by default). Its customizer section is the `customizer` child.
           - Web:
             - Contributes: `ThemeEngine.TokenGroup` "Scrollbar"
             - Uses: `ui/theme-engine.ThemeEngine`
@@ -85021,7 +85021,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Tokens used by: `primitives/css/ui-kit`
             - Imported by:
               - `apps/agent-manager/shell`
-              - `apps/flashcards/shell`
               - `apps/mail/shell`
               - `ui/tokens/scrollbar/customizer`
           - Plugins:

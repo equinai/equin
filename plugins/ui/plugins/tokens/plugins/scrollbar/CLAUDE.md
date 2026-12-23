@@ -24,7 +24,7 @@ the overlay bar draws behind its thumb while hovered.
 
 ## Plugin reference
 
-- Description: Scrollbar token group (the thumb and track colours of the native scrollbar, `auto` by default). Its customizer section is the `customizer` child.
+- Description: Scrollbar token group (the thumb and track colours of the native scrollbar, the theme's text colour at 35% by default). Its customizer section is the `customizer` child.
 - Web:
   - Contributes: `ThemeEngine.TokenGroup` "Scrollbar"
   - Uses: `ui/theme-engine.ThemeEngine`
@@ -37,7 +37,6 @@ the overlay bar draws behind its thumb while hovered.
   - Tokens used by: `primitives/css/ui-kit`
   - Imported by:
     - `apps/agent-manager/shell`
-    - `apps/flashcards/shell`
     - `apps/mail/shell`
     - `ui/tokens/scrollbar/customizer`
 - Sub-plugins:

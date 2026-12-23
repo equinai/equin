@@ -262,6 +262,16 @@
       "kind": "deferred-app-work",
       "task": "task-1797878789-25gris",
       "reason": "the round views in another direction (show the word, recall English or sitelen pona) and the look-back at a past card: no mapping reaches them yet (the round seed plays one direction, nothing clicks a past segment), so no mapping measures them"
+    },
+    {
+      "on": "token-group",
+      "group": "scrollbar",
+      "kind": "user-decided",
+      "said": {
+        "conversation": "conv-1797360286-tlwpv9",
+        "words": "Remove Flashcards' override and record it as a decided deviation in the comparison"
+      },
+      "reason": "decided by the user, 2026-12-23: scrollbars are themed in every app; the mock does not style one. Flashcards keeps the group's default (the theme's text colour at 35%): never set it back to auto"
     }
   ],
   "measuredElsewhere": [

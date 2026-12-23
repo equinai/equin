@@ -513,6 +513,16 @@
       "kind": "mock-placeholder",
       "reason": "D44 #2: the mock's open-card paddings and gaps (10 / 18 / 20 / 30px) are placeholders off the spacing scale; the app draws the nearest spacing steps (theme detailPad* / cardOpenSummaryPadX, the faces' gap 2xl)",
       "decision": "dec-1797812371-r0cew3"
+    },
+    {
+      "on": "token-group",
+      "group": "scrollbar",
+      "kind": "user-decided",
+      "said": {
+        "conversation": "conv-1797360286-tlwpv9",
+        "words": "Remove Flashcards' override and record it as a decided deviation in the comparison"
+      },
+      "reason": "decided by the user, 2026-12-23: scrollbars are themed in every app; the mock does not style one. Flashcards keeps the group's default (the theme's text colour at 35%): never set it back to auto"
     }
   ],
   "measuredElsewhere": [

@@ -4,7 +4,6 @@ import { dataViewGroup } from "@plugins/ui/plugins/tokens/plugins/data-view/core
 import { densityGroup } from "@plugins/ui/plugins/tokens/plugins/density/core";
 import { fontFamilyGroup } from "@plugins/ui/plugins/tokens/plugins/font-family/core";
 import { iconsGroup } from "@plugins/ui/plugins/tokens/plugins/icons/core";
-import { scrollbarGroup } from "@plugins/ui/plugins/tokens/plugins/scrollbar/core";
 import { shadowGroup } from "@plugins/ui/plugins/tokens/plugins/shadow/core";
 import { shapeGroup } from "@plugins/ui/plugins/tokens/plugins/shape/core";
 import { surfacePartsGroup } from "@plugins/ui/plugins/tokens/plugins/surface-parts/core";
@@ -318,12 +317,6 @@ const dataView = dataViewGroup.fragment(
   }),
 );
 
-/**
- * The mock styles no scrollbar: the platform's own (`auto`), not the
- * derived thumb.
- */
-const scrollbar = scrollbarGroup.fragment(both({ scrollbarColor: "auto" }));
-
 /** The layout toggle's picked segment, lifted (`.seg button.on`). */
 const SEGMENT_ON_SHADOW = "0 1px 3px rgba(0,0,0,.12)";
 
@@ -367,7 +360,6 @@ export const flashcardsTheme = defineTheme({
     density,
     fontFamily,
     icons,
-    scrollbar,
     shadow,
     shape,
     surfaceParts,

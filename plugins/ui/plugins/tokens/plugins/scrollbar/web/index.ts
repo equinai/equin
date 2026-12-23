@@ -4,7 +4,7 @@ import { scrollbarGroup } from "../core";
 
 export default {
   description:
-    "Scrollbar token group (the thumb and track colours of the native scrollbar, `auto` by default). Its customizer section is the `customizer` child.",
+    "Scrollbar token group (the thumb and track colours of the native scrollbar, the theme's text colour at 35% by default). Its customizer section is the `customizer` child.",
   contributions: [
     ThemeEngine.TokenGroup({
       id: "scrollbar",
