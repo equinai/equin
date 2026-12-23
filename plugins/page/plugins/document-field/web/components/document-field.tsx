@@ -57,6 +57,7 @@ import {
   SourceCutPlugin,
 } from "../internal/markdown-mode";
 import { DocumentClipboardExtension } from "../internal/clipboard-html";
+import { documentPasteExtension } from "../internal/paste-html";
 import { DOC_RICH_NODES } from "../internal/nodes";
 import {
   $caretInCode,
@@ -256,7 +257,10 @@ export function DocumentField({
       },
       $initialEditorState: () =>
         $setRootForest(parseDocument(initial, dialect)),
-      dependencies: [DocumentClipboardExtension],
+      dependencies: [
+        DocumentClipboardExtension,
+        documentPasteExtension(dialect),
+      ],
     }),
   );
 

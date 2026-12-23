@@ -14,6 +14,7 @@ import {
   KEY_ENTER_COMMAND,
   KEY_TAB_COMMAND,
   PASTE_TAG,
+  TabNode,
   TextNode,
   type LexicalNode,
 } from "lexical";
@@ -290,18 +291,29 @@ function $convertLine(
   }
 }
 
+const TEXT_COLOR_STYLE = /(?:^|;)\s*color:\s*(var\(--rt-color-[a-z]+\))/;
+
 /**
- * Keeps the structure what the forest can say: a code box's text carries no
- * marks, and a quote holds blocks (stray text is wrapped in a line).
+ * Keeps the structure what the forest can say: a text's style is its colour, a
+ * code box's text carries no marks, and a quote holds blocks (stray text is wrapped in a line).
  */
 export function NormalizePlugin() {
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
-    const offText = editor.registerNodeTransform(TextNode, (node) => {
+    const $plainStyle = (node: TextNode) => {
+      // A paste in Lexical's own flavour brings its style as written, by any
+      // page: only a text colour stays, so no `url()` in it ever loads.
+      const style = node.getStyle();
+      const color = TEXT_COLOR_STYLE.exec(style)?.[1];
+      const kept = color === undefined ? "" : `color: ${color}`;
+      if (style.replace(/;\s*$/, "") !== kept) node.setStyle(kept);
       if (!$isDocCodeNode(node.getParent())) return;
       if (node.getFormat() !== 0) node.setFormat(0);
       if (node.getStyle() !== "") node.setStyle("");
-    });
+    };
+    // A transform runs for its exact class: a tab is a text of its own.
+    const offText = editor.registerNodeTransform(TextNode, $plainStyle);
+    const offTab = editor.registerNodeTransform(TabNode, $plainStyle);
     const offQuote = editor.registerNodeTransform(DocQuoteNode, (quote) => {
       for (const child of quote.getChildren()) {
         if ($isDocBlockNode(child)) continue;
@@ -312,6 +324,7 @@ export function NormalizePlugin() {
     });
     return () => {
       offText();
+      offTab();
       offQuote();
     };
   }, [editor]);

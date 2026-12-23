@@ -12,7 +12,10 @@ import { EMAIL_TEXT_COLORS } from "./email";
 
 // An email's HTML as a document — the inverse of `forestToEmailHtml`, read
 // from ANY sender's HTML (a newsletter, Gmail's own mail, ours), so a reply
-// can quote what the recipient saw and a forward can carry it.
+// can quote what the recipient saw and a forward can carry it — and from the
+// HTML another app puts on the clipboard (a web page, Google Docs, Word), which
+// is what a paste into the Rich face reads. It is parsed as text, never as a
+// DOM: nothing in it runs or loads.
 //
 // What a document can hold is kept: paragraphs (a `<div>` / `<p>` / `<br>`
 // line each, Gmail's and ours alike), headings, lists, quotes, code, rules;
@@ -22,9 +25,9 @@ import { EMAIL_TEXT_COLORS } from "./email";
 // as its text, and what a client hides (`display:none`, `<style>`, `<head>`)
 // is left out.
 //
-// Spacing: a `<p>` (or a heading, a list, a quote) with the browser's default
-// margins is set off by a blank line, the way a client draws it; one that
-// sets its own margin (`margin:0`, as ours and Gmail's do) is not.
+// Spacing: a `<p>` (or a heading, a list, a quote) is set off by a blank line
+// where its margin is at least half a line, the way a client draws it: the
+// browser's default margins are; `margin:0`, as ours and Gmail's, is not.
 
 // ── the tree ────────────────────────────────────────────────────────────
 
@@ -81,7 +84,7 @@ function parseTree(html: string): { root: El; sheet: Sheet } {
     },
   );
   parser.end(html);
-  return { root, sheet: sheetOf(styles.join("\n")) };
+  return { root, sheet: sheetOf(styles.join("")) };
 }
 
 // ── what an element is ──────────────────────────────────────────────────
@@ -181,10 +184,10 @@ const HEADINGS: Record<string, SerializedBlock["type"]> = {
   h6: "heading-3",
 };
 
-/** The declarations of an inline `style`, lower-cased names. */
-function styleOf(el: El): Map<string, string> {
+/** The declarations of an inline `style` or a rule's body, lower-cased names and values. */
+function declarationsOf(css: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const decl of (el.attrs.style ?? "").split(";")) {
+  for (const decl of css.split(";")) {
     const colon = decl.indexOf(":");
     if (colon < 0) continue;
     out.set(
@@ -199,57 +202,110 @@ function styleOf(el: El): Map<string, string> {
   return out;
 }
 
+const styleOf = (el: El) => declarationsOf(el.attrs.style ?? "");
+
 const hidden = (style: Map<string, string>) =>
   style.get("display") === "none" ||
   style.get("visibility") === "hidden" ||
   /^0(px)?$/.test(style.get("max-height") ?? "") ||
   style.get("mso-hide") === "all";
 
-const setsMarginIn = (decls: string) =>
-  /(^|[;{\s])margin(-[a-z]+)?\s*:/i.test(decls);
+/** Which sides of an element a margin sets off by a blank line; unset, the side is not written. */
+interface Gaps {
+  before?: boolean;
+  after?: boolean;
+}
+
+/** CSS units in px, at a 16px text. */
+const PX: Record<string, number> = {
+  px: 1,
+  pt: 4 / 3,
+  pc: 16,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  em: 16,
+  rem: 16,
+  ex: 8,
+};
+
+/** Half a line: the margin from which a gap reads as a blank line. */
+const GAP_PX = 8;
+
+function isGap(margin: string): boolean {
+  const m = /^([\d.]+)([a-z]+)$/.exec(margin);
+  return m !== null && Number(m[1]) * (PX[m[2]!] ?? 0) >= GAP_PX;
+}
+
+function gapsIn(decls: ReadonlyMap<string, string>): Gaps {
+  const gaps: Gaps = {};
+  for (const [name, value] of decls) {
+    if (name === "margin" || name === "margin-block") {
+      const sides = value.split(/\s+/);
+      const bottom = name === "margin" ? sides[2] : sides[1];
+      gaps.before = isGap(sides[0]!);
+      gaps.after = isGap(bottom ?? sides[0]!);
+    } else if (name === "margin-top" || name === "margin-block-start")
+      gaps.before = isGap(value);
+    else if (name === "margin-bottom" || name === "margin-block-end")
+      gaps.after = isGap(value);
+  }
+  return gaps;
+}
 
 /**
- * The selectors of the message's own `<style>` sheet that set a margin, in the
+ * The margins the message's own `<style>` sheet sets, by selector, in the
  * simple forms mail writes (`p`, `.x`, `p.x`): Outlook zeroes its paragraphs'
  * margins there (`p.MsoNormal{margin:0}`), not inline.
  */
-interface Sheet {
-  tags: ReadonlySet<string>;
-  classes: ReadonlySet<string>;
-  qualified: ReadonlySet<string>;
+type Sheet = ReadonlyMap<string, Gaps>;
+
+/** `css` with its comments out. Scanned, not matched: a regex is quadratic on unclosed ones. */
+function withoutComments(css: string): string {
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const open = css.indexOf("/*", at);
+    if (open < 0) return out + css.slice(at);
+    out += css.slice(at, open);
+    const close = css.indexOf("*/", open + 2);
+    if (close < 0) return out;
+    at = close + 2;
+  }
 }
 
 function sheetOf(css: string): Sheet {
-  const tags = new Set<string>();
-  const classes = new Set<string>();
-  const qualified = new Set<string>();
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  for (const rule of text.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
-    if (!setsMarginIn(rule[2]!)) continue;
-    for (const raw of rule[1]!.split(",")) {
-      const m = /^([a-z][a-z0-9]*)?(?:\.([\w-]+))?$/i.exec(raw.trim());
-      if (!m || (!m[1] && !m[2])) continue;
-      const tag = m[1]?.toLowerCase();
-      const cls = m[2]?.toLowerCase();
-      if (tag && cls) qualified.add(`${tag}.${cls}`);
-      else if (tag) tags.add(tag);
-      else classes.add(cls!);
+  const sheet = new Map<string, Gaps>();
+  // Word wraps its sheet in an HTML comment.
+  const text = withoutComments(css.replace(/<!--|-->/g, ""));
+  let depth = 0;
+  for (const rule of text.split("}")) {
+    depth = Math.max(0, depth + rule.split("{").length - 2);
+    const open = rule.lastIndexOf("{");
+    // A rule inside another (`@media print {…}`) is for some screens only.
+    if (open < 0 || depth > 0) continue;
+    const gaps = gapsIn(declarationsOf(rule.slice(open + 1)));
+    if (gaps.before === undefined && gaps.after === undefined) continue;
+    for (const raw of rule.slice(0, open).split(",")) {
+      const selector = raw.trim().toLowerCase();
+      if (/^([a-z][a-z0-9]*)?(\.[\w-]+)?$/.test(selector) && selector !== "")
+        sheet.set(selector, { ...sheet.get(selector), ...gaps });
     }
   }
-  return { tags, classes, qualified };
+  return sheet;
 }
 
-/** Whether an element's margin is set, inline or by the message's sheet: it is not spaced the browser's way. */
-function setsMargin(el: El, style: Map<string, string>, sheet: Sheet): boolean {
-  if ([...style.keys()].some((k) => k === "margin" || k.startsWith("margin-")))
-    return true;
-  if (sheet.tags.has(el.name)) return true;
-  for (const cls of (el.attrs.class ?? "").toLowerCase().split(/\s+/)) {
-    if (cls === "") continue;
-    if (sheet.classes.has(cls) || sheet.qualified.has(`${el.name}.${cls}`))
-      return true;
-  }
-  return false;
+/** Where an element is set off by a blank line: its tag's default, then the message's sheet, then its own style. */
+function gapsOf(el: El, style: Map<string, string>, sheet: Sheet): Gaps {
+  if (!SPACED.has(el.name)) return {};
+  const classes = (el.attrs.class ?? "").toLowerCase().split(/\s+/);
+  return Object.assign(
+    { before: true, after: true },
+    sheet.get(el.name),
+    ...classes.map((c) => sheet.get(`.${c}`)),
+    ...classes.map((c) => sheet.get(`${el.name}.${c}`)),
+    gapsIn(style),
+  ) as Gaps;
 }
 
 // ── colours ─────────────────────────────────────────────────────────────
@@ -335,14 +391,16 @@ const TOKEN_HSL = Object.entries(EMAIL_TEXT_COLORS)
  * A colour as the nearest text-colour token, by hue first (a sender's pure
  * #d00 is red, though far from our muted red in RGB), or `default` for what
  * reads as plain text: near black, a very light colour, an unparsed value.
- * A grey of middle lightness is `gray`.
+ * What has next to no colour is a grey — a site's text is often a tinted one
+ * (`#1f2937`) — and a grey is `gray` at middle lightness, else plain text.
  */
 export function nearestColorToken(value: string): ColorToken {
   const rgb = rgbOf(value);
   if (rgb === null) return "default";
   const [h, s, l] = hslOf(rgb);
   if (l < 0.15 || l > 0.9) return "default";
-  if (s < 0.15) return l < 0.35 ? "default" : "gray";
+  const chroma = (Math.max(...rgb) - Math.min(...rgb)) / 255;
+  if (chroma < 0.155) return l < 0.35 || l > 0.75 ? "default" : "gray";
   let best: ColorToken = "default";
   let bestDistance = Infinity;
   for (const [token, [th, ts, tl]] of TOKEN_HSL) {
@@ -364,17 +422,31 @@ interface Inline {
   marks: ReadonlySet<Mark>;
   link?: string;
   color?: ColorToken;
+  /** What is drawn as written (`white-space`): nothing, the newlines, or the spaces too. */
+  kept: "nothing" | "newlines" | "all";
+  /** How many lists it is in. */
+  listDepth: number;
+  /** In a Word list paragraph, whose drawn marker is not its text. */
+  inWordItem: boolean;
 }
 
 /** A link a recipient may follow: web and mail addresses only. */
 function safeHref(href: string | undefined): string | undefined {
-  const h = href?.trim();
+  // As a browser reads an address: no newline or tab in it counts.
+  const h = href?.replace(/[\t\r\n]/g, "").trim();
   return h !== undefined && /^(https?:|mailto:)/i.test(h) ? h : undefined;
 }
 
 function inlineOf(el: El, style: Map<string, string>, outer: Inline): Inline {
   const marks = new Set(outer.marks);
-  let { link, color } = outer;
+  let { link, color, kept } = outer;
+  const space = style.get("white-space-collapse") ?? style.get("white-space");
+  if (space !== undefined && !/^(inherit|unset|revert)/.test(space))
+    kept = /^(pre-line|preserve-breaks)/.test(space)
+      ? "newlines"
+      : /^(pre|break-spaces)/.test(space)
+        ? "all"
+        : "nothing";
   const tagMark = MARK_TAGS[el.name];
   if (tagMark) marks.add(tagMark);
   const weight = style.get("font-weight");
@@ -387,13 +459,18 @@ function inlineOf(el: El, style: Map<string, string>, outer: Inline): Inline {
   else if (fontStyle === "normal") marks.delete("italic");
   const decoration =
     style.get("text-decoration") ?? style.get("text-decoration-line");
-  if (decoration?.includes("underline")) marks.add("underline");
+  const underlined = decoration?.includes("underline") ?? false;
   if (decoration?.includes("line-through")) marks.add("strikethrough");
   if (el.name === "a") {
     link = safeHref(el.attrs.href);
-    // A link's own colour is the sender's link style, not a colour written.
-    return { sheet: outer.sheet, marks, link, color };
+    // A link's own colour and underline are the sender's link style, not
+    // formatting written.
+    return { ...outer, marks, link, kept };
   }
+  // Google Docs writes that link style on a span inside the link.
+  if (outer.link !== undefined && underlined && style.has("color"))
+    return { ...outer, marks, kept };
+  if (underlined) marks.add("underline");
   const written =
     style.get("color") ?? (el.name === "font" ? el.attrs.color : undefined);
   // `inherit` and its kin keep the colour around it.
@@ -402,7 +479,7 @@ function inlineOf(el: El, style: Map<string, string>, outer: Inline): Inline {
     !/^(inherit|currentcolor|initial|unset|revert)$/i.test(written.trim())
   )
     color = nearestColorToken(written);
-  return { sheet: outer.sheet, marks, link, color };
+  return { ...outer, marks, link, color, kept };
 }
 
 function runOf(text: string, inline: Inline): TextRun {
@@ -422,6 +499,9 @@ const textBlock = (runs: RichText): SerializedBlock => ({
   children: [],
 });
 
+const isListItem = (b: SerializedBlock | undefined): b is SerializedBlock =>
+  b?.type === "bulleted-list" || b?.type === "numbered-list";
+
 const isEmptyText = (b: SerializedBlock | undefined) =>
   b !== undefined &&
   b.type === "text" &&
@@ -436,6 +516,8 @@ class Frame {
   line: TextRun[] | null = null;
   /** A blank line is owed before the next block (a spaced block ended or starts). */
   gap = false;
+  /** The last thing drawn is a kept newline: another one is a blank line, not the source's. */
+  private broken = false;
   constructor(
     readonly blocks: SerializedBlock[],
     readonly spaced: boolean,
@@ -457,6 +539,34 @@ class Frame {
   }
 
   text(text: string, inline: Inline): void {
+    // Between two blocks, newlines are the source's own.
+    const betweenBlocks =
+      this.line === null &&
+      !this.broken &&
+      text.includes("\n") &&
+      text.trim() === "";
+    if (inline.kept === "nothing" || betweenBlocks) {
+      this.collapsed(text, inline);
+      return;
+    }
+    text.split(/\r\n?|\n/).forEach((part, i) => {
+      if (i > 0) {
+        this.lineBreak();
+        this.broken = true;
+      }
+      if (inline.kept === "newlines") this.collapsed(part, inline);
+      // A kept space is a non-breaking one until `flush`, so none collapses.
+      else if (part !== "")
+        (this.line ??= []).push(
+          runOf(
+            part.replace(/\t/g, "    ").replace(/[ \f]/g, "\u00a0"),
+            inline,
+          ),
+        );
+    });
+  }
+
+  private collapsed(text: string, inline: Inline): void {
     let t = text.replace(/[ \t\n\r\f]+/g, " ");
     const prev = this.line?.at(-1)?.text;
     if (this.line === null || prev === undefined || prev.endsWith(" "))
@@ -471,6 +581,7 @@ class Frame {
    * how Outlook writes one). A non-breaking space is a space in the text.
    */
   flush(): void {
+    this.broken = false;
     const line = this.line;
     this.line = null;
     if (line === null) return;
@@ -503,6 +614,25 @@ class Frame {
     this.head = null;
     this.push(block);
   }
+
+  /**
+   * Starts a list item said to be `level` deep (1 is a list of this container)
+   * by what is not its nesting: Word's `mso-list`, an `aria-level`. It joins
+   * the items before it as deep as they go.
+   */
+  item(item: SerializedBlock, level: number): void {
+    this.flush();
+    let into = this.blocks;
+    for (let l = 1; l < level && isListItem(into.at(-1)); l++)
+      into = into.at(-1)!.children;
+    if (into === this.blocks) {
+      this.block(item);
+      return;
+    }
+    this.head = null;
+    this.gap = false;
+    into.push(item);
+  }
 }
 
 /** The text of a `<pre>`, as written (a `<br>` a newline). */
@@ -518,6 +648,71 @@ function preText(nodes: readonly Node[]): string {
             : preText(n.children),
     )
     .join("");
+}
+
+/** A Word list paragraph's marker as drawn (`·`, `1.`, `a)`), or null without one. */
+function wordMarker(nodes: readonly Node[]): string | null {
+  for (const n of nodes) {
+    if (n.kind === "text") continue;
+    const marker = isWordMarker(styleOf(n))
+      ? markerText(n)
+      : wordMarker(n.children);
+    if (marker !== null) return marker;
+  }
+  return null;
+}
+
+const isWordMarker = (style: Map<string, string>) =>
+  style.get("mso-list") === "ignore";
+const markerText = (el: El) => preText(el.children).trim();
+
+/** Whether a drawn marker counts (`1.`, `a)`, `(iv)`, `1.2`): Word says it no other way in the item itself. */
+const isOrdinal = (marker: string) =>
+  /^\(?[a-z\d]+(\.[a-z\d]+)*[.)]$|^\d+(\.\d+)*$/i.test(marker);
+
+/** One list item, its first line its text and the rest its children. */
+function walkItem(
+  type: SerializedBlock["type"],
+  level: number,
+  nodes: readonly Node[],
+  frame: Frame,
+  inline: Inline,
+): void {
+  const item: SerializedBlock = {
+    type,
+    data: { text: [] },
+    expanded: true,
+    children: [],
+  };
+  frame.item(item, level);
+  const sub = new Frame(item.children, false, item);
+  walk(nodes, sub, inline);
+  sub.flush();
+  trimEnd(item.children);
+}
+
+/** The deepest level an item can say it is: Word's own limit. Nesting is walked by recursion, so it is bounded. */
+const MAX_LEVEL = 9;
+
+/** How much deeper than its `<li>` an item says it is, from 1: Word for the web writes each item as a list of its own. */
+const levelOf = (li: El, depth: number) =>
+  Math.max(
+    1,
+    Math.min(
+      MAX_LEVEL,
+      Number(li.attrs["aria-level"] ?? li.attrs["data-aria-level"] ?? depth),
+    ) -
+      depth +
+      1 || 1,
+  );
+
+/** The text of blocks, theirs and their children's, in order. */
+function textsOf(blocks: readonly SerializedBlock[]): RichText[] {
+  return blocks.flatMap((b) => {
+    const { text, code } = b.data as { text?: RichText; code?: string };
+    const own = text ?? (code ? [{ text: code.replace(/\s+/g, " ") }] : []);
+    return [...(own.length > 0 ? [own] : []), ...textsOf(b.children)];
+  });
 }
 
 /** Trailing blank lines out of a container. */
@@ -536,8 +731,35 @@ function walk(nodes: readonly Node[], frame: Frame, inline: Inline): void {
     if (SKIPPED.has(el.name)) continue;
     const style = styleOf(el);
     if (hidden(style)) continue;
-    const spaced = SPACED.has(el.name) && !setsMargin(el, style, inline.sheet);
+    const gaps = gapsOf(el, style, inline.sheet);
     const inner = inlineOf(el, style, inline);
+    if (isWordMarker(style)) {
+      // Not a list item's (a numbered heading's): the number is only here.
+      if (!inline.inWordItem) frame.text(`${markerText(el)} `, inline);
+      continue;
+    }
+    const wordLevel =
+      el.name === "p" || el.name === "div"
+        ? /\blevel(\d+)/.exec(style.get("mso-list") ?? "")?.[1]
+        : undefined;
+    // In a real list, its item is the list's.
+    if (wordLevel !== undefined && inline.listDepth === 0) {
+      frame.flush();
+      // Items of one list follow each other, whatever their margins.
+      frame.gap =
+        !isListItem(frame.blocks.at(-1)) && (frame.gap || !!gaps.before);
+      walkItem(
+        isOrdinal(wordMarker(el.children) ?? "")
+          ? "numbered-list"
+          : "bulleted-list",
+        Math.min(MAX_LEVEL, Number(wordLevel)),
+        el.children,
+        frame,
+        { ...inner, listDepth: 1, inWordItem: true },
+      );
+      if (gaps.after) frame.gap = true;
+      continue;
+    }
     if (el.name === "br") {
       frame.lineBreak();
       continue;
@@ -548,7 +770,7 @@ function walk(nodes: readonly Node[], frame: Frame, inline: Inline): void {
     }
     if (el.name === "pre") {
       frame.flush();
-      if (spaced) frame.gap = true;
+      if (gaps.before) frame.gap = true;
       frame.block({
         type: "code-block",
         data: {
@@ -557,13 +779,13 @@ function walk(nodes: readonly Node[], frame: Frame, inline: Inline): void {
         expanded: true,
         children: [],
       });
-      if (spaced) frame.gap = true;
+      if (gaps.after) frame.gap = true;
       continue;
     }
     const heading = HEADINGS[el.name];
     if (heading !== undefined) {
       frame.flush();
-      if (spaced) frame.gap = true;
+      if (gaps.before) frame.gap = true;
       const runs: SerializedBlock[] = [];
       const sub = new Frame(runs, false);
       walk(el.children, sub, {
@@ -571,10 +793,7 @@ function walk(nodes: readonly Node[], frame: Frame, inline: Inline): void {
         marks: new Set([...inner.marks].filter((m) => m !== "bold")),
       });
       sub.flush();
-      const text = runs.flatMap((b) => {
-        const t = (b.data as { text?: RichText }).text ?? [];
-        return t.length === 0 ? [] : [t];
-      });
+      const text = textsOf(runs);
       if (text.length > 0)
         frame.block({
           type: heading,
@@ -586,19 +805,23 @@ function walk(nodes: readonly Node[], frame: Frame, inline: Inline): void {
           expanded: true,
           children: [],
         });
-      if (spaced) frame.gap = true;
+      if (gaps.after) frame.gap = true;
       continue;
     }
     if (el.name === "ul" || el.name === "ol") {
       frame.flush();
-      if (spaced) frame.gap = true;
+      if (gaps.before) frame.gap = true;
       const type = el.name === "ul" ? "bulleted-list" : "numbered-list";
+      const depth = inline.listDepth + 1;
+      const inList: Inline = { ...inner, listDepth: depth };
       for (const child of el.children) {
         if (child.kind === "text") {
           if (child.text.trim() !== "")
             frame.block({
               type,
-              data: { text: [{ text: child.text.trim() }] },
+              data: {
+                text: [{ text: child.text.trim().replace(/\s+/g, " ") }],
+              },
               expanded: true,
               children: [],
             });
@@ -613,33 +836,33 @@ function walk(nodes: readonly Node[], frame: Frame, inline: Inline): void {
           previous?.type === type
         ) {
           const sub = new Frame(previous.children, false);
-          walk([child], sub, inner);
+          walk([child], sub, inList);
           sub.flush();
           trimEnd(previous.children);
           continue;
         }
-        const item: SerializedBlock = {
+        walkItem(
           type,
-          data: { text: [] },
-          expanded: true,
-          children: [],
-        };
-        frame.block(item);
-        const sub = new Frame(item.children, false, item);
-        walk(
+          child.name === "li" ? levelOf(child, depth) : 1,
           child.name === "li" ? child.children : [child],
-          sub,
-          inlineOf(child, styleOf(child), inner),
+          frame,
+          inlineOf(child, styleOf(child), inList),
         );
-        sub.flush();
-        trimEnd(item.children);
       }
-      if (spaced) frame.gap = true;
+      if (gaps.after) frame.gap = true;
+      continue;
+    }
+    // An item copied without its list.
+    if (el.name === "li") {
+      walkItem("bulleted-list", levelOf(el, 1), el.children, frame, {
+        ...inner,
+        listDepth: 1,
+      });
       continue;
     }
     if (el.name === "blockquote") {
       frame.flush();
-      if (spaced) frame.gap = true;
+      if (gaps.before) frame.gap = true;
       const children: SerializedBlock[] = [];
       const sub = new Frame(children, true);
       walk(el.children, sub, inner);
@@ -648,15 +871,15 @@ function walk(nodes: readonly Node[], frame: Frame, inline: Inline): void {
       while (isEmptyText(children[0])) children.shift();
       if (children.length > 0)
         frame.block({ type: "quote", data: {}, expanded: true, children });
-      if (spaced) frame.gap = true;
+      if (gaps.after) frame.gap = true;
       continue;
     }
     if (BLOCKS.has(el.name)) {
       frame.flush();
-      if (spaced) frame.gap = true;
+      if (gaps.before) frame.gap = true;
       walk(el.children, frame, inner);
       frame.flush();
-      if (spaced) frame.gap = true;
+      if (gaps.after) frame.gap = true;
       continue;
     }
     walk(el.children, frame, inner);
@@ -673,7 +896,13 @@ export function emailHtmlToForest(html: string): SerializedBlock[] {
   const blocks: SerializedBlock[] = [];
   const frame = new Frame(blocks, true);
   const { root, sheet } = parseTree(html);
-  walk(root.children, frame, { sheet, marks: new Set() });
+  walk(root.children, frame, {
+    sheet,
+    marks: new Set(),
+    kept: "nothing",
+    listDepth: 0,
+    inWordItem: false,
+  });
   frame.flush();
   trimEnd(blocks);
   while (isEmptyText(blocks[0])) blocks.shift();

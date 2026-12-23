@@ -6,6 +6,16 @@ import {
 } from "./dialect";
 import type { DocumentDialect } from "./dialect";
 import { EMAIL_TEXT_COLORS, forestToEmailHtml } from "./email";
+import {
+  GOOGLE_DOCS_HTML,
+  GOOGLE_DOCS_TEXT,
+  WEB_PAGE_HTML,
+  WEB_PAGE_TEXT,
+  WORD_HTML,
+  WORD_TEXT,
+  WORD_WEB_HTML,
+  WORD_WEB_TEXT,
+} from "./clipboard-samples";
 import { emailHtmlToForest, nearestColorToken } from "./email-html";
 
 const MAIL: DocumentDialect = {
@@ -119,6 +129,98 @@ describe("emailHtmlToForest", () => {
   });
 });
 
+describe("another app's clipboard (samples written by hand)", () => {
+  it.each([
+    ["a web page", WEB_PAGE_HTML, WEB_PAGE_TEXT],
+    ["Google Docs", GOOGLE_DOCS_HTML, GOOGLE_DOCS_TEXT],
+    ["Word", WORD_HTML, WORD_TEXT],
+    ["Word for the web", WORD_WEB_HTML, WORD_WEB_TEXT],
+  ])("%s", (_, html, text) => {
+    expect(read(html)).toBe(text);
+  });
+
+  it("keeps the spaces a pre-wrap text has, and its newlines", () => {
+    expect(
+      read('<p style="margin:0;white-space:pre-wrap">a  b\nc</p>\n<p>d</p>'),
+    ).toBe("a  b\nc\n\nd");
+  });
+
+  it("reads items copied without their list as items", () => {
+    expect(read("<li>a</li><li>b</li>")).toBe("* a\n* b");
+  });
+
+  it("sets a paragraph off only by a margin of half a line", () => {
+    expect(
+      read(
+        '<p style="margin:0 0 16px">a</p><p style="margin:2px 0">b</p><p style="margin:0">c</p>',
+      ),
+    ).toBe("a\n\nb\nc");
+  });
+
+  it("keeps a pre-wrap text's newlines between two tags or entities", () => {
+    expect(
+      read(
+        '<span style="white-space:pre-wrap">Hello </span><b>Ann</b><span style="white-space:pre-wrap">\n\n  </span><i>see</i>',
+      ),
+    ).toBe("Hello **Ann**\n\n\\  *see*");
+    expect(
+      read(
+        '<div style="white-space:pre"><span>a\n</span><span>\n  </span><span>b\n</span></div>\n<div>c</div>',
+      ),
+    ).toBe("a\n\n\\  b\nc");
+    expect(read('<div style="white-space:pre">a&amp;\n&amp;b</div>')).toBe(
+      "a&\n&b",
+    );
+    expect(read('<div style="white-space:pre-line">a  b\nc</div>')).toBe(
+      "a b\nc",
+    );
+  });
+
+  it("takes newlines out of an address", () => {
+    expect(read('<a href="https://x.example/\n---\nfoo">u</a>')).toBe(
+      "[u](https://x.example/---foo)",
+    );
+  });
+
+  it("loses nor reorders no text", () => {
+    expect(
+      read("<h1>a<ul><li>b<ul><li>c</li></ul></li></ul><pre>d</pre></h1>"),
+    ).toBe("# a b c d");
+    expect(
+      read('<ul style="margin:0"><li>a</li></ul>text<li aria-level="2">b</li>'),
+    ).toBe("* a\ntext\n* b");
+  });
+
+  it("leaves out a sheet's margins for print", () => {
+    expect(
+      read(
+        "<style>p{margin:0}@media print{p{margin:20px}p{margin:30px}}</style><p>a</p><p>b</p>",
+      ),
+    ).toBe("a\nb");
+  });
+
+  it("bounds the levels items say they have", () => {
+    const items = Array.from(
+      { length: 10_000 },
+      (_, i) =>
+        `<li aria-level="${i + 1}">x</li><p style="mso-list:l0 level${i + 1}">x</p>`,
+    );
+    const text = read(items.join(""));
+    expect(text.match(/x/g)).toHaveLength(20_000);
+    expect(Math.max(...text.split("\n").map((l) => l.search(/\S/)))).toBe(16);
+  });
+
+  it("reads hostile sheets and styles in no time", () => {
+    const n = 300_000;
+    const started = performance.now();
+    for (const css of ["a".repeat(n), "/*".repeat(n), "{".repeat(n)])
+      expect(read(`<style>${css}</style><p>x</p>`)).toBe("x");
+    expect(read(`<p style="margin:${"1".repeat(n)}">x</p>`)).toBe("x");
+    // Quadratic, any of them takes minutes.
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+});
+
 describe("nearestColorToken", () => {
   it("snaps to a token, keeps text colours default", () => {
     for (const [token, hex] of Object.entries(EMAIL_TEXT_COLORS))
@@ -129,6 +231,10 @@ describe("nearestColorToken", () => {
     expect(nearestColorToken("#888")).toBe("gray");
     expect(nearestColorToken("#000")).toBe("default");
     expect(nearestColorToken("#222")).toBe("default");
+    // A site's tinted text colours: slate, on light and on dark.
+    expect(nearestColorToken("#1f2937")).toBe("default");
+    expect(nearestColorToken("#cbd5e1")).toBe("default");
+    expect(nearestColorToken("#64748b")).toBe("gray");
     expect(nearestColorToken("currentColor")).toBe("default");
   });
 });

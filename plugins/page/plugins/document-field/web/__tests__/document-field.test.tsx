@@ -567,7 +567,7 @@ describe("copying out of Rich", () => {
     expect(changes.at(-1)).toBe(text);
   });
 
-  it("its HTML alone pastes its text, no number in it", async () => {
+  it("its HTML alone pastes back whole too", async () => {
     const { rich } = mount("1. a\n  * x\n2. b");
     const data = copy(rich, [0, 0], [2, 1]);
     const { rich: target, changes } = mount("");
@@ -575,7 +575,7 @@ describe("copying out of Rich", () => {
       paste(target, { "text/html": data["text/html"] });
       await flush();
     });
-    expect(changes.at(-1)).toBe("a\nx\nb");
+    expect(changes.at(-1)).toBe("1. a\n  * x\n2. b");
   });
 
   it("still does after its app was hidden and shown again", async () => {
