@@ -508,6 +508,25 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
     default: "var(--foreground)",
     label: "Outline control hover text",
   },
+  // A `frame` Button's look (its hairline, its words at rest and its hairline
+  // under the pointer or while its popover is open). Defaults = what it always
+  // wore: the `border` hairline, the words it inherits (`currentColor`) and the
+  // same hairline on hover. A theme drawing a quiet framed button (muted words
+  // brought to the ink on hover, the edge with them) sets
+  // `var(--muted-foreground)` / `var(--foreground)`. Its hover words are the
+  // `foreground`, as always; its edge width is shape `borderFrame`.
+  frameBorder: {
+    default: "var(--border)",
+    label: "Frame control border",
+  },
+  frameForeground: {
+    default: "currentColor",
+    label: "Frame control text",
+  },
+  frameHoverBorder: {
+    default: "var(--frame-border)",
+    label: "Frame control hover border",
+  },
   // The round primary action's fill and glyph (`icon-button`'s
   // `PrimaryActionLook`: a card's Play, a player's transport Play). Default =
   // the accent button's pair; a theme drawing it in the page ink (an inverse

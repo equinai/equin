@@ -30,6 +30,7 @@ const REPRESENTATIVE: Record<string, string> = {
   rounded: "rounded-md",
   z: "z-10",
   "font-size": "text-sm",
+  "border-w": "border-2",
   "backdrop-filter": "backdrop-filter-none",
   "backdrop-blur": "backdrop-blur-md",
   "backdrop-brightness": "backdrop-brightness-50",

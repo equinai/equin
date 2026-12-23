@@ -38,6 +38,10 @@ export const shapeGroup = defineTokenGroup("shape", {
     label: "Inline code radius",
   },
   borderCode: { default: "0px", label: "Inline code border width" },
+  // A `frame` Button's hairline width (`hairline-frame`). Default = the 1px
+  // every bordered Button wears; its colours are the palette's `frameBorder` /
+  // `frameHoverBorder`.
+  borderFrame: { default: "1px", label: "Frame control border width" },
   // The extra inline room a fully-rounded end needs over a rectangle's corner,
   // added on top of the control size's own padding (`controlPad*`) on every
   // side that is a pill end — both sides of a pill button or chip, the outer

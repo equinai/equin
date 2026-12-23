@@ -99,6 +99,27 @@ const NARROW_SEARCH_WIDTH_CLASS =
   "w-[var(--search-width-narrow,var(--search-width))]";
 
 /**
+ * `searchYield: first`: the field's lane is ONE grid track,
+ * `minmax(searchWidthMin, searchWidth)`, in place of a width — so the field
+ * asks for `searchWidth` (its max-content) and can go down to
+ * `searchWidthMin` (its min-content), which is what lets the tools pill
+ * around it be the first cell to give ({@link PillsToolbar}). Neither a
+ * width nor a flex basis says both: a width is rigid in the pill's
+ * min-content, and Chromium sizes a pill from its items' content, never
+ * their basis (the field then asked for its input's default ~204px). It
+ * replaces every lane above, the narrow stages' too: it follows the room
+ * the row really has, a capped column's included. The wrapper's one in-flow
+ * child is the input (its glyph, hint and clear button are pinned). `never`
+ * (the default) draws none of it.
+ */
+// eslint-disable-next-line layout/no-adhoc-layout -- a lane that asks for one width and gives down to another, which no layout primitive names: a one-track grid is the CSS that has both a min-content and a max-content of its own
+const SEARCH_YIELD_CLASS = cn(
+  "[@container_style(--search-yield:first)]:w-auto",
+  "[@container_style(--search-yield:first)]:grid",
+  "[@container_style(--search-yield:first)]:grid-cols-[minmax(var(--search-width-min),var(--search-width))]",
+);
+
+/**
  * Where the band's width falls among the breakpoints above — all the toolbar
  * reads of its width, so the band's measure commits only when it crosses one.
  * A raw pixel width re-rendered the toolbar (its search input included) on
@@ -150,6 +171,11 @@ const SEARCH_HINT_CLASS =
 
 const SEARCH_WELL_CLASS =
   "control-search rounded-search border-search-border bg-search-fill dark:bg-search-fill pl-search-text text-search-ink placeholder:text-search-placeholder-ink";
+/** The yielding lane's floor on the input itself: the same `searchWidthMin`
+ *  its track has, stated where the views pill can read how much the field may
+ *  still give (`useViewsFit`, pills-toolbar). */
+const SEARCH_WELL_YIELD_CLASS =
+  "[@container_style(--search-yield:first)]:min-w-(--search-width-min)";
 const SEARCH_GLYPH_CLASS =
   "[&>:first-child]:text-search-icon-ink [&>:first-child_svg]:size-search-icon";
 
@@ -382,6 +408,15 @@ export function DataViewToolbar({
   // body role a pill-filling field draws.
   const pickSearch = appearance !== "bare";
   const searchPick = DATA_VIEW_PICKS.search;
+  // May the lane give first (`searchYield: first`)? The field alone in its
+  // cell: a suggestions panel's wider lane and a trailing control keep their
+  // fixed lane. In flow only: an overlay pill stays rigid (PillsRow).
+  const yields =
+    !compact &&
+    !floating &&
+    appearance !== "bare" &&
+    searchSuggestions === undefined &&
+    searchTrailing === undefined;
   const searchField = (
     <SearchInput
       ref={searchFieldRef}
@@ -391,6 +426,7 @@ export function DataViewToolbar({
             className: cn(
               rolePickClass(searchPick.fallback),
               appearance === "filled" && SEARCH_WELL_CLASS,
+              yields && SEARCH_WELL_YIELD_CLASS,
             ),
           }
         : {})}
@@ -433,6 +469,7 @@ export function DataViewToolbar({
                   : narrow
                     ? NARROW_SEARCH_WIDTH_CLASS
                     : "w-search",
+              yields && SEARCH_YIELD_CLASS,
             )
           : undefined
       }

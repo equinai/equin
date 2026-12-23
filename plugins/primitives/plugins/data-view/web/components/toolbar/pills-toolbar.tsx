@@ -70,7 +70,8 @@ const FLAT_PILL_CLASS = cn(
  * click-through band when `overlay`; flat on an in-flow band by default
  * ({@link FLAT_PILL_CLASS}). `give` makes it the cell that yields
  * (and scrolls its content sideways) when the row runs out of room; every
- * other pill is rigid. `className` lands on the pill's surface (a reveal
+ * other pill is rigid (the tools pill gives first where the theme says
+ * `searchYield: first`). `className` lands on the pill's surface (a reveal
  * class, for a pill that is hidden at rest). `part` stamps the surface's
  * `data-part` (`dv.views-pill` / `dv.tools-pill`). Its padding and item gap
  * are the data-view token group's `pillPadX/Y` / `pillGap` (`2xs` by default).
@@ -81,8 +82,8 @@ export function ToolbarPill(props: {
   label: string;
   part: DataViewPart;
   className?: string;
-  /** The yielding pill's scroller (its content box): measured by a views
-   *  pill that folds ({@link PillsRow}'s `foldedViews`). */
+  /** The pill's content box (the yielding pill's scroller): measured by a
+   *  views pill that folds ({@link PillsRow}'s `foldedViews`). */
   bodyRef?: Ref<HTMLElement>;
   children: ReactNode;
 }): ReactNode {
@@ -110,7 +111,9 @@ export function ToolbarPill(props: {
       <Line className="gap-pill">{children}</Line>
     </Scroll>
   ) : (
-    <Line className="gap-pill">{children}</Line>
+    <Line ref={bodyRef} className="gap-pill">
+      {children}
+    </Line>
   );
   const surface = (
     <Surface
@@ -149,6 +152,22 @@ const FOLDED_STRIP_HOLDER_STYLE: CSSProperties = { width: "max-content" };
  */
 const LANE_GROW: CSSProperties = { flexGrow: 1 };
 
+function searchFieldIn(tools: HTMLElement | null): Element | null {
+  return tools?.querySelector('[data-part="dv.search"]') ?? null;
+}
+
+/**
+ * How much narrower the search field in `tools` can still get: its width over
+ * its own `min-width`, which only a yielding field has (`searchYield: first`,
+ * `SEARCH_WELL_YIELD_CLASS`); 0 for a fixed lane or no field.
+ */
+function searchGivePx(tools: HTMLElement | null): number {
+  const field = searchFieldIn(tools);
+  if (!field) return 0;
+  const least = lengthPx(getComputedStyle(field).minWidth);
+  return least > 0 ? Math.max(0, layoutWidthPx(field) - least) : 0;
+}
+
 /**
  * Whether the views strip fits the room its row leaves the views pill. That
  * room is the LANE — the pill and the slack after it, one box taking the
@@ -165,6 +184,11 @@ const LANE_GROW: CSSProperties = { flexGrow: 1 };
  * unfolded one, and it is as wide whenever it has room for the strip. So
  * "overflows unfolded" implies "overflows folded", and "fits folded"
  * implies "fits unfolded".
+ *
+ * A search field that gives first (`searchYield: first`) still holds room the
+ * strip would get: folded, the chip leaves the field its full width, so the
+ * lane alone would read too short for a strip that fits once the field has
+ * shrunk. What the field can still give counts as room in both forms.
  *
  * Never a sum of the pill and the slack read separately, and never
  * `offsetWidth`: each box rounded on its own, the room read 368 px drawn as
@@ -183,18 +207,23 @@ function useViewsFit(enabled: boolean): {
   setLane: (el: HTMLElement | null) => void;
   /** What shares the scroller's line with the strip (an overlay's lead). */
   setLead: (el: HTMLElement | null) => void;
+  /** The tools pill's content box, holding the search field. */
+  setTools: (el: HTMLElement | null) => void;
 } {
   const [lead, setLead] = useState<HTMLElement | null>(null);
   const [probe, setProbe] = useState<HTMLElement | null>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
   const [lane, setLane] = useState<HTMLElement | null>(null);
+  const [tools, setTools] = useState<HTMLElement | null>(null);
   const [overflows, setOverflows] = useState(false);
   useResizeObserver(
     () =>
       enabled && probe && body && lane
-        ? lead
-          ? [probe, body, lane, lead]
-          : [probe, body, lane]
+        ? // The field beside its box: a tool leaving the pill widens the field
+          // while the pill and the lane keep their widths.
+          [probe, body, lane, lead, tools, searchFieldIn(tools)].filter(
+            (el) => el !== null,
+          )
         : null,
     () => {
       if (!enabled || !probe || !body || !lane) return;
@@ -216,9 +245,12 @@ function useViewsFit(enabled: boolean): {
           ? layoutWidthPx(lead) +
             lengthPx(getComputedStyle(lead.parentElement).columnGap)
           : 0;
-      setOverflows(layoutWidthPx(probe) + beside + chrome > room + 0.5);
+      setOverflows(
+        layoutWidthPx(probe) + beside + chrome >
+          room + searchGivePx(tools) + 0.5,
+      );
     },
-    { beforePaint: true, deps: [enabled, probe, body, lane, lead] },
+    { beforePaint: true, deps: [enabled, probe, body, lane, lead, tools] },
   );
   return {
     folded: enabled && overflows,
@@ -226,6 +258,7 @@ function useViewsFit(enabled: boolean): {
     setBody,
     setLane,
     setLead,
+    setTools,
   };
 }
 
@@ -246,7 +279,8 @@ const toolbarControlSize = {
  * when declared, on a row of their own below). Both pills
  * (flat by default, see {@link ToolbarPill}) sit at ONE control size (`sm`,
  * its height the `toolbarControlH` token), so they are the same height and centred on one line at every width; the
- * views pill is the one cell that gives (it scrolls sideways), the row never
+ * views pill is the one cell that gives (it scrolls sideways) — after the
+ * search field, where the theme says `searchYield: first` — and the row never
  * wraps.
  *
  * `views` / `tools` `null` ⇒ that pill is not drawn at all (no empty pill).
@@ -280,7 +314,7 @@ export function PillsRow(
     tools,
     trailing,
   } = props;
-  const { folded, setProbe, setBody, setLane, setLead } = useViewsFit(
+  const { folded, setProbe, setBody, setLane, setLead, setTools } = useViewsFit(
     foldedViews != null && views != null,
   );
   const viewsContent =
@@ -343,7 +377,13 @@ export function PillsRow(
         )}
       </Line>
       {tools == null ? null : (
-        <ToolbarPill overlay={overlay} label="Tools" part="dv.tools-pill">
+        <ToolbarPill
+          overlay={overlay}
+          label="Tools"
+          part="dv.tools-pill"
+          bodyRef={setTools}
+          className={overlay ? undefined : TOOLS_YIELD_CLASS}
+        >
           {tools}
         </ToolbarPill>
       )}
@@ -413,6 +453,20 @@ const TOOLBAR_SPAN_CLASS = cn(
   "[@container_style(--toolbar-span:column)]:mx-auto",
   "[@container_style(--toolbar-span:column)]:w-full",
   "[@container_style(--toolbar-span:column)]:max-w-(--dv-measure)",
+);
+
+/**
+ * `searchYield: first`: the tools pill is the cell that gives first (a
+ * weight of 10000 against the title's and the views lane's 1: a flex row
+ * splits a shortage by weight, and at a mock's `flex: 0 100 …` the lane still
+ * lost over half a pixel, enough to fold the views early), down to its own
+ * min-content — its search field at `searchWidthMin` (`SEARCH_YIELD_CLASS`,
+ * data-view-toolbar), every built-in tool rigid (a caller's `actions` that
+ * can shrink shares the squeeze). `never` (the default): rigid, as every pill.
+ */
+// eslint-disable-next-line layout/no-adhoc-layout -- an ORDER of giving (this cell before the title and the views lane), which yield / rigid cannot say: they answer whether a cell gives, not which gives first
+const TOOLS_YIELD_CLASS = cn(
+  "[@container_style(--search-yield:first)]:shrink-10000",
 );
 
 /**

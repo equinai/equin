@@ -378,6 +378,9 @@
     --color-primary-action-foreground: var(--primary-action-foreground);
     --color-code-border: var(--code-border);
     --color-toolbar-foreground: var(--toolbar-foreground);
+    --color-frame-border: var(--frame-border);
+    --color-frame-foreground: var(--frame-foreground);
+    --color-frame-hover-border: var(--frame-hover-border);
     --color-selected: var(--selected);
     --color-selected-foreground: var(--selected-foreground);
     /* A meter's track and fill (primitives/css/meter). */
@@ -1471,6 +1474,11 @@
 @utility rounded-r-inline-code { border-start-end-radius: var(--radius-code); border-end-end-radius: var(--radius-code); } /* twmerge: standalone -- Rounds only the end side of a two-part inline box; never combined with another radius class on the same element. */
 @utility hairline-tool-badge { border-width: var(--border-tool-badge); } /* twmerge: standalone -- Role border width for one element that sets no other border width. Not named border-*: tailwind-merge files any border-<word> as a border COLOR, so a colour class beside it would silently drop it. */
 @utility hairline-inline-code { border-width: var(--border-code); } /* twmerge: standalone -- Role border width for one element that sets no other border width. Not named border-*: tailwind-merge files any border-<word> as a border COLOR, so a colour class beside it would silently drop it. */
+/* A `frame` Button's hairline width (shape `borderFrame`, 1px by default).
+ * The Button's base class sets a width too (`border`), so the two exclude each
+ * other in cn() and the frame's, written later, wins.
+ * @twmerge group sg-hairline-frame excludes: border-w */
+@utility hairline-frame { border-width: var(--border-frame); } /* twmerge: sg-hairline-frame */
 /* A conversation row's in-flight op glyph (density `opStatusIcon`, default the
  * old size-3.5). */
 @utility size-op-status-icon { width: var(--op-status-icon); height: var(--op-status-icon); } /* twmerge: extend size */

@@ -75,8 +75,16 @@ const buttonVariants = cva(
         // to that surface's `--hover-fill`. `outline` paints a fill (the canvas,
         // or `input/30` in dark mode), which on any other surface — the app
         // chrome's graphite bar — shows as a lighter patch behind the label.
+        // Its hairline (colour at rest and on hover, width) and its words at
+        // rest are the palette's `frameBorder` / `frameHoverBorder` /
+        // `frameForeground` and shape `borderFrame` — defaults the `border`
+        // hairline, 1px, and the inherited words — so a theme draws a quiet
+        // framed button (muted words and edge, both to the ink on hover).
+        // The edge reads `--frame-edge`, which hover / open swap: a caller's
+        // own border colour (an accent hairline) or the pressed one replaces
+        // the reading class, so it holds in every state, as it always did.
         frame:
-          "border-border hover:bg-hover-fill hover:text-foreground aria-expanded:bg-hover-fill aria-expanded:text-foreground",
+          "hairline-frame border-(color:--frame-edge) [--frame-edge:var(--frame-border)] text-frame-foreground hover:[--frame-edge:var(--frame-hover-border)] hover:bg-hover-fill hover:text-foreground aria-expanded:[--frame-edge:var(--frame-hover-border)] aria-expanded:bg-hover-fill aria-expanded:text-foreground",
         // A control that FLOATS over content — a zoom chip on a canvas, a
         // "Dismiss all" under the toast stack, a jump-to-bottom over a feed. It
         // paints the overlay surface (`bg-popover`), which is solid in every

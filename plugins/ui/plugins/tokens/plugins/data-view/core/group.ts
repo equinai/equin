@@ -699,6 +699,20 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   // thumbnail size): its track's width (`w-24`).
   toolbarSliderWidth: { default: "6rem", label: "Toolbar slider width" },
   searchWidthNarrow: { default: "initial", label: "Search width (narrow)" },
+  // Whether the search lane gives way first when the toolbar's row runs
+  // short. `never` (the default): a fixed lane (`searchWidth`, and the narrow
+  // stages' lanes), so the title and the views give way, as always. `first`:
+  // the lane starts at `searchWidth` and shrinks, ahead of everything else
+  // in the row, down to `searchWidthMin` — a mock's `.find { flex: 0 100
+  // 240px; min-width: 110px }`. It follows the row's own width, so it holds
+  // on a row capped to the reading column (`toolbarSpan: column`), whose
+  // width the band's narrow stages do not read. In-flow rows only.
+  searchYield: {
+    default: "never",
+    label: "Search yields first",
+    values: ["never", "first"] as const,
+  },
+  searchWidthMin: { default: "8rem", label: "Search width (least)" },
   searchRadius: { default: "var(--radius)", label: "Search radius" },
   // The well's height; unset = the toolbar's control height
   // (`toolbarControlH`), as every other toolbar control.

@@ -86,6 +86,17 @@ The global UI kit — one cohesive design-system unit. It owns:
   own: like `ghost` it wears the surface it sits on and hovers to
   `--hover-fill`. Use it for a framed control on anything but the page canvas —
   `outline` paints the canvas (or `input/30` in dark mode) behind its label.
+  Its look is the theme's: the palette's `frameBorder` (hairline),
+  `frameHoverBorder` (hairline under the pointer / while open) and
+  `frameForeground` (words at rest; hover is the `foreground`), and shape
+  `borderFrame` (hairline width). Defaults = the `border` hairline, 1px, the
+  words it inherits — so a quiet framed button (muted words, a 1.5px edge, both
+  to the ink on hover) is a theme's (or a sub-theme's) values, never a
+  className. Its label size and corners are the control role's
+  (`fontSizeControl`, `radiusControl`). A caller's own border colour (an
+  accent hairline) holds at rest, on hover and while open: the variant's edge
+  reads `--frame-edge`, which only the hover / open states swap. A
+  ButtonGroup's seam stays 1px (`-ml-px`) whatever `borderFrame` says.
 - **`Button variant="floating"`** is the button that floats over content (a
   zoom chip on a canvas, "Dismiss all" under the toasts, jump-to-bottom). It
   paints the solid overlay fill (`bg-popover`) and carries its own shadow. Every
@@ -980,14 +991,14 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `useSingleLine`
     - `WithTooltip`
 - Cross-plugin:
-  - Uses tokens: 524 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 528 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×149
     - `ui/tokens/density` ×110
-    - `ui/tokens/color-palette` ×82
+    - `ui/tokens/color-palette` ×85
     - `ui/tokens/type-scale` ×56
     - `ui/tokens/sidebar-metrics` ×25
     - `ui/tokens/overlay` ×23
-    - `ui/tokens/shape` ×18
+    - `ui/tokens/shape` ×19
     - `ui/tokens/sidebar-palette` ×18
     - `ui/tokens/shadow` ×14
     - `ui/tokens/categorical` ×11

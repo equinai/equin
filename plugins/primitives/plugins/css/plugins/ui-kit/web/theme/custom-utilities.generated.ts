@@ -131,6 +131,7 @@ export const CUSTOM_UTILITY_REGISTRY = [
   { classes: ["rounded-l-inline-code"], standalone: true, reason: "Rounds only the start side of a two-part inline box; never combined with another radius class on the same element." },
   { classes: ["rounded-r-inline-code"], standalone: true, reason: "Rounds only the end side of a two-part inline box; never combined with another radius class on the same element." },
   { classes: ["hairline-tool-badge", "hairline-inline-code"], standalone: true, reason: "Role border width for one element that sets no other border width. Not named border-*: tailwind-merge files any border-<word> as a border COLOR, so a colour class beside it would silently drop it." },
+  { classes: ["hairline-frame"], group: "sg-hairline-frame", excludes: ["border-w"], under: [] },
   { classes: ["size-op-status-icon", "size-status-dot-xs", "size-status-dot-sm", "size-status-dot-md", "size-status-dot-lg", "size-avatar-xs", "size-avatar-sm", "size-avatar-md", "size-avatar-lg", "size-cover-thumb"], extend: "size" },
   { classes: ["gap-x-gallery"], extend: "gap-x" },
   { classes: ["gap-y-gallery"], extend: "gap-y" },

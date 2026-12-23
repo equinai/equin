@@ -1574,7 +1574,7 @@ new plugin (`capsule-toolbar`, `floating-toolbar`).
   (`VIEW_STRIP_HOVER_GROUP`, view-core; `viewAddReveal: hover`, still
   tabbable); its ring, ring style and ink are `viewAddRing` /
   `viewAddRingStyle` / `viewAddInk`.
-- **The views pill is the one cell that gives** (scrolls sideways); tools rigid; the
+- **The views pill is the one cell that gives** (scrolls sideways); tools rigid (unless `searchYield: first`, below); the
   row never wraps. Pinned surface → no views pill.
 - **Search always visible** while the list has something to search (else no
   field — see `search` below), trailing `/` hint while empty. **`/` focuses search in
@@ -1595,6 +1595,14 @@ new plugin (`capsule-toolbar`, `floating-toolbar`).
   `PillsToolbar` only (an overlay band floats; Mail's own arrangement
   centres itself). The narrow / compact stages are still read from the
   band's width, not the capped row's.
+- **Whether search gives way first** is the theme's `searchYield`: `never`
+  (default — a fixed lane, the title and views give way) or `first` (the
+  lane starts at `searchWidth` and shrinks before anything else in the row,
+  down to `searchWidthMin`; the tools pill is the row's first cell to give).
+  It follows the row's own width, so it holds on a `toolbarSpan: column`
+  row the narrow stages cannot see. The views strip folds only once
+  the search is at that floor. In-flow rows, a field with no
+  suggestions panel or trailing control.
 - **Quick filter chips' box** is the theme's `quickFilterChipHeight` /
   `quickFilterChipPadX` / `quickFilterChipEdge` (unset: the chip's control
   size and 1px edge), worn by `quick-filter-chips` behind a style query.
@@ -4064,8 +4072,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `visibleSections`
     - `windowsSurface`
 - Cross-plugin:
-  - Uses tokens: 138 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×87
+  - Uses tokens: 139 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×88
     - `ui/tokens/density` ×17
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/categorical` ×10
