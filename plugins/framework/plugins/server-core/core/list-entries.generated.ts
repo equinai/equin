@@ -136,6 +136,7 @@ export const serverListEntries: Readonly<
   ],
   "fork-data-keep": [
     { node: "apps/plugins/deploy/plugins/analytics/plugins/collect#machine", entry: {"reason":"Daily totals kept for good while raw visits expire after 90 days, so they cannot be rebuilt; the analytics dashboard reads them.","table":"analytics_daily"} },
+    { node: "apps/plugins/flashcards/plugins/decks#machine", entry: {"reason":"The user's own cards, which nothing rebuilds: agents working on Flashcards read them, and the kept placements, memory and ask messages have foreign keys to them. ~7 MB of card data per fork (Dec 23), growing with the decks.","table":"flashcards_cards"} },
     { node: "conversations/plugins/turn-ledger#machine", entry: {"reason":"The turns of the inherited conversations, which their views and an agent reading a transcript draw from.","table":"conversation_turns"} },
     { node: "conversations/plugins/usage#machine", entry: {"reason":"The scan state every token delta in claude_usage_hours is computed from: without it the fork's sync re-reads every inherited transcript from offset 0 and counts its tokens again.","table":"conversation_usage_files"} },
     { node: "debug/plugins/profiling/plugins/op-log/plugins/op-store#machine", entry: {"reason":"The op history a fork's Ops pane and stats charts read, carried with main's ingest cursor so the fork resumes from it: without them a fork's first ingest reads only the live log's last 16 MB (a few days, near nothing just after a rotation).","table":"op_log_ops"} },

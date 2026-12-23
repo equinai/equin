@@ -231,6 +231,7 @@ shown as its sections and card counts against the deck now).
     - `resource.declare` "flashcards.nodes:rows"
     - `resource.declare` "flashcards.placements"
     - `resource.declare` "flashcards.placements:rows"
+    - `fork-data-keep` "flashcards_cards"
   - Uses:
     - `database.db`
     - `history/engine.defineHistorySource`

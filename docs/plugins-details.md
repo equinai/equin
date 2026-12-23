@@ -7682,6 +7682,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resource.declare` "flashcards.nodes:rows"
               - `resource.declare` "flashcards.placements"
               - `resource.declare` "flashcards.placements:rows"
+              - `fork-data-keep` "flashcards_cards"
             - Uses:
               - `database.db`
               - `history/engine.defineHistorySource`
@@ -33373,9 +33374,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `revertLocaleMove`
           - `SettleOnFork`
       - Cross-plugin:
-        - Imported by: 63 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
+        - Imported by: 64 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
           - `debug` ×14
-          - `apps` ×8
+          - `apps` ×9
           - `framework` ×7
           - `infra` ×7
           - `database` ×6

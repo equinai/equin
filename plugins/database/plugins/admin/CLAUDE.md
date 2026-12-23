@@ -329,9 +329,9 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `revertLocaleMove`
     - `SettleOnFork`
 - Cross-plugin:
-  - Imported by: 63 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 64 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug` ×14
-    - `apps` ×8
+    - `apps` ×9
     - `framework` ×7
     - `infra` ×7
     - `database` ×6
