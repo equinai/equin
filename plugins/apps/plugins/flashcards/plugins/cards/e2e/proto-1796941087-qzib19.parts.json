@@ -2,6 +2,25 @@
   "proto": "proto-1796941087-qzib19",
   "seeds": [
     {
+      "module": "plugins/apps/plugins/flashcards/plugins/cards/e2e/cards-memory-seed.ts",
+      "scenes": [
+        "cards",
+        "cards-gallery",
+        "cards-sections",
+        "cards-all",
+        "cards-section",
+        "cards-fields",
+        "cards-fields-all",
+        "cards-gallery-glyphs",
+        "cards-open",
+        "cards-gallery-open",
+        "cards-search",
+        "cards-ready",
+        "cards-none"
+      ],
+      "note": "the Toki Pona scenes list New, Ready and Resting cards: the deck's memory as the mock remembers it, whatever the last run left"
+    },
+    {
       "module": "plugins/apps/plugins/flashcards/plugins/qa/e2e/ml-sample-seed.ts",
       "scenes": [
         "cards-ml",
@@ -84,7 +103,13 @@
     },
     {
       "scene": "cards-open",
-      "click": "button[data-row-key^=\"fccard-1796956422-2z2tyt\"]",
+      "scrollTo": "button[data-row-key^=\"fccard-1796956422-2z2tyt\"][data-row-key$=\"fcnode-1796956422-y9nzjf\"]",
+      "in": "[data-pane-id=\"flashcards-cards\"] [data-scroller]",
+      "note": "telo is far down The 40 most common, and the windowed list draws only the rows near the screen; the mock brings its open card to the middle too"
+    },
+    {
+      "scene": "cards-open",
+      "click": "button[data-row-key^=\"fccard-1796956422-2z2tyt\"][data-row-key$=\"fcnode-1796956422-y9nzjf\"]",
       "note": "opens telo in the rows, as the mock does"
     },
     {
@@ -402,8 +427,7 @@
       "parts": [
         "row English (cards)",
         "row English (cards-sections)",
-        "row English (cards-fields)",
-        "row English (cards-open)"
+        "row English (cards-fields)"
       ],
       "prop": "x",
       "mockValue": "152",
@@ -411,6 +435,24 @@
       "task": "task-1797819162-787qbi",
       "reason": "the mock lines the words up in a fixed 92px column, so every row's English starts at one x; a list row's title takes its own width, so the English follows each word: a lined-up title column is that task",
       "appValue": "55.91",
+      "tried": [
+        {
+          "part": "primitives/data-view",
+          "lacks": "a title column as wide as its widest title: a list row's title takes its own width"
+        }
+      ]
+    },
+    {
+      "on": "value",
+      "parts": [
+        "row English (cards-open)"
+      ],
+      "prop": "x",
+      "mockValue": "152",
+      "kind": "primitive-gap",
+      "task": "task-1797819162-787qbi",
+      "reason": "the mock lines the words up in a fixed 92px column, so every row's English starts at one x; a list row's title takes its own width, so the English follows each word: a lined-up title column is that task",
+      "appValue": "74.8",
       "tried": [
         {
           "part": "primitives/data-view",
@@ -2063,14 +2105,15 @@
       ]
     },
     {
-      "mock": ".cr.w .sp",
-      "app": "button[data-row-key] .fc-tp-glyph",
+      "mock": ".cr.on .sp",
+      "app": "button[data-row-key][aria-expanded=\"true\"] .fc-tp-glyph",
       "label": "row glyph (cards-open)",
       "scene": "cards-open",
       "props": [
         "type",
         "color"
-      ]
+      ],
+      "note": "the open row: scrolled to it, the list's first rows are above the screen, where a card's words are not read"
     },
     {
       "mock": ".cr.w i",
@@ -2103,14 +2146,15 @@
       ]
     },
     {
-      "mock": ".cr.w i",
-      "app": "button[data-row-key] [data-list-body]",
+      "mock": ".cr.on i",
+      "app": "button[data-row-key][aria-expanded=\"true\"] [data-list-body]",
       "label": "row word (cards-open)",
       "scene": "cards-open",
       "props": [
         "type",
         "color"
-      ]
+      ],
+      "note": "the open row: scrolled to it, the list's first rows are above the screen, where a card's words are not read"
     },
     {
       "mock": ".cr:not(.on) .st",
@@ -2201,15 +2245,16 @@
       ]
     },
     {
-      "mock": ".cr.w .en",
-      "app": "button[data-row-key] [data-list-body] + span",
+      "mock": ".cr.on .en",
+      "app": "button[data-row-key][aria-expanded=\"true\"] div:has(> [data-list-body]) + span",
       "label": "row English (cards-open)",
       "scene": "cards-open",
       "props": [
         "x",
         "type",
         "color"
-      ]
+      ],
+      "note": "the open row: scrolled to it, the list's first rows are above the screen, where a card's words are not read"
     },
     {
       "mock": ".cr.w .st.new",

@@ -8,6 +8,7 @@ import {
   loadMapping,
   normalizeBoxShadow,
   runAppSetup,
+  scrollToTarget,
   stepErrorReason,
   type AppSetupStep,
 } from "./part-metrics";
@@ -172,8 +173,19 @@ function fakeApp(act: {
   click?: (selector: string) => Promise<void>;
   type?: (selector: string) => Promise<void>;
   goto?: (url: string) => Promise<void>;
+  /** Reads of the scroller before the first turn of the wheel lands; turns sent meanwhile land with it. */
+  lateReads?: number;
+  /** A list 1000 px long in a 100 px scroller, its row drawn once within a screen of `rowAt`. */
+  rowAt?: number;
 }): { page: Page; frame: Frame; acted: string[] } {
   const acted: string[] = [];
+  let top = 0;
+  let late = act.lateReads ?? 0;
+  let queued = 0;
+  const land = () => {
+    top = Math.min(900, Math.max(0, top + queued));
+    queued = 0;
+  };
   const locator = (selector: string) =>
     ({
       click: async () => {
@@ -183,6 +195,17 @@ function fakeApp(act: {
       pressSequentially: async () => {
         acted.push(`type ${selector}`);
         await act.type?.(selector);
+      },
+      hover: async () => {},
+      evaluate: async () => {
+        if (queued !== 0 && late > 0 && --late === 0) land();
+        const off = (act.rowAt ?? Infinity) - (top + 50);
+        return {
+          top,
+          max: 900,
+          height: 100,
+          off: Math.abs(off) < 100 ? off : null,
+        };
       },
     }) as unknown as Locator;
   const frame = {
@@ -198,7 +221,16 @@ function fakeApp(act: {
     waitForLoadState: async () => {},
     locator,
   } as unknown as Frame;
-  const page = { waitForTimeout: async () => {} } as unknown as Page;
+  const page = {
+    waitForTimeout: async () => {},
+    mouse: {
+      wheel: async (_x: number, y: number) => {
+        queued += y;
+        if (late === 0) land();
+        acted.push(`at ${top}`);
+      },
+    },
+  } as unknown as Page;
   return { page, frame, acted };
 }
 
@@ -290,6 +322,72 @@ describe("runAppSetup", () => {
       [{ kind: "click", click: ".deck" }],
     );
     expect(outcome).toEqual({ kind: "done" });
+  });
+});
+
+describe("runAppSetup scrollTo", () => {
+  const step: AppSetupStep = {
+    kind: "scrollTo",
+    scrollTo: ".row",
+    in: ".list",
+  };
+  const run = (app: ReturnType<typeof fakeApp>) =>
+    runAppSetup(app.page, { frame: app.frame, root: null }, [
+      step,
+      { kind: "click", click: ".row" },
+    ]);
+
+  const scroll = async (act: Parameters<typeof fakeApp>[0]) => {
+    const app = fakeApp(act);
+    const reason = await scrollToTarget(
+      app.page,
+      app.frame.locator(".list"),
+      ".row",
+    );
+    return { reason, at: app.acted.at(-1) };
+  };
+
+  test("a row further down is wheeled to until drawn, then brought to the middle", async () => {
+    expect(await scroll({ rowAt: 500 })).toEqual({
+      reason: null,
+      at: "at 450",
+    });
+  });
+
+  test("turns of the wheel that land late never carry the list past the row", async () => {
+    expect(await scroll({ rowAt: 200, lateReads: 5 })).toEqual({
+      reason: null,
+      at: "at 150",
+    });
+  });
+
+  test("a row too near the top or the end to centre comes as near as it can", async () => {
+    expect(await scroll({ rowAt: 10 })).toEqual({
+      reason: null,
+      at: undefined,
+    });
+    expect(await scroll({ rowAt: 990 })).toEqual({
+      reason: null,
+      at: "at 900",
+    });
+  });
+
+  test("a list with no such row fails at its end, and nothing is clicked", async () => {
+    const app = fakeApp({});
+    expect(await run(app)).toEqual({
+      kind: "failed",
+      step: "app setup scroll .list to .row",
+      reason: "matches nothing down to the scroller's end",
+    });
+    expect(app.acted.at(-1)).toBe("at 900");
+  });
+
+  test("a scroller matching several elements is never scrolled", async () => {
+    const app = fakeApp({ count: () => 2 });
+    expect(await run(app)).toMatchObject({
+      reason: "matches 2 elements, needs exactly one",
+    });
+    expect(app.acted).toEqual([]);
   });
 });
 

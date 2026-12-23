@@ -14426,6 +14426,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses: `infra/paths/data-files.FileRootLocation`
       - Cross-plugin:
         - Imported by:
+          - `apps/flashcards/cards`
           - `apps/flashcards/qa`
           - `apps/flashcards/round`
           - `apps/prototypes/canvas`
@@ -44177,8 +44178,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 244 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
-              - `apps` ×74
+            - Imported by: 245 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+              - `apps` ×75
               - `primitives` ×38
               - `conversations` ×30
               - `page` ×26

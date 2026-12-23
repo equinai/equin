@@ -310,6 +310,11 @@ one of:
 - `{ "when"?, "scene"?, "type": "<selector>", "text": "<words>", "note"? }` —
   types `text` into that one field key by key, as a person types (a search's
   query, which no URL holds), then waits for the app to go network-idle.
+- `{ "when"?, "scene"?, "scrollTo": "<selector>", "in": "<the scroller>",
+  "note"? }` — moves that one scroller down until the element is drawn (a
+  windowed list draws a row only near the screen, so a click on a row further
+  down matches nothing), then brings it to the middle, or as near as the
+  scroller's ends allow.
 
 **The data a state needs is seeded by the mapping, never by hand first.**
 Setup steps only move through what the build holds, so a scene playing a

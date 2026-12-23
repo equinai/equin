@@ -351,6 +351,22 @@ const SetupStepSchema = z.union([
       note: z.string().optional(),
     })
     .strict(),
+  z
+    .object({
+      when: SetupWhen,
+      scene: z.string().min(1).optional(),
+      /**
+       * CSS selector of an element further down a scroller, in the app's
+       * document: the scroller is moved down until one is drawn (a windowed
+       * list draws a row only near the screen), then the first match is
+       * brought to the middle of the scroller.
+       */
+      scrollTo: z.string().min(1),
+      /** CSS selector of the element that scrolls (exactly one). */
+      in: z.string().min(1),
+      note: z.string().optional(),
+    })
+    .strict(),
 ]);
 
 const SampleContentSchema = z
@@ -473,7 +489,8 @@ export interface MatchCorrection {
 export type AppSetupStep =
   | { kind: "click"; click: string; note?: string }
   | { kind: "goto"; goto: string; note?: string }
-  | { kind: "type"; type: string; text: string; note?: string };
+  | { kind: "type"; type: string; text: string; note?: string }
+  | { kind: "scrollTo"; scrollTo: string; in: string; note?: string };
 
 /** One seed that applies to this run's picks and state: run before the state's session opens. */
 export interface MappingSeedStep {
@@ -647,7 +664,14 @@ export function loadMapping(
         ? { kind: "click", click: st.click, note: st.note }
         : "type" in st
           ? { kind: "type", type: st.type, text: st.text, note: st.note }
-          : { kind: "goto", goto: st.goto, note: st.note },
+          : "scrollTo" in st
+            ? {
+                kind: "scrollTo",
+                scrollTo: st.scrollTo,
+                in: st.in,
+                note: st.note,
+              }
+            : { kind: "goto", goto: st.goto, note: st.note },
     );
   });
   mapping.parts.forEach((e, i) => {
@@ -1563,6 +1587,61 @@ function clickCountInPage(arg: { root: string | null; selector: string }): {
   return { count: all.length };
 }
 
+/** Where a scroller stands, the furthest it goes, and how far `selector`'s first match is from its middle (null: not drawn). */
+function scrollerInPage(
+  scroller: Element,
+  selector: string,
+): { top: number; max: number; height: number; off: number | null } {
+  const box = scroller.getBoundingClientRect();
+  const el = scroller.querySelector(selector)?.getBoundingClientRect();
+  return {
+    top: scroller.scrollTop,
+    max: scroller.scrollHeight - scroller.clientHeight,
+    height: scroller.clientHeight,
+    off:
+      el === undefined
+        ? null
+        : el.top + el.height / 2 - (box.top + box.height / 2),
+  };
+}
+
+/** How long a target may take to be drawn and centred, however slow each turn of the wheel lands. */
+const SCROLL_TO_MS = 30_000;
+
+/**
+ * Scroll `inside` down until `target` is drawn, then bring it to the middle
+ * (or as near as the scroller's top or end lets it come). With the mouse's
+ * wheel, as a person does: an app that keeps its scroll place puts back an
+ * offset a script sets. Returns why it could not, or null.
+ */
+export async function scrollToTarget(
+  page: Page,
+  inside: Locator,
+  target: string,
+): Promise<string | null> {
+  await inside.hover({ timeout: 5000 });
+  // Reads 150 ms apart. A turn of the wheel is given a second to land before
+  // the next: several landing at once could pass a row before it is drawn.
+  const reads = Math.ceil(SCROLL_TO_MS / 150);
+  let turned: { from: number; read: number } | null = null;
+  for (let read = 0; read < reads; read++) {
+    const at = await inside.evaluate(scrollerInPage, target);
+    const by = at.off ?? at.height * 0.8;
+    // Only the scroller's limit is its end, never a turn that has not landed.
+    const spent = by > 0 ? at.top >= at.max - 1 : at.top <= 1;
+    if (at.off !== null && (Math.abs(at.off) <= 1 || spent)) return null;
+    if (spent) return "matches nothing down to the scroller's end";
+    const landing =
+      turned !== null && at.top === turned.from && read - turned.read < 7;
+    if (!landing) {
+      turned = { from: at.top, read };
+      await page.mouse.wheel(0, by);
+    }
+    await page.waitForTimeout(150);
+  }
+  return `not drawn in the middle of the scroller after ${SCROLL_TO_MS / 1000} s`;
+}
+
 /** After a setup step: load, two animation frames, a pause. */
 async function settleApp(page: Page, scope: MetricsScope): Promise<void> {
   await scope.frame.waitForLoadState("load");
@@ -1584,6 +1663,8 @@ function describeStep(step: AppSetupStep): string {
       return `app setup click ${step.click}`;
     case "type":
       return `app setup type "${step.text}" into ${step.type}`;
+    case "scrollTo":
+      return `app setup scroll ${step.in} to ${step.scrollTo}`;
   }
 }
 
@@ -1656,7 +1737,12 @@ async function performStep(
     await settleApp(page, scope);
     return null;
   }
-  const selector = step.kind === "type" ? step.type : step.click;
+  const selector =
+    step.kind === "type"
+      ? step.type
+      : step.kind === "scrollTo"
+        ? step.in
+        : step.click;
   const res = await scope.frame.evaluate(clickCountInPage, {
     root: scope.root,
     selector,
@@ -1668,6 +1754,19 @@ async function performStep(
         ? "matches nothing"
         : `matches ${res.count} elements, needs exactly one`)
     );
+  }
+  if (step.kind === "scrollTo") {
+    console.log(`app setup: scroll ${step.in} to ${step.scrollTo}`);
+    const reason = await scrollToTarget(
+      page,
+      locate(scope, step.in),
+      step.scrollTo,
+    );
+    if (reason !== null) return reason;
+    // The rows it brought in read their own data.
+    await waitForNetworkIdle(page);
+    await settleApp(page, scope);
+    return null;
   }
   if (step.kind === "type") {
     console.log(`app setup: type "${step.text}" into ${step.type}`);
@@ -1689,7 +1788,7 @@ async function performStep(
 
 /**
  * Make the app-side setup steps, in order, in the counterpart's scope. Each
- * click or type selector must match exactly one element; after each step the
+ * click, type or scroller selector must match exactly one element; after each step the
  * app settles (load, two animation frames, a pause). Nothing is undone: the
  * steps' own effect is the state to measure.
  *
