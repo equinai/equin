@@ -382,8 +382,12 @@ Playwright actions on a locator that re-resolves the entry's selector at each
 attempt, never a mark: a remount between finding and acting re-finds it.
 **Every off value names what sets it in the app** (`e2e/value-source.ts`).
 In the same pause, the app side reads each entry's winning declaration per
-property over CDP (`CSS.getMatchedStylesForNode`): the matched rules in cascade
-order and the style attribute, `!important` ones by their own order (the style
+property in one pass over the page (`e2e/cascade.ts`: each rule that may set it
+carries a marker property for the time of the read, so Chromium's own cascade
+says which rule wins on every element at once; CDP's
+`CSS.getMatchedStylesForNode` matches all ancestors again per element and cost
+minutes a view, so it only checks this one, in `e2e/cascade-check.ts`): the
+matched rules in cascade order and the style attribute, `!important` ones by their own order (the style
 attribute's, then the earliest layer's, then unlayered); type and ink off the
 words element; an inherited property from the nearest ancestor declaring it,
 `inherit` handing over to the next one; a border's style and colour off the

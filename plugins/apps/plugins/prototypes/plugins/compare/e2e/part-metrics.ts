@@ -51,6 +51,12 @@ import { z } from "zod";
 import { usage } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { waitForNetworkIdle } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
 import { pageLifecycleScript } from "@plugins/infra/plugins/mcp/plugins/browser/core";
+import {
+  cascadeArg,
+  cascadeInPage,
+  cascadesOf,
+  type CascadeAsk,
+} from "./cascade";
 import { compareChildren, type ChildReading } from "./children";
 import { positionParents, type Box, type Placed } from "./positions";
 import { TREE_ELEMENTS_GLOBAL } from "./tree";
@@ -87,11 +93,11 @@ import {
   describeSource,
   loadTokenOwners,
   settingsReadBy,
-  matchedStyles,
+  lookupsOf,
   sourceOf,
   themePicks,
   SIDES,
-  type CdpMatched,
+  type Cascade,
   type Side,
   type TokenOwner,
   type ValueSource,
@@ -1208,7 +1214,7 @@ const PAUSE_FN = "__partMetricsPause";
  * thread (report-1797814988-vf59gq, "unattributed", no JS sampled) and every
  * live update held behind it as a slow-op.
  */
-async function whileFramePaused<T>(
+export async function whileFramePaused<T>(
   page: Page,
   frame: Frame,
   work: (cdp: CDPSession, evaluate: PausedEvaluate) => Promise<T>,
@@ -1396,7 +1402,7 @@ export function tokenOwners(): Promise<Map<string, TokenOwner>> {
  * pierced document (frames and shadow roots included). Called inside
  * whileFramePaused, so the marked elements are still the page's.
  */
-async function markedNodes(
+export async function markedNodes(
   cdp: CDPSession,
   attrs: readonly string[],
 ): Promise<Map<string, Map<string, CdpNode>>> {
@@ -1431,7 +1437,7 @@ const isSide = (s: string): s is Side =>
  * pause as the measurement, while the marks are on the elements.
  */
 async function valueSources(
-  cdp: CDPSession,
+  evaluate: PausedEvaluate,
   items: readonly {
     mark: string;
     props: readonly MetricProp[];
@@ -1445,38 +1451,53 @@ async function valueSources(
 ): Promise<Map<string, Partial<Record<MetricProp, ValueSource>>>> {
   const out = new Map<string, Partial<Record<MetricProp, ValueSource>>>();
   if (items.length === 0) return out;
-  const nodes = await markedNodes(cdp, [
-    ELEMENT_ATTR,
-    WORDS_ATTR,
-    PAINTER_ATTR,
-  ]);
-  const cache = new Map<number, CdpMatched>();
-  const matched = async (nodeId: number): Promise<CdpMatched> => {
-    const hit = cache.get(nodeId);
-    if (hit) return hit;
-    const m = await matchedStyles(cdp, nodeId);
-    cache.set(nodeId, m);
-    return m;
+  const asks = new Map<string, CascadeAsk>();
+  const ask = (
+    attr: string,
+    mark: string,
+    lookups: readonly (readonly string[])[],
+  ): void => {
+    const key = `${attr} ${mark}`;
+    const known = asks.get(key)?.lookups ?? [];
+    asks.set(key, { key, attr, mark, lookups: [...known, ...lookups] });
   };
+  // The style and colour ride on the side's width mark: one ancestor stamped
+  // once per side it draws.
+  const painterMark = (mark: string, prop: MetricProp, side: Side): string =>
+    `${mark}:${
+      prop === "border-style" || prop === "border-color"
+        ? `border-${side}-width`
+        : prop
+    }`;
+  // No words: type and ink were read off the element itself.
+  const attrOf = (hasWords: boolean, prop: MetricProp): string =>
+    hasWords && WORDS_PROPS.has(prop) ? WORDS_ATTR : ELEMENT_ATTR;
+  for (const item of items)
+    for (const prop of item.props) {
+      ask(attrOf(item.hasWords, prop), item.mark, [
+        ...lookupsOf(prop, item.borderSide),
+        ...(prop === "height" || prop === "width"
+          ? [...lookupsOf(`min-${prop}`), ...lookupsOf(`max-${prop}`)]
+          : []),
+      ]);
+      const painter = item.painters[prop];
+      if (painter)
+        ask(
+          PAINTER_ATTR,
+          painterMark(item.mark, prop, painter.side),
+          lookupsOf(prop, painter.side),
+        );
+    }
+  const cascades = cascadesOf(
+    [...asks.values()],
+    await evaluate(cascadeInPage, cascadeArg([...asks.values()])),
+  );
+  const cascadeAt = (attr: string, mark: string): Cascade =>
+    cascades.get(`${attr} ${mark}`)!;
   for (const item of items) {
-    const el = nodes.get(ELEMENT_ATTR)?.get(item.mark)?.nodeId;
-    if (el === undefined) {
-      throw new Error(
-        `value source: the element marked ${item.mark} is not in the page's pierced DOM, though the frame is paused since it was marked`,
-      );
-    }
-    // No words: type and ink were read off the element itself.
-    const words = item.hasWords
-      ? nodes.get(WORDS_ATTR)?.get(item.mark)?.nodeId
-      : el;
-    if (words === undefined) {
-      throw new Error(
-        `value source: the words marked ${item.mark} are not in the page's pierced DOM, though the frame is paused since they were marked`,
-      );
-    }
     const sources: Partial<Record<MetricProp, ValueSource>> = {};
     for (const prop of item.props) {
-      const m = await matched(WORDS_PROPS.has(prop) ? words : el);
+      const m = cascadeAt(attrOf(item.hasWords, prop), item.mark);
       let src = sourceOf(m, prop, owners, item.borderSide);
       // A height or width a min / max bound holds: that declaration decides
       // it, not the (absent) height — a tree row at its min-height.
@@ -1494,21 +1515,12 @@ async function valueSources(
       // Drawn by an ancestor: that element's declaration is the setting.
       const painter = item.painters[prop];
       if (src && painter) {
-        // The style and colour ride on the side's width mark: one ancestor
-        // stamped once per side it draws.
-        const stamped =
-          prop === "border-style" || prop === "border-color"
-            ? `border-${painter.side}-width`
-            : prop;
-        const node = nodes
-          .get(PAINTER_ATTR)
-          ?.get(`${item.mark}:${stamped}`)?.nodeId;
-        if (node === undefined) {
-          throw new Error(
-            `value source: the ancestor painting ${prop} for ${item.mark} is not in the page's pierced DOM, though the frame is paused since it was marked`,
-          );
-        }
-        const by = sourceOf(await matched(node), prop, owners, painter.side);
+        const by = sourceOf(
+          cascadeAt(PAINTER_ATTR, painterMark(item.mark, prop, painter.side)),
+          prop,
+          owners,
+          painter.side,
+        );
         if (by)
           src = { ...src, paintedBy: { element: painter.element, source: by } };
       }
@@ -1882,7 +1894,7 @@ export async function measureSide(
         owners === null
           ? new Map<string, Partial<Record<MetricProp, ValueSource>>>()
           : await valueSources(
-              cdp,
+              evaluate,
               ts.flatMap((t, i) => {
                 const res = results[i];
                 if (res?.kind !== "ok") return [];
@@ -2370,7 +2382,15 @@ function parseCallsite(stamp: string): Callsite {
   return { name: m[1] ?? "", file: m[2]!, line: m[3]! };
 }
 
-/** Marks the elements a trace reads, for the CDP lookup. */
+/** A traced property as `sourceOf` takes it: one side's colour is `border-color` off that side. */
+function sidedProp(prop: string): [prop: string, side: Side] {
+  const side = /^border-(top|right|bottom|left)-color$/.exec(prop)?.[1];
+  return side !== undefined && isSide(side)
+    ? ["border-color", side]
+    : [prop, "top"];
+}
+
+/** Marks the elements a trace reads, for finding them again in the page. */
 const TRACE_ATTR = "data-part-metrics-trace";
 
 /**
@@ -2390,7 +2410,7 @@ export async function readTraces(
   const owners = await tokenOwners();
   const reads = new Map<string, TraceRead>();
   if (requests.length === 0) return { reads, tokenValues: [] };
-  return whileFramePaused(page, scope.frame, async (cdp, evaluate) => {
+  return whileFramePaused(page, scope.frame, async (_cdp, evaluate) => {
     const marked = await evaluate(markTracesInPage, {
       requests: [...requests],
       attr: TRACE_ATTR,
@@ -2398,32 +2418,33 @@ export async function readTraces(
       vars: [...owners.keys()],
     });
     try {
-      const nodes = (await markedNodes(cdp, [TRACE_ATTR])).get(TRACE_ATTR);
-      const cache = new Map<number, CdpMatched>();
+      const asks = requests.flatMap((req, i): CascadeAsk[] =>
+        marked.found[i]
+          ? [
+              {
+                key: req.key,
+                attr: TRACE_ATTR,
+                mark: req.key,
+                lookups: req.props.flatMap((p) => lookupsOf(...sidedProp(p))),
+              },
+            ]
+          : [],
+      );
+      const cascades = cascadesOf(
+        asks,
+        await evaluate(cascadeInPage, cascadeArg(asks)),
+      );
       for (const [i, req] of requests.entries()) {
         const at = marked.found[i];
         if (!at) {
           reads.set(req.key, { kind: "gone" });
           continue;
         }
-        const nodeId = nodes?.get(req.key)?.nodeId;
-        if (nodeId === undefined)
-          throw new Error(
-            `trace: the element marked ${req.key} is not in the page's pierced DOM, though the frame is paused since it was marked`,
-          );
-        let m = cache.get(nodeId);
-        if (!m) {
-          m = await matchedStyles(cdp, nodeId);
-          cache.set(nodeId, m);
-        }
+        const m = cascades.get(req.key)!;
         const props: Extract<TraceRead, { kind: "read" }>["props"] = {};
         for (const prop of req.props) {
-          // A side's colour is read as `border-color` off that side.
-          const side = /^border-(top|right|bottom|left)-color$/.exec(prop)?.[1];
-          const source =
-            side !== undefined && isSide(side)
-              ? sourceOf(m, "border-color", owners, side)
-              : sourceOf(m, prop, owners);
+          const [name, side] = sidedProp(prop);
+          const source = sourceOf(m, name, owners, side);
           props[prop] = {
             source,
             picks: source ? themePicks(m, source, owners) : [],

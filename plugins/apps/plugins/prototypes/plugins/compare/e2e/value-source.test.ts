@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  cdpCascade,
   describeSource,
   sourceOf,
   themePicks,
@@ -43,7 +44,7 @@ describe("sourceOf", () => {
         rule(".pane", [decl("padding-left", "var(--part-pane-pad-x)")]),
       ],
     };
-    const s = sourceOf(m, "padding-left", owners);
+    const s = sourceOf(cdpCascade(m), "padding-left", owners);
     expect(s).toMatchObject({ kind: "token", token: "--part-pane-pad-x" });
     expect(describeSource("padding-left", s!)).toContain(
       'token --part-pane-pad-x (group "surface-parts"',
@@ -57,7 +58,7 @@ describe("sourceOf", () => {
         rule(".b", [decl("padding-inline", "var(--part-pane-pad-x)")]),
       ],
     };
-    expect(sourceOf(m, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(m), "padding-left", owners)).toMatchObject({
       kind: "literal",
       declaration: { name: "padding", value: "4px", where: ".a" },
     });
@@ -67,7 +68,7 @@ describe("sourceOf", () => {
         rule(".b", [decl("padding-inline", "var(--part-pane-pad-x)")]),
       ],
     };
-    expect(sourceOf(n, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(n), "padding-left", owners)).toMatchObject({
       kind: "token",
     });
   });
@@ -81,7 +82,7 @@ describe("sourceOf", () => {
         ]),
       ],
     };
-    expect(sourceOf(m, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(m), "padding-left", owners)).toMatchObject({
       kind: "token",
       token: "--part-pane-pad-x",
       via: ["--gutter", "--part-pane-pad-x"],
@@ -94,7 +95,7 @@ describe("sourceOf", () => {
         rule(".px-2\\.5", [decl("padding-left", "calc(var(--spacing) * 2.5)")]),
       ],
     };
-    const s = sourceOf(m, "padding-left", owners)!;
+    const s = sourceOf(cdpCascade(m), "padding-left", owners)!;
     expect(s).toMatchObject({ kind: "derived" });
     expect(describeSource("padding-left", s)).toContain(
       "no token holds this value alone",
@@ -105,7 +106,7 @@ describe("sourceOf", () => {
     const lit: CdpMatched = {
       inlineStyle: { cssProperties: [decl("padding-left", "10px")] },
     };
-    expect(sourceOf(lit, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(lit), "padding-left", owners)).toMatchObject({
       kind: "literal",
       declaration: { where: "style attribute" },
     });
@@ -117,7 +118,7 @@ describe("sourceOf", () => {
         ]),
       ],
     };
-    expect(sourceOf(local, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(local), "padding-left", owners)).toMatchObject({
       kind: "literal",
       unowned: ["--mine"],
     });
@@ -126,11 +127,11 @@ describe("sourceOf", () => {
         rule("button", [decl("padding-left", "6px")], "user-agent"),
       ],
     };
-    expect(sourceOf(ua, "padding-left", owners)).toEqual({
+    expect(sourceOf(cdpCascade(ua), "padding-left", owners)).toEqual({
       kind: "none",
       reset: null,
     });
-    expect(sourceOf(ua, "x", owners)).toBeNull();
+    expect(sourceOf(cdpCascade(ua), "x", owners)).toBeNull();
   });
 
   test("an inherited property comes from the nearest ancestor declaring it", () => {
@@ -143,13 +144,13 @@ describe("sourceOf", () => {
         { matchedCSSRules: [rule("body", [decl("color", "black")])] },
       ],
     };
-    expect(sourceOf(m, "color", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(m), "color", owners)).toMatchObject({
       kind: "token",
       token: "--foreground",
       declaration: { where: ".row (inherited)" },
     });
     // A non-inherited property never looks up.
-    expect(sourceOf(m, "background-color", owners)).toEqual({
+    expect(sourceOf(cdpCascade(m), "background-color", owners)).toEqual({
       kind: "none",
       reset: null,
     });
@@ -164,7 +165,7 @@ describe("sourceOf", () => {
         ]),
       ],
     };
-    expect(sourceOf(m, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(m), "padding-left", owners)).toMatchObject({
       kind: "token",
     });
   });
@@ -175,11 +176,11 @@ describe("sourceOf", () => {
         rule(".p", [decl("padding", "var(--py) var(--part-pane-pad-x)")]),
       ],
     };
-    expect(sourceOf(pad, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(pad), "padding-left", owners)).toMatchObject({
       kind: "token",
       token: "--part-pane-pad-x",
     });
-    expect(sourceOf(pad, "padding-top", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(pad), "padding-top", owners)).toMatchObject({
       kind: "literal",
       unowned: ["--py"],
     });
@@ -188,11 +189,13 @@ describe("sourceOf", () => {
         rule(".b", [decl("border", "1px solid var(--foreground)")]),
       ],
     };
-    expect(sourceOf(border, "border-color", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(border), "border-color", owners)).toMatchObject({
       kind: "token",
       token: "--foreground",
     });
-    expect(sourceOf(border, "border-top-width", owners)).toMatchObject({
+    expect(
+      sourceOf(cdpCascade(border), "border-top-width", owners),
+    ).toMatchObject({
       kind: "literal",
       unowned: [],
     });
@@ -204,10 +207,12 @@ describe("sourceOf", () => {
         ]),
       ],
     };
-    expect(sourceOf(two, "border-color", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(two), "border-color", owners)).toMatchObject({
       token: "--foreground",
     });
-    expect(sourceOf(two, "border-left-width", owners)).toMatchObject({
+    expect(
+      sourceOf(cdpCascade(two), "border-left-width", owners),
+    ).toMatchObject({
       token: "--spacing",
     });
   });
@@ -219,11 +224,15 @@ describe("sourceOf", () => {
         rule(".b", [decl("border-top-color", "red")]),
       ],
     };
-    expect(sourceOf(m, "border-color", owners, "bottom")).toMatchObject({
+    expect(
+      sourceOf(cdpCascade(m), "border-color", owners, "bottom"),
+    ).toMatchObject({
       kind: "token",
       token: "--foreground",
     });
-    expect(sourceOf(m, "border-color", owners, "top")).toMatchObject({
+    expect(
+      sourceOf(cdpCascade(m), "border-color", owners, "top"),
+    ).toMatchObject({
       kind: "literal",
     });
   });
@@ -236,7 +245,7 @@ describe("sourceOf", () => {
         ]),
       ],
     };
-    expect(sourceOf(m, "line-height", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(m), "line-height", owners)).toMatchObject({
       kind: "token",
       token: "--foreground",
       via: ["--tw-leading", "--foreground"],
@@ -255,11 +264,11 @@ describe("sourceOf", () => {
         },
       ],
     };
-    expect(sourceOf(m, "color", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(m), "color", owners)).toMatchObject({
       kind: "token",
       token: "--foreground",
     });
-    const s = sourceOf(m, "border-color", owners)!;
+    const s = sourceOf(cdpCascade(m), "border-color", owners)!;
     expect(s).toMatchObject({
       kind: "token",
       token: "--foreground",
@@ -284,7 +293,7 @@ describe("sourceOf", () => {
         },
       ],
     };
-    expect(sourceOf(m, "color", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(m), "color", owners)).toMatchObject({
       kind: "token",
       token: "--foreground",
     });
@@ -300,7 +309,7 @@ describe("sourceOf", () => {
         ]),
       ],
     };
-    const s = sourceOf(m, "padding-left", owners)!;
+    const s = sourceOf(cdpCascade(m), "padding-left", owners)!;
     expect(s).toMatchObject({
       kind: "overridden",
       setAt: { where: ".dv-toolbar", value: "4px" },
@@ -312,7 +321,7 @@ describe("sourceOf", () => {
         rule(".p", [decl("padding-left", "var(--part-pane-pad-x)")]),
       ],
     };
-    expect(sourceOf(themed, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(themed), "padding-left", owners)).toMatchObject({
       kind: "token",
       setAt: '[data-theme-scope="app:x"]',
     });
@@ -331,7 +340,7 @@ describe("sourceOf", () => {
         },
       ],
     };
-    expect(sourceOf(m, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(m), "padding-left", owners)).toMatchObject({
       kind: "none",
       reset: { name: "padding" },
     });
@@ -357,7 +366,7 @@ describe("sourceOf", () => {
         rule(".c", [decl("padding-left", "3px", true)]),
       ],
     };
-    expect(sourceOf(m, "padding-left", owners)).toMatchObject({
+    expect(sourceOf(cdpCascade(m), "padding-left", owners)).toMatchObject({
       declaration: { where: ".a", value: "1px" },
     });
   });
@@ -370,8 +379,8 @@ describe("describeSource: what decides the value, when it is not the element's o
         rule(".bar", [decl("background-color", "var(--foreground)")]),
       ],
     };
-    const by = sourceOf(painter, "background-color", owners);
-    const own = sourceOf({}, "background-color", owners);
+    const by = sourceOf(cdpCascade(painter), "background-color", owners);
+    const own = sourceOf(cdpCascade({}), "background-color", owners);
     const line = describeSource("background-color", {
       ...own!,
       paintedBy: { element: "div.bar", source: by! },
@@ -385,7 +394,7 @@ describe("describeSource: what decides the value, when it is not the element's o
     const m: CdpMatched = {
       matchedCSSRules: [rule(".row", [decl("min-height", "var(--spacing)")])],
     };
-    const bound = sourceOf(m, "min-height", owners);
+    const bound = sourceOf(cdpCascade(m), "min-height", owners);
     const line = describeSource("height", {
       ...bound!,
       size: {
@@ -403,7 +412,7 @@ describe("describeSource: what decides the value, when it is not the element's o
 
   test("a height no declaration sets is its content's, broken down", () => {
     const line = describeSource("height", {
-      ...sourceOf({}, "height", owners)!,
+      ...sourceOf(cdpCascade({}), "height", owners)!,
       size: {
         prop: "height",
         by: "flow",
@@ -434,8 +443,8 @@ test("a declaration dispatching on a pick names the theme token that picks", () 
       ]),
     ],
   };
-  const s = sourceOf(m, "height", roleOwners)!;
-  expect(themePicks(m, s, roleOwners)).toEqual([
+  const s = sourceOf(cdpCascade(m), "height", roleOwners)!;
+  expect(themePicks(cdpCascade(m), s, roleOwners)).toEqual([
     {
       token: "--list-title-role",
       owner: { group: "data-view", file: "dv.ts" },

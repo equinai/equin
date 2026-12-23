@@ -4,7 +4,7 @@
 // A row like `padding-left 4 vs 10` sent agents to hand CSS even when a token
 // group already owned that padding. So for each app entry, in the same pause
 // as its measurement, the run reads the CSS declaration that wins for each
-// property (CDP `CSS.getMatchedStylesForNode`), takes the part of it that sets
+// property (./cascade.ts), takes the part of it that sets
 // the measured longhand (`padding: var(--py) var(--px)` → `var(--px)` for
 // padding-left), follows its `var(--x)`s through their own declarations
 // (resolved where the declaration sits, a fallback taken when the var is not
@@ -292,7 +292,7 @@ export function componentOf(
 }
 
 /** Properties an element takes from its parent when nothing declares them on it. */
-const INHERITED = new Set([
+export const INHERITED: ReadonlySet<string> = new Set([
   "font-size",
   "font-weight",
   "line-height",
@@ -322,9 +322,22 @@ interface Block {
   inline: boolean;
 }
 
-interface Found extends Declaration {
+/** The declaration that wins on one element. */
+export interface Winner extends Declaration {
+  /** The browser's own stylesheet sets it. */
   userAgent: boolean;
   reset: boolean;
+}
+
+/** An element's cascade and its ancestors': who sets what, read off the page (./cascade.ts). */
+export interface Cascade {
+  /** Levels: 0 is the element, n its n-th ancestor. */
+  depth: number;
+  /** The declaration that wins at `level` among those of any of `names`; null when nothing declares one. */
+  winner(level: number, names: readonly string[]): Winner | null;
+}
+
+interface Found extends Winner {
   /** 0 = the element, n = its n-th ancestor (CDP `inherited[n-1]`). */
   level: number;
 }
@@ -389,9 +402,9 @@ function blocksOf(
 function winnerIn(
   blocks: readonly Block[],
   names: readonly string[],
-): Omit<Found, "level"> | null {
-  let normal: Omit<Found, "level"> | null = null;
-  let important: { d: Omit<Found, "level">; rank: number } | null = null;
+): Winner | null {
+  let normal: Winner | null = null;
+  let important: { d: Winner; rank: number } | null = null;
   const layerOrder: string[] = [];
   for (const b of blocks) {
     if (b.layer !== null && !layerOrder.includes(b.layer)) {
@@ -429,17 +442,22 @@ function winnerIn(
   return important?.d ?? normal;
 }
 
-function levelsOf(m: CdpMatched): Block[][] {
-  return [
+/** The cascade CDP answered for one element (`CSS.getMatchedStylesForNode`): what ./cascade.ts is checked against. */
+export function cdpCascade(m: CdpMatched): Cascade {
+  const levels = [
     blocksOf(m, m.attributesStyle, ""),
     ...(m.inherited ?? []).map((anc) =>
       blocksOf(anc, undefined, " (inherited)"),
     ),
   ];
+  return {
+    depth: levels.length,
+    winner: (level, names) => winnerIn(levels[level] ?? [], names),
+  };
 }
 
 /**
- * The declaration that sets `names` on the element `m` was read for, looking
+ * The declaration that sets `names` on the element `c` was read for, looking
  * from `from` (0 = the element itself) outwards: the nearest level declaring
  * it, an inherited property (or a custom property) going on past levels that
  * do not, and `inherit` (or, for an inherited property, `unset` / `revert`)
@@ -447,14 +465,13 @@ function levelsOf(m: CdpMatched): Block[][] {
  * declared, or the browser's own stylesheet wins.
  */
 export function declarationAt(
-  m: CdpMatched,
+  c: Cascade,
   names: readonly string[],
   inherits: boolean,
   from = 0,
 ): Found | null {
-  const levels = levelsOf(m);
-  for (let level = from; level < levels.length; level++) {
-    const d = winnerIn(levels[level] ?? [], names);
+  for (let level = from; level < c.depth; level++) {
+    const d = c.winner(level, names);
     if (d === null) {
       if (!inherits) return null;
       continue;
@@ -616,19 +633,19 @@ const isThemeRule = (where: string): boolean =>
   /:root|\.dark\b|\[data-theme-scope|\[data-color-scheme/.test(where);
 
 /**
- * Where the value of `prop` on the element `m` was read for comes from.
+ * Where the value of `prop` on the element `c` was read for comes from.
  * `borderSide` is the side a border's style and colour were read off (the
  * widest). Null for a prop no declaration sets (x, y).
  */
 export function sourceOf(
-  m: CdpMatched,
+  c: Cascade,
   prop: string,
   owners: ReadonlyMap<string, TokenOwner>,
   borderSide: Side = "top",
 ): ValueSource | null {
   const aspect = aspectOf(prop, borderSide);
   if (!aspect) return null;
-  const found = declarationAt(m, namesOf(aspect), INHERITED.has(prop));
+  const found = declarationAt(c, namesOf(aspect), INHERITED.has(prop));
   if (!found) return { kind: "none", reset: null };
   const declaration: Declaration = {
     name: found.name,
@@ -638,10 +655,17 @@ export function sourceOf(
   if (found.reset) return { kind: "none", reset: declaration };
   const part = componentOf(aspect, found.name, found.value) ?? found.value;
   if (prop !== "color" && part.trim().toLowerCase() === "currentcolor") {
-    const ink = sourceOf(m, "color", owners);
+    const ink = sourceOf(c, "color", owners);
     return ink && { ...ink, through: declaration };
   }
-  return judge(m, owners, declaration, part, found.level, []);
+  return judge(c, owners, declaration, part, found.level, []);
+}
+
+/** Every name list `sourceOf` looks up for `prop`, before any `var()` is followed. */
+export function lookupsOf(prop: string, borderSide: Side = "top"): string[][] {
+  const aspect = aspectOf(prop, borderSide);
+  // `currentColor` hands over to the ink.
+  return aspect ? [namesOf(aspect), ["color"]] : [];
 }
 
 /**
@@ -650,7 +674,7 @@ export function sourceOf(
  * sits, from a token (`--role-pick: var(--list-title-role, label)`).
  */
 export function themePicks(
-  m: CdpMatched,
+  c: Cascade,
   s: ValueSource,
   owners: ReadonlyMap<string, TokenOwner>,
 ): TokenRef[] {
@@ -659,7 +683,7 @@ export function themePicks(
   for (const [, name] of s.declaration.value.matchAll(
     /style\(\s*(--[\w-]+)/g,
   )) {
-    const set = declarationAt(m, [name!], true);
+    const set = declarationAt(c, [name!], true);
     const token = set ? bareVar(set.value)?.name : name;
     const owner = token === undefined ? undefined : owners.get(token);
     if (token !== undefined && owner && !out.some((t) => t.token === token))
@@ -670,7 +694,7 @@ export function themePicks(
 
 /** Judge `value` (read at `level`): a token, an override, derived, or a literal. */
 function judge(
-  m: CdpMatched,
+  c: Cascade,
   owners: ReadonlyMap<string, TokenOwner>,
   declaration: Declaration,
   value: string,
@@ -681,7 +705,7 @@ function judge(
   if (bare && via.length < 8) {
     const path = [...via, bare.name];
     // Vars inherit: resolved from where the declaration reading it sits.
-    const set = declarationAt(m, [bare.name], true, level);
+    const set = declarationAt(c, [bare.name], true, level);
     const owner = owners.get(bare.name);
     if (owner) {
       if (set && !isThemeRule(set.where)) {
@@ -703,10 +727,10 @@ function judge(
         setAt: set?.where ?? null,
       };
     }
-    if (set) return judge(m, owners, declaration, set.value, set.level, path);
+    if (set) return judge(c, owners, declaration, set.value, set.level, path);
     // Not set: the fallback is the value.
     if (bare.fallback !== null) {
-      return judge(m, owners, declaration, bare.fallback, level, path);
+      return judge(c, owners, declaration, bare.fallback, level, path);
     }
     return { kind: "literal", declaration, unowned: [bare.name] };
   }
@@ -724,7 +748,7 @@ function judge(
         tokens.push({ token: name, owner });
         continue;
       }
-      const set = declarationAt(m, [name], true, at);
+      const set = declarationAt(c, [name], true, at);
       if (set) visit(set.value, set.level, depth + 1);
       else unowned.push(name);
     }
