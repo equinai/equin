@@ -311,8 +311,36 @@ class LaidOutPage {
 
   /** A stable ref: an inline one is detached through every commit, mid-layout. */
   readonly holdScroller = (el: HTMLElement | null) => {
-    if (el !== null) this.scroller = el;
+    if (el === null || el === this.scroller) return;
+    this.scroller = el;
+    this.forget();
   };
+
+  /**
+   * What was read of the DOM since it last changed. As in a browser, layout is
+   * done once per change, however often it is measured: a windowed view
+   * measures every line on every commit, and each fresh read walks the whole
+   * document through jsdom's selector engine (it was four fifths of these
+   * suites' time, enough to pass the 5 s limit on a busy host).
+   */
+  private readonly elements = new Map<string, HTMLElement[]>();
+  private boxes: {
+    rowHeight: (key: string) => number | undefined;
+    layout: Map<Element, Box>;
+  } | null = null;
+
+  private readonly changes = new MutationObserver(() => this.forget());
+
+  private forget(): void {
+    this.elements.clear();
+    this.boxes = null;
+  }
+
+  /** Forget what was read if the DOM changed: `takeRecords` answers at once,
+   *  for a change whose callback is still to come. */
+  private refresh(): void {
+    if (this.changes.takeRecords().length > 0) this.forget();
+  }
 
   marked(): HTMLElement[] {
     return this.laidOut("[data-row-key]");
@@ -324,9 +352,14 @@ class LaidOutPage {
    */
   laidOut(selector: string): HTMLElement[] {
     if (this.scroller === null) return [];
-    return [...this.scroller.querySelectorAll<HTMLElement>(selector)].filter(
-      (el) => el.closest("[inert]") === null,
-    );
+    this.refresh();
+    const read = this.elements.get(selector);
+    if (read !== undefined) return read;
+    const found = [
+      ...this.scroller.querySelectorAll<HTMLElement>(selector),
+    ].filter((el) => el.closest("[inert]") === null);
+    this.elements.set(selector, found);
+    return found;
   }
 
   element(key: string): HTMLElement {
@@ -338,39 +371,13 @@ class LaidOutPage {
     return el;
   }
 
-  /** The last layout, and what it was computed from. */
-  private memo: {
-    atoms: HTMLElement[];
-    heights: string[];
-    rowHeight: (key: string) => number | undefined;
-    layout: Map<Element, Box>;
-  } | null = null;
-
-  /**
-   * Every laid-out element's box, in content px — recomputed only when what
-   * it is computed from changed (the elements, their inline styles — a
-   * placeholder's height, a placed row's box —, the row heights): a windowed grid measures every line on every commit.
-   */
+  /** Every laid-out element's box, in content px. */
   layout(): Map<Element, Box> {
-    const atoms = this.laidOut(
-      `[data-row-key], [data-grid-pad], [${PLACED_REGION}]`,
-    );
-    // The whole inline style: a placed view moves a row by its top / left
-    // with the same element and height.
-    const heights = atoms.map((el) => el.style.cssText);
-    const memo = this.memo;
-    if (
-      memo !== null &&
-      memo.rowHeight === this.rowHeight &&
-      memo.atoms.length === atoms.length &&
-      memo.atoms.every((el, i) => el === atoms[i]) &&
-      memo.heights.every((h, i) => h === heights[i])
-    ) {
-      return memo.layout;
+    this.refresh();
+    if (this.boxes === null || this.boxes.rowHeight !== this.rowHeight) {
+      this.boxes = { rowHeight: this.rowHeight, layout: this.computeLayout() };
     }
-    const layout = this.computeLayout();
-    this.memo = { atoms, heights, rowHeight: this.rowHeight, layout };
-    return layout;
+    return this.boxes.layout;
   }
 
   private computeLayout(): Map<Element, Box> {
@@ -510,6 +517,11 @@ class LaidOutPage {
   install(): void {
     // The stubs below are `function`s, whose `this` is the element.
     const page = this;
+    this.changes.observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    });
     LayoutIntersectionObserver.page = this;
     LayoutIntersectionObserver.all.clear();
     vi.stubGlobal("IntersectionObserver", LayoutIntersectionObserver);
@@ -609,6 +621,7 @@ class LaidOutPage {
   }
 
   restore(): void {
+    this.changes.disconnect();
     for (const undo of this.undo.splice(0)) undo();
     LayoutIntersectionObserver.all.clear();
     LayoutIntersectionObserver.page = null;

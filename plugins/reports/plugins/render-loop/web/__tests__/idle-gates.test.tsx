@@ -213,42 +213,43 @@ describe("render-loop idle gates", () => {
     expect(reportMock).toHaveBeenCalledTimes(1);
   });
 
-  it("files nothing while data keeps arriving, and files the loop once nothing arrives", async () => {
-    const flip = flipper();
-    (window as RenderProfilerWindow)[RENDER_PROFILER_GLOBAL] = {
-      isRunning: () => false,
-      start: () => {},
-      stop: () => {},
-      getReport: () => ({ commitsPerSec: 0, initiators: [] }),
-      componentsAbove: () => [],
-    } as unknown as RenderProfilerWindow[typeof RENDER_PROFILER_GLOBAL];
-    // The mark is module state and outlives a test, so this one runs on a
-    // clock past every earlier test's marks.
-    now = 1_000_000;
-    // An agent's reply streaming in: a frame every ~50 ms (20/s), the page
-    // redrawing on every animation frame while nobody touches it.
-    let i = 0;
-    for (; i < 6 * 60; i += 1)
+  // The mark is module state and outlives a test, so the tests below run on
+  // clocks past every earlier test's marks.
+
+  /** `frames` animation frames of an agent's reply streaming in: a data frame
+   *  every ~50 ms (20/s), the page redrawing on each while nobody touches it. */
+  async function stream(flip: (i: number) => void, frames: number) {
+    for (let i = 0; i < frames; i += 1)
       await frame(() => {
         if (i % 3 === 0) markDataArrived();
         flip(i);
       }, 1000 / 60);
+  }
+
+  it("files nothing while data keeps arriving, through a pause shorter than IDLE_MS", async () => {
+    quietProfiler();
+    const flip = flipper();
+    now = 1_000_000;
+    await stream(flip, 6 * 60);
     await new Promise((r) => setTimeout(r, 1600));
     await settle();
     expect(reportMock).not.toHaveBeenCalled();
     // A pause between frames shorter than IDLE_MS is still the stream.
-    for (; i < 7 * 60; i += 1) await frame(() => flip(i), 1000 / 60);
+    for (let i = 0; i < 60; i += 1) await frame(() => flip(i), 1000 / 60);
     markDataArrived();
-    for (; i < 9 * 60; i += 1)
-      await frame(() => {
-        if (i % 3 === 0) markDataArrived();
-        flip(i);
-      }, 1000 / 60);
+    await stream(flip, 2 * 60);
     await new Promise((r) => setTimeout(r, 1600));
     await settle();
     expect(reportMock).not.toHaveBeenCalled();
-    // Nothing arrives any more and the writes go on: that is a loop.
-    for (; i < 15 * 60; i += 1) await frame(() => flip(i), 1000 / 60);
+  });
+
+  it("files the loop once nothing arrives any more and the writes go on", async () => {
+    quietProfiler();
+    const flip = flipper();
+    now = 2_000_000;
+    await stream(flip, 6 * 60);
+    expect(reportMock).not.toHaveBeenCalled();
+    for (let i = 0; i < 6 * 60; i += 1) await frame(() => flip(i), 1000 / 60);
     await new Promise((r) => setTimeout(r, 1600));
     await settle();
     expect(reportMock).toHaveBeenCalledTimes(1);

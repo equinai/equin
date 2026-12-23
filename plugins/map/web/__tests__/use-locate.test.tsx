@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { useLocate } from "../internal/use-locate";
 
 // The locate-me control's state machine over the browser's watchPosition:
@@ -45,6 +45,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Unmounted while the browser still has a geolocation: the hook's own
+  // cleanup calls `clearWatch`.
+  cleanup();
   Reflect.deleteProperty(navigator, "geolocation");
 });
 

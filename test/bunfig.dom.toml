@@ -1,0 +1,22 @@
+# The DOM suites' setup under `bun test`: `plugins/**/web/__tests__/**`, which
+# vitest still runs. The next step of the migration switches the runner to this
+# file; until then it is used by
+# `./equin run plugins/framework/plugins/cli/plugins/test/scripts/dom-under-bun.ts`,
+# and each of these suites must pass under both runners.
+#
+# A config of its own, never merged into the root `bunfig.toml`: a co-located
+# bun:test suite has no DOM (test-layout, rule e), and `environment` is
+# process-wide. Passed as `bun --config=test/bunfig.dom.toml test …` from the
+# repo root — the preload paths resolve against the working directory.
+#
+# The locale and timezone are the caller's to set (`LC_ALL`, `TZ`): a process
+# fixes both when it starts, and `test/setup.ts` refuses to run without them.
+[test]
+environment = "jsdom"
+# In order: what the runtime needs before a suite's modules load, then the
+# setup vitest runs too (`setupFiles`), unchanged.
+preload = ["./test/bun-dom-preload.ts", "./test/setup.ts"]
+
+# As in the root bunfig.toml: no registry-latest install of a missing package.
+[install]
+auto = "disable"

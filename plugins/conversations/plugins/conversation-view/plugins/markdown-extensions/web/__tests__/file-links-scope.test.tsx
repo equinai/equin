@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
@@ -11,6 +11,7 @@ import {
   MarkdownEnhancerSlot,
 } from "@plugins/primitives/plugins/markdown/web";
 import { FileLinksWorkspaceProvider } from "@plugins/primitives/plugins/file-links/web";
+import { loadLazyComponents } from "@plugins/primitives/plugins/lazy-component/web/testing";
 import { FileLinksEnhancer } from "../internal/file-links-enhancer";
 import { CodeEnhancer } from "../internal/code-enhancer";
 import { ImgEnhancer } from "../internal/img-enhancer";
@@ -19,6 +20,7 @@ import { ImgEnhancer } from "../internal/img-enhancer";
 // chrome case (a Core.Root card hosting an agent thread). They must not read
 // the pane route: the checkout comes from FileLinksWorkspaceProvider only.
 
+beforeAll(loadLazyComponents);
 afterEach(() => cleanup());
 
 function Plugins({ children }: { children: ReactNode }) {

@@ -98,6 +98,24 @@ HTMLCanvasElement.prototype.getContext = (() => null) as never;
 // installs its own `Element.prototype.scrollIntoView` spy.
 Element.prototype.scrollIntoView = function (): void {};
 
+// A test page never goes idle. Without `requestIdleCallback` (jsdom has none)
+// a `lazyComponent({ preload: "idle" })` falls back to a macrotask, so merely
+// importing a barrel starts loading chunks no test asked for, and a short file
+// ends with the import still in flight: dropped by vitest, "ModuleGraph has
+// been disposed" under `bun test --isolate=modules` (the website's
+// `pane-route` suites). A chunk a test does need loads on first mount, or by
+// `loadLazyComponents`; a test about idle work installs its own callback.
+Object.defineProperty(globalThis, "requestIdleCallback", {
+  value: () => 0,
+  configurable: true,
+  writable: true,
+});
+Object.defineProperty(globalThis, "cancelIdleCallback", {
+  value: () => {},
+  configurable: true,
+  writable: true,
+});
+
 // jsdom ships no ResizeObserver, so any component reaching the `element-size`
 // primitive (StickyStack, data-table, Expandable, …) throws on mount. The stub is
 // deliberately inert rather than a polyfill: jsdom has no layout engine, so

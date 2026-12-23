@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
@@ -10,9 +10,11 @@ import {
   Markdown,
   MarkdownEnhancerSlot,
 } from "@plugins/primitives/plugins/markdown/web";
+import { loadLazyComponents } from "@plugins/primitives/plugins/lazy-component/web/testing";
 import { FileLinksEnhancer } from "../internal/file-links-enhancer";
 import { MarkdownExtensions, type WebLinkProps } from "../slots";
 
+beforeAll(loadLazyComponents);
 afterEach(() => cleanup());
 
 /** Stands in for the Browser's side-pane link. */

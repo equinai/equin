@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { PluginProvider } from "@plugins/framework/plugins/web-sdk/core";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { TextEditor } from "@plugins/primitives/plugins/text-editor/web";
+import { loadLazyComponents } from "@plugins/primitives/plugins/lazy-component/web/testing";
 import "../internal/register";
 import { wrapPastedText } from "../../core/pasted-text";
 
+beforeAll(loadLazyComponents);
 afterEach(cleanup);
 
 // Enter in a pasted block's text does what it does in the editor's own text:

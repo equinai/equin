@@ -22,6 +22,29 @@ by both. Hence `isBunTestPath` is written out rather than derived as
 than folding leftovers into `bun` — a green run for tests that never executed is
 the exact failure this plugin prevents.
 
+## The DOM suites pass under `bun test` too
+
+vitest is their runner; `bun test` is where they are going, so every one of
+them must pass under both. The Bun setup is `test/bunfig.dom.toml` (jsdom, for
+these suites only — a co-located suite still has no DOM) and its preload,
+`test/bun-dom-preload.ts`: the aliases and asset imports `vitest.config.ts`
+declares, and a `reportError` that reaches `window`'s `error` listeners, which
+Bun's own does not. `test/setup.ts` is shared as it is. Run them with:
+
+```
+./equin run plugins/framework/plugins/cli/plugins/test/scripts/dom-under-bun.ts [paths…]
+```
+
+What differs under Bun, for whoever writes one:
+
+- Testing Library registers its automatic `afterEach(cleanup)` (Bun has a global
+  `afterEach`, vitest here has none), and after-hooks run last-registered first.
+  A file whose `afterEach` removes a browser global that an unmount still reads
+  calls `cleanup()` itself, before removing it (`map`'s `use-locate.test.tsx`).
+- The 5 s limit is a timer on the test's own loop: one long synchronous block
+  runs past it and passes, while the same test with an `await` after it fails.
+  A test near the limit is a flake under either runner — make it cheaper.
+
 ## No hand-built DOM in a bun:test file (rule e)
 
 `bun test` has no DOM. A suite for a DOM-bound module therefore has exactly one

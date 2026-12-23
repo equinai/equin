@@ -11,8 +11,11 @@ let calls: string[];
 let seen: string[];
 let begins: boolean;
 
+/** When every event happens, ms. */
+const AT = 1000;
+
 function pointer(type: string, x: number, y: number): PointerEvent {
-  return new PointerEvent(type, {
+  const e = new PointerEvent(type, {
     bubbles: true,
     cancelable: true,
     button: 0,
@@ -22,6 +25,10 @@ function pointer(type: string, x: number, y: number): PointerEvent {
     clientX: x,
     clientY: y,
   });
+  // All at one instant, so no drag has a speed and none coasts on. jsdom stamps
+  // `Date.now()`: a millisecond passing mid-drag made it a fling.
+  Object.defineProperty(e, "timeStamp", { value: AT });
+  return e;
 }
 
 function tap(x: number, y: number): void {

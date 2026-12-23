@@ -207,50 +207,40 @@ export function describePagedConformance(opts: {
 
     if (grid === null) return;
 
-    // A windowed grid lays out a hundred-odd cards on every measurement.
-    const WINDOWED_MS = 30_000;
-    const gridCases = (count: number, label: string, timeout?: number) => {
-      it(
-        `a page ending mid-line keeps every card's column (${label})`,
-        async () => {
-          expect(page % grid.columns).not.toBe(0);
-          const r = pagedRead(view, layout, count);
-          await r.ready();
-          const survivors = keys(page, count);
-          const before = columns(r.dv, survivors);
-          r.release(page);
-          expect(columns(r.dv, survivors)).toEqual(before);
-          r.land();
-          expect(columns(r.dv, keys(0, count))).toEqual(
-            keys(0, count).map((_, i) => i % grid.columns),
-          );
-        },
-        timeout,
-      );
+    const gridCases = (count: number, label: string) => {
+      it(`a page ending mid-line keeps every card's column (${label})`, async () => {
+        expect(page % grid.columns).not.toBe(0);
+        const r = pagedRead(view, layout, count);
+        await r.ready();
+        const survivors = keys(page, count);
+        const before = columns(r.dv, survivors);
+        r.release(page);
+        expect(columns(r.dv, survivors)).toEqual(before);
+        r.land();
+        expect(columns(r.dv, keys(0, count))).toEqual(
+          keys(0, count).map((_, i) => i % grid.columns),
+        );
+      });
     };
     gridCases(total, "plain grid");
     if (opts.windowAbove === undefined) return;
     // Windowed before the release and after it (crossing the threshold would
     // swap the branch, remounting every card).
     const windowed = opts.windowAbove + page + grid.columns * 2;
-    gridCases(windowed, "windowed", WINDOWED_MS);
+    gridCases(windowed, "windowed");
 
-    it(
-      "windowed: a release keeps the mounted lines' DOM",
-      async () => {
-        const r = pagedRead(view, layout, windowed);
-        await r.ready();
-        const survivors = keys(page, windowed);
-        const nodes = survivors.map((k) => r.dv.element(k));
-        /** Survivors whose element is not the one drawn before (remounted). */
-        const remounted = () =>
-          survivors.filter((k, i) => r.dv.element(k) !== nodes[i]);
-        r.release(page);
-        expect(remounted()).toEqual([]);
-        r.land();
-        expect(remounted()).toEqual([]);
-      },
-      WINDOWED_MS,
-    );
+    it("windowed: a release keeps the mounted lines' DOM", async () => {
+      const r = pagedRead(view, layout, windowed);
+      await r.ready();
+      const survivors = keys(page, windowed);
+      const nodes = survivors.map((k) => r.dv.element(k));
+      /** Survivors whose element is not the one drawn before (remounted). */
+      const remounted = () =>
+        survivors.filter((k, i) => r.dv.element(k) !== nodes[i]);
+      r.release(page);
+      expect(remounted()).toEqual([]);
+      r.land();
+      expect(remounted()).toEqual([]);
+    });
   });
 }
