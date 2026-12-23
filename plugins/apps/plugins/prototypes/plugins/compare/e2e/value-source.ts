@@ -77,14 +77,19 @@ const LOGICAL: Record<
 /** What a measured prop is, for finding the declarations that set it. */
 type Aspect =
   | { kind: "simple"; names: string[] }
-  | { kind: "padding"; side: Side }
+  | { kind: "box"; box: "padding" | "margin"; side: Side }
   | { kind: "border"; part: "width" | "style" | "color"; side: Side }
   | { kind: "radius" }
   | { kind: "gap"; axis: "row" | "column" };
 
 function aspectOf(prop: string, borderSide: Side): Aspect | null {
-  const pad = /^padding-(top|right|bottom|left)$/.exec(prop);
-  if (pad) return { kind: "padding", side: pad[1] as Side };
+  const pad = /^(padding|margin)-(top|right|bottom|left)$/.exec(prop);
+  if (pad)
+    return {
+      kind: "box",
+      box: pad[1] as "padding" | "margin",
+      side: pad[2] as Side,
+    };
   const bw = /^border-(top|right|bottom|left)-width$/.exec(prop);
   if (bw) return { kind: "border", part: "width", side: bw[1] as Side };
   switch (prop) {
@@ -136,13 +141,13 @@ function namesOf(a: Aspect): string[] {
   switch (a.kind) {
     case "simple":
       return a.names;
-    case "padding": {
+    case "box": {
       const { axis, edge } = LOGICAL[a.side];
       return [
-        `padding-${a.side}`,
-        `padding-${axis}-${edge}`,
-        `padding-${axis}`,
-        "padding",
+        `${a.box}-${a.side}`,
+        `${a.box}-${axis}-${edge}`,
+        `${a.box}-${axis}`,
+        a.box,
       ];
     }
     case "border": {
@@ -233,9 +238,9 @@ export function componentOf(
   switch (a.kind) {
     case "simple":
       return a.names[0] === name ? value.trim() : null;
-    case "padding": {
-      if (name === "padding") return boxValue(tokens, a.side);
-      if (name === `padding-${LOGICAL[a.side].axis}`) {
+    case "box": {
+      if (name === a.box) return boxValue(tokens, a.side);
+      if (name === `${a.box}-${LOGICAL[a.side].axis}`) {
         return twoEnds(LOGICAL[a.side].edge);
       }
       return value.trim();
@@ -610,6 +615,30 @@ export function sourceOf(
     return ink && { ...ink, through: declaration };
   }
   return judge(m, owners, declaration, part, found.level, []);
+}
+
+/**
+ * The theme tokens that pick which branch a value takes: a declaration
+ * dispatching on `style(--role-pick: …)` whose var is set, where the element
+ * sits, from a token (`--role-pick: var(--list-title-role, label)`).
+ */
+export function themePicks(
+  m: CdpMatched,
+  s: ValueSource,
+  owners: ReadonlyMap<string, TokenOwner>,
+): TokenRef[] {
+  if (s.kind === "none") return [];
+  const out: TokenRef[] = [];
+  for (const [, name] of s.declaration.value.matchAll(
+    /style\(\s*(--[\w-]+)/g,
+  )) {
+    const set = declarationAt(m, [name!], true);
+    const token = set ? bareVar(set.value)?.name : name;
+    const owner = token === undefined ? undefined : owners.get(token);
+    if (token !== undefined && owner && !out.some((t) => t.token === token))
+      out.push({ token, owner });
+  }
+  return out;
 }
 
 /** Judge `value` (read at `level`): a token, an override, derived, or a literal. */

@@ -1,22 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  aspectsMeasured,
-  openEntries,
-  sameVerdict,
-  verdictKey,
-  type PairDifference,
-} from "./pair-differences";
-
-const diff = (over: Partial<PairDifference>): PairDifference => ({
-  state: "start",
-  area: "main",
-  part: "Play",
-  el: "button.play",
-  aspect: "shape",
-  what: "radius 22 → 0",
-  how: "order",
-  ...over,
-});
+import { aspectsMeasured, sameVerdict, verdictKey } from "./pair-differences";
 
 describe("verdicts compared as a reader reads them", () => {
   test("a spacing's reference and a bracketed delta are not part of it", () => {
@@ -77,81 +60,4 @@ test("an entry measuring every property an aspect needs takes that aspect; words
       "color",
     ]),
   ).toEqual(["shape", "colour"]);
-});
-
-describe("open entries, collapsed by cause", () => {
-  test("one change on several parts is one entry wherever it is; one part's changes are one entry per area and aspect", () => {
-    const left = [
-      diff({
-        part: "Electro",
-        aspect: "type",
-        what: "line height 17 → 24",
-        area: "main",
-      }),
-      diff({
-        part: "Films",
-        aspect: "type",
-        what: "line height 17 → 24",
-        area: "sidebar",
-      }),
-      diff({
-        part: "Play",
-        aspect: "shape",
-        what: "a box (fill #ececf1, radius 19) → no box",
-        area: "bottom bar",
-      }),
-      diff({
-        part: "Show the video",
-        aspect: "shape",
-        what: "a box (fill #1e1e24, radius 6) → no box",
-        area: "bottom bar",
-      }),
-      diff({
-        part: "Play",
-        aspect: "shape",
-        what: "a box (fill #ececf1, radius 19) → no box",
-        area: "bottom bar",
-        state: "all",
-      }),
-    ];
-    expect(openEntries(left)).toEqual([
-      {
-        on: "pair",
-        kind: "open",
-        reason: expect.stringContaining("bottom bar · shape on 2 parts"),
-        area: "bottom bar",
-        parts: ["Play", "Show the video"],
-        aspect: "shape",
-        against: [
-          "a box (fill #ececf1, radius 19) → no box",
-          "a box (fill #1e1e24, radius 6) → no box",
-        ],
-      },
-      {
-        on: "pair",
-        kind: "open",
-        reason: expect.stringContaining("line height 17 → 24 on 2 parts"),
-        parts: ["Electro", "Films"],
-        aspect: "type",
-        against: ["line height 17 → 24"],
-      },
-    ]);
-  });
-
-  test("a change seen on many parts names every one: an entry is never open-ended", () => {
-    const left = ["a", "b", "c", "d", "e"].map((p) =>
-      diff({
-        part: p,
-        aspect: "spacing",
-        what: `across 48 → 56 from the left of ${p}'s content`,
-      }),
-    );
-    const [e] = openEntries(left);
-    expect(e).toMatchObject({
-      area: "main",
-      parts: ["a", "b", "c", "d", "e"],
-      aspect: "spacing",
-      against: ["across 48 → 56"],
-    });
-  });
 });

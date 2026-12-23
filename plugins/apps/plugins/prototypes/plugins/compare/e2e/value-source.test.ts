@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   describeSource,
   sourceOf,
+  themePicks,
   type CdpMatched,
   type CdpProperty,
   type CdpRuleMatch,
@@ -415,4 +416,29 @@ describe("describeSource: what decides the value, when it is not the element's o
       "no height declared: its content sets it — content 20 + padding 6+6 + border 1+0. Judge the children (their sizes, gaps) and the padding, not the box",
     );
   });
+});
+
+test("a declaration dispatching on a pick names the theme token that picks", () => {
+  const roleOwners = new Map<string, TokenOwner>([
+    ["--list-title-role", { group: "data-view", file: "dv.ts" }],
+    ["--row-height-label", { group: "density", file: "ts.ts" }],
+  ]);
+  const m: CdpMatched = {
+    matchedCSSRules: [
+      rule(".pick", [
+        decl("--role-pick", "var(--list-title-role, label)"),
+        decl(
+          "height",
+          "if(style(--role-pick: label): var(--row-height-label); else: 1rem)",
+        ),
+      ]),
+    ],
+  };
+  const s = sourceOf(m, "height", roleOwners)!;
+  expect(themePicks(m, s, roleOwners)).toEqual([
+    {
+      token: "--list-title-role",
+      owner: { group: "data-view", file: "dv.ts" },
+    },
+  ]);
 });

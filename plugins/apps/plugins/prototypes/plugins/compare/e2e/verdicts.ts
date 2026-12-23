@@ -17,6 +17,7 @@ import {
   colorDistance,
   colorHex,
   fmtNum,
+  type RawColor,
   type Tolerance,
 } from "./values";
 import {
@@ -46,15 +47,59 @@ export interface Difference {
   aspect: Aspect;
   /** What differs, mock → app: `radius 22 → 0`, `icon ▶ → play-arrow`. */
   what: string;
+  /**
+   * How much it shows: about how many px² of the view look different (the
+   * strip a gap moves, the box whose fill changes, …) — what the open items
+   * (./open-items.ts) are ranked by. 0: nothing is seen (`cancels`).
+   */
+  visible: number;
+  /**
+   * The place this element starts at and its own content inset differ by
+   * opposite amounts: the same padding sits on another wrapper, so what it
+   * holds is drawn where the mock draws it.
+   */
+  cancels?: true;
+  /** What in the app sets it. */
+  trace: DiffTrace;
 }
+
+/** The app element whose declarations decide a difference, and which. */
+export interface DiffTrace {
+  /** The app tree node. */
+  node: number;
+  /** Its own element, the one drawing its words, or its parent (a gap between siblings). */
+  on: "self" | "words" | "parent";
+  /** Empty: no declaration decides it (a glyph, the words, an order). */
+  props: TracedProp[];
+  /** A type difference: the mock's whole type, for finding the role that draws it. */
+  type?: { size: number; weight: number; lineHeight: number };
+}
+
+export interface TracedProp {
+  prop: string;
+  mock: TraceValue;
+  /**
+   * The px seen in the app, for a place (a distance between elements): the
+   * declaration sets it only when it computes to this — else the layout does.
+   */
+  seen?: number;
+}
+
+/** The mock's value of a traced property, as a token's is compared with it. */
+export type TraceValue =
+  { color: RawColor } | { px: number } | { text: string } | null;
 
 export interface PairVerdict {
   mock: number;
   app: number;
   how: How;
   area: string;
-  /** A repeated group's representative: how many instances each side draws. */
-  group?: { mock: number; app: number };
+  /**
+   * A repeated group's representative: how many instances each side draws,
+   * and the app nodes it is judged for — itself and those no pair of their
+   * own judges.
+   */
+  group?: { mock: number; app: number; stands: readonly number[] };
   /** Empty: the same. */
   differences: Difference[];
   /** A side's look was not read (a tree dumped before looks were): only the label, icon and size were compared. */
@@ -213,12 +258,36 @@ function lookOf<K extends keyof NodeLook>(
   id: number,
   key: K,
 ): NodeLook[K] | null {
+  return lookAt(side, id, key)?.value ?? null;
+}
+
+/** {@link lookOf}, with the node it was read off. */
+function lookAt<K extends keyof NodeLook>(
+  side: SideIndex,
+  id: number,
+  key: K,
+): { node: number; value: NonNullable<NodeLook[K]> } | null {
   for (const n of withReadWith(side, id)) {
     const v = n.look?.[key];
-    if (v !== undefined && v !== null) return v;
+    if (v !== undefined && v !== null)
+      return { node: n.id, value: v as NonNullable<NodeLook[K]> };
   }
   return null;
 }
+
+/** The node whose look paintOf returned (the node itself, or a surface read with it). */
+function paintNode(side: SideIndex, id: number): number {
+  const n = side.nodes[id]!;
+  if (n.look === undefined || paintsBox(n.look)) return id;
+  for (const k of side.readWith.get(id) ?? []) {
+    const w = side.nodes[k]!;
+    if (w.look && paintsBox(w.look) && sameBox(w.box, n.box)) return k;
+  }
+  return id;
+}
+
+/** The share of an element's box its words' ink covers, about. */
+const INK_SHARE = 0.3;
 
 const paintsBox = (l: NodeLook): boolean =>
   l.fill !== null || l.fillImage || l.border !== null || l.shadow;
@@ -251,6 +320,7 @@ export function judgePairs(arg: {
   const groupOfRep = new Map(
     r.groups.map((g) => [`${g.rep.mock}:${g.rep.app}`, g] as const),
   );
+  const pairedApp = new Set(r.pairs.map((p) => p.app));
   /** Group representatives on the mock side: a pair inside one compares content, not labels. */
   const reps = new Set(r.groups.map((g) => g.rep.mock));
   const inRepeated = (id: number): boolean => {
@@ -262,9 +332,29 @@ export function judgePairs(arg: {
     const m = mock.nodes[p.mock]!;
     const a = app.nodes[p.app]!;
     const diffs: Difference[] = [];
-    const add = (aspect: Aspect, what: string): void => {
-      diffs.push({ aspect, what });
+    const nothing: DiffTrace = { node: p.app, on: "self", props: [] };
+    const add = (
+      aspect: Aspect,
+      what: string,
+      visible: number,
+      trace: DiffTrace = nothing,
+    ): void => {
+      diffs.push({ aspect, what, visible: Math.round(visible), trace });
     };
+    const { w: W, h: H } = a.box;
+    const box = W * H;
+    /** How far what this element holds sits from the mock's place, per axis: its own start, and its content inset. */
+    const moved: Record<Axis, { start?: number; inset?: number }> = {
+      x: {},
+      y: {},
+    };
+    const cancelling: Record<Axis, Difference[]> = { x: [], y: [] };
+    const pn = paintNode(A, p.app);
+    const self = (props: TracedProp[], node = pn): DiffTrace => ({
+      node,
+      on: "self",
+      props,
+    });
     const content =
       inRepeated(p.mock) || m.sample === true || a.sample === true;
 
@@ -283,6 +373,7 @@ export function judgePairs(arg: {
       add(
         "label",
         `${sm === null || wm === "" ? `no words${hidden(m)}` : `"${sm}"`} → ${sa === null || wa === "" ? `no words${hidden(a)}` : `"${sa}"`}`,
+        0.8 * box,
       );
     }
 
@@ -297,6 +388,7 @@ export function judgePairs(arg: {
       add(
         "icon",
         `${gm.length === 0 ? "none" : gm.join(" ")} → ${ga.length === 0 ? "none" : ga.join(" ")}`,
+        0.8 * box,
       );
 
     // Size: what draws a box of its own (a text's box is its words, a
@@ -308,21 +400,62 @@ export function judgePairs(arg: {
       const dw = a.box.w - m.box.w;
       const words = wm === wa && !content;
       const parts: string[] = [];
-      if (words && Math.abs(dw) > geo)
+      const props: DiffTrace["props"] = [];
+      let px2 = 0;
+      if (words && Math.abs(dw) > geo) {
         parts.push(
           `width ${fmtNum(m.box.w)} → ${fmtNum(a.box.w)} (${signed(dw)})`,
         );
-      if (Math.abs(dh) > geo)
+        props.push({ prop: "width", mock: { px: m.box.w } });
+        px2 += Math.abs(dw) * H;
+      }
+      if (Math.abs(dh) > geo) {
         parts.push(
           `height ${fmtNum(m.box.h)} → ${fmtNum(a.box.h)} (${signed(dh)})`,
         );
-      if (parts.length > 0) add("size", parts.join(", "));
+        props.push({ prop: "height", mock: { px: m.box.h } });
+        px2 += Math.abs(dh) * W;
+      }
+      if (parts.length > 0)
+        add("size", parts.join(", "), px2, self(props, p.app));
     }
 
     // Spacing: where it sits — from the paired element before it, else
     // from its paired container's edge — so a shifted ancestor moves
     // nothing here.
-    for (const s of insetDiffs(M, A, p.mock, p.app, geo)) add("spacing", s);
+    for (const s of insetDiffs(M, A, p.mock, p.app, geo)) {
+      // Where it sits: a gap between siblings is its parent's, a start
+      // from the container's content its own margin (or the container's
+      // padding, said on the container); an order is no declaration.
+      const at = /^(across|down) (-?[\d.]+) → (-?[\d.]+) (after|from)/.exec(s);
+      if (!at) {
+        add("spacing", s, 0.5 * box);
+        continue;
+      }
+      const across = at[1] === "across";
+      const mockAt = Number(at[2]);
+      const seen = Number(at[3]);
+      const after = at[4] === "after";
+      const prop = after
+        ? across
+          ? "column-gap"
+          : "row-gap"
+        : across
+          ? "margin-left"
+          : "margin-top";
+      // However far it moved, what changes is its old place and its new one.
+      const swept = Math.abs(seen - mockAt) * (across ? H : W);
+      add("spacing", s, Math.min(swept, 2 * box), {
+        node: p.app,
+        on: after ? "parent" : "self",
+        props: [{ prop, mock: { px: mockAt }, seen }],
+      });
+      if (!after) {
+        const axis: Axis = across ? "x" : "y";
+        moved[axis].start = seen - mockAt;
+        cancelling[axis].push(diffs.at(-1)!);
+      }
+    }
 
     const lm0 = paintOf(M, p.mock);
     const la0 = paintOf(A, p.app);
@@ -350,18 +483,47 @@ export function judgePairs(arg: {
       // Shape: whether it paints a box, and its corners, edge and shadow.
       const pm = paintsBox(lm);
       const pa = paintsBox(la);
+      const borderProp = (l: NodeLook | null, part: string): string =>
+        `border-${l?.border?.side ?? la.border?.side ?? lm.border?.side ?? "top"}-${part}`;
       if (pm !== pa)
         add(
           "shape",
           `${pm ? `a box (${paintText(lm)})` : "no box"} → ${pa ? `a box (${paintText(la)})` : "no box"}`,
+          0.5 * (box || m.box.w * m.box.h),
+          self([
+            {
+              prop: "background-color",
+              mock: lm.fill ? { color: lm.fill } : { text: "none" },
+            },
+            { prop: "box-shadow", mock: lm.shadow ? null : { text: "none" } },
+            {
+              prop: borderProp(lm, "width"),
+              mock: { px: lm.border?.width ?? 0 },
+            },
+          ]),
         );
       else if (pm && pa) {
         if (Math.abs(lm.radius - la.radius) > geo)
-          add("shape", `radius ${fmtNum(lm.radius)} → ${fmtNum(la.radius)}`);
+          add(
+            "shape",
+            `radius ${fmtNum(lm.radius)} → ${fmtNum(la.radius)}`,
+            (lm.radius - la.radius) ** 2,
+            self([{ prop: "border-radius", mock: { px: lm.radius } }]),
+          );
+        const bw = self([
+          {
+            prop: borderProp(lm, "width"),
+            mock: { px: lm.border?.width ?? 0 },
+          },
+        ]);
         if ((lm.border === null) !== (la.border === null))
           add(
             "shape",
             `border ${lm.border ? fmtNum(lm.border.width) : "none"} → ${la.border ? fmtNum(la.border.width) : "none"}`,
+            2 *
+              (W + H) *
+              Math.abs((lm.border?.width ?? 0) - (la.border?.width ?? 0)),
+            bw,
           );
         else if (
           lm.border &&
@@ -371,37 +533,83 @@ export function judgePairs(arg: {
           add(
             "shape",
             `border ${fmtNum(lm.border.width)} → ${fmtNum(la.border.width)}`,
+            2 * (W + H) * Math.abs(lm.border.width - la.border.width),
+            bw,
           );
         if (lm.shadow !== la.shadow)
           add(
             "shape",
             `shadow ${lm.shadow ? "drawn" : "none"} → ${la.shadow ? "drawn" : "none"}`,
+            2 * (W + H) * 3,
+            self([
+              {
+                prop: "box-shadow",
+                mock: lm.shadow ? null : { text: "none" },
+              },
+            ]),
           );
         if ((lm.fill === null) !== (la.fill === null))
           add(
             "shape",
             `fill ${lm.fill ? colorHex(lm.fill) : "none"} → ${la.fill ? colorHex(la.fill) : "none"}`,
+            0.5 * box,
+            self([
+              {
+                prop: "background-color",
+                mock: lm.fill ? { color: lm.fill } : { text: "none" },
+              },
+            ]),
           );
       }
       // Colour: fill, edge and ink where both draw them.
       const de = (
-        x: Parameters<typeof colorDistance>[0],
-        y: Parameters<typeof colorDistance>[0],
+        x: RawColor,
+        y: RawColor,
         what: string,
+        area: number,
+        trace: DiffTrace,
       ): void => {
         const d = colorDistance(x, y);
         if (d !== null && d > tol.de)
           add(
             "colour",
             `${what} ${colorHex(x)} → ${colorHex(y)} (ΔE ${d.toFixed(1)})`,
+            Math.min(d / 30, 1) * area,
+            trace,
           );
       };
-      if (lm.fill && la.fill) de(lm.fill, la.fill, "fill");
+      if (lm.fill && la.fill)
+        de(
+          lm.fill,
+          la.fill,
+          "fill",
+          box,
+          self([{ prop: "background-color", mock: { color: lm.fill } }]),
+        );
       if (lm.border && la.border)
-        de(lm.border.color, la.border.color, "border");
+        de(
+          lm.border.color,
+          la.border.color,
+          "border",
+          2 * (W + H) * la.border.width,
+          self([
+            { prop: borderProp(la, "color"), mock: { color: lm.border.color } },
+          ]),
+        );
       const im = talks ? lookOf(M, p.mock, "ink") : null;
-      const ia = talks ? lookOf(A, p.app, "ink") : null;
-      if (im && ia) de(im, ia, gm.length > 0 && wm === "" ? "icon" : "text");
+      const ia = talks ? lookAt(A, p.app, "ink") : null;
+      if (im && ia)
+        de(
+          im,
+          ia.value,
+          gm.length > 0 && wm === "" ? "icon" : "text",
+          INK_SHARE * box,
+          {
+            node: ia.node,
+            on: "words",
+            props: [{ prop: "color", mock: { color: im } }],
+          },
+        );
 
       // Spacing inside: padding where both paint the edge it is measured
       // from (elsewhere what it holds is placed by its insets, above), and
@@ -422,6 +630,14 @@ export function judgePairs(arg: {
         add(
           "spacing",
           `padding ${pads.map((x) => `${x.s} ${fmtNum(x.m)} → ${fmtNum(x.a)}`).join(", ")}`,
+          pads.reduce(
+            (n, x) =>
+              n + Math.abs(x.d) * (x.s === "left" || x.s === "right" ? H : W),
+            0,
+          ),
+          self(
+            pads.map((x) => ({ prop: `padding-${x.s}`, mock: { px: x.m } })),
+          ),
         );
       for (const x of pads) {
         if (x.s === "left") saidPadding.x = [x.m, x.a];
@@ -434,32 +650,112 @@ export function judgePairs(arg: {
         (la.flowKids ?? 2) >= 2 &&
         Math.abs(lm.gap - la.gap) > geo
       )
-        add("spacing", `gap ${fmtNum(lm.gap)} → ${fmtNum(la.gap)}`);
+        add(
+          "spacing",
+          `gap ${fmtNum(lm.gap)} → ${fmtNum(la.gap)}`,
+          Math.abs(lm.gap - la.gap) *
+            (la.gapAxis === "column" ? H : W) *
+            Math.max(1, (la.flowKids ?? 2) - 1),
+          self(
+            [
+              {
+                prop: `${la.gapAxis ?? "row"}-gap`,
+                mock: { px: lm.gap },
+              },
+            ],
+            p.app,
+          ),
+        );
 
       // Type: of the words each side draws.
       const tm = talks ? lookOf(M, p.mock, "type") : null;
-      const ta = talks ? lookOf(A, p.app, "type") : null;
-      if (tm && ta) {
+      const taAt = talks ? lookAt(A, p.app, "type") : null;
+      const ta = taAt?.value ?? null;
+      if (tm && ta && taAt) {
         const t: string[] = [];
-        if (Math.abs(tm.size - ta.size) > tol.px)
+        const props: DiffTrace["props"] = [];
+        /** The share of its ink that changes. */
+        let w = 0;
+        if (Math.abs(tm.size - ta.size) > tol.px) {
           t.push(`size ${fmtNum(tm.size)} → ${fmtNum(ta.size)}`);
-        if (Math.abs(tm.weight - ta.weight) > tol.weight)
+          props.push({ prop: "font-size", mock: { px: tm.size } });
+          w = Math.max(w, Math.abs(tm.size - ta.size) / 4);
+        }
+        if (Math.abs(tm.weight - ta.weight) > tol.weight) {
           t.push(`weight ${tm.weight} → ${ta.weight}`);
-        if (Math.abs(tm.lineHeight - ta.lineHeight) > geo)
+          props.push({
+            prop: "font-weight",
+            mock: { text: String(tm.weight) },
+          });
+          w = Math.max(w, Math.abs(tm.weight - ta.weight) / 300);
+        }
+        if (Math.abs(tm.lineHeight - ta.lineHeight) > geo) {
           t.push(
             `line height ${fmtNum(tm.lineHeight)} → ${fmtNum(ta.lineHeight)}`,
           );
-        if (familyKey(tm.family) !== familyKey(ta.family))
+          props.push({ prop: "line-height", mock: { px: tm.lineHeight } });
+          w = Math.max(w, Math.abs(tm.lineHeight - ta.lineHeight) / 12);
+        }
+        if (familyKey(tm.family) !== familyKey(ta.family)) {
           t.push(`family ${tm.family} → ${ta.family}`);
-        if (Math.abs(tm.tracking - ta.tracking) > tol.px)
+          props.push({ prop: "font-family", mock: null });
+          w = Math.max(w, 0.6);
+        }
+        if (Math.abs(tm.tracking - ta.tracking) > tol.px) {
           t.push(`tracking ${fmtNum(tm.tracking)} → ${fmtNum(ta.tracking)}`);
-        if (tm.case !== ta.case) t.push(`case ${tm.case} → ${ta.case}`);
-        if (t.length > 0) add("type", t.join(", "));
+          props.push({ prop: "letter-spacing", mock: { px: tm.tracking } });
+          w = Math.max(w, Math.abs(tm.tracking - ta.tracking));
+        }
+        if (tm.case !== ta.case) {
+          t.push(`case ${tm.case} → ${ta.case}`);
+          props.push({ prop: "text-transform", mock: { text: tm.case } });
+          w = Math.max(w, 0.6);
+        }
+        if (t.length > 0)
+          add("type", t.join(", "), Math.min(w, 1) * INK_SHARE * box, {
+            node: taAt.node,
+            on: "words",
+            props,
+            type: {
+              size: tm.size,
+              weight: tm.weight,
+              lineHeight: tm.lineHeight,
+            },
+          });
       }
     }
 
-    for (const x of contentInsetDiffs(M, A, p.mock, p.app, geo, saidPadding))
-      add("spacing", x);
+    for (const x of contentInsetDiffs(M, A, p.mock, p.app, geo, saidPadding)) {
+      // Where what it holds starts: its own padding on that edge, when that
+      // computes to what is seen (else a wrapper's, or a child's margin).
+      const at = /^content inset (left|top) (-?[\d.]+) → (-?[\d.]+)/.exec(x)!;
+      const mockAt = Number(at[2]);
+      const seen = Number(at[3]);
+      const axis: Axis = at[1] === "left" ? "x" : "y";
+      add(
+        "spacing",
+        x,
+        Math.abs(seen - mockAt) * (axis === "x" ? H : W),
+        self([{ prop: `padding-${at[1]}`, mock: { px: mockAt }, seen }], p.app),
+      );
+      moved[axis].inset = seen - mockAt;
+      cancelling[axis].push(diffs.at(-1)!);
+    }
+    // Only where neither side paints a box: a card's own edge moves with it.
+    const painted =
+      unread ||
+      (lm !== null && paintsBox(lm)) ||
+      (la !== null && paintsBox(la));
+    for (const axis of ["x", "y"] as const) {
+      if (painted) break;
+      const { start, inset } = moved[axis];
+      if (start === undefined || inset === undefined) continue;
+      if (Math.abs(start + inset) > geo) continue;
+      for (const d of cancelling[axis]) {
+        d.visible = 0;
+        d.cancels = true;
+      }
+    }
 
     const g = groupOfRep.get(`${p.mock}:${p.app}`);
     return {
@@ -467,7 +763,15 @@ export function judgePairs(arg: {
       app: p.app,
       how: p.how,
       area: p.area,
-      ...(g ? { group: { mock: g.mock.length, app: g.app.length } } : {}),
+      ...(g
+        ? {
+            group: {
+              mock: g.mock.length,
+              app: g.app.length,
+              stands: g.app.filter((id) => id === p.app || !pairedApp.has(id)),
+            },
+          }
+        : {}),
       // In the order a reader weighs them (stable within an aspect).
       differences: diffs.sort(
         (x, y) => ASPECTS.indexOf(x.aspect) - ASPECTS.indexOf(y.aspect),

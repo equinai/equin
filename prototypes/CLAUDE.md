@@ -186,9 +186,10 @@ A theme is one way to close a difference, never the whole job.
      user's kind without their answer, never an old note carried over.
      A differing pair is decided `on: "pair"`: its aspect and the verdicts
      it was decided against, narrowed by area and parts. The run prints
-     what is undecided as `open` entries collapsed by cause (one change on
-     many parts is one entry), and `--add-open-decisions` appends them to
-     the mapping. Decide each, or fix what it names. A wrong pair is
+     what is undecided as open items, one per change that would close it (a
+     tone, a theme setting, a component), the most visible first: work down
+     that list. `--add-open-decisions` writes them to the mapping as `open`
+     entries. Make the change an item names, or decide it. A wrong pair is
      corrected with a `match` pin or split, and changing words the app
      shows (the track it plays) are `sampleContent`, never decisions.
    - A mock value no token, part or setting reaches (steps 3–4): `add_task`

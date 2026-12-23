@@ -53,6 +53,13 @@ import { waitForNetworkIdle } from "@plugins/framework/plugins/tooling/plugins/e
 import { pageLifecycleScript } from "@plugins/infra/plugins/mcp/plugins/browser/core";
 import { compareChildren, type ChildReading } from "./children";
 import { positionParents, type Box, type Placed } from "./positions";
+import { TREE_ELEMENTS_GLOBAL } from "./tree";
+import type {
+  Callsite,
+  TokenValue,
+  TraceRead,
+  TraceRequest,
+} from "./open-items";
 import {
   coverageInPage,
   installPageKit,
@@ -80,6 +87,7 @@ import {
   loadTokenOwners,
   matchedStyles,
   sourceOf,
+  themePicks,
   SIDES,
   type CdpMatched,
   type Side,
@@ -2234,4 +2242,206 @@ export function metricsTableText(rows: readonly MetricRow[]): string {
     last = r.key;
   }
   return out.join("\n");
+}
+
+// --- what sets a pair's difference (./open-items.ts) ---------------------------
+
+/** `Name@file:line`, as the build stamps it (`file:line` where no component names it). */
+function parseCallsite(stamp: string): Callsite {
+  const m = /^(?:([^@/]*)@)?(.+):(\d+)$/.exec(stamp);
+  if (!m) throw new Error(`trace: "${stamp}" is no Name@file:line owner stamp`);
+  return { name: m[1] ?? "", file: m[2]!, line: m[3]! };
+}
+
+/** Marks the elements a trace reads, for the CDP lookup. */
+const TRACE_ATTR = "data-part-metrics-trace";
+
+/**
+ * Where each requested app element's props get their values (./value-source.ts),
+ * and the value every token holds in each theme scope those elements sit in.
+ * The elements are the ones the last tree read of this frame kept
+ * (`TREE_ELEMENTS_GLOBAL`): read in one pause of the frame, after the trees.
+ */
+export async function readTraces(
+  page: Page,
+  scope: MetricsScope,
+  requests: readonly TraceRequest[],
+): Promise<{
+  reads: Map<string, TraceRead>;
+  tokenValues: Map<string, TokenValue>[];
+}> {
+  const owners = await tokenOwners();
+  const reads = new Map<string, TraceRead>();
+  if (requests.length === 0) return { reads, tokenValues: [] };
+  return whileFramePaused(page, scope.frame, async (cdp, evaluate) => {
+    const marked = await evaluate(markTracesInPage, {
+      requests: [...requests],
+      attr: TRACE_ATTR,
+      global: TREE_ELEMENTS_GLOBAL,
+      vars: [...owners.keys()],
+    });
+    try {
+      const nodes = (await markedNodes(cdp, [TRACE_ATTR])).get(TRACE_ATTR);
+      const cache = new Map<number, CdpMatched>();
+      for (const [i, req] of requests.entries()) {
+        const at = marked.found[i];
+        if (!at) {
+          reads.set(req.key, { kind: "gone" });
+          continue;
+        }
+        const nodeId = nodes?.get(req.key)?.nodeId;
+        if (nodeId === undefined)
+          throw new Error(
+            `trace: the element marked ${req.key} is not in the page's pierced DOM, though the frame is paused since it was marked`,
+          );
+        let m = cache.get(nodeId);
+        if (!m) {
+          m = await matchedStyles(cdp, nodeId);
+          cache.set(nodeId, m);
+        }
+        const props: Extract<TraceRead, { kind: "read" }>["props"] = {};
+        for (const prop of req.props) {
+          // A side's colour is read as `border-color` off that side.
+          const side = /^border-(top|right|bottom|left)-color$/.exec(prop)?.[1];
+          const source =
+            side !== undefined && isSide(side)
+              ? sourceOf(m, "border-color", owners, side)
+              : sourceOf(m, prop, owners);
+          props[prop] = {
+            source,
+            picks: source ? themePicks(m, source, owners) : [],
+            px: at.px[prop] ?? null,
+          };
+        }
+        reads.set(req.key, {
+          kind: "read",
+          element: at.el,
+          classes: at.classes,
+          root: at.root,
+          owner: at.owner === null ? null : parseCallsite(at.owner),
+          usedAt: at.usedAt === null ? null : parseCallsite(at.usedAt),
+          props,
+        });
+      }
+    } finally {
+      await evaluate(unmarkInPage, TRACE_ATTR);
+    }
+    return {
+      reads,
+      tokenValues: marked.values.map(
+        (v) => new Map(Object.entries(v)) as Map<string, TokenValue>,
+      ),
+    };
+  });
+}
+
+/** Runs IN the paused frame: marks each requested element, and reads every token's value in each theme scope they sit in. */
+function markTracesInPage(arg: {
+  requests: TraceRequest[];
+  attr: string;
+  global: string;
+  vars: string[];
+}): {
+  found: ({
+    el: string;
+    classes: string[];
+    root: number;
+    owner: string | null;
+    usedAt: string | null;
+    px: Record<string, number>;
+  } | null)[];
+  values: Record<string, TokenValue>[];
+} {
+  const kit = (window as unknown as { __pmKit: PageKit }).__pmKit;
+  const els = (window as unknown as Record<string, Element[] | undefined>)[
+    arg.global
+  ];
+  const roots: Element[] = [];
+  /** The build's owner stamps above the element, nearest first (a boxless lineage marker carries the framework's own: skipped). */
+  const ownersOf = (el: Element): string[] => {
+    const out: string[] = [];
+    for (
+      let m = el.closest<HTMLElement>("[data-ui-owner]");
+      m;
+      m = m.parentElement?.closest<HTMLElement>("[data-ui-owner]") ?? null
+    )
+      if (m.dataset.lineageBoxless === undefined) out.push(m.dataset.uiOwner!);
+    return out;
+  };
+  const found = arg.requests.map((r) => {
+    const el = els?.[r.node];
+    if (!el || !el.isConnected) return null;
+    const t =
+      r.on === "words"
+        ? (kit.wordsOf(el) ?? el)
+        : r.on === "parent"
+          ? (el.parentElement ?? el)
+          : el;
+    t.setAttribute(
+      arg.attr,
+      `${t.getAttribute(arg.attr) ?? ""} ${r.key}`.trim(),
+    );
+    const root = t.closest("[data-theme-scope]") ?? document.documentElement;
+    let ri = roots.indexOf(root);
+    if (ri < 0) {
+      ri = roots.length;
+      roots.push(root);
+    }
+    const cls = [...t.classList]
+      .filter((c) => !c.includes(":"))
+      .slice(0, 2)
+      .map((c) => `.${c}`)
+      .join("");
+    const hook = t.getAttribute("data-part") ?? t.getAttribute("data-slot");
+    const inApp = (o: string): boolean => /(^|@)plugins\/apps\//.test(o);
+    const owners = ownersOf(t);
+    const owner = owners[0] ?? null;
+    const cs = getComputedStyle(t);
+    const px: Record<string, number> = {};
+    for (const p of r.props) {
+      const v = cs.getPropertyValue(p);
+      if (/^-?[\d.]+px$/.test(v)) px[p] = parseFloat(v);
+    }
+    return {
+      el: `${t.tagName.toLowerCase()}${cls}${hook ? `[${hook}]` : ""}`,
+      classes: [...t.classList].filter((c) => !c.includes(":")),
+      root: ri,
+      owner,
+      usedAt:
+        owner === null || inApp(owner) ? null : (owners.find(inApp) ?? null),
+      px,
+    };
+  });
+  const values = roots.map((root) => {
+    const cs = getComputedStyle(root);
+    const probe = document.createElement("span");
+    probe.style.display = "none";
+    root.appendChild(probe);
+    const out: Record<string, TokenValue> = {};
+    try {
+      for (const v of arg.vars) {
+        const raw = cs.getPropertyValue(v).trim();
+        if (raw === "") continue;
+        if (CSS.supports("color", raw) && !/^currentcolor$/i.test(raw)) {
+          out[v] = { color: kit.color(raw) };
+        } else if (CSS.supports("padding-left", raw)) {
+          probe.style.paddingLeft = raw;
+          const px = getComputedStyle(probe).paddingLeft;
+          out[v] = px.endsWith("px")
+            ? { px: Math.round(parseFloat(px) * 100) / 100 }
+            : { text: raw.toLowerCase() };
+        } else out[v] = { text: raw.toLowerCase() };
+      }
+    } finally {
+      probe.remove();
+    }
+    return out;
+  });
+  return { found, values };
+}
+
+/** Runs IN the frame: drops a mark attribute from every element carrying it. */
+function unmarkInPage(attr: string): void {
+  for (const el of document.querySelectorAll(`[${attr}]`))
+    el.removeAttribute(attr);
 }

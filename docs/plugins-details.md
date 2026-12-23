@@ -65856,6 +65856,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ROLE_PICK_CSS_END`
               - `rolePickCss`
               - `roleTokenKeys`
+              - `TEXT_TONE_CLASS`
               - `TEXT_TREATMENTS`
               - `TYPE_ROLES`
               - `TYPE_SUBSCALE`

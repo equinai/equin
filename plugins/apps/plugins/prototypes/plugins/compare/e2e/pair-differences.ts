@@ -1,13 +1,7 @@
 // What a run's pair verdicts (./verdicts.ts) leave to decide: every aspect a
 // paired element differs in, flattened to one item per (pair, aspect) — the
-// unit a decision on `pair` (./decisions.ts) covers — and, for what nobody
-// decided yet, the `open` decisions to paste, collapsed by cause so the list
-// a reader reviews is tens of lines, not hundreds:
-//
-// - a change seen on two parts or more (the same aspect, the same values:
-//   `type line height 17 → 24` on 17 texts) is one entry, wherever it is;
-// - what is left (one part's change) is one entry per area and aspect
-//   (`sidebar · spacing`), naming its parts.
+// unit a decision on `pair` (./decisions.ts) covers. What nobody decided is
+// grouped into open items by the fix that closes it in ./open-items.ts.
 //
 // A verdict is compared the way a reader reads it: a spacing's reference (`after
 // Previous`, `from the top of X's content`) and a ΔE or signed delta in
@@ -16,10 +10,10 @@
 //
 // Pure. Tested in ./pair-differences.test.ts.
 
-import type { Aspect, PairVerdict } from "./verdicts";
+import type { Aspect, DiffTrace, PairVerdict } from "./verdicts";
 import { ASPECTS, partName } from "./verdicts";
 import type { How } from "./matcher";
-import type { ElementTree } from "./tree";
+import type { ElementTree, NodeBox } from "./tree";
 
 /** One aspect one pair differs in, in one state. */
 export interface PairDifference {
@@ -33,6 +27,14 @@ export interface PairDifference {
   /** What differs, mock → app, as the verdict prints it. */
   what: string;
   how: How;
+  /** The pair's app node. */
+  app: number;
+  /** How much it shows: the share of the view that looks different, a repeated group's instances counted (the verdict's `visible`). */
+  shows: number;
+  /** The same padding on another wrapper: nothing is seen (the verdict's `cancels`). */
+  cancels?: true;
+  /** What in the app sets it (the verdict's trace). */
+  trace: DiffTrace;
 }
 
 /** Aspects a mapping entry's own values measure, by the properties they need (all of them). */
@@ -83,6 +85,13 @@ export function aspectsMeasured(props: readonly string[]): Aspect[] {
   });
 }
 
+/** The px² of a box inside the view. */
+function clipped(b: NodeBox, view: { w: number; h: number }): number {
+  const w = Math.min(b.x + b.w, view.w) - Math.max(b.x, 0);
+  const h = Math.min(b.y + b.h, view.h) - Math.max(b.y, 0);
+  return Math.max(0, w) * Math.max(0, h);
+}
+
 /**
  * Every differing aspect of every pair, one item each. `skip` names the
  * aspects a pair's mapping entry measures (by `"<mock>:<app>"`): those are
@@ -96,10 +105,23 @@ export function pairDifferences(arg: {
   skip?: ReadonlyMap<string, readonly Aspect[]>;
 }): PairDifference[] {
   const out: PairDifference[] = [];
+  const view = Math.max(1, arg.app.view.w * arg.app.view.h);
   for (const v of arg.verdicts) {
     const skip = arg.skip?.get(`${v.mock}:${v.app}`) ?? [];
     const m = arg.mock.nodes[v.mock]!;
-    const part = partName(m, arg.app.nodes[v.app]!);
+    const a = arg.app.nodes[v.app]!;
+    const part = partName(m, a);
+    // Only what is in the view: a list running below the fold shows its
+    // first screen, instance by instance.
+    const area = a.box.w * a.box.h;
+    const drawn = v.group?.stands ?? [v.app];
+    const times =
+      area === 0
+        ? 1
+        : drawn.reduce(
+            (n, id) => n + clipped(arg.app.nodes[id]!.box, arg.app.view),
+            0,
+          ) / area;
     for (const d of v.differences) {
       if (skip.includes(d.aspect)) continue;
       out.push({
@@ -110,6 +132,10 @@ export function pairDifferences(arg: {
         aspect: d.aspect,
         what: d.what,
         how: v.how,
+        app: v.app,
+        shows: Math.min(1, (d.visible * times) / view),
+        ...(d.cancels ? { cancels: true as const } : {}),
+        trace: d.trace,
       });
     }
   }
@@ -161,72 +187,6 @@ export interface OpenPairEntry {
   reason: string;
   area?: string;
   parts: string[];
-  aspect: Aspect;
+  aspect: Aspect | Aspect[];
   against: string[];
-}
-
-/**
- * The open entries covering `left` (differences no decision covers),
- * collapsed by cause: a change seen on two parts or more is one entry,
- * whatever its area; the rest one entry per area and aspect. In the order a
- * reader weighs them (aspect, then area).
- */
-export function openEntries(left: readonly PairDifference[]): OpenPairEntry[] {
-  // By cause: the aspect and the change, compared as verdicts are.
-  const causes: { aspect: Aspect; what: string; diffs: PairDifference[] }[] =
-    [];
-  for (const d of left) {
-    const c = causes.find(
-      (x) => x.aspect === d.aspect && sameVerdict(d.aspect, x.what, d.what),
-    );
-    if (c) c.diffs.push(d);
-    else causes.push({ aspect: d.aspect, what: d.what, diffs: [d] });
-  }
-  const parts = (ds: readonly PairDifference[]): string[] => [
-    ...new Set(ds.map((d) => d.part)),
-  ];
-  const out: OpenPairEntry[] = [];
-  const single = new Map<string, PairDifference[]>();
-  for (const c of causes) {
-    const names = parts(c.diffs);
-    if (names.length >= 2) {
-      const areas = [...new Set(c.diffs.map((d) => d.area))];
-      out.push({
-        on: "pair",
-        kind: "open",
-        reason: `not decided: ${c.aspect} ${verdictKey(c.aspect, c.what)} on ${names.length} parts — fix it, correct a wrong pair (the mapping's "match"), or decide it`,
-        ...(areas.length === 1 ? { area: areas[0] } : {}),
-        // Always its parts: an entry naming none would cover that change on
-        // any part, one drawn later included.
-        parts: names,
-        aspect: c.aspect,
-        against: [verdictKey(c.aspect, c.what)],
-      });
-      continue;
-    }
-    const k = `${c.diffs[0]!.area}\u0000${c.aspect}`;
-    single.set(k, [...(single.get(k) ?? []), ...c.diffs]);
-  }
-  for (const ds of single.values()) {
-    const d0 = ds[0]!;
-    const against: string[] = [];
-    for (const d of ds)
-      if (!against.some((a) => sameVerdict(d.aspect, a, d.what)))
-        against.push(verdictKey(d.aspect, d.what));
-    const names = parts(ds);
-    out.push({
-      on: "pair",
-      kind: "open",
-      reason: `not decided: ${d0.area} · ${d0.aspect} on ${names.length === 1 ? names[0] : `${names.length} parts`} — fix it, correct a wrong pair (the mapping's "match"), or decide it`,
-      area: d0.area,
-      parts: names,
-      aspect: d0.aspect,
-      against,
-    });
-  }
-  return out.sort(
-    (x, y) =>
-      ASPECTS.indexOf(x.aspect) - ASPECTS.indexOf(y.aspect) ||
-      (x.area ?? "").localeCompare(y.area ?? ""),
-  );
 }

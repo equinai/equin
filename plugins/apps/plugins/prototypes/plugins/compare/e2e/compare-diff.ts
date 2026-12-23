@@ -145,6 +145,7 @@ import {
   stepErrorReason,
   measureSide,
   metricsTableText,
+  readTraces,
   tokenOwners,
   UNMAPPED_PARTS_SHOWN,
   shareText,
@@ -205,10 +206,18 @@ import {
 } from "./verdicts";
 import {
   aspectsMeasured,
-  openEntries,
   pairDifferences,
   type PairDifference,
 } from "./pair-differences";
+import {
+  attachReads,
+  isReplaced,
+  openEntries,
+  openItems,
+  openItemsText,
+  traceRequests,
+  type OpenDiff,
+} from "./open-items";
 import {
   matchText,
   matchTrees,
@@ -490,8 +499,14 @@ const undecided: Undecided = {
   pairAspects: 0,
   views: [],
 };
-/** Every differing aspect of a paired element no decision covers, over the run's states: the open entries to paste. */
-const undecidedPairs: PairDifference[] = [];
+/**
+ * Every differing aspect of a paired element nobody decided — no decision
+ * covers it, or only an `open` entry does — with what would fix it, over the
+ * run's states: the open items, and the entries to paste.
+ */
+const openPairs: OpenDiff[] = [];
+/** Every pair decision of the mapping that holds each (`decisions.3`), whichever covers it first. */
+const decisionsHolding = new Map<OpenDiff, readonly string[]>();
 
 /**
  * Declared states another mapping of this prototype measures: that mapping
@@ -1425,8 +1440,29 @@ async function runMatch(
     }),
   );
   areaVerdicts.push({ state: st.name, lines: rollUpLines(areas) });
-  if (mapping)
-    judgePairDifferences(r, st, verdicts, mock.tree, app.tree, measuredAspects);
+  if (mapping) {
+    const open = judgePairDifferences(
+      r,
+      st,
+      verdicts,
+      mock.tree,
+      app.tree,
+      measuredAspects,
+    );
+    // What sets each in the app, read now: the trees' elements are still
+    // the page's (./open-items.ts).
+    const traced = await readTraces(
+      page,
+      await appMetricsScope(page),
+      traceRequests(open.map((o) => o.diff)),
+    );
+    attachReads({ diffs: open.map((o) => o.diff), ...traced }).forEach(
+      (d, i) => {
+        openPairs.push(d);
+        decisionsHolding.set(d, open[i]!.heldBy);
+      },
+    );
+  }
   // What each decision on one side met: its own elements, paired or not.
   for (const [side, tree, partnerOf] of [
     ["mock", mock.tree, new Map(result.pairs.map((p) => [p.mock, p]))],
@@ -1513,7 +1549,7 @@ function judgePairDifferences(
   mock: ElementTree,
   app: ElementTree,
   measured: ReadonlyMap<string, readonly Aspect[]>,
-): void {
+): { diff: PairDifference; heldBy: string[] }[] {
   const diffs = pairDifferences({
     state: st.name,
     verdicts,
@@ -1538,11 +1574,20 @@ function judgePairDifferences(
     seen.pairsInScope += scopes.filter((x) => pairInScope(t, x)).length;
   }
   const left: PairDifference[] = [];
+  /** Nobody decided: no decision covers it, or only an `open` one. */
+  const open: { diff: PairDifference; heldBy: string[] }[] = [];
   let decided = 0;
   for (const diff of diffs) {
     const by = coveringPairDecision(diff, usable);
     if (by === null) left.push(diff);
     else decided++;
+    if (by === null || by.kind === "open")
+      open.push({
+        diff,
+        heldBy: usable
+          .filter((d) => coveringPairDecision(diff, [d]) !== null)
+          .map((d) => d.at),
+      });
     for (const d of here)
       if (d.target.on === "pair" && isAboutPair(d.target, diff))
         sighting(d).pairDiffs.push({
@@ -1552,7 +1597,6 @@ function judgePairDifferences(
         });
   }
   undecided.pairAspects += left.length;
-  undecidedPairs.push(...left);
   const skipped = verdicts.reduce(
     (n, v) =>
       n +
@@ -1576,8 +1620,9 @@ function judgePairDifferences(
     r.ok(
       tag(st, "every differing aspect of a paired element is decided"),
       left.length === 0,
-      `${left.length} differing aspect(s) no decision covers — make the app match, correct a wrong pair (the mapping's "match": pin or split), or decide each (a decision on: pair; the open entries are printed at the end)`,
+      `${left.length} differing aspect(s) no decision covers — make the app match, correct a wrong pair (the mapping's "match": pin or split), or decide each (a decision on: pair; the open items, each with its fix, are printed at the end)`,
     );
+  return open;
 }
 
 /** Rows per picture sheet: a canvas stays under the browser's size limit. */
@@ -2172,29 +2217,65 @@ function closeDecisions(r: Report, unmeasured: readonly string[]): void {
   closeOpenPairs(r, everyView);
 }
 
+/** Open items printed with the differences each closes; the rest are a line each. */
+const OPEN_ITEMS_FULL = 10;
+
 /**
- * The open entries for every differing aspect no decision covers, collapsed
- * by cause (./pair-differences.ts): printed, written to `<out>-open-decisions.json`
- * and, under --add-open-decisions on a run measuring every view, appended
- * to the mapping's `decisions` — open items, never an invented decision.
+ * The open items (./open-items.ts): every differing aspect nobody decided,
+ * grouped by the change that closes it and ranked by how much it shows —
+ * printed, written to `<out>-open-items.json` with their entries in
+ * `<out>-open-decisions.json`, and, under --add-open-decisions on a run
+ * measuring every view, written to the mapping's `decisions` in place of
+ * the entries an earlier run wrote under the same picks — open items, never
+ * an invented decision. An `open` entry written by hand stays, and what it
+ * holds is written in no other.
  */
 function closeOpenPairs(r: Report, everyView: boolean): void {
-  if (metricsPath === undefined || undecidedPairs.length === 0) return;
+  if (metricsPath === undefined || openPairs.length === 0) return;
   // Made under the run's own picks: an entry applies to that variant only
   // (another variant's verdicts would read it resolved).
   const when = Object.keys(picks).length > 0 ? { when: { ...picks } } : {};
-  const entries = openEntries(undecidedPairs).map((e) => ({ ...e, ...when }));
+  const items = openItems(openPairs, metricsTolerance);
+  const raw = JSON.parse(readFileSync(metricsPath, "utf8")) as {
+    decisions?: unknown[];
+  };
+  const had = raw.decisions ?? [];
+  const kept = had.filter((d) => !isReplaced(d, picks));
+  const replaced = had.length - kept.length;
+  const keptAt = new Set(
+    had.flatMap((d, i) => (kept.includes(d) ? [`decisions.${i}`] : [])),
+  );
+  const entries = openEntries(items, (d) =>
+    decisionsHolding.get(d)!.some((at) => keptAt.has(at)),
+  ).map((e) => ({ ...e, ...when }));
   const file = `${out}-open-decisions.json`;
+  const itemsFile = `${out}-open-items.json`;
   writeFileSync(file, JSON.stringify(entries, null, 2) + "\n");
+  // Each difference without its scope's token values: thousands, the same
+  // for every element of a theme.
+  const bare = ({ values: _values, ...d }: OpenDiff) => d;
+  writeFileSync(
+    itemsFile,
+    JSON.stringify(
+      items.map((it) => ({ ...it, diffs: it.diffs.map(bare) })),
+      null,
+      1,
+    ) + "\n",
+  );
   writeFileSync(
     `${out}-pair-differences.json`,
-    JSON.stringify(undecidedPairs, null, 1) + "\n",
+    JSON.stringify(openPairs.map(bare), null, 1) + "\n",
   );
   console.log(
-    [
-      `undecided pair differences: ${undecidedPairs.length} aspect(s) in ${entries.length} cause(s) — each an open entry to paste into the mapping's decisions and decide (${file}${addOpenDecisions ? "" : "; --add-open-decisions appends them"}):`,
-      ...entries.map((e) => `  ${JSON.stringify(e)}`),
-    ].join("\n"),
+    openItemsText({
+      items,
+      full: OPEN_ITEMS_FULL,
+      file: itemsFile,
+      tol: metricsTolerance,
+    }),
+  );
+  console.log(
+    `  as open entries for the mapping's decisions: ${file} (${entries.length})${addOpenDecisions ? "" : `; --add-open-decisions writes them${replaced > 0 ? `, in place of the ${replaced} an earlier run wrote under these picks` : ""}`}`,
   );
   if (!addOpenDecisions) return;
   if (!everyView) {
@@ -2206,13 +2287,10 @@ function closeOpenPairs(r: Report, everyView: boolean): void {
     );
     return;
   }
-  const raw = JSON.parse(readFileSync(metricsPath, "utf8")) as {
-    decisions?: unknown[];
-  };
-  raw.decisions = [...(raw.decisions ?? []), ...entries];
+  raw.decisions = [...kept, ...entries];
   writeFileSync(metricsPath, JSON.stringify(raw, null, 2) + "\n");
   r.note(
-    `appended ${entries.length} open decision(s) on pairs to ${metricsPath}: decide each (a kind, its backing and a reason), or fix what it names`,
+    `wrote ${entries.length} open item(s) on pairs to ${metricsPath}${replaced > 0 ? ` in place of the ${replaced} an earlier run wrote under the same picks` : ""}: fix what each names, or decide it (a kind, its backing and a reason)`,
   );
 }
 

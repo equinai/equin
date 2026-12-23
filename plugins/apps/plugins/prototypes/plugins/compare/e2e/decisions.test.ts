@@ -455,6 +455,9 @@ describe("decisions on pairs", () => {
     aspect: "shape",
     what: "a box (fill #ececf1, radius 19) → no box",
     how: "order",
+    app: 1,
+    shows: 0.01,
+    trace: { node: 1, on: "self", props: [] },
     ...over,
   });
   const seen = (

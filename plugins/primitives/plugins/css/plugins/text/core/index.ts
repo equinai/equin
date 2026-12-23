@@ -29,3 +29,4 @@ export {
   ROLE_PICK_COMPACT_CLASS,
   type CssUtility,
 } from "./role-pick-css";
+export { TEXT_TONE_CLASS } from "./tones";

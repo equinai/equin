@@ -1,8 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { matchTrees } from "./matcher";
+import { pairDifferences } from "./pair-differences";
 import type { ElementTree, NodeLook, NodeRole, TreeNode } from "./tree";
 import { DEFAULT_TOLERANCE, type RawColor } from "./values";
-import { areaLine, judgePairs, rollUp, type PairVerdict } from "./verdicts";
+import {
+  areaLine,
+  judgePairs,
+  rollUp,
+  type Difference,
+  type PairVerdict,
+} from "./verdicts";
 
 // A tiny tree builder, as matcher.test.ts's, with a look per node.
 type Spec = {
@@ -17,6 +24,12 @@ type Spec = {
   look?: Partial<NodeLook>;
   kids?: Spec[];
 };
+
+/** A difference as these tests read it: the aspect and what is said (how much it shows and what sets it are tested apart). */
+const plain = (
+  ds: readonly Difference[],
+): Pick<Difference, "aspect" | "what">[] =>
+  ds.map(({ aspect, what }) => ({ aspect, what }));
 
 const rgb = (r: number, g: number, b: number): RawColor => ({
   css: `rgb(${r}, ${g}, ${b})`,
@@ -280,7 +293,7 @@ describe("judgePairs", () => {
     });
     const { verdicts } = judge(mock, app);
     expect(of(verdicts, node(mock, "One")).differences).toEqual([]);
-    expect(of(verdicts, node(mock, "Two")).differences).toEqual([
+    expect(plain(of(verdicts, node(mock, "Two")).differences)).toEqual([
       { aspect: "spacing", what: "across 8 → 12 after One" },
     ]);
   });
@@ -307,7 +320,7 @@ describe("judgePairs", () => {
     });
     const { verdicts } = judge(mock, app);
     const rep = verdicts.find((v) => v.how === "group")!;
-    expect(rep.group).toEqual({ mock: 3, app: 4 });
+    expect(rep.group).toEqual({ mock: 3, app: 4, stands: [1, 2, 3, 4] });
     expect(rep.differences).toEqual([]);
   });
 
@@ -579,7 +592,7 @@ describe("review guards", () => {
     const mock = tree({ box: [0, 0, 600, 300], kids: [page(28)] });
     const app = tree({ box: [0, 0, 600, 300], kids: [page(0)] });
     const { verdicts } = judge(mock, app);
-    expect(of(verdicts, node(mock, "Page")).differences).toEqual([
+    expect(plain(of(verdicts, node(mock, "Page")).differences)).toEqual([
       { aspect: "spacing", what: "content inset left 28 → 0" },
     ]);
     for (const w of ["Stations", "Recent", "Gems"])
@@ -621,8 +634,8 @@ describe("review guards", () => {
     const app = tree({ box: [0, 0, 400, 20], kids: [row("Beta", "Alpha")] });
     const { verdicts } = judge(mock, app);
     // Two swapped: one of them moved, said once.
-    const said = [node(mock, "Alpha"), node(mock, "Beta")].flatMap(
-      (id) => of(verdicts, id).differences,
+    const said = [node(mock, "Alpha"), node(mock, "Beta")].flatMap((id) =>
+      plain(of(verdicts, id).differences),
     );
     expect(said).toEqual([
       { aspect: "spacing", what: expect.stringMatching(/^order moved in /) },
@@ -645,13 +658,13 @@ describe("review guards", () => {
     );
     const mock = tree({ box: [0, 0, 400, 20], kids: [row(150, 10)] });
     expect(aspects(of(verdicts, node(mock, "Wide")))).toEqual(["size"]);
-    expect(of(verdicts, node(mock, "Next")).differences).toEqual([]);
+    expect(plain(of(verdicts, node(mock, "Next")).differences)).toEqual([]);
     // Wider and further apart: the gap grew too.
     ({ verdicts } = judge(
       tree({ box: [0, 0, 400, 20], kids: [row(100, 8)] }),
       tree({ box: [0, 0, 400, 20], kids: [row(120, 24)] }),
     ));
-    expect(of(verdicts, node(mock, "Next")).differences).toEqual([
+    expect(plain(of(verdicts, node(mock, "Next")).differences)).toEqual([
       { aspect: "spacing", what: "across 8 → 24 after Wide" },
     ]);
     // A flow row: wider, the same gap — only the width differs.
@@ -659,6 +672,86 @@ describe("review guards", () => {
       tree({ box: [0, 0, 400, 20], kids: [row(100, 8)] }),
       tree({ box: [0, 0, 400, 20], kids: [row(120, 8)] }),
     ));
-    expect(of(verdicts, node(mock, "Next")).differences).toEqual([]);
+    expect(plain(of(verdicts, node(mock, "Next")).differences)).toEqual([]);
+  });
+});
+
+describe("how much a difference shows", () => {
+  const page = (x: number, w: number, look: Partial<NodeLook>): Spec => ({
+    label: "Page",
+    box: [x, 30, w, 270],
+    look,
+    kids: ["Stations", "Recent", "Gems"].map((words, i) => ({
+      role: "heading",
+      words,
+      box: [28, 40 + i * 50, 100, 20],
+    })),
+  });
+  const head: Spec = {
+    role: "heading",
+    words: "Jukebox",
+    box: [0, 0, 600, 20],
+  };
+  const spacing = (look: Partial<NodeLook>) => {
+    const mock = tree({
+      box: [0, 0, 600, 300],
+      kids: [head, page(0, 600, look)],
+    });
+    const app = tree({
+      box: [0, 0, 600, 300],
+      kids: [head, page(20, 580, look)],
+    });
+    const { verdicts } = judge(mock, app);
+    return of(verdicts, node(mock, "Page")).differences.filter(
+      (d) => d.aspect === "spacing",
+    );
+  };
+
+  test("the same place reached by another wrapper shows nothing; a card whose edge moved does", () => {
+    const bare = spacing({});
+    expect(bare.length).toBeGreaterThan(1);
+    expect(bare.every((d) => d.cancels === true && d.visible === 0)).toBe(true);
+    const card = spacing({ fill: ACCENT });
+    expect(card.length).toBeGreaterThan(1);
+    expect(card.some((d) => d.cancels === true)).toBe(false);
+    expect(card.every((d) => d.visible > 0)).toBe(true);
+  });
+
+  test("an element far from its place shows its old place and its new one, not the distance", () => {
+    const at = (y: number): ElementTree =>
+      tree({
+        box: [0, 0, 600, 700],
+        kids: [head, { role: "heading", words: "Films", box: [0, y, 100, 20] }],
+      });
+    const [mock, app] = [at(30), at(600)];
+    const { verdicts } = judge(mock, app);
+    const [d] = of(verdicts, node(mock, "Films")).differences;
+    expect(d).toMatchObject({ aspect: "spacing", visible: 2 * 100 * 20 });
+  });
+
+  test("a repeated group shows its instances inside the view, each its own part", () => {
+    const list = (h: number): ElementTree =>
+      tree({
+        box: [0, 0, 1000, 2000],
+        kids: Array.from({ length: 20 }, (_, i) => ({
+          role: "button" as const,
+          words: `Row ${"abcdefghijklmnopqrst"[i]!}`,
+          sig: "button.row",
+          box: [0, i * 100, 1000, h] as [number, number, number, number],
+          draws: ["box"],
+          look: { fill: ACCENT },
+        })),
+      });
+    const mock = list(80);
+    const app = list(90);
+    const { verdicts } = judge(mock, app);
+    const sizes = pairDifferences({
+      state: "start",
+      verdicts,
+      mock,
+      app,
+    }).filter((d) => d.aspect === "size");
+    // 10 of 90px on the 8 rows an 800px view shows (of 20): 8 × 10 / 800.
+    expect(sizes.reduce((n, d) => n + d.shows, 0)).toBeCloseTo(0.1, 5);
   });
 });

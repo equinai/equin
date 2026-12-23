@@ -5,7 +5,13 @@ import {
   textStepFor,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 
-import type { TypeRole, TextTreatment, RolePart, StrongRole } from "../../core";
+import {
+  TEXT_TONE_CLASS,
+  type TypeRole,
+  type TextTreatment,
+  type RolePart,
+  type StrongRole,
+} from "../../core";
 import {
   ROLE_PICK_SCOPE_ON_PARENT,
   rolePickClass,
@@ -23,14 +29,7 @@ import {
 export type TextVariant = TypeRole | TextTreatment;
 
 /** Foreground tone applied on top of the variant. `default` inherits the surface. */
-export type TextTone =
-  | "default"
-  | "strong"
-  | "subtle"
-  | "muted"
-  | "faint"
-  | "primary"
-  | "destructive";
+export type TextTone = keyof typeof TEXT_TONE_CLASS;
 
 /** Which edge keeps its text when single-line. `end` ellipsizes the tail; `start` ellipsizes the lead. */
 export type TruncateSide = "end" | "start";
@@ -104,18 +103,6 @@ const STRONG_CLASS: Record<StrongRole, string> = {
   label: "font-label-strong",
   control: "font-control-strong",
   tag: "font-tag-strong",
-};
-
-const TONE_CLASS: Record<TextTone, string> = {
-  default: "",
-  // The palette's role steps around body text: `strong` above it (default =
-  // body text), `subtle` between it and muted (default = muted).
-  strong: "text-strong-foreground",
-  subtle: "text-subtle-foreground",
-  muted: "text-muted-foreground",
-  faint: "text-faint-foreground",
-  primary: "text-primary-text",
-  destructive: "text-destructive",
 };
 
 /**
@@ -276,7 +263,7 @@ export function Text({
     strong && variant !== undefined && variant in STRONG_CLASS
       ? STRONG_CLASS[variant as StrongRole]
       : undefined;
-  const typography = cn(variantClass, strongClass, TONE_CLASS[tone]);
+  const typography = cn(variantClass, strongClass, TEXT_TONE_CLASS[tone]);
   // A pick's scope sits on the leaf itself: `if()` reads the element's own
   // vars, so no wrapper is needed (the caller's style wins on a clash). An
   // engine without `if()` reads the style-query fallback, which answers from

@@ -820,15 +820,48 @@ to do, then `gate: pass, clean` / `gate: pass, with N decided differences` /
 `gate: not a pass — …` (also a verdict note). The raw count of values off is
 still printed beside it.
 
-**What nobody decided, to paste**: the run closes with `undecided pair
-differences: N aspect(s) in M cause(s)`, each an `open` entry (one JSON line
-each), collapsed by cause — a change seen on two parts or more is one entry
-wherever it is (every part named: an entry is never open-ended), the rest one
-entry per area and aspect naming its parts — written to
-`<out>-open-decisions.json` (and every undecided aspect to
-`<out>-pair-differences.json`). `--add-open-decisions` appends them to the
-mapping's `decisions` (on a run measuring every view only — a `--scene` run,
-or one where a view failed, would miss the others: it FAILS instead): open items, never an invented decision. A run under
+**What nobody decided: open items, one per fix** (`e2e/open-items.ts`): the
+run closes with `open items: N item(s) for the M differing aspect(s) of
+paired elements nobody decided`. An item is ONE change to make or ONE component
+to edit (which can take several edits), never a look shared by unrelated parts: every open difference is
+traced to the app element deciding it (its owner component from the lineage
+stamps, the declaration behind each value, its theme scope's token values)
+and grouped by the change that would close it, the first of these that fits:
+
+- `use tone="faint" instead of tone="muted"` — the words read one ink where
+  another holds the mock's colour;
+- a type role: pick the role that holds the mock's type, or set it in the theme;
+- a part setting that holds the mock's value while the element does not read
+  it (`--part-card-shadow`: this element is not drawn by the shared card);
+- `in the theme, set --x to …` — only when every open difference reading the
+  setting wants the same value. A step of the spacing scale is never set for
+  one part. The advice sees open differences only: parts already matching
+  that read the setting move too, so run again after it;
+- else the component drawing it: the app's own markup, or a shared part (use
+  a setting or variant it has, or file a primitive gap). A token that already
+  holds the mock's value is named on the line;
+- an icon or words to change, per area; a pair where an offset is only its
+  container's inset seen from the other side; an element gone before it could be traced.
+
+Items are ordered by what shows: the share of the view that looks different
+(`[2.3%]`), counted in the state where it shows most, a repeated
+group by its instances in view. The first 10 are
+printed in full, the rest one line each; `<out>-open-items.json` holds all of
+them, each with its differences, `<out>-pair-differences.json` every
+undecided aspect.
+
+**To paste**: each item is also one `open` entry (every part named: an entry
+is never open-ended), in the same order, in `<out>-open-decisions.json`. `--add-open-decisions` writes
+them into the mapping's `decisions`, replacing the entries an earlier run
+wrote under the same picks (their reason starts `not decided: ` or `not decided (open item N): `, so
+reword its start to keep a note of your own). An `open`
+entry written by hand stays, and so does every other decision; what a kept
+entry holds is written in no other. An entry covers every combination of its
+parts, aspects and verdicts, so a difference an earlier entry already holds is
+left out of the later one: there can be fewer entries than items
+(on a run measuring every view only — a `--scene` run,
+or one where a view failed, would miss the others: it FAILS instead): open
+items, never an invented decision. A run under
 picks (`--options`, a forced scheme) stamps them `when` those picks: another
 variant draws other verdicts. Then decide
 each (a kind, its backing, a reason), fix what it names, or correct the pair.

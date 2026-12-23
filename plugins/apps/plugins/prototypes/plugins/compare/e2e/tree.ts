@@ -64,14 +64,20 @@ export interface NodeLook {
   ownFill: RawColor | null;
   /** A background image or gradient. */
   fillImage: boolean;
-  /** Its widest visible border side; null: none. */
-  border: { width: number; color: RawColor } | null;
+  /** Its widest visible border side; null: none. `side`: which (absent in a tree dumped before it was read). */
+  border: {
+    width: number;
+    color: RawColor;
+    side?: "top" | "right" | "bottom" | "left";
+  } | null;
   /** It casts a visible shadow. */
   shadow: boolean;
   /** Top, right, bottom, left. */
   padding: [number, number, number, number];
   /** A flex or grid container's gap along its main axis; null: not one. */
   gap: number | null;
+  /** Which gap property `gap` is (absent in a tree dumped before it was read). */
+  gapAxis?: "row" | "column";
   /** Its visible in-flow children (not absolutely placed): a gap spaces something only between two. */
   flowKids: number;
   /** The colour its words, glyph or svg are drawn in (an svg's own fill or stroke when not currentColor); null: it draws none. */
@@ -118,6 +124,9 @@ export interface TreeNode {
   /** How it looks (absent in a tree dumped before looks were read). */
   look?: NodeLook;
 }
+
+/** The page global the last tree read leaves each node's element in, by id (`elementTreeInPage` writes it). */
+export const TREE_ELEMENTS_GLOBAL = "__cmpTreeElements";
 
 export interface ElementTree {
   /** The view's size (the frame's viewport, or the inline counterpart's box). */
@@ -314,7 +323,8 @@ export function elementTreeInPage(arg: {
         continue;
       const color = kit.color(cs.getPropertyValue(`border-${side}-color`));
       if (!color.rgba || color.rgba[3] === 0) continue;
-      if (border === null || w > border.width) border = { width: w, color };
+      if (border === null || w > border.width)
+        border = { width: w, color, side };
     }
     const radius = Math.min(
       px(cs.borderTopLeftRadius),
@@ -330,16 +340,10 @@ export function elementTreeInPage(arg: {
       ).some((c) => (kit.color(c).rgba?.[3] ?? 1) > 0);
     const flex = cs.display.includes("flex");
     const grid = cs.display.includes("grid");
+    const gapAxis: "row" | "column" =
+      flex && !cs.flexDirection.startsWith("column") ? "column" : "row";
     const gap =
-      flex || grid
-        ? px(
-            flex && cs.flexDirection.startsWith("column")
-              ? cs.rowGap
-              : flex
-                ? cs.columnGap
-                : cs.rowGap,
-          )
-        : null;
+      flex || grid ? px(gapAxis === "column" ? cs.columnGap : cs.rowGap) : null;
     // Words a container holds are its children's: read off what says them.
     const says =
       draws.includes("text") ||
@@ -414,6 +418,7 @@ export function elementTreeInPage(arg: {
         px(cs.paddingLeft),
       ],
       gap,
+      ...(gap === null ? {} : { gapAxis }),
       flowKids,
       ink,
       type,
@@ -421,6 +426,8 @@ export function elementTreeInPage(arg: {
   };
 
   const nodes: TreeNode[] = [];
+  /** Each node's element, by id: kept on the page for a later pass to find (./open-items.ts traces what sets a difference). */
+  const elements: Element[] = [];
   /**
    * Walk `el`: the kept nodes of its subtree, as (element, children) — an
    * element is kept when it draws, plays a role, is pinned, decided or
@@ -522,6 +529,7 @@ export function elementTreeInPage(arg: {
     const hook = hookOf(el);
     const shown = hook ?? label ?? null;
     const id = nodes.length;
+    elements.push(el);
     nodes.push({
       id,
       parent,
@@ -554,6 +562,8 @@ export function elementTreeInPage(arg: {
   // One root: the scope itself, kept whatever it draws.
   if (top.length === 1 && top[0]!.el === scope) emit(top[0]!, null, null);
   else emit({ el: scope, kids: top, draws: [], role: "group" }, null, null);
+  // Runs in the page: the name is written here, TREE_ELEMENTS_GLOBAL spells it for the node side.
+  (window as unknown as Record<string, unknown>).__cmpTreeElements = elements;
   return { nodes, view, missingPins };
 }
 

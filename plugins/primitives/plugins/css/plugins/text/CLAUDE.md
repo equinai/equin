@@ -387,6 +387,7 @@ placement to reconcile them; they never needed reconciling.
     - `ROLE_PICK_CSS_END`
     - `rolePickCss`
     - `roleTokenKeys`
+    - `TEXT_TONE_CLASS`
     - `TEXT_TREATMENTS`
     - `TYPE_ROLES`
     - `TYPE_SUBSCALE`
