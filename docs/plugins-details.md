@@ -67750,20 +67750,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`dom`** — How do I read and drive the real DOM, and where is the one place allowed to do it? — the guarded selection read (dom-selection), element measurement (element-size), on-screen detection (in-view), scroll ownership (auto-scroll), the wasted-scroll bounce (overscroll-hint), reveal-on-activation (scroll-reveal), and copying what an element stands for (copy-source-text).
       - Plugins:
         - **`after-layout`** — Read layout where the browser already computed it: afterLayout(read) runs `read` once the current frame is styled and laid out, before it paints (a ResizeObserver delivery), batched with every other read of that frame — reads first, then the writes they return, then one React commit (flushSync) — so a layout or style read never forces a synchronous recalc on React's commit path, and a write never sits between two reads. layoutRead(read) is the same read as a handle queued at most once at a time, whose state (queued / writing / idle) the primitive keeps — every exit settles it, a read the loop guard dropped included — so no caller keeps an 'is my read queued' flag that outlives a dropped read. runAsAfterLayout(fn, delivered) lets a ResizeObserver callback join the phase; commitInPhase(update) is its one way to commit before paint — whatever that commit resizes at or above the delivery (which the browser could only deliver a frame late, with a 'ResizeObserver loop' error) is answered in the same phase through the observer's onHeldBack, and its observation restarted at the next frame; observeInPhase(observer, el, onHeldBack?) starts and keeps an observation where the browser can deliver it — at once, or (a target the running delivery can no longer reach) at the next frame — and arms the root trigger with one started outside a phase, so its first callback shares the root's broadcast. A library's own observer (floating-ui's autoUpdate) is kept the same way: the page's ResizeObserver is replaced so its observe() joins the set. element-size and layout-host read through it. watchPaintedFrames(measure, onFrame) hands onFrame every painted frame: measure reads it inside its rendering step, after the step's last ResizeObserver callback (after-layout's writes included), and onFrame gets that value in a task after the paint — never a read of whatever a React commit or timer changed since; its core installer is injected as is by e2e scripts (after-layout/e2e), so the detector and the tests read painted frames one way (auto-scroll's pressed-element watch, its e2e samplers). watchMutations(target, init, onChange) is the one MutationObserver of app code: a delivery only holds its records, and onChange runs once per frame in the after-layout phase with every change since ("overflow" past 2,000 held records), so no subtree watch walks or reads style per delivery (lint no-raw-mutation-observer).
-          - Cross-plugin:
-            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/after-layout/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/after-layout/REFERENCE.md)
-              - `primitives` ×15
-              - `apps` ×2
-              - `reorder` ×2
-              - `hints`
-              - `layouts/miller`
-              - `reports/ring-cut`
-              - `search/find-in-surface`
-          - Exemptions:
-            - Exempts itself from:
-              - `resize-observer-safety/no-raw-resize-observer` — `web/internal/after-layout.ts` (sanctioned)
-              - `mutation-observer-safety/no-raw-mutation-observer` — `web/internal/watch-mutations.ts` (sanctioned)
           - Web:
+            - Uses: `primitives/dom/box-presence.hasLayoutEngine`
             - Exports (types):
               - `AfterLayoutRead`
               - `AfterLayoutSubject`
@@ -67777,6 +67765,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `runAsAfterLayout`
               - `watchMutations`
               - `watchPaintedFrames`
+          - Cross-plugin:
+            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/after-layout/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/after-layout/REFERENCE.md)
+              - `primitives` ×15
+              - `apps` ×2
+              - `reorder` ×2
+              - `hints`
+              - `layouts/miller`
+              - `reports/ring-cut`
+              - `search/find-in-surface`
+          - Exemptions:
+            - Exempts itself from:
+              - `resize-observer-safety/no-raw-resize-observer` — `web/internal/after-layout.ts` (sanctioned)
+              - `mutation-observer-safety/no-raw-mutation-observer` — `web/internal/watch-mutations.ts` (sanctioned)
           - Core:
             - Exports (types):
               - `PaintedFrames`
@@ -67958,7 +67959,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `listenForReaderInput`
                   - `pressCanScroll`
                   - `READER_SETTLE_MS`
-        - **`box-presence`** — Whether an element generates a box at all: generatesBox(el) — false when it left the document, is display: contents, or sits under display: none; visibility: hidden and a 0×0 box still count. The one layout read behind every "is this anchor / cell / child drawn?" question (a popover's anchor-lost rule, the adaptive bar, the rail guard), so a host without a layout engine (jsdom, which answers getClientRects() with [] for every element) declares itself once and is answered from computed display. Its lint rule (no-raw-box-presence) sends every other getClientRects().length read here.
+        - **`box-presence`** — Whether an element generates a box at all: generatesBox(el) — false when it left the document, is display: contents, or sits under display: none; visibility: hidden and a 0×0 box still count. The one layout read behind every "is this anchor / cell / child drawn?" question (a popover's anchor-lost rule, the adaptive bar, the rail guard), so a host without a layout engine (jsdom, which answers getClientRects() with [] for every element) declares itself once and is answered from computed display. hasLayoutEngine() is that declaration read back, for code that waits for a rendered frame (dom/after-layout). Its lint rule (no-raw-box-presence) sends every other getClientRects().length read here.
           - Cross-plugin:
             - Imported by:
               - `hints`
@@ -67967,6 +67968,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/layout-harness`
               - `primitives/css/ui-kit`
               - `primitives/data-view`
+              - `primitives/dom/after-layout`
               - `primitives/dom/auto-scroll`
               - `primitives/dom/element-size/resize-loop-trace`
               - `primitives/dom/focus-group`
@@ -67979,10 +67981,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/tooling/e2e-harness/page-ready` (0 debt)
               - `primitives/dom/box-presence` (0 debt)
           - Web:
-            - Exports (values): `generatesBox`
+            - Exports (values):
+              - `generatesBox`
+              - `hasLayoutEngine`
           - Test helpers:
             - Web: `@plugins/primitives/plugins/dom/plugins/box-presence/web/testing`
-              - `declareNoLayoutEngine` — Declare this process a host with no layout engine (jsdom).
+              - `declareNoLayoutEngine` — Declare this process a host with no layout engine (jsdom, happy-dom).
         - **`copy-source-text`** — Copy what an element STANDS FOR, not only what it shows: an element declares its source text via copiesAsText() / copiesAsOwnText — exported beside the handler, so importing them ships it — and one Core.Root-mounted document copy handler swaps every declaring element in the selection for that text before re-serializing the clipboard through the browser's own block-aware serializer. Restores the characters a rendering replaced (an active-data chip's `token`), and removes the newlines a chip's blockified label box injects mid-sentence. Yields to any handler that already prevented the default, and never acts inside a contenteditable. A substituting element also SELECTS as one unit: its letters take no highlight, and a selectionchange listener rings the whole element while the selection overlaps it — so the selection shows exactly what the copy will carry.
           - Web:
             - Contributes: `Core.Root` → `CopySourceTextHost`

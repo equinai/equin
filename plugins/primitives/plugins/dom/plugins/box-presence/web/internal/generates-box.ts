@@ -11,13 +11,15 @@
 // (jsdom) returns an empty list for EVERY element, so reading the rects there
 // answers "hidden" everywhere — every popover closed itself under jsdom
 // (2026-11-19, 1e701291e9). Such a host declares itself once, at its entry
-// (`declareNoLayoutEngine`, web/testing), and the question is answered from
+// (`declareNoLayoutEngine`, ./layout-engine), and the question is answered from
 // what it does have: the computed `display` up the ancestor chain. That is the
 // same rule the layout engine applies, minus the geometry nobody asked about.
 //
 // The `box-presence/no-raw-box-presence` lint rule sends every other
 // `getClientRects().length` read here, so no primitive can ask the layout
 // engine around the seam.
+
+import { hasLayoutEngine } from "./layout-engine";
 
 type BoxProbe = (el: Element) => boolean;
 
@@ -40,33 +42,11 @@ const displayProbe: BoxProbe = (el) => {
   return true;
 };
 
-let probe: BoxProbe = layoutProbe;
-let read = false;
-
-/**
- * Declare this process a host with no layout engine (jsdom). Called ONCE, by
- * the test setup, before any test reads a box. Throws on a second declaration,
- * and after a box was already read through the layout engine (the two answers
- * would disagree inside one run).
- */
-export function declareNoLayoutEngine(): void {
-  if (probe === displayProbe)
-    throw new Error(
-      "[box-presence] declareNoLayoutEngine called twice — declare it once, at the host's entry.",
-    );
-  if (read)
-    throw new Error(
-      "[box-presence] declareNoLayoutEngine called after a box was already read through the layout engine — declare it at the host's entry, before anything renders.",
-    );
-  probe = displayProbe;
-}
-
 /**
  * Whether `el` generates a box: `false` when it left the document, is
  * `display: contents`, or sits under `display: none` (itself included).
  * `visibility: hidden` and a 0×0 box still generate one.
  */
 export function generatesBox(el: Element): boolean {
-  read = true;
-  return probe(el);
+  return hasLayoutEngine() ? layoutProbe(el) : displayProbe(el);
 }

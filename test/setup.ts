@@ -236,6 +236,7 @@ Object.defineProperty(navigator, "locks", {
 // 2026-11-19). Declared once, before any test renders: `generatesBox`
 // (`dom/box-presence`, the one seam the `no-raw-box-presence` lint rule sends
 // every such read through) then answers from computed `display`.
+// `dom/after-layout` reads the same declaration, and runs its reads at once.
 declareNoLayoutEngine();
 
 // Every test starts on empty Web Storage, and with no module holding a copy of

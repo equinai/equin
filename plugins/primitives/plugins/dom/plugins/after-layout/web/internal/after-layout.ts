@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom";
+import { hasLayoutEngine } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
 // Evaluated first: the painted-frame watch wraps the browser's ResizeObserver
 // before the delivery watch below wraps it again.
 import "./painted-frames";
@@ -194,13 +195,12 @@ interface PassTrace {
 }
 
 /**
- * A DOM without a layout engine (jsdom, which says so in its user agent) has
- * no frame to wait for and nothing a read could force: its reads run at once,
+ * A DOM without a layout engine (jsdom; its test setup declares it) has no
+ * frame to wait for and nothing a read could force: its reads run at once,
  * where they are queued — the synchronous measure a test asserts right after
  * render. Not a fallback: there is no "after layout" in such a document.
  */
-let atOnce =
-  typeof navigator !== "undefined" && navigator.userAgent.includes("jsdom");
+let atOnce = !hasLayoutEngine();
 
 /** Set by {@link manualPhase}: reads queue, and only the test runs them. */
 let manual = false;

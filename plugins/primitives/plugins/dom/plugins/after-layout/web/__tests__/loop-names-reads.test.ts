@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const BOX_PRESENCE = "@plugins/primitives/plugins/dom/plugins/box-presence/web";
+
 /**
  * A read that re-queues itself through every pass of a phase throws after 50
  * passes — and the error names what the looping reads are about, so a report
@@ -7,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * (report-1796387248-81y2tz named nothing past the drain itself).
  *
  * jsdom runs reads at once (no layout to wait for), so the module is loaded
- * here as a browser would: a user agent without "jsdom", and a stand-in
+ * here as a browser would: a host with a layout engine, and a stand-in
  * ResizeObserver whose root delivery the test fires.
  */
 async function loadAsBrowser(): Promise<{
@@ -16,7 +18,7 @@ async function loadAsBrowser(): Promise<{
   deliverRoot: () => void;
 }> {
   vi.resetModules();
-  vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 Chrome/158" });
+  vi.doMock(BOX_PRESENCE, () => ({ hasLayoutEngine: () => true }));
   vi.stubGlobal("requestAnimationFrame", () => 1);
   vi.stubGlobal("cancelAnimationFrame", () => {});
   const callbacks: ResizeObserverCallback[] = [];
@@ -44,6 +46,7 @@ async function loadAsBrowser(): Promise<{
 
 describe("afterLayout's loop error", () => {
   afterEach(() => {
+    vi.doUnmock(BOX_PRESENCE);
     vi.unstubAllGlobals();
     document.body.innerHTML = "";
   });

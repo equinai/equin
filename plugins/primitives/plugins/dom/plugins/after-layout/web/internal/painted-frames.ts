@@ -2,18 +2,17 @@ import {
   installPaintedFrames,
   type PaintedFrames,
 } from "@plugins/primitives/plugins/dom/plugins/after-layout/core";
+import { hasLayoutEngine } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
 
 /**
  * The page's painted-frame watch, installed when this module evaluates — no
  * install step to forget. after-layout.ts imports this module, so it
  * evaluates BEFORE after-layout's delivery watch replaces `ResizeObserver`
  * again: the watch's own observer is the browser's, outside the after-layout
- * phase. Null under jsdom (no rendering step).
+ * phase. Null without a layout engine (jsdom: no rendering step).
  */
 const installed: PaintedFrames | null =
-  typeof navigator !== "undefined" &&
-  !navigator.userAgent.includes("jsdom") &&
-  typeof globalThis.ResizeObserver === "function"
+  hasLayoutEngine() && typeof globalThis.ResizeObserver === "function"
     ? installPaintedFrames(globalThis)
     : null;
 
