@@ -36,15 +36,15 @@ import {
   readFileSync,
   realpathSync,
 } from "@plugins/packages/plugins/timed-fs/core";
+import {
+  asLockfile,
+  lockedPlatform,
+  matchesPlatform,
+  type HostPlatform,
+  type Lockfile,
+  type PlatformConstraints,
+} from "../core/platform-packages";
 import { PRODUCT_NAME } from "@plugins/framework/plugins/product-name/core";
-
-/** The host as npm's `os` / `cpu` / `libc` fields describe it. */
-export interface HostPlatform {
-  os: string;
-  cpu: string;
-  /** `glibc` / `musl` on Linux; `undefined` elsewhere (npm matches no `libc` there). */
-  libc: string | undefined;
-}
 
 /** One optional dependency that matches this host and was not installed. */
 export interface MissingPlatformPackage {
@@ -54,25 +54,6 @@ export interface MissingPlatformPackage {
   declaredBy: string;
   /** Its `os` / `cpu` / `libc` constraints as `bun.lock` records them. */
   constraints: string;
-}
-
-/** The `os` / `cpu` / `libc` metadata of a `bun.lock` package entry. */
-interface PlatformMeta {
-  os?: string | string[];
-  cpu?: string | string[];
-  libc?: string | string[];
-}
-
-interface Lockfile {
-  workspaces: Record<string, WorkspaceEntry>;
-  packages: Record<string, unknown[]>;
-}
-
-interface WorkspaceEntry {
-  name?: string;
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-  optionalDependencies?: Record<string, string>;
 }
 
 interface Manifest {
@@ -98,51 +79,13 @@ export function currentHostPlatform(): HostPlatform {
   };
 }
 
-/**
- * npm's match for one field: a positive list, if any, must name the host, and
- * no `!negated` entry may. An absent field matches every host; a host with no
- * value for the field (libc off Linux) matches only an absent field.
- */
-function fieldMatches(
-  field: string | string[] | undefined,
-  host: string | undefined,
-): boolean {
-  if (field === undefined) return true;
-  const entries = Array.isArray(field) ? field : [field];
-  if (host === undefined) return entries.length === 0;
-  const positives = entries.filter((e) => !e.startsWith("!"));
-  if (entries.includes(`!${host}`)) return false;
-  return positives.length === 0 || positives.includes(host);
-}
-
-function matchesHost(meta: PlatformMeta, host: HostPlatform): boolean {
-  return (
-    fieldMatches(meta.os, host.os) &&
-    fieldMatches(meta.cpu, host.cpu) &&
-    fieldMatches(meta.libc, host.libc)
-  );
-}
-
-function describeConstraints(meta: PlatformMeta): string {
+function describeConstraints(meta: PlatformConstraints): string {
   const parts = (["os", "cpu", "libc"] as const).flatMap((k) => {
     const v = meta[k];
     if (v === undefined) return [];
     return [`${k} ${Array.isArray(v) ? v.join(",") : v}`];
   });
   return parts.length > 0 ? parts.join(", ") : "no os/cpu constraint";
-}
-
-/**
- * The metadata object of a `bun.lock` package entry: the first plain object in
- * its tuple (`[ident, registry, meta, integrity]` for an npm package; a
- * workspace entry has none).
- */
-function entryMeta(entry: unknown[]): PlatformMeta {
-  const meta = entry.find(
-    (e): e is PlatformMeta =>
-      typeof e === "object" && e !== null && !Array.isArray(e),
-  );
-  return meta ?? {};
 }
 
 /**
@@ -192,24 +135,6 @@ function resolvePackageDir(
   }
 }
 
-function readLockfile(root: string): Lockfile {
-  const path = join(root, "bun.lock");
-  const parsed = Bun.JSONC.parse(
-    readFileSync(path, "utf8"),
-  ) as Partial<Lockfile>;
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    typeof parsed.workspaces !== "object" ||
-    typeof parsed.packages !== "object"
-  ) {
-    throw new Error(
-      `${PRODUCT_NAME}: ${path} has no "workspaces" / "packages" table — cannot check which platform packages this host needs.`,
-    );
-  }
-  return parsed as Lockfile;
-}
-
 /**
  * Every optional dependency reachable from this checkout's workspaces that
  * matches `host` and is not installed. Empty when the install is whole.
@@ -218,7 +143,11 @@ export function findMissingPlatformPackages(
   root: string,
   host: HostPlatform = currentHostPlatform(),
 ): MissingPlatformPackage[] {
-  const lock = readLockfile(root);
+  const lockPath = join(root, "bun.lock");
+  const lock = asLockfile(
+    Bun.JSONC.parse(readFileSync(lockPath, "utf8")),
+    lockPath,
+  );
   const realRoot = realpathSync(root);
   const missing: MissingPlatformPackage[] = [];
   const visited = new Set<string>();
@@ -250,8 +179,8 @@ export function findMissingPlatformPackages(
     // only an optional one can go missing in silence.
     if (!optional) return;
     const entry = lockEntry(lock, chain, name);
-    const meta = entry ? entryMeta(entry) : {};
-    if (!matchesHost(meta, host)) return;
+    const meta = entry ? lockedPlatform(entry) : {};
+    if (!matchesPlatform(meta, host)) return;
     missing.push({ name, declaredBy, constraints: describeConstraints(meta) });
   };
 

@@ -6,19 +6,11 @@ import {
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { RELEASE_WORKERS } from "@plugins/infra/plugins/launcher/plugins/release-workers/core";
 import type { CliAction } from "@plugins/framework/plugins/cli/core";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import {
   existsSync,
   lstatSync,
   readdirSync,
-  readFileSync,
   readlinkSync,
   realpathSync,
 } from "@plugins/packages/plugins/timed-fs/core";
@@ -40,7 +32,6 @@ import {
 } from "@plugins/infra/plugins/paths/server";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { PG_CLIENT_TOOLS } from "@plugins/database/plugins/client-tools/core";
-import { toolchainPin } from "@plugins/infra/plugins/paths/core";
 import { loadRepoFiles } from "@plugins/framework/plugins/tooling/core";
 import {
   asNamespace,
@@ -72,6 +63,14 @@ import {
   SERVER_ENTRY,
   type RegistryRedirects,
 } from "../shared/entrypoints";
+import {
+  nativeBundling,
+  pinnedPackage,
+  readPlatformPackages,
+  type NativeBundling,
+  type PlatformPackages,
+} from "../shared/native-packages";
+import { stageImportedPackage, stagePackages } from "./internal/stage-packages";
 import { spawnPassthrough } from "@plugins/infra/plugins/spawn/core";
 import {
   declaredDeps,
@@ -388,6 +387,9 @@ async function resolveCompositionIconKey(opts: {
  * host's own tag is byte-for-byte identical to omitting the target, so this is
  * unconditional rather than a cross-build-only branch.
  *
+ * `natives` embeds the target's native packages, and the compile fails when one
+ * the entrypoint reaches has none — here, not when the binary boots.
+ *
  * Bun's `bytecode` + `trim` were measured on the server binary and are not
  * worth their slower build: the `website` release on ms-a2 (linux-x64, medians
  * of 3 full boots) went from 1.61 to 1.44 s of CPU at ready, 3.5 to 3.2 s to
@@ -404,11 +406,15 @@ async function compile(opts: {
   // something a call site can be trusted to list. The launcher reaching the
   // unfiltered `deps` registry is how Playwright got into the website release.
   registries: RegistryRedirects;
+  natives: NativeBundling;
 }): Promise<void> {
-  const { entry, outfile, root, platform, registries } = opts;
+  const { entry, outfile, root, platform, registries, natives } = opts;
   mkdirSync(dirname(outfile), { recursive: true });
 
-  const plugins: Bun.BunPlugin[] = [registryRedirectPlugin(registries)];
+  const plugins: Bun.BunPlugin[] = [
+    registryRedirectPlugin(registries),
+    natives.plugin,
+  ];
 
   const result = await Bun.build({
     entrypoints: [join(root, entry)],
@@ -420,15 +426,26 @@ async function compile(opts: {
       target: bunCompileTarget(platform) as Bun.Build.CompileTarget,
     },
     plugins,
+    metafile: true,
   });
 
   if (!result.success) {
     for (const log of result.logs) console.error(String(log));
     throw new Error(`bun build --compile failed for ${entry}`);
   }
+  printGaps(natives.verify(result.metafile, entry));
+}
+
+/** Native code a bundle is known to lack (`KNOWN_MISSING`). */
+function printGaps(gaps: readonly string[]): void {
+  for (const gap of gaps) console.warn(`    ⚠ not in this release: ${gap}`);
 }
 
 // ── Vendored native packages ──────────────────────────────────────────────────
+//
+// What the compiled code imports is embedded by the bundler
+// (`shared/native-packages`). What it spawns, or loads from a path, is not in
+// its import graph and is listed here.
 //
 // Four native packages are copied into the bundle: the embedded-Postgres tree,
 // the PgBouncer binary, the Postgres client tools (pg_dump / pg_restore), and
@@ -463,7 +480,7 @@ function parcelWatcherPkg(tag: PlatformTag): string {
  * A native the release needs is not on disk.
  *
  * A CLASS, not a bare Error, because one caller asks this as a QUESTION rather
- * than suffering it as a failure: {@link stagedNativesComplete} resolves the
+ * than suffering it as a failure: {@link stageForeignNatives} resolves the
  * natives to find out whether a cached staged tree is usable, and must
  * distinguish "that file is missing" from any other throw out of the resolvers.
  */
@@ -482,192 +499,45 @@ function missingNative(
   );
 }
 
-/** The version of an installed package, read from its own package.json. */
-function installedVersion(pkgDir: string, what: string): string {
-  const pkgJson = join(pkgDir, "package.json");
-  if (!existsSync(pkgJson)) {
-    throw new Error(
-      `release: ${what} not installed at ${pkgDir}; run \`bun install\` first`,
-    );
-  }
-  const { version } = JSON.parse(readFileSync(pkgJson, "utf8")) as {
-    version?: string;
-  };
-  if (!version) {
-    throw new Error(`release: ${pkgJson} declares no "version"`);
-  }
-  return version;
-}
-
 /**
- * Fetch the native packages for a FOREIGN platform tag and return the dir
- * whose `node_modules/` holds them.
- *
- * Two constraints on this fetch, both load-bearing:
- *
- *   • **Never install into the repo root.** `--os`/`--cpu` re-solve the whole
- *     optional set, so a linux install in-tree PRUNES the host's darwin-arm64
- *     natives out of the shared node_modules and breaks the dev cluster.
- *   • **Never call this before phase 1.** `build-composition` shells a plain
- *     `bun install` (`commands/internal/app-artifacts.ts`), which would re-prune
- *     anything staged earlier — so the call site sits in phase 3, not up front.
- *     (That install is also what guarantees the host versions read below are on
- *     disk at all, e.g. in a fresh worktree.)
- *
- * Versions are read from what the HOST has installed rather than written as
- * literals here: `bun.lock` pins every platform variant of a package to one
- * version, so the host's version IS the target's, and there is no second place
- * to bump. (For @parcel/watcher it is also the only correct answer — the addon's
- * ABI is tied to the `@parcel/watcher` the compiled backend bundles.)
+ * Fetch the packages above for a FOREIGN platform tag and return the dir whose
+ * `node_modules/` holds them. Versions are `bun.lock`'s, which pins every
+ * platform variant, so there is no second place to bump. (For @parcel/watcher
+ * it is also the only correct answer — the addon's ABI is tied to the
+ * `@parcel/watcher` the compiled backend bundles.)
  */
-async function stageForeignNatives(opts: {
-  root: AppPath;
-  tag: PlatformTag;
-  hostTag: PlatformTag;
-}): Promise<string> {
-  const { root, tag, hostTag } = opts;
-
-  const embeddedDir = join(
-    root,
-    "plugins/database/plugins/embedded/node_modules",
-    `@embedded-postgres/${hostTag}`,
-  );
-  const pgbouncerDir = join(
-    root,
-    "plugins/database/plugins/pgbouncer/node_modules",
-    `@equin/pgbouncer-${hostTag}`,
-  );
-  const pgClientDir = join(
-    root,
-    "plugins/database/plugins/client-tools/node_modules",
-    `@equin/pg-client-${hostTag}`,
-  );
-  const embeddedPrevDir = join(
-    root,
-    "plugins/database/plugins/embedded/node_modules",
-    embeddedPgPkg(hostTag, "previous"),
-  );
-  const pgClientPrevDir = join(
-    root,
-    "plugins/database/plugins/client-tools/node_modules",
-    pgClientPkg(hostTag, "previous"),
-  );
-  const watcherDir = dirname(Bun.resolveSync("@parcel/watcher", root));
-
-  const deps: Record<string, string> = {
-    [`@embedded-postgres/${tag}`]: installedVersion(
-      embeddedDir,
-      "embedded-postgres",
-    ),
-    [`@equin/pgbouncer-${tag}`]: installedVersion(pgbouncerDir, "pgbouncer"),
-    [`@equin/pg-client-${tag}`]: installedVersion(pgClientDir, "pg-client"),
-    // The previous major's: the same packages under their alias names, so the
-    // staged tree lays them out where the resolvers look.
-    [embeddedPgPkg(tag, "previous")]:
-      `npm:${embeddedPgPkg(tag, "current")}@${installedVersion(embeddedPrevDir, "embedded-postgres-previous")}`,
-    [pgClientPkg(tag, "previous")]:
-      `npm:${pgClientPkg(tag, "current")}@${installedVersion(pgClientPrevDir, "pg-client-previous")}`,
-    [parcelWatcherPkg(tag)]: installedVersion(watcherDir, "@parcel/watcher"),
-  };
-
-  // Keyed on the tag AND the resolved versions, so a dependency bump can never
-  // be served a stale tree — and two releases for the same tag share one fetch.
-  const hasher = new Bun.CryptoHasher("sha256");
-  hasher.update(JSON.stringify(deps));
-  const cacheDir = join(
-    tmpdir(),
-    "equin-release-natives",
-    `${tag}-${hasher.digest("hex").slice(0, 12)}`,
-  );
-  if (stagedNativesComplete(root, tag, cacheDir)) {
-    console.log(`  • ${tag} native packages (cached): ${cacheDir}`);
-    return cacheDir;
-  }
-  // Not complete but present ⇒ a poisoned cache: the install half-succeeded, or
-  // (the case actually seen) macOS's periodic /var/folders sweep reclaimed the
-  // FILES and left the directory skeleton, so a `node_modules` existence test
-  // said "cached" over a tree of 0 files. Re-stage over it rather than serving
-  // it — the previous test could never recover, and the failure surfaced three
-  // steps later as "pgbouncer native binary not found", which reads as a broken
-  // release rather than a stale cache.
-  if (existsSync(cacheDir)) {
-    console.log(
-      `  • ${tag} native packages: discarding incomplete ${cacheDir}`,
-    );
-    rmSync(cacheDir, { recursive: true, force: true });
-  }
-
-  // bun's install overrides take npm's own `os`/`cpu` spelling, which is exactly
-  // the tag's two halves — a split, not a mapping, so nothing is re-derived here.
-  const [os, cpu] = tag.split("-") as [string, string];
-  console.log(
-    `  • staging ${tag} native packages (bun install --os=${os} --cpu=${cpu})`,
-  );
-  // Populate a scratch dir and rename it into place, so a concurrent release for
-  // the same tag can never read a half-installed tree (same temp+rename shape as
-  // the worktree DB fork).
-  mkdirSync(dirname(cacheDir), { recursive: true });
-  const staging = mkdtempSync(`${cacheDir}.tmp-`);
-  try {
-    writeFileSync(
-      join(staging, "package.json"),
-      JSON.stringify(
-        { name: "equin-release-natives", private: true, dependencies: deps },
-        null,
-        2,
-      ) + "\n",
-    );
-    await run(["bun", "install", `--os=${os}`, `--cpu=${cpu}`], {
-      cwd: staging,
-      // The staging dir is outside the checkout, so the `bun` shim finds no
-      // mise.toml above it and refuses ("No version is set for shim: bun"):
-      // pin it to this checkout's locked toolchain.
-      env: toolchainPin(),
-    });
-    // Prove the tree before publishing it. `bun install` exiting 0 is not the
-    // same claim: these packages ship their binaries via postinstall, which a
-    // foreign `--os`/`--cpu` install can skip silently. Checking here means a
-    // bad install fails HERE, naming the missing binary, instead of renaming
-    // itself into the cache and failing two steps later — for every release
-    // after it, too.
-    assertStagedNativesComplete(root, tag, staging);
-    renameSync(staging, cacheDir);
-  } catch (err) {
-    rmSync(staging, { recursive: true, force: true });
-    // A concurrent release winning the rename is the ONE tolerable failure: its
-    // tree is equivalent, because the cache key IS the full dependency set.
-    // Anything else — a failed install, a bad version — must surface.
-    if (!existsSync(join(cacheDir, "node_modules"))) throw err;
-  }
-  return cacheDir;
-}
-
-/**
- * Does a staged tree actually hold the natives the release will read?
- *
- * Asked by RESOLVING them exactly as the copy steps later do, so there is one
- * statement of what a complete staged tree is and a cache hit cannot mean
- * something weaker than a successful build. The resolvers throw a
- * {@link missingNative} naming the file; here that is an answer, so it is caught
- * — {@link assertStagedNativesComplete} is the arm that wants the throw.
- */
-function stagedNativesComplete(
+async function stageForeignNatives(
   root: AppPath,
   tag: PlatformTag,
-  dir: string,
-): boolean {
-  try {
-    assertStagedNativesComplete(root, tag, dir);
-    return true;
-  } catch (err) {
-    if (err instanceof MissingNativeError) return false;
-    throw err;
-  }
+  packages: PlatformPackages,
+): Promise<string> {
+  const names = [
+    embeddedPgPkg(tag, "current"),
+    embeddedPgPkg(tag, "previous"),
+    `@equin/pgbouncer-${tag}`,
+    pgClientPkg(tag, "current"),
+    pgClientPkg(tag, "previous"),
+    parcelWatcherPkg(tag),
+  ];
+  return stagePackages({
+    tag,
+    packages: names.map((name) => pinnedPackage(packages, name)),
+    // Asked by RESOLVING them exactly as the copy steps later do, so a cache
+    // hit cannot mean something weaker than a successful build.
+    missing: (dir) => {
+      try {
+        assertStagedNativesComplete(root, tag, dir);
+        return null;
+      } catch (err) {
+        if (err instanceof MissingNativeError) return err.message;
+        throw err;
+      }
+    },
+  });
 }
 
 /** The natives a staged tree must provide, or a loud failure naming the
- *  first one missing. The resolvers ARE the specification — see
- *  {@link stagedNativesComplete}. */
+ *  first one missing. The resolvers ARE the specification. */
 function assertStagedNativesComplete(
   root: AppPath,
   tag: PlatformTag,
@@ -1160,6 +1030,19 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
     }),
   );
 
+  // Native packages the compiled code imports: the host's are installed; any
+  // other target's are fetched as the bundler reaches them.
+  const platformPackages = readPlatformPackages(root);
+  const bundlingNatives = (): NativeBundling =>
+    nativeBundling({
+      packages: platformPackages,
+      target: platform,
+      stage:
+        platform === hostTag
+          ? null
+          : (pkg) => stageImportedPackage(platform, pkg),
+    });
+
   console.log("  • backend (filtered closure)");
   await compile({
     entry: SERVER_ENTRY,
@@ -1167,6 +1050,7 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
     root,
     platform,
     registries,
+    natives: bundlingNatives(),
   });
 
   console.log("  • launcher");
@@ -1176,6 +1060,7 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
     root,
     platform,
     registries,
+    natives: bundlingNatives(),
   });
 
   console.log("  • pg-start");
@@ -1185,6 +1070,7 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
     root,
     platform,
     registries,
+    natives: bundlingNatives(),
   });
 
   console.log("  • pgbouncer-start");
@@ -1194,6 +1080,7 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
     root,
     platform,
     registries,
+    natives: bundlingNatives(),
   });
 
   if (opts.target === "tauri") {
@@ -1204,26 +1091,21 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
       root,
       platform,
       registries,
+      natives: bundlingNatives(),
     });
   }
 
   // ── 3. Vendor native binaries + web dist ─────────────────────────────
   console.log("\n[3/5] Vendoring native binaries + web dist...");
 
-  // Where the target's native packages come from. Resolved HERE and not
-  // earlier: phase 1's `build-composition` shells a plain `bun install`,
-  // which would re-prune anything staged before it. For the host tag this
-  // is the in-repo path, unchanged.
+  // Where the target's native packages come from. For the host tag this is
+  // the in-repo path.
   const natives: NativeSource =
     platform === hostTag
       ? { kind: "repo" }
       : {
           kind: "staged",
-          dir: await stageForeignNatives({
-            root,
-            tag: platform,
-            hostTag,
-          }),
+          dir: await stageForeignNatives(root, platform, platformPackages),
         };
 
   // Sealed dependencies: every declaration that says `bundle` (the gateway
@@ -1335,7 +1217,8 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
   // via its env key (the launcher's releaseBackendEnv).
   for (const w of RELEASE_WORKERS) {
     console.log(`  • ${w.label} bundle`);
-    await bundleReleaseWorker(root, w, out);
+    const { gaps } = await bundleReleaseWorker(root, w, out, bundlingNatives());
+    printGaps(gaps);
   }
 
   // Migration SQL files: the runner reads them from disk at boot (they are

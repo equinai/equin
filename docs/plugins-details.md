@@ -41924,6 +41924,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `exitCodeFor`
               - `isTerminalOutcome`
         - **`bootstrap`** — CLI bootstrap — the npm-free half that must run with node_modules absent: ensureDeps, the post-install re-exec, the orphan guard, the build lock.
+          - Core:
+            - Uses: `framework/product-name.PRODUCT_NAME`
+            - Exports (types):
+              - `HostPlatform`
+              - `Lockfile`
+              - `PlatformConstraints`
+            - Exports (values):
+              - `asLockfile`
+              - `INSTALL_VERB`
+              - `lockedBunVersion`
+              - `lockedPlatform`
+              - `matchesPlatform`
           - Cli:
             - Uses: `installer.installEventsOn`
             - Exports (types):
@@ -41955,14 +41967,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `framework/cli/build`
               - `framework/cli/install`
+              - `framework/cli/release`
               - `framework/cli/test/digest`
               - `infra/git/main-slots`
           - Exemptions:
             - Exempts itself from: `repo-walk-safety/no-adhoc-repo-walk` — `cli/ensure-deps.ts` (sanctioned)
-          - Core:
-            - Exports (values):
-              - `INSTALL_VERB`
-              - `lockedBunVersion`
           - Test helpers:
             - Cli: `@plugins/framework/plugins/cli/plugins/bootstrap/cli/testing`
               - `INSTALL_LOCK_REL` — The install lock, a sibling of the build's `.build.lock` and deliberately NOT the same file: sharing them would make a `./equin check` block for an entire concurrent build.
@@ -42389,8 +42398,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/jobs/supervised-job.cliExecContext`
           - Exemptions:
             - Exempts itself from:
-              - `boundaries/no-platform-api` — `shared/entrypoints.ts` (debt)
-              - `blocking-fs/sync-named` — `shared/entrypoints.ts` (sanctioned)
+              - `boundaries/no-platform-api` — `shared/entrypoints.ts`, `shared/native-packages.ts` (debt)
+              - `blocking-fs/sync-named` — `shared/entrypoints.ts`, `shared/native-packages.ts` (sanctioned)
         - **`run`** — `./equin run <script.ts> [args…]` — run a repo script against THIS worktree's own dependencies; the correct spelling of `bun <file>`, which silently resolves another checkout's installed tree.
           - Cli:
             - Uses: `framework/cli/op-runtime.withDirectOp`
@@ -43326,7 +43335,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/worktree-cleanup` (4 debt)
               - `framework/cli` (4 debt)
               - `framework/cli/op-runtime` (1 debt)
-              - `framework/cli/release` (1 debt)
+              - `framework/cli/release` (2 debt)
               - `framework/cli/test` (1 debt)
               - `framework/tooling` (1 debt)
               - `framework/tooling/boundaries` (2 debt)

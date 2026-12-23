@@ -11,8 +11,8 @@ import { dirname, join } from "node:path";
 import {
   assertHostPlatformPackages,
   findMissingPlatformPackages,
-  type HostPlatform,
 } from "./host-platform-packages";
+import type { HostPlatform } from "../core/platform-packages";
 
 const DARWIN_ARM: HostPlatform = {
   os: "darwin",

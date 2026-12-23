@@ -302,7 +302,7 @@ takes a `debt` exemption on the check's id.
     - `debug/worktree-cleanup` (4 debt)
     - `framework/cli` (4 debt)
     - `framework/cli/op-runtime` (1 debt)
-    - `framework/cli/release` (1 debt)
+    - `framework/cli/release` (2 debt)
     - `framework/cli/test` (1 debt)
     - `framework/tooling` (1 debt)
     - `framework/tooling/boundaries` (2 debt)

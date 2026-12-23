@@ -3,6 +3,7 @@ import {
   releaseWorkerFile,
   type ReleaseWorker,
 } from "@plugins/infra/plugins/launcher/plugins/release-workers/core";
+import type { NativeBundling } from "./native-packages";
 
 // What `release` bundles, shared with the `release:fixed-entrypoints-bundle` and
 // `release:workers-load` checks so they measure exactly what a release ships.
@@ -70,20 +71,25 @@ export function registryRedirectPlugin(
 
 /**
  * Bundle one worker entry (`Bun.build`, NOT `--compile`) to its place in the
- * release at `out`, its closure inlined into one `.js`. Returns that file;
- * throws with the bundler's own errors.
+ * release at `out`, its closure inlined into one `.js`. Returns that
+ * file and the native code known to be missing from it;
+ * throws with the bundler's own errors, or naming the native code `natives`
+ * finds missing for its target.
  */
 export async function bundleReleaseWorker(
   root: string,
   worker: ReleaseWorker,
   out: string,
-): Promise<string> {
+  natives: NativeBundling,
+): Promise<{ file: string; gaps: string[] }> {
   const file = join(out, releaseWorkerFile(worker));
   const result = await Bun.build({
     entrypoints: [join(root, worker.entry)],
     outdir: dirname(file),
     naming: basename(file),
     target: "bun",
+    plugins: [natives.plugin],
+    metafile: true,
     throw: false,
   });
   if (!result.success) {
@@ -91,5 +97,9 @@ export async function bundleReleaseWorker(
       `bun build failed for the ${worker.label} (${worker.entry}):\n${result.logs.map(String).join("\n")}`,
     );
   }
-  return file;
+  const gaps = natives.verify(
+    result.metafile,
+    `the ${worker.label} (${worker.entry})`,
+  );
+  return { file, gaps };
 }

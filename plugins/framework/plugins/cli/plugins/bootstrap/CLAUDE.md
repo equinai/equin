@@ -71,6 +71,18 @@ the build lock.
 ## Plugin reference
 
 - Description: CLI bootstrap — the npm-free half that must run with node_modules absent: ensureDeps, the post-install re-exec, the orphan guard, the build lock.
+- Core:
+  - Uses: `framework/product-name.PRODUCT_NAME`
+  - Exports (types):
+    - `HostPlatform`
+    - `Lockfile`
+    - `PlatformConstraints`
+  - Exports (values):
+    - `asLockfile`
+    - `INSTALL_VERB`
+    - `lockedBunVersion`
+    - `lockedPlatform`
+    - `matchesPlatform`
 - Cli:
   - Uses: `installer.installEventsOn`
   - Exports (types):
@@ -102,14 +114,11 @@ the build lock.
   - Imported by:
     - `framework/cli/build`
     - `framework/cli/install`
+    - `framework/cli/release`
     - `framework/cli/test/digest`
     - `infra/git/main-slots`
 - Exemptions:
   - Exempts itself from: `repo-walk-safety/no-adhoc-repo-walk` — `cli/ensure-deps.ts` (sanctioned)
-- Core:
-  - Exports (values):
-    - `INSTALL_VERB`
-    - `lockedBunVersion`
 - Test helpers:
   - Cli: `@plugins/framework/plugins/cli/plugins/bootstrap/cli/testing`
     - `INSTALL_LOCK_REL` — The install lock, a sibling of the build's `.build.lock` and deliberately NOT the same file: sharing them would make a `./equin check` block for an entire concurrent build.

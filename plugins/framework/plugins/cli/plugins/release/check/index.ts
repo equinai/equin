@@ -3,6 +3,7 @@ import { renderEmptyCollectedDirRegistry } from "@plugins/framework/plugins/tool
 import { compositionFilteredRegistries } from "@plugins/framework/plugins/tooling/plugins/codegen/plugins/composition-registries/core";
 import { getWorktreeRoot } from "@plugins/infra/plugins/spawn/core";
 import { RELEASE_WORKERS } from "@plugins/infra/plugins/launcher/plugins/release-workers/core";
+import { platformTagFor } from "@plugins/release/core";
 import { withDeadline } from "@plugins/packages/plugins/deadline/core";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,6 +14,10 @@ import {
   registryRedirectPlugin,
   type RegistryRedirects,
 } from "../shared/entrypoints";
+import {
+  nativeBundling,
+  readPlatformPackages,
+} from "../shared/native-packages";
 
 /**
  * A release compiles the launcher, pg-start, pgbouncer-start and teardown with
@@ -144,6 +149,9 @@ const workersLoadCheck: Check = {
     "every Worker entry a release vendors (RELEASE_WORKERS) loads from the place the release puts it",
   async run() {
     const root = await getWorktreeRoot();
+    const host = platformTagFor(process.platform, process.arch);
+    if (!host.ok) return { ok: false, message: host.reason };
+    const packages = readPlatformPackages(root);
     const out = await mkdtemp(join(tmpdir(), "equin-release-workers-"));
     try {
       const loader = join(out, "loader.js");
@@ -151,7 +159,12 @@ const workersLoadCheck: Check = {
       const failures = (
         await Promise.all(
           RELEASE_WORKERS.map(async (w) => {
-            const file = await bundleReleaseWorker(root, w, out);
+            const { file } = await bundleReleaseWorker(
+              root,
+              w,
+              out,
+              nativeBundling({ packages, target: host.tag, stage: null }),
+            );
             const failure = await workerLoadFailure(loader, file);
             return failure === null
               ? []
