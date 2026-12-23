@@ -2656,6 +2656,10 @@
       "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-remote-session",
       "version": "0.0.1",
     },
+    "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/sandbox-instructions": {
+      "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-sandbox-instructions",
+      "version": "0.0.1",
+    },
     "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/session-context": {
       "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-session-context",
       "version": "0.0.1",
@@ -2674,6 +2678,10 @@
     },
     "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/task-reminder": {
       "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-task-reminder",
+      "version": "0.0.1",
+    },
+    "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/task-status": {
+      "name": "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-task-status",
       "version": "0.0.1",
     },
     "plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/team-context": {
@@ -10697,6 +10705,8 @@
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-remote-session": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-remote-session@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/remote-session"],
 
+    "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-sandbox-instructions": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-sandbox-instructions@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/sandbox-instructions"],
+
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-session-context": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-session-context@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/session-context"],
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-session-mode": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-session-mode@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/session-mode"],
@@ -10706,6 +10716,8 @@
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-structured-output": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-structured-output@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/structured-output"],
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-task-reminder": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-task-reminder@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/task-reminder"],
+
+    "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-task-status": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-task-status@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/task-status"],
 
     "@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-team-context": ["@equin/plugin-conversations-conversation-view-jsonl-viewer-attachment-team-context@workspace:plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/plugins/team-context"],
 

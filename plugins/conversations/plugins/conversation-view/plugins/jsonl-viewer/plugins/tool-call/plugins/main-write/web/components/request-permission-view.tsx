@@ -13,6 +13,16 @@ export const RequestPermissionInputSchema = z.looseObject({
 });
 type RequestPermissionInput = z.infer<typeof RequestPermissionInputSchema>;
 
+/**
+ * A retired per-permission tool's input (`request_box_window`…) as
+ * `request_permission`'s: its name said the permission, the rest is the same.
+ */
+export function retiredRequestInput(permission: string) {
+  return RequestPermissionInputSchema.omit({ permission: true }).transform(
+    (input): RequestPermissionInput => ({ ...input, permission }),
+  );
+}
+
 /** The grant id the tool's answer leads with (`grant_id: pgr-…`). */
 function grantIdOf(content: string | undefined): string | null {
   return /^grant_id: (pgr-\S+)/.exec(content ?? "")?.[1] ?? null;

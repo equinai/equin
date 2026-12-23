@@ -22,6 +22,46 @@ const RELEASED = /^Handed back (\S+): (pgr-\S+(?:, pgr-\S+)*)\. ([^]*)$/;
 const NOTHING =
   /^You hold no (\S+) grant and no waiting request: nothing to hand back\.$/;
 
+/**
+ * What the per-permission tools `release_permission` replaced answered
+ * (`release_main_write`, `release_box_window`, `release_account_write`): old
+ * transcripts hold these texts. Never written any more, so this list is closed.
+ */
+const RETIRED: readonly {
+  permission: string;
+  after: string;
+  nothing: string;
+}[] = [
+  {
+    permission: "main.write",
+    after: "Its token no longer writes to main.",
+    nothing: "You hold no window and no waiting request: nothing to hand back.",
+  },
+  {
+    permission: "box.window",
+    after: "The box is told to close it.",
+    nothing: "You hold no box window and no waiting request.",
+  },
+  {
+    permission: "account.write",
+    after: "Your worktree only reads the account again.",
+    nothing:
+      "You hold no account window and no waiting request: nothing to hand back.",
+  },
+];
+const RETIRED_RELEASED = /^Handed back: (pgr-\S+(?:, pgr-\S+)*)\. ([^]*)$/;
+
+function readRetiredAnswer(text: string): ReleaseGrantAnswer | null {
+  const [, ids, after] = RETIRED_RELEASED.exec(text) ?? [];
+  for (const retired of RETIRED) {
+    const { permission } = retired;
+    if (text === retired.nothing) return { kind: "nothing", permission };
+    if (ids !== undefined && after === retired.after)
+      return { kind: "released", permission, grantIds: ids.split(", "), after };
+  }
+  return null;
+}
+
 /** The answer of `release_permission({ permission })` that closed `grantIds` (none: nothing to hand back). `after`: the permission's sentence for what holds once closed. */
 export function formatReleaseGrantAnswer(
   permission: string,
@@ -50,5 +90,5 @@ export function readReleaseGrantAnswer(text: string): ReadReleaseGrantAnswer {
   const nothing = NOTHING.exec(text);
   if (nothing?.[1] !== undefined && PERMISSION_ID_RE.test(nothing[1]))
     return { kind: "nothing", permission: nothing[1] };
-  return { kind: "text", text };
+  return readRetiredAnswer(text) ?? { kind: "text", text };
 }

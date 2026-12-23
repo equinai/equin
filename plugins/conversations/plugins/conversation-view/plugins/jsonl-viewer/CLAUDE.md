@@ -172,8 +172,8 @@ back.
     - `JsonlViewer.ContextRole`
     - `JsonlViewer.Overlay`
     - `JsonlViewer.TranscriptEnd`
-  - Slot contributors: 62 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `JsonlViewer.ContextRole` ×34
+  - Slot contributors: 64 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `JsonlViewer.ContextRole` ×36
     - `JsonlViewer.EventRenderer` ×18
     - `JsonlViewer.Overlay` ×4
     - `JsonlViewer.EventFilter` ×3
@@ -328,8 +328,8 @@ back.
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --measure-reading`
-  - Imported by: 59 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×55
+  - Imported by: 60 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×56
     - `active-data/plugin-link`
     - `apps/places/places-map`
     - `network/live`
@@ -343,7 +343,7 @@ back.
   - **`api-request`** — Renders the model API call settings Claude Code logs (model, effort, thinking, max tokens, permission mode, betas, tool set) as a change log: the first call's settings, then one row per call that…
   - **`assistant-text`** — Renders assistant text events in the JSONL viewer, with optional markdown rendering; a text block the agent is still writing (a jsonl-viewer streaming stand-in) is revealed at a steady pace with a…
   - **`assistant-thinking`** — Renders assistant thinking blocks in the JSONL viewer as collapsible sections.
-  - **`attachment`** [exempt] [30 sub-plugins] — Renders attachment JSONL events with subtype dispatch to per-attachment renderer plugins.
+  - **`attachment`** [exempt] [32 sub-plugins] — Renders attachment JSONL events with subtype dispatch to per-attachment renderer plugins.
   - **`background-shells`** — The background-shell surfaces: every background Bash shell of a conversation and its state (useConversationShells, folded from the transcript the view already holds), its live output tail…
   - **`code-listing`** — Renders `cat -n` tool output (`CatNListing`) as a syntax-highlighted, line-numbered listing: parses the gutter off and hands the code to syntax-highlight's `CodeListing`.
   - **`collapsible-card`** — Disclosure-card primitive: the whole header row is the toggle (no chevron; aria-expanded + an Expand/Collapse label carry the state), optional interactive sibling aside (never nested), and a…

@@ -14,6 +14,16 @@ export const ReleasePermissionInputSchema = z.looseObject({
 type ReleasePermissionInput = z.infer<typeof ReleasePermissionInputSchema>;
 
 /**
+ * A retired per-permission tool's input (`release_box_window`…, which took
+ * none) as `release_permission`'s: its name said the permission.
+ */
+export function retiredReleaseInput(permission: string) {
+  return z
+    .looseObject({})
+    .transform((): ReleasePermissionInput => ({ permission }));
+}
+
+/**
  * `release_permission`'s call, on one line: what it handed back — each
  * grant's chip, opening its card — or that it held nothing to hand back.
  */

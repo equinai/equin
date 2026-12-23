@@ -26889,8 +26889,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `JsonlViewer.ContextRole`
               - `JsonlViewer.Overlay`
               - `JsonlViewer.TranscriptEnd`
-            - Slot contributors: 62 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
-              - `JsonlViewer.ContextRole` ×34
+            - Slot contributors: 64 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
+              - `JsonlViewer.ContextRole` ×36
               - `JsonlViewer.EventRenderer` ×18
               - `JsonlViewer.Overlay` ×4
               - `JsonlViewer.EventFilter` ×3
@@ -27045,8 +27045,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by: 59 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
-              - `conversations` ×55
+            - Imported by: 60 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/REFERENCE.md)
+              - `conversations` ×56
               - `active-data/plugin-link`
               - `apps/places/places-map`
               - `network/live`
@@ -27145,8 +27145,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`attachment`** — Renders attachment JSONL events with subtype dispatch to per-attachment renderer plugins.
               - Web:
                 - Slots: `JsonlViewerAttachment.Renderer`
-                - Slot contributors: 30 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md)
-                  - `JsonlViewerAttachment.Renderer` ×30
+                - Slot contributors: 32 contributors — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md)
+                  - `JsonlViewerAttachment.Renderer` ×32
                 - Contributes:
                   - `JsonlViewer.EventRenderer` "attachment" → `AttachmentRow`
                   - `JsonlViewer.ContextRole` "attachment:unrendered"
@@ -27167,8 +27167,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/color-palette --muted-foreground`
                   - `ui/tokens/font-family --font-mono`
                   - `ui/tokens/shape --spacing`
-                - Imported by: 30 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md)
-                  - `conversations` ×30
+                - Imported by: 32 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/attachment/REFERENCE.md)
+                  - `conversations` ×32
               - Core:
                 - Exports (types):
                   - `AttachmentEvent`
@@ -27547,6 +27547,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `ui/tokens/color-palette --primary-text`
                       - `ui/tokens/font-family --font-mono`
                       - `ui/tokens/shape --spacing`
+                - **`sandbox-instructions`** — Renders the sandbox_instructions attachment — what Claude Code told the agent about the sandbox its Bash commands run in — as one collapsed row in the context fold, opening to the full text.
+                  - Web:
+                    - Contributes:
+                      - `JsonlViewerAttachment.Renderer` "sandbox_instructions" → `SandboxInstructionsView`
+                      - `JsonlViewer.ContextRole` "attachment:sandbox_instructions"
+                    - Uses:
+                      - `conversations/conversation-view/jsonl-viewer.formatTokenCount`
+                      - `conversations/conversation-view/jsonl-viewer/attachment.attachmentRenderer`
+                      - `conversations/conversation-view/jsonl-viewer/collapsible-card.CollapsibleCard`
+                      - `primitives/css/scroll.Scroll`
+                      - `primitives/css/text.Text`
+                      - `ui/icons.Icon`
+                  - Cross-plugin:
+                    - Uses tokens:
+                      - `ui/tokens/color-palette --muted-foreground`
+                      - `ui/tokens/shape --spacing`
+                  - Core:
+                    - Exports (values): `readSandboxInstructions`
                 - **`session-context`** — Renders the session-context attachment — the ambient briefing blocks (user identity, git status, …) the harness injected at launch — as one collapsed card with a section per block.
                   - Web:
                     - Contributes:
@@ -27643,6 +27661,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `ui/tokens/color-palette --success`
                       - `ui/tokens/color-palette --warning`
                       - `ui/tokens/shape --spacing`
+                - **`task-status`** — Renders the task_status attachment — the state of a background task, told to the agent again after a compaction — as one collapsed row in the context fold: the kind of task, its state and what it does, opening to the whole command and its output file.
+                  - Web:
+                    - Contributes:
+                      - `JsonlViewerAttachment.Renderer` "task_status" → `TaskStatusView`
+                      - `JsonlViewer.ContextRole` "attachment:task_status"
+                    - Uses:
+                      - `conversations/conversation-view/jsonl-viewer/attachment.attachmentRenderer`
+                      - `conversations/conversation-view/jsonl-viewer/collapsible-card.CollapsibleCard`
+                      - `conversations/conversation-view/jsonl-viewer/file-path.FilePath`
+                      - `primitives/css/scroll.Scroll`
+                      - `primitives/css/text.Text`
+                      - `ui/icons.Icon`
+                  - Cross-plugin:
+                    - Uses tokens: `ui/tokens/shape --spacing`
+                  - Core:
+                    - Exports (types): `TaskStatusNote`
+                    - Exports (values): `readTaskStatus`
                 - **`team-context`** — Renders the team_context attachment — the harness telling the agent which teammate it is, and in which session team.
                   - Web:
                     - Contributes:
@@ -27823,8 +27858,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/density` ×5
                   - `ui/tokens/shape` ×2
                   - `ui/tokens/font-family --font-sans`
-                - Imported by: 32 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/REFERENCE.md)
-                  - `conversations` ×32
+                - Imported by: 34 plugins — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/REFERENCE.md)
+                  - `conversations` ×34
             - **`compaction`** — Renders a context compaction as one thin rule across the transcript — Context compacted · 316k → 12k — folding the summary the agent continues from (as markdown), the files it re-read, and the context the harness re-injected right after.
               - Web:
                 - Contributes: `JsonlViewer.EventRenderer` "compaction" → `CompactionRow`
@@ -27951,6 +27986,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `conversations/conversation-view/jsonl-viewer/attachment/instructions`
                   - `conversations/conversation-view/jsonl-viewer/attachment/nested-memory`
                   - `conversations/conversation-view/jsonl-viewer/attachment/session-mode`
+                  - `conversations/conversation-view/jsonl-viewer/attachment/task-status`
                   - `conversations/conversation-view/jsonl-viewer/compaction`
                   - `conversations/conversation-view/jsonl-viewer/file-checkpoint`
                   - `conversations/conversation-view/jsonl-viewer/task-notification`
@@ -28744,11 +28780,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/overlay/image-viewer.AssetThumbnail`
                   - Cross-plugin:
                     - Uses tokens: `ui/tokens/color-palette --destructive`
-                - **`main-write`** — Renders the request_permission MCP tool call as the live request card (auth/privileged-access's GrantCard): the permission asked for, the agent's reason and window length, Approve with Touch ID / Deny while it waits, then what happens under the open grant and Close now. release_permission as one line: what was handed back, each grant's chip (opening its card), or nothing to hand back — read through privileged-access's formatReleaseGrantAnswer/readReleaseGrantAnswer.
+                - **`main-write`** — Renders the request_permission MCP tool call as the live request card (auth/privileged-access's GrantCard): the permission asked for, the agent's reason and window length, Approve with Touch ID / Deny while it waits, then what happens under the open grant and Close now. release_permission as one line: what was handed back, each grant's chip (opening its card), or nothing to hand back — read through privileged-access's formatReleaseGrantAnswer/readReleaseGrantAnswer. The six tools they replaced (request_/release_ main_write, box_window, account_write), which old transcripts still hold, draw the same two cards.
                   - Web:
                     - Contributes:
                       - `renderer` "request_permission$" → `ParsedToolView`
                       - `renderer` "release_permission$" → `ParsedToolView`
+                      - `renderer` "request_main_write$" → `ParsedToolView`
+                      - `renderer` "request_box_window$" → `ParsedToolView`
+                      - `renderer` "request_account_write$" → `ParsedToolView`
+                      - `renderer` "release_main_write$" → `ParsedToolView`
+                      - `renderer` "release_box_window$" → `ParsedToolView`
+                      - `renderer` "release_account_write$" → `ParsedToolView`
                     - Uses:
                       - `active-data/id-chip.IdChip`
                       - `auth/privileged-access.GrantCard`
@@ -65102,9 +65144,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useScrollsSideways`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --space-sm`
-            - Imported by: 117 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
+            - Imported by: 119 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
+              - `conversations` ×34
               - `apps` ×32
-              - `conversations` ×32
               - `primitives` ×20
               - `debug` ×9
               - `page` ×5
@@ -65605,9 +65647,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×52
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×3
-            - Imported by: 520 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 522 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×150
-              - `conversations` ×93
+              - `conversations` ×95
               - `primitives` ×55
               - `debug` ×40
               - `page` ×26
@@ -82824,9 +82866,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 691 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 693 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×201
-          - `conversations` ×134
+          - `conversations` ×136
           - `primitives` ×62
           - `page` ×51
           - `fields` ×45
@@ -84202,9 +84244,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `colorPaletteGroup`
               - `DEFAULT_DARK_PRIMARY_TEXT`
           - Cross-plugin:
-            - Tokens used by: 631 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 632 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×155
-              - `conversations` ×100
+              - `conversations` ×101
               - `primitives` ×93
               - `debug` ×45
               - `page` ×34
@@ -84911,9 +84953,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 457 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 459 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+              - `conversations` ×100
               - `apps` ×98
-              - `conversations` ×98
               - `primitives` ×67
               - `page` ×36
               - `debug` ×28

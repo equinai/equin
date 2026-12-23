@@ -4,11 +4,17 @@
 
 ## Plugin reference
 
-- Description: Renders the request_permission MCP tool call as the live request card (auth/privileged-access's GrantCard): the permission asked for, the agent's reason and window length, Approve with Touch ID / Deny while it waits, then what happens under the open grant and Close now. release_permission as one line: what was handed back, each grant's chip (opening its card), or nothing to hand back — read through privileged-access's formatReleaseGrantAnswer/readReleaseGrantAnswer.
+- Description: Renders the request_permission MCP tool call as the live request card (auth/privileged-access's GrantCard): the permission asked for, the agent's reason and window length, Approve with Touch ID / Deny while it waits, then what happens under the open grant and Close now. release_permission as one line: what was handed back, each grant's chip (opening its card), or nothing to hand back — read through privileged-access's formatReleaseGrantAnswer/readReleaseGrantAnswer. The six tools they replaced (request_/release_ main_write, box_window, account_write), which old transcripts still hold, draw the same two cards.
 - Web:
   - Contributes:
     - `renderer` "request_permission$" → `ParsedToolView`
     - `renderer` "release_permission$" → `ParsedToolView`
+    - `renderer` "request_main_write$" → `ParsedToolView`
+    - `renderer` "request_box_window$" → `ParsedToolView`
+    - `renderer` "request_account_write$" → `ParsedToolView`
+    - `renderer` "release_main_write$" → `ParsedToolView`
+    - `renderer` "release_box_window$" → `ParsedToolView`
+    - `renderer` "release_account_write$" → `ParsedToolView`
   - Uses:
     - `active-data/id-chip.IdChip`
     - `auth/privileged-access.GrantCard`

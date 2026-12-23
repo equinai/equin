@@ -7,8 +7,8 @@
 - Description: Renders attachment JSONL events with subtype dispatch to per-attachment renderer plugins.
 - Web:
   - Slots: `JsonlViewerAttachment.Renderer`
-  - Slot contributors: 30 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `JsonlViewerAttachment.Renderer` ×30
+  - Slot contributors: 32 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `JsonlViewerAttachment.Renderer` ×32
   - Contributes:
     - `JsonlViewer.EventRenderer` "attachment" → `AttachmentRow`
     - `JsonlViewer.ContextRole` "attachment:unrendered"
@@ -29,8 +29,8 @@
     - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/font-family --font-mono`
     - `ui/tokens/shape --spacing`
-  - Imported by: 30 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×30
+  - Imported by: 32 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×32
 - Core:
   - Exports (types):
     - `AttachmentEvent`
@@ -58,11 +58,13 @@
   - **`prompt-snapshot`** — Renders the snapshot of the exact system prompt an agent was given: its size and tool count on the collapsed line, the prompt sections and the tool names (never their descriptions) in the body.
   - **`queued-command`** — Renders queued_command attachment events the CLI delivered into a running turn that are not the user's own prompt (a harness control message such as a task notification): a structured key/value…
   - **`remote-session`** — Renders the remote_session_change attachment — the conversation became followed from claude.ai — as a one-line row linking out to the session.
+  - **`sandbox-instructions`** — Renders the sandbox_instructions attachment — what Claude Code told the agent about the sandbox its Bash commands run in — as one collapsed row in the context fold, opening to the full text.
   - **`session-context`** — Renders the session-context attachment — the ambient briefing blocks (user identity, git status, …) the harness injected at launch — as one collapsed card with a section per block.
   - **`session-mode`** — Renders the attachments that announce the rules the session runs under from here on — auto mode and its switches, entering and leaving plan mode, and ultracode.
   - **`skill-listing`** — Renders skill-listing attachment events showing skills available in the current session.
   - **`structured-output`** — Renders the schema-shaped result a subagent returned: its headline field on the collapsed line, and a readable one-level reading of the arbitrary result object in the body.
   - **`task-reminder`** — Renders task-reminder attachment events showing periodic task list injections.
+  - **`task-status`** — Renders the task_status attachment — the state of a background task, told to the agent again after a compaction — as one collapsed row in the context fold: the kind of task, its state and what it…
   - **`team-context`** — Renders the team_context attachment — the harness telling the agent which teammate it is, and in which session team.
   - **`thinking-drop`** — Renders the thinking_drop attachment — a model request that dropped earlier thinking blocks from the context — as one quiet line in the context fold: how many blocks were dropped and from how many…
   - **`tool-output-notice`** — Renders the harness's notes about a tool's output — a Read that came back partial, and a Bash command whose output only the agent saw.

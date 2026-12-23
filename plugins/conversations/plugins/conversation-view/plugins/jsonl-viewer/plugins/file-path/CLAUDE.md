@@ -41,6 +41,7 @@
     - `conversations/conversation-view/jsonl-viewer/attachment/instructions`
     - `conversations/conversation-view/jsonl-viewer/attachment/nested-memory`
     - `conversations/conversation-view/jsonl-viewer/attachment/session-mode`
+    - `conversations/conversation-view/jsonl-viewer/attachment/task-status`
     - `conversations/conversation-view/jsonl-viewer/compaction`
     - `conversations/conversation-view/jsonl-viewer/file-checkpoint`
     - `conversations/conversation-view/jsonl-viewer/task-notification`
