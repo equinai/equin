@@ -5786,6 +5786,10 @@
       "name": "@equin/plugin-infra-spawn-daemon-bundle",
       "version": "0.0.1",
     },
+    "plugins/infra/plugins/spawn/plugins/keeper": {
+      "name": "@equin/plugin-infra-spawn-keeper",
+      "version": "0.0.1",
+    },
     "plugins/infra/plugins/ssh": {
       "name": "@equin/plugin-infra-ssh",
       "version": "0.0.1",
@@ -12225,6 +12229,8 @@
     "@equin/plugin-infra-spawn-daemon-background-arm": ["@equin/plugin-infra-spawn-daemon-background-arm@workspace:plugins/infra/plugins/spawn/plugins/daemon/plugins/background-arm"],
 
     "@equin/plugin-infra-spawn-daemon-bundle": ["@equin/plugin-infra-spawn-daemon-bundle@workspace:plugins/infra/plugins/spawn/plugins/daemon/plugins/bundle"],
+
+    "@equin/plugin-infra-spawn-keeper": ["@equin/plugin-infra-spawn-keeper@workspace:plugins/infra/plugins/spawn/plugins/keeper"],
 
     "@equin/plugin-infra-ssh": ["@equin/plugin-infra-ssh@workspace:plugins/infra/plugins/ssh"],
 

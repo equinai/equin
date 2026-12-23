@@ -49,8 +49,8 @@ const DEFAULT_BOUNDS: DomWatchBounds = {
  */
 export function watchDomRun(o: {
   progressPath: string;
-  /** The runner: only it and its workers are ended. */
-  runnerPid: number;
+  /** The runner, null until it runs: only it and its workers are ended. */
+  runnerPid: () => number | null;
   samplePath: (pid: number) => string;
   onFilesDone: (done: number) => void;
   /** For the suite that drives a real stuck worker without the real wait. */
@@ -111,9 +111,10 @@ export function watchDomRun(o: {
       broken ??= { error };
     }
   };
-  // This process going first (a signal turned into an exit): spawn's reaper
-  // ends the runner's group, which holds no worker. Before that reaper: a
-  // worker not seen yet is known only as the runner's child.
+  // This process going first (a signal turned into an exit): without a
+  // keeper, spawn's reaper ends the runner's group, which holds no worker.
+  // Before that reaper: a worker not seen yet is known only as the runner's
+  // child.
   process.prependListener("exit", killRun);
 
   /**

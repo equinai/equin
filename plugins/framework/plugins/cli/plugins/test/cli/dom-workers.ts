@@ -41,7 +41,7 @@ function startOf(pid: number): number | null {
   return usage.kind === "read" ? usage.startedNs : null;
 }
 
-export function trackDomWorkers(runnerPid: number): DomWorkers {
+export function trackDomWorkers(runnerPid: () => number | null): DomWorkers {
   // By pid AND start time: a pid is reused, and a worker whose runner died is
   // no longer its child. null: gone when first asked about.
   const known = new Map<number, number | null>();
@@ -49,30 +49,36 @@ export function trackDomWorkers(runnerPid: number): DomWorkers {
     for (const pid of pids) if (!known.has(pid)) known.set(pid, startOf(pid));
   };
 
+  // Under a keeper the runner's pid is known a moment after the spawn.
+  let runner: number | null = null;
+  const findRunner = (): void => {
+    runner ??= runnerPid();
+    if (runner !== null) note([runner]);
+  };
+
   /** Add the workers that have not written a line, where processes can be listed. */
   const discover = (): void => {
+    findRunner();
     const table = listProcesses();
     if (table.kind === "unsupported") return;
     note(
       table.processes
-        .filter((p) => !p.zombie && p.ppid === runnerPid)
+        .filter((p) => !p.zombie && p.ppid === runner)
         .map((p) => p.pid),
     );
   };
 
-  const knownLive = (): Set<number> =>
-    new Set(
-      [...known]
-        .filter(([pid, start]) => start !== null && startOf(pid) === start)
-        .map(([pid]) => pid),
-    );
-  note([runnerPid]);
+  const isLive = (pid: number): boolean => {
+    const start = known.get(pid) ?? null;
+    return start !== null && startOf(pid) === start;
+  };
+  findRunner();
 
   return {
     note,
     live() {
       discover();
-      return knownLive();
+      return new Set([...known.keys()].filter(isLive));
     },
     killAll() {
       const refused: number[] = [];
@@ -80,7 +86,8 @@ export function trackDomWorkers(runnerPid: number): DomWorkers {
       // Known without the listing: the lines the workers wrote name them.
       steps.push(() =>
         runAll(
-          [...knownLive()].map((pid) => () => {
+          [...known.keys()].map((pid) => () => {
+            if (!isLive(pid)) return;
             try {
               killDomWorker(pid);
             } catch (error) {
@@ -94,11 +101,12 @@ export function trackDomWorkers(runnerPid: number): DomWorkers {
       return refused;
     },
     endLeftovers() {
+      findRunner();
       const left: { pid: number; command: string }[] = [];
       runAll(
-        // The runner's own group is spawn's to end.
+        // The runner's own group is spawn's, or its keeper's, to end.
         [...known]
-          .filter(([pgid]) => pgid !== runnerPid)
+          .filter(([pgid]) => pgid !== runner)
           .map(([pgid, start]) => () => {
             const leader = startOf(pgid);
             // Another process has the pid now, so the group is its own.

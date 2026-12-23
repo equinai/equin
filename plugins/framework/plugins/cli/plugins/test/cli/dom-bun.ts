@@ -5,7 +5,7 @@ import { asAppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core
 import type { GrantShare } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { testDataRootEnv } from "@plugins/infra/plugins/paths/core";
-import { spawnPassthrough } from "@plugins/infra/plugins/spawn/core";
+import { spawnKept } from "@plugins/infra/plugins/spawn/plugins/keeper/cli";
 import {
   bunDomExactArgs,
   DOM_TEST_BUNFIG,
@@ -14,6 +14,7 @@ import {
 } from "@plugins/framework/plugins/tooling/plugins/test-layout/core";
 import { followingFile } from "@plugins/framework/plugins/cli/plugins/op-runtime/cli";
 import { watchDomRun, type DomWatchResult, type StuckFile } from "./dom-watch";
+import type { TestKeeper } from "./keeper";
 import { tmpdirEnv } from "./run-tmpdir";
 
 export interface DomBunRun {
@@ -50,6 +51,7 @@ export async function runDomFilesUnderBun(
     env: Record<string, string | undefined>;
     share: GrantShare;
     scratch: string;
+    keeper: TestKeeper;
     /** The dir under `scratch` the suites get as TMPDIR; made here. */
     tmpName: string;
     reportPath: string;
@@ -80,7 +82,8 @@ export async function runDomFilesUnderBun(
         look: () => armed.watch?.read(),
       },
       () =>
-        spawnPassthrough(
+        spawnKept(
+          o.keeper,
           [
             process.execPath,
             `--config=${DOM_TEST_BUNFIG}`,
@@ -94,7 +97,7 @@ export async function runDomFilesUnderBun(
             ...bunDomExactArgs(files),
           ],
           {
-            processGroup: "own",
+            recordPath: join(o.scratch, "dom-keeper"),
             cwd: o.root,
             env: {
               ...o.env,
@@ -109,7 +112,7 @@ export async function runDomFilesUnderBun(
             onSpawn: (child) => {
               armed.watch = watchDomRun({
                 progressPath,
-                runnerPid: child.pid,
+                runnerPid: child.programPid,
                 samplePath: o.samplePath,
                 onFilesDone: o.onFilesDone,
               });

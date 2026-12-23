@@ -117,6 +117,7 @@ which `./equin test` runs after every test file); the fsmonitor daemon list
     - `infra/jobs/supervised-job`
     - `infra/secrets`
     - `infra/spawn`
+    - `infra/spawn/keeper`
 - Exemptions:
   - Exempts itself from:
     - `boundaries/no-platform-api` — `core/internal/proc-table.ts` (debt)

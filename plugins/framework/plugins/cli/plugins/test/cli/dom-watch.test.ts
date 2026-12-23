@@ -40,6 +40,7 @@ const BLOCKS_THEN_GOES_ON = `import { test } from "bun:test"; test("blocks", () 
 // Parked in native code, no CPU spent: the loop never turns again.
 const PARKS = `import { test } from "bun:test"; test("parks", () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30_000); ${GIVE_UP} });`;
 const LEAVES = `import { test } from "bun:test"; test("leaves", async () => { await Bun.spawn(["sh", "-c", "sleep 30 & echo $! > left.pid"]).exited; });`;
+const LEAVES_THEN_LOOPS = `import { test } from "bun:test"; test("both", async () => { await Bun.spawn(["sh", "-c", "sleep 30 & echo $! > left.pid"]).exited; const until = Date.now() + 30_000; while (Date.now() < until) await Promise.resolve(); ${GIVE_UP} });`;
 const NEVER_LOADS = `setTimeout(() => { ${GIVE_UP} }, 30_000); await new Promise(() => {});`;
 
 /** The fixture suites and their preload, in a dir of their own. */
@@ -102,7 +103,7 @@ async function run(
       onSpawn: (child) => {
         armed.watch = watchDomRun({
           progressPath,
-          runnerPid: child.pid,
+          runnerPid: () => child.pid,
           samplePath: (pid) => join(dir, `${pid}.txt`),
           onFilesDone: (n) => done.push(n),
           bounds,
@@ -210,38 +211,66 @@ test("a run over before the first check leaves nothing running", async () => {
 }, 60_000);
 
 /**
- * A stand-in for the CLI, in a process of its own: it runs two looping files
- * as `runDomFilesUnderBun` does, and says so once both loop.
+ * A stand-in for the CLI, in a process of its own: it runs the looping files it
+ * is given as `runDomFilesUnderBun` does, under a keeper or not, and says so
+ * (the runner's pid) once all of them loop.
  */
 const HOST = `
-import { spawnToFile } from ${JSON.stringify(join(REPO_ROOT, "plugins/infra/plugins/spawn/core/index.ts"))};
+import { spawnKept } from ${JSON.stringify(join(REPO_ROOT, "plugins/infra/plugins/spawn/plugins/keeper/cli/index.ts"))};
+import { testKeeper } from ${JSON.stringify(join(REPO_ROOT, "plugins/framework/plugins/cli/plugins/test/cli/keeper.ts"))};
 import { watchDomRun } from ${JSON.stringify(join(REPO_ROOT, "plugins/framework/plugins/cli/plugins/test/cli/dom-watch.ts"))};
 import { installFatalSignalExit } from ${JSON.stringify(join(REPO_ROOT, "plugins/framework/plugins/cli/plugins/op-runtime/cli/index.ts"))};
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-const [dir, how] = process.argv.slice(2);
+const [dir, how, under, ...files] = process.argv.slice(2);
 const progressPath = dir + "/progress";
-let runner = 0;
+let runner = () => null;
 let watch;
 const looping = setInterval(() => {
-  if (!existsSync(progressPath) || readFileSync(progressPath, "utf8").split("loaded").length < 3) return;
+  if (!existsSync(progressPath) || readFileSync(progressPath, "utf8").split("loaded").length <= files.length) return;
   clearInterval(looping);
   if (how === "exits") process.exit(0);
   if (how === "exits on an error") void Promise.reject(new Error("fatal")).catch(() => process.exit(1));
   if (how === "throws in a callback") throw new Error("a crash of the CLI");
   if (how === "gives the run up") watch.cancel();
-  if (how === "loses its runner to a crash") process.kill(runner, "SIGKILL");
-  writeFileSync(dir + "/looping", "");
+  if (how === "loses its runner to a crash") process.kill(runner(), "SIGKILL");
+  writeFileSync(dir + "/looping", String(runner()));
 }, 50);
 installFatalSignalExit();
-await spawnToFile([process.execPath, "test", "--parallel=2", "--no-orphans", "./a.test.ts", "./b.test.ts"], {
-  cwd: dir + "/suites", processGroup: "own", outputPath: dir + "/log",
+await spawnKept(under === "keeper" ? await testKeeper() : null, [process.execPath, "test", "--parallel=2", "--no-orphans", ...files], {
+  cwd: dir + "/suites", recordPath: dir + "/keeper", outputPath: dir + "/log",
   env: { ...process.env, PROGRESS: progressPath },
-  onSpawn: (child) => { runner = child.pid; watch = watchDomRun({ progressPath, runnerPid: runner, samplePath: (pid) => dir + "/" + pid + ".txt", onFilesDone: () => {},
+  onSpawn: (child) => { runner = child.programPid; watch = watchDomRun({ progressPath, runnerPid: runner, samplePath: (pid) => dir + "/" + pid + ".txt", onFilesDone: () => {},
     bounds: { cpuMs: 3_000, silentMs: 60_000, checkEveryMs: 200 } }); },
 });
 await watch.end();
 `;
 
+async function startHost(
+  suites: Record<string, string>,
+  how: string,
+  under: "keeper" | "group",
+) {
+  const dir = mkdtempSync(join(tmpdir(), "dom-watch-exit-"));
+  const suitesDir = writeSuites(dir, suites);
+  const host = join(dir, "host.ts");
+  writeFileSync(host, HOST);
+  const files = Object.keys(suites).map((name) => `./${name}`);
+  const child = Bun.spawn([process.execPath, host, dir, how, under, ...files], {
+    cwd: REPO_ROOT,
+    stdio: ["ignore", "ignore", "ignore"],
+  });
+  const looping = async (): Promise<{ runner: number }> => {
+    const said = join(dir, "looping");
+    while (!existsSync(said) || readFileSync(said, "utf8") === "") {
+      if (child.exitCode !== null) throw new Error("the host exited early");
+      await Bun.sleep(50);
+    }
+    return { runner: Number(readFileSync(said, "utf8")) };
+  };
+  return { dir, suitesDir, child, looping };
+}
+
+// Under a process group alone, which is all there is without a keeper.
 // What ends the workers when the CLI goes: its exit hook, except on SIGKILL,
 // where bun does it (`--no-orphans`: the runner sees its parent die), and on a
 // throw in a callback: Bun prints it and lives on until its work is over, so
@@ -258,25 +287,56 @@ test.each([
 ] as const)(
   "no looping worker outlives the CLI when it %s",
   async (how, signal, exits) => {
-    const dir = mkdtempSync(join(tmpdir(), "dom-watch-exit-"));
-    const suitesDir = writeSuites(dir, {
-      "a.test.ts": LOOPS,
-      "b.test.ts": LOOPS,
-    });
-    const host = join(dir, "host.ts");
-    writeFileSync(host, HOST);
-    const child = Bun.spawn([process.execPath, host, dir, how], {
-      cwd: REPO_ROOT,
-      stdio: ["ignore", "ignore", "ignore"],
-    });
+    const { dir, suitesDir, child, looping } = await startHost(
+      { "a.test.ts": LOOPS, "b.test.ts": LOOPS },
+      how,
+      "group",
+    );
     if (signal !== null) {
-      while (!existsSync(join(dir, "looping")) && child.exitCode === null)
-        await Bun.sleep(50);
+      await looping();
       child.kill(signal);
     }
     expect(await child.exited).toBe(exits);
     const pids = pidsIn(join(dir, "progress"));
     expect(pids).toHaveLength(2);
+    await gone(pids, suitesDir);
+  },
+  60_000,
+);
+
+// The CLI is SIGKILLed where bun cannot end the rest (`--no-orphans`): only
+// something outside both can, the keeper. It is macOS's.
+test.if(process.platform === "darwin").each([
+  [
+    "one looping file, run in bun's runner itself",
+    { "a.test.ts": LOOPS },
+    false,
+  ],
+  [
+    "what a test's own child started",
+    { "a.test.ts": LEAVES_THEN_LOOPS, "b.test.ts": LOOPS },
+    false,
+  ],
+  [
+    "looping workers whose runner is SIGKILLed too",
+    { "a.test.ts": LOOPS, "b.test.ts": LOOPS },
+    true,
+  ],
+] as [string, Record<string, string>, boolean][])(
+  "the CLI is SIGKILLed: its keeper ends %s",
+  async (_what, suites, runnerToo) => {
+    const { dir, suitesDir, child, looping } = await startHost(
+      suites,
+      "",
+      "keeper",
+    );
+    const { runner } = await looping();
+    child.kill("SIGKILL");
+    if (runnerToo) process.kill(runner, "SIGKILL");
+    await child.exited;
+    const pids = [runner, ...pidsIn(join(dir, "progress"))];
+    const left = join(suitesDir, "left.pid");
+    if (existsSync(left)) pids.push(Number(readFileSync(left, "utf8")));
     await gone(pids, suitesDir);
   },
   60_000,

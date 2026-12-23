@@ -42517,6 +42517,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/test/main-standing.standingOnMain`
               - `infra/file-watcher.FileWatcher`
               - `infra/file-watcher.watchForCommand`
+              - `infra/jobs/supervised-job.cliExecContext`
+              - `infra/spawn/keeper.KeptChild`
+              - `infra/spawn/keeper.spawnKept`
               - `plugin-meta/plugin-records.openRecordStore`
           - Cross-plugin:
             - Imported by:
@@ -46972,10 +46975,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --muted-foreground`
           - `ui/tokens/font-family --font-mono`
-        - Imported by: 55 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
-          - `infra` ×21
+        - Imported by: 57 plugins — full list in [`plugins/infra/plugins/deps/REFERENCE.md`](../plugins/infra/plugins/deps/REFERENCE.md)
+          - `infra` ×22
           - `apps` ×7
-          - `framework` ×6
+          - `framework` ×7
           - `companions` ×4
           - `database` ×4
           - `media` ×3
@@ -47075,6 +47078,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/file-watcher/parcel-addon`
               - `infra/host/io-health/monitor`
               - `infra/launcher`
+              - `infra/spawn/keeper`
               - `packages/signal-origin`
               - `packages/spawn-disclaim`
           - Exemptions:
@@ -50192,8 +50196,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `takeRunErrorPath`
               - `writeRunErrorSync`
           - Cross-plugin:
-            - Imported by: 46 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
-              - `framework` ×13
+            - Imported by: 47 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
+              - `framework` ×14
               - `apps` ×8
               - `infra` ×8
               - `build` ×3
@@ -52337,8 +52341,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `spawnToFile`
           - `watchChildKills`
       - Cross-plugin:
-        - Imported by: 133 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
-          - `infra` ×38
+        - Imported by: 134 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
+          - `infra` ×39
           - `framework` ×35
           - `apps` ×16
           - `database` ×7
@@ -52483,6 +52487,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `DaemonBundle`
                   - `DaemonBundleSpec`
                 - Exports (values): `bundleDaemon`
+        - **`keeper`** — A child whose every descendant ends with it, one that detached into a session of its own included: spawnKept(keeper, argv, { recordPath, outputPath?, … }) runs argv under a small native parent (the process-keeper dependency) that, when the program exits, when the caller dies by any means, or on SIGTERM, SIGKILLs each process the macOS kernel says the program started, and names them. Without a keeper (Linux) it is spawn's `processGroup: "own"`, which a detached descendant escapes. `./equin test` runs every test process through it.
+          - Deps:
+            - Uses:
+              - `infra/deps.defineDep`
+              - `infra/deps/build.build`
+            - Exports (values): `processKeeper`
+          - Cross-plugin:
+            - Imported by: `framework/cli/test`
+          - Cli:
+            - Exports (types):
+              - `KeptChild`
+              - `KeptOptions`
+            - Exports (values): `spawnKept`
+          - Structure:
+            - Non-standard folders: `native/`
     - **`ssh`** — Hermetic SSH client primitive: sshRun (one remote command) and sshUpload (one file, over scp) open a session to (host, port, user) with EXACTLY the identity they are given — a private key, or an agent socket plus the public half of the one key to use from it (a sealed key served by central's agent run) — IdentitiesOnly + IdentityAgent=none (or that run's socket alone) + -F /dev/null keep the machine's own agent, config and multiplexed sessions out, so a connection test proves the key it was handed works — and return a discriminated result whose failures are classified from OpenSSH stderr (dns / unreachable / timeout / auth / host-key-mismatch / command-failed / unknown). Both are built from one shared hermetic invocation, so the isolation flags cannot drift between them. Host-key policy is pinned-or-learn with no 'off'; the key is materialized 0600 into a mkdtemp dir removed in finally. A long-lived ssh is built from the same block: materializeHermetic returns a caller-owned handle (the scratch dir with key and pinned known_hosts, its argv builder, dispose), sshTunnelArgv turns it into a forward-only ssh (-N, local Unix socket → remote loopback TCP port, ExitOnForwardFailure, 15 s keep-alives, StreamLocalBindUnlink; socket paths under macOS's 104-byte sun_path, asserted), and classifyTunnelStderr / classifyTunnelStderrLine read its stderr into its own vocabulary (adds forwarding-refused and disconnected; tunnelFailureRetryable in core says which a respawn can fix). An upload lands on a staging sibling and is renamed over its destination, so it can neither fail because the destination is being executed nor leave a truncated file where a working one was.
       - Cross-plugin:
         - Imported by:
@@ -57521,6 +57540,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/jobs/supervised-job`
           - `infra/secrets`
           - `infra/spawn`
+          - `infra/spawn/keeper`
       - Exemptions:
         - Exempts itself from:
           - `boundaries/no-platform-api` — `core/internal/proc-table.ts` (debt)
@@ -58211,8 +58231,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withChangedFilesWork`
           - `withFsCallTally`
       - Cross-plugin:
-        - Imported by: 220 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
-          - `infra` ×64
+        - Imported by: 221 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
+          - `infra` ×65
           - `framework` ×34
           - `apps` ×25
           - `debug` ×17

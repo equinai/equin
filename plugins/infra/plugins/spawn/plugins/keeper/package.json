@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-infra-spawn-keeper",
+  "description": "A child whose every descendant ends with it, one that detached into a session of its own included: spawnKept(keeper, argv, { recordPath, outputPath?, … }) runs argv under a small native parent (the process-keeper dependency) that, when the program exits, when the caller dies by any means, or on SIGTERM, SIGKILLs each process the macOS kernel says the program started, and names them. Without a keeper (Linux) it is spawn's `processGroup: \"own\"`, which a detached descendant escapes. `./equin test` runs every test process through it.",
+  "private": true,
+  "version": "0.0.1"
+}

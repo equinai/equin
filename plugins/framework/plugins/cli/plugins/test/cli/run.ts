@@ -23,10 +23,12 @@ import {
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import {
   getWorktreeRoot,
-  spawnPassthrough,
-  spawnToFile,
   type LeftBehindProcess,
 } from "@plugins/infra/plugins/spawn/core";
+import {
+  spawnKept,
+  type KeptChild,
+} from "@plugins/infra/plugins/spawn/plugins/keeper/cli";
 import {
   asAppPath,
   type AppPath,
@@ -35,6 +37,7 @@ import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import { countingDomFiles } from "./dom-file-count";
 import { runDomFilesUnderBun, type DomBunRun } from "./dom-bun";
 import { sampleAndKill } from "./end-wedged";
+import { testKeeper, type TestKeeper } from "./keeper";
 import { sealedTestEnv } from "./sealed-env";
 import {
   testDataRootEnv,
@@ -139,23 +142,27 @@ async function enumerateTests(
 // the units this op holds rather than acquiring host-wide again.
 async function runRunner(
   name: string,
-  argv: string[],
-  root: string,
-  env: Record<string, string | undefined>,
+  argv: [string, ...string[]],
+  o: {
+    root: string;
+    env: Record<string, string | undefined>;
+    keeper: TestKeeper;
+    recordPath: string;
+  },
 ): Promise<RunnerRun> {
   console.log(`\n── ${name} ──`);
-  // Its own process group: whatever a suite starts and leaves behind — a
-  // helper a failed or killed test never ended — is in it, and is killed
-  // once the runner exits (2026-11-08: three socket-client.test helpers sat
-  // reparented to pid 1 for 45 h). Named, so the leaking suite can be found.
-  const { exitCode, leftBehind } = await spawnPassthrough(argv, {
-    processGroup: "own",
-    cwd: root,
-    env,
+  // Kept: whatever a suite starts and leaves behind — a helper a failed or
+  // killed test never ended — is killed once the runner exits (2026-11-08:
+  // three socket-client.test helpers sat reparented to pid 1 for 45 h). Named,
+  // so the leaking suite can be found.
+  const { exitCode, leftBehind } = await spawnKept(o.keeper, argv, {
+    cwd: o.root,
+    env: o.env,
+    recordPath: o.recordPath,
   });
   if (leftBehind.length > 0) {
     console.error(
-      `\n${name} left ${leftBehind.length} process${leftBehind.length === 1 ? "" : "es"} behind in its process group — killed:\n` +
+      `\n${name} left ${leftBehind.length} process${leftBehind.length === 1 ? "" : "es"} behind — killed:\n` +
         leftBehind.map((p) => `  ${p.pid}  ${p.command}`).join("\n"),
     );
   }
@@ -179,12 +186,12 @@ async function runRunner(
  * scopes everything a suite can leave behind: module state and process-wide
  * registries (a fake registered into `Runtime` by one file crashed the next
  * file that read it), `globalThis` / `window`, `process.env`, signal handlers —
- * and the processes it spawned. Each file's process leads its own process
- * group, so when the file ends whatever it started and never stopped (a helper
- * server, an `install.sh` that ignores SIGTERM) is SIGKILLed with the group and
- * named — not left for the end of the run, nor for a reaper that a killed CLI
- * never runs (2026-11-23: 15 `install.sh --dry-run` children of a timed-out
- * test had been running for 5 days).
+ * and the processes it spawned. Each file's process runs under a keeper
+ * (`infra/spawn/keeper`), so when the file ends, or this CLI dies, whatever it
+ * started and never stopped (a helper server, an `install.sh` that ignores
+ * SIGTERM, a child that detached) is SIGKILLed and named (2026-11-23: 15
+ * `install.sh --dry-run` children of a timed-out test had been running for 5
+ * days).
  *
  * `bun test --isolate` (a fresh global per file in one process) was measured
  * first and rejected: over the whole suite one process grew to 55 GB.
@@ -203,6 +210,7 @@ async function runBunFiles(
     reportPath: string;
     /** The run's grant: each file spends one unit of it. */
     grant: Grant;
+    keeper: TestKeeper;
     samplePath: (index: number) => string;
     /** Called with how many files have finished, as each does. */
     onFilesDone: (done: number) => void;
@@ -250,7 +258,8 @@ async function runBunFiles(
     const armed: { watch: LoopWatch | null } = { watch: null };
     let result: { exitCode: number; leftBehind: LeftBehindProcess[] };
     try {
-      result = await spawnToFile(
+      result = await spawnKept(
+        o.keeper,
         [
           process.execPath,
           "test",
@@ -259,7 +268,7 @@ async function runBunFiles(
           ...bunTestExactArgs([file]),
         ],
         {
-          processGroup: "own",
+          recordPath: join(dir, `${index}.keeper`),
           cwd: o.root,
           // Its own unit only: the files share the grant, so none may
           // believe it holds all of it (a nested op would spend N² units).
@@ -305,7 +314,7 @@ async function runBunFiles(
     }
     if (result.leftBehind.length > 0) {
       console.error(
-        `\n${file} left ${result.leftBehind.length} process${result.leftBehind.length === 1 ? "" : "es"} behind in its process group — killed:\n` +
+        `\n${file} left ${result.leftBehind.length} process${result.leftBehind.length === 1 ? "" : "es"} behind — killed:\n` +
           result.leftBehind.map((p) => `  ${p.pid}  ${p.command}`).join("\n"),
       );
       leftBehind.push(...result.leftBehind.map((p) => p.command));
@@ -383,7 +392,7 @@ interface LoopWatch {
  */
 function watchLoop(
   name: string,
-  child: { pid: number; kill: (signal: NodeJS.Signals) => void },
+  child: KeptChild,
   loop: { heartbeatPath: string; samplePath: string },
 ): LoopWatch {
   const spawnedAt = awakeNow();
@@ -414,7 +423,7 @@ function watchLoop(
       idle = (awakeNow() ?? spawnedAt) - lastBeat();
     } catch (error) {
       broken = { error };
-      child.kill("SIGKILL");
+      child.end();
       return;
     }
     if (idle < LOOP_STOPPED_AFTER_MS) {
@@ -450,18 +459,25 @@ function awakeNow(): number | null {
 /** Sample the stopped runner's stack, then kill it; resolves to the sample's path. */
 async function declareWedged(
   name: string,
-  child: { pid: number; kill: (signal: NodeJS.Signals) => void },
+  child: KeptChild,
   samplePath: string,
   idleMs: number,
 ): Promise<string> {
   const minutes = (idleMs / 60_000).toFixed(1);
+  const pid = child.programPid();
+  if (pid === null) {
+    child.end();
+    throw new Error(
+      `${name}: its keeper has not started it after ${minutes} min`,
+    );
+  }
   console.error(
-    `\n${name} (pid ${child.pid}) is WEDGED: its event loop has not turned for ${minutes} min of awake time, so no test timeout can fire. Sampling its stack to ${samplePath}, then killing it.`,
+    `\n${name} (pid ${pid}) is WEDGED: its event loop has not turned for ${minutes} min of awake time, so no test timeout can fire. Sampling its stack to ${samplePath}, then killing it.`,
   );
   await sampleAndKill({
-    pid: child.pid,
+    pid,
     samplePath,
-    kill: () => child.kill("SIGKILL"),
+    kill: child.end,
   });
   return samplePath;
 }
@@ -471,6 +487,7 @@ interface DomRunOptions {
   env: Record<string, string | undefined>;
   share: GrantShare;
   scratch: string;
+  keeper: TestKeeper;
   slug: Namespace;
   reportPath: string;
   samplePath: (pid: number) => string;
@@ -539,14 +556,18 @@ async function runVitest(
         `--outputFile.junit=${o.reportPath}`,
         `--fsModuleCachePath=${cache}`,
       ],
-      o.root,
       {
-        ...o.env,
-        ...o.share.env(),
-        ...tmpdirEnv(tmp),
-        ...testDataRootEnv(asAppPath(dataRoot)),
-        [envName("TEST_DOM_FILES")]: list,
-        [envName("TEST_DOM_DONE")]: done,
+        root: o.root,
+        keeper: o.keeper,
+        recordPath: join(o.scratch, "vitest-keeper"),
+        env: {
+          ...o.env,
+          ...o.share.env(),
+          ...tmpdirEnv(tmp),
+          ...testDataRootEnv(asAppPath(dataRoot)),
+          [envName("TEST_DOM_FILES")]: list,
+          [envName("TEST_DOM_DONE")]: done,
+        },
       },
     ),
   );
@@ -768,6 +789,8 @@ const run: CliAction<[string[]], object> = async (paths) => {
   // share grows toward it while bun:test files wait in it), and each runner
   // in turn spends it: bun:test one unit per one-file process
   // (`runBunFiles`), bun:dom as `--parallel=<units>`.
+  // Compiled once per machine, before the op: no host slot waits for it.
+  const keeper = await testKeeper();
   // The tree hash, before the op: the run-level single-flight is keyed on it, and
   // a duplicate must find the in-flight run before it queues for a host slot.
   const treeHash = await computeTreeHash(root);
@@ -846,6 +869,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
                     root,
                     env,
                     scratch,
+                    keeper,
                     reportPath: bunReport,
                     grant,
                     onFilesDone: filesDone,
@@ -868,6 +892,7 @@ const run: CliAction<[string[]], object> = async (paths) => {
                         env,
                         share,
                         scratch,
+                        keeper,
                         slug,
                         reportPath: domReport,
                         samplePath: (pid) =>

@@ -322,9 +322,8 @@ export interface SpawnPassthroughOptions {
    * process exits first, the exit reaper SIGKILLs the whole group instead of
    * SIGTERMing the child alone.
    *
-   * For a child whose descendants are not ours to keep: a test runner, whose
-   * suites spawn helpers that a failed or killed test never ends (2026-11-08:
-   * three socket-client.test helpers orphaned to pid 1 for 45 h). Not for a
+   * For a child whose descendants are not ours to keep (a test runner's go
+   * through `plugins/keeper`, which reaches detached ones too). Not for a
    * child that is itself an op CLI: its own exit hooks would get no SIGTERM.
    *
    * The one way out of the group is a descendant that starts a session of its

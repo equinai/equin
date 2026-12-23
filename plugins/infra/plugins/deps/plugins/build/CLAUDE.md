@@ -82,6 +82,7 @@ const path = builtFile(ready);
     - `infra/file-watcher/parcel-addon`
     - `infra/host/io-health/monitor`
     - `infra/launcher`
+    - `infra/spawn/keeper`
     - `packages/signal-origin`
     - `packages/spawn-disclaim`
 - Exemptions:

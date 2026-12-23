@@ -125,12 +125,14 @@ whatever ends the run ends every worker's group (`cli/dom-workers.ts`):
   throw in a callback does not end it: Bun prints it and the watch goes on);
 - this CLI, once bun's runner is gone, crashed or not;
 - bun, when this CLI is SIGKILLed (`--no-orphans`), for a run of two files or
-  more.
+  more;
+- the keeper (*A file leaves no process behind*, below), whichever of them is
+  gone. Only it covers, with this CLI SIGKILLed, a looping file run alone (the
+  runner is then the process that loops), what a test's own child started, and a
+  looping worker whose runner was SIGKILLed too. **Not covered on Linux**, which
+  has no keeper.
 
-`cli/dom-watch.test.ts` holds each. **Not covered**, since only something outside
-bun could: with this CLI SIGKILLed, a looping file run alone (the runner is then
-the process that loops), what a test's own child started, and a looping worker
-whose runner was SIGKILLed too.
+`cli/dom-watch.test.ts` holds each.
 
 ### What it does not trace to a file
 
@@ -185,31 +187,32 @@ their own (above); its CPU bound works on Linux too.
 
 ## A file leaves no process behind
 
-Each bun:test file's process (and the DOM runner) is spawned as the leader
-of its own process group (`spawnToFile` / `spawnPassthrough`'s
-`processGroup: "own"`, `infra/spawn`). Whatever a suite starts — a helper
-server, a fixture's daemon, at any depth — stays in that group, so when the
-FILE ends whatever is still in it is killed (SIGKILL: an `install.sh` child
-ignores SIGTERM), and if the CLI exits first its exit reaper kills every group.
-A test that times out leaves its children running only until its file ends —
-on 2026-11-23, 15 `install.sh --dry-run` children of a timed-out test had been
-running for 5 days. Before this
-only the runner itself was reaped: on 2026-11-08 three helper servers a
-failing `socket-client.test` never connected to sat reparented to pid 1 for
-45 h.
+Each bun:test file's process, and the DOM runner, runs under a **keeper**
+(`spawnKept`, `infra/spawn/plugins/keeper`): a small native parent that, once
+the file has ended, SIGKILLs whatever it started that still runs (SIGKILL: an
+`install.sh` child ignores SIGTERM). That holds however the file ended — a
+failed assertion, a timeout, a crash, a wedge — and when this CLI dies, SIGKILL
+included. Which processes are the file's is the macOS kernel's answer, so one
+that detached (`setsid`, `detached: true`) is ended too, and one the file did
+not start is never touched. What it cannot reach is listed in the keeper's doc.
 
-The group is listed from the kernel (`packages/proc-table`'s
-`readProcessGroup`), never with `ps`: inside the Agent Bash sandbox `ps`
-cannot be started, and a run ended there without a verdict whenever a file
-left a process behind (3 of 7 sandboxed runs, 2026-12-20).
+- **Why not the process group alone.** It was, until 2026-12-23. A child that
+  detaches leaves the group, and every bun worker of a `bun test --parallel` a
+  test drives does: one failed run of `dom-watch.test` left five processes, two
+  of them at a full core for 40 minutes. A SIGKILLed CLI ended nothing at all.
+- **Earlier leaks**: 15 `install.sh --dry-run` children of a timed-out test, 5
+  days (2026-11-23); three helper servers of a failing `socket-client.test`, 45
+  h (2026-11-08).
+- **Compiled once per machine**, before the op (`cli/keeper.ts`). Where there is
+  none (Linux, a broken compiler) the run says so and ends the process group
+  only.
+- A detached loop a test starts on purpose still bounds itself: a killed keeper
+  reaches the program's own group only.
 
 What was killed is printed (`<file> left N processes behind …`, pid and
 command line) and recorded per runner as `leftBehind` in the run's record.
 Not a failure — a helper a test is still tearing down can be caught mid-exit —
-but each names a suite that leaks a process; fix that suite. The one way out of
-the group is a descendant that starts its own session (`setsid` /
-`detached: true`), which this repo sanctions only by exemption. A CLI killed
-with SIGKILL runs no reaper: its runner and the runner's group outlive it.
+but each names a suite that leaks a process; fix that suite.
 
 ## A run's scratch dirs die with the run
 
@@ -383,6 +386,9 @@ queueing for a grant, writes its own record (the leader's runners,
     - `framework/cli/test/main-standing.standingOnMain`
     - `infra/file-watcher.FileWatcher`
     - `infra/file-watcher.watchForCommand`
+    - `infra/jobs/supervised-job.cliExecContext`
+    - `infra/spawn/keeper.KeptChild`
+    - `infra/spawn/keeper.spawnKept`
     - `plugin-meta/plugin-records.openRecordStore`
 - Cross-plugin:
   - Imported by:
