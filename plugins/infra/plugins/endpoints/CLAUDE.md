@@ -193,7 +193,7 @@ return <img src={src.src} />;
   declaration's param). `contentUrlOver(transport, content)` answers a branded
   `ReadyContentUrl` on the transport's content serving (the content host for
   the page's own server, an in-browser server's frame Service Worker),
-  `unavailable` or `unsupported`; only `ContentFrame`
+  `unavailable`, `unsupported` or `failed` (what serves it did not start); only `ContentFrame`
   (`primitives/embed/frame`) frames it. Every `{ content }` route's
   `text/html` answers carry the frame agent, injected by the handler brand.
 - **A sink that loads by URL on its own** — an `<img>` inside an HTML string,
@@ -698,6 +698,7 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `apps/sonata/transpose` (0 debt)
     - `conversations/compaction-context` (0 debt)
     - `conversations/stop-gate` (0 debt)
+    - `framework/browser-server` (0 debt)
     - `framework/web-sdk` (0 debt)
     - `infra/endpoints` (0 debt)
     - `infra/health` (0 debt)

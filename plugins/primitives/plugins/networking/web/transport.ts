@@ -39,7 +39,9 @@ export type ContentServing =
       /** Why serving content beside the page is safe here. */
       readonly reason: string;
       url(item: string, path: string): string;
-    };
+    }
+  /** It is served by URL here, but what serves it did not start on this page load. */
+  | { readonly kind: "failed" };
 
 /**
  * Which server a transport reaches — the fault domain a report about that
@@ -110,6 +112,8 @@ export interface Transport {
    * - `same-origin` — beside the page, with the reason that is safe (an
    *   in-browser server's repo fixtures, served by its frame Service Worker,
    *   where the page holds no owner authority);
+   * - `failed` — what serves them did not start this time (its script
+   *   lost to the network, or broken): a reload tries again;
    * - `null` — nothing serves content documents by URL here.
    */
   readonly content: ContentServing | null;

@@ -160,7 +160,8 @@ the same URL. `fetchWithRetry` takes the transport's `fetch` as an option.
   `content-host` (`<item>.content.localhost/<ns>/…`, off every app origin —
   the page's own server, derived from `location`), `same-origin` with its
   declared reason (an in-browser server's frame Service Worker, serving repo
-  fixtures), `null` where nothing serves them. Read through `contentUrlOver`
+  fixtures), `failed` where what serves them did not start on this page load,
+  `null` where nothing serves them. Read through `contentUrlOver`
   (`infra/endpoints`).
 - **`telemetry: boolean`** — whether the telemetry this subtree's server
   traffic raises is reported (to the page's own server, the one receiver).

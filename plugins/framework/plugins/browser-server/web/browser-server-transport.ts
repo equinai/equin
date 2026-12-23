@@ -1,3 +1,4 @@
+import type { FrameServing } from "./frame-serving";
 import type { BrowserServer } from "../core";
 import { readAddressedFrame } from "@plugins/primitives/plugins/networking/core";
 import {
@@ -108,19 +109,35 @@ function inertSocket(url: string): TransportSocket {
   };
 }
 
+/** {@link Transport.content} of a server whose frames came to `frames`. */
+function contentOver(frames: FrameServing): Transport["content"] {
+  switch (frames.kind) {
+    case "serving":
+      return {
+        kind: "same-origin",
+        reason:
+          "an in-browser server's content is repo fixtures, and the page it runs in holds no owner authority — no server of the owner's is reachable from it",
+        url: (_item, path) => `${frames.frameBase}${path}`,
+      };
+    case "unsupported":
+      return null;
+    case "failed":
+      return { kind: "failed" };
+  }
+}
+
 /**
  * The transport of a browser server: its sockets and its requests (an asset
  * included — no URL reaches it, so elements get blob URLs). `telemetry` says
  * whether the telemetry its traffic raises is reported (to the page's own
  * server — a browser server has nowhere of its own to keep it): the enclosing
  * page's setting (`useTransport().telemetry` where the scope is mounted), or
- * `false` to drop it. `frameBase` is where a content document of this server
- * loads by URL — `attachFrameServing`'s, or `null` where nothing serves its
- * frames (no Service Worker).
+ * `false` to drop it. `frames` is how a content document of this server
+ * loads by URL — what `attachFrameServing` came to.
  */
 export function browserServerTransport(
   server: BrowserServer,
-  { telemetry, frameBase }: { telemetry: boolean; frameBase: string | null },
+  { telemetry, frames }: { telemetry: boolean; frames: FrameServing },
 ): Transport {
   const prefix = `browser:${server.id}:`;
   return {
@@ -152,15 +169,7 @@ export function browserServerTransport(
     // A content document is served apart from the page's elements: through
     // the frame-serving Service Worker, under its own prefix — on the page's
     // origin, which is safe here and only here (below).
-    content:
-      frameBase === null
-        ? null
-        : {
-            kind: "same-origin",
-            reason:
-              "an in-browser server's content is repo fixtures, and the page it runs in holds no owner authority — no server of the owner's is reachable from it",
-            url: (_item, path) => `${frameBase}${path}`,
-          },
+    content: contentOver(frames),
     // A server in the page: the computer is not behind it.
     machine: false,
     telemetry,

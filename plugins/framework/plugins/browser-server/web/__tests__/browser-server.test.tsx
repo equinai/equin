@@ -184,7 +184,7 @@ function setup() {
   };
   const base = browserServerTransport(observed, {
     telemetry: false,
-    frameBase: null,
+    frames: { kind: "unsupported", reason: "none attached in this test" },
   });
   const sockets = new Map<string, TransportSocket>();
   const transport: Transport = {

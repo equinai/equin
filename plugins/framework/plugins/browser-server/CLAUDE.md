@@ -25,8 +25,9 @@ serveOverPort(port, async () => {
 
 // page — one transport per server, kept for its lifetime
 const { server } = await portBrowserServer(worker);
-const frames = await attachFrameServing(worker, serviceWorkerUrl); // alongside the boot
-<TransportProvider transport={browserServerTransport(server, { telemetry, frameBase })}>…the unchanged app…</TransportProvider>
+const framing = attachFrameServing(worker, serviceWorkerUrl, onFailed); // alongside the boot
+const frames = await framing.within(5_000);
+<TransportProvider transport={browserServerTransport(server, { telemetry, frames })}>…the unchanged app…</TransportProvider>
 ```
 
 ## core/: the `BrowserServer` interface
@@ -255,8 +256,8 @@ live-state pipeline is keyed by transport identity.
 - `telemetry` — whether the telemetry its traffic raises is reported (to the
   page's own server: a browser server keeps none); the caller passes the
   enclosing page's setting, or `false` to drop it.
-- `frameBase` — where its frame documents load by URL
-  (`attachFrameServing`'s), or `null` where nothing serves them.
+- `frames` — what `attachFrameServing` came to: how its frame documents load
+  by URL, or why they do not.
 
 Tests: `web/__tests__/browser-server.test.tsx` drives the real
 `NotificationsClient` through `<TransportProvider>` + `<NotificationsProvider>`.
@@ -278,10 +279,16 @@ host's artifact dir, `frames-sw.js`; exported as the host module's
   path behind a fresh id per attachment, so two tabs never answer each other's
   frames. `frameBase` is the prefix the transport's `content` serving (`same-origin`, with its reason) puts in front of a content path; `contentUrlOver`
   (`infra/endpoints`) builds the URL.
-- **`attachFrameServing(worker, serviceWorkerUrl)`** (page, run alongside the
-  host boot) → `{ kind: "serving", frameBase, detach }` | `{ kind:
+- **`attachFrameServing(worker, serviceWorkerUrl, onFailed)`** (page, run alongside the
+  host boot) → an attachment, never a promise, so no failure of it can fail or
+  hold a boot: `within(ms)` resolves `{ kind: "serving", frameBase }` | `{ kind:
   "unsupported", reason }` (no Service Worker here: an insecure origin, a
-  private window refusing registration). Registers the script on its scope and
+  private window refusing registration) | `{ kind: "failed", error }`, and
+  `detach()` ends it at any point. A refused registration is judged by asking
+  for the script (`FrameServingError.blame`): `broken` — ours: answered an error
+  or another type, or refused twice though the page could fetch it —
+  `unreachable` — the page cannot fetch it either — or `late`. The required
+  `onFailed` hears it once. Registers the script on its scope and
   waits for `activated` (never `navigator.serviceWorker.ready`: the page is
   outside the scope, never controlled), drops registrations an earlier build
   left (`/artifacts/*/frames/`) that no tab holds — a serving page holds a
@@ -290,7 +297,7 @@ host's artifact dir, `frames-sw.js`; exported as the host module's
   (`attachPort`) and the other to the Service Worker. A Service Worker
   restarted from idle has lost its ports: it asks every window
   (`need-port`) ONCE per server id however many frames wait, the owning page
-  hands a fresh one (a second port for an id already served is closed, never
+  hands the one that asked a fresh one (a second port for an id already served is closed, never
   swapped in under requests in flight), and with no answer in 5 s it answers
   a loud 503 page.
 - **The Service Worker** answers GET and HEAD only (a HEAD as the GET without
@@ -302,6 +309,7 @@ host's artifact dir, `frames-sw.js`; exported as the host module's
   they keep `useAssetSrc`'s blobs.
 
 Tests: `web/frames-protocol.test.ts` (routing, encoded traversal),
+`web/__tests__/frame-serving.test.ts` (each way the registration fails),
 `demo/scope`'s `demo-scope.test.tsx` (frame base null without a Service
 Worker; with a stubbed one: registration, stale-scope drop, the handed port
 reaching the server, detach on unmount).
@@ -310,7 +318,7 @@ reaching the server, detach on unmount).
 
 ## Plugin reference
 
-- Description: A server that runs in the page's realm or across a worker's port — a third host of the unified live API (core: the BrowserServer interface; runtimeBrowserServer over a resource runtime booted in this realm; serveOverPort / portBrowserServer carrying one across a MessageChannel or a Web Worker). Web: browserServerTransport(server, { telemetry, frameBase }), the Transport a <TransportProvider> points a subtree at — in-memory sockets to its runtime, requests through its router, an inert central socket; attachFrameServing(worker, serviceWorkerUrl) serves the server's frame documents by URL through the host's frame-serving Service Worker (frames-sw.ts), giving the transport its frameBase. HostInputs.Supply: a plugin declares a value of the page's own server the page may hand a browser host (a page input). ExternalHosts.Declare({ service, reason }): a declared third-party service (integrations/billing's declareBrowserService, or an http service's externalServiceSpec) a plugin's code loads from in the page; the build reads its hosts from the list catalog into each browser host's externalHosts.
+- Description: A server that runs in the page's realm or across a worker's port — a third host of the unified live API (core: the BrowserServer interface; runtimeBrowserServer over a resource runtime booted in this realm; serveOverPort / portBrowserServer carrying one across a MessageChannel or a Web Worker). Web: browserServerTransport(server, { telemetry, frames }), the Transport a <TransportProvider> points a subtree at — in-memory sockets to its runtime, requests through its router, an inert central socket; attachFrameServing(worker, serviceWorkerUrl, onFailed) serves the server's frame documents by URL through the host's frame-serving Service Worker (frames-sw.ts), giving the transport its frames — a state, never a rejection: a Service Worker that does not start costs the frames, not the host. HostInputs.Supply: a plugin declares a value of the page's own server the page may hand a browser host (a page input). ExternalHosts.Declare({ service, reason }): a declared third-party service (integrations/billing's declareBrowserService, or an http service's externalServiceSpec) a plugin's code loads from in the page; the build reads its hosts from the list catalog into each browser host's externalHosts.
 - Web:
   - Slots:
     - `HostInputs.Supply`
@@ -328,7 +336,9 @@ reaching the server, detach on unmount).
     - `primitives/networking.TransportSocket`
   - Exports (types):
     - `ExternalHostsDeclaration`
+    - `FrameAttachment`
     - `FrameServing`
+    - `FrameServingCause`
     - `HostBootInfo`
     - `HostInputSupply`
     - `HostServerErrorInfo`
@@ -336,6 +346,7 @@ reaching the server, detach on unmount).
     - `attachFrameServing`
     - `browserServerTransport`
     - `ExternalHosts`
+    - `FrameServingError`
     - `hostBootReportSink`
     - `HostInputs`
     - `hostServerErrorSink`
@@ -400,7 +411,9 @@ reaching the server, detach on unmount).
     - `reports/crash`
     - `ui/tokens/font-family/google-fonts`
 - Exemptions:
-  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+  - Exempts itself from:
+    - `endpoints/no-raw-web-fetch` — `web/frame-serving.ts` (sanctioned)
+    - `surface-parts/no-spacing-in-feature` — `.` (debt)
 - Test helpers:
   - Core: `@plugins/framework/plugins/browser-server/core/testing`
     - `channelHost` — A host's `start`, as a scenario's `host.start` takes it, whose "worker" is one end of an in-realm `MessageChannel`: the other end runs `serveOverPort` over the server `boot` returns — or, when `boot` throws, reports the failure (`PortHostBootError` on the page side), as a real worker whose graph fails to boot does. `serviceWorkerUrl` is the host module's frame-serving script URL — only a test that stubs `navigator.serviceWorker` registers it.

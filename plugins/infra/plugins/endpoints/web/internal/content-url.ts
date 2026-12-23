@@ -12,12 +12,14 @@ import { ASSET_PATH, unavailableMessage } from "../../core";
  *   transport declares, with its reason, that same-origin is safe);
  * - `unavailable` — the route needs the computer and none is behind the
  *   transport (`message` says so in the one sentence every surface uses);
- * - `unsupported` — nothing serves this transport's content by URL here.
+ * - `unsupported` — nothing serves this transport's content by URL here;
+ * - `failed` — what serves it did not start on this page load.
  */
 export type ContentUrl =
   | ReadyContentUrl
   | { readonly kind: "unavailable"; readonly message: string }
-  | { readonly kind: "unsupported"; readonly message: string };
+  | { readonly kind: "unsupported"; readonly message: string }
+  | { readonly kind: "failed"; readonly message: string };
 
 declare const readyContentUrlBrand: unique symbol;
 
@@ -38,6 +40,10 @@ export interface ReadyContentUrl {
 const UNSUPPORTED_MESSAGE =
   "This page can't show live content here — it is served on equin's content host, which this address does not reach (a deployed site), or this browser has no Service Workers (a private window).";
 
+/** What it shows where the document's serving did not start: only a reload starts it again. */
+const FAILED_MESSAGE =
+  "This page can't show live content right now — the part that serves it didn't load. Reload the page to try again.";
+
 /** {@link ContentUrl} of `content` on `transport`. */
 export function contentUrlOver(
   transport: Transport,
@@ -51,6 +57,9 @@ export function contentUrlOver(
   }
   if (transport.content === null) {
     return { kind: "unsupported", message: UNSUPPORTED_MESSAGE };
+  }
+  if (transport.content.kind === "failed") {
+    return { kind: "failed", message: FAILED_MESSAGE };
   }
   return {
     kind: "ready",

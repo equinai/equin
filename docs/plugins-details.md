@@ -19014,7 +19014,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/density --space-md`
                 - Imported by: `apps/desktop/fullscreen-budget`
               - Exemptions:
-                - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/home-load.ts` (sanctioned)
+                - Exempts itself from:
+                  - `e2e-harness/no-request-interception` — `e2e/home-load.ts` (sanctioned)
+                  - `e2e-harness/no-request-interception` — `e2e/frames-refused.ts` (sanctioned)
               - Plugins:
                 - **`chrome`** — The demo before it runs, drawn for <DemoScope boot>: the equin logo over the logo's own colours, then the Enter equin button on every visit (a first visit downloads nothing before it; a return visit's host already starts behind it; the homepage frame shows it even while the visitor is in the demo in another tab, Enter joining that same shared demo; only the demo page, whose URL names a place in it, opens with no gate), drawn in the frame or maximized where the URL is, and once entered, while the host starts, one bar in the logo's gradient — what it is doing and how much it downloaded, weighed from the worker's progress (the starting data, then the plugins loaded). Also the demo's controls: Reset demo (confirmed; the host wipes its data and every tab starts again from the story), with Maximize / Back run as a view transition (morphDemoFrame: the demo's box grows to the tab's surface and shrinks back). Drawn by the website.s demo band.
                   - Web:
@@ -41603,7 +41605,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`framework`** — Umbrella for framework primitives: web plugin SDK, server, central
   - Plugins:
-    - **`browser-server`** — A server that runs in the page's realm or across a worker's port — a third host of the unified live API (core: the BrowserServer interface; runtimeBrowserServer over a resource runtime booted in this realm; serveOverPort / portBrowserServer carrying one across a MessageChannel or a Web Worker). Web: browserServerTransport(server, { telemetry, frameBase }), the Transport a <TransportProvider> points a subtree at — in-memory sockets to its runtime, requests through its router, an inert central socket; attachFrameServing(worker, serviceWorkerUrl) serves the server's frame documents by URL through the host's frame-serving Service Worker (frames-sw.ts), giving the transport its frameBase. HostInputs.Supply: a plugin declares a value of the page's own server the page may hand a browser host (a page input). ExternalHosts.Declare({ service, reason }): a declared third-party service (integrations/billing's declareBrowserService, or an http service's externalServiceSpec) a plugin's code loads from in the page; the build reads its hosts from the list catalog into each browser host's externalHosts.
+    - **`browser-server`** — A server that runs in the page's realm or across a worker's port — a third host of the unified live API (core: the BrowserServer interface; runtimeBrowserServer over a resource runtime booted in this realm; serveOverPort / portBrowserServer carrying one across a MessageChannel or a Web Worker). Web: browserServerTransport(server, { telemetry, frames }), the Transport a <TransportProvider> points a subtree at — in-memory sockets to its runtime, requests through its router, an inert central socket; attachFrameServing(worker, serviceWorkerUrl, onFailed) serves the server's frame documents by URL through the host's frame-serving Service Worker (frames-sw.ts), giving the transport its frames — a state, never a rejection: a Service Worker that does not start costs the frames, not the host. HostInputs.Supply: a plugin declares a value of the page's own server the page may hand a browser host (a page input). ExternalHosts.Declare({ service, reason }): a declared third-party service (integrations/billing's declareBrowserService, or an http service's externalServiceSpec) a plugin's code loads from in the page; the build reads its hosts from the list catalog into each browser host's externalHosts.
       - Web:
         - Slots:
           - `HostInputs.Supply`
@@ -41621,7 +41623,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/networking.TransportSocket`
         - Exports (types):
           - `ExternalHostsDeclaration`
+          - `FrameAttachment`
           - `FrameServing`
+          - `FrameServingCause`
           - `HostBootInfo`
           - `HostInputSupply`
           - `HostServerErrorInfo`
@@ -41629,6 +41633,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `attachFrameServing`
           - `browserServerTransport`
           - `ExternalHosts`
+          - `FrameServingError`
           - `hostBootReportSink`
           - `HostInputs`
           - `hostServerErrorSink`
@@ -41693,7 +41698,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reports/crash`
           - `ui/tokens/font-family/google-fonts`
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from:
+          - `endpoints/no-raw-web-fetch` — `web/frame-serving.ts` (sanctioned)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Test helpers:
         - Core: `@plugins/framework/plugins/browser-server/core/testing`
           - `channelHost` — A host's `start`, as a scenario's `host.start` takes it, whose "worker" is one end of an in-realm `MessageChannel`: the other end runs `serveOverPort` over the server `boot` returns — or, when `boot` throws, reports the failure (`PortHostBootError` on the page side), as a real worker whose graph fails to boot does. `serviceWorkerUrl` is the host module's frame-serving script URL — only a test that stubs `navigator.serviceWorker` registers it.
@@ -41713,8 +41720,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Plugins:
             - **`scope`** — <DemoScope scenario>: renders its subtree against the scenario's browser host — real server code in a worker, on the scenario's seed — and scoped to the host's composition (<PluginScope>), so the page shows exactly the plugins the worker serves. Everything inside reaches the host only (the scope's transport): the build's coverage guard holds the host to serving every read, endpoint and config the scope uses, or declaring it needsMachine (answered unavailable); a key or endpoint it still does not serve fails loudly. A host that fails to boot is drawn by the boot render (failed: reported through reportError, with a retry that boots a fresh host), and throws to the error boundary where there is none. An optional boot render gates the demo on every visit (DemoBoot: checking, the gate, then starting with the worker's progress, or failed): the visitor enters it (enter), or — while they are in the demo in another tab of this browser (a shared Web Lock each such tab holds) — the tab joins it with no gate (onEnter hears both, and which: the gate's click, or a join no one acted on); a page whose own URL says whether the visitor is in decides alone (resume: true — no gate, only the loading; false — the gate, no join); behind the gate, a browser already holding the demo's data starts the host at once, a first visit only on enter, since it downloads the whole server and its data. Connects to one SharedWorker per build (every tab of the demo shares its server and data: a worker that finds the same host serving under another name sends the tab there — it joins, never takes it), shows the true cause when the host will not serve the page (equin updated in another tab; a browser without SharedWorker that opened it in another tab), and exposes Reset (useDemoHostControl) — the host wipes its data and every tab reconnects to a fresh one.
               - Web:
-                - Uses: 25 symbols — full list in [`plugins/framework/plugins/browser-server/plugins/demo/plugins/scope/REFERENCE.md`](../plugins/framework/plugins/browser-server/plugins/demo/plugins/scope/REFERENCE.md)
-                  - `framework/browser-server` ×7
+                - Uses: 27 symbols — full list in [`plugins/framework/plugins/browser-server/plugins/demo/plugins/scope/REFERENCE.md`](../plugins/framework/plugins/browser-server/plugins/demo/plugins/scope/REFERENCE.md)
+                  - `framework/browser-server` ×9
                   - `primitives/networking` ×3
                   - `network/live/live-state` ×2
                   - `primitives/dom/web-storage` ×2
@@ -47676,6 +47683,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/sonata/transpose` (0 debt)
           - `conversations/compaction-context` (0 debt)
           - `conversations/stop-gate` (0 debt)
+          - `framework/browser-server` (0 debt)
           - `framework/web-sdk` (0 debt)
           - `infra/endpoints` (0 debt)
           - `infra/health` (0 debt)
@@ -56934,11 +56942,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 128 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 129 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×32
           - `apps` ×25
+          - `framework` ×16
           - `debug` ×15
-          - `framework` ×15
           - `conversations` ×7
           - `media` ×5
           - `auth` ×4

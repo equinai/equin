@@ -727,7 +727,7 @@ export function useStoredPicksOf(): (frame: PrototypeFrame) => StoredPicks {
  * sub-resources too), on the transport's content serving (`contentUrlOver`):
  * the prototype's own origin on the content host on the desktop, an in-browser
  * server's frames through its Service Worker in the demo; `unavailable` /
- * `unsupported` where neither serves it.
+ * `unsupported` where neither serves it, `failed` where that did not start.
  * The whole-page probe frame loads the same url.
  *
  * A color pick alone never changes it: colors are painted into the loaded

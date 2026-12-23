@@ -36,7 +36,9 @@ import {
   HostInputs,
   hostBootReportSink,
   hostServerErrorSink,
+  type FrameAttachment,
   type FrameServing,
+  type FrameServingError,
   type HostInputSupply,
 } from "@plugins/framework/plugins/browser-server/web";
 import { useLive } from "@plugins/network/plugins/live/web";
@@ -99,14 +101,11 @@ function bootLine(
   waitedMs: number,
   hosted: PortServer,
   frames: FrameServing,
+  framesMs: number,
 ): string {
   const { boot, readyAtMs } = hosted;
   const stages = boot.stages.map((s) => `${s.name} ${s.ms} ms`).join(", ");
   const slowest = boot.slowest.map((s) => `${s.label} ${s.ms} ms`).join(", ");
-  const framed =
-    frames.kind === "serving"
-      ? `frames at ${frames.frameBase}`
-      : `frames unsupported: ${frames.reason}`;
   // When the worker was created, on this page's clock: what the wait spent
   // before the worker ran at all (loading the host module, starting it).
   const created =
@@ -116,14 +115,32 @@ function bootLine(
         `, worker created at ${Math.round(boot.createdAt - performance.timeOrigin)} ms`;
   return (
     `${scenarioId}: host ready in ${Math.round(waitedMs)} ms, asked at ${Math.round(askedAtMs)} ms${created} ` +
-    `(worker ready at ${readyAtMs} ms: ${stages}; ${boot.plugins} plugins; data: ${boot.data ?? "none kept"}; ${framed}) — slowest: ${slowest}`
+    `(worker ready at ${readyAtMs} ms: ${stages}; ${boot.plugins} plugins; data: ${boot.data ?? "none kept"}; ${framesLine(frames)}, waited for ${Math.round(framesMs)} ms) — slowest: ${slowest}`
   );
 }
 
-/** A booted scope host: its server, where its frame documents load (`Transport.frameBase`), and its Reset. */
+function framesLine(frames: FrameServing): string {
+  switch (frames.kind) {
+    case "serving":
+      return `frames at ${frames.frameBase}`;
+    case "unsupported":
+      return `frames unsupported: ${frames.reason}`;
+    case "failed":
+      return `frames failed: ${frames.error.message}`;
+  }
+}
+
+/**
+ * How long a ready host waits for its frame serving, which started with its
+ * boot: past it the demo opens without frames — a Service Worker script the
+ * visitor's network holds up must not hold the demo.
+ */
+const FRAMES_GRACE_MS = 5_000;
+
+/** A booted scope host: its server, how its frame documents load, and its Reset. */
 interface ScopeHost {
   server: BrowserServer;
-  frameBase: string | null;
+  frames: FrameServing;
   /** The host keeps its data in memory for this visit only (`HostBoot.memoryOnly`). */
   memoryOnly: HostMemoryOnly | null;
   reset(): void;
@@ -234,27 +251,45 @@ function startScopeServer(
 ): () => void {
   let ended = false;
   /**
-   * Report what the browser did to the host's storage, once per occurrence,
+   * Report what the browser or its network did to the host, once per occurrence,
    * as a server error of the host (`errorType` names the kind): not a fault
    * of the code, and handled — but a visit it costs a reboot, so how often
    * browsers do it stays counted. Telemetry, like the host's own errors.
    */
-  const reportStorageEvent = (errorType: string, message: string): void => {
+  const reportBrowserEvent = (errorType: string, message: string): void => {
     if (!telemetry) return;
     hostServerErrorSink.emit({
       host: scenario.id,
       error: { message, stack: null, errorType, scope: null },
     });
   };
+  /**
+   * The demo opens without its frames. Ours (`broken`) is thrown to the page's
+   * error handler, as an uncaught error; the visitor's network (or a script
+   * that never came) is counted under its own type.
+   */
+  const reportFramesFailed = (error: FrameServingError): void => {
+    if (error.blame === "broken") {
+      reportError(error);
+      return;
+    }
+    console.warn(
+      `[demo-scope] ${scenario.id}: the demo opens without its frames`,
+      error,
+    );
+    reportBrowserEvent(
+      error.name,
+      `[demo-scope] ${scenario.id}: ${error.message}`,
+    );
+  };
   let stopEnd: (() => void) | null = null;
+  let framing: FrameAttachment | null = null;
   let served: BrowserServer | null = null;
-  let detachFrames: (() => void) | null = null;
   void (async () => {
     const asked = performance.now();
     const mod = await scenario.host.start();
     if (ended) return;
     let connected: Awaited<ReturnType<typeof connectHost>>;
-    let framing: Promise<FrameServing>;
     let hosted: PortServer;
     /** Boots the browser cut short so far (`interrupted`), bounded by `MAX_BOOT_INTERRUPTIONS`. */
     let interruptions = 0;
@@ -269,7 +304,11 @@ function startScopeServer(
         stop();
         return;
       }
-      framing = attachFrameServing(end, mod.serviceWorkerUrl);
+      framing = attachFrameServing(
+        end,
+        mod.serviceWorkerUrl,
+        reportFramesFailed,
+      );
       try {
         const serving = portBrowserServer(end, {
           inputs,
@@ -291,10 +330,9 @@ function startScopeServer(
         hosted = await serving;
         break;
       } catch (err) {
-        if (!(err instanceof PortHostRefusedError)) throw err;
         // Nothing will be served on this end: the frames attached alongside go too.
-        const frames = await framing;
-        if (frames.kind === "serving") frames.detach();
+        framing.detach();
+        if (!(err instanceof PortHostRefusedError)) throw err;
         stop();
         stopEnd = null;
         if (ended) return;
@@ -328,7 +366,7 @@ function startScopeServer(
             console.info(
               `[demo-scope] ${scenario.id}: the browser cut the host's boot short (a suspended page, or its storage connection closed) — starting it again`,
             );
-            reportStorageEvent(
+            reportBrowserEvent(
               "HostBootInterrupted",
               `[demo-scope] ${scenario.id}: the browser cut the host's boot short, so a fresh host boots: ${refusal.cause}`,
             );
@@ -341,14 +379,18 @@ function startScopeServer(
       }
     }
     const { generation } = connected;
-    const frames: FrameServing = await framing;
-    if (frames.kind === "serving") {
-      if (ended) frames.detach();
-      else detachFrames = frames.detach;
-    }
-    if (ended) return;
+    // The host's own wait: what its frames take past it is not its boot.
     const waitedMs = performance.now() - asked;
-    const line = bootLine(scenario.id, asked, waitedMs, hosted, frames);
+    const frames = await framing.within(FRAMES_GRACE_MS);
+    if (ended) return;
+    const line = bootLine(
+      scenario.id,
+      asked,
+      waitedMs,
+      hosted,
+      frames,
+      performance.now() - asked - waitedMs,
+    );
     console.info(`[demo-scope] ${line}`);
     clientLog(BOOT_LOG_CHANNEL, line);
     // The boot as its own measurement, once per boot: nothing reads the host
@@ -381,7 +423,7 @@ function startScopeServer(
           // Past its generation, as after a retirement, to a fresh host that
           // opens the storage again.
           generations.advance(generation);
-          reportStorageEvent(
+          reportBrowserEvent(
             "HostStorageLost",
             `[demo-scope] ${scenario.id}: the browser took the host's storage away while it served (an IndexedDB connection closed under it), so a fresh host boots on what it last kept`,
           );
@@ -403,7 +445,7 @@ function startScopeServer(
     });
     report.onReady({
       server: served,
-      frameBase: frames.kind === "serving" ? frames.frameBase : null,
+      frames,
       memoryOnly: hosted.boot.memoryOnly ?? null,
       reset: () => {
         // Before the host is asked: a tab opened while it wipes already
@@ -419,7 +461,7 @@ function startScopeServer(
   });
   return () => {
     ended = true;
-    detachFrames?.();
+    framing?.detach();
     served?.dispose();
     stopEnd?.();
   };
@@ -814,7 +856,7 @@ export function DemoScope({
         ? null
         : browserServerTransport(host.server, {
             telemetry,
-            frameBase: host.frameBase,
+            frames: host.frames,
           }),
     [host, telemetry],
   );

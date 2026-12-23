@@ -76,6 +76,10 @@ import {
   inRealmServer,
   type InRealmServerOptions,
 } from "@plugins/framework/plugins/browser-server/core/testing";
+import {
+  hostServerErrorSink,
+  type HostServerErrorInfo,
+} from "@plugins/framework/plugins/browser-server/web";
 import type { DemoScenario } from "@plugins/framework/plugins/browser-server/plugins/demo/core";
 import { trackHostGenerations } from "../internal/host-generation";
 import {
@@ -1179,7 +1183,9 @@ describe("<DemoScope> frame serving", () => {
           <Probe
             read={() => {
               const c = useTransport().content;
-              return c === null ? null : c.url("item", "");
+              return c === null || c.kind === "failed"
+                ? null
+                : c.url("item", "");
             }}
             onRead={(b) => (frameBase = b)}
           />
@@ -1204,7 +1210,9 @@ describe("<DemoScope> frame serving", () => {
             <Probe
               read={() => {
                 const c = useTransport().content;
-                return c === null ? null : c.url("item", "");
+                return c === null || c.kind === "failed"
+                  ? null
+                  : c.url("item", "");
               }}
               onRead={(b) => (frameBase = b)}
             />
@@ -1213,6 +1221,54 @@ describe("<DemoScope> frame serving", () => {
       );
       await waitFor(() => expect(frameBase).toBeNull());
     } finally {
+      Reflect.deleteProperty(navigator, "serviceWorker");
+    }
+  });
+
+  it("opens without its frames when the Service Worker's script cannot be fetched: said to the reader, counted, nothing unhandled", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const reported: HostServerErrorInfo[] = [];
+    // Drops what earlier tests left held (the report-sink contract).
+    hostServerErrorSink.register(null);
+    hostServerErrorSink.register((info) => {
+      reported.push(info);
+    });
+    vi.stubGlobal("fetch", () =>
+      Promise.reject(new TypeError("Failed to fetch")),
+    );
+    Object.defineProperty(navigator, "serviceWorker", {
+      value: {
+        register: () =>
+          Promise.reject(
+            new TypeError(
+              "Failed to register a ServiceWorker: An unknown error occurred when fetching the script.",
+            ),
+          ),
+      },
+      configurable: true,
+    });
+    try {
+      let content: string | null | undefined;
+      await renderAsync(
+        <PluginProvider plugins={PLUGINS}>
+          <DemoScope scenario={scenarioOf()}>
+            <Probe
+              read={() => useTransport().content?.kind ?? null}
+              onRead={(c) => (content = c)}
+            />
+          </DemoScope>
+        </PluginProvider>,
+      );
+      await waitFor(() => expect(content).toBe("failed"));
+      expect(reported.map((i) => i.error.errorType)).toEqual([
+        "FrameWorkerUnreachable",
+      ]);
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      hostServerErrorSink.register(null);
+      process.off("unhandledRejection", unhandled);
+      vi.unstubAllGlobals();
       Reflect.deleteProperty(navigator, "serviceWorker");
     }
   });
@@ -1227,7 +1283,9 @@ describe("<DemoScope> frame serving", () => {
             <Probe
               read={() => {
                 const c = useTransport().content;
-                return c === null ? null : c.url("item", "");
+                return c === null || c.kind === "failed"
+                  ? null
+                  : c.url("item", "");
               }}
               onRead={(b) => (frameBase = b)}
             />

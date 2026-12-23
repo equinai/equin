@@ -98,7 +98,8 @@ branded `ReadyContentUrl` on the transport's `content` serving → `ContentFrame
 `Transport.content` (`primitives/networking`) is `content-host` for the page's
 own server (derived from `location`; `null` on a host that is no namespace) and
 `same-origin` — with its declared reason — for an in-browser server (repo
-fixtures, through its frame Service Worker).
+fixtures, through its frame Service Worker), or `failed` when that Service
+Worker did not start.
 
 ## The channel (`plugins/agent` — protocol and agent; `web/internal/channel.ts`)
 
