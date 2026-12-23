@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { db } from "@plugins/database/server";
 import { HttpError } from "@plugins/infra/plugins/endpoints/server";
@@ -23,6 +23,7 @@ import {
 } from "../../core";
 import { _blocks } from "./tables";
 import type { BlockRow } from "./forest";
+import type { BlockReadExecutor } from "./page-id";
 import { collectBlockSubtrees } from "./collect-subtree";
 import type { DeletedBlockRow } from "./document-hooks";
 import {
@@ -69,7 +70,7 @@ export type BlockExecutor = NodePgDatabase;
 const parentEq = (parentId: string | null) =>
   parentId === null ? isNull(_blocks.parentId) : eq(_blocks.parentId, parentId);
 
-const toDeleted = (r: BlockRow): DeletedBlockRow => ({
+const toDeleted = (r: DeletedBlockRow): DeletedBlockRow => ({
   id: r.id,
   type: r.type,
   pageId: r.pageId,
@@ -87,8 +88,8 @@ const toDeleted = (r: BlockRow): DeletedBlockRow => ({
  * is trashed exactly like a page-containing one, under one `page-blocks` entry
  * instead of a `pages` one. The whole cascade set is loaded and written under
  * the page locks of every page it spans (a sub-page's content lives in its OWN
- * `page_id` partition), so a delete can no longer interleave with an op on any
- * page it touches.
+ * `page_id` partition), and WHICH rows that is is read under those locks — a
+ * block moved in a moment ago is trashed with the rest, one moved out stays.
  *
  * Entry partition — ONE gesture, ONE undo:
  *  - each `type="page"` ROOT gets its own independently-restorable `pages` entry
@@ -113,13 +114,19 @@ export async function deleteBlocksSubtree(
   executor: BlockExecutor = db,
 ): Promise<DeleteBlocksOutcome> {
   if (rootIds.length === 0) return { trashed: false };
-  const subtreeIds = await collectBlockSubtrees(rootIds, executor);
-  if (subtreeIds.length === 0) return { trashed: false };
-  const scopes = await pageScopesOf(executor, subtreeIds);
+  // Names the locks, nothing more: a block may join or leave the subtree before
+  // they are held, so what is trashed is walked again under them.
+  const scopes = await pageScopesOf(
+    executor,
+    await collectBlockSubtrees(rootIds, executor),
+  );
 
   const { value } = await withPageForest(
     scopes,
     async (ctx): Promise<DeleteBlocksOutcome> => {
+      const subtreeIds = await collectBlockSubtrees(rootIds, ctx.tx);
+      if (subtreeIds.length === 0) return { trashed: false };
+      ctx.requireScopes(await pageScopesOf(ctx.tx, subtreeIds));
       const rows = await ctx.tx
         .select()
         .from(_blocks)
@@ -527,48 +534,175 @@ export async function pageBlocksEntriesAmong(
  * then DELETE the roots so the FK cascades finally reclaim content,
  * `page_block_docs`, `page_links`, ext side-tables, and attachment links.
  * Idempotent: an entry whose rows are already gone contributes nothing.
+ *
+ * Which rows the entries still hold is read under the locks: a restore that
+ * committed first has taken its rows back, and they are not this purge's.
+ *
+ * **It never deletes a live block.** The two self-FKs (`parent_id` and
+ * `page_id`) cascade whatever hangs off a purged row, flagged or not. No write
+ * can leave a live row there (`withPageForest`), so finding one means the forest
+ * is damaged: that entry is kept, the others are purged, and the call then
+ * throws naming the entry and the blocks.
  */
 export async function purgeTrashedBlocks(
   entries: TrashEntry[],
   executor: BlockExecutor = db,
 ): Promise<void> {
   if (entries.length === 0) return;
-  const flagged = await executor
-    .select({ id: _blocks.id, parentId: _blocks.parentId })
-    .from(_blocks)
-    .where(
-      inArray(
-        _blocks.trashEntryId,
-        entries.map((e) => e.id),
-      ),
-    );
-  if (flagged.length === 0) return; // already purged or restored
+  const entryIds = entries.map((e) => e.id);
+  const named = await purgeSetOf(executor, entryIds);
+  if (named.length === 0) return; // already purged or restored
 
-  const flaggedIds = new Set(flagged.map((r) => r.id));
-  const rootIds = flagged
-    .filter((r) => r.parentId === null || !flaggedIds.has(r.parentId))
-    .map((r) => r.id);
-
-  // The full cascade set for the destroy hooks — collectBlockSubtrees walks
-  // `parent_id` and deliberately keeps seeing trashed rows.
-  const subtreeIds = await collectBlockSubtrees(rootIds, executor);
-  const scopes = await pageScopesOf(executor, subtreeIds);
-
-  await withPageForest(
-    scopes,
+  const { value: blocked } = await withPageForest(
+    await pageScopesOf(
+      executor,
+      named.map((r) => r.id),
+    ),
     async (ctx: PageForestCtx) => {
-      const rows = await ctx.tx
-        .select({
-          id: _blocks.id,
-          type: _blocks.type,
-          pageId: _blocks.pageId,
-          parentId: _blocks.parentId,
-        })
-        .from(_blocks)
-        .where(inArray(_blocks.id, subtreeIds));
-      await runOnDelete(ctx, rows);
+      const cascade = await purgeSetOf(ctx.tx, entryIds);
+      ctx.requireScopes(
+        await pageScopesOf(
+          ctx.tx,
+          cascade.map((r) => r.id),
+        ),
+      );
+      const { purgeable, blocked } = splitPurge(cascade, new Set(entryIds));
+      const rowsOf = cascade.filter(
+        (r) => r.trashEntryId !== null && purgeable.has(r.trashEntryId),
+      );
+      const ids = new Set(rowsOf.map((r) => r.id));
+      const rootIds = rowsOf
+        .filter((r) => r.parentId === null || !ids.has(r.parentId))
+        .map((r) => r.id);
+      const doomed = cascadeFrom(cascade, rootIds);
+      await runOnDelete(ctx, doomed.map(toDeleted));
       await deleteBlockRoots(ctx.tx, rootIds);
+      // The ledger rows go with their blocks, so an entry refused below cannot
+      // leave the purged ones behind as entries that hold nothing.
+      await ctx.tx.delete(_trashEntries).where(
+        inArray(
+          _trashEntries.id,
+          [...purgeable].map((id) => trashEntryIdKind.key(id)),
+        ),
+      );
+      return blocked;
     },
     executor,
   );
+  if (blocked.size === 0) return;
+  throw new HttpError(
+    409,
+    [...blocked]
+      .map(
+        ([entryId, liveIds]) =>
+          `Trash entry ${entryId} was not deleted: it holds live blocks that ` +
+          `would be destroyed with it (${[...liveIds].slice(0, 5).join(", ")})`,
+      )
+      .join("; "),
+  );
+}
+
+type PurgeRow = Pick<
+  BlockRow,
+  "id" | "type" | "pageId" | "parentId" | "deletedAt" | "trashEntryId"
+>;
+
+/**
+ * Every row that deleting these entries' rows would destroy: the rows, all their
+ * descendants (`collectBlockSubtrees` sees every row, flagged or not), and any
+ * row still filed under a page among them, which the `page_id` cascade takes
+ * whatever its parent is.
+ */
+async function purgeSetOf(
+  executor: BlockReadExecutor,
+  entryIds: string[],
+): Promise<PurgeRow[]> {
+  const flagged = await executor
+    .select({ id: _blocks.id })
+    .from(_blocks)
+    .where(inArray(_blocks.trashEntryId, entryIds));
+  if (flagged.length === 0) return [];
+  // Both cascades, to the end: a row filed under a purged page has children of
+  // its own. In sound data the first pass finds everything and the second none.
+  let ids = flagged.map((r) => r.id);
+  for (;;) {
+    const subtreeIds = await collectBlockSubtrees(ids, executor);
+    const rows = await executor
+      .select({
+        id: _blocks.id,
+        type: _blocks.type,
+        pageId: _blocks.pageId,
+        parentId: _blocks.parentId,
+        deletedAt: _blocks.deletedAt,
+        trashEntryId: _blocks.trashEntryId,
+      })
+      .from(_blocks)
+      .where(
+        or(
+          inArray(_blocks.id, subtreeIds),
+          inArray(_blocks.pageId, subtreeIds),
+        ),
+      );
+    if (rows.length === subtreeIds.length) return rows;
+    ids = rows.map((r) => r.id);
+  }
+}
+
+/**
+ * Which of `entryIds` may be deleted, and which would take a live block along
+ * (with those blocks). Climbs from each live row by BOTH self-FKs, so an entry is
+ * blocked when any chain of cascades from it reaches the row.
+ */
+function splitPurge(
+  cascade: readonly PurgeRow[],
+  entryIds: ReadonlySet<string>,
+): { purgeable: Set<string>; blocked: Map<string, Set<string>> } {
+  const byId = new Map(cascade.map((r) => [r.id, r]));
+  const blocked = new Map<string, Set<string>>();
+  for (const live of cascade) {
+    if (live.deletedAt !== null) continue;
+    const seen = new Set<string>();
+    const stack = [live.id];
+    while (stack.length > 0) {
+      const at = byId.get(stack.pop()!);
+      if (!at || seen.has(at.id)) continue;
+      seen.add(at.id);
+      if (at.trashEntryId !== null && entryIds.has(at.trashEntryId)) {
+        const ids = blocked.get(at.trashEntryId);
+        if (ids) ids.add(live.id);
+        else blocked.set(at.trashEntryId, new Set([live.id]));
+      }
+      if (at.parentId !== null) stack.push(at.parentId);
+      if (at.pageId !== null) stack.push(at.pageId);
+    }
+  }
+  return {
+    purgeable: new Set([...entryIds].filter((id) => !blocked.has(id))),
+    blocked,
+  };
+}
+
+/** The rows deleting `rootIds` destroys, by either self-FK, out of `cascade`. */
+function cascadeFrom(
+  cascade: readonly PurgeRow[],
+  rootIds: readonly string[],
+): PurgeRow[] {
+  const under = new Map<string, string[]>();
+  for (const row of cascade) {
+    for (const above of new Set([row.parentId, row.pageId])) {
+      if (above === null) continue;
+      const list = under.get(above);
+      if (list) list.push(row.id);
+      else under.set(above, [row.id]);
+    }
+  }
+  const doomed = new Set<string>();
+  const stack = [...rootIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (doomed.has(id)) continue;
+    doomed.add(id);
+    stack.push(...(under.get(id) ?? []));
+  }
+  return cascade.filter((r) => doomed.has(r.id));
 }

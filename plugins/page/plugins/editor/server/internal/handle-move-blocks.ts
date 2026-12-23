@@ -9,7 +9,11 @@ import { blocksChanged } from "./tables-events";
 import { loadLiveSiblings } from "./forest";
 import { withPageForest, type ForestExecutor } from "./page-forest";
 import { pairChanged, parkRanks, updateBlocks } from "./forest-writer";
-import { computePageId, recomputePageIdSubtree } from "./page-id";
+import {
+  childrenPageOf,
+  computePageId,
+  recomputePageIdSubtree,
+} from "./page-id";
 import { rowToNode } from "./reconcile";
 import { assertNotIntoOwnSubtree } from "./ancestry";
 
@@ -64,6 +68,8 @@ export async function moveBlocksInto(
         ctx.tx,
         body.parentId,
       );
+      // The destination may have moved to another page before the locks were held.
+      ctx.requireScopes([childrenPageOf(destParent)]);
       if (
         body.afterId !== null &&
         !siblings.some((s) => s.id === body.afterId)

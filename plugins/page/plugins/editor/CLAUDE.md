@@ -391,6 +391,13 @@ that mutates `_blocks`) requires one — an unlocked write is a **tsc error**, i
 - **Locks in sorted key order** over a deduped set, first statements — the deadlock
   proof for multi-page writers.
 - **A scope is `string | null`**; `null` is the workspace root (a real sibling space).
+- **The scopes a caller names are a guess, corrected before commit**: they come from an
+  unlocked read, so the mutators record what was really written
+  (`write-footprint.ts`) and a run that wrote a page it does not hold is rolled back
+  and run again holding it. So `fn` may run twice: derive everything from `ctx`
+  reads, keep effects in `ctx.afterCommit`. `ctx.requireScopes(…)` says so before
+  writing. A live row left under a trashed parent or off its parent's page is
+  refused (404 / 409).
 - **`ctx.afterCommit(cb)`** for notify, reindex, re-push — never inside
   (`database/no-pool-await-in-transaction`).
 - **Rank parking is unconditional** in `writeForestTarget` (`(parent_id, rank)` index
@@ -1649,7 +1656,9 @@ interface BlockPatch {
   indexes are partial on `deleted_at IS NULL`).
 - **Ledger invariant: an entry exists ⇔ at least one row carries its id.** Only
   `trashBlockRoots` (with `recordTrashEntry`) sets flags; only `untrashBlocks` clears
-  them and deletes the entry. CHECK `page_blocks_trash_flags_agree`.
+  them and deletes the entry; a purge deletes rows and entry together. CHECK `page_blocks_trash_flags_agree`.
+- **Purge never destroys a live block**: an entry whose cascade (by `parent_id` or
+  `page_id`) reaches one is kept, the rest are purged, and the call throws.
 - **Restore repairs only what changed**: a taken slot re-ranks after the occupant
   (`rankAdjacentTo`); a vanished parent → workspace root. Never fails on collision.
 - **A trashed block is not addressable** (id handlers read `liveBlocks`, 404).

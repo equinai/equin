@@ -14,6 +14,7 @@ import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/
 import { HttpError } from "@plugins/infra/plugins/endpoints/core";
 import type { TrashEntry } from "../../core/schemas";
 import { consumeTrashEntry } from "./entry-lifecycle";
+import { purgeEntries } from "./purge";
 import { defineTrashSource } from "./registry";
 import { recordTrashEntry } from "./record-entry";
 import { _trashEntries } from "./tables";
@@ -165,5 +166,39 @@ describe("defineTrashSource", () => {
     // `register()` throws synchronously on the duplicate-id Map check; `void`
     // marks the (never-produced) promise as intentionally unawaited.
     expect(() => void make().register()).toThrow(/duplicate trash source/);
+  });
+});
+
+describe("purgeEntries", () => {
+  test("a source that fails does not stop the ones after it, and is still thrown", async () => {
+    const purged: string[] = [];
+    await defineTrashSource({
+      id: "test-purge-fails",
+      restore: async () => {},
+      purge: async () => {
+        throw new Error("damaged");
+      },
+    }).register();
+    await defineTrashSource({
+      id: "test-purge-after",
+      restore: async () => {},
+      purge: async (entries) => {
+        purged.push(...entries.map((e) => e.rootEntityId));
+      },
+    }).register();
+    for (const sourceId of ["test-purge-fails", "test-purge-after"]) {
+      await recordTrashEntry(t.db, {
+        sourceId,
+        rootEntityId: `root-${sourceId}`,
+        label: sourceId,
+      });
+    }
+    const rows = (await t.db.select().from(_trashEntries)).filter((r) =>
+      r.sourceId.startsWith("test-purge-"),
+    );
+    rows.sort((a) => (a.sourceId === "test-purge-fails" ? -1 : 1));
+
+    await expect(purgeEntries(rows)).rejects.toThrow("damaged");
+    expect(purged).toEqual(["root-test-purge-after"]);
   });
 });

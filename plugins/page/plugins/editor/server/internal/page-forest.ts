@@ -1,11 +1,16 @@
 import { inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { z } from "zod";
 import { db, currentTxId } from "@plugins/database/server";
+import { executeRows } from "@plugins/database/plugins/sql-rows/core";
+import { HttpError } from "@plugins/infra/plugins/endpoints/server";
 import type { RankExecutor } from "@plugins/primitives/plugins/rank/server";
 import { _blocks } from "./tables";
 import { loadPagesBlocks, type BlockRow } from "./forest";
 import type { BlockReadExecutor } from "./page-id";
 import { reconcileDocRanks } from "./doc-rank";
+import { placedRows, writtenScopes } from "./write-footprint";
+import { PAGE_BLOCK_TYPE } from "../../core";
 
 /**
  * Advisory-lock namespace for "structural write to one page's block forest".
@@ -77,6 +82,14 @@ export interface PageForestCtx {
    */
   forest(): Promise<BlockRow[]>;
   /**
+   * State the scopes this write turns out to need, once its rows are read under
+   * the lock. Any that is not held abandons this run and starts another holding
+   * it too. `withPageForest` checks every write before it commits whether or
+   * not this was called; calling it first avoids doing the work twice, and is
+   * how a write names partitions its mutators cannot see (a purge's cascade).
+   */
+  requireScopes(scopes: readonly PageScope[]): void;
+  /**
    * Work that must NOT hold the lock — re-push, reindex, notify fan-out, the
    * final read-back. Queued here and drained the moment the transaction commits,
    * so it can neither stretch the lock nor await the pool from inside the
@@ -94,6 +107,25 @@ export interface PageForestCtx {
  * `trash-blocks.ts`'s `BlockExecutor`.
  */
 export type ForestExecutor = NodePgDatabase;
+
+/** Thrown inside a run whose locks did not cover what it touches; never escapes. */
+class ScopesOutgrown extends Error {
+  constructor(readonly missing: readonly PageScope[]) {
+    super(
+      `page forest write needs locks it does not hold: ${missing
+        .map((s) => s ?? "the workspace root")
+        .join(", ")}`,
+    );
+  }
+}
+
+/**
+ * How many runs one write may take to settle its lock set. One extra run covers
+ * a caller that named too few pages; each one after that needs a concurrent
+ * write that re-scoped the same rows between two runs. Reaching the bound means
+ * a write whose scopes differ on every run, which is a bug in it.
+ */
+const MAX_RUNS = 8;
 
 /**
  * THE structural-write chokepoint: run `fn` against one transaction that holds
@@ -134,6 +166,21 @@ export type ForestExecutor = NodePgDatabase;
  * as the transaction's FIRST statements, makes the wait-for graph acyclic by
  * construction.
  *
+ * ## Why a write may run twice
+ *
+ * The scopes are chosen from a read made BEFORE the locks, so another write can
+ * move the rows to other pages in between. What a run really wrote is recorded
+ * by the lowest-level mutators (`write-footprint.ts`); a run that touched a
+ * partition it does not hold is rolled back and `fn` runs again holding that
+ * one as well, in sorted order from a fresh transaction. So a caller cannot be
+ * wrong about its locks, only slower — and `fn` MUST derive everything it
+ * writes from reads on `ctx`, and touch nothing outside `ctx` that a rollback
+ * would not undo.
+ *
+ * Before the commit it also refuses any live row left under a trashed parent,
+ * or on another page than its parent's ({@link assertRowsLanded}). With both
+ * partitions held, neither can become true after the check.
+ *
  * The watermark is `currentTxId` read INSIDE the transaction, so no handler
  * hand-rolls the ack token the optimistic-mutation primitive compares against.
  *
@@ -159,16 +206,45 @@ export async function withPageForest<T>(
   executor: ForestExecutor = db,
 ): Promise<{ value: T; watermark: string }> {
   const requested = Array.isArray(scopes) ? scopes : [scopes];
-  // Deduped and sorted: dedupe because `pg_advisory_xact_lock` is re-entrant but
-  // a repeat is pure waste, sorted because that is the deadlock proof.
-  const keys = [
-    ...new Set(requested.map((s) => s ?? WORKSPACE_ROOT_SCOPE)),
-  ].sort();
   // Only real pages have rows to load; the workspace-root scope names a sibling
   // space, not a content set.
   const pageIds = [
     ...new Set(requested.filter((s): s is string => s !== null)),
   ];
+
+  const held = new Set<PageScope>(requested);
+  for (let run = 1; ; run++) {
+    try {
+      return await runLocked(held, pageIds, fn, executor);
+    } catch (err) {
+      if (!(err instanceof ScopesOutgrown)) throw err;
+      if (run === MAX_RUNS) {
+        throw new Error(
+          `[page-editor] a forest write did not settle its locks in ${MAX_RUNS} runs`,
+          { cause: err },
+        );
+      }
+      for (const scope of err.missing) held.add(scope);
+    }
+  }
+}
+
+/** One run of a forest write: one transaction, holding exactly `held`. */
+async function runLocked<T>(
+  held: ReadonlySet<PageScope>,
+  pageIds: string[],
+  fn: (ctx: PageForestCtx) => Promise<T>,
+  executor: ForestExecutor,
+): Promise<{ value: T; watermark: string }> {
+  // Sorted and deduped by the key Postgres locks, not by page id: two ids may
+  // hash to one key, and the deadlock proof is about the keys.
+  const keys = [
+    ...new Set([...held].map((s) => pageLockKey(s ?? WORKSPACE_ROOT_SCOPE))),
+  ].sort((a, b) => a - b);
+  const requireScopes = (scopes: readonly PageScope[]): void => {
+    const missing = scopes.filter((s) => !held.has(s));
+    if (missing.length > 0) throw new ScopesOutgrown(missing);
+  };
 
   const queued: Array<() => void | Promise<void>> = [];
   const committed = await executor.transaction(async (tx) => {
@@ -179,13 +255,16 @@ export async function withPageForest<T>(
       afterCommit: (cb) => {
         queued.push(cb);
       },
+      requireScopes,
     };
     for (const key of keys) {
       await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(${PAGE_FOREST_LOCK_CLASS}::int4, ${pageLockKey(key)}::int4)`,
+        sql`SELECT pg_advisory_xact_lock(${PAGE_FOREST_LOCK_CLASS}::int4, ${key}::int4)`,
       );
     }
     const value = await fn(ctx);
+    requireScopes(writtenScopes(ctx.tx));
+    await assertRowsLanded(ctx.tx);
     await reconcileDocRanks(ctx.tx);
     // Ack token: the commit's xid8, read inside the write transaction (Rule A).
     return { value, watermark: await currentTxId(tx) };
@@ -196,16 +275,52 @@ export async function withPageForest<T>(
 }
 
 /**
- * The distinct page scopes a set of block ids lives in — the locks a write over
- * them must hold.
+ * Refuse to commit a live row this write placed under a trashed parent (404: a
+ * trashed block is not addressable) or on another page than its parent's (409:
+ * the parent moved since the caller read it). Either row would be one no page
+ * shows, and the first would be destroyed when its parent is purged.
  *
- * Read UNLOCKED on purpose, and that is sound because of what it is FOR: it
- * names which locks to take, never what to write. Everything authoritative is
- * re-read under those locks. A concurrent write that re-scopes a row between
- * this read and the lock would leave the writer holding a lock on the row's
- * former page — strictly narrower than the unlocked window it replaces, and the
- * only alternative (resolving scopes inside the transaction) would have to take
- * locks after a read, giving up the sorted-first-statement deadlock proof.
+ * Asked at the end, not per handler: a write may place a row and trash it in
+ * the same transaction. One primary-key join over the placed rows; a write that
+ * placed none asks nothing.
+ */
+async function assertRowsLanded(tx: PageForestTx): Promise<void> {
+  const ids = placedRows(tx);
+  if (ids.length === 0) return;
+  const [stray] = await executeRows(tx, {
+    label: "page_blocks placed rows landed",
+    query: sql`
+      SELECT c.id, c.parent_id, p.deleted_at IS NOT NULL AS parent_trashed
+        FROM page_blocks c JOIN page_blocks p ON p.id = c.parent_id
+       WHERE c.id = ANY(${sql.param(ids)}::text[])
+         AND c.deleted_at IS NULL
+         AND (p.deleted_at IS NOT NULL
+           OR c.page_id IS DISTINCT FROM
+              CASE WHEN p.type = ${PAGE_BLOCK_TYPE} THEN p.id ELSE p.page_id END)
+       LIMIT 1`,
+    row: z.object({
+      id: z.string(),
+      parent_id: z.string(),
+      parent_trashed: z.boolean(),
+    }),
+  });
+  if (!stray) return;
+  if (stray.parent_trashed) {
+    throw new HttpError(404, `Block ${stray.parent_id} not found`);
+  }
+  throw new HttpError(
+    409,
+    `Cannot place block ${stray.id} under ${stray.parent_id}: that block is on another page`,
+  );
+}
+
+/**
+ * The page scopes a write over these blocks must hold: the page each one is on,
+ * and the partition of each one that IS a page — an empty page has no row to
+ * name its own partition, and a writer inserting into it holds just that lock.
+ *
+ * Outside a lock this only NAMES the locks to take; `withPageForest` corrects a
+ * name that went stale.
  */
 export async function pageScopesOf(
   executor: BlockReadExecutor,
@@ -213,8 +328,14 @@ export async function pageScopesOf(
 ): Promise<PageScope[]> {
   if (blockIds.length === 0) return [];
   const rows = await executor
-    .selectDistinct({ pageId: _blocks.pageId })
+    .select({ id: _blocks.id, type: _blocks.type, pageId: _blocks.pageId })
     .from(_blocks)
     .where(inArray(_blocks.id, blockIds));
-  return rows.map((r) => r.pageId);
+  return [
+    ...new Set(
+      rows.flatMap((r) =>
+        r.type === PAGE_BLOCK_TYPE ? [r.pageId, r.id] : [r.pageId],
+      ),
+    ),
+  ];
 }

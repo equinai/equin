@@ -9,7 +9,11 @@ import { blocksChanged } from "./tables-events";
 import { loadLiveSiblings } from "./forest";
 import { withPageForest } from "./page-forest";
 import { updateBlocks } from "./forest-writer";
-import { computePageId, recomputePageIdSubtree } from "./page-id";
+import {
+  childrenPageOf,
+  computePageId,
+  recomputePageIdSubtree,
+} from "./page-id";
 import { assertNotIntoOwnSubtree } from "./ancestry";
 
 export const handleMoveBlock = implement(
@@ -81,6 +85,8 @@ export const handleMoveBlock = implement(
           ctx.tx,
           parentId,
         );
+        // Either end may have moved to another page before the locks were held.
+        ctx.requireScopes([before.pageId, childrenPageOf(destParent)]);
         if (
           body.targetId !== null &&
           !siblings.some((s) => s.id === body.targetId)

@@ -23,6 +23,11 @@ import { reconcileBlocks } from "./reconcile";
 import { BlockLifecycle, type DeletedBlockRow } from "./document-hooks";
 import type { PageForestCtx, PageForestTx } from "./page-forest";
 import { markDocOrderDirty } from "./doc-order-dirty";
+import {
+  recordBornPages,
+  recordPlacedRows,
+  recordWrittenScopes,
+} from "./write-footprint";
 
 /**
  * THE only module in the repo that may name `_blocks` in a MUTATION position.
@@ -113,6 +118,13 @@ const PLACEMENT_COLUMNS = [
   "deletedAt",
 ] as const satisfies readonly (keyof BlockColumnChanges)[];
 
+/** The columns whose change can leave THIS row under another parent or page. */
+const LANDING_COLUMNS = [
+  "parentId",
+  "pageId",
+  "deletedAt",
+] as const satisfies readonly (typeof PLACEMENT_COLUMNS)[number][];
+
 /**
  * Insert rows in the given order. Callers must order parent-before-descendant —
  * `parent_id` is a self-FK.
@@ -123,6 +135,11 @@ export async function insertBlocks(
 ): Promise<void> {
   if (rows.length === 0) return;
   await tx.insert(_blocks).values(rows);
+  recordPlacedRows(
+    tx,
+    rows.map((r) => r.id),
+  );
+  recordBornPages(tx, pageIdsOf(rows));
   markDocOrderDirty(
     tx,
     rows.map((r) => r.pageId ?? null),
@@ -216,6 +233,12 @@ export async function updateBlocks(
         );
       }
       const written = await updateBatch(tx, columns, batch);
+      if (LANDING_COLUMNS.some((c) => columns.includes(c))) {
+        recordPlacedRows(
+          tx,
+          batch.map((r) => r.id),
+        );
+      }
       if (placement) {
         markDocOrderDirty(
           tx,
@@ -363,7 +386,15 @@ export async function trashBlockRoots(
     .update(_blocks)
     .set({ deletedAt: new Date(), trashEntryId: entryId })
     .where(and(inArray(_blocks.id, ids), isNull(_blocks.deletedAt)))
-    .returning({ pageId: _blocks.pageId });
+    .returning({
+      id: _blocks.id,
+      type: _blocks.type,
+      pageId: _blocks.pageId,
+    });
+  // A trashed page's own partition too, though an empty one has no row here to
+  // name it: without its lock, a concurrent insert into the page would land
+  // live under it.
+  recordWrittenScopes(tx, pageIdsOf(trashed));
   markDocOrderDirty(
     tx,
     trashed.map((r) => r.pageId),
@@ -382,6 +413,7 @@ export async function untrashBlockRoots(
   ids: string[],
 ): Promise<void> {
   if (ids.length === 0) return;
+  recordPlacedRows(tx, ids);
   const restored = await tx
     .update(_blocks)
     .set({ deletedAt: null, trashEntryId: null })
@@ -642,7 +674,7 @@ export interface PageClaim {
   trashEntryId: string | null;
 }
 
-/** The ids of the page rows among a write's inserts. */
+/** The ids of the page rows among `inserted`. */
 function pageIdsOf(
   inserted: readonly { id: string; type: string }[],
 ): string[] {

@@ -1,4 +1,5 @@
 import type { PageForestTx, PageScope } from "./page-forest";
+import { recordWrittenScopes } from "./write-footprint";
 
 /**
  * The sidebar groups (`page_id` partitions) a locked transaction has written
@@ -20,7 +21,10 @@ import type { PageForestTx, PageScope } from "./page-forest";
  */
 const dirty = new WeakMap<PageForestTx, Set<PageScope>>();
 
-/** Record that `tx` changed the placement of rows in these partitions. */
+/**
+ * Record that `tx` changed the placement of rows in these partitions — which
+ * also makes them partitions it must hold the lock of (`write-footprint.ts`).
+ */
 export function markDocOrderDirty(
   tx: PageForestTx,
   scopes: Iterable<PageScope>,
@@ -30,7 +34,9 @@ export function markDocOrderDirty(
     set = new Set();
     dirty.set(tx, set);
   }
-  for (const scope of scopes) set.add(scope);
+  const marked = [...scopes];
+  for (const scope of marked) set.add(scope);
+  recordWrittenScopes(tx, marked);
 }
 
 /**

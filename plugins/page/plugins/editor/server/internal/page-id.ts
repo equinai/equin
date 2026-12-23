@@ -91,10 +91,13 @@ export async function computePageId(
   parentId: string | null,
   executor: BlockReadExecutor = db,
 ): Promise<string | null> {
-  const parent = await requireLiveParent(parentId, executor);
+  return childrenPageOf(await requireLiveParent(parentId, executor));
+}
+
+/** The page a block's children are on: the rule above, over a parent already read. */
+export function childrenPageOf(parent: LiveParent | null): string | null {
   if (parent === null) return null;
-  if (parent.type === "page") return parent.id;
-  return parent.pageId;
+  return parent.type === "page" ? parent.id : parent.pageId;
 }
 
 // Recompute and persist `pageId` for `rootId` and its entire descendant subtree,
