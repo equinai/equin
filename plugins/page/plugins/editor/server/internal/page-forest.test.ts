@@ -567,6 +567,8 @@ describe("updateBlocks — many rows, few statements", () => {
 
     expect(await childIds("to")).toEqual(ids);
     expect(await childIds("from")).toEqual([]);
+    for (const id of ids)
+      expect(await row(id)).toMatchObject({ parentId: "to", pageId: "P" });
     expect((await row("b042"))?.data).toEqual({ label: "b042" } as never);
     // Two phases of ceil(100 / 16) statements — it was 200, one per row and phase.
     expect(updates.length).toBe(14);

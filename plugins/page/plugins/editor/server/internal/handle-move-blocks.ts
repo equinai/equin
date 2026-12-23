@@ -1,13 +1,13 @@
 import { inArray } from "drizzle-orm";
 import { db } from "@plugins/database/server";
 import { implement, HttpError } from "@plugins/infra/plugins/endpoints/server";
-import { moveBlocks } from "../../core";
+import { moveBlocks, type Block, type MoveBlocksBody } from "../../core";
 import { planBulkMove } from "../../core";
 import { BlockSchema, PAGE_BLOCK_TYPE } from "../../core";
 import { liveBlocks } from "./live-blocks";
 import { blocksChanged } from "./tables-events";
 import { loadLiveSiblings } from "./forest";
-import { withPageForest } from "./page-forest";
+import { withPageForest, type ForestExecutor } from "./page-forest";
 import { pairChanged, parkRanks, updateBlocks } from "./forest-writer";
 import { computePageId, recomputePageIdSubtree } from "./page-id";
 import { rowToNode } from "./reconcile";
@@ -20,13 +20,19 @@ import { assertNotIntoOwnSubtree } from "./ancestry";
  * outside the source page's forest — then reparents each root and re-scopes its
  * subtree's `page_id`. One transaction, so the selection lands whole or not at
  * all.
+ *
+ * Parameterized on the executor so a db-test-fixture suite drives exactly what
+ * production runs (as `turnBlockIntoPage` is).
  */
-export const handleMoveBlocks = implement(moveBlocks, async ({ body }) => {
+export async function moveBlocksInto(
+  body: MoveBlocksBody,
+  executor: ForestExecutor = db,
+): Promise<Block[]> {
   const ids = [...new Set(body.ids)];
 
   // Decides which locks to take, never what to write: everything authoritative
   // is re-read under them. A trashed or unknown id is not addressable (404).
-  const sources = await db
+  const sources = await executor
     .select({ id: liveBlocks.id, pageId: liveBlocks.pageId })
     .from(liveBlocks)
     .where(inArray(liveBlocks.id, ids));
@@ -39,7 +45,7 @@ export const handleMoveBlocks = implement(moveBlocks, async ({ body }) => {
     );
   }
   const sourcePageId = sources[0]!.pageId;
-  const destPageId = await computePageId(body.parentId);
+  const destPageId = await computePageId(body.parentId, executor);
 
   const { value } = await withPageForest(
     [sourcePageId, destPageId],
@@ -96,19 +102,11 @@ export const handleMoveBlocks = implement(moveBlocks, async ({ body }) => {
           };
         }),
       );
-      // The destination's page as the LOCKED parent row states it — `destPageId`
-      // was read before the lock, and the parent may have been turned into a
-      // page or moved since. Unchanged, every moved row already carries it.
-      const landsInPageId =
-        destParent === null
-          ? null
-          : destParent.type === PAGE_BLOCK_TYPE
-            ? destParent.id
-            : destParent.pageId;
-      if (sourcePageId !== landsInPageId) {
-        for (const p of plan.placements)
-          await recomputePageIdSubtree(ctx.tx, p.id);
-      }
+      // Always, even when the move looks page-local: which page the rows and the
+      // destination were on was read before the lock, or by a writer that no
+      // longer holds the right one. The recompute reads the rows as they are now.
+      for (const p of plan.placements)
+        await recomputePageIdSubtree(ctx.tx, p.id);
       // Open a content destination so it shows what landed in it — never a
       // page destination, whose `expanded` embeds that page in ITS parent.
       if (destParent && destParent.type !== PAGE_BLOCK_TYPE) {
@@ -122,12 +120,18 @@ export const handleMoveBlocks = implement(moveBlocks, async ({ body }) => {
         .from(liveBlocks)
         .where(inArray(liveBlocks.id, plan.roots));
     },
+    executor,
   );
 
   const affected = new Set<string>();
   if (sourcePageId !== null) affected.add(sourcePageId);
   for (const row of value) if (row.pageId !== null) affected.add(row.pageId);
-  for (const pageId of affected) await blocksChanged.emit({ pageId });
+  for (const pageId of affected)
+    await blocksChanged.emit({ pageId }, { tx: executor });
 
   return value.map((row) => BlockSchema.parse(row));
-});
+}
+
+export const handleMoveBlocks = implement(moveBlocks, ({ body }) =>
+  moveBlocksInto(body),
+);

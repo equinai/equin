@@ -60,6 +60,7 @@ export type {
   CreateBlockBody,
   UpdateBlockBody,
   MoveBlockBody,
+  MoveBlocksBody,
   TurnIntoPageBody,
   SetPageKindBody,
 } from "./endpoints";

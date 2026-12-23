@@ -2738,6 +2738,7 @@ mint a dangling one.
     - `MdParseCtx`
     - `MdSerializeCtx`
     - `MoveBlockBody`
+    - `MoveBlocksBody`
     - `PageBlocksRow`
     - `PageCover`
     - `PageData`
