@@ -356,14 +356,14 @@ marker is *additive* alongside it; nothing here reads or writes it.
     - `useRecordScope`
     - `watchPickableFrames`
 - Cross-plugin:
-  - Imported by: 26 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `reports` ×9
     - `primitives` ×6
     - `tasks` ×3
+    - `conversations` ×2
     - `layouts` ×2
     - `active-data/show-me`
     - `apps/website/improve`
-    - `conversations/transcript-source`
     - `hints/ask`
     - `integrations/github-issues`
     - `wish/element-picker`

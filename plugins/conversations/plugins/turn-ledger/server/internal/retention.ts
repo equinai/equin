@@ -1,8 +1,7 @@
 import { and, eq, inArray, not } from "drizzle-orm";
 import { defineRetention } from "@plugins/infra/plugins/retention/server";
-import { SETTLED_TURN_STATES } from "../../core";
+import { CITABLE_TURN_KINDS, SETTLED_TURN_STATES } from "../../core";
 import { _conversationTurns } from "./tables";
-import { CITABLE_TURN_KINDS } from "./store";
 
 // A turn is worth keeping while it is still on its way, plus a week to debug
 // how it ended. Only rows nothing will move again are swept: a held, typing,
@@ -10,7 +9,7 @@ import { CITABLE_TURN_KINDS } from "./store";
 // is deleted (the FK cascade). Per worktree: the table lives in each fork.
 //
 // Except what a claim that "the user asked" is checked against
-// (`findUserTurnSaying` / `findLaunchTurnSaying`, tasks/task-request) that
+// (`citableTurns`, tasks/task-request) that
 // reached the agent — an accepted `turn` or `launch` (CITABLE_TURN_KINDS):
 // kept for the conversation's life, since a supervisor's conversation runs
 // for weeks and the ask it files from may be its first turn or its launch

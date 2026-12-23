@@ -736,10 +736,28 @@ as old as the worktree):
 | `primitive-gap` | `task`: an open task in the UI Design supervisor's tree | an agent |
 | `deferred-app-work` | `task`: an open task | an agent |
 | `tool-limit` | `task`: an open task in the Harness supervisor's tree | an agent |
-| `app-better` | `decision`: a `dec-…` the user answered, and `better`: in which way | the user |
-| `mock-placeholder` | `decision`: a `dec-…` the user answered | the user |
-| `user-decided` | `decision`: a `dec-…` the user answered | the user |
+| `app-better` | the user's own word (below), and `better`: in which way | the user |
+| `mock-placeholder` | the user's own word (below) | the user |
+| `user-decided` | the user's own word (below) | the user |
 | `open` | nothing: written while nobody has decided; always fails the gate | — |
+
+The user's own word is one of:
+
+- `decision`: a `dec-…` they answered — their latest pick, or their latest
+  note when they picked no option. A note may be a question, so the run
+  prints it beside the decision, as it does a note written after the pick
+  (which may overrule it): cite a decision only when it does decide.
+- `said`: `{ "conversation": "conv-…", "words": "…" }` — when they decided in
+  a conversation: their words, verbatim (3+ words, from one message), and
+  where they typed them. Checked by the rule behind `add_task`'s
+  `user_request` (task-request's `findSaid`): a message the user typed there,
+  or the part of the launch prompt a person typed; an event, a supervisor's
+  brief, a picked element's or page's text the app
+  put in the message, an app template or a question's options
+  never count (one gap: the app's own auto-resume message is recorded as a
+  message of the user's). Not found, the
+  decision is unbacked and the line says what was missing. A quote proves
+  they said it, not that it is about this difference: `reason` says that.
 
 Every decision has a `reason` (printed on every run), optional `when` picks
 and a `scene`, and is `on` one target:
@@ -772,7 +790,8 @@ and a `scene`, and is `on` one target:
 
 **A decision goes stale**, and fails the run (`every decision holds`): its
 backing fails (the task done or dropped — expired —, outside its
-supervisor's tree, a decision with no answer, an id main does not hold);
+supervisor's tree, a decision with no answer, words the user did not type
+there, an id main does not hold);
 the difference is gone (`resolved`: within tolerance, the theme sets the
 group now — remove it); the mock's value changed (void, every kind); the
 app's value changed under a user's kind (void; a task's kind stays, with a

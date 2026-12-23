@@ -179,7 +179,8 @@ A theme is one way to close a difference, never the whole job.
      that says why it is left. `primitive-gap`, `deferred-app-work` and
      `tool-limit` are yours to set, each on the open task you filed;
      `app-better`, `mock-placeholder` and `user-decided` only the user sets
-     (a `dec-…` they answered; ask them with a decision). One nobody has
+     (`decision`: a `dec-…` they answered, or `said`: their words and the
+     conversation they typed them in; ask them with a decision). One nobody has
      decided is written `open`, and fails the run until it is; a decision
      gone stale (its difference gone, its task closed) fails it too. Never a
      user's kind without their answer, never an old note carried over.

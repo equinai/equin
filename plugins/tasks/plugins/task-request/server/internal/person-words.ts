@@ -1,10 +1,11 @@
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, type DbExecutor } from "@plugins/database/server";
 import { _tasks } from "@plugins/tasks/plugins/tasks-core/server";
 import {
   missingPersonWord,
   personWordsIdKind,
   type PersonWords,
+  type SaidSources,
 } from "../../core";
 import { _personWords } from "./tables";
 
@@ -113,33 +114,27 @@ async function hasDescriptionRecord(
 }
 
 /**
- * The newest record of words a person typed for this task that holds `words`
- * — matched like turn-ledger's `findUserTurnSaying` (case-insensitive,
- * whitespace-collapsed substring). A `description` record counts only while
- * the task's description is still the text it was typed into. Null when none.
+ * Every record of words a person typed for this task, newest first, with the
+ * task's description now — what core's `findSaid` checks a quote against.
  */
-export async function findPersonWordsSaying(
+export async function personWordsOf(
   taskId: string,
-  words: string,
   conn: Pick<DbExecutor, "select"> = db,
-): Promise<{ id: string } | null> {
-  const needle = words.replace(/\s+/g, " ").trim();
-  if (needle === "") throw new Error("findPersonWordsSaying: empty words");
-  const [row] = await conn
-    .select({ id: _personWords.id })
-    .from(_personWords)
-    .innerJoin(_tasks, eq(_tasks.id, _personWords.taskId))
-    .where(
-      and(
-        eq(_personWords.taskId, taskId),
-        or(
-          eq(_personWords.source, "launch"),
-          eq(_personWords.forText, _tasks.description),
-        ),
-        sql`strpos(lower(regexp_replace(${_personWords.words}, '\\s+', ' ', 'g')), lower(${needle})) > 0`,
-      ),
-    )
-    .orderBy(desc(_personWords.createdAt))
+): Promise<Pick<SaidSources, "personWords" | "description">> {
+  const [task] = await conn
+    .select({ description: _tasks.description })
+    .from(_tasks)
+    .where(eq(_tasks.id, taskId))
     .limit(1);
-  return row ?? null;
+  const personWords = await conn
+    .select({
+      id: _personWords.id,
+      source: _personWords.source,
+      words: _personWords.words,
+      forText: _personWords.forText,
+    })
+    .from(_personWords)
+    .where(eq(_personWords.taskId, taskId))
+    .orderBy(desc(_personWords.createdAt));
+  return { personWords, description: task?.description ?? null };
 }

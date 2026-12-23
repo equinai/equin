@@ -11,7 +11,8 @@ and supervisors — who rank user asks above agent findings — had no way to te
 - **`add_task`'s `user_request`** cites where the user asked, and the server
   checks it before anything is written (`verifyUserRequest`):
   - `{ said: "<words>" }` (3+ words) — a message the user typed in the
-    filing conversation holds them (turn-ledger's `findUserTurnSaying`:
+    filing conversation holds them (core's `findSaid`, the one rule for a
+    quote attributed to the user, also behind a prototype mapping's `said`:
     accepted `turn` rows; case-insensitive, whitespace-collapsed substring).
     An event turn (a supervisor's message), an AskUserQuestion `answer` (its
     header and option labels are the agent's) and a push-and-exit prompt
@@ -52,7 +53,8 @@ and supervisors — who rank user asks above agent findings — had no way to te
     typed context for a form that wraps it in a template (`LaunchAgentForm`,
     New app, Image Studio), `[]` for app text.
   - `description` — the task's description, with the text it was typed into
-    (`for_text`), counted only while the description still IS that text
+    (`for_text`), counted only while the description still IS that text, or
+    when the launch prompt being checked holds that whole text
     (`recordDescriptionWords`): a new task's from `POST /api/tasks/launch`
     and the draft form's cards (`POST /api/tasks/chain`: Wish, menu bar,
     `+`), and the description editor's saves (`PATCH /api/tasks/:id`, in the
@@ -80,7 +82,7 @@ and supervisors — who rank user asks above agent findings — had no way to te
 
 ## Plugin reference
 
-- Description: Reads back who asked for a task: the task header's Who asked row (WhoAskedRow) — for a task an agent filed, You with the words of yours it cited, or the agent when it cited none; registers the Who asked instructions config (Settings → Config). Who asked for a task, as a recorded fact rather than the filing agent's words. Owns the tasks_ext_user_request side-table: the user request an agent cited when filing (`add_task`'s `user_request`) — a turn the user wrote in the filing conversation that holds the quoted words, or its launch prompt when a person typed those words for the task (the task_request_person_words table: words a composer sent as typed by the person — recordLaunchWords and recordDescriptionWords, from the launch, chain and update endpoints; a description record counts only while the description is unchanged — so a prompt no path says a person typed credits nobody), or a decision of the filer's task the user answered (looked up through the DecisionAnswers contribution, which the owner of decisions provides) — checked by verifyUserRequest before the task is written and recorded with the user's words. Served as task-user-requests (by task id); every tree line says who asked (`user filed`, `user asked`, `agent-filed` — the who-asked digest annotation); and a task an agent filed tells its own agents who asked (the `who-asked` system-prompt section, its words the Who asked instructions config).
+- Description: Reads back who asked for a task: the task header's Who asked row (WhoAskedRow) — for a task an agent filed, You with the words of yours it cited, or the agent when it cited none; registers the Who asked instructions config (Settings → Config). Who asked for a task, as a recorded fact rather than the filing agent's words. Owns the tasks_ext_user_request side-table: the user request an agent cited when filing (`add_task`'s `user_request`) — a turn the user wrote in the filing conversation that holds the quoted words, or its launch prompt when a person typed those words for the task (the task_request_person_words table: words a composer sent as typed by the person — recordLaunchWords and recordDescriptionWords, from the launch, chain and update endpoints; a description record counts while the description is unchanged or when the launch prompt holds that whole text — so a prompt no path says a person typed credits nobody), or a decision of the filer's task the user answered (looked up through the DecisionAnswers contribution, which the owner of decisions provides) — checked by verifyUserRequest before the task is written and recorded with the user's words. Served as task-user-requests (by task id); every tree line says who asked (`user filed`, `user asked`, `agent-filed` — the who-asked digest annotation); and a task an agent filed tells its own agents who asked (the `who-asked` system-prompt section, its words the Who asked instructions config).
 - Web:
   - Contributes:
     - `ConfigV2.WebRegister` "agent-instructions"
@@ -105,8 +107,7 @@ and supervisors — who rank user asks above agent findings — had no way to te
     - `config_v2.ConfigV2`
     - `config_v2/prompts.renderConfigPrompt`
     - `conversations/system-prompt.SystemPrompt`
-    - `conversations/turn-ledger.findLaunchTurnSaying`
-    - `conversations/turn-ledger.findUserTurnSaying`
+    - `conversations/turn-ledger.citableTurns`
     - `database.db`
     - `database.DbExecutor`
     - `database/sql-column.parsedText`
@@ -127,7 +128,7 @@ and supervisors — who rank user asks above agent findings — had no way to te
   - Exports (values):
     - `_personWords`
     - `DecisionAnswers`
-    - `findPersonWordsSaying`
+    - `personWordsOf`
     - `recordDescriptionWords`
     - `recordLaunchWords`
     - `recordUserRequest`
@@ -138,6 +139,10 @@ and supervisors — who rank user asks above agent findings — had no way to te
   - Uses:
     - `config_v2.defineConfig`
     - `config_v2/prompts.promptField`
+    - `conversations/turn-ledger.CitableTurn`
+    - `conversations/turn-ledger.findLaunchTurnSaying`
+    - `conversations/turn-ledger.findUserTurnSaying`
+    - `conversations/turn-ledger.saysWords`
     - `fields/json/config.jsonField`
     - `fields/text/config.textField`
     - `ids.defineIdKind`
@@ -146,16 +151,21 @@ and supervisors — who rank user asks above agent findings — had no way to te
     - `primitives/ui-context.splitUiContext`
   - Exports (types):
     - `PersonWords`
+    - `PersonWordsRow`
     - `PersonWordsSource`
+    - `SaidLookup`
+    - `SaidSources`
     - `UserRequestCitation`
     - `UserRequestEvidence`
     - `WhoAsked`
   - Exports (values):
+    - `findSaid`
     - `missingPersonWord`
     - `personWordsIdKind`
     - `PersonWordsSchema`
     - `PersonWordsSourceSchema`
     - `SAID_MIN_WORDS`
+    - `SaidWordsSchema`
     - `taskUserRequests`
     - `taskUserRequestShape`
     - `typedParts`
@@ -168,6 +178,7 @@ and supervisors — who rank user asks above agent findings — had no way to te
   - Imported by:
     - `apps/home/new-app`
     - `apps/image-studio/thread`
+    - `apps/prototypes/compare`
     - `primitives/launch`
     - `tasks`
     - `tasks/decisions`

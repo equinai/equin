@@ -1,16 +1,12 @@
-import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, type DbExecutor } from "@plugins/database/server";
 import { taskIdKind } from "@plugins/tasks/plugins/task-ids/core";
 import {
   DecisionAnswers,
   type DecisionAnswerLookup,
 } from "@plugins/tasks/plugins/task-request/server";
-import { decisionIdKind, type DecisionOption } from "../../core";
+import { decisionIdKind, userAnswerOf } from "../../core";
 import { _decisionExchanges, _decisions } from "./tables";
-
-/** The thread kinds the user writes: a pick, a note alone (`question`), and
- *  either one kept for a finished agent. */
-const USER_EXCHANGE_KINDS = ["answer", "question", "recorded"] as const;
 
 /**
  * The user's answer to decision `ref` (its id, or a label of task `taskId`) —
@@ -50,29 +46,18 @@ export async function latestUserAnswer(
       kind: "refused",
       message: `${decision.id} belongs to ${decision.taskId}, not to your task (${taskId}): cite a decision your own task asked.`,
     };
-  const [answer] = await exec
+  const exchanges = await exec
     .select({
       id: _decisionExchanges.id,
+      kind: _decisionExchanges.kind,
       pick: _decisionExchanges.pick,
       userText: _decisionExchanges.userText,
     })
     .from(_decisionExchanges)
-    .where(
-      and(
-        eq(_decisionExchanges.decisionId, decision.id),
-        inArray(_decisionExchanges.kind, [...USER_EXCHANGE_KINDS]),
-        or(
-          isNotNull(_decisionExchanges.pick),
-          isNotNull(_decisionExchanges.userText),
-        ),
-      ),
-    )
-    .orderBy(
-      desc(isNotNull(_decisionExchanges.pick)),
-      desc(_decisionExchanges.createdAt),
-    )
-    .limit(1);
-  if (answer === undefined)
+    .where(eq(_decisionExchanges.decisionId, decision.id))
+    .orderBy(desc(_decisionExchanges.createdAt));
+  const answer = userAnswerOf(exchanges, decision.options);
+  if (answer === null)
     return {
       kind: "refused",
       message: `the user has not answered ${decision.label} (${decision.id}) yet: no option picked, no note written.`,
@@ -81,35 +66,9 @@ export async function latestUserAnswer(
     kind: "found",
     decisionId: decision.id,
     label: decision.label,
-    exchangeId: answer.id,
-    words: answerWords(answer, decision.options, decision.id),
+    exchangeId: answer.exchangeId,
+    words: answer.words,
   };
-}
-
-/** The user's answer in words: the option picked (its sentence), then the
- *  note. */
-function answerWords(
-  answer: { pick: string | null; userText: string | null },
-  options: readonly DecisionOption[],
-  decisionId: string,
-): string {
-  const option =
-    answer.pick === null
-      ? undefined
-      : options.find((o) => o.key === answer.pick);
-  const picked =
-    answer.pick === null
-      ? null
-      : `picked ${answer.pick}${option === undefined ? "" : ` (${option.text})`}`;
-  const note = answer.userText?.trim() ?? "";
-  const parts = [picked, note === "" ? null : note].filter(
-    (p): p is string => p !== null,
-  );
-  if (parts.length === 0)
-    throw new Error(
-      `decision ${decisionId}: a user exchange with no pick and no note`,
-    );
-  return parts.join(" — ");
 }
 
 export const decisionAnswerSource = DecisionAnswers({

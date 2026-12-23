@@ -30,14 +30,17 @@ import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/co
 import { wrapEventTurn } from "../../core/event-envelope";
 import { turnIdKind, type TurnId } from "../../core/id-kind";
 import {
+  findLaunchTurnSaying,
+  findUserTurnSaying,
+} from "../../core/user-words";
+import {
   acceptTurn,
   applyTurnEvent,
   confirmTurn,
   pendingTurnsSince,
   dropTypedTurns,
   failOrphanedTypingTurns,
-  findLaunchTurnSaying,
-  findUserTurnSaying,
+  citableTurns,
   getTurn,
   hasHeldTurns,
   holdIfStarting,
@@ -718,8 +721,12 @@ describe("findUserTurnSaying: the user's own words, as written", () => {
     `);
     return id;
   }
-  const find = (id: string, words: string) =>
-    findUserTurnSaying(id, words, conn);
+  const idOf = (turn: { id: TurnId } | null) =>
+    turn === null ? null : { id: turn.id };
+  const find = async (id: string, words: string) =>
+    idOf(findUserTurnSaying(await citableTurns(id, conn), words));
+  const findLaunch = async (id: string, words: string) =>
+    idOf(findLaunchTurnSaying(await citableTurns(id, conn), words));
 
   test("a user turn holds the words: case and whitespace runs ignored", async () => {
     const id = await seedConversation("waiting");
@@ -766,17 +773,13 @@ describe("findUserTurnSaying: the user's own words, as written", () => {
     );
     await row(id, "turn", "and the theme pass too");
     await row(other, "launch", "and the theme pass too");
-    expect(await findLaunchTurnSaying(id, "fix the scroll bug", conn)).toEqual({
+    expect(await findLaunch(id, "fix the scroll bug")).toEqual({
       id: launch,
     });
-    expect(
-      await findLaunchTurnSaying(id, "the theme pass too", conn),
-    ).toBeNull();
+    expect(await findLaunch(id, "the theme pass too")).toBeNull();
     const held = await seedConversation("waiting");
     await row(held, "launch", "fix the scroll bug", "held");
-    expect(
-      await findLaunchTurnSaying(held, "fix the scroll bug", conn),
-    ).toBeNull();
+    expect(await findLaunch(held, "fix the scroll bug")).toBeNull();
   });
 
   test("retention keeps the accepted turns and launch, sweeps the rest settled", async () => {

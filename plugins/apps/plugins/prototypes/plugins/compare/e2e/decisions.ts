@@ -2,10 +2,11 @@
  * A decision for every difference left. A mapping's `decisions` list says,
  * for each difference between the mock and the app the run will not see
  * fixed, which of a CLOSED set of kinds it is and what backs it — an open
- * task, or a decision the user answered. It replaced five free-text escape
- * lists (`leftOff`, `mockOnly`, `appOnly`, `skipScenes`, `themeDefaults`),
- * under which 21 views of one mock stayed skipped behind a note written for
- * another task and a whole view was never measured.
+ * task, a decision the user answered, or words they typed in a conversation.
+ * It replaced five free-text escape lists (`leftOff`, `mockOnly`, `appOnly`,
+ * `skipScenes`, `themeDefaults`), under which 21 views of one mock stayed
+ * skipped behind a note written for another task and a whole view was never
+ * measured.
  *
  * A decision is about one target:
  *
@@ -34,7 +35,16 @@
  */
 
 import { z } from "zod";
-import { taskIdKind } from "@plugins/tasks/plugins/task-ids/core";
+import {
+  conversationIdKind,
+  taskIdKind,
+} from "@plugins/tasks/plugins/task-ids/core";
+import {
+  findSaid,
+  SaidWordsSchema,
+  typedParts,
+  type SaidSources,
+} from "@plugins/tasks/plugins/task-request/core";
 import { decisionIdKind } from "@plugins/tasks/plugins/decisions/core";
 import type { MetricRow } from "./values";
 import { valueKey } from "./report";
@@ -47,15 +57,13 @@ import {
 
 // --- the closed set of kinds ------------------------------------------------
 
-/** What backs a kind: an open task (in a background supervisor's area, when named), or a decision the user answered. */
+/** What backs a kind: an open task (in a background supervisor's area, when named), or the user's own word (a decision they answered, or a quote of a message they typed). */
 type Backing =
-  | { kind: "task"; area: string | null }
-  | { kind: "decision" }
-  | { kind: "none" };
+  { kind: "task"; area: string | null } | { kind: "user" } | { kind: "none" };
 
 export interface KindSpec {
   label: string;
-  /** Who may set it: an agent (an open task backs it) or the user (an answered decision does). */
+  /** Who may set it: an agent (an open task backs it) or the user (their answer or their words do). */
   by: "agent" | "user" | "nobody";
   backing: Backing;
 }
@@ -83,17 +91,17 @@ export const DECISION_KINDS = {
   "app-better": {
     label: "App better than the mock",
     by: "user",
-    backing: { kind: "decision" },
+    backing: { kind: "user" },
   },
   "mock-placeholder": {
     label: "Mock placeholder",
     by: "user",
-    backing: { kind: "decision" },
+    backing: { kind: "user" },
   },
   "user-decided": {
     label: "Decided by the user",
     by: "user",
-    backing: { kind: "decision" },
+    backing: { kind: "user" },
   },
   open: {
     label: "Open (not decided)",
@@ -130,8 +138,20 @@ export const DecisionEntrySchema = z
     reason: z.string().min(1),
     /** The task backing an agent's kind (`task-…`). */
     task: taskIdKind.schema.optional(),
-    /** The answered user decision backing a user's kind (`dec-…`). */
+    /** A user's kind: the decision they answered (`dec-…`), with a pick or a note. */
     decision: decisionIdKind.schema.optional(),
+    /**
+     * A user's kind, when they decided in a conversation: their own words,
+     * verbatim, and the conversation they typed them in. Checked as
+     * `add_task`'s `user_request.said` is (task-request's `findSaid`).
+     */
+    said: z
+      .object({
+        conversation: conversationIdKind.schema,
+        words: SaidWordsSchema,
+      })
+      .strict()
+      .optional(),
     /** app-better: in which way the app is better. */
     better: z.string().min(1).optional(),
     /** Only under these mock picks. */
@@ -209,6 +229,7 @@ export interface Decision {
   reason: string;
   task?: string;
   decision?: string;
+  said?: { conversation: string; words: string };
   better?: string;
   when?: Record<string, string>;
   /** The state it is scoped to (not for `view`). */
@@ -260,19 +281,20 @@ export function parseDecisions(
     }
     const spec: KindSpec = DECISION_KINDS[e.kind];
     const needTask = spec.backing.kind === "task";
-    const needDecision = spec.backing.kind === "decision";
+    const needUser = spec.backing.kind === "user";
     if (needTask && e.task === undefined)
       own.push(`kind ${e.kind} needs "task": the open task filed for it`);
     if (!needTask && e.task !== undefined)
       own.push(
-        `kind ${e.kind} takes no "task"${needDecision ? ` — it is the user's: cite their answered decision in "decision"` : ""}`,
+        `kind ${e.kind} takes no "task"${needUser ? ` — it is the user's: cite their answer in "decision", or their words in "said"` : ""}`,
       );
-    if (needDecision && e.decision === undefined)
+    if (needUser && (e.decision === undefined) === (e.said === undefined))
       own.push(
-        `kind ${e.kind} is the user's to set: it needs "decision", a dec-… the user answered`,
+        `kind ${e.kind} is the user's to set: it needs ${e.said === undefined ? "" : "only one of "}"decision", a dec-… the user answered, or "said", their own words and the conversation they typed them in`,
       );
-    if (!needDecision && e.decision !== undefined)
-      own.push(`kind ${e.kind} takes no "decision"`);
+    for (const f of ["decision", "said"] as const)
+      if (!needUser && e[f] !== undefined)
+        own.push(`kind ${e.kind} takes no "${f}"`);
     if (e.kind === "app-better" && e.better === undefined)
       own.push(
         `kind app-better needs "better": in which way the app is better`,
@@ -359,6 +381,7 @@ export function parseDecisions(
       reason: e.reason,
       task: e.task,
       decision: e.decision,
+      said: e.said,
       better: e.better,
       when: e.when,
       scene: e.on === "view" ? undefined : e.scene,
@@ -391,7 +414,21 @@ export interface RefFacts {
       areas: readonly string[];
     }
   >;
-  decisions: ReadonlyMap<string, { label: string; answered: boolean }>;
+  decisions: ReadonlyMap<
+    string,
+    {
+      label: string;
+      /** The user's answer: their latest pick, else their latest note (`pick` null). */
+      answer: {
+        pick: string | null;
+        words: string;
+        /** Their newest note after the pick: it may overrule it. */
+        laterNote: string | null;
+      } | null;
+    }
+  >;
+  /** By conversation: what the user typed there (absent: main has no such conversation). */
+  conversations: ReadonlyMap<string, SaidSources>;
 }
 
 const CLOSED_TASK = new Set(["done", "dropped"]);
@@ -400,7 +437,8 @@ const CLOSED_TASK = new Set(["done", "dropped"]);
  * Why a decision's backing does not hold, or null. A task must exist, be
  * open (neither done nor dropped — a closed one expires the decision) and,
  * for a kind that names an area, sit in that supervisor's tree. A decision
- * must exist and carry the user's answer.
+ * must exist and carry the user's answer; quoted words must be found among
+ * what the user typed in the conversation named.
  */
 export function backingProblem(d: Decision, facts: RefFacts): string | null {
   const spec: KindSpec = DECISION_KINDS[d.kind];
@@ -418,26 +456,49 @@ export function backingProblem(d: Decision, facts: RefFacts): string | null {
     }
     return null;
   }
-  if (spec.backing.kind === "decision") {
+  if (spec.backing.kind === "user") {
+    if (d.said !== undefined) return saidProblem(d.said, facts);
     const x =
       d.decision === undefined ? undefined : facts.decisions.get(d.decision);
     if (x === undefined) return `${d.decision}: main has no such decision`;
-    if (!x.answered)
-      return `${d.decision} (${x.label}) has no answer from the user yet — only the user decides this kind`;
+    if (x.answer === null)
+      return `${d.decision} (${x.label}) has no answer from the user yet (no pick, no note) — only the user decides this kind`;
     return null;
   }
   return null;
 }
 
-/** Every task and decision id the decisions cite. */
+/** Why quoted words do not hold as the user's, naming what was looked for. */
+function saidProblem(
+  said: NonNullable<Decision["said"]>,
+  facts: RefFacts,
+): string | null {
+  const from = facts.conversations.get(said.conversation);
+  if (from === undefined)
+    return `${said.conversation}: main has no such conversation, so nothing shows the user said ${JSON.stringify(said.words)}`;
+  const found = findSaid(said.words, from);
+  if (found.kind === "found") return null;
+  const quote = JSON.stringify(said.words);
+  return found.inLaunchPrompt
+    ? `${quote} is in ${said.conversation}'s launch prompt, but no record that still counts says a person typed it (an app template, an agent's text, or a description edited since) — quote words the user typed`
+    : `no message the user typed in ${said.conversation} contains ${quote} — quote their words verbatim, from one message (an event, a supervisor's brief or a question's options never count)`;
+}
+
+/** Every task, decision and conversation id the decisions cite. */
 export function citedIds(decisions: readonly Decision[]): {
   tasks: string[];
   decisions: string[];
+  conversations: string[];
 } {
   return {
     tasks: [...new Set(decisions.flatMap((d) => (d.task ? [d.task] : [])))],
     decisions: [
       ...new Set(decisions.flatMap((d) => (d.decision ? [d.decision] : []))),
+    ],
+    conversations: [
+      ...new Set(
+        decisions.flatMap((d) => (d.said ? [d.said.conversation] : [])),
+      ),
     ],
   };
 }
@@ -742,12 +803,31 @@ export function targetText(t: Target): string {
   }
 }
 
+/** The user's words on one line: what they typed (no picked-element chips), clipped. */
+function quoted(words: string): string {
+  const line = typedParts(words).join(" ").replace(/\s+/g, " ").trim();
+  return JSON.stringify(line.length > 200 ? `${line.slice(0, 199)}…` : line);
+}
+
 function backingText(d: Decision, facts: RefFacts | null): string {
   if (d.task !== undefined) return d.task;
   if (d.decision !== undefined) {
     const x = facts?.decisions.get(d.decision);
-    return x ? `${d.decision} (${x.label})` : d.decision;
+    if (x === undefined) return d.decision;
+    // A note without a pick may be a question, and one after the pick may
+    // overrule it: printed, so a reader sees.
+    const note =
+      x.answer === null
+        ? ""
+        : x.answer.pick === null
+          ? `, the user's note: ${quoted(x.answer.words)}`
+          : x.answer.laterNote !== null
+            ? `, the user's note after the pick: ${quoted(x.answer.laterNote)}`
+            : "";
+    return `${d.decision} (${x.label}${note})`;
   }
+  if (d.said !== undefined)
+    return `the user, in ${d.said.conversation}: ${quoted(d.said.words)}`;
   return "";
 }
 

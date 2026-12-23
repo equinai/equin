@@ -406,6 +406,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
     - `packages/list-bound.cappedList`
     - `primitives/text-editor.PromptMarkdownSchema`
   - Exports (types):
+    - `AnswerExchange`
     - `AnswerRefusalReason`
     - `DecisionAgent`
     - `DecisionAnswer`
@@ -474,6 +475,8 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
     - `SubmitAnswersBodySchema`
     - `SubmitAnswersResponseSchema`
     - `submitDecisionAnswersEndpoint`
+    - `USER_EXCHANGE_KINDS`
+    - `userAnswerOf`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --background`

@@ -33,8 +33,9 @@ export const _tasksUserRequestExt = tasksUserRequest.table;
  *   sent (appended, one row per part per launch); `description`: typed into
  *   the task's description, recorded with the description it was part of
  *   (`forText`) and counted only while the task's description still IS that
- *   text — so a rewrite by anyone (an agent's `edit_task` included, which
- *   writes nothing here) takes the credit away by itself.
+ *   text, or when the launch prompt being checked holds that whole text — so
+ *   a rewrite by anyone (an agent's `edit_task` included, which writes nothing
+ *   here) credits no agent launched on the rewritten text.
  */
 export const _personWords = pgTable(
   "task_request_person_words",

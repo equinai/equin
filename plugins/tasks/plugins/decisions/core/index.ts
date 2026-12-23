@@ -86,3 +86,5 @@ export type {
   ListedDecisionLine,
   ReadDecisionList,
 } from "./internal/list-answer";
+export { USER_EXCHANGE_KINDS, userAnswerOf } from "./internal/user-answer";
+export type { AnswerExchange } from "./internal/user-answer";

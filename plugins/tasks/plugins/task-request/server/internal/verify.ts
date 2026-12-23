@@ -1,12 +1,13 @@
 import type { DbExecutor } from "@plugins/database/server";
+import { citableTurns } from "@plugins/conversations/plugins/turn-ledger/server";
 import {
-  findLaunchTurnSaying,
-  findUserTurnSaying,
-} from "@plugins/conversations/plugins/turn-ledger/server";
-import type { UserRequestCitation, UserRequestEvidence } from "../../core";
+  findSaid,
+  type UserRequestCitation,
+  type UserRequestEvidence,
+} from "../../core";
 import { tasksUserRequest } from "./tables";
 import { DecisionAnswers } from "./decision-answers";
-import { findPersonWordsSaying } from "./person-words";
+import { personWordsOf } from "./person-words";
 
 /** A user request the server found, ready to record with the task. */
 export interface VerifiedUserRequest {
@@ -29,18 +30,14 @@ export async function verifyUserRequest(
   filer: { conversationId: string; taskId: string },
 ): Promise<VerifiedUserRequest> {
   if ("said" in citation) {
-    const turn = await findUserTurnSaying(filer.conversationId, citation.said);
-    if (turn !== null)
+    const said = findSaid(citation.said, {
+      turns: await citableTurns(filer.conversationId),
+      ...(await personWordsOf(filer.taskId)),
+    });
+    if (said.kind === "found")
       return {
         conversationId: filer.conversationId,
-        evidence: { kind: "turn", turnId: turn.id },
-        words: citation.said,
-      };
-    const launched = await saidInPersonLaunch(filer, citation.said);
-    if (launched !== null)
-      return {
-        conversationId: filer.conversationId,
-        evidence: { kind: "launch", ...launched },
+        evidence: said.evidence,
         words: citation.said,
       };
     throw new Error(
@@ -67,23 +64,6 @@ export async function verifyUserRequest(
     },
     words: answer.words,
   };
-}
-
-/**
- * The launch prompt of the filing conversation holds `said`, and a person
- * typed those words for the filer's task — both, so neither an app template
- * the conversation was launched with nor words typed for the task that never
- * reached this agent count alone.
- */
-async function saidInPersonLaunch(
-  filer: { conversationId: string; taskId: string },
-  said: string,
-): Promise<{ turnId: string; personWordsId: string } | null> {
-  const launch = await findLaunchTurnSaying(filer.conversationId, said);
-  if (launch === null) return null;
-  const typed = await findPersonWordsSaying(filer.taskId, said);
-  if (typed === null) return null;
-  return { turnId: launch.id, personWordsId: typed.id };
 }
 
 /** Record a verified request on the task just filed. */

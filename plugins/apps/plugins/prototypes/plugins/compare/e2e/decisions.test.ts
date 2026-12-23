@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { z } from "zod";
+import { turnIdKind } from "@plugins/conversations/plugins/turn-ledger/core";
 import {
   backingProblem,
   coveringDecision,
@@ -38,7 +39,16 @@ const one = (e: DecisionEntry): Decision => {
 
 const facts = (over: Partial<RefFacts> = {}): RefFacts => ({
   tasks: new Map([[TASK, { status: "new", areas: ["UI Design"] }]]),
-  decisions: new Map([[DEC, { label: "D7", answered: true }]]),
+  decisions: new Map([
+    [
+      DEC,
+      {
+        label: "D7",
+        answer: { pick: "B", words: "picked B", laterNote: null },
+      },
+    ],
+  ]),
+  conversations: new Map(),
   ...over,
 });
 
@@ -89,8 +99,8 @@ describe("parseDecisions", () => {
       },
     ]);
     expect(problems).toEqual([
-      'decisions.0: kind user-decided takes no "task" — it is the user\'s: cite their answered decision in "decision"',
-      'decisions.0: kind user-decided is the user\'s to set: it needs "decision", a dec-… the user answered',
+      'decisions.0: kind user-decided takes no "task" — it is the user\'s: cite their answer in "decision", or their words in "said"',
+      'decisions.0: kind user-decided is the user\'s to set: it needs "decision", a dec-… the user answered, or "said", their own words and the conversation they typed them in',
       'decisions.1: kind primitive-gap needs "task": the open task filed for it',
       'decisions.2: kind app-better needs "better": in which way the app is better',
       'decisions.3: kind open takes no "decision"',
@@ -144,13 +154,148 @@ describe("backingProblem", () => {
       backingProblem(
         d,
         facts({
-          decisions: new Map([[DEC, { label: "D7", answered: false }]]),
+          decisions: new Map([[DEC, { label: "D7", answer: null }]]),
         }),
       ),
     ).toContain("no answer from the user");
     expect(backingProblem(d, facts({ decisions: new Map() }))).toContain(
       "main has no such decision",
     );
+  });
+  test("a note without a pick is an answer, printed so a reader can judge it", () => {
+    const d = one({
+      on: "mock",
+      mock: ".add",
+      kind: "user-decided",
+      decision: DEC,
+      reason: "not built",
+    });
+    const noted = facts({
+      decisions: new Map([
+        [
+          DEC,
+          {
+            label: "D7",
+            answer: { pick: null, words: "leave it out", laterNote: null },
+          },
+        ],
+      ]),
+    });
+    expect(backingProblem(d, noted)).toBeNull();
+    const textWith = (f: RefFacts): string =>
+      decisionsText({
+        mapping: "x.parts.json",
+        standings: [{ d, s: { kind: "holds", notes: [] } }],
+        facts: f,
+        left: {
+          values: 0,
+          differences: 0,
+          mockParts: 0,
+          appParts: 0,
+          tokenGroups: 0,
+          unpaired: 0,
+          pairAspects: 0,
+          views: [],
+        },
+      });
+    expect(textWith(noted)).toContain(
+      `${DEC} (D7, the user's note: "leave it out"): not built`,
+    );
+    const overruled = facts({
+      decisions: new Map([
+        [
+          DEC,
+          {
+            label: "D7",
+            answer: { pick: "B", words: "picked B", laterNote: "no, build it" },
+          },
+        ],
+      ]),
+    });
+    expect(textWith(overruled)).toContain(
+      `${DEC} (D7, the user's note after the pick: "no, build it"): not built`,
+    );
+  });
+  test("quoted words back a user's kind only when the user typed them there", () => {
+    const CONV = "conv-1797360286-tlwpv9";
+    const quoting = (words: string): Decision =>
+      one({
+        on: "token-group",
+        group: "scrollbar",
+        kind: "user-decided",
+        said: { conversation: CONV, words },
+        reason: "the mock styles no scrollbar",
+      });
+    const known = facts({
+      conversations: new Map([
+        [
+          CONV,
+          {
+            turns: [
+              {
+                id: turnIdKind.mint(),
+                kind: "turn",
+                text: "<go>Remove Flashcards'\n override</go> please",
+              },
+              {
+                id: turnIdKind.mint(),
+                kind: "launch",
+                text: "Investigate the crash. Also fix the theme pass",
+              },
+            ],
+            personWords: [
+              {
+                id: "ptw-1",
+                source: "launch",
+                words: "Also fix the theme pass",
+                forText: null,
+              },
+            ],
+            description: null,
+          },
+        ],
+      ]),
+    });
+    expect(
+      backingProblem(quoting("remove Flashcards' override"), known),
+    ).toBeNull();
+    expect(backingProblem(quoting("fix the theme pass"), known)).toBeNull();
+    expect(backingProblem(quoting("Investigate the crash."), known)).toContain(
+      "no record that still counts says a person typed it",
+    );
+    expect(backingProblem(quoting("keep the grey bar"), known)).toContain(
+      `no message the user typed in ${CONV} contains "keep the grey bar"`,
+    );
+    expect(backingProblem(quoting("remove the override"), facts())).toContain(
+      `${CONV}: main has no such conversation`,
+    );
+  });
+  test("a user's kind cites one of the two, an agent's kind neither", () => {
+    const said = {
+      conversation: "conv-1797360286-tlwpv9",
+      words: "remove the override",
+    };
+    const target = {
+      on: "token-group",
+      group: "scrollbar",
+      reason: "x",
+    } as const;
+    expect(
+      parse([
+        { ...target, kind: "user-decided", decision: DEC, said },
+        { ...target, kind: "tool-limit", task: TASK, said },
+      ]).problems,
+    ).toEqual([
+      'decisions.0: kind user-decided is the user\'s to set: it needs only one of "decision", a dec-… the user answered, or "said", their own words and the conversation they typed them in',
+      'decisions.1: kind tool-limit takes no "said"',
+    ]);
+    expect(
+      DecisionEntrySchema.safeParse({
+        ...target,
+        kind: "user-decided",
+        said: { ...said, words: "yes" },
+      }).success,
+    ).toBe(false);
   });
 });
 

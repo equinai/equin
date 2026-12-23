@@ -16,6 +16,14 @@ export const personWordsIdKind = defineIdKind({
  * is in almost every conversation, so it would prove no ask. */
 export const SAID_MIN_WORDS = 3;
 
+/** Words quoted as the user's own, long enough to prove something. */
+export const SaidWordsSchema = z
+  .string()
+  .trim()
+  .refine((s) => s.split(/\s+/).length >= SAID_MIN_WORDS, {
+    message: `quote at least ${SAID_MIN_WORDS} words of the user's message: a word or two ("yes", "go") is found in almost any conversation`,
+  });
+
 /**
  * What an agent cites when it files a task the user asked for (`add_task`'s
  * `user_request`): the user's own words in the filing conversation, or a
@@ -25,15 +33,9 @@ export const SAID_MIN_WORDS = 3;
 export const UserRequestCitationSchema = z.union([
   z
     .object({
-      said: z
-        .string()
-        .trim()
-        .refine((s) => s.split(/\s+/).length >= SAID_MIN_WORDS, {
-          message: `quote at least ${SAID_MIN_WORDS} words of the user's message: a word or two ("yes", "go") is found in almost any conversation`,
-        })
-        .describe(
-          `The user's own words (at least ${SAID_MIN_WORDS}), copied verbatim from a message they typed in THIS conversation, or from your task's prompt where they typed it (not a template around their words). Matched case-insensitively, whitespace-collapsed, as a substring.`,
-        ),
+      said: SaidWordsSchema.describe(
+        `The user's own words (at least ${SAID_MIN_WORDS}), copied verbatim from a message they typed in THIS conversation, or from your task's prompt where they typed it (not a template around their words). Matched case-insensitively, whitespace-collapsed, as a substring.`,
+      ),
     })
     .strict(),
   z
@@ -98,7 +100,8 @@ export function missingPersonWord(
 
 /** Where a person's words were typed (`task_request_person_words.source`):
  *  a launch prompt (fixed once sent), or the task's description (counted
- *  while the description is unchanged). */
+ *  while the description is unchanged, or when the launch prompt checked holds
+ *  that whole text). */
 export const PersonWordsSourceSchema = z.enum(["launch", "description"]);
 export type PersonWordsSource = z.infer<typeof PersonWordsSourceSchema>;
 

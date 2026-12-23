@@ -458,7 +458,7 @@ const loadFor = (state: string | null): LoadedMapping | undefined =>
 const mapping0All = loadFor(START_STATE);
 /** Every decision in the mapping, whatever its picks and state. */
 const allDecisions: readonly Decision[] = mapping0All?.allDecisions ?? [];
-/** What main's database says about the tasks and decisions they cite. */
+/** What main's database says about the tasks, decisions and conversations they cite. */
 const refFacts: RefFacts | null =
   allDecisions.length > 0 ? await readRefFacts(citedIds(allDecisions)) : null;
 /** Why each decision's backing does not hold (absent: it holds). */
@@ -468,7 +468,7 @@ const backing = new Map(
     return why === null ? [] : [[d.at, why] as const];
   }),
 );
-/** A decision whose task or answered decision backs it (or an open item): it covers what it targets. */
+/** A decision whose task, or the user's answer or words, backs it (or an open item): it covers what it targets. */
 const covers = (d: Decision): boolean => !backing.has(d.at);
 /** What the run saw of each decision, by its `at`. */
 const sightings = new Map<string, Sighting>(

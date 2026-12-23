@@ -10,13 +10,31 @@ import {
   worktreeDbScenario,
   type DbExecutor,
 } from "@plugins/database/plugins/db-test-fixture/plugins/worktree-db/server/testing";
+import { saysWords } from "@plugins/conversations/plugins/turn-ledger/core";
 import { taskIdKind, type TaskId } from "@plugins/tasks/plugins/task-ids/core";
 import {
-  findPersonWordsSaying,
   recordDescriptionWords,
+  personWordsOf,
   recordLaunchWords,
 } from "./person-words";
 import { _personWords } from "./tables";
+import { countsPersonWords } from "../../core/said";
+
+/** The record holding `words` that counts for the task now, or null. */
+async function findPersonWordsSaying(
+  taskId: TaskId,
+  words: string,
+  tx: DbExecutor,
+) {
+  const { personWords, description } = await personWordsOf(taskId, tx);
+  return (
+    personWords.find(
+      (r) =>
+        countsPersonWords(r, { description, launchPrompt: "" }) &&
+        saysWords(r.words, words),
+    ) ?? null
+  );
+}
 
 async function task(
   tx: DbExecutor,

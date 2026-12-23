@@ -32494,7 +32494,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/decisions/ask`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `server/internal/chain-signature.ts`, `server/internal/find-transcript-path.ts`, `server/internal/session-writes.ts`, `server/internal/watcher.ts` (debt)
-    - **`turn-ledger`** — Registers the turn id kind (turn) with the web id registry — the server barrel registers the same kind. The turn ledger's backend: the conversation_turns table (one row per turn sent to an agent, its state moved only by applyTurnEvent's pure transition), the accept that holds a turn while its conversation starts, confirmTurn (the agent's confirmation that it took a turn, applied to that row by the turn id it echoed, with the transcript line's uuid; resolvePromptSubmit is its temporary equality-matched fallback for an agent started before turn ids), Stop's and rewind's returnTurnByPromptUuid (the turn taken back, by its transcript line), the turn-ledger.turns live collection, the conversation.userTurnSent event (emitted once the agent confirmed a user's turn) findUserTurnSaying (the newest turn in which the user wrote given words — what a claim that the user asked is checked against), findLaunchTurnSaying (the accepted launch prompt holding given words, whoever wrote it) and the 7-day retention sweep of settled rows, which keeps the accepted turns and launch prompt those read.
+    - **`turn-ledger`** — Registers the turn id kind (turn) with the web id registry — the server barrel registers the same kind. The turn ledger's backend: the conversation_turns table (one row per turn sent to an agent, its state moved only by applyTurnEvent's pure transition), the accept that holds a turn while its conversation starts, confirmTurn (the agent's confirmation that it took a turn, applied to that row by the turn id it echoed, with the transcript line's uuid; resolvePromptSubmit is its temporary equality-matched fallback for an agent started before turn ids), Stop's and rewind's returnTurnByPromptUuid (the turn taken back, by its transcript line), the turn-ledger.turns live collection, the conversation.userTurnSent event (emitted once the agent confirmed a user's turn) citableTurns (the user's accepted messages and the launch prompt of a conversation — what a claim that the user asked is checked against, matched by core's findUserTurnSaying / findLaunchTurnSaying) and the 7-day retention sweep of settled rows, which keeps exactly those.
       - Web:
         - Contributes: `IdKinds.Kind` "turn"
         - Uses: `ids.IdKinds`
@@ -32530,10 +32530,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `acceptTurn`
           - `applyTurnEvent`
+          - `citableTurns`
           - `confirmTurn`
           - `dropTypedTurns`
-          - `findLaunchTurnSaying`
-          - `findUserTurnSaying`
           - `getTurn`
           - `hasHeldTurns`
           - `hasTurnInFlight`
@@ -32549,7 +32548,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `returnTurnByPromptUuid`
           - `returnTurnsByPromptUuids`
           - `returnTurnsSince`
-          - `USER_WORDS_TURN_KINDS`
           - `userTurnSent`
         - Register:
           - `defineTriggerEvent('conversation.userTurnSent')`
@@ -32572,18 +32570,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ids.IdOf`
           - `infra/entities.entityRef`
           - `network/live.liveCollection`
+          - `primitives/ui-context.splitUiContext`
         - Exports (types):
+          - `CitableTurn`
           - `LedgerTurn`
           - `TranscriptUuid`
           - `TurnId`
           - `TurnKind`
           - `TurnState`
         - Exports (values):
+          - `CITABLE_TURN_KINDS`
           - `conversationTurns`
+          - `findLaunchTurnSaying`
+          - `findUserTurnSaying`
           - `LedgerTurnSchema`
           - `ledgerTurnsEntityRef`
           - `resumesStopped`
           - `RETRYABLE_TURN_STATES`
+          - `saysWords`
           - `SETTLED_TURN_STATES`
           - `splitQuestionWithdrawn`
           - `transcriptUuidOfTurn`
@@ -32592,9 +32596,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TurnStateSchema`
           - `typedTextOf`
           - `unwrapEventTurn`
+          - `USER_WORDS_TURN_KINDS`
           - `withQuestionWithdrawnNote`
       - Cross-plugin:
         - Imported by:
+          - `apps/prototypes/compare`
           - `conversations`
           - `conversations/automatic-turn`
           - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
@@ -74342,14 +74348,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useRecordScope`
           - `watchPickableFrames`
       - Cross-plugin:
-        - Imported by: 26 plugins — full list in [`plugins/primitives/plugins/ui-context/REFERENCE.md`](../plugins/primitives/plugins/ui-context/REFERENCE.md)
+        - Imported by: 27 plugins — full list in [`plugins/primitives/plugins/ui-context/REFERENCE.md`](../plugins/primitives/plugins/ui-context/REFERENCE.md)
           - `reports` ×9
           - `primitives` ×6
           - `tasks` ×3
+          - `conversations` ×2
           - `layouts` ×2
           - `active-data/show-me`
           - `apps/website/improve`
-          - `conversations/transcript-source`
           - `hints/ask`
           - `integrations/github-issues`
           - `wish/element-picker`
@@ -79825,6 +79831,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `packages/list-bound.cappedList`
           - `primitives/text-editor.PromptMarkdownSchema`
         - Exports (types):
+          - `AnswerExchange`
           - `AnswerRefusalReason`
           - `DecisionAgent`
           - `DecisionAnswer`
@@ -79893,6 +79900,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SubmitAnswersBodySchema`
           - `SubmitAnswersResponseSchema`
           - `submitDecisionAnswersEndpoint`
+          - `USER_EXCHANGE_KINDS`
+          - `userAnswerOf`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --background`
@@ -81764,7 +81773,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `deleteTaskPreprompt`
           - `putTaskPreprompt`
           - `TaskPrepromptSchema`
-    - **`task-request`** — Reads back who asked for a task: the task header's Who asked row (WhoAskedRow) — for a task an agent filed, You with the words of yours it cited, or the agent when it cited none; registers the Who asked instructions config (Settings → Config). Who asked for a task, as a recorded fact rather than the filing agent's words. Owns the tasks_ext_user_request side-table: the user request an agent cited when filing (`add_task`'s `user_request`) — a turn the user wrote in the filing conversation that holds the quoted words, or its launch prompt when a person typed those words for the task (the task_request_person_words table: words a composer sent as typed by the person — recordLaunchWords and recordDescriptionWords, from the launch, chain and update endpoints; a description record counts only while the description is unchanged — so a prompt no path says a person typed credits nobody), or a decision of the filer's task the user answered (looked up through the DecisionAnswers contribution, which the owner of decisions provides) — checked by verifyUserRequest before the task is written and recorded with the user's words. Served as task-user-requests (by task id); every tree line says who asked (`user filed`, `user asked`, `agent-filed` — the who-asked digest annotation); and a task an agent filed tells its own agents who asked (the `who-asked` system-prompt section, its words the Who asked instructions config).
+    - **`task-request`** — Reads back who asked for a task: the task header's Who asked row (WhoAskedRow) — for a task an agent filed, You with the words of yours it cited, or the agent when it cited none; registers the Who asked instructions config (Settings → Config). Who asked for a task, as a recorded fact rather than the filing agent's words. Owns the tasks_ext_user_request side-table: the user request an agent cited when filing (`add_task`'s `user_request`) — a turn the user wrote in the filing conversation that holds the quoted words, or its launch prompt when a person typed those words for the task (the task_request_person_words table: words a composer sent as typed by the person — recordLaunchWords and recordDescriptionWords, from the launch, chain and update endpoints; a description record counts while the description is unchanged or when the launch prompt holds that whole text — so a prompt no path says a person typed credits nobody), or a decision of the filer's task the user answered (looked up through the DecisionAnswers contribution, which the owner of decisions provides) — checked by verifyUserRequest before the task is written and recorded with the user's words. Served as task-user-requests (by task id); every tree line says who asked (`user filed`, `user asked`, `agent-filed` — the who-asked digest annotation); and a task an agent filed tells its own agents who asked (the `who-asked` system-prompt section, its words the Who asked instructions config).
       - Web:
         - Contributes:
           - `ConfigV2.WebRegister` "agent-instructions"
@@ -81789,8 +81798,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2.ConfigV2`
           - `config_v2/prompts.renderConfigPrompt`
           - `conversations/system-prompt.SystemPrompt`
-          - `conversations/turn-ledger.findLaunchTurnSaying`
-          - `conversations/turn-ledger.findUserTurnSaying`
+          - `conversations/turn-ledger.citableTurns`
           - `database.db`
           - `database.DbExecutor`
           - `database/sql-column.parsedText`
@@ -81811,7 +81819,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `_personWords`
           - `DecisionAnswers`
-          - `findPersonWordsSaying`
+          - `personWordsOf`
           - `recordDescriptionWords`
           - `recordLaunchWords`
           - `recordUserRequest`
@@ -81822,6 +81830,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `config_v2.defineConfig`
           - `config_v2/prompts.promptField`
+          - `conversations/turn-ledger.CitableTurn`
+          - `conversations/turn-ledger.findLaunchTurnSaying`
+          - `conversations/turn-ledger.findUserTurnSaying`
+          - `conversations/turn-ledger.saysWords`
           - `fields/json/config.jsonField`
           - `fields/text/config.textField`
           - `ids.defineIdKind`
@@ -81830,16 +81842,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/ui-context.splitUiContext`
         - Exports (types):
           - `PersonWords`
+          - `PersonWordsRow`
           - `PersonWordsSource`
+          - `SaidLookup`
+          - `SaidSources`
           - `UserRequestCitation`
           - `UserRequestEvidence`
           - `WhoAsked`
         - Exports (values):
+          - `findSaid`
           - `missingPersonWord`
           - `personWordsIdKind`
           - `PersonWordsSchema`
           - `PersonWordsSourceSchema`
           - `SAID_MIN_WORDS`
+          - `SaidWordsSchema`
           - `taskUserRequests`
           - `taskUserRequestShape`
           - `typedParts`
@@ -81852,6 +81869,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/home/new-app`
           - `apps/image-studio/thread`
+          - `apps/prototypes/compare`
           - `primitives/launch`
           - `tasks`
           - `tasks/decisions`
