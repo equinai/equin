@@ -1,11 +1,12 @@
 /**
  * Selecting agent text shows the selection toolbar; Quote puts it in the prompt.
  *
- * Triple-clicks the last paragraph of an agent reply, checks the
- * toolbar appears with Quote and the configured quick answers, screenshots it,
- * hovers the quick-answer ✎ and screenshots the panel of every answer, then
- * clicks Quote and checks the prompt editor now holds a `> ` quote. Never
- * clicks a ➤ — that would send a turn to the conversation.
+ * Types a line in the prompt, triple-clicks the last paragraph of an agent
+ * reply, checks the toolbar appears with Quote and the configured quick
+ * answers, screenshots it, hovers the quick-answer ✎ and screenshots the panel
+ * of every answer, then clicks Quote and checks the prompt editor now holds a
+ * `> ` quote on a line of its own, under the typed one. Never clicks a ➤ —
+ * that would send a turn to the conversation.
  *
  *   ./equin run plugins/conversations/plugins/conversation-view/plugins/selection-actions/e2e/selection-toolbar.ts \
  *     --conv <id> [--out /tmp/sel] [--headed]
@@ -32,6 +33,7 @@ export const e2e = {
 } satisfies E2eScript;
 
 const EDITOR = '[data-lexical-editor="true"]';
+const TYPED = "Fix this:";
 const AGENT_ROW = '[data-event-key^="assistant-text:"]';
 
 await withBrowser(async (h) => {
@@ -48,6 +50,12 @@ await withBrowser(async (h) => {
     settleMs: 1500,
     timeoutMs: 90_000,
   });
+
+  const editor = page.locator(EDITOR).first();
+  await editor.click();
+  await page.keyboard.type(TYPED);
+  const typed = await editor.innerText();
+  r.ok("prompt holds the typed text", typed === TYPED, JSON.stringify(typed));
 
   const para = page.locator(`${AGENT_ROW} p`).last();
   await para.scrollIntoViewIfNeeded();
@@ -85,14 +93,13 @@ await withBrowser(async (h) => {
   );
   await snap(page, out, "panel");
 
-  await quote.click();
-  const text = await page
-    .locator(EDITOR)
-    .first()
-    .evaluate((el) => el.textContent ?? "");
+  // The open panel lies over Quote until the pointer leaves it.
+  await page.mouse.move(0, 0);
+  await quote.click({ timeout: 5000 });
+  const text = await editor.innerText();
   r.ok(
-    "prompt holds the quote",
-    text.includes(`> ${selected.trim().split("\n")[0]}`),
+    "prompt holds the quote, on its own line under the typed text",
+    text.startsWith(`${TYPED}\n> ${selected.trim().split("\n")[0]}`),
   );
   r.note(`prompt: ${JSON.stringify(text.slice(0, 120))}`);
   const closed = await quote

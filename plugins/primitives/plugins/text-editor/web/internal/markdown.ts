@@ -233,12 +233,64 @@ export function $replaceWithMarkdown(
 // Insert a raw markdown snippet at the caret, deserialized through the node
 // extensions (so e.g. a `<ui-context …>` tag lands as its chip, not as literal
 // text). With no live selection — the editor was never focused — the snippet
-// appends at the end of the document. Must run inside an `editor.update()`.
+// appends at the end of the document. A quote is a block, so it is inserted as
+// one wherever the caret is (`quoteOnItsOwnLines`). Must run inside an
+// `editor.update()`.
 export function $insertMarkdownSnippet(
   snippet: string,
   extensions: readonly NodeExtension[] = getNodeExtensions(),
 ): void {
-  $insertTokenizedText(snippet, extensions);
+  const { before, after } = $textAroundSelection(extensions);
+  $insertTokenizedText(quoteOnItsOwnLines(snippet, before, after), extensions);
+}
+
+// The raw source on each side of what an insert replaces: the selection, or
+// the end of the document when there is none.
+function $textAroundSelection(extensions: readonly NodeExtension[]): {
+  before: string;
+  after: string;
+} {
+  const markdown = $serializeRootToMarkdown(extensions);
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return { before: markdown, after: "" };
+  const anchor = $rawOffsetOfPoint(selection.anchor, extensions);
+  const focus = $rawOffsetOfPoint(selection.focus, extensions);
+  if (anchor === null || focus === null) {
+    throw new Error("insert: the caret is at no offset of the markdown source");
+  }
+  return {
+    before: markdown.slice(0, Math.min(anchor, focus)),
+    after: markdown.slice(Math.max(anchor, focus)),
+  };
+}
+
+const QUOTE_LINE = /^ {0,3}>/;
+
+/**
+ * `snippet` with the line breaks a markdown quote at its start or end needs
+ * between `before` and `after`. A `>` is a quote only at the start of a line,
+ * and a quote runs on through the lines under it until a blank one. Any other
+ * snippet is returned as it is.
+ */
+function quoteOnItsOwnLines(
+  snippet: string,
+  before: string,
+  after: string,
+): string {
+  const body = snippet.replace(/\n+$/, "");
+  const lastLine = body.slice(body.lastIndexOf("\n") + 1);
+  const caretLine = before.slice(before.lastIndexOf("\n") + 1);
+
+  const lead = QUOTE_LINE.test(snippet) && caretLine !== "" ? "\n" : "";
+  let trail = "";
+  if (QUOTE_LINE.test(lastLine) && after.trim() !== "") {
+    const breaks =
+      snippet.length -
+      body.length +
+      (after.length - after.replace(/^\n+/, "").length);
+    trail = "\n".repeat(Math.max(0, 2 - breaks));
+  }
+  return lead + snippet + trail;
 }
 
 // --- Selection mapping ------------------------------------------------------

@@ -125,6 +125,10 @@ start matching across lines.
   the `insertRef` handle alike. Never hand-roll `selection.insertText`: it
   leaves a literal `\n` inside a text node, which has no caret rect the browser
   can place, and skips the extension deserialization.
+- **An inserted quote starts on its own line** (`$insertMarkdownSnippet`): a
+  snippet starting with `>` gets a line break when the caret's line has text,
+  and one ending in a quote gets a blank line before the text that follows. A
+  caller passes the quote alone and never looks at the caret.
 
 ## Provisional text (`useProvisionalText`)
 
