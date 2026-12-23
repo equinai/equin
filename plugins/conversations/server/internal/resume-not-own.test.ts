@@ -156,6 +156,7 @@ test("a user's turn to a copied stopped conversation is refused not-own, never r
     try {
       await submitTurn(conv, {
         id: turnIdKind.mint(),
+        from: "person",
         kind: "turn",
         text: "hi",
         typedText: "hi",
@@ -175,6 +176,7 @@ test("the fork's own conversation passes the ownership check (refused later, for
     try {
       await submitTurn(conv, {
         id: turnIdKind.mint(),
+        from: "person",
         kind: "turn",
         text: "hi",
         typedText: "hi",

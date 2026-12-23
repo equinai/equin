@@ -15,6 +15,7 @@ export const handleStart = implement(
     const prompt = getConfig(pushAndExitConfig).prompt;
     const outcome = await submitTurn(params.id, {
       id: body.turnId,
+      from: "person",
       kind: "push-and-exit",
       text: prompt,
       typedText: prompt,

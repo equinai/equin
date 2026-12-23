@@ -410,8 +410,8 @@ export const JsonlEventSchema = z.discriminatedUnion("kind", [
     }),
   }),
   z.object({
-    // An `event` turn the app delivered to a watching agent
-    // (tasks/orchestration/watch): a user-role line whose whole text is the
+    // An `event` turn the app delivered to an agent (a watched task's news,
+    // another agent's message, a resume after an API error): a user-role line whose whole text is the
     // turn ledger's `<equin-event>` envelope. Not something the user typed —
     // it draws as a system card, and a rewind never cuts at it.
     kind: z.literal("event-turn"),

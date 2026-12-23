@@ -147,6 +147,7 @@ function tellAgents(
 async function tellAgent(conversationId: string, text: string): Promise<void> {
   try {
     const out = await submitTurn(conversationId, {
+      from: "app",
       kind: "event",
       text,
       typedText: text,

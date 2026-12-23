@@ -14,6 +14,7 @@ export const handleAnswer = implementMachine(
     // The reply in it is rich text: its attachments resolve as a turn's do.
     const outcome = await submitTurn(params.id, {
       id: body.turnId,
+      from: "person",
       kind: "answer",
       text: body.text,
       typedText: await resolvePromptAttachments(params.id, body.text),

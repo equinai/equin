@@ -162,6 +162,7 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `StopResult`
     - `SubmitOutcome`
     - `Turn`
+    - `TurnContent`
     - `TurnSubmission`
   - Exports (values):
     - `afterTurn`

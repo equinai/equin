@@ -479,6 +479,7 @@ async function deliver(
     const conversationId = await sessionConversation(session.id, db);
     if (conversationId !== null) {
       const outcome = await submitTurn(conversationId, {
+        from: "app",
         kind: "event",
         text,
         typedText: text,

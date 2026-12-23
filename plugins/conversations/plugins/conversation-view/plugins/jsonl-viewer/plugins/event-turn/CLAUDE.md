@@ -1,8 +1,9 @@
 # event-turn
 
 Renders an `event` turn in the JSONL viewer: a turn the app (not the user)
-delivered to a watching agent — a report, a flag, the subtree going quiet
-(`tasks/orchestration/watch`).
+delivered to an agent — a watched task's report or flag, the subtree going
+quiet (`tasks/orchestration/watch`), another agent's message, the resume after
+an API error.
 
 The turn ledger types an `event` turn inside the `<equin-event>` envelope
 (`turn-ledger/core/event-envelope.ts`, applied at accept, so no sender can
@@ -17,7 +18,7 @@ system card, folded to its first line.
 
 ## Plugin reference
 
-- Description: Renders an event turn the app delivered to a watching agent (the turn ledger's <equin-event> envelope) as a compact system card — its first line in the header, the event lines and subtree digest folded below — never as a message the user wrote. Exports EventTurnCard, that one look, for any other surface drawing an event turn (the agent thread).
+- Description: Renders an event turn the app delivered to an agent (the turn ledger's <equin-event> envelope) as a compact system card — its first line in the header, the event lines and subtree digest folded below — never as a message the user wrote. Exports EventTurnCard, that one look, for any other surface drawing an event turn (the agent thread).
 - Web:
   - Contributes: `JsonlViewer.EventRenderer` "event-turn" → `EventTurnRow`
   - Uses:

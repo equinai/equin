@@ -85,6 +85,7 @@ async function onCut(
   if (send.agentId === null) {
     const text = fallbackTurnText(send.context);
     const out = await submitTurn(send.conversationId, {
+      from: "app",
       kind: "event",
       text,
       typedText: text,

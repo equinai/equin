@@ -148,6 +148,15 @@ messages — the web's echo retirement (`pending-turn`'s `transcriptShows`).
 
 ## Who writes rows
 
+Every sender says whom its turn is from: `submitTurn` takes `from: "person"`
+(`turn`, `answer`, `push-and-exit`) or `from: "app"` (`event`, `compact`), with
+no default, and the type pairs each with its kinds (`TurnOrigin`, core). Only
+the turn, answer and Push & Exit endpoints pass `person`. `TURN_SENDER`
+(core) is the one table behind it, and behind what counts as the user speaking
+(`latestPersonTurnAt`, the transcript's follow key). Text the app wrote is an
+`event`, also when a person clicked what sends it (Resume on a stopped agent):
+recorded as a `turn` it would pass as the user's words.
+
 Every sender goes through `submitTurn` (conversations server, `turns.ts`), so
 there is no typed turn without a row: the prompt input (`POST …/turn`), Push &
 Exit, AskUserQuestion answers, the held-turn flush and the spawn's launch
@@ -345,12 +354,15 @@ against what a person typed for the task).
     - `TranscriptUuid`
     - `TurnId`
     - `TurnKind`
+    - `TurnKindFrom`
+    - `TurnOrigin`
     - `TurnState`
   - Exports (values):
     - `CITABLE_TURN_KINDS`
     - `conversationTurns`
     - `findLaunchTurnSaying`
     - `findUserTurnSaying`
+    - `isFromPerson`
     - `LedgerTurnSchema`
     - `ledgerTurnsEntityRef`
     - `resumesStopped`

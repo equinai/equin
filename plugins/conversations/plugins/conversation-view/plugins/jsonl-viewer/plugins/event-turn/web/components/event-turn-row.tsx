@@ -20,8 +20,9 @@ function headline(text: string): string {
 }
 
 /**
- * An event the app delivered to a watching agent: something happened in the
- * subtree it watches (a report, a flag, the subtree going quiet). The app's
+ * An event the app delivered to an agent: something happened in the subtree
+ * it watches (a report, a flag, the subtree going quiet), another agent's
+ * message, or the resume after an API error. The app's
  * voice, not the user's — a neutral dashed card like the harness's own turns,
  * folded to its first line; the whole body (every event line, then the
  * subtree digest) opens below, its lines kept and the tags it carries back

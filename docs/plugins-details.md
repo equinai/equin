@@ -24921,6 +24921,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `StopResult`
       - `SubmitOutcome`
       - `Turn`
+      - `TurnContent`
       - `TurnSubmission`
     - Exports (values):
       - `afterTurn`
@@ -25616,7 +25617,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Server:
         - Uses:
           - `conversations.submitTurn`
-          - `conversations.TurnSubmission`
+          - `conversations.TurnContent`
           - `conversations/turn-ledger.hasTurnInFlight`
           - `database.db`
           - `database.DbExecutor`
@@ -27960,7 +27961,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `network/live.useLive`
                   - `network/live/live-state.ResourceErrorInline`
                   - `primitives/css/text.Text`
-            - **`event-turn`** — Renders an event turn the app delivered to a watching agent (the turn ledger's <equin-event> envelope) as a compact system card — its first line in the header, the event lines and subtree digest folded below — never as a message the user wrote. Exports EventTurnCard, that one look, for any other surface drawing an event turn (the agent thread).
+            - **`event-turn`** — Renders an event turn the app delivered to an agent (the turn ledger's <equin-event> envelope) as a compact system card — its first line in the header, the event lines and subtree digest folded below — never as a message the user wrote. Exports EventTurnCard, that one look, for any other surface drawing an event turn (the agent thread).
               - Web:
                 - Contributes: `JsonlViewer.EventRenderer` "event-turn" → `EventTurnRow`
                 - Uses:
@@ -32579,12 +32580,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TranscriptUuid`
           - `TurnId`
           - `TurnKind`
+          - `TurnKindFrom`
+          - `TurnOrigin`
           - `TurnState`
         - Exports (values):
           - `CITABLE_TURN_KINDS`
           - `conversationTurns`
           - `findLaunchTurnSaying`
           - `findUserTurnSaying`
+          - `isFromPerson`
           - `LedgerTurnSchema`
           - `ledgerTurnsEntityRef`
           - `resumesStopped`

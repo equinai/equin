@@ -7,8 +7,11 @@ import {
 } from "../../core";
 import { stopErrorOf } from "../../server/internal/rows";
 
-// Resume: one ordinary turn per conversation, whatever API error stopped it —
-// its words name the error when the agent must know it is gone (a usage limit).
+// Resume: one `event` turn per conversation, whatever API error stopped it — the
+// app's words, never the person's, also when a person clicked Resume. They name
+// the error when the agent must know it is gone (a usage limit). The
+// conversations are active ones (`errorStoppedConversations`), so nothing has to
+// be reopened: one that closed since is refused (`stopped`) and stays closed.
 // The sdk runtime's send moves an idle agent running on another account than
 // the one a launch picks now onto that account before typing it, so nothing here knows
 // about accounts or kinds of failure. One at a time: each
@@ -22,7 +25,8 @@ export async function resumeStopped(
     try {
       const text = resumeTurnText(await stopErrorOf(id));
       const outcome = await submitTurn(id, {
-        kind: "turn",
+        from: "app",
+        kind: "event",
         text,
         typedText: text,
       });
@@ -31,11 +35,7 @@ export async function resumeStopped(
           results.push({ id, kind: "not-found" });
           break;
         case "stopped":
-          results.push({
-            id,
-            kind: "failed",
-            message: `Conversation is ${outcome.status}`,
-          });
+          results.push({ id, kind: "closed" });
           break;
         case "submitted":
           results.push({ id, kind: "resumed" });

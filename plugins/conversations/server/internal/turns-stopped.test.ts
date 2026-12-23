@@ -115,6 +115,7 @@ test("a user's turn to a stopped conversation resumes it, never typing into the 
       try {
         await submitTurn(conv, {
           id,
+          from: "person",
           kind: "turn",
           text: "hi",
           typedText: "hi",
@@ -142,6 +143,7 @@ test("an automatic turn to a stopped conversation is refused, nothing recorded",
       expect(
         await submitTurn(conv, {
           id,
+          from: "app",
           kind: "event",
           text: "x",
           typedText: "x",

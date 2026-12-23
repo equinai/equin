@@ -754,8 +754,7 @@ The user's own word is one of:
   or the part of the launch prompt a person typed; an event, a supervisor's
   brief, a picked element's or page's text the app
   put in the message, an app template or a question's options
-  never count (one gap: the app's own auto-resume message is recorded as a
-  message of the user's). Not found, the
+  never count. Not found, the
   decision is unbacked and the line says what was missing. A quote proves
   they said it, not that it is about this difference: `reason` says that.
 

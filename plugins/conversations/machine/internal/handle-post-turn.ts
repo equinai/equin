@@ -32,6 +32,7 @@ export const handlePostTurn = implementMachine(
     try {
       outcome = await submitTurn(id, {
         id: body.turnId,
+        from: "person",
         kind: "turn",
         text: body.text,
         typedText: finalText,

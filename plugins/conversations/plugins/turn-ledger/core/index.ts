@@ -4,13 +4,14 @@ export { conversationTurns } from "./resources";
 export { LedgerTurnSchema } from "./entity";
 export {
   RETRYABLE_TURN_STATES,
+  isFromPerson,
   resumesStopped,
   SETTLED_TURN_STATES,
   TurnKindSchema,
   TurnStateSchema,
 } from "./schemas";
 export type { LedgerTurn } from "./entity";
-export type { TurnKind, TurnState } from "./schemas";
+export type { TurnKind, TurnKindFrom, TurnOrigin, TurnState } from "./schemas";
 export { unwrapEventTurn } from "./event-envelope";
 export { ledgerTurnsEntityRef } from "./entity";
 export { typedTextOf } from "./event-envelope";

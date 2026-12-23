@@ -1,30 +1,23 @@
 import { useState } from "react";
-import type { TurnKind } from "@plugins/conversations/plugins/turn-ledger/core";
+import {
+  isFromPerson,
+  type TurnKind,
+} from "@plugins/conversations/plugins/turn-ledger/core";
 
 /**
- * Whether a turn of this kind is the user acting — what may pull a reading
- * user back to the bottom of the transcript. A Record, so a new kind must say.
- * An `event` (a watched task started, reported, went quiet) or the agent's own
+ * The newest turn of `turns` (oldest first) the user sent (`isFromPerson`), or
+ * null — what may pull a reading user back to the bottom of the transcript. An
+ * `event` (a watched task started, reported, went quiet) or the agent's own
  * `/compact` arrives with nobody at the keyboard: following it would yank a
  * user reading earlier messages to the bottom every time a task they launched
  * from elsewhere moves. A `launch` prompt exists before the pane does.
  */
-const USER_SENT: Record<TurnKind, boolean> = {
-  turn: true,
-  answer: true,
-  "push-and-exit": true,
-  launch: false,
-  event: false,
-  compact: false,
-};
-
-/** The newest turn of `turns` (oldest first) the user sent, or null. */
 export function latestUserTurnId(
   turns: readonly { id: string; kind: TurnKind }[],
 ): string | null {
   for (let i = turns.length - 1; i >= 0; i--) {
     const turn = turns[i]!;
-    if (USER_SENT[turn.kind]) return turn.id;
+    if (isFromPerson(turn.kind)) return turn.id;
   }
   return null;
 }

@@ -107,6 +107,8 @@ export function resumeTurnText(stopError: string | null): string {
 export const ResumeStoppedResultSchema = z.discriminatedUnion("kind", [
   z.object({ id: z.string(), kind: z.literal("resumed") }),
   z.object({ id: z.string(), kind: z.literal("not-found") }),
+  // It stopped (closed) since it was listed: refused, and left as it is.
+  z.object({ id: z.string(), kind: z.literal("closed") }),
   z.object({ id: z.string(), kind: z.literal("failed"), message: z.string() }),
 ]);
 export type ResumeStoppedResult = z.infer<typeof ResumeStoppedResultSchema>;

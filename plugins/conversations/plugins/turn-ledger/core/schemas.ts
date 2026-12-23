@@ -8,8 +8,10 @@ import { z } from "zod";
  * - `launch` — the prompt a conversation was launched with, recorded with the
  *   conversation itself and delivered as its launch message — so it echoes
  *   from the moment the conversation exists, like any held turn;
- * - `event` — something that happened elsewhere, delivered to a watching
- *   agent (tasks/orchestration/watch): the sender hands the raw body and the
+ * - `event` — something the app tells the agent: what happened elsewhere, for
+ *   a watching agent (tasks/orchestration/watch), another agent's message, or
+ *   that the error which stopped it is over (runtime-sdk's resume). The sender
+ *   hands the raw body and the
  *   ledger wraps what is typed in the `<equin-event>` envelope
  *   (`wrapEventTurn`, core/event-envelope.ts), so the transcript draws it as an
  *   event, never as something the user wrote;
@@ -28,6 +30,47 @@ export const TurnKindSchema = z.enum([
   "compact",
 ]);
 export type TurnKind = z.infer<typeof TurnKindSchema>;
+
+/**
+ * Whose message a turn is. `person`: theirs to the agent — what they wrote,
+ * answered or picked, or the wrap-up instruction they gave (`push-and-exit`:
+ * configured words, sent as theirs). `app`: the app's, or an agent's through
+ * it, also when a person clicked what sends it (Resume on a stopped agent).
+ * `launcher`: whoever launched the conversation, which the row does not say (a
+ * Home prompt and a job's template are both `launch`; tasks/task-request
+ * records what a person typed for one).
+ */
+export type TurnSender = "person" | "app" | "launcher";
+
+/** The one place a kind says who it is from; a new kind cannot be added without it. */
+const TURN_SENDER = {
+  turn: "person",
+  answer: "person",
+  "push-and-exit": "person",
+  launch: "launcher",
+  event: "app",
+  compact: "app",
+} as const satisfies Record<TurnKind, TurnSender>;
+
+/** The kinds of turn that are from `S`. */
+export type TurnKindFrom<S extends TurnSender> = {
+  [K in TurnKind]: (typeof TURN_SENDER)[K] extends S ? K : never;
+}[TurnKind];
+
+/**
+ * What a sender states about a turn: who it is from, and a kind of theirs. An
+ * app sender cannot record its text as a person's `turn` without writing
+ * `from: "person"`. A `launch` is no sender's: it is recorded with its
+ * conversation.
+ */
+export type TurnOrigin =
+  | { from: "person"; kind: TurnKindFrom<"person"> }
+  | { from: "app"; kind: TurnKindFrom<"app"> };
+
+/** Whether a turn of this kind is from a person ({@link TURN_SENDER}). */
+export function isFromPerson(kind: TurnKind): kind is TurnKindFrom<"person"> {
+  return TURN_SENDER[kind] === "person";
+}
 
 /**
  * What a turn of each kind does to a STOPPED conversation (`gone` / `done`:

@@ -11,8 +11,7 @@ import type { TurnKind } from "./schemas";
  * row does not say which: {@link findLaunchTurnSaying} finds it, and
  * tasks/task-request checks the words against what a person typed for the
  * task), `push-and-exit` (a configured prompt the user only clicked), `event`
- * or `compact`. One known mislabel: the sdk runtime's auto-resume is a `turn`
- * whose text the app wrote (`resumeTurnText`).
+ * or `compact`.
  */
 export const USER_WORDS_TURN_KINDS = [
   "turn",

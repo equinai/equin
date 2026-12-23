@@ -18,7 +18,13 @@ import {
   getConversation,
 } from "@plugins/tasks/plugins/tasks-core/server";
 import { turnIdKind, type TurnId } from "../../core";
-import { CITABLE_TURN_KINDS, resumesStopped, typedTextOf } from "../../core";
+import {
+  CITABLE_TURN_KINDS,
+  isFromPerson,
+  resumesStopped,
+  TurnKindSchema,
+  typedTextOf,
+} from "../../core";
 import type { CitableTurn, TurnKind, TurnState } from "../../core";
 import { _conversationTurns } from "./tables";
 import { userTurnSent } from "./tables-user-turn-sent-event";
@@ -426,17 +432,9 @@ export async function resolvePromptSubmit(
 
 /**
  * The kinds of turn a person sends: what they wrote, an answer typed into a
- * dismissed question's menu, the wrap-up they clicked. Every other kind is the
- * app's (a launch prompt, a watched event, a self-compaction). One mislabel
- * stays: the sdk runtime's auto-resume after an API error is a `turn` (it has
- * to be — only a `turn` resumes a stopped conversation), so it reads as the
- * person's word too.
+ * dismissed question's menu, the wrap-up they clicked (core's `TURN_SENDER`).
  */
-const PERSON_TURN_KINDS = [
-  "turn",
-  "answer",
-  "push-and-exit",
-] as const satisfies readonly TurnKind[];
+const PERSON_TURN_KINDS = TurnKindSchema.options.filter(isFromPerson);
 
 /** The states of a turn that never reached the agent, or that Stop took back. */
 const UNSPOKEN_TURN_STATES = [
@@ -462,7 +460,7 @@ export async function latestPersonTurnAt(
     .where(
       and(
         eq(_conversationTurns.conversationId, conversationId),
-        inArray(_conversationTurns.kind, [...PERSON_TURN_KINDS]),
+        inArray(_conversationTurns.kind, PERSON_TURN_KINDS),
         notInArray(_conversationTurns.state, [...UNSPOKEN_TURN_STATES]),
         asOf === undefined
           ? undefined

@@ -1,4 +1,4 @@
-import { submitTurn, type TurnSubmission } from "@plugins/conversations/server";
+import { submitTurn, type TurnContent } from "@plugins/conversations/server";
 import type { TurnRow } from "@plugins/conversations/plugins/turn-ledger/server";
 import type { HeldTurn } from "./readiness";
 
@@ -28,9 +28,9 @@ export type AutomaticSubmitOutcome =
  */
 export async function submitAutomaticTurn(
   conversationId: string,
-  turn: Omit<TurnSubmission, "kind"> & { kind: AutomaticTurnKind },
+  turn: TurnContent & { kind: AutomaticTurnKind },
 ): Promise<AutomaticSubmitOutcome> {
-  const out = await submitTurn(conversationId, turn);
+  const out = await submitTurn(conversationId, { ...turn, from: "app" });
   if (out.kind === "stopped")
     return { kind: "held", reason: "stopped", status: out.status };
   return out;

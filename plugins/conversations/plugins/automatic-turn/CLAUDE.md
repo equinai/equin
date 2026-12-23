@@ -71,7 +71,7 @@ a waiting question for it). This plugin names no sender and no contributor.
 - Server:
   - Uses:
     - `conversations.submitTurn`
-    - `conversations.TurnSubmission`
+    - `conversations.TurnContent`
     - `conversations/turn-ledger.hasTurnInFlight`
     - `database.db`
     - `database.DbExecutor`

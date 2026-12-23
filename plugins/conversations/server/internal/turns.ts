@@ -3,7 +3,7 @@ import {
   resumesStopped,
   turnIdKind,
   type TurnId,
-  type TurnKind,
+  type TurnOrigin,
 } from "@plugins/conversations/plugins/turn-ledger/core";
 import { clockStampNow } from "@plugins/packages/plugins/sleep-clock/core";
 import type { ClockStamp } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
@@ -60,12 +60,11 @@ import {
 // the launch's turn as still held. Path A carries one turn: one launch
 // argument, one hook report.
 
-/** A turn as a sender hands it in. */
-export interface TurnSubmission {
+/** What a sender hands in besides whose turn it is. */
+export interface TurnContent {
   /** The client's id, which makes a retried request a no-op; minted when absent. */
   id?: TurnId;
-  kind: TurnKind;
-  /** What the user wrote, raw. */
+  /** The turn as written, raw. */
   text: string;
   /**
    * What reaches the CLI (attachment refs resolved). For an `event`, the raw
@@ -80,6 +79,12 @@ export interface TurnSubmission {
    */
   onRecorded?: (tx: LedgerTx) => Promise<void>;
 }
+
+/**
+ * A turn as a sender hands it in: its content, and whom it is from. The sender
+ * always says (`from`); there is no default.
+ */
+export type TurnSubmission = TurnContent & TurnOrigin;
 
 export type SubmitOutcome =
   | { kind: "not-found" }

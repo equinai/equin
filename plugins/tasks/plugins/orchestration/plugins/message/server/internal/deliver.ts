@@ -82,6 +82,7 @@ export async function typeEventTurn<K extends string>(
   const written = turn.userText;
   const out = await submitTurn(conversationId, {
     ...(turn.id === undefined ? {} : { id: turn.id }),
+    from: "app",
     kind: "event",
     text: turn.text(written),
     typedText: turn.text(await agentReads(conversationId, written)),

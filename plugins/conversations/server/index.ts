@@ -85,7 +85,11 @@ export {
   resolveAttachmentRefs,
   resolvePromptAttachments,
 } from "./internal/resolve-prompt-attachments";
-export type { SubmitOutcome, TurnSubmission } from "./internal/turns";
+export type {
+  SubmitOutcome,
+  TurnContent,
+  TurnSubmission,
+} from "./internal/turns";
 export { requestStatusReconcile } from "./internal/status-reconciler";
 export { QuestionHolds } from "./internal/question-hold";
 export type {

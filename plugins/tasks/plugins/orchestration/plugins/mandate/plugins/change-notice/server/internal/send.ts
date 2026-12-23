@@ -64,7 +64,12 @@ export async function typeSections(
   });
   if (delivery.sections.length === 0 && notice.reconnectMcp !== true) return;
   const text = noticeText(notice.lead, delivery.sections);
-  const out = await submitTurn(id, { kind: "event", text, typedText: text });
+  const out = await submitTurn(id, {
+    from: "app",
+    kind: "event",
+    text,
+    typedText: text,
+  });
   if (out.kind === "not-found")
     throw new Error(`section notice: conversation ${id} not found`);
   // Stopped (it closed as its turn ended): nobody to tell — a resume's spawn
@@ -81,7 +86,12 @@ export async function sendNote(
 ): Promise<void> {
   const { id } = conversation;
   if (!(await Runtime.get(conversation.runtime).isRunning(id))) return;
-  const out = await submitTurn(id, { kind: "event", text, typedText: text });
+  const out = await submitTurn(id, {
+    from: "app",
+    kind: "event",
+    text,
+    typedText: text,
+  });
   if (out.kind === "not-found")
     throw new Error(`note: conversation ${id} not found`);
   // Stopped since `isRunning`: as for an agent not running, it gets nothing.
