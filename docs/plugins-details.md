@@ -26576,8 +26576,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `infra/git/checkout-watch.acquireCheckoutWatch`
               - `infra/host/host-read-pool.withHeavyReadSlot`
+              - `primitives/commit-list.committedPaths`
+              - `primitives/commit-list.diffWorktree`
               - `primitives/commit-list.parseDiffRawNumstatZ`
               - `primitives/commit-list.runGit`
+              - `primitives/commit-list.underOneHead`
               - `primitives/commit-list.WorktreeGoneError`
             - Exports (values):
               - `editedFilesSignature`
@@ -48357,7 +48360,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `external-services` "kernel-org-mirrors"
             - Uses:
               - `infra/git/index-refresh.CheckoutTier`
+              - `infra/git/index-refresh.IndexTrust`
               - `infra/git/index-refresh.refreshCheckoutIndex`
+              - `infra/git/index-refresh.refreshIndexIfUntrusted`
               - `infra/paths.GIT`
               - `infra/paths.LSOF`
               - `infra/paths.PS`
@@ -64051,7 +64056,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --line-height-body`
       - Exemptions:
         - Exempts itself from: `react-compiler:no-silent-skips` — `web/internal/command-palette-dialog.tsx` (debt)
-    - **`commit-list`** — Reusable commit row rendering and git log types. Git log parser, `git diff -z` name-status / numstat / raw+numstat parsers, the runGit invocation and commit row types for reuse across plugins.
+    - **`commit-list`** — Reusable commit row rendering and git log types. Git log parser, `git diff -z` name-status / numstat / raw+numstat parsers, the runGit invocation, diffWorktree (a checkout's diff against a commit, limited to the paths that can differ) and commit row types for reuse across plugins.
       - Web:
         - Uses:
           - `fields/date/format.useDateFormatter`
@@ -64078,11 +64083,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Server:
         - Uses: `infra/paths.GIT`
         - Exports (types):
+          - `ChangedPaths`
           - `GitResult`
+          - `HeadRead`
           - `NameStatusRecord`
           - `RawNumstatRecord`
         - Exports (values):
+          - `committedPaths`
           - `containsCommit`
+          - `diffWorktree`
           - `GitError`
           - `LOG_FORMAT`
           - `parseDiffNameStatusZ`
@@ -64091,6 +64100,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `parseGitLog`
           - `runGit`
           - `tryRunGit`
+          - `underOneHead`
           - `WorktreeGoneError`
       - Core:
         - Uses:

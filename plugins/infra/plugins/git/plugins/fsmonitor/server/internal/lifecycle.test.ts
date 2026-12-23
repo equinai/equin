@@ -383,6 +383,30 @@ test("reconcile: on is started with a current token, off is stopped, unknown is 
   });
 });
 
+test("reconcile rebuilds, once, an index in use whose untracked cache an ignore file's edit made git refuse", async () => {
+  const wt = await addWorktree("wt-refused");
+  const pass = () =>
+    reconcileCheckoutFsmonitors([{ ...wt, want: "on" }], {
+      orphanRoot: null,
+      tier: "background",
+      stillOff: async () => true,
+    });
+  await pass();
+  // Past the index's own second, so nothing in it is racy; settled.
+  await Bun.sleep(1100);
+  await pass();
+  expect(await pass()).toMatchObject({ refreshed: [], failures: [] });
+
+  writeFileSync(join(repo, ".git", "info", "exclude"), "*.bak\n");
+  expect(await pass()).toMatchObject({
+    started: [],
+    renewed: [],
+    refreshed: [wt.path],
+    failures: [],
+  });
+  expect(await pass()).toMatchObject({ refreshed: [], failures: [] });
+});
+
 test("reconcile over one closed checkout stops it and leaves every checkout it was not given", async () => {
   const closed = await addWorktree("wt-closed");
   const open = await addWorktree("wt-open");

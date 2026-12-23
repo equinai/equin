@@ -400,7 +400,10 @@ type Delivery =
 export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
   const openedListeners = new Set<(root: string) => void>();
   const hub = createRefcountHub<Delivery>(async (root, emit) => {
-    const { gitDir, commonDir, infoDir } = await deps.locate(root);
+    const [{ gitDir, commonDir, infoDir }, branchAtOpen] = await Promise.all([
+      deps.locate(root),
+      deps.readBranch(root),
+    ]);
     const inside = (dir: string) => relativeTo(root, dir) !== null;
     // Outside the root's own watch (a linked worktree): its git dir, the
     // shared refs, the info dir (`exclude`) — each whole — and the common
@@ -429,7 +432,7 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
       { dir: commonDir, scope: "children", classify: classifyCommonDirEvent },
     ];
     const outside = watches.filter((w) => !inside(w.dir));
-    let branch = await deps.readBranch(root);
+    let branch = branchAtOpen;
     const headFile = `${gitDir}/HEAD`;
     const indexFile = `${gitDir}/index`;
     // The repo's config as this checkout's readers read it (`configAsRead`):

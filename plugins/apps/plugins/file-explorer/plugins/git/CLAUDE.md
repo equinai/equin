@@ -16,7 +16,8 @@ missing column). Plan: `research/2026-10-02-apps-file-explorer-git-and-code-expl
   folders are `none`.
 - **Status.** `file-explorer.git-status` (`{ root }`, external, pushed): one
   `status --porcelain=v2 --untracked-files=normal` plus one
-  `diff -M --name-status <merge-base main HEAD>`. Untracked folders come back
+  `diff -M --name-status <merge-base main HEAD>`, limited to the paths that can
+  differ (commit-list's `diffWorktree`). Untracked folders come back
   collapsed, so the payload is bounded by what changed; the client resolves
   descendants by prefix (`shared/status-index.ts`). **Never `--ignored`**: git
   turns its untracked cache off for any `--ignored` read, so one walks every

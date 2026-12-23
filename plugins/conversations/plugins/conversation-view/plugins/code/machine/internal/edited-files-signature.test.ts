@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runGit } from "@plugins/primitives/plugins/commit-list/server";
@@ -9,6 +9,7 @@ import {
 } from "../../server/internal/edited-files-signature";
 import { parsePorcelainZ } from "../../server/internal/edited-files-etag";
 import { computeEditedFiles } from "../../server/internal/compute-edited-files";
+import { getEditedFiles } from "../../server/internal/get-edited-files";
 import { sliceRange } from "@plugins/network/plugins/live/server";
 import { checkPagedSource } from "@plugins/network/plugins/live/server/testing";
 import { resolved } from "@plugins/network/plugins/live/plugins/live-state/core";
@@ -160,6 +161,104 @@ describe("compute and signature read one path set", () => {
     });
     // The signature names the raw path too.
     expect(await editedFilesSignature(repo)).toContain(`:${QUOTED}`);
+  });
+});
+
+describe("git written while the facts are read — never a list missing a change", () => {
+  /**
+   * Run `command` once, inside the next `git status`: after it loaded the index,
+   * before it compares it with HEAD (an fsmonitor hook, which git asks there).
+   */
+  async function duringStatus(repo: string, command: string): Promise<void> {
+    const hook = join(repo, ".git/during-status");
+    await writeFile(
+      hook,
+      `#!/bin/sh
+if mkdir .git/fired 2>/dev/null; then
+  { unset GIT_INDEX_FILE; export GIT_OPTIONAL_LOCKS=1; ${command}; } >&2 || exit 1
+fi
+printf 'token\\0/\\0'
+`,
+    );
+    await chmod(hook, 0o755);
+    await runGit(["config", "core.fsmonitor", hook], repo);
+  }
+
+  test("a commit landing under the status: the committed file is listed, and stays so", async () => {
+    const repo = await makeRepo();
+    await writeFile(join(repo, "b.txt"), "b\n");
+    await runGit(["add", "b.txt"], repo);
+    await duringStatus(repo, "git -c core.fsmonitor=false commit -qm landed");
+
+    // The memo's unwatched path: what a false empty would be cached by.
+    const first = await getEditedFiles(repo);
+    expect(await runGit(["log", "-1", "--format=%s"], repo)).toBe("landed\n");
+    expect(first.map((f) => f.path)).toEqual(["b.txt"]);
+    expect((await getEditedFiles(repo)).map((f) => f.path)).toEqual(["b.txt"]);
+  });
+
+  test("the facts say the paths are unknown, under HEAD as they left it", async () => {
+    const repo = await makeRepo();
+    await writeFile(join(repo, "b.txt"), "b\n");
+    await runGit(["add", "b.txt"], repo);
+    await duringStatus(repo, "git -c core.fsmonitor=false commit -qm landed");
+    const facts = await readEditedFilesFacts(repo);
+    expect(facts.committed).toBe("unknown");
+    expect(facts.head).toBe((await runGit(["rev-parse", "HEAD"], repo)).trim());
+    expect((await readEditedFilesFacts(repo)).committed).toEqual(["b.txt"]);
+  });
+
+  test("a file of an untracked folder staged under the status is still listed", async () => {
+    const repo = await makeRepo();
+    await mkdir(join(repo, "new"));
+    await writeFile(join(repo, "new/f.txt"), "1\n2\n");
+    await writeFile(join(repo, "new/g.txt"), "1\n");
+    await duringStatus(repo, "git -c core.fsmonitor=false add new/f.txt");
+    const files = await computeEditedFiles(
+      repo,
+      await readEditedFilesFacts(repo),
+    );
+    expect(files).toEqual([
+      { path: "new/f.txt", status: "added", additions: 2, deletions: 0 },
+      { path: "new/g.txt", status: "untracked", additions: 1, deletions: 0 },
+    ]);
+  });
+
+  test("an untracked folder named like pathspec magic: its files, no others", async () => {
+    const repo = await makeRepo();
+    await mkdir(join(repo, "d"));
+    await writeFile(join(repo, "d/tracked"), "1\n");
+    await runGit(["add", "-A"], repo);
+    await runGit(["commit", "-qm", "d"], repo);
+    await runGit(["branch", "-f", "main", "HEAD"], repo);
+    for (const dir of [":d", ":!x", "g*"]) {
+      await mkdir(join(repo, dir));
+      await writeFile(join(repo, dir, "f"), "1\n");
+    }
+    const { dirty } = await readEditedFilesFacts(repo);
+    expect(dirty.map((e) => `${e.code} ${e.path}`).sort()).toEqual([
+      "?? :!x/f",
+      "?? :d/f",
+      "?? g*/f",
+    ]);
+  });
+
+  test("a changed file whose name is stored decomposed is listed", async () => {
+    const repo = await makeRepo();
+    const nfd = "cafe\u0301.txt";
+    await runGit(["config", "core.precomposeunicode", "false"], repo);
+    await writeFile(join(repo, nfd), "1\n");
+    await runGit(["add", "-A"], repo);
+    await runGit(["commit", "-qm", "decomposed"], repo);
+    await runGit(["config", "core.precomposeunicode", "true"], repo);
+    const files = await computeEditedFiles(
+      repo,
+      await readEditedFilesFacts(repo),
+    );
+    expect(files.find((f) => f.path === nfd)).toMatchObject({
+      status: "added",
+      additions: 1,
+    });
   });
 });
 

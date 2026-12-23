@@ -39,6 +39,14 @@ not the checkout or the cache.
   `git diff-files` each, ~0.2 s); only what must change — a start, restart,
   renewal or stop — runs one checkout at a time. Asked one after the other,
   ~45 retained checkouts held the job's slot 7–10 s per pass (2026-11-19).
+  An `on` checkout whose token is current still gets `index-refresh`'s
+  `refreshIndexIfUntrusted` (reads the index; when all is well it spawns
+  nothing, one `git config` per repo aside): one edit of the global ignore
+  file makes git refuse every checkout's untracked cache at once, and without
+  this each waited for its first viewer to pay for the rebuild (34 of 115 in
+  use, three days after the edit of 2026-12-20). At most ~20 s of rebuilding
+  per pass, the rest at the next ones. Closed checkouts are not covered: they
+  are rebuilt when opened.
 - `listRunningDaemons()` (one read of the kernel's process list, then one
   usage read each: `daemons`, pid → throttled, executable, footprint; and
   `hidden`, the gits an OS sandbox would not describe — converging a checkout
@@ -243,7 +251,9 @@ a restart a day; for an agent's, never.
   - Contributes: `external-services` "kernel-org-mirrors"
   - Uses:
     - `infra/git/index-refresh.CheckoutTier`
+    - `infra/git/index-refresh.IndexTrust`
     - `infra/git/index-refresh.refreshCheckoutIndex`
+    - `infra/git/index-refresh.refreshIndexIfUntrusted`
     - `infra/paths.GIT`
     - `infra/paths.LSOF`
     - `infra/paths.PS`

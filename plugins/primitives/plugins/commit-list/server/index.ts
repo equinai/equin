@@ -10,6 +10,12 @@ export {
 } from "./internal/run-git";
 export type { GitResult } from "./internal/run-git";
 export {
+  committedPaths,
+  diffWorktree,
+  underOneHead,
+} from "./internal/diff-worktree";
+export type { ChangedPaths, HeadRead } from "./internal/diff-worktree";
+export {
   parseDiffNameStatusZ,
   parseDiffNumstatZ,
   parseDiffRawNumstatZ,
@@ -21,5 +27,5 @@ export type {
 
 export default {
   description:
-    "Git log parser, `git diff -z` name-status / numstat / raw+numstat parsers, the runGit invocation and commit row types for reuse across plugins.",
+    "Git log parser, `git diff -z` name-status / numstat / raw+numstat parsers, the runGit invocation, diffWorktree (a checkout's diff against a commit, limited to the paths that can differ) and commit row types for reuse across plugins.",
 } satisfies ServerPluginDefinition;

@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: Reusable commit row rendering and git log types. Git log parser, `git diff -z` name-status / numstat / raw+numstat parsers, the runGit invocation and commit row types for reuse across plugins.
+- Description: Reusable commit row rendering and git log types. Git log parser, `git diff -z` name-status / numstat / raw+numstat parsers, the runGit invocation, diffWorktree (a checkout's diff against a commit, limited to the paths that can differ) and commit row types for reuse across plugins.
 - Web:
   - Uses:
     - `fields/date/format.useDateFormatter`
@@ -31,11 +31,15 @@
 - Server:
   - Uses: `infra/paths.GIT`
   - Exports (types):
+    - `ChangedPaths`
     - `GitResult`
+    - `HeadRead`
     - `NameStatusRecord`
     - `RawNumstatRecord`
   - Exports (values):
+    - `committedPaths`
     - `containsCommit`
+    - `diffWorktree`
     - `GitError`
     - `LOG_FORMAT`
     - `parseDiffNameStatusZ`
@@ -44,6 +48,7 @@
     - `parseGitLog`
     - `runGit`
     - `tryRunGit`
+    - `underOneHead`
     - `WorktreeGoneError`
 - Core:
   - Uses:

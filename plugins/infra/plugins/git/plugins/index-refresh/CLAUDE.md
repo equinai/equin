@@ -28,7 +28,8 @@ the index file and common dir its caller located (a checkout watch knows them): 
 check spawns nothing while all is well (one `git config`, once per repo, says where the global
 ignore file is, asked again before a cache is called refused). A change of the global
 ignore file is not heard: a watched checkout is cured at its next index write or
-watch open (every main restart). So is one whose refresh lost to a git writer
+watch open (every main restart), and any checkout in use by `infra/git/fsmonitor`'s
+reconcile (every 10 minutes). So is one whose refresh lost to a git writer
 (`index-busy`). A refresh that cured nothing is not published (`no-better`): the
 publish would be heard as an index write and refreshed again, forever (a file dated
 in the future did that). It runs on every watch open and index
@@ -41,7 +42,8 @@ report-1796056091-oo8quu). Every git here is a `git:<subcommand>` wait.
 `git status` records the running daemon's token when the checkout has
 fsmonitor on.
 
-Who calls it: `infra/worktree` when it sets a checkout up, and `checkout-watch` on
+Who calls it: `infra/worktree` when it sets a checkout up, `infra/git/fsmonitor`'s
+reconcile on every checkout in use, and `checkout-watch` on
 every checkout it watches — when the watch opens and whenever it hears the index
 written — so a checkout being read does not stay racy for more than a second or two.
 `refreshCheckoutIndex` takes a required `tier` (`CheckoutTier`): `foreground` for a

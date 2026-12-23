@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { rm } from "node:fs/promises";
 import { readFile, stat } from "@plugins/packages/plugins/timed-fs/core";
 import { GIT } from "@plugins/infra/plugins/paths/server";
@@ -10,7 +10,9 @@ import type { SpawnTier } from "@plugins/packages/plugins/spawn-priority/core";
 import { readIndexFsmonitorToken } from "@plugins/infra/plugins/git/plugins/index-refresh/core";
 import {
   refreshCheckoutIndex,
+  refreshIndexIfUntrusted,
   type CheckoutTier,
+  type IndexTrust,
 } from "@plugins/infra/plugins/git/plugins/index-refresh/server";
 import type { IndexPublish } from "@plugins/infra/plugins/git/plugins/private-index/core";
 import { readyNow } from "@plugins/infra/plugins/deps/deps";
@@ -621,11 +623,26 @@ export interface FsmonitorReconcile {
   /** Started, or restarted (throttled, unpinned or outgrown). */
   started: string[];
   renewed: string[];
+  /** Index rebuilt with its token current: git could not trust the rest of it. */
+  refreshed: string[];
+  /** Index git does not trust, left so: `<path>`: why (the next pass asks again). */
+  unrefreshed: { path: string; why: string }[];
+  /** Checkouts whose index was not asked: the pass's refresh budget was spent. */
+  indexUnasked: number;
   stopped: string[];
   /** Daemons of a git dir that no longer exists, signalled. */
   orphans: number[];
   failures: { path: string; error: string }[];
 }
+
+/**
+ * How long one pass spends rebuilding indexes git does not trust, one checkout
+ * at a time (1–3 s each, the last one started may run past it); the rest wait
+ * for the next pass. An edit of the global ignore file asks it of every checkout
+ * in use, and the pass's caller holds the lane a checkout just opened waits in
+ * for its daemon.
+ */
+const REFRESH_BUDGET_MS = 20_000;
 
 /** How many checkouts the reconcile asks at once (background-tier children). */
 const PROBE_CONCURRENCY = 4;
@@ -716,10 +733,14 @@ export async function reconcileCheckoutFsmonitors(
     on: 0,
     started: [],
     renewed: [],
+    refreshed: [],
+    unrefreshed: [],
+    indexUnasked: 0,
     stopped: [],
     orphans: [],
     failures: [],
   };
+  let refreshedMs = 0;
   for (const [i, c] of checkouts.entries()) {
     signal?.throwIfAborted();
     try {
@@ -743,6 +764,19 @@ export async function reconcileCheckoutFsmonitors(
           if (done.daemon !== "running") out.started.push(c.path);
           if (done.token.kind === "renewed") out.renewed.push(c.path);
           live = await listRunningDaemons(signal);
+        } else if (refreshedMs < REFRESH_BUDGET_MS) {
+          const startedAt = performance.now();
+          try {
+            const refresh = await refreshUntrusted(c, signal);
+            if (refresh === "published") out.refreshed.push(c.path);
+            else if (refresh !== null) {
+              out.unrefreshed.push({ path: c.path, why: refresh });
+            }
+          } finally {
+            refreshedMs += performance.now() - startedAt;
+          }
+        } else {
+          out.indexUnasked++;
         }
       } else if (c.want === "off") {
         const socket = join(c.gitDir, DAEMON_SOCKET);
@@ -788,6 +822,49 @@ export async function reconcileCheckoutFsmonitors(
   return out;
 }
 
+/**
+ * A checkout in use whose token is current can still hold an index git does
+ * not trust, and every `git status` there re-reads ~11k directories: one edit of
+ * the global ignore file does it to every checkout at once, and only a watched
+ * one was cured, by whoever opened it (1.6–3.2 s; 34 of 115 checkouts in use
+ * still waited for that viewer three days after the edit of 2026-12-20). The
+ * check reads the index and two small files; when all is well nothing is spawned
+ * (one `git config` per repo aside). A renewal needs none: it is the same refresh.
+ * Null: nothing to refresh.
+ */
+async function refreshUntrusted(
+  c: FsmonitorCheckout,
+  signal?: AbortSignal,
+): Promise<Extract<IndexTrust, { kind: "refreshed" }>["publish"] | null> {
+  try {
+    const trust = await refreshIndexIfUntrusted(
+      c.path,
+      join(c.gitDir, "index"),
+      await commonDirOf(c.gitDir),
+      signal,
+    );
+    return trust.kind === "refreshed" ? trust.publish : null;
+  } catch (err) {
+    // Reaped since the caller listed it: no index to keep.
+    if (!(await exists(c.path))) return null;
+    throw err;
+  }
+}
+
+/** The repo's common dir, as a linked worktree's git dir names it. */
+async function commonDirOf(gitDir: string): Promise<string> {
+  try {
+    return resolve(
+      gitDir,
+      (await readFile(join(gitDir, "commondir"), "utf8")).trim(),
+    );
+  } catch (err) {
+    // The main worktree's git dir is the common one.
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return gitDir;
+    throw err;
+  }
+}
+
 /** One line for a log. */
 export function describeFsmonitorReconcile(r: FsmonitorReconcile): string {
   const names = (paths: string[]) =>
@@ -796,6 +873,15 @@ export function describeFsmonitorReconcile(r: FsmonitorReconcile): string {
     `${r.on} on`,
     `started ${r.started.length}${r.started.length ? ` (${names(r.started)})` : ""}`,
     `token renewed ${r.renewed.length}${r.renewed.length ? ` (${names(r.renewed)})` : ""}`,
+    `index refreshed ${r.refreshed.length}${r.refreshed.length ? ` (${names(r.refreshed)})` : ""}`,
+    ...(r.unrefreshed.length
+      ? [
+          `index still untrusted ${r.unrefreshed.length} (${r.unrefreshed.map((u) => `${names([u.path])}: ${u.why}`).join(", ")})`,
+        ]
+      : []),
+    ...(r.indexUnasked
+      ? [`index left to the next pass ${r.indexUnasked}`]
+      : []),
     `stopped ${r.stopped.length}${r.stopped.length ? ` (${names(r.stopped)})` : ""}`,
     `orphans signalled ${r.orphans.length}`,
     `failures ${r.failures.length}`,

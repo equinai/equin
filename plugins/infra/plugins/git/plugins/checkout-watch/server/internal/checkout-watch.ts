@@ -6,6 +6,7 @@ import {
 import { resolve } from "node:path";
 import { acquireDirWatch } from "@plugins/infra/plugins/file-watcher/server";
 import {
+  GitError,
   runGit,
   tryRunGit,
   WorktreeGoneError,
@@ -66,11 +67,27 @@ async function dirOrNull(dir: string): Promise<string | null> {
  * none). A checkout reaped while watched is on no branch: its readers hear
  * the removal itself.
  */
-async function readBranch(root: string): Promise<CheckoutBranch> {
+export async function readBranch(root: string): Promise<CheckoutBranch> {
   try {
     const head = await tryRunGit(["symbolic-ref", "-q", "HEAD"], root);
     if (!head.ok) return { own: null, upstream: null };
     const own = head.stdout.trim();
+    // Asked first, one file read: `for-each-ref` of ONE ref reads every loose
+    // ref beside it (2,159 agent branches in one folder: 0.2–0.65 s of each
+    // watch's open, 2026-12-23), and hardly any agent branch has an upstream.
+    // Not `rev-parse @{upstream}`: it says "none" for one whose ref is gone,
+    // and that ref coming back must be heard.
+    const args = [
+      "config",
+      "--get-all",
+      `branch.${own.replace(/^refs\/heads\//, "")}.merge`,
+    ];
+    const merge = await tryRunGit(args, root);
+    if (!merge.ok) {
+      // 1: not set.
+      if (merge.exitCode === 1) return { own, upstream: null };
+      throw new GitError({ args, cwd: root, ...merge });
+    }
     const upstream = (
       await runGit(["for-each-ref", "--format=%(upstream)", own], root)
     ).trim();

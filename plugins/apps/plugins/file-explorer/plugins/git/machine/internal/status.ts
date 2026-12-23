@@ -1,8 +1,11 @@
 import {
+  committedPaths,
+  diffWorktree,
   GitError,
   parseDiffNameStatusZ,
   runGit,
   tryRunGit,
+  underOneHead,
 } from "@plugins/primitives/plugins/commit-list/server";
 import { withHeavyReadSlot } from "@plugins/infra/plugins/host/plugins/host-read-pool/server";
 import type { GitStatus } from "../../shared/resources";
@@ -52,23 +55,37 @@ async function readMergeBase(root: string): Promise<string | null> {
 
 /**
  * The checkout's status: one `git status`, then the merge-base and one
- * `git diff` against it. Read once per push and nothing besides it — no
+ * `git diff` against it, limited to the paths that can differ
+ * (`diffWorktree`). Read once per push and nothing besides it — no
  * signature probe in front of it, no ETag behind it: the probe would be the
  * same `git status` the read starts with, and an unchanged answer already
  * ships no frame (the runtime compares a push with what its holders hold).
  */
 export async function computeGitStatus(root: string): Promise<GitStatus> {
   return withHeavyReadSlot(async () => {
-    const porcelain = parsePorcelainV2Z(await runGit(STATUS_ARGS, root));
+    const { value, head, moved } = await underOneHead(root, () =>
+      runGit(STATUS_ARGS, root),
+    );
+    const porcelain = parsePorcelainV2Z(value);
     const mergeBase =
       porcelain.head === null ? null : await readMergeBase(root);
     const vsMain =
       mergeBase === null
         ? []
         : parseDiffNameStatusZ(
-            await runGit(
-              ["diff", "-M", "-z", "--name-status", mergeBase],
+            await diffWorktree(
               root,
+              mergeBase,
+              moved || head === null
+                ? "unknown"
+                : {
+                    head,
+                    paths: [
+                      ...(await committedPaths(root, mergeBase, head)),
+                      ...porcelain.trackedPaths,
+                    ],
+                  },
+              ["-M", "-z", "--name-status"],
             ),
           );
     return assembleStatus(porcelain, mergeBase, vsMain);

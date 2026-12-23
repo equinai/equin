@@ -231,6 +231,7 @@ export async function refreshIndexIfUntrusted(
   // (report-1796056091-oo8quu: 7 at once, the leases a restarted main reopens).
   indexFile: string,
   commonDir: string,
+  signal?: AbortSignal,
 ): Promise<IndexTrust> {
   const realIndex = asAppPath(indexFile);
   let bytes: Uint8Array;
@@ -264,7 +265,7 @@ export async function refreshIndexIfUntrusted(
       wtPath,
       realIndex,
       "background",
-      undefined,
+      signal,
       async (scratch) => {
         const after = await readFile(scratch);
         const afterSec = Math.floor((await stat(scratch)).mtimeMs / 1000);

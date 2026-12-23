@@ -1,8 +1,8 @@
 import { resolve, sep } from "node:path";
 import type { EditedFile, EditedFileStatus } from "../../core/protocol";
 import {
+  diffWorktree,
   parseDiffRawNumstatZ,
-  runGit,
 } from "@plugins/primitives/plugins/commit-list/server";
 import { withHeavyReadSlot } from "@plugins/infra/plugins/host/plugins/host-read-pool/server";
 import type { EditedFilesFacts } from "./edited-files-signature";
@@ -79,9 +79,22 @@ export async function computeEditedFiles(
     // ONE diff: -M / -C rename/copy detection, --raw for each path's status,
     // --numstat for its counts (both committed branch changes and uncommitted
     // working-tree edits, against the merge-base); -z keeps paths raw.
-    const diff = await runGit(
-      ["diff", "-M", "-C", "-z", "--raw", "--numstat", facts.mergeBase],
+    // Limited to the paths the facts say can differ, so a checkout with no
+    // change runs none (`diffWorktree`: a whole-checkout diff lstats every
+    // directory, 0.5–1 s in a checkout just opened).
+    const diff = await diffWorktree(
       worktreePath,
+      facts.mergeBase,
+      facts.committed === "unknown"
+        ? "unknown"
+        : {
+            head: facts.head,
+            paths: [
+              ...facts.committed,
+              ...facts.dirty.filter((e) => e.code !== "??").map((e) => e.path),
+            ],
+          },
+      ["-M", "-C", "-z", "--raw", "--numstat"],
     );
     for (const rec of parseDiffRawNumstatZ(diff)) {
       byPath.set(rec.path, {

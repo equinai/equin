@@ -12,6 +12,8 @@ export interface PorcelainStatus {
   head: string | null;
   /** Each tracked path changed vs HEAD (index and worktree together). */
   vsHead: Map<string, GitChange>;
+  /** Every tracked path a record names, a rename's original one included. */
+  trackedPaths: string[];
   untrackedFiles: string[];
   untrackedDirs: string[];
 }
@@ -58,6 +60,7 @@ export function parsePorcelainV2Z(out: string): PorcelainStatus {
   const result: PorcelainStatus = {
     head: null,
     vsHead: new Map(),
+    trackedPaths: [],
     untrackedFiles: [],
     untrackedDirs: [],
   };
@@ -74,12 +77,19 @@ export function parsePorcelainV2Z(out: string): PorcelainStatus {
       case "1": {
         const [fields, path] = fieldsThenPath(record, 8);
         const change = changeOf(fields[1]!);
+        result.trackedPaths.push(path);
         if (change !== null) result.vsHead.set(path, change);
         break;
       }
       case "2": {
         const [fields, path] = fieldsThenPath(record, 9);
-        i++; // the original path
+        const original = records[++i];
+        if (original === undefined) {
+          throw new Error(
+            `git status: rename without its original path ${JSON.stringify(record)}`,
+          );
+        }
+        result.trackedPaths.push(path, original);
         const xy = fields[1]!;
         result.vsHead.set(
           path,
@@ -89,6 +99,7 @@ export function parsePorcelainV2Z(out: string): PorcelainStatus {
       }
       case "u": {
         const [, path] = fieldsThenPath(record, 10);
+        result.trackedPaths.push(path);
         result.vsHead.set(path, "modified");
         break;
       }

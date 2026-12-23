@@ -29,6 +29,12 @@ describe("parsePorcelainV2Z", () => {
     ]);
     expect(s.untrackedDirs).toEqual(["newdir"]);
     expect(s.untrackedFiles).toEqual(["src/u.ts"]);
+    expect(s.trackedPaths).toEqual([
+      "src/a.ts",
+      "src/new file.ts",
+      "src/gone.ts",
+      "src/never.ts",
+    ]);
   });
 
   test("a staged rename reports the new path and consumes the original", () => {
@@ -40,6 +46,9 @@ describe("parsePorcelainV2Z", () => {
     const s = parsePorcelainV2Z(out);
     expect([...s.vsHead]).toEqual([["src/c.ts", "renamed"]]);
     expect(s.untrackedFiles).toEqual(["after.ts"]);
+    // The diff against main is limited to these: both names, or it would show
+    // an added file.
+    expect(s.trackedPaths).toEqual(["src/c.ts", "src/b.ts"]);
   });
 
   test("an unborn branch has no head; a conflict is modified", () => {

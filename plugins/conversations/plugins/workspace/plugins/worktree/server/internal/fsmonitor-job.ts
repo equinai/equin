@@ -121,7 +121,8 @@ export const fsmonitorReconcileJob = defineJob({
     "Keeps git's file-watching daemon running for main's own checkout and the agent checkouts still in use (so git reads there cost what changed, not every file), and stops it for the agent checkouts whose conversations are closed.",
   // Bounded spawns per checkout (each `timeoutMs`), and an index refresh
   // (~1 s, seconds cold) for each checkout whose daemon restarted — after a
-  // reboot, every retained checkout's, one after the other.
+  // reboot, every retained checkout's, one after the other — and ~20 s at most
+  // of rebuilding indexes git stopped trusting (an ignore file edited).
   hold: "minutes",
   inProcess:
     "every step converges: a run a restart kills leaves each checkout on or off as it was, and the next run (boot, 10 minutes) continues from there",

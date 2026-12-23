@@ -42,10 +42,15 @@ that settles would stop retrying and would render as a permanent answer.
 `editedFilesMemo` is a `packages/watched-memo` keyed by worktree. While a
 conversation shows it (`watchEditedFiles`), the checkout watch drives passes:
 each is ONE status read (the facts: `readEditedFilesFacts` — `git status -unormal -z`
-plus an `ls-files --others` of each untracked dir, entry for entry `-uall`'s at
+plus an `ls-files --cached --others` of each untracked dir, entry for entry `-uall`'s at
 a third of its walk) and ONE
-`git diff -M -C -z --raw --numstat <merge-base>` over them
-(`computeEditedFiles(wt, facts)`), and a loader run is a slice of the held list
+`git diff -M -C -z --raw --numstat <merge-base>` over them, limited to the paths
+the facts say can differ — the branch's commits' and the dirty ones — so none for
+a checkout with no change (`computeEditedFiles(wt, facts)`, commit-list's
+`diffWorktree`: over the whole checkout it lstats all ~11k directories, 0.5–1 s in
+one just opened, 60 ms once warm; HEAD is read before and after the status, and
+again after the diff; a commit or switch landing meanwhile runs the whole diff,
+never a list missing its paths), and a loader run is a slice of the held list
 with no git spawn. Every pass computes — never skipped on an equal signature (an
 edit read mid-pass and undone would leave the list stale for good) — except a
 batch that moved ONLY `refs/heads/main`: the list reads main through the
@@ -148,8 +153,11 @@ cannot be a `recomputeOn` upstream (a keyed window cascades nothing, D32).
   - Uses:
     - `infra/git/checkout-watch.acquireCheckoutWatch`
     - `infra/host/host-read-pool.withHeavyReadSlot`
+    - `primitives/commit-list.committedPaths`
+    - `primitives/commit-list.diffWorktree`
     - `primitives/commit-list.parseDiffRawNumstatZ`
     - `primitives/commit-list.runGit`
+    - `primitives/commit-list.underOneHead`
     - `primitives/commit-list.WorktreeGoneError`
   - Exports (values):
     - `editedFilesSignature`
