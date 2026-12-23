@@ -125,10 +125,6 @@ export function SectionPicker({
       : picked.size > 0
         ? "some"
         : "off";
-  const allTotal = (children.get(null) ?? []).reduce(
-    (sum, n) => sum + (tally.get(n.id)?.total ?? 0),
-    0,
-  );
 
   return (
     <SectionsBox scrolls={scrolls}>
@@ -143,8 +139,9 @@ export function SectionPicker({
           }
         >
           <span className="fc-section-title">All</span>
-          <span className="fc-section-n">{allTotal}</span>
+          <span className="fc-section-n">{progress.deck.total}</span>
         </PickButton>
+        <KnownBar tally={progress.deck} title="All" />
       </div>
       <RowFoldColumn
         items={lines}
@@ -155,8 +152,6 @@ export function SectionPicker({
         {({ node, depth, parent }, { disclosure }) => {
           const state: CheckState = states.get(node.id) ?? "off";
           const t = tally.get(node.id) ?? { known: 0, total: 0 };
-          const share = t.total === 0 ? 0 : t.known / t.total;
-          const pct = Math.round(share * 100);
           // A tree's item says whether it is expanded; its caret, the
           // control that folds it, says so too.
           const trigger = parent ? disclosure(node.id) : undefined;
@@ -201,13 +196,29 @@ export function SectionPicker({
                   generation={lastGeneration.get(node.id) ?? null}
                 />
               ) : null}
-              <Meter value={share} label={`${node.title}: known`} />
-              <span className="fc-section-pct">{pct}%</span>
+              <KnownBar tally={t} title={node.title} />
             </div>
           );
         }}
       </RowFoldColumn>
     </SectionsBox>
+  );
+}
+
+/** A row's last two columns: how much of its cards is known, as a bar and a percentage. */
+function KnownBar({
+  tally,
+  title,
+}: {
+  tally: DeckProgress["deck"];
+  title: string;
+}): ReactElement {
+  const share = tally.total === 0 ? 0 : tally.known / tally.total;
+  return (
+    <>
+      <Meter value={share} label={`${title}: known`} />
+      <span className="fc-section-pct">{Math.round(share * 100)}%</span>
+    </>
   );
 }
 
