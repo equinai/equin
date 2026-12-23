@@ -25,6 +25,7 @@ import type { PageForestCtx, PageForestTx } from "./page-forest";
 import { markDocOrderDirty } from "./doc-order-dirty";
 import {
   recordBornPages,
+  recordPageMoved,
   recordPlacedRows,
   recordWrittenScopes,
 } from "./write-footprint";
@@ -219,7 +220,11 @@ export async function updateBlocks(
       const batch = group.slice(i, i + ROWS_PER_STATEMENT);
       if (columns.includes("pageId")) {
         const old = await tx
-          .select({ pageId: _blocks.pageId })
+          .select({
+            id: _blocks.id,
+            type: _blocks.type,
+            pageId: _blocks.pageId,
+          })
           .from(_blocks)
           .where(
             inArray(
@@ -231,6 +236,14 @@ export async function updateBlocks(
           tx,
           old.map((r) => r.pageId),
         );
+        const next = new Map(batch.map((r) => [r.id, r.values.pageId]));
+        if (
+          old.some(
+            (r) => r.type === PAGE_BLOCK_TYPE && r.pageId !== next.get(r.id),
+          )
+        ) {
+          recordPageMoved(tx);
+        }
       }
       const written = await updateBatch(tx, columns, batch);
       if (LANDING_COLUMNS.some((c) => columns.includes(c))) {

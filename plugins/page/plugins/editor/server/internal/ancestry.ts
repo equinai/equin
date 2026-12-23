@@ -2,7 +2,13 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import { HttpError } from "@plugins/infra/plugins/endpoints/server";
-import type { BlockReadExecutor } from "./page-id";
+import {
+  childrenPageOf,
+  type BlockReadExecutor,
+  type LiveParent,
+} from "./page-id";
+import type { PageForestCtx } from "./page-forest";
+import { PAGE_TREE } from "./write-footprint";
 
 /**
  * `parentId` and every row above it, walking `parent_id` upward across page
@@ -37,19 +43,28 @@ async function ancestorsOf(
  * Refuse (400) a move that would put a block under itself or its own subtree.
  * A cross-page move must ask the database, not a forest — see
  * {@link ancestorsOf}.
+ *
+ * A move to another page takes the page-tree lock first: the chain above the
+ * destination runs through pages this write does not hold, so only that lock
+ * keeps the answer true until the commit. Within one page, the page's own lock
+ * covers every row the answer depends on.
  */
 export async function assertNotIntoOwnSubtree(
-  executor: BlockReadExecutor,
-  movingIds: readonly string[],
-  parentId: string | null,
+  ctx: PageForestCtx,
+  moving: readonly { id: string; pageId: string | null }[],
+  destParent: LiveParent | null,
 ): Promise<void> {
-  if (parentId === null) return;
-  const above = await ancestorsOf(executor, parentId);
-  const hit = movingIds.find((id) => above.has(id));
+  const destPageId = childrenPageOf(destParent);
+  if (moving.some((b) => b.pageId !== destPageId)) {
+    ctx.requireScopes([PAGE_TREE]);
+  }
+  if (destParent === null) return;
+  const above = await ancestorsOf(ctx.tx, destParent.id);
+  const hit = moving.find((b) => above.has(b.id));
   if (hit !== undefined) {
     throw new HttpError(
       400,
-      `Cannot move block ${hit} under ${parentId}: the destination is inside it`,
+      `Cannot move block ${hit.id} under ${destParent.id}: the destination is inside it`,
     );
   }
 }

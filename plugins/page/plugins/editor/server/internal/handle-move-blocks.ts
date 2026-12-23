@@ -16,6 +16,7 @@ import {
 } from "./page-id";
 import { rowToNode } from "./reconcile";
 import { assertNotIntoOwnSubtree } from "./ancestry";
+import { moveScopes } from "./write-footprint";
 
 /**
  * The selection twin of `handleMoveBlock`: a dragged selection dropped into
@@ -52,7 +53,7 @@ export async function moveBlocksInto(
   const destPageId = await computePageId(body.parentId, executor);
 
   const { value } = await withPageForest(
-    [sourcePageId, destPageId],
+    moveScopes(sourcePageId, destPageId),
     async (ctx) => {
       const forest = (await ctx.forest())
         .filter((r) => r.pageId === sourcePageId)
@@ -60,7 +61,6 @@ export async function moveBlocksInto(
       if (!ids.every((id) => forest.some((r) => r.id === id))) {
         throw new HttpError(409, "A moved block left its page");
       }
-      await assertNotIntoOwnSubtree(ctx.tx, ids, body.parentId);
 
       // Guards that the destination is LIVE and hands back its complete live
       // sibling set — the rank window `planBulkMove` must mint against.
@@ -70,6 +70,11 @@ export async function moveBlocksInto(
       );
       // The destination may have moved to another page before the locks were held.
       ctx.requireScopes([childrenPageOf(destParent)]);
+      await assertNotIntoOwnSubtree(
+        ctx,
+        ids.map((id) => ({ id, pageId: sourcePageId })),
+        destParent,
+      );
       if (
         body.afterId !== null &&
         !siblings.some((s) => s.id === body.afterId)

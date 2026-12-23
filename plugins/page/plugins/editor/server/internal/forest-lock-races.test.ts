@@ -8,7 +8,8 @@
  * run. So the interleaving is the one the unlocked read allows, every time.
  *
  * Every test ends on the invariant the races broke: no live row hangs off a
- * trashed one, and every live row is on its parent's page.
+ * trashed one, every live row is on its parent's page, and every row is
+ * reachable from a root.
  */
 import {
   describe,
@@ -36,9 +37,11 @@ import { parseBlockData } from "./parse-block-data";
 import { applyPageBlockPatch } from "./handle-patch-blocks";
 import { insertNewBlock } from "./handle-create-block";
 import { moveBlocksInto } from "./handle-move-blocks";
+import { applyPageBlockOp } from "./handle-apply-block-op";
 import { trashBlockRoots, updateBlocks } from "./forest-writer";
 import { recomputePageIdSubtree } from "./page-id";
 import { withPageForest, type PageForestCtx } from "./page-forest";
+import { PAGE_TREE } from "./write-footprint";
 import {
   deleteBlocksSubtree,
   purgeTrashedBlocks,
@@ -58,7 +61,11 @@ let writers: NodePgDatabase;
 
 beforeAll(async () => {
   t = await createMigratedTestDb({ prefix: "forest_lock_races_test" });
-  pool = new Pool({ connectionString: t.connectionString, max: 4 });
+  pool = new Pool({
+    connectionString: t.connectionString,
+    max: 4,
+    statement_timeout: 10_000,
+  });
   writers = drizzle(pool);
   collectContributions([
     {
@@ -98,6 +105,14 @@ afterEach(async () => {
          OR c.page_id IS DISTINCT FROM
             CASE WHEN p.type = 'page' THEN p.id ELSE p.page_id END)`);
   expect(bad.rows).toEqual([]);
+  const detached = await t.db.execute<{ id: string }>(sql`
+    WITH RECURSIVE down AS (
+      SELECT id FROM page_blocks WHERE parent_id IS NULL
+      UNION
+      SELECT b.id FROM page_blocks b JOIN down d ON b.parent_id = d.id
+    )
+    SELECT id FROM page_blocks WHERE id NOT IN (SELECT id FROM down)`);
+  expect(detached.rows).toEqual([]);
 });
 
 async function seed(
@@ -169,6 +184,9 @@ async function interleave<T>(
   await withPageForest(
     scopes,
     async (ctx) => {
+      // Before anything starts: `change` may move a page, and a second run of
+      // this body would start `queued` twice.
+      ctx.requireScopes([PAGE_TREE]);
       pending = Promise.allSettled([queued()]);
       await queuedOnLock();
       await change(ctx);
@@ -404,6 +422,193 @@ describe("a move whose blocks changed page meanwhile", () => {
       writers,
     );
     expect(fired).toEqual([2]);
+  });
+});
+
+describe("page moves that cross", () => {
+  // A on P, B on Q, C on R: no two of these pages share a parent page, so two
+  // moves of them hold disjoint page locks.
+  beforeEach(async () => {
+    await seed("R", null, null, "page", "a3");
+    await seed("A", "P", "P", "page", "a5");
+    await seed("B", "Q", "Q", "page", "a5");
+    await seed("C", "R", "R", "page", "a5");
+  });
+
+  /** Resolve once `n` sessions of this database wait on a lock of any kind. */
+  async function waiting(n: number): Promise<void> {
+    for (let i = 0; i < 300; i++) {
+      const res = await t.db.execute<{ n: number }>(sql`
+        SELECT count(*)::int AS n FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'`);
+      if (res.rows[0]!.n >= n) return;
+      await Bun.sleep(10);
+    }
+    throw new Error(`never saw ${n} session(s) waiting on a lock`);
+  }
+
+  /**
+   * Start both writes and let neither place its page before the other has gone
+   * as far as it can: the pages' rows are held (`NO KEY`, so a foreign-key check
+   * on them passes), which stops a write between its cycle check and its UPDATE.
+   */
+  async function cross(
+    first: () => Promise<unknown>,
+    second: () => Promise<unknown>,
+  ): Promise<PromiseSettledResult<unknown>[]> {
+    let both: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    await writers.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT id FROM page_blocks WHERE id IN ('A', 'B') FOR NO KEY UPDATE`,
+      );
+      const one = first();
+      await waiting(1);
+      both = Promise.allSettled([one, second()]);
+      await waiting(2);
+    });
+    return both!;
+  }
+
+  const moveInto = (id: string, parentId: string) => () =>
+    moveBlocksInto({ ids: [id], parentId, afterId: null }, writers);
+
+  /** The first paste of a cut page: the node keeps the page's own id. */
+  const pasteInto = (id: string, pageId: string) => () =>
+    applyPageBlockOp(
+      pageId,
+      {
+        kind: "paste",
+        afterId: null,
+        parentId: pageId,
+        forest: [
+          {
+            id,
+            type: "page",
+            data: { title: id, icon: null },
+            expanded: false,
+            children: [],
+            pageSource: { pageId: id },
+          },
+        ],
+      },
+      writers,
+    );
+
+  test("A into B while B goes into A: the second is refused", async () => {
+    const [first, second] = await cross(moveInto("A", "B"), moveInto("B", "A"));
+    expect(first!.status).toBe("fulfilled");
+    expect(second).toMatchObject({
+      status: "rejected",
+      reason: { status: 400 },
+    });
+    expect((await row("A"))!.pageId).toBe("B");
+    expect((await row("B"))!.pageId).toBe("Q");
+  });
+
+  // The paste locks every page inside the one it moves, so these two meet on
+  // A's own lock too; the next test is the one only the page-tree lock stops.
+  test("a paste of A into B while B goes into A: the second is refused", async () => {
+    const [first, second] = await cross(
+      pasteInto("A", "B"),
+      moveInto("B", "A"),
+    );
+    expect(first!.status).toBe("fulfilled");
+    expect(second).toMatchObject({
+      status: "rejected",
+      reason: { status: 400 },
+    });
+  });
+
+  test("a paste whose page gained a sub-page after its locks were named", async () => {
+    // C goes into A while the paste of A into B waits, so the paste does not
+    // hold C — and B goes into C at the same time.
+    let done: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    await writers.transaction(async (rows) => {
+      await rows.execute(
+        sql`SELECT id FROM page_blocks WHERE id IN ('A', 'B') FOR NO KEY UPDATE`,
+      );
+      let paste: Promise<unknown> | undefined;
+      await withPageForest(
+        ["A", "R"],
+        async (ctx) => {
+          ctx.requireScopes([PAGE_TREE]);
+          paste = pasteInto("A", "B")();
+          await queuedOnLock();
+          await move(ctx, "C", "A", "a4");
+        },
+        writers,
+      );
+      await waiting(1);
+      done = Promise.allSettled([paste!, moveInto("B", "C")()]);
+      await waiting(2);
+    });
+    // Either may take the page-tree lock first; the other sees its page there.
+    const [pasted, moved] = await done!;
+    if (pasted!.status === "fulfilled") {
+      expect(moved).toMatchObject({
+        status: "rejected",
+        reason: { status: 400 },
+      });
+    } else {
+      expect(pasted).toMatchObject({ reason: { status: 409 } });
+      expect(moved!.status).toBe("fulfilled");
+    }
+  });
+});
+
+describe("the page-tree lock", () => {
+  /** Whether `write` has to wait while another write holds the page-tree lock. */
+  async function waitsForPageTree(
+    write: () => Promise<unknown>,
+  ): Promise<boolean> {
+    let waited = false;
+    let pending: Promise<unknown> | undefined;
+    await withPageForest(
+      [],
+      async (ctx) => {
+        ctx.requireScopes([PAGE_TREE]);
+        pending = write();
+        waited = await Promise.race([
+          pending.then(() => false),
+          queuedOnLock().then(() => true),
+        ]);
+      },
+      writers,
+    );
+    await pending;
+    return waited;
+  }
+
+  test("a page moved within its page does not wait for it", async () => {
+    await seed("S", "P", "P", "page", "a5");
+    expect(
+      await waitsForPageTree(() =>
+        moveBlocksInto({ ids: ["S"], parentId: "T", afterId: null }, writers),
+      ),
+    ).toBe(false);
+  });
+
+  test("a page moved to another page waits, whether or not its writer checks for a cycle", async () => {
+    await seed("S", "P", "P", "page", "a5");
+    expect(
+      await waitsForPageTree(() =>
+        withPageForest(["P", "Q"], (ctx) => move(ctx, "S", "Q", "a5"), writers),
+      ),
+    ).toBe(true);
+    expect((await row("S"))!.pageId).toBe("Q");
+    expect(
+      await waitsForPageTree(() =>
+        withPageForest(
+          ["P", "Q"],
+          ({ tx }) =>
+            updateBlocks(tx, [
+              { id: "S", changes: { parentId: "P", pageId: "P", rank: "a5" } },
+            ]),
+          writers,
+        ),
+      ),
+    ).toBe(true);
+    expect((await row("S"))!.pageId).toBe("P");
   });
 });
 

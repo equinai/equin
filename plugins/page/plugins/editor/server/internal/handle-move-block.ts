@@ -15,6 +15,7 @@ import {
   recomputePageIdSubtree,
 } from "./page-id";
 import { assertNotIntoOwnSubtree } from "./ancestry";
+import { moveScopes } from "./write-footprint";
 
 export const handleMoveBlock = implement(
   moveBlock,
@@ -64,7 +65,7 @@ export const handleMoveBlock = implement(
     // The page lock subsumes the bespoke read-the-siblings-inside-the-tx defence
     // this handler used to hand-roll: every read here is already under it.
     const { value } = await withPageForest(
-      [source.pageId, destPageId],
+      moveScopes(source.pageId, destPageId),
       async (ctx) => {
         const [before] = await ctx.tx
           .select({
@@ -77,7 +78,6 @@ export const handleMoveBlock = implement(
           .where(eq(liveBlocks.id, params.id))
           .limit(1);
         if (!before) throw new HttpError(404, "Not found");
-        await assertNotIntoOwnSubtree(ctx.tx, [params.id], parentId);
 
         // Guards that the destination parent is LIVE (404 otherwise) and returns it
         // alongside its complete live sibling set — see `loadLiveSiblings`.
@@ -87,6 +87,7 @@ export const handleMoveBlock = implement(
         );
         // Either end may have moved to another page before the locks were held.
         ctx.requireScopes([before.pageId, childrenPageOf(destParent)]);
+        await assertNotIntoOwnSubtree(ctx, [before], destParent);
         if (
           body.targetId !== null &&
           !siblings.some((s) => s.id === body.targetId)

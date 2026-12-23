@@ -1393,7 +1393,10 @@ and the undo visibly does nothing.
   identity). A cross-page selection drop goes to `moveBlocks`
   (`POST /api/blocks/move-many`); `resolveOpOwnerPage` throws on a `bulkMove` to
   another page.
-- **Cross-page moves ask the DATABASE about cycles** (`server/internal/ancestry.ts`).
+- **Cross-page moves ask the DATABASE about cycles** (`server/internal/ancestry.ts`),
+  under the page-tree lock (`PAGE_TREE`, `write-footprint.ts`): any write moving a
+  page row to another page holds it (the checks require it, the mutators record
+  it). It makes a check trustworthy, it is not one. In-page writes never take it.
 
 ## With nothing selected, the caret's block IS the selection
 

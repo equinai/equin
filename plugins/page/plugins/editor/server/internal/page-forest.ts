@@ -9,7 +9,12 @@ import { _blocks } from "./tables";
 import { loadPagesBlocks, type BlockRow } from "./forest";
 import type { BlockReadExecutor } from "./page-id";
 import { reconcileDocRanks } from "./doc-rank";
-import { placedRows, writtenScopes } from "./write-footprint";
+import {
+  PAGE_TREE,
+  placedRows,
+  writtenScopes,
+  type LockScope,
+} from "./write-footprint";
 import { PAGE_BLOCK_TYPE } from "../../core";
 
 /**
@@ -38,6 +43,9 @@ export type PageScope = string | null;
  * can never collide with a real page's key by construction rather than by luck.
  */
 const WORKSPACE_ROOT_SCOPE = "\u0000workspace-root";
+
+/** Lock-key stand-in for {@link PAGE_TREE}, outside the block-id space likewise. */
+const PAGE_TREE_SCOPE = "\u0000page-tree";
 
 /**
  * 32-bit FNV-1a over the page id. A hash collision costs only extra
@@ -88,7 +96,7 @@ export interface PageForestCtx {
    * not this was called; calling it first avoids doing the work twice, and is
    * how a write names partitions its mutators cannot see (a purge's cascade).
    */
-  requireScopes(scopes: readonly PageScope[]): void;
+  requireScopes(scopes: readonly LockScope[]): void;
   /**
    * Work that must NOT hold the lock — re-push, reindex, notify fan-out, the
    * final read-back. Queued here and drained the moment the transaction commits,
@@ -110,10 +118,12 @@ export type ForestExecutor = NodePgDatabase;
 
 /** Thrown inside a run whose locks did not cover what it touches; never escapes. */
 class ScopesOutgrown extends Error {
-  constructor(readonly missing: readonly PageScope[]) {
+  constructor(readonly missing: readonly LockScope[]) {
     super(
       `page forest write needs locks it does not hold: ${missing
-        .map((s) => s ?? "the workspace root")
+        .map((s) =>
+          s === PAGE_TREE ? "the page tree" : (s ?? "the workspace root"),
+        )
         .join(", ")}`,
     );
   }
@@ -177,6 +187,9 @@ const MAX_RUNS = 8;
  * writes from reads on `ctx`, and touch nothing outside `ctx` that a rollback
  * would not undo.
  *
+ * The same mechanism takes the page-tree lock ({@link PAGE_TREE}) for a write
+ * that moves a page to another page, whether or not its caller named it.
+ *
  * Before the commit it also refuses any live row left under a trashed parent,
  * or on another page than its parent's ({@link assertRowsLanded}). With both
  * partitions held, neither can become true after the check.
@@ -201,18 +214,18 @@ const MAX_RUNS = 8;
  * write. Never pass one from a handler that does.
  */
 export async function withPageForest<T>(
-  scopes: PageScope | PageScope[],
+  scopes: LockScope | LockScope[],
   fn: (ctx: PageForestCtx) => Promise<T>,
   executor: ForestExecutor = db,
 ): Promise<{ value: T; watermark: string }> {
-  const requested = Array.isArray(scopes) ? scopes : [scopes];
-  // Only real pages have rows to load; the workspace-root scope names a sibling
-  // space, not a content set.
+  const requested: LockScope[] = Array.isArray(scopes) ? scopes : [scopes];
+  // Only real pages have rows to load; the workspace root names a sibling space
+  // and the page tree a relation, neither a content set.
   const pageIds = [
-    ...new Set(requested.filter((s): s is string => s !== null)),
+    ...new Set(requested.filter((s): s is string => typeof s === "string")),
   ];
 
-  const held = new Set<PageScope>(requested);
+  const held = new Set<LockScope>(requested);
   for (let run = 1; ; run++) {
     try {
       return await runLocked(held, pageIds, fn, executor);
@@ -231,7 +244,7 @@ export async function withPageForest<T>(
 
 /** One run of a forest write: one transaction, holding exactly `held`. */
 async function runLocked<T>(
-  held: ReadonlySet<PageScope>,
+  held: ReadonlySet<LockScope>,
   pageIds: string[],
   fn: (ctx: PageForestCtx) => Promise<T>,
   executor: ForestExecutor,
@@ -239,9 +252,15 @@ async function runLocked<T>(
   // Sorted and deduped by the key Postgres locks, not by page id: two ids may
   // hash to one key, and the deadlock proof is about the keys.
   const keys = [
-    ...new Set([...held].map((s) => pageLockKey(s ?? WORKSPACE_ROOT_SCOPE))),
+    ...new Set(
+      [...held].map((s) =>
+        pageLockKey(
+          s === PAGE_TREE ? PAGE_TREE_SCOPE : (s ?? WORKSPACE_ROOT_SCOPE),
+        ),
+      ),
+    ),
   ].sort((a, b) => a - b);
-  const requireScopes = (scopes: readonly PageScope[]): void => {
+  const requireScopes = (scopes: readonly LockScope[]): void => {
     const missing = scopes.filter((s) => !held.has(s));
     if (missing.length > 0) throw new ScopesOutgrown(missing);
   };

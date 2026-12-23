@@ -8,6 +8,7 @@ import { _blocks } from "./tables";
 import { liveBlocks } from "./live-blocks";
 import type { PageForestTx } from "./page-forest";
 import { markDocOrderDirty } from "./doc-order-dirty";
+import { recordPageMoved } from "./write-footprint";
 
 /**
  * Any drizzle executor these reads can ride on: the global handle (production),
@@ -125,6 +126,7 @@ export async function recomputePageIdSubtree(
     row: z.object({
       old_page_id: z.string().nullable(),
       page_id: z.string().nullable(),
+      type: z.string(),
     }),
     // sql-writes:hand-written — WITH RECURSIVE … UPDATE re-deriving page_id over a moved subtree
     query: sql`
@@ -160,9 +162,10 @@ export async function recomputePageIdSubtree(
     FROM resolved
     WHERE t.id = resolved.id
       AND t.page_id IS DISTINCT FROM resolved.page_id
-    RETURNING resolved.old_page_id, t.page_id
+    RETURNING resolved.old_page_id, t.page_id, t.type
   `,
   });
+  if (moved.some((r) => r.type === "page")) recordPageMoved(tx);
   markDocOrderDirty(
     tx,
     moved.flatMap((r) => [r.old_page_id, r.page_id]),

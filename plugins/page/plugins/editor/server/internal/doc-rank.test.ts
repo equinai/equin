@@ -667,15 +667,16 @@ describe("writer oracle: every structural writer keeps I-DR", () => {
             break;
           }
           case 9: {
-            // Restore a trash entry, whole. Ordered: the pick is seeded, and
-            // a heap's row order differs between a fresh and a reused database.
+            // Restore a trash entry, whole. Ordered by when it was trashed: the
+            // pick is seeded, and an entry's id is random. Refused (409) for a
+            // content block whose own page is still in the trash.
             const entries = await t.db
               .select()
               .from(_trashEntries)
-              .orderBy(_trashEntries.id);
+              .orderBy(_trashEntries.deletedAt, _trashEntries.rootEntityId);
             if (entries.length === 0) break;
-            await untrashBlocks(TrashEntrySchema.parse(pick(entries)), t.db);
-            tally("ok");
+            const entry = TrashEntrySchema.parse(pick(entries));
+            await tolerated(() => untrashBlocks(entry, t.db));
             break;
           }
           case 10: {

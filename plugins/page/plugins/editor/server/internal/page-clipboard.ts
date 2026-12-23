@@ -12,6 +12,7 @@ import {
   type PageScope,
 } from "./page-forest";
 import type { BlockReadExecutor } from "./page-id";
+import { PAGE_TREE } from "./write-footprint";
 import {
   insertBlocks,
   type NewBlockRow,
@@ -126,6 +127,9 @@ export async function readPageClaims(
     .from(_blocks)
     .where(inArray(_blocks.id, ids));
 
+  // A claim from another page moves in the page tree, so the chain above the
+  // destination is only settled under that lock (`assertNotIntoOwnSubtree`).
+  if (rows.some((r) => r.pageId !== destPageId)) ctx.requireScopes([PAGE_TREE]);
   const ancestors = await pageChainOf(ctx, destPageId);
   for (const row of rows) {
     if (row.type !== PAGE_BLOCK_TYPE) {
