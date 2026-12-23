@@ -154,6 +154,7 @@ function prepared(taskId: string): PreparedConversation {
     kind: "user",
     rawPrompt: "do the thing",
     launchTurn: { text: "do the thing", typedText: "do the thing" },
+    untypedDrafts: [],
     preprompt: undefined,
     statedMandate: undefined,
     workspace: {
@@ -249,6 +250,20 @@ async function untilSomeoneWaitsOnALock(): Promise<void> {
 }
 
 describe("launchArmedTask", () => {
+  test("what a fork's composer opens on is recorded with the conversation, beside its own prompt", async () => {
+    const taskId = await seedArmedTask();
+    const p = { ...prepared(taskId), untypedDrafts: ["a template's words"] };
+    expect(await launch(taskId, p)).toBe(true);
+    const { rows } = await t.db.execute(sql`
+      SELECT kind, state, text FROM conversation_turns
+      WHERE conversation_id = ${p.conversationId} ORDER BY created_at
+    `);
+    expect(rows).toEqual([
+      { kind: "launch", state: "held", text: "do the thing" },
+      { kind: "launch", state: "returned", text: "a template's words" },
+    ]);
+  });
+
   test("a launch that throws after createAttempt rolls back and leaves the task armed", async () => {
     const taskId = await seedArmedTask();
     const p = prepared(taskId);

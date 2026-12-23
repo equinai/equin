@@ -24,6 +24,7 @@ import {
   resumesStopped,
   SETTLED_TURN_STATES,
   staysOnStop,
+  takenBackLaunches,
   TurnKindSchema,
   typedTextOf,
 } from "../../core";
@@ -164,6 +165,39 @@ export async function acceptTurn(
     if (!existing) throw new Error(`turn ${turn.id} conflicted but is gone`);
     return { kind: "duplicate", turn: existing };
   });
+}
+
+/**
+ * Record texts put in this conversation's composer that no record here says a
+ * person typed: a fork's, whose source holds the rows, or a rewind's to a
+ * message another conversation sent or no row stands for. Each is a `launch`
+ * already `returned` — a prompt taken back, which is what a fork at the
+ * launch prompt opens on — so a message repeating its words counts as the
+ * user's only with a person-typed record (`takenBackLaunchesSaying`). One the
+ * conversation already holds as taken back is not written twice.
+ */
+export async function recordUntypedDrafts(
+  conversationId: string,
+  texts: readonly string[],
+  conn: NodePgDatabase = db,
+): Promise<void> {
+  const wanted = new Set(texts.filter((text) => text.trim() !== ""));
+  if (wanted.size === 0) return;
+  for (const { text } of takenBackLaunches(
+    await citableTurns(conversationId, conn),
+  ))
+    wanted.delete(text);
+  if (wanted.size === 0) return;
+  await conn.insert(_conversationTurns).values(
+    [...wanted].map((text) => ({
+      id: turnIdKind.mint(),
+      conversationId,
+      kind: "launch" as const,
+      text,
+      typedText: text,
+      state: "returned" as const,
+    })),
+  );
 }
 
 /** The row a repeated id already wrote — throws when it is another conversation's. */

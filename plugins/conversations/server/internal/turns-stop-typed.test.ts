@@ -26,12 +26,18 @@ import { withHostServices } from "@plugins/framework/plugins/server-core/core/te
 import { taskDerivedLayer } from "@plugins/tasks/plugins/tasks-core/server/testing";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
 import {
+  takenBackLaunchesSaying,
+  findUserTurnSaying,
   transcriptUuidOfTurn,
   turnIdKind,
   type TurnId,
   type TurnKind,
 } from "@plugins/conversations/plugins/turn-ledger/core";
-import { confirmTurn } from "@plugins/conversations/plugins/turn-ledger/server";
+import {
+  citableTurns,
+  confirmTurn,
+  recordUntypedDrafts,
+} from "@plugins/conversations/plugins/turn-ledger/server";
 import { partialFake } from "@plugins/framework/plugins/tooling/plugins/test-layout/core/testing";
 import { Runtime, type ConversationRuntime } from "./runtime";
 import { cutDraft } from "./turn-draft";
@@ -316,17 +322,100 @@ test("a rewind hands back a message by its kind, not its line's text", async () 
     string,
     string,
   ];
-  const draft = (messageSends: string[]) =>
-    withThrowaway(() =>
-      cutDraft({
-        messageSends,
-        messageText: "the line",
-      } as Parameters<typeof cutDraft>[0]),
-    );
-  expect(await draft([mine])).toBe("my words");
+  const draft = (messageSends: string[]) => cut(messageSends, "the line");
+  expect(await draft([mine])).toEqual({ text: "my words", untyped: [] });
   // A line the CLI merged the app's message into.
-  expect(await draft([mine, event])).toBe("my words");
-  expect(await draft([wrapUp])).toBe("");
-  // No row stands for it (a question's answer, a swept row): the line's text.
-  expect(await draft([crypto.randomUUID()])).toBe("the line");
+  expect((await draft([mine, event])).text).toBe("my words");
+  expect(await draft([wrapUp])).toEqual({ text: "", untyped: [] });
+  // No row stands for it (a question's answer, a swept row): the line's text,
+  // of which nothing is known to be the user's.
+  expect(await draft([crypto.randomUUID()])).toEqual({
+    text: "the line",
+    untyped: ["the line"],
+  });
+});
+
+/** The draft of a cut at the message these sends wrote. */
+const cut = (
+  messageSends: string[],
+  messageText: string,
+  into: string | null = null,
+) =>
+  withThrowaway(() =>
+    cutDraft({ messageSends, messageText, isAnswer: false }, into),
+  );
+
+const TEMPLATE = "Investigate the crash and fix the cause";
+
+/** What quoting `words` as the user's finds in `conv`, with no typed record. */
+const quoted = (conv: string, words: string) =>
+  withThrowaway(async () => findUserSaid(conv, words));
+
+async function findUserSaid(conv: string, words: string): Promise<boolean> {
+  const turns = await citableTurns(conv);
+  return (
+    findUserTurnSaying(turns, words) !== null &&
+    takenBackLaunchesSaying(turns, words).length === 0
+  );
+}
+
+/** The user sends `text` from `conv`'s composer and the agent takes it. */
+const sendFrom = (conv: string, text: string) =>
+  t.db.execute(sql`
+    INSERT INTO conversation_turns (id, conversation_id, kind, text, typed_text, state, prompt_uuid)
+    VALUES (${turnIdKind.mint()}, ${conv}, 'turn', ${text}, ${text}, 'accepted', ${crypto.randomUUID()})
+  `);
+
+test("a fork from a launch prompt records it, so its words are not the user's when sent", async () => {
+  const source = await runningTurns("fork-source", [
+    { kind: "launch", text: TEMPLATE },
+  ]);
+  const { conv: fork } = await runningTurns("fork-of-launch", []);
+  const draft = await cut([transcriptUuidOfTurn(source.ids[0]!)], TEMPLATE);
+  expect(draft).toEqual({ text: TEMPLATE, untyped: [TEMPLATE] });
+  await withThrowaway(async () => {
+    await recordUntypedDrafts(fork, draft.untyped);
+    // Said once, however often the same message is gone back to.
+    await recordUntypedDrafts(fork, draft.untyped);
+  });
+  expect((await withThrowaway(() => citableTurns(fork))).length).toBe(1);
+
+  await sendFrom(fork, `${TEMPLATE}, only on Safari please`);
+  expect(await quoted(fork, "fix the cause")).toBe(false);
+  expect(await quoted(fork, "only on Safari please")).toBe(true);
+});
+
+test("a fork from a message that repeats a launch prompt taken back carries that prompt's record", async () => {
+  const source = await runningTurns("fork-resent", [
+    { kind: "launch", text: TEMPLATE },
+    { kind: "turn", text: `${TEMPLATE}, quickly` },
+  ]);
+  await t.db.execute(
+    sql`UPDATE conversation_turns SET state = 'returned' WHERE id = ${source.ids[0]!}`,
+  );
+  expect(await cut([transcriptUuidOfTurn(source.ids[1]!)], "the line")).toEqual(
+    { text: `${TEMPLATE}, quickly`, untyped: [TEMPLATE] },
+  );
+});
+
+test("a rewind records only what its own ledger does not say", async () => {
+  const source = await runningTurns("rewind-source", [
+    { kind: "launch", text: TEMPLATE },
+  ]);
+  const line = [transcriptUuidOfTurn(source.ids[0]!)];
+  // Its own launch prompt: the row itself becomes `returned`.
+  expect((await cut(line, "the line", source.conv)).untyped).toEqual([]);
+  // A fork's transcript holds its source's lines: rewound to one there, the
+  // row is another conversation's.
+  expect((await cut(line, "the line", "conv-a-fork")).untyped).toEqual([
+    TEMPLATE,
+  ]);
+});
+
+test("a question's answer goes back to its form, so nothing is recorded", async () => {
+  const answer = { messageSends: [], messageText: "keep it", isAnswer: true };
+  expect(await withThrowaway(() => cutDraft(answer, null))).toEqual({
+    text: "keep it",
+    untyped: [],
+  });
 });

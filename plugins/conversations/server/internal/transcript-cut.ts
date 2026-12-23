@@ -36,6 +36,8 @@ export type CutResult =
       startsOver: boolean;
       /** Text of the removed message, to hand back to the prompt editor. */
       messageText: string;
+      /** The message is their answer to a question: it goes back to its form, not to the prompt editor. */
+      isAnswer: boolean;
       /** The sends that message's line holds: its own uuid, and those merged into it. */
       messageSends: string[];
       /** When the CLI wrote the removed message, or null when its line has no time. */
@@ -345,6 +347,7 @@ function cutAt(
     keptLines: startsOver ? [] : keptLines,
     startsOver,
     messageText,
+    isAnswer: userPromptText(target.obj) === null,
     messageSends: [target.uuid, ...mergedSendUuids(target.obj)].filter(
       (uuid) => uuid !== null,
     ),

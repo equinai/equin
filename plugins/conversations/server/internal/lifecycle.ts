@@ -81,6 +81,7 @@ import {
 } from "@plugins/conversations/plugins/workspace/server";
 import {
   acceptTurn,
+  recordUntypedDrafts,
   returnTurnsByPromptUuids,
   returnTurnsSince,
 } from "@plugins/conversations/plugins/turn-ledger/server";
@@ -256,6 +257,9 @@ export interface PreparedConversation {
   // `launch`), held from the commit on: the pane echoes it at once, and the
   // launch delivers it as its message (`launchWithHeldTurn`).
   launchTurn: { text: string; typedText: string } | undefined;
+  // A fork at a message: the texts its composer opens on that no record says a
+  // person typed (`CutDraft.untyped`), recorded with the conversation.
+  untypedDrafts: readonly string[];
   // The preprompt this conversation runs under, snapshotted on the commit —
   // the instructions every spawn of it appends to the system prompt.
   preprompt: ConversationPrepromptSnapshot | undefined;
@@ -333,6 +337,7 @@ export async function prepareConversation(
   // A fork's source's own mandate (null: it runs its task).
   let inheritedMandate: MandateId | null = null;
   let transcriptCopy: TranscriptCopy | undefined;
+  let untypedDrafts: readonly string[] = [];
   // `--fork-session`: the CLI copies the source's WHOLE history under a new id.
   let forkSession = false;
   if (opts.forkAtMessageUuid && !opts.forkFromConversationId) {
@@ -379,6 +384,8 @@ export async function prepareConversation(
           opts.forkAtMessageUuid,
         );
       }
+      // The cut message goes to the new conversation's composer.
+      untypedDrafts = (await cutDraft(located.cut, null)).untyped;
       if (located.cut.startsOver) {
         // From the first message nothing is kept: a fresh session in the same
         // worktree, with nothing to resume.
@@ -522,6 +529,7 @@ export async function prepareConversation(
     kind: opts.kind ?? "user",
     rawPrompt: opts.prompt,
     launchTurn,
+    untypedDrafts,
     preprompt,
     statedMandate,
     workspace,
@@ -621,6 +629,10 @@ export async function commitConversation(
       );
     }
   }
+
+  // A fork opens on its source's message, in its composer: who wrote it is
+  // recorded with the conversation, so it is never without it.
+  await recordUntypedDrafts(conv.id, p.untypedDrafts, queueTx);
 
   // Emit right after insert — the subscribers (title-gen, queue-rank, preprompt
   // snapshot) need only the row, never the live session — so it fires whether the
@@ -1314,7 +1326,7 @@ export async function previewRewind(
   if (!located.ok) return refuseRewind(located.reason);
   return {
     ok: true,
-    messageText: await cutDraft(located.cut),
+    messageText: (await cutDraft(located.cut, id)).text,
     losses: located.cut.losses,
     inPlace: located.isTail,
     turnRunning: isTurnRunning(row),
@@ -1380,6 +1392,12 @@ export async function rewindConversationAt(
   if (!located.ok) return refuseRewind(located.reason);
   if (!located.isTail) return refuseRewind("not-in-tail");
 
+  // Before the message leaves the transcript: its text is in the composer
+  // already, and a rewind that fails half-way must not leave it there with
+  // nothing to say who wrote it.
+  const draft = await cutDraft(located.cut, id);
+  await recordUntypedDrafts(id, draft.untyped);
+
   const { startsOver } = located.cut;
   await rename(located.path, backupPath);
   // Back to the first message there is nothing to keep: no file, and the agent
@@ -1411,5 +1429,5 @@ export async function rewindConversationAt(
   });
   await setConversationHibernated(id, null);
 
-  return { ok: true, rewindText: await cutDraft(located.cut) };
+  return { ok: true, rewindText: draft.text };
 }

@@ -24,7 +24,8 @@ export {
 export {
   CITABLE_TURN_KINDS,
   findLaunchTurnSaying,
-  findTakenBackLaunchSaying,
+  takenBackLaunchesSaying,
+  takenBackLaunches,
   findUserTurnSaying,
   saysWords,
   USER_WORDS_TURN_KINDS,

@@ -12,6 +12,7 @@ export {
   citableTurns,
   confirmTurn,
   pendingTurnsSince,
+  recordUntypedDrafts,
   dropTypedTurns,
   getTurn,
   hasHeldTurns,

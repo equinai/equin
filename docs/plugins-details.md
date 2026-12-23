@@ -24876,9 +24876,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `report-kind` "conversation-stuck-turn"
       - `report-kind` "held-turn-undelivered"
       - `resource.declare` "conversations.partial-message"
-    - Uses: 102 symbols — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
+    - Uses: 104 symbols — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
       - `tasks/tasks-core` ×30
-      - `conversations/turn-ledger` ×18
+      - `conversations/turn-ledger` ×20
       - `conversations/transcript-watcher` ×7
       - `tasks/auto-start` ×6
       - `conversations/conversation-preprompt` ×3
@@ -32551,6 +32551,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `listHeldTurns`
           - `onStatusEvidence`
           - `pendingTurnsSince`
+          - `recordUntypedDrafts`
           - `resolvePromptSubmit`
           - `returnHeldTurns`
           - `returnTurnsByPromptUuids`
@@ -32593,7 +32594,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CITABLE_TURN_KINDS`
           - `conversationTurns`
           - `findLaunchTurnSaying`
-          - `findTakenBackLaunchSaying`
           - `findUserTurnSaying`
           - `isFromPerson`
           - `LedgerTurnSchema`
@@ -32605,6 +32605,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SETTLED_TURN_STATES`
           - `splitQuestionWithdrawn`
           - `staysOnStop`
+          - `takenBackLaunches`
+          - `takenBackLaunchesSaying`
           - `transcriptUuidOfTurn`
           - `turnIdKind`
           - `TurnKindSchema`
@@ -81894,9 +81896,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2/prompts.promptField`
           - `conversations/turn-ledger.CitableTurn`
           - `conversations/turn-ledger.findLaunchTurnSaying`
-          - `conversations/turn-ledger.findTakenBackLaunchSaying`
           - `conversations/turn-ledger.findUserTurnSaying`
           - `conversations/turn-ledger.saysWords`
+          - `conversations/turn-ledger.takenBackLaunchesSaying`
           - `fields/json/config.jsonField`
           - `fields/text/config.textField`
           - `ids.defineIdKind`

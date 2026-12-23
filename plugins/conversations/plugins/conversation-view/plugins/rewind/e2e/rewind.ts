@@ -17,6 +17,7 @@
 import {
   agentFetch,
   boot,
+  openDeployDb,
   pathUrl,
   report,
   requireArg,
@@ -193,6 +194,18 @@ async function rewindThroughUi(
   );
 }
 
+const db = openDeployDb();
+/** The prompts recorded as put in the conversation's composer, not typed there. */
+const untypedOf = async (id: string) =>
+  (
+    await db.query<{ text: string }>(
+      `SELECT text FROM conversation_turns
+        WHERE conversation_id = $1 AND kind = 'launch' AND state = 'returned'
+        ORDER BY created_at`,
+      [id],
+    )
+  ).map((row) => row.text);
+
 const RECALL =
   "List every word I asked you to remember so far. Reply with the words only.";
 const created: string[] = [];
@@ -244,10 +257,27 @@ try {
     launchedFrom: "conversations.conversation-view.rewind",
   });
   created.push(fork.id);
+  r.ok(
+    "a fork from a message the user sent records nothing against it",
+    (await untypedOf(fork.id)).length === 0,
+  );
   const forkAnswer = await ask(fork.id, RECALL, 2);
   r.note(`fork answered: ${JSON.stringify(forkAnswer)}`);
   r.ok("the fork remembers APPLE", /apple/i.test(forkAnswer));
   r.ok("the fork never saw BANANA", !/banana/i.test(forkAnswer));
+  // The fork's transcript holds its source's first line: rewound to it there,
+  // the row that says it is a launch prompt is the source's.
+  await awaitStatus(fork.id, "waiting");
+  const forkApple = await previewOf(fork.id, apple.uuid);
+  r.ok("the fork can go back to its source's line", forkApple.ok);
+  if (forkApple.ok && forkApple.inPlace) {
+    await post(`/api/conversations/${fork.id}/rewind`, { uuid: apple.uuid });
+    const inFork = await untypedOf(fork.id);
+    r.ok(
+      `rewound there, the fork records the prompt too (got ${JSON.stringify(inFork)})`,
+      inFork.length === 1 && inFork[0]!.includes("APPLE"),
+    );
+  } else r.note("not in place there: only a fork can go back to it");
   r.ok(
     "the original still holds both messages",
     (await userRows(conv.id)).length === 2,
@@ -305,6 +335,11 @@ try {
     launchedFrom: "conversations.conversation-view.rewind",
   });
   created.push(blankFork.id);
+  const carried = await untypedOf(blankFork.id);
+  r.ok(
+    `a fork from the launch prompt records it as not typed by the user (got ${JSON.stringify(carried)})`,
+    carried.length === 1 && carried[0]!.includes("APPLE"),
+  );
   const blankForkAnswer = await ask(blankFork.id, RECALL, 1);
   r.note(
     `fork from the first message answered: ${JSON.stringify(blankForkAnswer)}`,
@@ -351,4 +386,5 @@ try {
     });
   }
 }
+await db.close();
 await r.finish();

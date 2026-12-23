@@ -7,7 +7,9 @@ import { z } from "zod";
  * - `push-and-exit` — the configured wrap-up prompt;
  * - `launch` — the prompt a conversation was launched with, recorded with the
  *   conversation itself and delivered as its launch message — so it echoes
- *   from the moment the conversation exists, like any held turn;
+ *   from the moment the conversation exists, like any held turn. One born
+ *   `returned` was never sent: text a fork or a rewind put in the composer that
+ *   no record says a person typed (`recordUntypedDrafts`);
  * - `event` — something the app tells the agent: what happened elsewhere, for
  *   a watching agent (tasks/orchestration/watch), another agent's message, or
  *   that the error which stopped it is over (runtime-sdk's resume). The sender

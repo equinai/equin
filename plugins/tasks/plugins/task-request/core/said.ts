@@ -1,6 +1,6 @@
 import {
   findLaunchTurnSaying,
-  findTakenBackLaunchSaying,
+  takenBackLaunchesSaying,
   findUserTurnSaying,
   saysWords,
   type CitableTurn,
@@ -77,8 +77,11 @@ export function findSaid(words: string, from: SaidSources): SaidLookup {
     );
   const turn = findUserTurnSaying(from.turns, words);
   if (turn !== null) {
-    const takenBack = findTakenBackLaunchSaying(from.turns, words);
-    if (takenBack !== null && typedFor(takenBack) === undefined)
+    const takenBack = takenBackLaunchesSaying(from.turns, words);
+    if (
+      takenBack.length > 0 &&
+      !takenBack.some((launch) => typedFor(launch) !== undefined)
+    )
       return { kind: "missing", inLaunchPrompt: true };
     return { kind: "found", evidence: { kind: "turn", turnId: turn.id } };
   }

@@ -22,7 +22,7 @@ export const USER_WORDS_TURN_KINDS = [
  * the conversation's life by the retention sweep (a `turn` once accepted, the
  * `launch` however it settled): the user's own messages
  * ({@link USER_WORDS_TURN_KINDS}) and the launch prompt (one per
- * conversation).
+ * conversation, plus what a fork or a rewind recorded: `recordUntypedDrafts`).
  */
 export const CITABLE_TURN_KINDS = [
   ...USER_WORDS_TURN_KINDS,
@@ -32,7 +32,7 @@ export const CITABLE_TURN_KINDS = [
 /**
  * A settled turn of {@link CITABLE_TURN_KINDS}, as a claim is checked against
  * it. Only an `accepted` one is evidence; a launch prompt the user took back
- * says whose words a later message may hold ({@link findTakenBackLaunchSaying}).
+ * says whose words a later message may hold ({@link takenBackLaunchesSaying}).
  */
 export interface CitableTurn {
   id: TurnId;
@@ -60,16 +60,22 @@ export function saysWords(text: string, words: string): boolean {
  */
 const APP_TOKEN_RE =
   /<([a-z]+(?:-[a-z]+)+)(?:\s+[\w-]+="[^"]*")*\s*>[\s\S]*?<\/\1>/g;
+/**
+ * A markdown quote line (`> …`): the transcript's Quote action copies an
+ * agent's reply into the message this way. One typed by hand is dropped too.
+ */
+const QUOTE_LINE_RE = /^[ \t]*>.*$/gm;
 const CUT = "\u0000";
 
 /** The runs of a message the user wrote: what stands between its
- *  `<ui-context>` chips and other app tokens. */
+ *  `<ui-context>` chips, other app tokens and quoted lines. */
 function writtenRuns(text: string): string[] {
   return splitUiContext(text).flatMap((part) =>
     part.kind === "tag"
       ? []
       : (part.kind === "text" ? part.text : part.raw)
           .replace(APP_TOKEN_RE, CUT)
+          .replace(QUOTE_LINE_RE, CUT)
           .split(CUT),
   );
 }
@@ -116,21 +122,25 @@ export function findLaunchTurnSaying(
 }
 
 /**
- * The launch prompt the user took back (Stop, a rewind, a failed launch copied
- * to the draft), when it holds `words`. Its text went to the composer, so a
+ * The launch prompts whose text went to this conversation's composer: its own,
+ * taken back (Stop, a rewind, a failed launch copied to the draft), and what a
+ * fork or a rewind put there from elsewhere (`recordUntypedDrafts`).
+ */
+export function takenBackLaunches(
+  turns: readonly CitableTurn[],
+): CitableTurn[] {
+  return turns.filter((t) => t.kind === "launch" && t.state !== "accepted");
+}
+
+/**
+ * Those of {@link takenBackLaunches} that hold `words`. Their text went to
+ * the composer, so a
  * message sent since may repeat it: such words are the user's only if a person
  * typed them for the task, exactly as in the prompt itself.
  */
-export function findTakenBackLaunchSaying(
+export function takenBackLaunchesSaying(
   turns: readonly CitableTurn[],
   words: string,
-): CitableTurn | null {
-  return (
-    turns.find(
-      (t) =>
-        t.kind === "launch" &&
-        t.state !== "accepted" &&
-        saysWords(t.text, words),
-    ) ?? null
-  );
+): CitableTurn[] {
+  return takenBackLaunches(turns).filter((t) => saysWords(t.text, words));
 }

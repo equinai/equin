@@ -61,6 +61,14 @@ describe("findSaid", () => {
     expect(findSaid("what is this", sources).kind).toBe("found");
   });
 
+  test("an agent's reply quoted into a message is not the user's words", () => {
+    const text = `Rebase\n\n > ${SAID}\n>\n> and the theme\n\nWe should have this too, 3 > 2`;
+    const sources = from({ turns: [turn("turn", text)] });
+    expect(findSaid(SAID, sources).kind).toBe("missing");
+    expect(findSaid("and the theme", sources).kind).toBe("missing");
+    expect(findSaid("have this too, 3 > 2", sources).kind).toBe("found");
+  });
+
   test("a launch prompt counts only with the words a person typed", () => {
     const launch = turn("launch", `Investigate the crash. ${SAID}`);
     expect(findSaid(SAID, from({ turns: [launch] }))).toEqual({
@@ -97,6 +105,19 @@ describe("findSaid", () => {
       kind: "found",
       evidence: { kind: "turn", turnId: message.id },
     });
+  });
+
+  test("of several prompts back in the composer, one with a typed record is enough", () => {
+    const turns = [
+      turn("turn", SAID),
+      turn("launch", `Rewritten: ${SAID}`, "returned"),
+      turn("launch", `Task: ${SAID} today`, "returned"),
+    ];
+    const row = typed({ source: "description", forText: `${SAID} today` });
+    expect(findSaid(SAID, from({ turns })).kind).toBe("missing");
+    expect(findSaid(SAID, from({ turns, personWords: [row] })).kind).toBe(
+      "found",
+    );
   });
 
   test("words typed into the description hold after an edit only if the prompt held that text", () => {

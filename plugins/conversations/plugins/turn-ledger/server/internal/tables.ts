@@ -11,7 +11,8 @@ import { ledgerTurnsEntityRef } from "../../core";
 // One row per turn sent to an agent — every sender (the prompt input, a held
 // turn's delivery, Push & Exit, a question's answer) goes through the ledger,
 // so there is no turn the app typed without a row. `state` is the lifecycle in
-// core/schemas.ts, moved only by `applyTurnEvent` (store.ts).
+// core/schemas.ts, moved only by `applyTurnEvent` (store.ts). One exception: a
+// `launch` born `returned` was never sent (`recordUntypedDrafts`).
 //
 // `text` is what the user wrote, raw (attachment refs unresolved) — the draft
 // a returned turn goes back to, and what `conversation.userTurnSent` carries.

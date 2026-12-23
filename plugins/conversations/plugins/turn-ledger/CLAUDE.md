@@ -241,8 +241,15 @@ ends it through the same evidence signal.
   interrupts. A turn queued behind a running one is not waited for.
 - **A `launch` taken back** does not say who wrote it, and its text went to the
   composer: a quote it holds is the user's only when a person typed it for the
-  task (`findTakenBackLaunchSaying`, task-request's `findSaid`), so the
+  task (`takenBackLaunchesSaying`, task-request's `findSaid`), so the
   retention sweep keeps it.
+- **A draft from another conversation carries that record** (`cutDraft` →
+  `recordUntypedDrafts`): a fork's composer opens on a message whose rows are
+  its source's, and a transcript copied from a source can be rewound to one. The
+  launch prompt it is, or repeats, is written here as a `launch` row born
+  `returned`; so is the line's text when no row stands for it (older than the
+  ledger, swept, its conversation deleted): nothing of it is known to be the
+  user's. A fork writes it in the transaction that creates the conversation.
 - **Rewind** (conversations `rewindConversationAt`; what it and a fork hand to
   the composer is `cutDraft`, by the same table): `returnTurnsByPromptUuids`
   returns every turn whose transcript line the cut removed, by uuid (the cut's
@@ -338,6 +345,7 @@ against what a person typed for the task).
     - `listHeldTurns`
     - `onStatusEvidence`
     - `pendingTurnsSince`
+    - `recordUntypedDrafts`
     - `resolvePromptSubmit`
     - `returnHeldTurns`
     - `returnTurnsByPromptUuids`
@@ -380,7 +388,6 @@ against what a person typed for the task).
     - `CITABLE_TURN_KINDS`
     - `conversationTurns`
     - `findLaunchTurnSaying`
-    - `findTakenBackLaunchSaying`
     - `findUserTurnSaying`
     - `isFromPerson`
     - `LedgerTurnSchema`
@@ -392,6 +399,8 @@ against what a person typed for the task).
     - `SETTLED_TURN_STATES`
     - `splitQuestionWithdrawn`
     - `staysOnStop`
+    - `takenBackLaunches`
+    - `takenBackLaunchesSaying`
     - `transcriptUuidOfTurn`
     - `turnIdKind`
     - `TurnKindSchema`
