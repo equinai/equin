@@ -21,6 +21,8 @@ export {
   MAX_PROTOCOL_LENGTH,
 } from "./first-byte";
 export type { FirstByteSplit, NavigationTimingFields } from "./first-byte";
+export { createFrameWatch, FRAME_WATCH_BEAT_MS } from "./frame-watch";
+export type { FramelessStretch, FrameWatch } from "./frame-watch";
 export { RESOURCE_TIMING_BUFFER_SIZE } from "./resource-timing";
 export {
   FIRST_HIDDEN_GLOBAL,

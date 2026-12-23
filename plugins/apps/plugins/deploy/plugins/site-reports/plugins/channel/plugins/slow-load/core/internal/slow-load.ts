@@ -66,12 +66,16 @@ export interface LoadMilestones {
  * - `server` — waiting for the document's first byte (network + server);
  * - `first-paint` — first byte → first paint (downloading and running the
  *   page's code and styles);
+ * - `no-frame` — the content was committed and the browser drew no frame for
+ *   it, with nothing of the page's in the way (the split's `frameless.freeMs`):
+ *   an occluded window, a driven browser that draws on demand, a stuck GPU;
  * - `app-ready` — first paint → the route's content (the app booting).
  * - `not-ready` — the visitor hid or left the page before it was ready.
  */
 export const SLOW_LOAD_PHASES = [
   "server",
   "first-paint",
+  "no-frame",
   "app-ready",
   "not-ready",
 ] as const;
@@ -128,16 +132,31 @@ export const SlowPageLoadPayloadSchema = z
   .strict();
 export type SlowPageLoadPayload = z.infer<typeof SlowPageLoadPayloadSchema>;
 
+/**
+ * A `first-paint` load whose largest stretch was the browser drawing no frame,
+ * the page's own part of the wait (its files and code, a render-blocking file, a
+ * thread that did not answer) being shorter, is `no-frame`. Still a slow load, reported.
+ */
+function phaseWithSplit(p: SlowPageLoadPayload, split: LoadSplit) {
+  const freeMs = split.frameless?.freeMs ?? 0;
+  const ttfb = p.ttfbMs ?? 0;
+  const own = (p.fcpMs ?? 0) - ttfb - freeMs;
+  return p.phase === "first-paint" && freeMs > Math.max(ttfb, own)
+    ? "no-frame"
+    : p.phase;
+}
+
 /** A verdict's payload with the split of the time the visitor waited. */
 export function withLoadSplit(
   payload: SlowPageLoadPayload,
-  read: (untilMs: number) => LoadSplit,
+  read: (untilMs: number, shownAtMs: number) => LoadSplit,
 ): SlowPageLoadPayload {
   const untilMs = payload.readyMs ?? payload.hiddenAtMs;
   // The split reads the page's own clock (navigation start = 0).
-  return untilMs === null
-    ? payload
-    : { ...payload, split: read((payload.shownAtMs ?? 0) + untilMs) };
+  if (untilMs === null) return payload;
+  const shownAtMs = payload.shownAtMs ?? 0;
+  const split = read(shownAtMs + untilMs, shownAtMs);
+  return { ...payload, phase: phaseWithSplit(payload, split), split };
 }
 
 /** A measured instant as whole positive ms, or null (analytics' `loadMs`). */
@@ -289,7 +308,7 @@ export function judgeLoad(
 const MOBILE_OSES: ReadonlySet<StallClient["os"]> = new Set(["ios", "android"]);
 
 /**
- * One row per (phase, phone or not): a bounded set of eight, each counting
+ * One row per (phase, phone or not): a bounded set of ten, each counting
  * every slow load of its kind, its latest sample the row's payload and path.
  */
 export function slowPageLoadFingerprint(p: SlowPageLoadPayload): string {
@@ -299,6 +318,7 @@ export function slowPageLoadFingerprint(p: SlowPageLoadPayload): string {
 const PHASE_WORDS: Record<SlowLoadPhase, string> = {
   server: "mostly before the first byte",
   "first-paint": "mostly before the first paint",
+  "no-frame": "mostly the browser drawing no frame",
   "app-ready": "mostly the app starting after the first paint",
   "not-ready": "hidden before it was ready",
 };

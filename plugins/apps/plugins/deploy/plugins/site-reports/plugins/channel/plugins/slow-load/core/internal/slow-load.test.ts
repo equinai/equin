@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { buildLoadSplit } from "./load-split";
 import {
   judgeHiddenLoad,
   judgeLoad,
@@ -260,12 +261,25 @@ describe("judgeLoad — only what the visitor could see is judged", () => {
       "[prerendered: shown 2.0 s into its load; times from then, the split's from the navigation]",
     );
     // Its split covers the page's own clock up to ready.
-    let until = -1;
-    withLoadSplit(v.payload, (ms) => {
-      until = ms;
-      return null as never;
+    const asked: number[][] = [];
+    withLoadSplit(v.payload, (until, shownAtMs) => {
+      asked.push([until, shownAtMs]);
+      return buildLoadSplit(
+        {
+          origin: "https://equin.ai",
+          documentEndMs: null,
+          resources: [],
+          longTasks: null,
+          frameless: null,
+          blockingTold: true,
+          spans: [],
+          openSpans: [],
+          retries: 0,
+        },
+        until,
+      );
     });
-    expect(until).toBe(13_000);
+    expect(asked).toEqual([[13_000, 2_000]]);
   });
 
   test("a prerender still loading when shown, not yet ready: pending", () => {

@@ -42,6 +42,8 @@ function records(over: Partial<LoadRecords> = {}): LoadRecords {
     documentEndMs: 90,
     resources: [],
     longTasks: null,
+    frameless: null,
+    blockingTold: true,
     spans: [],
     openSpans: [],
     retries: 0,
@@ -272,6 +274,90 @@ describe("buildLoadSplit", () => {
   });
 });
 
+describe("frames the browser did not draw", () => {
+  // equin.ai, 2026-12-23: content at 3.9 s, no paint until 25.0 s, every file
+  // cached; the thread stopped for the last 11.1 s, no long task in the record.
+  const demo = { ttfbMs: 56, fcpMs: 24_984, readyMs: 24_984 };
+  const stretch = { startMs: 5_300, endMs: 24_980, threadHeld: [] };
+  const filed = (over: Partial<LoadRecords>) =>
+    withLoadSplit(judgeReadyLoad(demo, ctx)!, (until) =>
+      buildLoadSplit(
+        records({ longTasks: [], frameless: stretch, ...over }),
+        until,
+      ),
+    );
+
+  test("with the thread free, the load is the browser's: phase no-frame", () => {
+    const p = filed({});
+    expect(p.split?.frameless).toEqual({
+      startMs: 5_300,
+      ms: 19_680,
+      threadMs: 0,
+      freeMs: 19_680,
+    });
+    expect(p.phase).toBe("no-frame");
+    expect(SlowPageLoadPayloadSchema.parse(p)).toEqual(p);
+    expect(slowPageLoadSummary(p).slice(0, 300)).toContain(
+      "no frame 5.3 s–25.0 s",
+    );
+  });
+
+  test("a thread that did not answer is never the browser's, though no long task says so", () => {
+    const threadHeld = [{ startMs: 13_880, endMs: 24_980 }];
+    for (const longTasks of [[], null]) {
+      const p = filed({ longTasks, frameless: { ...stretch, threadHeld } });
+      expect(p.split?.frameless).toMatchObject({
+        threadMs: 11_100,
+        freeMs: 8_580,
+      });
+      expect(p.phase).toBe("first-paint");
+      expect(slowPageLoadSummary(p).slice(0, 300)).toContain(
+        "(thread busy or stopped 11.1 s)",
+      );
+    }
+  });
+
+  test("nor is our own run of tasks the beat could not tell from jitter", () => {
+    const longTasks = Array.from({ length: 120 }, (_, i) => ({
+      startMs: 5_300 + i * 149,
+      durationMs: 149,
+      name: "self",
+    }));
+    const p = filed({ longTasks });
+    expect(p.split?.frameless?.freeMs).toBe(1_800);
+    expect(p.phase).toBe("first-paint");
+    // A stop only the beat saw, half of it under those tasks: counted once.
+    const both = filed({
+      longTasks: longTasks.slice(0, 60),
+      frameless: {
+        ...stretch,
+        threadHeld: [{ startMs: 9_770, endMs: 18_710 }],
+      },
+    });
+    expect(both.split?.frameless?.threadMs).toBe(13_410);
+  });
+
+  test("nor is a file of ours that blocks rendering, nor one the browser cannot name", () => {
+    const blocked = filed({
+      resources: [
+        file(`${origin}/a.css`, 100, 24_900, {
+          renderBlockingStatus: "blocking",
+        }),
+      ],
+    });
+    expect(blocked.phase).toBe("first-paint");
+    expect(blocked.split?.frameless?.freeMs).toBe(80);
+    const untold = filed({ blockingTold: false });
+    expect(untold.phase).toBe("first-paint");
+    expect(untold.split?.frameless?.freeMs).toBeNull();
+  });
+
+  test("a report filed before frames were watched still parses", () => {
+    const { frameless: _f, ...old } = buildLoadSplit(records(), 5_000);
+    expect(LoadSplitSchema.parse(old).frameless).toBeNull();
+  });
+});
+
 describe("withLoadSplit", () => {
   test("is read up to ready, or up to the hide", () => {
     const asked: number[] = [];
@@ -334,7 +420,7 @@ describe("withLoadSplit", () => {
     ).toBeLessThan(SITE_REPORT_LIMITS.maxDataBytes);
     const kept = slowPageLoadSummary(payload).slice(0, 300);
     expect(kept).toContain("12 files 0.1 MB in by 30.0 s");
-    expect(kept).toContain("CPU 1.2 s");
+    expect(kept).toContain("long tasks 1.2 s");
     expect(kept).toContain("retried 2×");
   });
 });

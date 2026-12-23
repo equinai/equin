@@ -25,6 +25,7 @@ import {
   firstByteSplit,
   type FirstByteSplit,
 } from "../../core";
+import { watchFramesUntilPaint } from "./frame-watch";
 
 const spans: BootSpan[] = [];
 const longTasks: LongTask[] = [];
@@ -106,6 +107,7 @@ function emitUserTiming(span: BootSpan): void {
 export function recordBootSpan(span: BootSpan): void {
   spans.push(span);
   emitUserTiming(span);
+  if (span.id === ROUTE_CONTENT_COMMIT_ID) watchFramesUntilPaint(span.startMs);
   notify();
 }
 

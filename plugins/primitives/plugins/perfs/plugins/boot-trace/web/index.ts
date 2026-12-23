@@ -8,8 +8,10 @@ export type {
   AssetTiming,
   BootTrace,
   FirstByteSplit,
+  FramelessStretch,
   PageShown,
 } from "../core";
+export { readFramelessStretch } from "./internal/frame-watch";
 export { readPageShown, subscribePageShown } from "./internal/page-shown";
 export {
   startBootSpan,

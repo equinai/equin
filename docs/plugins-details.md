@@ -5435,6 +5435,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `apps/deploy/site-reports/channel.countPageDrop`
                       - `primitives/perfs/boot-trace.getBootTrace`
                       - `primitives/perfs/boot-trace.readFirstByteSplit`
+                      - `primitives/perfs/boot-trace.readFramelessStretch`
                       - `primitives/perfs/boot-trace.readOpenBootSpans`
                       - `primitives/perfs/boot-trace.readPageShown`
                       - `primitives/perfs/boot-trace.subscribeBootTrace`
@@ -5450,6 +5451,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/perfs/boot-trace.BootSpan`
                       - `primitives/perfs/boot-trace.connectionTimed`
                       - `primitives/perfs/boot-trace.FirstByteSplit`
+                      - `primitives/perfs/boot-trace.FramelessStretch`
                       - `primitives/perfs/boot-trace.LongTask`
                       - `primitives/perfs/boot-trace.MAX_PROTOCOL_LENGTH`
                       - `primitives/perfs/boot-trace.MODULE_EVAL_ID`
@@ -72421,6 +72423,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `BootSpan`
               - `BootTrace`
               - `FirstByteSplit`
+              - `FramelessStretch`
               - `LongTask`
               - `NavTiming`
               - `PageShown`
@@ -72429,6 +72432,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `getBootTrace`
               - `markBootInstant`
               - `readFirstByteSplit`
+              - `readFramelessStretch`
               - `readOpenBootSpans`
               - `readPageShown`
               - `recordBootSpan`
@@ -72447,6 +72451,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `BootTimingDetail`
               - `BootTrace`
               - `FirstByteSplit`
+              - `FramelessStretch`
+              - `FrameWatch`
               - `LongTask`
               - `NavigationTimingFields`
               - `NavTiming`
@@ -72457,11 +72463,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `BOOT_PLUGIN_TIMING_PREFIX`
               - `BOOT_TIMING_PREFIX`
               - `connectionTimed`
+              - `createFrameWatch`
               - `DEFERRED_LOAD_COMPLETE_ID`
               - `FIRST_BYTE_GAPS`
               - `FIRST_DATA_COMMIT_ID`
               - `FIRST_HIDDEN_GLOBAL`
               - `firstByteSplit`
+              - `FRAME_WATCH_BEAT_MS`
               - `MAX_PROTOCOL_LENGTH`
               - `MODULE_EVAL_ID`
               - `pageShown`

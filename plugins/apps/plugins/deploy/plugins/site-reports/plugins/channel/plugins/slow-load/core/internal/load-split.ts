@@ -5,6 +5,7 @@ import {
   RESOURCE_TIMING_BUFFER_SIZE,
   ROUTE_CONTENT_COMMIT_ID,
   type BootSpan,
+  type FramelessStretch,
   type LongTask,
 } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/core";
 
@@ -50,7 +51,8 @@ const SlowFileSchema = z
  *   download (below), or the device evaluating it;
  * - `contentMs` long after `codeRanMs` — the boot waited (`waitingOn`, `spans`);
  * - the first paint long after `contentMs` — the content was committed and
- *   not painted: the main thread (`mainThread`), or the browser drew no frame.
+ *   not painted: the main thread (`mainThread`, `frameless.threadMs`), or the browser
+ *   drew no frame (`frameless`).
  * Then, inside it:
  * - a late `documentEndMs` — the document's own download;
  * - a late `lastFileEndMs` — the files: all of them (`bytes` over the time),
@@ -86,7 +88,30 @@ export const LoadSplitSchema = z
      */
     filesTruncated: z.boolean(),
     slowest: z.array(SlowFileSchema).max(MAX_NAMED),
-    /** Null where the browser has no Long Tasks API (Firefox, Safari). */
+    /**
+     * The longest stretch between the content commit and the first paint in
+     * which the browser drew no frame. `threadMs`: the part of it the page's
+     * thread did not answer (running code, or stopped), by the page's own
+     * beat or the browser's long tasks. `freeMs`: the part nothing of the page's explains — the thread
+     * free, every render-blocking file in; null where the browser does not say
+     * which files block (Safari, older Firefox). Null when not watched (no content commit,
+     * painted before it, paint untimed), and on reports filed before it was
+     * recorded.
+     */
+    frameless: z
+      .object({
+        startMs: CountSchema,
+        ms: CountSchema,
+        threadMs: CountSchema,
+        freeMs: CountSchema.nullable(),
+      })
+      .strict()
+      .nullable()
+      .default(null),
+    /**
+     * The Long Tasks API's record: tasks ≥ 50 ms. 0 is "it reported none", not
+     * an idle thread. Null where the browser has none (Firefox, Safari).
+     */
     mainThread: z
       .object({ busyMs: CountSchema, longestMs: CountSchema })
       .strict()
@@ -119,7 +144,10 @@ export type ResourceFields = Pick<
   | "responseEnd"
   | "transferSize"
   | "nextHopProtocol"
->;
+> & {
+  /** `blocking`: no frame is drawn before it ends. Absent in Safari. */
+  renderBlockingStatus?: string;
+};
 
 export interface LoadRecords {
   /** The page's origin: only its own files are named. */
@@ -129,6 +157,10 @@ export interface LoadRecords {
   resources: readonly ResourceFields[];
   /** Null where the browser has no Long Tasks API. */
   longTasks: readonly LongTask[] | null;
+  /** The longest stretch with no frame drawn, from content to paint, while shown (boot-trace). */
+  frameless: FramelessStretch | null;
+  /** Whether the browser says which files block rendering (`renderBlockingStatus`). */
+  blockingTold: boolean;
   spans: readonly BootSpan[];
   openSpans: readonly { id: string; startMs: number }[];
   retries: number;
@@ -192,6 +224,51 @@ function slowFile(
   };
 }
 
+/** The ms of `[fromMs, toMs]` any of the intervals covers, overlaps once. */
+function coveredMs(
+  intervals: readonly { startMs: number; endMs: number }[],
+  fromMs: number,
+  toMs: number,
+): number {
+  let total = 0;
+  let at = fromMs;
+  for (const i of [...intervals].sort((a, b) => a.startMs - b.startMs)) {
+    const start = Math.max(i.startMs, at);
+    const end = Math.min(i.endMs, toMs);
+    if (end <= start) continue;
+    total += end - start;
+    at = end;
+  }
+  return total;
+}
+
+/** The frameless stretch, and how much of it nothing of the page's explains. */
+function framelessOf(records: LoadRecords): LoadSplit["frameless"] {
+  if (records.frameless === null) return null;
+  const { startMs, endMs, threadHeld } = records.frameless;
+  const tasks = (records.longTasks ?? []).map((t) => ({
+    startMs: t.startMs,
+    endMs: t.startMs + t.durationMs,
+  }));
+  // Both records: the beat misses a run of tasks shorter than it can tell from
+  // jitter, the browser's may miss anything.
+  const heldFrom = (fromMs: number) =>
+    coveredMs([...threadHeld, ...tasks], fromMs, endMs);
+  // The browser lists a file only once it ended: one still in flight (a load
+  // hidden before it painted) is not seen here, and leaves its wait in freeMs.
+  const drawableMs = records.resources
+    .filter((r) => r.renderBlockingStatus === "blocking")
+    .reduce((at, r) => Math.max(at, Math.min(r.responseEnd, endMs)), startMs);
+  return {
+    startMs: whole(startMs),
+    ms: whole(endMs - startMs),
+    threadMs: whole(heldFrom(startMs)),
+    freeMs: records.blockingTold
+      ? whole(endMs - drawableMs - heldFrom(drawableMs))
+      : null,
+  };
+}
+
 /** The split of the load up to `untilMs`, from the browser's records. PURE. */
 export function buildLoadSplit(
   records: LoadRecords,
@@ -230,6 +307,7 @@ export function buildLoadSplit(
       )
       .slice(0, MAX_NAMED)
       .map((r) => slowFile(r, origin)),
+    frameless: framelessOf(records),
     mainThread: tasks
       ? {
           busyMs: whole(tasks.reduce((sum, ms) => sum + ms, 0)),
@@ -267,6 +345,13 @@ const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
  */
 export function loadSplitWords(split: LoadSplit): string {
   const parts: string[] = [];
+  // First: the only words for a wait no other part explains.
+  if (split.frameless && split.frameless.ms >= 1_000) {
+    const { startMs, ms, threadMs } = split.frameless;
+    const held =
+      threadMs >= 1_000 ? ` (thread busy or stopped ${s(threadMs)})` : "";
+    parts.push(`no frame ${s(startMs)}–${s(startMs + ms)}${held}`);
+  }
   if (split.documentEndMs !== null && split.documentEndMs >= 1_000) {
     parts.push(`document in at ${s(split.documentEndMs)}`);
   }
@@ -285,7 +370,7 @@ export function loadSplitWords(split: LoadSplit): string {
     const name = (slow.path.split("/").pop() || slow.path).slice(-32);
     parts.push(`slowest ${name} ${s(slow.totalMs)}`);
   }
-  if (split.mainThread) parts.push(`CPU ${s(split.mainThread.busyMs)}`);
+  if (split.mainThread) parts.push(`long tasks ${s(split.mainThread.busyMs)}`);
   if (split.retries > 0) parts.push(`retried ${split.retries}×`);
   return parts.join(", ");
 }
