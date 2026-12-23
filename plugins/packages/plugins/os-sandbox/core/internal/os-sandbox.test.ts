@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { insideOsSandbox } from "./os-sandbox";
+import { insideOsSandbox, runsOutsideOsSandbox } from "./os-sandbox";
 
 const darwin = process.platform === "darwin";
 const probe = `import { insideOsSandbox } from ${JSON.stringify(import.meta.dir + "/os-sandbox.ts")}; console.log(insideOsSandbox());`;
@@ -18,6 +18,23 @@ test.skipIf(!darwin)("a child reads what this process reads", async () => {
   const plain = await run([process.execPath, "-e", probe]);
   expect(plain).toMatchObject({ code: 0, out: String(insideOsSandbox()) });
 });
+
+test.skipIf(!darwin)(
+  "runsOutsideOsSandbox answers for another process",
+  async () => {
+    // launchd is never confined, and a child is confined as its parent is.
+    expect(runsOutsideOsSandbox(1)).toBe(true);
+    const child = Bun.spawn(["/bin/sleep", "30"]);
+    try {
+      expect(runsOutsideOsSandbox(child.pid)).toBe(!insideOsSandbox());
+    } finally {
+      child.kill();
+      await child.exited;
+    }
+    expect(runsOutsideOsSandbox(child.pid)).toBe(false);
+    expect(runsOutsideOsSandbox(999_999)).toBe(false);
+  },
+);
 
 // `sandbox-exec` puts one command under a profile: the same kernel facility
 // Claude Code's Bash sandbox uses. A sandbox cannot be nested, so inside one
@@ -41,4 +58,5 @@ test.skipIf(!darwin || insideOsSandbox())(
 
 test.skipIf(darwin)("elsewhere: never", () => {
   expect(insideOsSandbox()).toBe(false);
+  expect(runsOutsideOsSandbox(process.pid)).toBe(true);
 });

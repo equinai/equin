@@ -1,4 +1,8 @@
 import { dlopen, ptr, read } from "bun:ffi";
+import {
+  insideOsSandbox,
+  runsOutsideOsSandbox,
+} from "@plugins/packages/plugins/os-sandbox/core";
 
 // Every process on the machine, read through libproc — one proc_listallpids,
 // then one proc_pidinfo(PROC_PIDTASKALLINFO) per process. No spawn: `ps` is a
@@ -87,6 +91,8 @@ export type ProcessTable =
       /** Pids listed but not readable: another account's (root's), or gone since. */
       unreadable: number;
     }
+  /** This process is inside an OS sandbox, which shows it only its own processes. */
+  | { kind: "sandboxed"; reason: string }
   | { kind: "unsupported"; reason: string };
 
 interface Binding {
@@ -154,6 +160,15 @@ function unsupported(): { kind: "unsupported"; reason: string } {
   };
 }
 
+/**
+ * Whether asking about `pid` would only be refused: this process is inside an
+ * OS sandbox and `pid` runs outside any. The per-pid reads answer null
+ * without asking, since the kernel logs each refusal (an argv: two records).
+ */
+function refusedBySandbox(pid: number): boolean {
+  return insideOsSandbox() && runsOutsideOsSandbox(pid);
+}
+
 const decoder = new TextDecoder();
 
 function cString(bytes: Uint8Array): string {
@@ -164,9 +179,26 @@ function cString(bytes: Uint8Array): string {
 /** Room for the pid list: the kernel's count now, plus headroom for new ones. */
 let pidCapacity = 4096;
 
-/** Every process this account may read, now, on this thread (synchronous syscalls). */
+/**
+ * Every process this account may read with its CPU time, now, on this thread
+ * (synchronous syscalls, one per process of the machine).
+ *
+ * Answers `sandboxed`, asking about no process, inside an OS sandbox (Claude
+ * Code's Bash sandbox, so whatever an agent runs): there the kernel refuses
+ * every process outside it, so the table held 4 of 1,147 processes, and it
+ * logs each refusal — agents' scripts reading it in a loop put 11,612 records
+ * in one second of the kernel's log, which then dropped others (2026-12-23).
+ * Which processes run is `listProcesses`, whole there too; the CPU and memory
+ * of one's own are `readProcRusageSync(pid)` (packages/proc-rusage).
+ */
 export function readProcessTable(): ProcessTable {
   if (process.platform !== "darwin") return unsupported();
+  if (insideOsSandbox())
+    return {
+      kind: "sandboxed",
+      reason:
+        "this process is inside an OS sandbox, where the kernel tells the CPU time of its own processes only: list processes with listProcesses(), and read your own children with readProcRusageSync(pid) (packages/proc-rusage)",
+    };
   const b = bind();
   let pids = new Int32Array(pidCapacity);
   let count = b.listAllPids(ptr(pids), pids.byteLength);
@@ -207,7 +239,7 @@ export function readProcessTable(): ProcessTable {
 
 /** `pid`'s executable path, or null when the kernel will not say (gone, another account's). */
 export function processPath(pid: number): string | null {
-  if (process.platform !== "darwin") return null;
+  if (process.platform !== "darwin" || refusedBySandbox(pid)) return null;
   const b = bind();
   const buf = new Uint8Array(PROC_PIDPATHINFO_MAXSIZE);
   const n = b.pidPath(pid, ptr(buf), buf.byteLength);
@@ -257,7 +289,7 @@ function readPriority(b: Binding, pid: number): number | null {
  * will not say (gone, another account's).
  */
 export function schedulingPriority(pid: number): number | null {
-  if (process.platform !== "darwin") return null;
+  if (process.platform !== "darwin" || refusedBySandbox(pid)) return null;
   return readPriority(bind(), pid);
 }
 
@@ -307,7 +339,7 @@ function readProcArgs(
  * one being the first environment string).
  */
 export function processArgv(pid: number): string[] | null {
-  if (process.platform !== "darwin") return null;
+  if (process.platform !== "darwin" || refusedBySandbox(pid)) return null;
   const b = bind();
   let area = readProcArgs(b, pid, ARGS_BYTES);
   if (area !== null && area.length >= ARGS_BYTES)
@@ -363,18 +395,27 @@ export type ProcessGroup =
   | { kind: "read"; members: GroupProcess[] }
   | { kind: "unsupported"; reason: string };
 
-// sysctl kern.proc.pgrp.<pgid> fills an array of `struct kinfo_proc`
-// (sys/sysctl.h), 648 bytes each on a 64-bit kernel — what `ps -g` reads:
+// sysctl kern.proc.all / kern.proc.pgrp.<pgid> fills an array of `struct
+// kinfo_proc` (sys/sysctl.h), 648 bytes each on a 64-bit kernel — what `ps`
+// reads:
+//    0 kp_proc.p_starttime  timeval (i64 s, i32 µs)
 //   32 kp_proc.p_flag  i32 (P_WEXIT 0x2000: inside its exit)
 //   36 kp_proc.p_stat  char (SZOMB 5)     243 kp_proc.p_comm  char[17]
-//   40 kp_proc.p_pid   i32                560 kp_eproc.e_ppid i32
-// Offsets checked against `ps` and libproc on macOS 27 (arm64), 2026-12-20.
+//   40 kp_proc.p_pid   i32                420 kp_eproc.e_ucred.cr_uid u32
+//  560 kp_eproc.e_ppid i32                564 kp_eproc.e_pgid i32
+// Offsets checked against `ps` and libproc on macOS 27 (arm64), 2026-12-20;
+// the start time and uid against libproc, 2026-12-23.
 // Unlike libproc's per-pid reads, it lists zombies (proc_pidinfo answers
 // ESRCH for one) and it works inside Claude Code's Bash sandbox, where `ps`
-// (setuid) cannot be started.
+// (setuid) cannot be started and a per-pid read of another's process is
+// refused.
 const KERN_PROC = 14;
+const KERN_PROC_ALL = 0;
 const KERN_PROC_PGRP = 2;
 const KINFO_BYTES = 648;
+const KINFO_START_SEC = 0;
+const KINFO_START_USEC = 8;
+const KINFO_UID = 420;
 const KINFO_PGID = 564;
 const KINFO_FLAG = 32;
 const P_WEXIT = 0x2000;
@@ -385,6 +426,93 @@ const KINFO_COMM_BYTES = 17;
 const KINFO_PPID = 560;
 const SZOMB = 5;
 
+/** One process, as `listProcesses` shows it: who it is, not what it uses. */
+export interface ListedProcess {
+  pid: number;
+  ppid: number;
+  pgid: number;
+  uid: number;
+  /** The executable's name, cut by the kernel at 16 bytes. */
+  name: string;
+  /** Start time, µs since the epoch: with `pid`, the process's identity. */
+  startUs: number;
+  /** Dead or dying (see `GroupProcess.zombie`). */
+  zombie: boolean;
+}
+
+export type ProcessList =
+  | { kind: "read"; processes: ListedProcess[] }
+  | { kind: "unsupported"; reason: string };
+
+/** The kernel's `kinfo_proc` entries under one `kern.proc.…` name. */
+function readKinfo(mib: Int32Array, what: string): ListedProcess[] {
+  const b = bind();
+  const size = new BigUint64Array(1);
+  // The size is asked first (no buffer), then read into that plus headroom.
+  // A list that outgrew the headroom between the two calls fails the read
+  // (ENOMEM) and is asked again; it cannot keep doing that.
+  for (let attempt = 0; ; attempt++) {
+    size[0] = 0n;
+    if (b.sysctl(ptr(mib), mib.length, null, ptr(size), null, 0n) !== 0)
+      throw new Error(`[proc-table] sysctl ${what} (size) failed`);
+    const buf = new Uint8Array(Number(size[0]) + 16 * KINFO_BYTES);
+    size[0] = BigInt(buf.length);
+    if (b.sysctl(ptr(mib), mib.length, ptr(buf), ptr(size), null, 0n) !== 0) {
+      const errno = read.i32(b.errnoPtr() as number, 0);
+      if (attempt < 8) continue;
+      throw new Error(
+        `[proc-table] sysctl ${what} failed ${attempt + 1} times (last errno ${errno})`,
+      );
+    }
+    const bytes = Number(size[0]);
+    // The offsets are this kernel ABI's: a layout that moved is said, never
+    // read as other pids.
+    if (bytes % KINFO_BYTES !== 0)
+      throw new Error(
+        `[proc-table] ${what} answered ${bytes} bytes, not a multiple of kinfo_proc (${KINFO_BYTES})`,
+      );
+    const view = new DataView(buf.buffer);
+    const out: ListedProcess[] = [];
+    for (let o = 0; o + KINFO_BYTES <= bytes; o += KINFO_BYTES)
+      out.push({
+        pid: view.getInt32(o + KINFO_PID, true),
+        ppid: view.getInt32(o + KINFO_PPID, true),
+        pgid: view.getInt32(o + KINFO_PGID, true),
+        uid: view.getUint32(o + KINFO_UID, true),
+        name: cString(
+          buf.subarray(o + KINFO_COMM, o + KINFO_COMM + KINFO_COMM_BYTES),
+        ),
+        startUs:
+          Number(view.getBigInt64(o + KINFO_START_SEC, true)) * 1e6 +
+          view.getInt32(o + KINFO_START_USEC, true),
+        zombie:
+          buf[o + KINFO_STAT] === SZOMB ||
+          (view.getInt32(o + KINFO_FLAG, true) & P_WEXIT) !== 0,
+      });
+    return out;
+  }
+}
+
+/**
+ * Every process on the machine — every account's, zombies included — in one
+ * sysctl (0.6 ms for 1,147 processes): who runs, and under whom. Whole inside
+ * an OS sandbox too, where nothing is refused and so nothing is logged. What
+ * a process uses or was started with is asked per pid, of the few that matter.
+ */
+export function listProcesses(): ProcessList {
+  if (process.platform !== "darwin") return unsupported();
+  const processes = readKinfo(
+    new Int32Array([CTL_KERN, KERN_PROC, KERN_PROC_ALL]),
+    "kern.proc.all",
+  );
+  const self = processes.find((p) => p.pid === process.pid);
+  if (self === undefined || self.uid !== process.geteuid!())
+    throw new Error(
+      `[proc-table] kern.proc.all ${self === undefined ? "does not list this process" : `gives this process uid ${self.uid}`}: the kinfo_proc layout is not the one this reads`,
+    );
+  return { kind: "read", processes };
+}
+
 /**
  * Every process in group `pgid`, zombies included, in one sysctl — no spawn
  * (`ps -g` is a process to start: slow on a saturated machine, refused inside
@@ -394,60 +522,26 @@ export function readProcessGroup(pgid: number): ProcessGroup {
   if (process.platform !== "darwin") return unsupported();
   if (!Number.isInteger(pgid) || pgid <= 0)
     throw new Error(`[proc-table] not a process group id: ${pgid}`);
-  const b = bind();
-  const mib = new Int32Array([CTL_KERN, KERN_PROC, KERN_PROC_PGRP, pgid]);
-  const size = new BigUint64Array(1);
-  // The size is asked first (no buffer), then read into that plus headroom.
-  // A group that outgrew the headroom between the two calls fails the read
-  // (ENOMEM) and is asked again; a group cannot keep doing that.
-  for (let attempt = 0; ; attempt++) {
-    size[0] = 0n;
-    if (b.sysctl(ptr(mib), 4, null, ptr(size), null, 0n) !== 0)
+  const what = `kern.proc.pgrp.${pgid}`;
+  const listed = readKinfo(
+    new Int32Array([CTL_KERN, KERN_PROC, KERN_PROC_PGRP, pgid]),
+    what,
+  );
+  const members = listed.map((p): GroupProcess => {
+    if (p.pgid !== pgid)
       throw new Error(
-        `[proc-table] sysctl kern.proc.pgrp.${pgid} (size) failed`,
+        `[proc-table] ${what} listed pid ${p.pid} with group ${p.pgid}: the kinfo_proc layout is not the one this reads`,
       );
-    const buf = new Uint8Array(Number(size[0]) + 16 * KINFO_BYTES);
-    size[0] = BigInt(buf.length);
-    if (b.sysctl(ptr(mib), 4, ptr(buf), ptr(size), null, 0n) !== 0) {
-      const errno = read.i32(b.errnoPtr() as number, 0);
-      if (attempt < 8) continue;
-      throw new Error(
-        `[proc-table] sysctl kern.proc.pgrp.${pgid} failed ${attempt + 1} times (last errno ${errno})`,
-      );
-    }
-    const bytes = Number(size[0]);
-    // The offsets below are this kernel ABI's: a layout that moved is said,
-    // never read as other pids.
-    if (bytes % KINFO_BYTES !== 0)
-      throw new Error(
-        `[proc-table] kern.proc.pgrp.${pgid} answered ${bytes} bytes, not a multiple of kinfo_proc (${KINFO_BYTES})`,
-      );
-    const view = new DataView(buf.buffer);
-    const members: GroupProcess[] = [];
-    for (let o = 0; o + KINFO_BYTES <= bytes; o += KINFO_BYTES) {
-      const pid = view.getInt32(o + KINFO_PID, true);
-      const entryPgid = view.getInt32(o + KINFO_PGID, true);
-      if (entryPgid !== pgid)
-        throw new Error(
-          `[proc-table] kern.proc.pgrp.${pgid} listed pid ${pid} with group ${entryPgid}: the kinfo_proc layout is not the one this reads`,
-        );
-      const zombie =
-        buf[o + KINFO_STAT] === SZOMB ||
-        (view.getInt32(o + KINFO_FLAG, true) & P_WEXIT) !== 0;
-      const name = cString(
-        buf.subarray(o + KINFO_COMM, o + KINFO_COMM + KINFO_COMM_BYTES),
-      );
-      const argv = zombie ? null : processArgv(pid);
-      members.push({
-        pid,
-        ppid: view.getInt32(o + KINFO_PPID, true),
-        zombie,
-        name,
-        command: argv === null ? `(${name})` : argv.join(" "),
-      });
-    }
-    return { kind: "read", members };
-  }
+    const argv = p.zombie ? null : processArgv(p.pid);
+    return {
+      pid: p.pid,
+      ppid: p.ppid,
+      zombie: p.zombie,
+      name: p.name,
+      command: argv === null ? `(${p.name})` : argv.join(" "),
+    };
+  });
+  return { kind: "read", members };
 }
 
 /**

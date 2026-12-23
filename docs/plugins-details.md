@@ -48371,6 +48371,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FsmonitorToken`
               - `FsmonitorWant`
               - `RunningDaemon`
+              - `RunningDaemons`
             - Exports (values):
               - `describeFsmonitorReconcile`
               - `ensureCheckoutFsmonitor`
@@ -57355,18 +57356,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `parseMailbox`
           - `parseMimeMessage`
           - `signingDomains`
-    - **`os-sandbox`** — Whether this process runs inside an OS sandbox, asked of the kernel: insideOsSandbox() is true on macOS when a Seatbelt profile confines the process (sandbox_check — Claude Code's Bash sandbox around an agent's commands, the Agent Bash sandbox), false otherwise. For code whose result would mean something else inside one: a test run's failures there are not evidence about main, and a suite that tests exactly what the sandbox forbids (starting ps, a darwinbg demotion) has nothing to assert.
+    - **`os-sandbox`** — Whether this process runs inside an OS sandbox, asked of the kernel: insideOsSandbox() is true on macOS when a Seatbelt profile confines the process (sandbox_check — Claude Code's Bash sandbox around an agent's commands, the Agent Bash sandbox), false otherwise. runsOutsideOsSandbox(pid) is whether another process runs with no profile around it, and asking is neither refused nor logged. For code whose result would mean something else inside one: a test run's failures there are not evidence about main, and a suite that tests exactly what the sandbox forbids (starting ps, a darwinbg demotion) has nothing to assert.
       - Cross-plugin:
         - Imported by:
           - `framework/cli/test`
           - `framework/tooling/e2e-harness`
           - `infra/deps/playwright-browser`
+          - `infra/git/fsmonitor`
           - `infra/ssh`
+          - `packages/proc-table`
           - `primitives/css/layout-harness`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/os-sandbox.ts` (debt)
       - Core:
-        - Exports (values): `insideOsSandbox`
+        - Exports (values):
+          - `insideOsSandbox`
+          - `runsOutsideOsSandbox`
     - **`owned-fd`** — Owned file descriptors: openOwnedFd / adoptFd return an OwnedFd whose close() closes its descriptor exactly once — a second close throws FdAlreadyClosedError naming where the first happened, instead of closing whatever reused the number. Opens through packages/timed-fs (so a read through the descriptor is counted, timed and guarded once per file, like a readFile), otherwise node:fs and the AppPath type only; enforced by the owned-fd/no-raw-fd-close lint (no fs.closeSync / fs.close outside it) and owned-fd/no-raw-spawn-stdio-fd (a spawn's stdio descriptor is an OwnedFd's .fd).
       - Core:
         - Uses:
@@ -57455,7 +57460,32 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/proc-rusage.ts`, `core/internal/proc-linux.ts`, `core/internal/peak-footprint.ts` (debt)
         - Exempted by: `debug/heap-snapshot` (0 debt)
-    - **`proc-table`** — Every process on the machine in one pass of syscalls, no spawn: readProcessTable() lists each process this account may read (pid, parent, uid, name, start time and CPU time in ns) through libproc on macOS; schedulingPriority(pid) the highest base priority of its threads (4 when darwinbg — the task's own priority misses darwinbg inherited across a spawn); processArgv0(pid) its argv[0] and processArgv(pid) the whole command line; readProcessGroup(pgid) a process group's members, zombies included, in one sysctl (what `ps -g` reads); signalProcessGroup(pgid, signal) signals a whole group and tells one that has exited (zombies included) from one it may not signal, which throws; processPath(pid) its executable's path; demoteToBackground(pid) puts another process of this account in darwinbg (setpriority PRIO_DARWIN_PROCESS) and reads the priority back. A `ps` spawn can block for many seconds on a machine whose cores are saturated; these calls do not spawn. Says so where it cannot tell (unsupported off macOS).
+    - **`proc-table`** — Every process on the machine, no spawn: listProcesses() lists them all (pid, parent, group, uid, name, start time) in one sysctl on macOS, whole inside an OS sandbox too; readProcessTable() adds the CPU time in ns of each process this account may read, one libproc call each, and answers `sandboxed` inside an OS sandbox, where the kernel would refuse and log nearly every one; schedulingPriority(pid) the highest base priority of its threads (4 when darwinbg — the task's own priority misses darwinbg inherited across a spawn); processArgv0(pid) its argv[0] and processArgv(pid) the whole command line; readProcessGroup(pgid) a process group's members, zombies included, in one sysctl (what `ps -g` reads); signalProcessGroup(pgid, signal) signals a whole group and tells one that has exited (zombies included) from one it may not signal, which throws; processPath(pid) its executable's path; demoteToBackground(pid) puts another process of this account in darwinbg (setpriority PRIO_DARWIN_PROCESS) and reads the priority back. A `ps` spawn can block for many seconds on a machine whose cores are saturated; these calls do not spawn. Says so where it cannot tell (unsupported off macOS).
+      - Core:
+        - Uses:
+          - `packages/os-sandbox.insideOsSandbox`
+          - `packages/os-sandbox.runsOutsideOsSandbox`
+        - Exports (types):
+          - `Demotion`
+          - `GroupProcess`
+          - `GroupSignalOutcome`
+          - `ListedProcess`
+          - `ProcessEntry`
+          - `ProcessGroup`
+          - `ProcessList`
+          - `ProcessTable`
+        - Exports (values):
+          - `BACKGROUND_PRIORITY`
+          - `demoteToBackground`
+          - `GroupSignalRefusedError`
+          - `listProcesses`
+          - `processArgv`
+          - `processArgv0`
+          - `processPath`
+          - `readProcessGroup`
+          - `readProcessTable`
+          - `schedulingPriority`
+          - `signalProcessGroup`
       - Cross-plugin:
         - Imported by:
           - `conversations/workspace/repo/project-runs`
@@ -57470,25 +57500,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `boundaries/no-platform-api` — `core/internal/proc-table.ts` (debt)
           - `proc-table/no-raw-group-signal` — `core/internal/group-signal.ts` (sanctioned)
         - Exempted by: `packages/proc-table` (0 debt)
-      - Core:
-        - Exports (types):
-          - `Demotion`
-          - `GroupProcess`
-          - `GroupSignalOutcome`
-          - `ProcessEntry`
-          - `ProcessGroup`
-          - `ProcessTable`
-        - Exports (values):
-          - `BACKGROUND_PRIORITY`
-          - `demoteToBackground`
-          - `GroupSignalRefusedError`
-          - `processArgv`
-          - `processArgv0`
-          - `processPath`
-          - `readProcessGroup`
-          - `readProcessTable`
-          - `schedulingPriority`
-          - `signalProcessGroup`
     - **`process-alive`** — Writer liveness by pid: isProcessAlive(pid) — kill(pid, 0), ESRCH dead, EPERM alive (another account's), anything else thrown, a non-pid refused; isProcessGroupAlive(pgid) the same for kill(-pgid, 0) — and isOrphanedTemp(name, pattern) / writerPidOf: a temp file whose name carries its writer's pid is orphaned exactly when that writer is gone, so a sweep never reaps a live writer's temp across a machine sleep the way an mtime-age grace does.
       - Cross-plugin:
         - Imported by: 35 plugins — full list in [`plugins/packages/plugins/process-alive/REFERENCE.md`](../plugins/packages/plugins/process-alive/REFERENCE.md)

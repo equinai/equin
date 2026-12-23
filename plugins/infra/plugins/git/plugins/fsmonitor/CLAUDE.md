@@ -39,8 +39,10 @@ not the checkout or the cache.
   `git diff-files` each, ~0.2 s); only what must change — a start, restart,
   renewal or stop — runs one checkout at a time. Asked one after the other,
   ~45 retained checkouts held the job's slot 7–10 s per pass (2026-11-19).
-- `listRunningDaemons()` (one `ps`, then one usage read each: pid → throttled,
-  executable, footprint), `listFsmonitorDaemons()`
+- `listRunningDaemons()` (one read of the kernel's process list, then one
+  usage read each: `daemons`, pid → throttled, executable, footprint; and
+  `hidden`, the gits an OS sandbox would not describe — converging a checkout
+  whose daemon may be one throws), `listFsmonitorDaemons()`
   (+ one `lsof`: each daemon's socket names its git dir; best effort).
 
 Callers: main's own checkout is turned on and kept on by the reconcile below
@@ -255,6 +257,7 @@ a restart a day; for an agent's, never.
     - `FsmonitorToken`
     - `FsmonitorWant`
     - `RunningDaemon`
+    - `RunningDaemons`
   - Exports (values):
     - `describeFsmonitorReconcile`
     - `ensureCheckoutFsmonitor`

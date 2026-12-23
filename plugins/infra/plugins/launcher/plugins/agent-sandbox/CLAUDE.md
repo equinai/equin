@@ -149,11 +149,12 @@ Plan and measurements:
 - **Known limits inside** (Claude Code 2.1.345): `ps`, `pgrep` and signals to outside
   processes are refused, and so is a darwinbg demotion (`setpriority`); the
   sleep clock's wake / sleep times are unreadable; the tests `./equin push`
-  runs are outside. A process list read inside (`packages/proc-table`, so
-  `infra/git/fsmonitor`'s daemon list) holds only the sandbox's own
-  processes.
+  runs are outside. The machine's processes can
+  be listed (`packages/proc-table`'s `listProcesses`), but what an outside one
+  runs or uses cannot be read: `readProcessTable` answers `sandboxed`, and
+  `infra/git/fsmonitor`'s daemon list names the gits it could not ask.
 - **Code that must work inside needs nothing the sandbox forbids.** Processes
-  are read from the kernel (`packages/proc-table`: the table, a group's
+  are read from the kernel (`packages/proc-table`: the list, a group's
   members, an argv), never with `ps`; temp files go under `os.tmpdir()`,
   never a fixed `/var/tmp` (macOS's shell `mktemp` ignores `TMPDIR` for
   `/var/folders`, which is not writable inside). A suite that tests exactly

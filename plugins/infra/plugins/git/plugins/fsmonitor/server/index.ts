@@ -19,6 +19,7 @@ export {
   listFsmonitorDaemons,
   type FsmonitorDaemon,
   type RunningDaemon,
+  type RunningDaemons,
 } from "./internal/daemons";
 
 export default {

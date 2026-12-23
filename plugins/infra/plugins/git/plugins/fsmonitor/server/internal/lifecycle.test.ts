@@ -27,6 +27,7 @@ import {
   reconcileCheckoutFsmonitors,
   startCheckoutFsmonitor,
   stopCheckoutFsmonitor,
+  tokenDaemon,
 } from "./lifecycle";
 
 // A throwaway repository with linked worktrees (each with its own
@@ -165,7 +166,7 @@ test("the daemon runs the pinned git; one a system git auto-started is restarted
   const wt = await addWorktree("wt-pinned");
   await startCheckoutFsmonitor(wt.path);
   const pinned = await daemonOf(wt.gitDir);
-  expect((await listRunningDaemons()).get(pinned!)?.executable).toBe(
+  expect((await listRunningDaemons()).daemons.get(pinned!)?.executable).toBe(
     join(pinnedGit, "..", "..", "libexec", "git-core", "git"),
   );
 
@@ -175,16 +176,16 @@ test("the daemon runs the pinned git; one a system git auto-started is restarted
   await waitGone(pinned!);
   await git(wt.path, "fsmonitor--daemon", "start");
   const system = await daemonOf(wt.gitDir);
-  expect((await listRunningDaemons()).get(system!)?.executable).not.toBe(
-    join(pinnedGit, "..", "..", "libexec", "git-core", "git"),
-  );
+  expect(
+    (await listRunningDaemons()).daemons.get(system!)?.executable,
+  ).not.toBe(join(pinnedGit, "..", "..", "libexec", "git-core", "git"));
   // The index's token is the pinned daemon's that stopped: start finds
   // `system` running, the renewal records it, and that daemon is restarted.
   const again = await ensureCheckoutFsmonitor(wt.path, "background");
   expect(again.daemon).toBe("restarted");
   const now = await daemonOf(wt.gitDir);
   expect(now).not.toBe(system);
-  expect((await listRunningDaemons()).get(now!)?.executable).toBe(
+  expect((await listRunningDaemons()).daemons.get(now!)?.executable).toBe(
     join(pinnedGit, "..", "..", "libexec", "git-core", "git"),
   );
   expect(indexTokenPid(wt.gitDir)).toBe(now);
@@ -210,6 +211,17 @@ test("ensure renews an index token no running daemon issued, then finds it curre
   expect(again.daemon).toBe("started");
   expect(again.token).toMatchObject({ kind: "renewed", was: pid });
   expect(indexTokenPid(wt.gitDir)).toBe(await daemonOf(wt.gitDir));
+});
+
+test("a token whose daemon may be running out of sight is an error, never `not running`", async () => {
+  const wt = await addWorktree("wt-hidden");
+  await ensureCheckoutFsmonitor(wt.path, "background");
+  const pid = indexTokenPid(wt.gitDir)!;
+  const none = { daemons: new Map(), hidden: new Set<number>() };
+  expect(await tokenDaemon(wt.gitDir, none)).toBeUndefined();
+  await expect(
+    tokenDaemon(wt.gitDir, { ...none, hidden: new Set([pid]) }),
+  ).rejects.toThrow(/cannot tell whether the daemon/);
 });
 
 test("a token the running daemon no longer answers (same pid) is renewed; one taken back is not stopped", async () => {
@@ -262,19 +274,26 @@ test.skipIf(!canWriteOwnDarwinTier())(
     );
     expect(r.exitCode).toBe(0);
     const throttled = (await daemonOf(wt.gitDir))!;
-    expect((await listRunningDaemons()).get(throttled)?.throttled).toBe(true);
+    expect((await listRunningDaemons()).daemons.get(throttled)?.throttled).toBe(
+      true,
+    );
 
-  const done = await ensureCheckoutFsmonitor(wt.path, "background");
-  expect(done.daemon).toBe("restarted");
-  await waitGone(throttled);
-  const now = (await daemonOf(wt.gitDir))!;
-  expect((await listRunningDaemons()).get(now)?.throttled).toBe(false);
-  expect(indexTokenPid(wt.gitDir)).toBe(now);
-  // Every listed daemon carries its footprint: a fresh one holds a few MB.
-  const footprint = (await listRunningDaemons()).get(now)?.footprintBytes;
-  expect(footprint).toBeGreaterThan(0);
-  expect(footprint!).toBeLessThan(DAEMON_FOOTPRINT_BOUND_BYTES);
-});
+    const done = await ensureCheckoutFsmonitor(wt.path, "background");
+    expect(done.daemon).toBe("restarted");
+    await waitGone(throttled);
+    const now = (await daemonOf(wt.gitDir))!;
+    expect((await listRunningDaemons()).daemons.get(now)?.throttled).toBe(
+      false,
+    );
+    expect(indexTokenPid(wt.gitDir)).toBe(now);
+    // Every listed daemon carries its footprint: a fresh one holds a few MB.
+    const footprint = (await listRunningDaemons()).daemons.get(
+      now,
+    )?.footprintBytes;
+    expect(footprint).toBeGreaterThan(0);
+    expect(footprint!).toBeLessThan(DAEMON_FOOTPRINT_BOUND_BYTES);
+  },
+);
 
 test("a daemon grown past the footprint bound must restart; one the kernel would not measure need not", () => {
   const want = { git: "git", executable: "/pinned/git" };

@@ -21,6 +21,7 @@ import {
   listRunningDaemons,
   tokenDaemonPid,
   type RunningDaemon,
+  type RunningDaemons,
 } from "./daemons";
 
 // Wedge-breakers, not latency bounds: each is a config write or a daemon's
@@ -419,13 +420,22 @@ export function isStaleTokenAnswer(trace: string): boolean {
   return Number(m[1]) < COOKIE_TIMEOUT_S;
 }
 
-/** The running daemon that issued the index's token, if one does. */
-async function tokenDaemon(
+/**
+ * The running daemon that issued the index's token, if one does. Throws when
+ * that daemon may be running where this process cannot see (it is inside an
+ * OS sandbox, the daemon outside): "none" would start and renew for nothing.
+ */
+export async function tokenDaemon(
   gitDir: string,
-  running: ReadonlyMap<number, RunningDaemon>,
+  running: RunningDaemons,
 ): Promise<RunningDaemon | undefined> {
   const pid = await indexTokenPid(gitDir);
-  return pid === null ? undefined : running.get(pid);
+  if (pid === null) return undefined;
+  if (running.hidden.has(pid))
+    throw new Error(
+      `[fsmonitor] cannot tell whether the daemon of ${gitDir} runs: its pid ${pid} is a git outside this process's OS sandbox, which hides what it is. A checkout's fsmonitor is managed by the backend, never from inside a sandbox`,
+    );
+  return running.daemons.get(pid);
 }
 
 /**
@@ -448,7 +458,7 @@ type OnState = "current" | "resynced" | "down";
 async function onState(
   wtPath: string,
   gitDir: string,
-  live: ReadonlyMap<number, RunningDaemon>,
+  live: RunningDaemons,
   want: DaemonGit,
   signal?: AbortSignal,
 ): Promise<OnState> {
@@ -502,7 +512,7 @@ export interface FsmonitorEnsure {
 async function convergeOn(
   wtPath: string,
   gitDir: string,
-  live: ReadonlyMap<number, RunningDaemon>,
+  live: RunningDaemons,
   want: DaemonGit,
   tier: CheckoutTier,
   signal?: AbortSignal,

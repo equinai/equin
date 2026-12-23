@@ -8,6 +8,7 @@ export type { GroupSignalOutcome } from "./internal/group-signal";
 export {
   BACKGROUND_PRIORITY,
   demoteToBackground,
+  listProcesses,
   processArgv,
   processArgv0,
   processPath,
@@ -18,7 +19,9 @@ export {
 export type {
   Demotion,
   GroupProcess,
+  ListedProcess,
   ProcessEntry,
   ProcessGroup,
+  ProcessList,
   ProcessTable,
 } from "./internal/proc-table";

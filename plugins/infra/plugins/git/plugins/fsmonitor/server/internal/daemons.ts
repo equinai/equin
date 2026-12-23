@@ -1,10 +1,11 @@
 import { dirname } from "node:path";
 import { LSOF, PS } from "@plugins/infra/plugins/paths/server";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
+import { insideOsSandbox } from "@plugins/packages/plugins/os-sandbox/core";
 import { readProcRusage } from "@plugins/packages/plugins/proc-rusage/core";
 import {
+  listProcesses,
   processArgv,
-  readProcessTable,
   schedulingPriority,
 } from "@plugins/packages/plugins/proc-table/core";
 
@@ -118,38 +119,57 @@ export function tokenDaemonPid(token: string | null): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** What one look at the machine's processes found. */
+export interface RunningDaemons {
+  /** The daemons, by pid. */
+  daemons: ReadonlyMap<number, RunningDaemon>;
+  /**
+   * This account's git processes the kernel would not describe, so any of
+   * them may be a daemon: inside an OS sandbox (Claude Code's Bash sandbox),
+   * those started outside it. Always empty outside one.
+   */
+  hidden: ReadonlySet<number>;
+}
+
 /**
- * The daemons among every process this account may read, from the kernel's
- * table (`packages/proc-table`): no `ps` to start — it blocks for seconds on
+ * The daemons among this account's processes, from the kernel's list
+ * (`packages/proc-table`): no `ps` to start — it blocks for seconds on
  * a saturated machine, and cannot be started at all inside Claude Code's Bash
- * sandbox. Inside that sandbox only the daemons started inside are listed —
- * the kernel shows a sandboxed process no other — so a caller there cannot
- * tell "no daemon" from "a daemon started outside": checkouts' fsmonitors
- * are managed by the backend, which is never sandboxed. Null where the table
- * has no reader (off macOS).
+ * sandbox. Null where the list has no reader (off macOS).
  */
-function runningDaemonsFromTable(): Map<number, PsDaemon> | null {
-  const table = readProcessTable();
-  if (table.kind !== "read") return null;
-  const out = new Map<number, PsDaemon>();
-  for (const { pid, name } of table.processes) {
+function runningDaemonsFromKernel(): {
+  daemons: Map<number, PsDaemon>;
+  hidden: Set<number>;
+} | null {
+  const list = listProcesses();
+  if (list.kind !== "read") return null;
+  const uid = process.getuid!();
+  const sandboxed = insideOsSandbox();
+  const daemons = new Map<number, PsDaemon>();
+  const hidden = new Set<number>();
+  for (const p of list.processes) {
     // Only a git can be the daemon (`DAEMON_COMMAND` wants an executable
     // named `git`, and the kernel's name is the executable file's): the argv
     // of the ~90 % of processes that are not one is never read. This runs on
     // the backend's event loop.
-    if (!name.startsWith("git")) continue;
-    const argv = processArgv(pid);
-    const daemon = argv === null ? null : DAEMON_COMMAND.exec(argv.join(" "));
+    if (!p.name.startsWith("git") || p.uid !== uid || p.zombie) continue;
+    const argv = processArgv(p.pid);
+    if (argv === null) {
+      // Refused, or — the only reason outside a sandbox — gone since.
+      if (sandboxed) hidden.add(p.pid);
+      continue;
+    }
+    const daemon = DAEMON_COMMAND.exec(argv.join(" "));
     if (!daemon) continue;
     // Gone between the two reads: not a running daemon.
-    const priority = schedulingPriority(pid);
+    const priority = schedulingPriority(p.pid);
     if (priority === null) continue;
-    out.set(pid, {
+    daemons.set(p.pid, {
       throttled: priority <= THROTTLED_PRI,
       executable: daemon[1]!,
     });
   }
-  return out;
+  return { daemons, hidden };
 }
 
 async function runningDaemonsFromPs(
@@ -167,15 +187,17 @@ async function runningDaemonsFromPs(
 
 /**
  * Every builtin fsmonitor daemon of this account running on the machine, by
- * pid: one pass over the kernel's process table (macOS; one `ps` elsewhere),
+ * pid: one pass over the kernel's process list (macOS; one `ps` elsewhere),
  * then one usage-record read per daemon (a syscall each on macOS).
  */
 export async function listRunningDaemons(
   signal?: AbortSignal,
-): Promise<ReadonlyMap<number, RunningDaemon>> {
+): Promise<RunningDaemons> {
   signal?.throwIfAborted();
-  const daemons =
-    runningDaemonsFromTable() ?? (await runningDaemonsFromPs(signal));
+  const { daemons, hidden } = runningDaemonsFromKernel() ?? {
+    daemons: await runningDaemonsFromPs(signal),
+    hidden: new Set<number>(),
+  };
   const out = new Map<number, RunningDaemon>();
   for (const [pid, daemon] of daemons) {
     const usage = await readProcRusage(pid);
@@ -185,23 +207,24 @@ export async function listRunningDaemons(
         usage.kind === "read" ? usage.memory.physFootprintBytes : null,
     });
   }
-  return out;
+  return { daemons: out, hidden };
 }
 
 /**
  * Every builtin fsmonitor daemon running on the machine, each with the git dir
- * it serves when its socket names it: one `ps`, then one `lsof` over those pids
+ * it serves when its socket names it: the list above, then one `lsof` over its pids
  * (~0.1 s; an `lsof` of one socket PATH scans every process, ~1 s). The
  * daemon's cwd is `$HOME`, so its socket is the only thing that says which
  * checkout it watches — and a socket path past the platform's limit (104
  * bytes on macOS) is bound by a relative name, so its git dir is `null`:
- * best-effort, for the orphan sweep only. Whether a checkout's index token is
+ * best-effort, for the orphan sweep only, which acts on the daemons it sees
+ * (inside an OS sandbox, those started in it). Whether a checkout's index token is
  * current is decided from the pid alone (`tokenDaemonPid`).
  */
 export async function listFsmonitorDaemons(
   signal?: AbortSignal,
 ): Promise<FsmonitorDaemon[]> {
-  const pids = [...(await listRunningDaemons(signal)).keys()];
+  const pids = [...(await listRunningDaemons(signal)).daemons.keys()];
   if (pids.length === 0) return [];
   const lsof = await spawnCaptured(
     [LSOF, "-a", "-U", "-p", pids.join(","), "-Fpn"],
