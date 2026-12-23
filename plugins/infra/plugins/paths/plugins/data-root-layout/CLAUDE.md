@@ -29,8 +29,8 @@
     - `homeDataRoots`
     - `readHomeDataRootLayoutSync`
 - Cross-plugin:
-  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `infra` ×8
+  - Imported by: 23 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra` ×9
     - `apps` ×3
     - `framework` ×3
     - `auth/privileged-access/folder-write`

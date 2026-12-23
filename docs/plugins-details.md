@@ -43079,8 +43079,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `webListFacts`
           - `whenReplaySettled`
       - Cross-plugin:
-        - Imported by: 149 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
-          - `infra` ×28
+        - Imported by: 150 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+          - `infra` ×29
           - `apps` ×21
           - `debug` ×17
           - `tasks` ×16
@@ -48278,7 +48278,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Server:
             - Uses:
               - `infra/file-watcher.acquireDirWatch`
-              - `infra/git/index-refresh.refreshIndexIfRacy`
+              - `infra/git/index-refresh.refreshIndexIfUntrusted`
               - `primitives/commit-list.GitError`
               - `primitives/commit-list.runGit`
               - `primitives/commit-list.tryRunGit`
@@ -48472,15 +48472,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from:
               - `ids:pk-declared` — `server/internal/tables-ref-advanced.ts` (debt)
               - `boundaries/no-platform-api` — `server/internal/is-dir.ts`, `server/internal/tags-dir.ts` (debt)
-        - **`index-refresh`** — Keep a checkout's index able to vouch for its files: refreshCheckoutIndex (git status on a private copy of the index — stat data refreshed, untracked cache filled — published by private-index's compare-and-swap) and refreshIndexIfRacy (the same, only when the index holds racily-clean entries: countRacyEntries, core, reads the index file — entries whose mtime is not older in whole seconds than the index, which every git status / git diff <rev> otherwise re-hashes on every read, since no read of ours may write the index).
+        - **`index-refresh`** — Keep a checkout's index able to vouch for its files: refreshCheckoutIndex (git status on a private copy of the index — stat data refreshed, untracked cache filled — published by private-index's compare-and-swap) and refreshIndexIfUntrusted (the same, only when git could not trust the index: it holds racily-clean entries, which every git status / git diff <rev> re-hashes, or an untracked cache git would not use — empty, or made before an ignore file changed — so every git status re-reads every directory; both last until the index is written, since no read of ours may write it).
           - Server:
+            - Contributes: `host-service:git.index-refresh.ignore-files` "git.index-refresh.ignore-files"
             - Uses: `infra/paths.GIT`
             - Exports (types):
               - `CheckoutTier`
+              - `IgnoreFilesReader`
               - `IndexTrust`
             - Exports (values):
+              - `IgnoreFiles`
               - `refreshCheckoutIndex`
-              - `refreshIndexIfRacy`
+              - `refreshIndexIfUntrusted`
           - Cross-plugin:
             - Imported by:
               - `infra/git/checkout-watch`
@@ -48491,10 +48494,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boundaries/no-platform-api` — `server/internal/refresh.ts` (debt)
               - `user-path/no-unproven-claim` — `server/internal/refresh.ts` (sanctioned)
           - Core:
-            - Exports (types): `IndexRacyCount`
+            - Exports (types):
+              - `IndexRacyCount`
+              - `UntrackedCacheHeader`
             - Exports (values):
               - `countRacyEntries`
               - `readIndexFsmonitorToken`
+              - `readUntrackedCacheHeader`
         - **`main-slots`** — Main's per-commit slots: every app main serves (its own and its compositions) runs from a checkout of the commit it was built from, apps built together share one, and one free slot is kept ready (see the plugin's core and cli). Web half: registers the main-slots config (drainReportAfterSec — how long a process may keep an old slot busy after its app switched away before it is reported) for Settings → Config. Main's per-commit slots (the checkouts main and its compositions are built and served from; see the plugin's core and cli), server half: the main-slots config (drainReportAfterSec), the main-slot-drain-slow report kind (a process that kept an old slot busy past the threshold after its app switched away, one row per job), the main-slots-exhausted report kind (a build found no free slot and the draining ones at the leak limit, and waited). The daily main-slots.reclaim job is the reclaim sub-plugin's.
           - Web:
             - Contributes: `ConfigV2.WebRegister` "main-slots"
@@ -51502,8 +51508,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `homeDataRoots`
               - `readHomeDataRootLayoutSync`
           - Cross-plugin:
-            - Imported by: 22 plugins — full list in [`plugins/infra/plugins/paths/plugins/data-root-layout/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/data-root-layout/REFERENCE.md)
-              - `infra` ×8
+            - Imported by: 23 plugins — full list in [`plugins/infra/plugins/paths/plugins/data-root-layout/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/data-root-layout/REFERENCE.md)
+              - `infra` ×9
               - `apps` ×3
               - `framework` ×3
               - `auth/privileged-access/folder-write`

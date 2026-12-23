@@ -13,6 +13,10 @@ import type { WaitDetail } from "@plugins/infra/plugins/runtime-profiler/core";
 //   — a resync, a dead daemon — so a full scan), or was not asked (`off`), and
 //   how many files the read stat'ed (`lstats`): the cost the fsmonitor exists
 //   to remove, ~26k on this repo for a full scan, a handful when it answered.
+//   And how many directories it listed for untracked files (`opendirs`): the
+//   cost the untracked cache exists to remove, all ~11k when git refuses the
+//   cache. Without it a status that listed them all read as "answered, 0
+//   lstats", i.e. as a wait on the host.
 // - The checkout path is the subject (kept off the aggregate, on the trace).
 //
 // Pure string work on purpose: this runs on `server/`, which reaches no
@@ -45,12 +49,13 @@ export function indexTraceEnv(
   if (!INDEX_READERS.has(subcommand)) return null;
   return {
     // trace2's event stream on stderr (fd 2), split back out below. Brief
-    // (no file / line / time fields) and only two regions deep: the fsmonitor
-    // query and the stat counts sit at depth ≤ 2, ~10 KB a status. A daemon
+    // (no file / line / time fields) and only three regions deep: the
+    // fsmonitor query and the stat counts sit at depth ≤ 2, the directory
+    // count at 3, ~13 KB a status. A daemon
     // git auto-starts inherits it, with its stdio on /dev/null.
     GIT_TRACE2_EVENT: "2",
     GIT_TRACE2_EVENT_BRIEF: "1",
-    GIT_TRACE2_EVENT_NESTING: "2",
+    GIT_TRACE2_EVENT_NESTING: "3",
   };
 }
 
@@ -61,6 +66,9 @@ export interface IndexReadFacts {
   fsmonitor: FsmonitorAnswer;
   /** lstat calls the read made (preload + refresh). */
   lstats: number;
+  /** Directories listed for untracked files; null when the read walked none
+   * (a diff, `-uno`). */
+  opendirs: number | null;
   /** The index file it read (`do_read_index`) — relative to the checkout for a main root. */
   indexPath: string;
 }
@@ -99,6 +107,8 @@ export function splitIndexTrace(stderr: string): {
   let queried = false;
   let trivial = false;
   let lstats = 0;
+  let opened: number | null = null;
+  let visited: number | null = null;
   let indexPath: string | null = null;
   for (const line of stderr.split("\n")) {
     const event = parseTraceLine(line);
@@ -119,6 +129,8 @@ export function splitIndexTrace(stderr: string): {
       event.key === "refresh/sum_lstat"
     )
       lstats += Number(event.value);
+    else if (event.key === "opendir") opened = Number(event.value);
+    else if (event.key === "directories-visited") visited = Number(event.value);
   }
   return {
     stderr: kept.join("\n"),
@@ -128,6 +140,9 @@ export function splitIndexTrace(stderr: string): {
         : {
             fsmonitor: !queried ? "off" : trivial ? "trivial" : "answered",
             lstats,
+            // Only a read through the untracked cache says how many it opened;
+            // any other opened every directory it visited.
+            opendirs: opened ?? visited,
             indexPath,
           },
   };
@@ -177,7 +192,10 @@ export function gitWaitDetail(
   if (facts === null) return { variant: kind, subject: cwd };
   return {
     variant: `${kind} · fsmonitor ${facts.fsmonitor}`,
-    measures: { lstats: facts.lstats },
+    measures: {
+      lstats: facts.lstats,
+      ...(facts.opendirs === null ? {} : { opendirs: facts.opendirs }),
+    },
     subject: cwd,
   };
 }

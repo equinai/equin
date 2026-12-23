@@ -45,11 +45,18 @@ describe("splitIndexTrace", () => {
       data(2, "fsm_client", "query/response-length", "184"),
       data(2, "index", "preload/sum_lstat", "1"),
       data(2, "index", "refresh/sum_lstat", "1"),
+      data(3, "read_directory", "directories-visited", "11694"),
+      data(3, "read_directory", "opendir", "2"),
       "",
     ].join("\n");
     expect(splitIndexTrace(stderr)).toEqual({
       stderr: "",
-      facts: { fsmonitor: "answered", lstats: 2, indexPath: ".git/index" },
+      facts: {
+        fsmonitor: "answered",
+        lstats: 2,
+        opendirs: 2,
+        indexPath: ".git/index",
+      },
     });
   });
 
@@ -63,8 +70,17 @@ describe("splitIndexTrace", () => {
     expect(splitIndexTrace(stderr).facts).toEqual({
       fsmonitor: "off",
       lstats: 26665,
+      opendirs: null,
       indexPath: "/u/repo/.git/worktrees/a/index",
     });
+  });
+
+  test("a walk without the untracked cache opened all it visited", () => {
+    const stderr = [
+      readIndex(".git/index"),
+      data(3, "read_directory", "directories-visited", "11694"),
+    ].join("\n");
+    expect(splitIndexTrace(stderr).facts?.opendirs).toBe(11694);
   });
 
   test("a trivial response (a token the daemon did not issue)", () => {
@@ -138,11 +154,12 @@ describe("gitWaitDetail", () => {
       gitWaitDetail(wt, {
         fsmonitor: "trivial",
         lstats: 9,
+        opendirs: 3,
         indexPath: "/u/repo/.git/worktrees/spare-1/index",
       }),
     ).toEqual({
       variant: "agent checkout · fsmonitor trivial",
-      measures: { lstats: 9 },
+      measures: { lstats: 9, opendirs: 3 },
       subject: wt,
     });
   });

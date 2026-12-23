@@ -5,15 +5,16 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { GIT } from "@plugins/infra/plugins/paths/server";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { stat } from "node:fs/promises";
-import { countRacyEntries } from "../../core";
-import { refreshCheckoutIndex, refreshIndexIfRacy } from "./refresh";
+import { countRacyEntries, readUntrackedCacheHeader } from "../../core";
+import { refreshCheckoutIndex, refreshIndexIfUntrusted } from "./refresh";
 
 // A throwaway repository — never the real checkout.
 let repo: string;
@@ -99,6 +100,111 @@ test("a git writer holding index.lock keeps the real index untouched", async () 
   expect(await opendirsOfReadOnlyStatus()).toBeGreaterThanOrEqual(11);
 });
 
+/** The check as a checkout watch runs it. */
+function checkIndex() {
+  return refreshIndexIfUntrusted(
+    repo,
+    join(repo, ".git", "index"),
+    join(repo, ".git"),
+  );
+}
+
+test("a changed ignore file makes git refuse the whole cache; the check refills it, once", async () => {
+  const globalIgnore = join(repo, ".git", "test-global-ignore");
+  const infoExclude = join(repo, ".git", "info", "exclude");
+  await git({}, "config", "core.excludesFile", globalIgnore);
+  await Bun.sleep(1100);
+  expect(await refreshCheckoutIndex(repo, "background")).toBe("published");
+  expect(await checkIndex()).toEqual({ kind: "trusted", entries: 5 });
+
+  // Each file appearing, changing, emptied and going: git's own verdict
+  // (opendir) and the check's must agree every time.
+  const edits: (() => void)[] = [
+    () => writeFileSync(globalIgnore, "*.log\n"),
+    () => writeFileSync(globalIgnore, "*.log\n*.tmp"),
+    () => writeFileSync(globalIgnore, ""),
+    () => rmSync(globalIgnore),
+    () => writeFileSync(infoExclude, "*.bak\n"),
+  ];
+  for (const edit of edits) {
+    edit();
+    expect(await opendirsOfReadOnlyStatus()).toBeGreaterThanOrEqual(11);
+    expect(await checkIndex()).toMatchObject({
+      kind: "refreshed",
+      racy: 0,
+      untrackedCache: "refused",
+      publish: "published",
+    });
+    expect(await opendirsOfReadOnlyStatus()).toBe(0);
+    expect(await checkIndex()).toEqual({ kind: "trusted", entries: 5 });
+  }
+  // Each refresh waits out the index's own second.
+}, 30_000);
+
+test("status.showUntrackedFiles=all: the cache is still made for our reads", async () => {
+  await git({}, "config", "status.showUntrackedFiles", "all");
+  await Bun.sleep(1100);
+  expect(await checkIndex()).toMatchObject({ publish: "published" });
+  expect(await opendirsOfReadOnlyStatus()).toBe(0);
+  expect(await checkIndex()).toEqual({ kind: "trusted", entries: 5 });
+  // The user's own status refills it for their mode: theirs, left alone.
+  await Bun.sleep(1100);
+  // `privateIndexWrites`: the one spawn of ours allowed to write an index.
+  await spawnCaptured([GIT, "-C", repo, "status"], {
+    timeoutMs: 60_000,
+    env: { ...process.env, GIT_INDEX_FILE: join(repo, ".git", "index") },
+    privateIndexWrites: true,
+  });
+  const theirs = readFileSync(join(repo, ".git", "index"));
+  expect(readUntrackedCacheHeader(new Uint8Array(theirs))).toMatchObject({
+    normalMode: false,
+    empty: false,
+  });
+  expect(await checkIndex()).toEqual({ kind: "trusted", entries: 5 });
+});
+
+test("a refresh that cures nothing is not published: no loop on its own write", async () => {
+  await Bun.sleep(1100);
+  await checkIndex();
+  const future = Date.now() / 1000 + 3600;
+  utimesSync(join(repo, "a", "x", "f"), future, future);
+  await git({}, "update-index", "--refresh", "-q");
+  // Racy until that date, whatever is refreshed.
+  expect(await checkIndex()).toMatchObject({ racy: 1, publish: "no-better" });
+});
+
+test("a linked worktree, under the default global ignore file", async () => {
+  const wt = `${repo}-linked`;
+  const xdg = process.env.XDG_CONFIG_HOME;
+  const globalConfig = process.env.GIT_CONFIG_GLOBAL;
+  process.env.XDG_CONFIG_HOME = join(repo, ".git", "xdg");
+  // No `core.excludesFile` of this machine's.
+  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+  const ignore = join(repo, ".git", "xdg", "git", "ignore");
+  try {
+    await git({}, "worktree", "add", "-q", wt);
+    const gitDir = join(repo, ".git", "worktrees", basename(wt));
+    const check = () =>
+      refreshIndexIfUntrusted(wt, join(gitDir, "index"), join(repo, ".git"));
+    await Bun.sleep(1100);
+    expect(await check()).toMatchObject({ publish: "published" });
+    expect(await check()).toEqual({ kind: "trusted", entries: 5 });
+    mkdirSync(dirname(ignore), { recursive: true });
+    writeFileSync(ignore, "*.log\n");
+    expect(await check()).toMatchObject({
+      untrackedCache: "refused",
+      publish: "published",
+    });
+    expect(await check()).toEqual({ kind: "trusted", entries: 5 });
+  } finally {
+    if (xdg === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = xdg;
+    if (globalConfig === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+    else process.env.GIT_CONFIG_GLOBAL = globalConfig;
+    rmSync(wt, { recursive: true, force: true });
+  }
+}, 30_000);
+
 /** The racy count of the repo's index as countRacyEntries reads it. */
 async function racyNow(): Promise<{ entries: number; racy: number }> {
   const index = join(repo, ".git", "index");
@@ -106,19 +212,20 @@ async function racyNow(): Promise<{ entries: number; racy: number }> {
   return countRacyEntries(new Uint8Array(readFileSync(index)), mtimeSec);
 }
 
-test("an index written in the same second as its files is racy; refreshIndexIfRacy makes it trusted, once", async () => {
+test("an index written in the same second as its files is racy; refreshIndexIfUntrusted makes it trusted, once", async () => {
   // The commit above wrote the index in the files' own second.
   expect(await racyNow()).toEqual({ entries: 5, racy: 5 });
-  const first = await refreshIndexIfRacy(repo, join(repo, ".git", "index"));
+  const first = await checkIndex();
   expect(first).toEqual({
     kind: "refreshed",
     entries: 5,
     racy: 5,
+    untrackedCache: "empty",
     publish: "published",
   });
   expect(await racyNow()).toEqual({ entries: 5, racy: 0 });
   // Trusted now: no refresh, no index write.
-  expect(await refreshIndexIfRacy(repo, join(repo, ".git", "index"))).toEqual({
+  expect(await checkIndex()).toEqual({
     kind: "trusted",
     entries: 5,
   });

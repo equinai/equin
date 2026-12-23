@@ -10,15 +10,29 @@ outlives the read that resolved it. Two kinds of doubt cost every read:
   (checkout, rebase, switch) leaves thousands: 6,857 in one checkout made each
   `git diff <merge-base>` there 0.6 s warm and 8 s cold, for a branch with no change.
   `countRacyEntries` (core) counts them from the index bytes, no spawn.
-- **An empty untracked cache** — every `git status` re-reads every directory.
+- **An untracked cache git would not use** — every `git status` re-reads every
+  directory (~11k: 0.7–2.1 s, against 0.05–0.23 s). It is EMPTY when just created, and
+  REFUSED whole once `info/exclude` or the user's global ignore file no longer hashes
+  to what it was made under. One line Claude Code added to `~/.config/git/ignore` on
+  2026-12-20 did that to every checkout at once; three days later 107 of 395 were
+  still refused. `untrackedCacheState` tells, from the index and the two files.
+  A cache the user's own git filled for `status.showUntrackedFiles=all` is no reason to
+  refresh: an index holds one cache, and that one is theirs (a refresh for racy entries
+  still converts it, which costs them one slow status).
 
-`refreshCheckoutIndex` fixes both once: `git status` on a private copy, published by
+`refreshCheckoutIndex` fixes both: `git status` on a private copy, published by
 `private-index`'s compare-and-swap under git's own `index.lock`.
-`refreshIndexIfRacy(wtPath, indexFile)` runs it only when the index holds racy entries (waiting out the
-index's own second first, so the refresh does not leave them racy again). It takes
-the index file its caller located (a checkout watch knows `<gitDir>/index`): the
-check spawns nothing, only a refresh does. It runs on every watch open and index
-write heard and nearly always finds nothing racy; its old `git rev-parse` per check,
+`refreshIndexIfUntrusted(wtPath, indexFile, commonDir)` runs it only on either doubt (waiting out the
+index's own second first, so the refresh does not leave entries racy again). It takes
+the index file and common dir its caller located (a checkout watch knows them): the
+check spawns nothing while all is well (one `git config`, once per repo, says where the global
+ignore file is, asked again before a cache is called refused). A change of the global
+ignore file is not heard: a watched checkout is cured at its next index write or
+watch open (every main restart). So is one whose refresh lost to a git writer
+(`index-busy`). A refresh that cured nothing is not published (`no-better`): the
+publish would be heard as an index write and refreshed again, forever (a file dated
+in the future did that). It runs on every watch open and index
+write heard and nearly always finds nothing wrong; its old `git rev-parse` per check,
 at the background tier on a loaded host, took 26 s (7 at once after a main restart,
 report-1796056091-oo8quu). Every git here is a `git:<subcommand>` wait.
 
@@ -29,7 +43,7 @@ fsmonitor on.
 
 Who calls it: `infra/worktree` when it sets a checkout up, and `checkout-watch` on
 every checkout it watches — when the watch opens and whenever it hears the index
-written — so a checkout being read never stays racy for more than a second or two.
+written — so a checkout being read does not stay racy for more than a second or two.
 `refreshCheckoutIndex` takes a required `tier` (`CheckoutTier`): `foreground` for a
 launch's checkout (someone waits on it), `background` for every other refresh.
 
@@ -37,15 +51,18 @@ launch's checkout (someone waits on it), `background` for every other refresh.
 
 ## Plugin reference
 
-- Description: Keep a checkout's index able to vouch for its files: refreshCheckoutIndex (git status on a private copy of the index — stat data refreshed, untracked cache filled — published by private-index's compare-and-swap) and refreshIndexIfRacy (the same, only when the index holds racily-clean entries: countRacyEntries, core, reads the index file — entries whose mtime is not older in whole seconds than the index, which every git status / git diff <rev> otherwise re-hashes on every read, since no read of ours may write the index).
+- Description: Keep a checkout's index able to vouch for its files: refreshCheckoutIndex (git status on a private copy of the index — stat data refreshed, untracked cache filled — published by private-index's compare-and-swap) and refreshIndexIfUntrusted (the same, only when git could not trust the index: it holds racily-clean entries, which every git status / git diff <rev> re-hashes, or an untracked cache git would not use — empty, or made before an ignore file changed — so every git status re-reads every directory; both last until the index is written, since no read of ours may write it).
 - Server:
+  - Contributes: `host-service:git.index-refresh.ignore-files` "git.index-refresh.ignore-files"
   - Uses: `infra/paths.GIT`
   - Exports (types):
     - `CheckoutTier`
+    - `IgnoreFilesReader`
     - `IndexTrust`
   - Exports (values):
+    - `IgnoreFiles`
     - `refreshCheckoutIndex`
-    - `refreshIndexIfRacy`
+    - `refreshIndexIfUntrusted`
 - Cross-plugin:
   - Imported by:
     - `infra/git/checkout-watch`
@@ -56,9 +73,12 @@ launch's checkout (someone waits on it), `background` for every other refresh.
     - `boundaries/no-platform-api` — `server/internal/refresh.ts` (debt)
     - `user-path/no-unproven-claim` — `server/internal/refresh.ts` (sanctioned)
 - Core:
-  - Exports (types): `IndexRacyCount`
+  - Exports (types):
+    - `IndexRacyCount`
+    - `UntrackedCacheHeader`
   - Exports (values):
     - `countRacyEntries`
     - `readIndexFsmonitorToken`
+    - `readUntrackedCacheHeader`
 
 <!-- AUTOGENERATED:END -->

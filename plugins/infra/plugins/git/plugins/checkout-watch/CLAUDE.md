@@ -67,9 +67,10 @@ creation is heard; edits inside it are not until the watch reopens).
   (`packages/watched-memo`) must pass it.
 - **A watched checkout keeps a trusted index.** When the watch opens, and after
   every write of the checkout's index it hears, it runs
-  `infra/git/index-refresh`'s `refreshIndexIfRacy` (one at a time per checkout): an
+  `infra/git/index-refresh`'s `refreshIndexIfUntrusted` (one at a time per checkout): an
   index holding racily-clean entries (a checkout, rebase or commit written in the
-  index's own second) is refreshed on a private copy and published. No read of ours
+  index's own second), or an untracked cache git would not use (empty, or made
+  before an ignore file changed), is refreshed on a private copy and published. No read of ours
   may write the index, so otherwise every `git status` / `git diff <rev>` its
   readers make re-hashes those files — 6,857 in one supervisor's checkout, 0.8 s warm
   and 2–8 s cold per diff of a branch with no change.
@@ -90,7 +91,7 @@ creation is heard; edits inside it are not until the watch reopens).
 - Server:
   - Uses:
     - `infra/file-watcher.acquireDirWatch`
-    - `infra/git/index-refresh.refreshIndexIfRacy`
+    - `infra/git/index-refresh.refreshIndexIfUntrusted`
     - `primitives/commit-list.GitError`
     - `primitives/commit-list.runGit`
     - `primitives/commit-list.tryRunGit`

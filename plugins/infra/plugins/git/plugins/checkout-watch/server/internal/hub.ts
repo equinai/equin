@@ -93,14 +93,20 @@ export interface CheckoutWatchDeps {
   acquireDirWatch: (request: DirWatchRequest) => Promise<DirWatchRelease>;
   /**
    * Make the checkout's index vouch for its files again when it cannot
-   * (`infra/git/index-refresh`'s `refreshIndexIfRacy`): run once the watch is
+   * (`infra/git/index-refresh`'s `refreshIndexIfUntrusted`): run once the watch is
    * live and after every write of the checkout's index it hears, one at a time
    * per checkout. Our own reads may never write the index, so a whole-tree
-   * write's racily-clean entries would otherwise be re-hashed by every read the
-   * readers make, for as long as the checkout is read. `indexFile` is the
-   * index the watch located (`<gitDir>/index`): the check reads it, no git.
+   * write's racily-clean entries would otherwise be re-hashed, and a refused
+   * untracked cache's directories re-listed, by every read the readers make,
+   * for as long as the checkout is read. `indexFile` is the index the watch
+   * located (`<gitDir>/index`), `commonDir` the repo's: the check reads them,
+   * no git.
    */
-  refreshIndex: (root: string, indexFile: string) => Promise<void>;
+  refreshIndex: (
+    root: string,
+    indexFile: string,
+    commonDir: string,
+  ) => Promise<void>;
   /** The text of the repo's `config` file (`<commonDir>/config`), read now. */
   readConfig: (path: string) => Promise<string>;
   /** Whether git is writing the checkout now, read from its git dir. */
@@ -441,7 +447,7 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
     // found trusted — one read of the index file, no refresh.
     const refresh = createCoalescer<void>({
       name: "checkout-watch.refresh-index",
-      run: () => deps.refreshIndex(root, indexFile),
+      run: () => deps.refreshIndex(root, indexFile, commonDir),
     });
 
     // Batches in order, one delivery at a time. A batch touching the working

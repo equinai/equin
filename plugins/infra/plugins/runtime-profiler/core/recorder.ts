@@ -254,6 +254,9 @@ export const SPAN_MEASURES = [
   // lstat calls a git index read made (commit-list's git-read-facts): about
   // every tracked file on a full scan, a handful when the fsmonitor answered.
   "lstats",
+  // Directories a git status listed for untracked files: every one (~11k) when
+  // git could not use the index's untracked cache, a handful when it could.
+  "opendirs",
 ] as const;
 export type SpanMeasure = (typeof SPAN_MEASURES)[number];
 export type SpanMeasures = Partial<Record<SpanMeasure, number>>;

@@ -35,7 +35,8 @@ export type ProfilerMeasureName =
   | "longestWaitMs"
   | "replyReads"
   | "replyBytes"
-  | "lstats";
+  | "lstats"
+  | "opendirs";
 
 /**
  * One loader entry's own table read-set as its span closes (`[]` included),

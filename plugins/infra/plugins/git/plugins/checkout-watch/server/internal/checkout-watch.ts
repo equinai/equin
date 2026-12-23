@@ -19,7 +19,7 @@ import {
   type GitWriteProbe,
 } from "./hub";
 import { ignoredPaths } from "./ignored-paths";
-import { refreshIndexIfRacy } from "@plugins/infra/plugins/git/plugins/index-refresh/server";
+import { refreshIndexIfUntrusted } from "@plugins/infra/plugins/git/plugins/index-refresh/server";
 
 export type {
   CheckoutChange,
@@ -82,12 +82,16 @@ async function readBranch(root: string): Promise<CheckoutBranch> {
 }
 
 /**
- * Refresh the checkout's index when it holds racily-clean entries. A checkout
+ * Refresh the checkout's index when git could not trust it. A checkout
  * reaped while watched has no index to keep: its readers hear the removal.
  */
-async function refreshIndex(root: string, indexFile: string): Promise<void> {
+async function refreshIndex(
+  root: string,
+  indexFile: string,
+  commonDir: string,
+): Promise<void> {
   try {
-    await refreshIndexIfRacy(root, indexFile);
+    await refreshIndexIfUntrusted(root, indexFile, commonDir);
   } catch (err) {
     if ((await dirOrNull(root)) === null) return;
     throw err;

@@ -836,8 +836,8 @@ The server itself is spawned and supervised by the gateway; never start it manua
     - `webListFacts`
     - `whenReplaySettled`
 - Cross-plugin:
-  - Imported by: 149 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `infra` ×28
+  - Imported by: 150 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra` ×29
     - `apps` ×21
     - `debug` ×17
     - `tasks` ×16

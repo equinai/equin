@@ -60,11 +60,28 @@ const FSMN = 0x46534d4e; /* "FSMN" */
  * hook's nanosecond timestamp) as `v1:<ns>`.
  */
 export function readIndexFsmonitorToken(bytes: Uint8Array): string | null {
+  const ext = readIndexExtension(bytes, FSMN);
+  if (ext === null) return null;
+  const view = new DataView(ext.buffer, ext.byteOffset, ext.byteLength);
+  const version = view.getUint32(0);
+  if (version === 1) return `v1:${view.getBigUint64(4)}`;
+  if (version === 2) {
+    const nul = ext.indexOf(0, 4);
+    if (nul < 0) throw new Error("[index-refresh] FSMN token unterminated");
+    return new TextDecoder().decode(ext.subarray(4, nul));
+  }
+  throw new Error(`[index-refresh] unsupported FSMN version ${version}`);
+}
+
+/** The data of a git index's extension `signature`, or null when it has none. */
+export function readIndexExtension(
+  bytes: Uint8Array,
+  signature: number,
+): Uint8Array | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let p = walkEntries(bytes, () => {}).end;
   const end = bytes.byteLength - TRAILER_BYTES;
   while (p + 8 <= end) {
-    const sig = view.getUint32(p);
     const size = view.getUint32(p + 4);
     const data = p + 8;
     if (data + size > end) {
@@ -72,17 +89,8 @@ export function readIndexFsmonitorToken(bytes: Uint8Array): string | null {
         `[index-refresh] index extension at ${p} overruns the file (${size} bytes)`,
       );
     }
-    if (sig === FSMN) {
-      const version = view.getUint32(data);
-      if (version === 1) return `v1:${view.getBigUint64(data + 4)}`;
-      if (version === 2) {
-        const nul = bytes.indexOf(0, data + 4);
-        if (nul < 0 || nul >= data + size) {
-          throw new Error("[index-refresh] FSMN token unterminated");
-        }
-        return new TextDecoder().decode(bytes.subarray(data + 4, nul));
-      }
-      throw new Error(`[index-refresh] unsupported FSMN version ${version}`);
+    if (view.getUint32(p) === signature) {
+      return bytes.subarray(data, data + size);
     }
     p = data + size;
   }

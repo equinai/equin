@@ -66,6 +66,7 @@ export const serverContributors: Readonly<Record<string, readonly string[]>> = {
   "host-service:database.migration-source": ["database/plugins/migrations#machine","database/plugins/migrations/plugins/bundled-source"],
   "host-service:deploy-secrets.source": ["apps/plugins/deploy/plugins/deploy-secrets#machine"],
   "host-service:deploy.link-key.transport": ["apps/plugins/deploy/plugins/box-link/plugins/link-key#machine"],
+  "host-service:git.index-refresh.ignore-files": ["infra/plugins/git/plugins/index-refresh#machine"],
   "host-service:google-maps.browser-config": ["integrations/plugins/google-maps/plugins/browser-config#machine","integrations/plugins/google-maps/plugins/page-config"],
   "host-service:host-account.source": ["infra/plugins/host-account#machine","infra/plugins/host-account/plugins/guest"],
   "host-service:icons.runtime-symbol-drawer": ["ui/plugins/icons/plugins/sprites#machine","ui/plugins/icons/plugins/sprites/plugins/bundled-symbols"],
