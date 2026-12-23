@@ -156,7 +156,8 @@ export function useShowRecording(videoId: string | null): void {
  */
 export function placeStage(stage: HTMLDivElement, parent: HTMLElement): void {
   if (stage.parentNode === parent) return;
-  if (stage.isConnected && parent.isConnected) parent.moveBefore(stage, null);
+  if (stage.isConnected && parent.isConnected && "moveBefore" in parent)
+    parent.moveBefore(stage, null);
   else parent.appendChild(stage);
 }
 

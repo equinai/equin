@@ -60,6 +60,19 @@ ruleTester.run("no-api-above-floor", rule, {
     valid(`document.startViewTransition?.(() => {});`),
     // KeyboardEvent.repeat: partial before Chrome 137, complete after — shipped all along.
     valid(`export const r = (e: KeyboardEvent) => e.repeat;`),
+    // One name, two members: the instance's json() is old, the static newer.
+    valid(`export const j = (r: Response) => r.json();`),
+    // Body.body: only Request's is newer (no Firefox), Response's is old.
+    valid(`export const b = (r: Response) => r.body;`),
+    valid(`export const b = <T extends Response>(r?: T) => r?.body;`),
+    // A mixin's member behind a feature test.
+    valid(
+      `export const f = (p: Element, n: Node) => { if ("moveBefore" in p) p.moveBefore(n, null); };`,
+    ),
+    // An override in the app's own class is the app's own.
+    valid(
+      `export class R extends Response { override bytes() { return super.arrayBuffer().then((b) => new Uint8Array(b)); } } new R().bytes();`,
+    ),
     // A member of the same name on the app's own type.
     valid(
       `const o = { canParse: (s: string) => s.length > 0 }; o.canParse("x");`,
@@ -101,6 +114,42 @@ ruleTester.run("no-api-above-floor", rule, {
     invalid(`document.body.checkVisibility();`),
     // A newer member of a namespace built-in: Intl.Segmenter (Firefox 125).
     invalid(`export const s = new Intl.Segmenter();`),
+    // Declared on a mixin the data does not know (ParentNode, Body,
+    // CanvasState, CanvasTextDrawingStyles, PopoverTargetAttributes,
+    // NavigatorBadge), filed under the interface that has it.
+    invalid(`document.body.moveBefore(document.head, null);`),
+    invalid(`export const b = (r: Response) => r.bytes();`),
+    invalid(`export const b = (r: Request) => r.body;`),
+    invalid(
+      `export const c = (g: CanvasRenderingContext2D) => { g.reset(); g.letterSpacing = "1px"; };`,
+      2,
+    ),
+    invalid(
+      `export const p = (b: HTMLButtonElement) => b.popoverTargetElement;`,
+    ),
+    invalid(`navigator.setAppBadge(1);`),
+    // The same through a subclass, a type parameter, an optional receiver.
+    invalid(
+      `export class E extends HTMLElement { f(n: Node) { this.moveBefore(n, null); } }`,
+    ),
+    invalid(
+      `export const m = <T extends HTMLElement>(e: T, n: Node) => e.moveBefore(n, null);`,
+    ),
+    invalid(
+      `export const m = (n: Node, e?: HTMLElement) => e?.moveBefore(n, null);`,
+    ),
+    // One member of a union lacking it is enough.
+    invalid(`export const b = (r: Request | Response) => r.body;`),
+    // A receiver typed as the mixin, or derived from an interface, may be any
+    // interface that has the member.
+    invalid(
+      `export const m = (p: ParentNode, n: Node) => p.moveBefore(n, null);`,
+    ),
+    invalid(
+      `export const m = (p: Pick<Element, "moveBefore">, n: Node) => p.moveBefore(n, null);`,
+    ),
+    // A global reached through the global object.
+    invalid(`new globalThis.URLPattern({});`),
     // The 2026-11-19 crash: `v` (Safari 17), in the constructor and as a literal.
     invalidRegexp(`export const r = new RegExp("^\\\\p{RGI_Emoji}$", "v");`),
     invalidRegexp(`export const r = RegExp("a", \`v\`);`),

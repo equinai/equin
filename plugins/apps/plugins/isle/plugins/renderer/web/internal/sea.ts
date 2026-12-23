@@ -15,7 +15,7 @@ import {
   vnoise,
   type Island,
 } from "@plugins/apps/plugins/isle/plugins/world/core";
-import { canvas, ctx2d, seeded, ss, type Ctx } from "./kit";
+import { canvas, ctx2d, seeded, smoothHigh, ss, type Ctx } from "./kit";
 import {
   ABYSS_C,
   DEEP_C,
@@ -153,7 +153,7 @@ export class SeaField {
    */
   draw(g: Ctx, X0: number, Y0: number, w: number, h: number): void {
     g.imageSmoothingEnabled = true;
-    g.imageSmoothingQuality = "high";
+    smoothHigh(g);
     g.drawImage(
       this.c,
       (X0 - this.x0) / Q + 0.5,

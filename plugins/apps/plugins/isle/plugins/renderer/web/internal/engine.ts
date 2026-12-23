@@ -85,6 +85,8 @@ import {
   put,
   seeded,
   ss,
+  setLetterSpacing,
+  smoothHigh,
   strHash,
   type Ctx,
   type Sprite,
@@ -1833,7 +1835,7 @@ export class IsleEngine {
       tg.drawImage(G.c, X0, Y0, GT, GT);
       return this.seaFinal();
     }
-    tg.imageSmoothingQuality = "high";
+    smoothHigh(tg);
     for (const I of this.layout?.islands ?? []) {
       const P = this.previews.get(I.id);
       const [bx0, by0, bx1, by1] = I.bounds;
@@ -4965,7 +4967,7 @@ export class IsleEngine {
       const size = Math.round(15 + 4 * ss(0.42, 1, z));
       const hh = size * 0.62;
       g.font = `italic 500 ${size}px Fraunces, serif`;
-      g.letterSpacing = "1.5px";
+      setLetterSpacing(g, "1.5px");
       g.textAlign = "center";
       g.textBaseline = "middle";
       const hitP = (x: number, y: number, w: number) =>
@@ -5029,7 +5031,7 @@ export class IsleEngine {
         }
       }
       g.globalAlpha = 1;
-      g.letterSpacing = "0px";
+      setLetterSpacing(g, "0px");
     }
     const islandA = easeIO(L.isl.p);
     if (islandA > 0.01) {
@@ -5040,7 +5042,7 @@ export class IsleEngine {
           continue;
         const text = lab.name.toUpperCase();
         g.font = `600 ${size}px Fraunces, serif`;
-        g.letterSpacing = "4px";
+        setLetterSpacing(g, "4px");
         const w = g.measureText(text).width / 2 + 6;
         const h = size * 0.7;
         const hit = (yy: number) =>
@@ -5065,7 +5067,7 @@ export class IsleEngine {
         g.fillText(text, s.x, y);
       }
       g.globalAlpha = 1;
-      g.letterSpacing = "0px";
+      setLetterSpacing(g, "0px");
     }
   }
 }

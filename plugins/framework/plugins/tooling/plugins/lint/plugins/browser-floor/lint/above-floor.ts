@@ -4,7 +4,7 @@
  * an interface or builtin, and its members), and the regular-expression syntax
  * newer than it (`javascript.regular_expressions.*`, two levels deep).
  *
- * A member is listed only under an owner that itself meets the floor: every
+ * A member is newer only under an owner that itself meets the floor: every
  * member of a newer owner is reached through that owner (its constructor, or
  * the newer member returning it), which is reported already.
  */
@@ -24,17 +24,27 @@ export interface AboveFloor {
 }
 
 export interface AboveFloorTable {
-  /** owner (`URL`, `Set`, `Element`) → member → entry. */
-  members: ReadonlyMap<string, ReadonlyMap<string, AboveFloor>>;
-  /** Global names: a newer owner itself (`URLPattern`), or a newer global function (`structuredClone`). */
-  globals: ReadonlyMap<string, AboveFloor>;
-  /** Every member name of `members`, the syntactic gate. */
-  memberNames: ReadonlySet<string>;
+  /**
+   * What the data says of a member of `owner`'s instances (`Element`,
+   * `moveBefore`); undefined when it files none by that name there.
+   */
+  instanceMember(owner: string, name: string): AboveFloor | "floor" | undefined;
+  /** The same for a member of the constructor or namespace `owner` itself (`URL`, `canParse`). */
+  staticMember(owner: string, name: string): AboveFloor | "floor" | undefined;
+  /** Every owner the data files a member `name` under. */
+  ownersOf(name: string): readonly string[];
+  /**
+   * The same for a global: an interface or builtin (`URLPattern`), a global
+   * the data files on its own (`structuredClone`), or a page or worker member.
+   */
+  global(name: string): AboveFloor | "floor" | undefined;
+  /** Every member and global name newer than the floor somewhere: the syntactic gate. */
+  newerNames: ReadonlySet<string>;
   /**
    * Regular-expression syntax newer than the floor, by its compat-data key
    * under `javascript.regular_expressions` (`modifier`,
    * `named_capturing_group.duplicate_named_capturing_groups`). A flag is a
-   * `RegExp` member (`unicodeSets` for `v`), in `members`.
+   * `RegExp` member (`unicodeSets` for `v`).
    */
   regexpSyntax: ReadonlyMap<string, AboveFloor>;
 }
@@ -145,7 +155,10 @@ function missing(node: CompatNode): string | null {
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
 /** Where the global functions of a page and a worker hang in the data. */
-const GLOBAL_SCOPES = new Set(["Window", "WorkerGlobalScope"]);
+export const GLOBAL_SCOPES: ReadonlySet<string> = new Set([
+  "Window",
+  "WorkerGlobalScope",
+]);
 
 function build(data: {
   api: Record<string, CompatNode>;
@@ -154,9 +167,12 @@ function build(data: {
     regular_expressions: Record<string, CompatNode>;
   };
 }): AboveFloorTable {
-  const members = new Map<string, Map<string, AboveFloor>>();
-  const globals = new Map<string, AboveFloor>();
-  const memberNames = new Set<string>();
+  // owner → member as the data spells it (`json`, `json_static`) → its entry,
+  // for the names of `newerNames`.
+  const members = new Map<string, Map<string, AboveFloor | "floor">>();
+  const owners = new Map<string, Set<string>>();
+  const globals = new Map<string, AboveFloor | "floor">();
+  const newerNames = new Set<string>();
   const roots: [string, Record<string, CompatNode>][] = [
     ["api", data.api],
     ["javascript.builtins", data.javascript.builtins],
@@ -165,29 +181,50 @@ function build(data: {
     for (const [owner, ownerNode] of Object.entries(root)) {
       if (!IDENTIFIER.test(owner)) continue;
       const ownerNeeds = missing(ownerNode);
-      if (ownerNeeds !== null) {
-        if (ownerNode.__compat?.status?.deprecated !== true)
-          globals.set(owner, { key: `${prefix}.${owner}`, needs: ownerNeeds });
-        continue;
-      }
+      if (
+        ownerNeeds !== null &&
+        ownerNode.__compat?.status?.deprecated !== true
+      ) {
+        globals.set(owner, { key: `${prefix}.${owner}`, needs: ownerNeeds });
+        newerNames.add(owner);
+      } else if (!globals.has(owner)) globals.set(owner, "floor");
       for (const [rawMember, memberNode] of Object.entries(ownerNode)) {
         if (rawMember === "__compat") continue;
         const member = rawMember.replace(/_static$/, "");
         if (!IDENTIFIER.test(member)) continue;
         const node = memberNode as CompatNode;
-        if (node.__compat?.status?.deprecated === true) continue;
-        const needs = missing(node);
-        if (needs === null) continue;
-        const entry = { key: `${prefix}.${owner}.${rawMember}`, needs };
+        if (node.__compat === undefined) continue;
         let own = members.get(owner);
         if (own === undefined) members.set(owner, (own = new Map()));
-        own.set(member, entry);
-        memberNames.add(member);
+        // Within the floor, or not this member's to report: a newer owner is.
+        const needs =
+          ownerNeeds !== null || node.__compat.status?.deprecated === true
+            ? null
+            : missing(node);
+        if (needs === null) {
+          own.set(rawMember, "floor");
+          continue;
+        }
+        const entry = { key: `${prefix}.${owner}.${rawMember}`, needs };
+        own.set(rawMember, entry);
+        newerNames.add(member);
         if (prefix === "api" && GLOBAL_SCOPES.has(owner))
           globals.set(member, entry);
       }
     }
   }
+  // Only a name the gate lets through is ever asked about.
+  for (const [owner, own] of members)
+    for (const rawMember of own.keys()) {
+      const member = rawMember.replace(/_static$/, "");
+      if (!newerNames.has(member)) {
+        own.delete(rawMember);
+        continue;
+      }
+      let of = owners.get(member);
+      if (of === undefined) owners.set(member, (of = new Set()));
+      of.add(owner);
+    }
   const regexpSyntax = new Map<string, AboveFloor>();
   const prefix = "javascript.regular_expressions";
   for (const [feature, node] of Object.entries(
@@ -208,7 +245,17 @@ function build(data: {
         });
     }
   }
-  return { members, globals, memberNames, regexpSyntax };
+  return {
+    instanceMember: (owner, name) => members.get(owner)?.get(name),
+    // `javascript.builtins` files a static under its bare name.
+    staticMember: (owner, name) =>
+      members.get(owner)?.get(`${name}_static`) ??
+      members.get(owner)?.get(name),
+    ownersOf: (name) => [...(owners.get(name) ?? [])],
+    global: (name) => globals.get(name),
+    newerNames,
+    regexpSyntax,
+  };
 }
 
 let table: AboveFloorTable | undefined;
@@ -216,7 +263,7 @@ let table: AboveFloorTable | undefined;
 /**
  * The table, built on first use. The data is ~20 MB of JSON: it is dropped
  * from the module cache once read, so a lint process keeps only the table
- * (~1.5k entries).
+ * (a few thousand entries).
  */
 export function aboveFloorTable(): AboveFloorTable {
   if (table !== undefined) return table;

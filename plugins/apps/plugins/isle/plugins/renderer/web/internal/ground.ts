@@ -17,7 +17,15 @@ import {
   type Island,
   type WorldModel,
 } from "@plugins/apps/plugins/isle/plugins/world/core";
-import { canvas, ctx2d, seeded, stone, type Ctx, type Rnd } from "./kit";
+import {
+  canvas,
+  ctx2d,
+  seeded,
+  smoothHigh,
+  stone,
+  type Ctx,
+  type Rnd,
+} from "./kit";
 import type { FurnitureStore } from "./furniture";
 import {
   GT,
@@ -217,7 +225,7 @@ export function* bakeGroundTile(
   const mask = pixelCanvas(px.mask, n, n);
   const c = canvas(GT, GT);
   const g = ctx2d(c);
-  g.imageSmoothingQuality = "high";
+  smoothHigh(g);
   g.drawImage(lo, 1, 1, n - 2, n - 2, 0, 0, GT, GT);
   g.save();
   g.beginPath();

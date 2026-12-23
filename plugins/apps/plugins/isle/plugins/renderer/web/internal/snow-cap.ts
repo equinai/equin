@@ -5,7 +5,7 @@
 // painted: every building carries it, whatever its painter laid of its own.
 // Compositing only — no pixel is read back.
 
-import { canvas, ctx2d } from "./kit";
+import { canvas, ctx2d, setFilter } from "./kit";
 import { silhouetteFilter } from "./silhouette";
 
 /** The snow's body and the cool edge under it, deepest first: [depth (painting px at 1×), colour, alpha]. */
@@ -34,10 +34,10 @@ export function snowCap(c: HTMLCanvasElement, k = 2): void {
   }
   const sg = ctx2d(sil);
   sg.globalCompositeOperation = "copy";
-  sg.filter = silhouetteFilter();
+  setFilter(sg, silhouetteFilter());
   sg.clearRect(0, 0, sil.width, sil.height);
   sg.drawImage(c, 0, 0);
-  sg.filter = "none";
+  setFilter(sg, "none");
   const bg = ctx2d(band);
   const g = ctx2d(c);
   g.save();

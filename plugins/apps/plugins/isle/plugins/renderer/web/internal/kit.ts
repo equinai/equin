@@ -37,6 +37,25 @@ export function ctx2d(
   return g;
 }
 
+// What some browser of the floor's 2D context lacks: set where it exists, and
+// what is drawn without it still reads (a plain assignment would do the same
+// without saying so).
+
+/** Tracks the letters of what is drawn next; at the font's own spacing before Safari 18.4. */
+export function setLetterSpacing(g: Ctx, spacing: string): void {
+  if ("letterSpacing" in g) g.letterSpacing = spacing;
+}
+
+/** Scales images at the best quality; at the browser's own in Firefox. */
+export function smoothHigh(g: Ctx): void {
+  if ("imageSmoothingQuality" in g) g.imageSmoothingQuality = "high";
+}
+
+/** Filters what is drawn next (`"none"` to stop); drawn unfiltered in Safari. */
+export function setFilter(g: Ctx, filter: string): void {
+  if ("filter" in g) g.filter = filter;
+}
+
 /** A sprite: drawn once at 2× into its own canvas, placed by its anchor (ax, ay = the ground point). */
 export interface Sprite {
   readonly c: HTMLCanvasElement;

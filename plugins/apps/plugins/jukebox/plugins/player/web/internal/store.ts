@@ -75,7 +75,8 @@ export function parkingElement(): HTMLDivElement {
 export function placeStage(parent: HTMLElement): void {
   const el = stageElement();
   if (el.parentNode === parent) return;
-  if (el.isConnected && parent.isConnected) parent.moveBefore(el, null);
+  if (el.isConnected && parent.isConnected && "moveBefore" in parent)
+    parent.moveBefore(el, null);
   else parent.appendChild(el);
 }
 

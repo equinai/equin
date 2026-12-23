@@ -26,6 +26,24 @@ declares the newest built-ins whatever browsers visitors run.
 
 - Only property names the data lists as newer than the floor are resolved
   (the syntactic gate), so the checker is asked about few accesses.
+- **A member is looked up by its receiver's type, never by the interface that
+  declares it** (`lint/compat-entry.ts`). The data files a member under the
+  concrete interface (`Element.moveBefore`, `Request.bytes`); TypeScript's lib
+  declares many on a mixin (`ParentNode`, `Body`) and moves them between
+  releases. So the receiver's heritage is walked up, nearest first, to the
+  first interface the data knows the member under. A receiver typed as the
+  mixin itself may be any interface extending it: one lacking the member is
+  enough — and so for one mapped from an interface (`Pick<Response, "body">`,
+  read as any `Body`): type it as the interface. No mixin is named in the rule.
+- **What the data has no entry for passes**, and `compat-entry.test.ts` holds
+  what that may be: every member of a lib interface that exists at run time,
+  whose name is newer somewhere, must map — so an upgrade that hides one fails
+  the test (TypeScript's own lib; Bun's and Node's globals are not held). Left
+  out: CSS properties on `element.style` (an older browser
+  ignores them), and types with no run-time interface — option and result
+  dictionaries, event maps. Reporting them at the use would be noise: on
+  2026-12-23 all of the repo's such uses only shared a name with a newer
+  member (`RegExpExecArray.index`, Node's `Dirent.name`).
 - A member of a newer owner is not listed: it is reached through the owner
   (its constructor, or a newer member), which is reported.
 - **A use behind a feature test passes**: `typeof X` / `"name" in obj` /

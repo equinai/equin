@@ -168,6 +168,8 @@ type WebGpuRequest =
   | { kind: "unavailable"; reason: string };
 
 async function requestWebGpuDevice(): Promise<WebGpuRequest> {
+  if (!("gpu" in navigator))
+    return { kind: "unavailable", reason: "no WebGPU in this browser" };
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) return { kind: "unavailable", reason: "no adapter" };
   const requiredFeatures = (

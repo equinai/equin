@@ -38,8 +38,8 @@ export function regexpAboveFloor(
       hit: { key: "no such flag", needs: "every browser" },
     });
   for (const member of features.flagMembers) {
-    const hit = table.members.get("RegExp")?.get(member);
-    if (hit !== undefined)
+    const hit = table.instanceMember("RegExp", member);
+    if (hit !== undefined && hit !== "floor")
       hits.push({ what: `the \`${member}\` flag`, hit, member });
   }
   for (const feature of features.syntax) {

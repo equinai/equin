@@ -1,88 +1,13 @@
 import { lintRuleCreator } from "@plugins/framework/plugins/tooling/plugins/lint/core";
 import { ESLintUtils, type TSESTree } from "@typescript-eslint/utils";
-import ts from "typescript";
+import type ts from "typescript";
 import { aboveFloorTable, type AboveFloor } from "./above-floor";
 import { isBrowserBuilt } from "./browser-built";
 import { floorInWords } from "./browser-floor";
+import { compatResolver, isAmbientGlobal } from "./compat-entry";
 import { regexpAboveFloor } from "./regexp-above-floor";
 
 const createRule = lintRuleCreator(import.meta.url);
-
-/** Owners whose members the compat data files under another owner's name. */
-const TYPED_ARRAYS = new Set([
-  "Int8Array",
-  "Uint8Array",
-  "Uint8ClampedArray",
-  "Int16Array",
-  "Uint16Array",
-  "Int32Array",
-  "Uint32Array",
-  "Float16Array",
-  "Float32Array",
-  "Float64Array",
-  "BigInt64Array",
-  "BigUint64Array",
-]);
-
-/**
- * The compat-data owners a TypeScript declaration's container stands for:
- * `SetConstructor` → `Set` (its statics), `ReadonlyArray` → `Array`, a typed
- * array → itself and `TypedArray`.
- */
-function ownerNames(container: string): string[] {
-  let name = container;
-  if (name.endsWith("Constructor") && name.length > "Constructor".length)
-    name = name.slice(0, -"Constructor".length);
-  if (/^Readonly(Array|Set|Map)$/.test(name))
-    name = name.slice("Readonly".length);
-  return TYPED_ARRAYS.has(name) ? [name, "TypedArray"] : [name];
-}
-
-/** Whether a declaration is a global ambient one a package's types declare. */
-function isAmbientGlobal(node: ts.Node): boolean {
-  const sf = node.getSourceFile();
-  if (!sf.isDeclarationFile || !sf.fileName.includes("/node_modules/"))
-    return false;
-  for (let n: ts.Node = node; ; n = n.parent) {
-    const parent = n.parent as ts.Node | undefined;
-    if (parent === undefined) return false;
-    if (ts.isSourceFile(parent)) return !ts.isExternalModule(parent);
-    if (
-      ts.isModuleBlock(parent) &&
-      ts.isModuleDeclaration(parent.parent) &&
-      parent.parent.name.getText() === "global"
-    )
-      return true;
-  }
-}
-
-/**
- * The name of the interface / class / `declare var X: {…}` / `declare
- * namespace X { var m }` holding a member declaration.
- */
-function containerName(decl: ts.Declaration): string | undefined {
-  const parent = decl.parent as ts.Node | undefined;
-  if (parent === undefined) return undefined;
-  // `declare namespace Intl { var Segmenter: … }`: the declaration sits in a
-  // variable statement of the namespace's block.
-  if (
-    ts.isVariableDeclarationList(parent) &&
-    ts.isVariableStatement(parent.parent) &&
-    ts.isModuleBlock(parent.parent.parent) &&
-    ts.isModuleDeclaration(parent.parent.parent.parent) &&
-    ts.isIdentifier(parent.parent.parent.parent.name)
-  )
-    return parent.parent.parent.parent.name.text;
-  if (ts.isInterfaceDeclaration(parent) || ts.isClassDeclaration(parent))
-    return parent.name?.text;
-  if (
-    ts.isTypeLiteralNode(parent) &&
-    ts.isVariableDeclaration(parent.parent) &&
-    ts.isIdentifier(parent.parent.name)
-  )
-    return parent.parent.name.text;
-  return undefined;
-}
 
 /** The nodes on the path from `node` up to the root, each with its child on the path. */
 function* ancestry(
@@ -272,6 +197,7 @@ export default createRule({
     const table = aboveFloorTable();
     const services = ESLintUtils.getParserServices(context);
     const checker = services.program.getTypeChecker();
+    const compat = compatResolver(services.program, table);
 
     const report = (node: TSESTree.Node, name: string, hit: AboveFloor) =>
       context.report({
@@ -286,36 +212,22 @@ export default createRule({
     /** The newer-than-floor built-in a member access names, if it does. */
     const memberHit = (
       property: TSESTree.Identifier,
+      object: TSESTree.Expression,
     ): AboveFloor | undefined => {
       const name = property.name;
-      if (!table.memberNames.has(name) && !table.globals.has(name))
-        return undefined;
+      if (!table.newerNames.has(name)) return undefined;
       const symbol = symbolOf(property);
-      for (const decl of symbol?.declarations ?? []) {
-        const container = containerName(decl);
-        if (container === undefined || !isAmbientGlobal(decl.parent)) continue;
-        for (const owner of ownerNames(container)) {
-          const hit = table.members.get(owner)?.get(name);
-          if (hit !== undefined) return hit;
-        }
-        // A page or worker global reached as a member (`window.x`,
-        // `globalThis.x`), declared on a global-scope mixin.
-        if (
-          /^(Window|WorkerGlobalScope|WindowOrWorkerGlobalScope)$/.test(
-            container,
-          )
-        ) {
-          const hit = table.globals.get(name);
-          if (hit !== undefined) return hit;
-        }
-      }
-      return undefined;
+      if (symbol === undefined) return undefined;
+      const answer = compat.entryOf(name, symbol, () =>
+        services.getTypeAtLocation(object),
+      );
+      return answer === "floor" || answer === "unmapped" ? undefined : answer;
     };
 
     /** The newer-than-floor global an identifier names, if it does. */
     const globalHit = (id: TSESTree.Identifier): AboveFloor | undefined => {
-      const hit = table.globals.get(id.name);
-      if (hit === undefined) return undefined;
+      const hit = table.global(id.name);
+      if (hit === undefined || hit === "floor") return undefined;
       const decls = symbolOf(id)?.declarations ?? [];
       return decls.length > 0 && decls.every(isAmbientGlobal) ? hit : undefined;
     };
@@ -397,7 +309,7 @@ export default createRule({
       MemberExpression(node) {
         if (node.object.type === "Identifier") checkGlobal(node.object);
         if (node.computed || node.property.type !== "Identifier") return;
-        const hit = memberHit(node.property);
+        const hit = memberHit(node.property, node.object);
         if (hit === undefined) return;
         if (isFeatureTested(node, text, node.property.name)) return;
         const receiver =

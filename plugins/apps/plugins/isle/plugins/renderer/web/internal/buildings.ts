@@ -9,7 +9,7 @@ import type {
   PaintState,
 } from "@plugins/apps/plugins/isle/plugins/buildings/core";
 import type { Pt } from "@plugins/apps/plugins/isle/plugins/world/core";
-import { canvas, ctx2d, type Ctx } from "./kit";
+import { canvas, ctx2d, setFilter, type Ctx } from "./kit";
 import type { Cutter } from "./solid-mask";
 import { MASK_C, MASK_DIL, maskFromAlpha, type Mask } from "./hit-mask";
 import { silhouetteFilter } from "./silhouette";
@@ -326,9 +326,9 @@ export class BuildingArt {
     sg.putImageData(id, 0, 0);
     const sil = canvas(W * K, H * K);
     const lg = ctx2d(sil);
-    lg.filter = silhouetteFilter();
+    setFilter(lg, silhouetteFilter());
     lg.drawImage(c, 0, 0, W * K, H * K);
-    lg.filter = "none";
+    setFilter(lg, "none");
     lg.globalCompositeOperation = "destination-in";
     lg.imageSmoothingEnabled = true;
     lg.drawImage(small, 0, 0, m.gw * MASK_C * K, m.gh * MASK_C * K);
@@ -352,7 +352,7 @@ export class BuildingArt {
     const rimS = tint(sil, "#fff4d2");
     const glow = canvas(W + P * 2, H + P * 2);
     const gg = ctx2d(glow);
-    gg.filter = "blur(5px)";
+    setFilter(gg, "blur(5px)");
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;
       gg.drawImage(glowS, P + Math.cos(a) * 4, P + Math.sin(a) * 4);
@@ -420,9 +420,9 @@ export class BuildingArt {
     hg.clearRect(0, 0, W, H);
     // the same light as the static halo's: a blurred glow, then the crisp rim
     tint("#ffcf73");
-    hg.filter = `blur(${5 * k}px)`;
+    setFilter(hg, `blur(${5 * k}px)`);
     ring(8, 4);
-    hg.filter = "none";
+    setFilter(hg, "none");
     tint("#fff4d2");
     ring(16, 2.2);
     hg.globalAlpha = 1;
