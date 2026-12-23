@@ -70,6 +70,7 @@
         "id": "lexical",
         "members": [
           "lexical",
+          "@lexical/clipboard",
           "@lexical/html",
           "@lexical/link",
           "@lexical/react",

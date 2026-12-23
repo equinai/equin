@@ -198,16 +198,31 @@ function codeOf(b: SerializedBlock): string {
 
 const LIST_TAG = { "bulleted-list": "ul", "numbered-list": "ol" } as const;
 
+/** The number each numbered item has where it was read; an item not in it counts from its place in its list. */
+export type ListNumbers = ReadonlyMap<SerializedBlock, number>;
+
+const NO_NUMBERS: ListNumbers = new Map();
+
 /** Siblings cut into runs of one list kind (one `<ul>` / `<ol>`, one numbering), every other block alone. */
-function groups(blocks: readonly SerializedBlock[]): SerializedBlock[][] {
+function groups(
+  blocks: readonly SerializedBlock[],
+  numbers: ListNumbers = NO_NUMBERS,
+): SerializedBlock[][] {
   const out: SerializedBlock[][] = [];
+  // Two items whose numbers do not follow each other are of two lists.
+  const follows = (prev: SerializedBlock, next: SerializedBlock) => {
+    const n = numbers.get(next);
+    const before = numbers.get(prev);
+    return n === undefined || before === undefined || n === before + 1;
+  };
   for (const b of blocks) {
     const t = typeOf(b);
     const last = out.at(-1);
     if (
       last &&
       (t === "bulleted-list" || t === "numbered-list") &&
-      last[0]!.type === t
+      last[0]!.type === t &&
+      follows(last.at(-1)!, b)
     )
       last.push(b);
     else out.push([b]);
@@ -215,8 +230,11 @@ function groups(blocks: readonly SerializedBlock[]): SerializedBlock[][] {
   return out;
 }
 
-function htmlBlocks(blocks: readonly SerializedBlock[]): string {
-  return groups(blocks)
+function htmlBlocks(
+  blocks: readonly SerializedBlock[],
+  numbers: ListNumbers,
+): string {
+  return groups(blocks, numbers)
     .map((group) => {
       const first = group[0]!;
       const t = typeOf(first);
@@ -224,22 +242,28 @@ function htmlBlocks(blocks: readonly SerializedBlock[]): string {
         const items = group
           .map(
             (b) =>
-              `<li>${emitInline(runsOfBlock(b), HTML_INLINE)}${htmlBlocks(b.children)}</li>`,
+              `<li>${emitInline(runsOfBlock(b), HTML_INLINE)}${htmlBlocks(b.children, numbers)}</li>`,
           )
           .join("");
-        return `<${LIST_TAG[t]} style="margin:0">${items}</${LIST_TAG[t]}>`;
+        const start = numbers.get(first) ?? 1;
+        const from = start === 1 ? "" : ` start="${start}"`;
+        return `<${LIST_TAG[t]}${from} style="margin:0">${items}</${LIST_TAG[t]}>`;
       }
-      return htmlBlock(first, t);
+      return htmlBlock(first, t, numbers);
     })
     .join("");
 }
 
-function htmlBlock(b: SerializedBlock, t: DocumentBlockType): string {
+function htmlBlock(
+  b: SerializedBlock,
+  t: DocumentBlockType,
+  numbers: ListNumbers,
+): string {
   // A line's nested blocks (an indented paragraph under it) sit indented below it.
   const nested =
     b.children.length === 0
       ? ""
-      : `<div style="margin-left:1.5em">${htmlBlocks(b.children)}</div>`;
+      : `<div style="margin-left:1.5em">${htmlBlocks(b.children, numbers)}</div>`;
   switch (t) {
     case "text": {
       const inline = emitInline(runsOfBlock(b), HTML_INLINE);
@@ -252,7 +276,7 @@ function htmlBlock(b: SerializedBlock, t: DocumentBlockType): string {
       return `<${tag} style="margin:0">${emitInline(runsOfBlock(b), HTML_INLINE)}</${tag}>${nested}`;
     }
     case "quote":
-      return `<blockquote style="${QUOTE_STYLE}">${htmlBlocks(b.children)}</blockquote>`;
+      return `<blockquote style="${QUOTE_STYLE}">${htmlBlocks(b.children, numbers)}</blockquote>`;
     case "code-block":
       return `<pre style="margin:0"><code>${escapeHtml(codeOf(b))}</code></pre>`;
     case "divider":
@@ -311,10 +335,20 @@ function textBlocks(blocks: readonly SerializedBlock[]): string[] {
  * line, its spaces kept), `<h1>`–`<h3>`, `<ul>` / `<ol>`, `<blockquote>`, `<pre>`, `<hr>`;
  * marks as `<b> <i> <u> <s> <code>`, links as `<a>` (web and mail addresses
  * only), colour as an inline style from {@link EMAIL_TEXT_COLORS}. A fragment,
- * no `<html>` around it.
+ * no `<html>` around it. `numbers` is for a part of a document (a copied
+ * selection): a list whose first item is not number 1 there starts at its
+ * number.
  */
-export function forestToEmailHtml(forest: readonly SerializedBlock[]): string {
-  return htmlBlocks(forest);
+export function forestToEmailHtml(
+  forest: readonly SerializedBlock[],
+  numbers: ListNumbers = NO_NUMBERS,
+): string {
+  return htmlBlocks(forest, numbers);
+}
+
+/** Runs as an email's inline HTML, with no block around them. */
+export function runsToEmailHtml(runs: RichText): string {
+  return emitInline(runs, HTML_INLINE);
 }
 
 /**

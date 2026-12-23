@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
+import { LexicalExtensionComposer } from "@lexical/react/LexicalExtensionComposer";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
@@ -19,6 +20,7 @@ import { LinkNode } from "@lexical/link";
 import {
   $addUpdateTag,
   COMMAND_PRIORITY_LOW,
+  defineExtension,
   HISTORY_PUSH_TAG,
   KEY_DOWN_COMMAND,
   type LexicalEditor,
@@ -54,6 +56,7 @@ import {
   markdownFormatSource,
   SourceCutPlugin,
 } from "../internal/markdown-mode";
+import { DocumentClipboardExtension } from "../internal/clipboard-html";
 import { DOC_RICH_NODES } from "../internal/nodes";
 import {
   $caretInCode,
@@ -239,6 +242,24 @@ export function DocumentField({
     [onModeChange],
   );
 
+  // Read once, as the editor is made (`initial`, `readOnly`), like the
+  // Markdown face's config.
+  const [richEditor] = useState(() =>
+    defineExtension({
+      name: "document-field-rich",
+      namespace: "document-field-rich",
+      theme: BLOCK_TEXT_THEME,
+      editable: !readOnly,
+      nodes: [LinkNode, ...DOC_RICH_NODES],
+      onError: (error: Error) => {
+        throw error;
+      },
+      $initialEditorState: () =>
+        $setRootForest(parseDocument(initial, dialect)),
+      dependencies: [DocumentClipboardExtension],
+    }),
+  );
+
   const mdSource = useMemo(() => markdownFormatSource(dialect), [dialect]);
   const editable = cn("min-h-[1.5em] outline-none", className);
   const placeholderNode =
@@ -258,18 +279,7 @@ export function DocumentField({
   return (
     <div className="relative">
       <div className="relative" hidden={mode !== "rich"}>
-        <LexicalComposer
-          initialConfig={{
-            namespace: "document-field-rich",
-            theme: BLOCK_TEXT_THEME,
-            editable: !readOnly,
-            nodes: [LinkNode, ...DOC_RICH_NODES],
-            onError: (error: Error) => {
-              throw error;
-            },
-            editorState: () => $setRootForest(parseDocument(initial, dialect)),
-          }}
-        >
+        <LexicalExtensionComposer extension={richEditor} contentEditable={null}>
           <RichTextPlugin
             contentEditable={
               <ContentEditable
@@ -309,7 +319,7 @@ export function DocumentField({
             unwritable={setUnwritable}
             toggleMode={toggleMode}
           />
-        </LexicalComposer>
+        </LexicalExtensionComposer>
       </div>
       <div className="relative" hidden={mode !== "markdown"}>
         <LexicalComposer

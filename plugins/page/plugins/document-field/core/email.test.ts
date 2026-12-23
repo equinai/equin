@@ -71,6 +71,14 @@ describe("forestToEmailHtml", () => {
     );
   });
 
+  it("starts a list at the number its first item has, and splits where they jump", () => {
+    const forest = parseDocument("1. a\n2. b\n3. c", MAIL);
+    const numbers = new Map([2, 3, 7].map((n, i) => [forest[i]!, n]));
+    expect(forestToEmailHtml(forest, numbers)).toBe(
+      '<ol start="2" style="margin:0"><li>a</li><li>b</li></ol><ol start="7" style="margin:0"><li>c</li></ol>',
+    );
+  });
+
   it("escapes text and refuses links that are not web or mail addresses", () => {
     expect(html("\\<b> & [x](javascript:void)")).toBe(
       '<p style="margin:0;white-space:pre-wrap">&lt;b&gt; &amp; x</p>',

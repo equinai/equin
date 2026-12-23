@@ -59257,6 +59257,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `BlockPoint`
           - `DocumentBlockType`
           - `DocumentDialect`
+          - `ListNumbers`
           - `SourceFormat`
           - `SourceFormatState`
           - `SourceLine`
@@ -59279,6 +59280,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `nearestColorToken`
           - `parseDocument`
           - `plainTextForest`
+          - `runsToEmailHtml`
           - `serializeDocument`
           - `serializeDocumentKeeping`
           - `sourceFormatState`

@@ -9,7 +9,9 @@
  * (task-1798019831-snsqzx).
  *
  * On `document-field/mail-body` (its text already holds two numbered items):
- * open, place the caret, type a list with nested items, undo and redo.
+ * open, place the caret, type a list with nested items, undo and redo; then
+ * copy, cut and paste it with the keyboard: the HTML other apps get is real
+ * lists, and a paste back keeps every item and its number.
  *
  * A freeze cannot hang the run: a guard in the page disconnects any
  * MutationObserver that is called LOOP_CALLS times with no timer in between,
@@ -125,6 +127,61 @@ await withBrowser(async (h) => {
   for (let i = 0; i < 30; i++)
     await page.keyboard.press("ControlOrMeta+Shift+z");
   await step("redone", typed);
+
+  // What a copy or cut leaves on the clipboard, read off its own event.
+  await page.evaluate(() => {
+    const w = window as unknown as { clip: string };
+    for (const type of ["copy", "cut"] as const)
+      window.addEventListener(type, (e) => {
+        w.clip = e.clipboardData!.getData("text/html");
+      });
+  });
+  const clip = () =>
+    page.evaluate(
+      () =>
+        new Promise<string>((done) =>
+          setTimeout(
+            () => done((window as unknown as { clip: string }).clip),
+            100,
+          ),
+        ),
+    );
+  const whole =
+    '<ol style="margin:0"><li>one</li><li>two<ol style="margin:0"><li>nested</li><li>nested too</li></ol></li><li>three</li></ol>';
+
+  await field.press("ControlOrMeta+a");
+  await field.press("ControlOrMeta+c");
+  r.eq("copied HTML", await clip(), whole);
+
+  await field.press("ControlOrMeta+x");
+  r.eq("cut HTML", await clip(), whole);
+  await step("cut", []);
+  await field.press("ControlOrMeta+v");
+  await step("pasted back", typed);
+
+  // From the start of "nested too" to the end of "three".
+  const text = (words: string) => field.getByText(words, { exact: true });
+  await text("nested too").click({ position: { x: 0, y: 5 } });
+  const three = (await text("three").boundingBox())!;
+  await text("three").click({
+    position: { x: three.width - 0.5, y: 5 },
+    modifiers: ["Shift"],
+  });
+  r.eq(
+    "selected mid-list",
+    await page.evaluate(() => {
+      const s = getSelection()!;
+      return [s.anchorNode?.textContent, s.anchorOffset, s.focusOffset];
+    }),
+    ["nested too", 0, 5],
+  );
+  await page.keyboard.press("ControlOrMeta+c");
+  r.eq(
+    "copied from mid-list",
+    await clip(),
+    // Items 2 (nested) and 3: numbers that follow each other are one list.
+    '<ol start="2" style="margin:0"><li>nested too</li><li>three</li></ol>',
+  );
 });
 
 await r.finish();

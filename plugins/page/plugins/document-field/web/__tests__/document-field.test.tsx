@@ -9,11 +9,16 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  $getClipboardDataFromSelection,
+  $insertDataTransferForRichText,
+} from "@lexical/clipboard";
 import { act, cleanup, render } from "@testing-library/react";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import {
   $getRoot,
   $getSelection,
+  $isElementNode,
   $isRangeSelection,
   $isTextNode,
   INSERT_LINE_BREAK_COMMAND,
@@ -388,5 +393,224 @@ describe("numbered lists", () => {
     });
     expect(looped).toBe(false);
     expect(numbers(container)).toEqual(["1.", "2."]);
+  });
+});
+
+describe("copying out of Rich", () => {
+  /** What a copy, a cut or a drag of `from`..`to` (leaf block, text offset) puts on the clipboard. */
+  function copy(
+    rich: LexicalEditor,
+    from: [block: number, offset: number],
+    to: [block: number, offset: number],
+  ) {
+    let data: ReturnType<typeof $getClipboardDataFromSelection> | null = null;
+    rich.update(
+      () => {
+        const at = ([block, offset]: [number, number]) => {
+          const node = $leafBlocks()[block]!;
+          if (!("getChildren" in node)) throw new Error("not a text block");
+          return $pointWithin(node, offset);
+        };
+        $selectPoints(at(from), at(to));
+        data = $getClipboardDataFromSelection();
+      },
+      { discrete: true },
+    );
+    return data!;
+  }
+
+  it("a numbered list is an <ol>, no number written as text", () => {
+    const { rich } = mount("1. a\n2. b\n3. c");
+    expect(copy(rich, [0, 0], [2, 1])["text/html"]).toBe(
+      '<ol style="margin:0"><li>a</li><li>b</li><li>c</li></ol>',
+    );
+  });
+
+  const html = (...args: Parameters<typeof copy>) => copy(...args)["text/html"];
+
+  it("nested items are a list in their item, bullets a <ul>", () => {
+    const { rich } = mount("1. a\n  * x\n  * y\n2. b\n  1. c\n  2. d\n* e");
+    expect(html(rich, [0, 0], [6, 1])).toBe(
+      '<ol style="margin:0"><li>a<ul style="margin:0"><li>x</li><li>y</li></ul></li>' +
+        '<li>b<ol style="margin:0"><li>c</li><li>d</li></ol></li></ol>' +
+        '<ul style="margin:0"><li>e</li></ul>',
+    );
+  });
+
+  it("a copy that starts mid-list keeps its number, whichever way it was selected", () => {
+    const { rich } = mount("1. a\n2. bcd\n3. e");
+    const part = '<ol start="2" style="margin:0"><li>cd</li><li>e</li></ol>';
+    expect(html(rich, [1, 1], [2, 1])).toBe(part);
+    expect(html(rich, [2, 1], [1, 1])).toBe(part);
+  });
+
+  it("a copy that starts in a nested list keeps both lists' numbers", () => {
+    const { rich } = mount("1. a\n  1. b\n  2. c\n  3. d\n2. e\n3. f");
+    expect(html(rich, [3, 0], [5, 1])).toBe(
+      '<ol start="3" style="margin:0"><li>d</li></ol>' +
+        '<ol start="2" style="margin:0"><li>e</li><li>f</li></ol>',
+    );
+  });
+
+  it("a line whose edge alone is selected is left out", () => {
+    const { rich } = mount("1. a\n2. b\n3. c");
+    // From the end of `a` to the start of `c` (a triple click ends so).
+    expect(html(rich, [0, 1], [2, 0])).toBe(
+      '<ol start="2" style="margin:0"><li>b</li></ol>',
+    );
+    expect(html(rich, [0, 1], [1, 0])).toBeUndefined();
+  });
+
+  it("bullets have no number: one list, no start", () => {
+    const { rich } = mount("* a\n  * x\n  * y\n* b");
+    expect(html(rich, [2, 0], [3, 1])).toBe(
+      '<ul style="margin:0"><li>y</li><li>b</li></ul>',
+    );
+  });
+
+  it("an empty last line only touched is left out, one passed over is kept", () => {
+    const { rich } = mount("a\n\nb");
+    const p = (inner: string) =>
+      `<p style="margin:0;white-space:pre-wrap">${inner}</p>`;
+    expect(html(rich, [0, 0], [1, 0])).toBe(p("a"));
+    expect(html(rich, [0, 0], [2, 1])).toBe(p("a") + p("<br>") + p("b"));
+  });
+
+  it("a selection of a quote's own lines has no quote around it", () => {
+    const { rich } = mount("<quote>\n  1. a\n  2. b\n</quote>\nc");
+    let out: string | undefined;
+    rich.update(
+      () => {
+        const quote = $getRoot().getFirstChild();
+        if (!$isElementNode(quote)) throw new Error("not a quote");
+        quote.select(0, 2);
+        out = $getClipboardDataFromSelection()["text/html"];
+      },
+      { discrete: true },
+    );
+    expect(out).toBe('<ol style="margin:0"><li>a</li><li>b</li></ol>');
+  });
+
+  it("part of one line is its text, with its marks", () => {
+    const { rich } = mount("1. say **it** now");
+    expect(html(rich, [0, 2], [0, 6])).toBe(
+      '<span style="white-space:pre-wrap">y <b>it</b></span>',
+    );
+  });
+
+  it("every other block is written as in a mail, a quote only when left", () => {
+    const { rich } = mount(BODY);
+    const all = $all(rich);
+    for (const tag of [
+      "<h2",
+      "<hr>",
+      "<pre",
+      "<blockquote",
+      "<ul",
+      "<ol",
+      "<a ",
+    ])
+      expect(all).toContain(tag);
+    const { rich: quoted } = mount("<quote>\n  1. a\n  2. b\n</quote>\nc");
+    const list = '<ol style="margin:0"><li>a</li><li>b</li></ol>';
+    expect(html(quoted, [0, 0], [1, 1])).toBe(list);
+    expect(html(quoted, [0, 0], [2, 1])).toMatch(
+      /^<blockquote.*<\/blockquote><p/,
+    );
+  });
+
+  function $all(rich: LexicalEditor) {
+    let out: string | undefined;
+    rich.update(
+      () => {
+        $getRoot().select(0, $getRoot().getChildrenSize());
+        out = $getClipboardDataFromSelection()["text/html"];
+      },
+      { discrete: true },
+    );
+    return out;
+  }
+
+  /** Pastes at the end of `rich`, from the flavours named. */
+  function paste(
+    rich: LexicalEditor,
+    data: Record<string, string | undefined>,
+  ) {
+    rich.update(
+      () => {
+        const at = $getRoot().selectEnd();
+        $insertDataTransferForRichText(
+          { getData: (t: string) => data[t] ?? "" } as DataTransfer,
+          at,
+        );
+      },
+      { discrete: true },
+    );
+  }
+
+  it.each([
+    ["into an empty field", "", "1. a\n  * x\n2. b"],
+    ["in the item Enter just made", "1. z", "1. z\n2. a\n  * x\n3. b"],
+  ])("pastes back whole %s", async (_, into, text) => {
+    const { rich } = mount("1. a\n  * x\n2. b");
+    const data = copy(rich, [0, 0], [2, 1]);
+    const { rich: target, changes } = mount(into);
+    await act(async () => {
+      if (into !== "") {
+        target.update(() => $getRoot().selectEnd(), { discrete: true });
+        target.dispatchCommand(INSERT_PARAGRAPH_COMMAND, undefined);
+        await flush();
+      }
+      paste(target, data);
+      await flush();
+    });
+    expect(changes.at(-1)).toBe(text);
+  });
+
+  it("its HTML alone pastes its text, no number in it", async () => {
+    const { rich } = mount("1. a\n  * x\n2. b");
+    const data = copy(rich, [0, 0], [2, 1]);
+    const { rich: target, changes } = mount("");
+    await act(async () => {
+      paste(target, { "text/html": data["text/html"] });
+      await flush();
+    });
+    expect(changes.at(-1)).toBe("a\nx\nb");
+  });
+
+  it("still does after its app was hidden and shown again", async () => {
+    let show: (mode: "visible" | "hidden") => void = () => {};
+    const changes: string[] = [];
+    function Host() {
+      const [mode, set] = useState<"visible" | "hidden">("visible");
+      show = set;
+      return (
+        <Activity mode={mode}>
+          <DocumentField
+            initial={"1. a\n2. b"}
+            onChange={(v) => changes.push(v)}
+            mode="rich"
+            dialect={MAIL}
+            ariaLabel="Message"
+          />
+        </Activity>
+      );
+    }
+    const { container } = render(<Host />);
+    await act(async () => show("hidden"));
+    await act(flush);
+    await act(async () => show("visible"));
+    await act(flush);
+    const { rich } = editorsIn(container);
+    expect(rich.getRootElement()).not.toBeNull();
+    expect(html(rich, [0, 0], [1, 1])).toBe(
+      '<ol style="margin:0"><li>a</li><li>b</li></ol>',
+    );
+    await act(async () => {
+      rich.update(() => $getRoot().selectEnd(), { discrete: true });
+      typeInto(rich, "c");
+      await flush();
+    });
+    expect(changes.at(-1)).toBe("1. a\n2. bc");
   });
 });

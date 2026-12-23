@@ -23,6 +23,8 @@ export {
   forestToEmailHtml,
   forestToEmailText,
   plainTextForest,
+  runsToEmailHtml,
 } from "./email";
+export type { ListNumbers } from "./email";
 export { emailHtmlToForest, nearestColorToken } from "./email-html";
 export { serializeDocumentKeeping } from "./keep-spelling";

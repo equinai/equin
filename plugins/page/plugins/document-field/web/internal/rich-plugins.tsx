@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
   $getNodeByKey,
-  $getRoot,
   $getSelection,
   $isLineBreakNode,
   $isRangeSelection,
@@ -24,6 +23,7 @@ import {
   type DocumentBlockType,
   type DocumentDialect,
 } from "../../core";
+import { $ordinals } from "./forest-lexical";
 import {
   $createDocCodeNode,
   $createDocLineNode,
@@ -319,10 +319,8 @@ export function NormalizePlugin() {
 }
 
 /**
- * Writes each list line's marker — the handle's `marker`, or its
- * `ordinalMarker` of the line's place in its run of same-type siblings (a
- * deeper line does not break the run; a shallower one or another type does),
- * Pages' own numbering.
+ * Writes each numbered line's marker: its handle's `ordinalMarker` of the
+ * line's number ({@link $ordinals}).
  */
 export function MarkersPlugin() {
   const [editor] = useLexicalComposerContext();
@@ -330,32 +328,20 @@ export function MarkersPlugin() {
     () =>
       editor.registerUpdateListener(({ editorState }) => {
         editorState.read(() => {
-          const walk = (nodes: LexicalNode[]) => {
-            const runs: ({ type: string; count: number } | undefined)[] = [];
-            for (const node of nodes) {
-              if (!$isDocBlockNode(node)) continue;
-              const depth = node.getIndent();
-              runs.length = depth + 1;
-              const type = node.getBlockType();
-              const prev = runs[depth];
-              const count = prev?.type === type ? prev.count + 1 : 1;
-              runs[depth] = { type, count };
-              if ($isDocQuoteNode(node)) {
-                walk(node.getChildren());
-                continue;
-              }
-              if (!$isDocLineNode(node)) continue;
-              const ordinal = documentBlockHandle(type).ordinalMarker;
-              if (!ordinal) continue;
-              const marker = editor
-                .getElementByKey(node.getKey())
-                ?.querySelector(`[${LINE_MARKER_ATTR}]`);
-              const text = ordinal(count);
-              if (marker && marker.textContent !== text)
-                marker.textContent = text;
-            }
-          };
-          walk($getRoot().getChildren());
+          for (const [key, count] of $ordinals()) {
+            const node = $getNodeByKey(key);
+            if (!$isDocLineNode(node)) continue;
+            const ordinal = documentBlockHandle(
+              node.getBlockType(),
+            ).ordinalMarker;
+            if (!ordinal) continue;
+            const marker = editor
+              .getElementByKey(key)
+              ?.querySelector(`[${LINE_MARKER_ATTR}]`);
+            const text = ordinal(count);
+            if (marker && marker.textContent !== text)
+              marker.textContent = text;
+          }
         });
       }),
     [editor],

@@ -1,4 +1,9 @@
-import { $getRoot, type ElementNode, type LexicalNode } from "lexical";
+import {
+  $getRoot,
+  type ElementNode,
+  type LexicalNode,
+  type NodeKey,
+} from "lexical";
 import {
   $appendRunsTo,
   $runsOfElement,
@@ -99,7 +104,14 @@ function indentOf(node: DocBlockNode): number {
   return node.getIndent();
 }
 
-function blockOf(node: DocBlockNode): SerializedBlock {
+/** How a block node is read; null leaves it out. */
+export type BlockReader = (node: DocBlockNode) => SerializedBlock | null;
+
+/** A block node read whole — a quote's children with `read`. */
+export function $blockOfNode(
+  node: DocBlockNode,
+  read: BlockReader = $blockOfNode,
+): SerializedBlock {
   const type = node.getBlockType();
   const base = { type, expanded: true, children: [] as SerializedBlock[] };
   if ($isDocLineNode(node)) {
@@ -107,7 +119,7 @@ function blockOf(node: DocBlockNode): SerializedBlock {
     return { ...base, data: { ...empty, text: $runsOfElement(node) } };
   }
   if ($isDocQuoteNode(node)) {
-    return { ...base, data: {}, children: $forestOf(node.getChildren()) };
+    return { ...base, data: {}, children: $forestOf(node.getChildren(), read) };
   }
   if ($isDocCodeNode(node)) {
     const language = node.getLanguage();
@@ -123,9 +135,13 @@ function blockOf(node: DocBlockNode): SerializedBlock {
  * Read sibling block nodes back as a forest: a node one deeper than the one
  * before it is its child (Pages' indent-to-nesting rule). A container is never
  * a parent this way — its children are inside it — so a deeper line right
- * after one is its sibling.
+ * after one is its sibling. `read` gives each node's block, or null to leave
+ * the node out.
  */
-export function $forestOf(nodes: LexicalNode[]): SerializedBlock[] {
+export function $forestOf(
+  nodes: LexicalNode[],
+  read: BlockReader = $blockOfNode,
+): SerializedBlock[] {
   const roots: SerializedBlock[] = [];
   // Open ancestors, outermost first: the list a deeper node joins.
   const stack: { indent: number; children: SerializedBlock[] }[] = [];
@@ -134,10 +150,11 @@ export function $forestOf(nodes: LexicalNode[]): SerializedBlock[] {
       throw new Error(
         `document-field: a "${node.getType()}" node among the blocks — the field holds block nodes only`,
       );
+    const block = read(node);
+    if (block === null) continue;
     const indent = indentOf(node);
     while (stack.length > 0 && stack.at(-1)!.indent >= indent) stack.pop();
     const siblings = stack.at(-1)?.children ?? roots;
-    const block = blockOf(node);
     siblings.push(block);
     stack.push({
       indent,
@@ -146,6 +163,31 @@ export function $forestOf(nodes: LexicalNode[]): SerializedBlock[] {
     });
   }
   return roots;
+}
+
+/**
+ * Each block's place in its run of same-type siblings (a deeper line does not
+ * break the run; a shallower one or another type does): Pages' own numbering,
+ * what a numbered line's marker counts.
+ */
+export function $ordinals(): Map<NodeKey, number> {
+  const out = new Map<NodeKey, number>();
+  const walk = (nodes: LexicalNode[]) => {
+    const runs: ({ type: string; count: number } | undefined)[] = [];
+    for (const node of nodes) {
+      if (!$isDocBlockNode(node)) continue;
+      const depth = node.getIndent();
+      runs.length = depth + 1;
+      const type = node.getBlockType();
+      const prev = runs[depth];
+      const count = prev?.type === type ? prev.count + 1 : 1;
+      runs[depth] = { type, count };
+      out.set(node.getKey(), count);
+      if ($isDocQuoteNode(node)) walk(node.getChildren());
+    }
+  };
+  walk($getRoot().getChildren());
+  return out;
 }
 
 /** The editor's content as a forest. Must run inside a read. */

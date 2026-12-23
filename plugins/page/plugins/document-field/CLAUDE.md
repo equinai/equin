@@ -17,6 +17,10 @@
   white) and `forestToEmailText` (for a person: marks kept, tags dropped,
   quotes as `> `, nothing escaped). `plainTextForest` reads plain text as
   literal paragraphs.
+- **Copied out of Rich** (`web/internal/clipboard-html.ts`; copy, cut, drag):
+  the clipboard's HTML is the selection's forest through `forestToEmailHtml`,
+  never the nodes' `createDOM`, whose list markers are drawn text. A copied
+  list keeps its number (`<ol start>`); part of one line is inline.
 - **An email's HTML as a document** (`core/email-html.ts`,
   `emailHtmlToForest`): the inverse, read from any sender's HTML (a
   reply's quote, a forward). Our own HTML reads back as the forest it was
@@ -74,6 +78,7 @@
     - `BlockPoint`
     - `DocumentBlockType`
     - `DocumentDialect`
+    - `ListNumbers`
     - `SourceFormat`
     - `SourceFormatState`
     - `SourceLine`
@@ -96,6 +101,7 @@
     - `nearestColorToken`
     - `parseDocument`
     - `plainTextForest`
+    - `runsToEmailHtml`
     - `serializeDocument`
     - `serializeDocumentKeeping`
     - `sourceFormatState`
