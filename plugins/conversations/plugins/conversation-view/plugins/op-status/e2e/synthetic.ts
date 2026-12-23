@@ -115,7 +115,7 @@ export async function expandBanner(page: Page): Promise<void> {
 /** The text of the tooltip shown now; "" when there is none. */
 async function tooltipText(page: Page): Promise<string> {
   // The visible body: the role="tooltip" node is a hidden copy for screen readers.
-  const tip = page.locator('[data-slot="tooltip-content"]:visible').first();
+  const tip = page.locator('[data-slot="tooltip-card"]:visible').first();
   return (await tip.count()) > 0 ? tip.innerText() : "";
 }
 

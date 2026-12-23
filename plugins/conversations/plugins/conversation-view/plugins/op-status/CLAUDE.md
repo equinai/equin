@@ -24,8 +24,11 @@ waits). The panel's design is the prototype `proto-1797892842-vh43nt`, direction
 - **Its head** (`OwnOpHead`, `readOwnOp`) says where that op stands ("3rd in
   line to land", "Pushing"), what to expect of it, and its progress mark.
   Folded, it draws the labelled steps with their times too.
-- **Three groups**, each under a full-width heading band, in this order
-  (`ACTIVITY_GROUPS`): the push queue, the work of agents, the background. The
+- **Six groups**, each under a full-width heading band, in this fixed order
+  (`ACTIVITY_GROUPS`): the push queue, builds, checks, tests (browser runs
+  too), other (scripts, upgrades, project commands), the background. One with no
+  rows is not drawn. `KIND_GROUP` places every op kind, so a new one is a type
+  error until it has a group. The
   op of this conversation is a row among the others, lightly tinted (it is the
   selected row).
 - **Order inside a group**: the push that holds the queue, those waiting in the
@@ -37,6 +40,8 @@ waits). The panel's design is the prototype `proto-1797892842-vh43nt`, direction
   its own declaration's `activity`; a job whose child records an op says
   `{ ownOp: true }` and is not listed twice. It holds this database's jobs only,
   while ops are the whole machine's.
+- **The open list takes at most half the window**, then scrolls under its head:
+  the message box stays in reach on a busy machine.
 - **A script** is listed once it has run 10 s (`SCRIPT_SHOWN_AFTER_MS`).
 
 **The progress mark** is one segment per phase of the op (`phasesOf`, op-log
@@ -56,16 +61,22 @@ counts its work.
 - While the jobs or the usual durations load, the panel draws without them; a
   read that failed shows a retry icon in the head.
 
-A row's tooltip says why it waits, in the wait's own words (with its place in
-that line, and the requeue)
-or what it does, then where its time went, sleep included. Activating a row opens
+A row's tooltip (`steps-tooltip.tsx`, prototype `proto-1797980465-x6ld9u`,
+direction `steps`) stands the row's segments upright, a line each: what a phase
+took, `none` for one gone past without being gone through, `~` its usual for one
+not reached. The current one says more: a count when the row has one, its usual
+when known, or why it waits ("Queued behind 2 pushes", else the wait's own words
+with its place in that line and the requeue). Time asleep has a line of its own.
+They are the `Step`s of the folded head (`stepsOf`). The pointer opens it on the
+title and on the mark; the keyboard on the row (`useControlFocusOpen`, ui-kit).
+Activating a row opens
 the op detail pane (`debug/profiling/ops`; a job has none); the hover action
 opens its conversation.
 
 ### How it is built
 
 - **`web/internal/activity.ts` is all of the panel's logic**, pure functions of
-  the live rows and the clocks: groups, order, wording, segments, slow rule,
+  the live rows and the clocks: groups, order, wording, segments, steps, slow rule,
   estimate. `op-lines.ts` holds only what the panel and the chip share.
 - **`ActivityPanel` is pure too**; `OpStatusBanner` does the reads. So the
   exhibits (`op-status/busy`, `collapsed`, `calm`, `build`, `test`, `untold`, …)
@@ -140,7 +151,7 @@ watches moves it one step at a time: `run` (waits, then works), `run-push`
   skips it, and closes the dead op through the helper's `close` mode so no dead
   row lingers.
 - `e2e/op-sleep.ts` asserts the sleep accounting: the row's tooltip tells the
-  nap apart (`Asleep 2:00:00`), and the op detail has its Asleep stat and
+  nap apart (`Machine asleep, not counted 2:00:00`), and the op detail has its Asleep stat and
   hatched overlay.
 
 The spawn / control-file / panel helpers both share are `e2e/synthetic.ts`.
@@ -149,7 +160,7 @@ The spawn / control-file / panel helpers both share are `e2e/synthetic.ts`.
 
 ## Plugin reference
 
-- Description: The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in three groups — the push queue, the builds, checks and tests, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
+- Description: The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in groups — the push queue, the builds, the checks, the tests, the rest, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
 - Web:
   - Slots: `queue-actions`
   - Slot contributors: `queue-actions` ← `conversations.conversation-view.op-status`
@@ -159,14 +170,14 @@ The spawn / control-file / panel helpers both share are `e2e/synthetic.ts`.
     - `FieldPresentation.Register` "collection:op-status.activity-row"
     - `ThemeEngine.SubTheme` "Activity panel"
     - `queue-actions` "open-conversation" → `OpenConversationAction`
-  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×8
     - `network/live/live-state` ×7
     - `primitives/data-view` ×5
     - `network/live` ×4
     - `conversations/conversation-view` ×2
     - `primitives/collapsible` ×2
     - `primitives/css/fill` ×2
-    - `primitives/css/ui-kit` ×2
     - `primitives/kept-state` ×2
     - `primitives/relative-time` ×2
     - `conversations/conversation-ui/item.Item`
@@ -177,6 +188,7 @@ The spawn / control-file / panel helpers both share are `e2e/synthetic.ts`.
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/script-var.defineScriptVar`
+    - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Stack`
     - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
@@ -202,7 +214,7 @@ The spawn / control-file / panel helpers both share are `e2e/synthetic.ts`.
     - `ActivityRow`
     - `ActivityState`
     - `Segment`
-    - `TimeSpent`
+    - `Step`
   - Exports (values):
     - `ACTIVITY_GROUPS`
     - `activityRow`

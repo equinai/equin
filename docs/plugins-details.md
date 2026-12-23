@@ -29686,7 +29686,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConversationNoteSchema`
               - `deleteNote`
               - `upsertNote`
-        - **`op-status`** — The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in three groups — the push queue, the builds, checks and tests, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
+        - **`op-status`** — The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in groups — the push queue, the builds, the checks, the tests, the rest, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
           - Web:
             - Slots: `queue-actions`
             - Slot contributors: `queue-actions` ← `conversations.conversation-view.op-status`
@@ -29696,14 +29696,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FieldPresentation.Register` "collection:op-status.activity-row"
               - `ThemeEngine.SubTheme` "Activity panel"
               - `queue-actions` "open-conversation" → `OpenConversationAction`
-            - Uses: 45 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md)
+            - Uses: 52 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md)
+              - `primitives/css/ui-kit` ×8
               - `network/live/live-state` ×7
               - `primitives/data-view` ×5
               - `network/live` ×4
               - `conversations/conversation-view` ×2
               - `primitives/collapsible` ×2
               - `primitives/css/fill` ×2
-              - `primitives/css/ui-kit` ×2
               - `primitives/kept-state` ×2
               - `primitives/relative-time` ×2
               - `conversations/conversation-ui/item.Item`
@@ -29714,6 +29714,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/script-var.defineScriptVar`
+              - `primitives/css/scroll.Scroll`
               - `primitives/css/spacing.Stack`
               - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
@@ -29739,7 +29740,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ActivityRow`
               - `ActivityState`
               - `Segment`
-              - `TimeSpent`
+              - `Step`
             - Exports (values):
               - `ACTIVITY_GROUPS`
               - `activityRow`
@@ -65101,9 +65102,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useScrollsSideways`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --space-sm`
-            - Imported by: 116 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
+            - Imported by: 117 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
               - `apps` ×32
-              - `conversations` ×31
+              - `conversations` ×32
               - `primitives` ×20
               - `debug` ×9
               - `page` ×5
@@ -65948,6 +65949,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TooltipTrigger`
               - `trackInputModality`
               - `useCloseFloatingStack`
+              - `useControlFocusOpen`
               - `useControlSize`
               - `useHoldPopoverOpen`
               - `useInSidebarPanel`

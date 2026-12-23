@@ -4,13 +4,16 @@ import { formatElapsed } from "@plugins/primitives/plugins/relative-time/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import type { OwnOp, Step } from "../internal/activity";
+import type { Step } from "../../core";
+import type { OwnOp } from "../internal/activity";
 import { SegmentBar } from "./segments";
 
 /** The step's time: what it took, or what it usually takes when not reached. */
 function timeOf(step: Step): string | null {
   if (step.ms !== null) return formatElapsed(step.ms);
-  return step.usualMs === null ? null : `~${formatElapsed(step.usualMs)}`;
+  return step.when !== "upcoming" || step.usualMs === null
+    ? null
+    : `~${formatElapsed(step.usualMs)}`;
 }
 
 const NAME_TONE: Record<Step["when"], string> = {

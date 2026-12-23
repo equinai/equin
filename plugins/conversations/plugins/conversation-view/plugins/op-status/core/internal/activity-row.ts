@@ -14,11 +14,18 @@ import {
 import { wholeList } from "@plugins/packages/plugins/list-bound/core";
 
 /**
- * The panel's three groups, in the order they are drawn: the one line every
- * push stands in, the work agents and people asked for, and what equin runs by
- * itself.
+ * The panel's groups, in the order they are drawn: the one line every push
+ * stands in, the work agents and people asked for, by kind, and what equin runs
+ * by itself. One with no rows is not drawn.
  */
-export const ACTIVITY_GROUPS = ["push", "work", "background"] as const;
+export const ACTIVITY_GROUPS = [
+  "push",
+  "build",
+  "check",
+  "test",
+  "other",
+  "background",
+] as const;
 export type ActivityGroup = (typeof ACTIVITY_GROUPS)[number];
 
 /** Whether the activity is getting work done or standing in a line. */
@@ -49,12 +56,26 @@ export const SegmentSchema = z.object({
 });
 export type Segment = z.infer<typeof SegmentSchema>;
 
-/** One stretch of the activity's time, as the row's tooltip lists it. */
-export const TimeSpentSchema = z.object({
+/**
+ * One step of an activity: a phase of the op, or the wait and the run of one
+ * without phases. The folded head draws the own op's under its segments, a
+ * row's tooltip lists the row's.
+ */
+export const StepSchema = z.object({
+  id: z.string(),
   label: z.string(),
-  ms: z.number(),
+  segment: SegmentSchema,
+  when: z.enum(["past", "current", "upcoming"]),
+  /** The time spent in it; `null` when there is none to tell. */
+  ms: z.number().nullable(),
+  /** The op went past it without going through it. */
+  skipped: z.boolean(),
+  /** What it usually takes, for one not over; `null` when not known. */
+  usualMs: z.number().nullable(),
+  /** The current one: how far it got, or what it waits for. */
+  detail: z.string().nullable(),
 });
-export type TimeSpent = z.infer<typeof TimeSpentSchema>;
+export type Step = z.infer<typeof StepSchema>;
 
 /**
  * One activity as a row of the panel: an in-flight op, or a background job
@@ -78,7 +99,10 @@ export const activityRow = rowKind("op-status.activity-row", {
       label: "Group",
       options: {
         push: { label: "Push queue" },
-        work: { label: "Builds, checks and tests" },
+        build: { label: "Builds" },
+        check: { label: "Checks" },
+        test: { label: "Tests" },
+        other: { label: "Other" },
         background: { label: "Background" },
       },
     }),
@@ -95,13 +119,14 @@ export const activityRow = rowKind("op-status.activity-row", {
       slow: boolField(),
       /** The op of the conversation the panel sits in. */
       isSelf: boolField(),
-      /** What it is doing or waiting for, in a sentence: the tooltip's first line. */
-      reason: textField(),
-      spent: jsonField({
-        schema: wholeList(TimeSpentSchema, {
-          reason: "one per phase the op went through — a closed table of a few",
+      /** Its tooltip: where it is, and where its time went. */
+      steps: jsonField({
+        schema: wholeList(StepSchema, {
+          reason: "one per phase of the op — a closed table of a few",
         }),
       }),
+      /** How long the machine slept since it was asked for: in none of the times. */
+      asleep: durationField(),
       /** The op the row opens; `null` for a background job, which has none. */
       opId: nullable(textField()),
       conversationId: nullable(textField()),

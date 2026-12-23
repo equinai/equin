@@ -3,7 +3,8 @@
    of its text colour: the segments' three greys are steps of one ink. */
 
 .op-segments,
-.op-steps {
+.op-steps,
+.op-tip {
   /* Not reached, behind it, and the outline of one that waits. */
   --op-off: color-mix(in oklab, var(--foreground) 14%, transparent);
   --op-done: color-mix(in oklab, var(--foreground) 42%, transparent);
@@ -75,6 +76,14 @@
   .op-segment[data-tone] {
     animation: none;
   }
+}
+
+/* ── A row's tooltip: its segments stood upright, one line each ────────── */
+
+.op-tip-step > .op-segment {
+  flex: none;
+  width: 3px;
+  height: auto;
 }
 
 /* ── The own op's head (local part `OwnOpHead`) ────────────────────────── */

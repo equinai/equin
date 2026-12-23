@@ -6,7 +6,7 @@
       "name": "Queue",
       "icon": "pending",
       "icon": "pending",
-      // One line per activity, grouped into the panel's three groups. Unsorted:
+      // One line per activity, grouped into the panel's groups. Unsorted:
       // rows keep the order activityRows makes — the push queue as a line, the
       // work running before waiting, the background oldest first.
       "view": {

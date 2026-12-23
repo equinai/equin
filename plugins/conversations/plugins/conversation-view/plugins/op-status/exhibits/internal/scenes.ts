@@ -56,6 +56,7 @@ export const SCENE_TITLES: Record<string, string> = {
   "att-check": "Places pins keep their colour when zooming",
   "att-test2": "Scrollbars follow the theme in every app",
   "att-e2e": "Compare Flashcards with its prototype",
+  "att-script": "Measure how long a release takes",
   "att-test": "Tests never write to the real data folder",
 };
 
@@ -122,6 +123,40 @@ export const BUSY: Scene = {
   jobs: JOBS,
   ownOpId,
 };
+
+const SCRIPT = op("att-script", { kind: "script", waited: 0, ran: 47 });
+
+/** Every section has a row: what is neither a build, a check nor a test too. */
+export const ALL_SECTIONS: Scene = { ...BUSY, ops: [...BUSY.ops, SCRIPT] };
+
+/** More than a screen can hold: a machine shared by many agents. */
+export const CROWDED: Scene = {
+  ...ALL_SECTIONS,
+  ops: [
+    ...ALL_SECTIONS.ops,
+    ...(["build", "check", "test"] as const).flatMap((kind) =>
+      Array.from({ length: 6 }, (_, i) =>
+        op(`att-${kind}-${i}`, { kind, waited: 9, ran: 20 + 7 * i }),
+      ),
+    ),
+  ],
+};
+
+/** One activity per case a row's tooltip tells apart. */
+export const TOLD: Scene = {
+  ops: [
+    op("att-holder", { kind: "push", phases: [1, 0, 22, 16] }),
+    op("att-q2", { kind: "push", phases: [4, 251] }),
+    MINE,
+    ...OTHERS.filter((o) => o.opId !== "op-att-q2"),
+    IDLE_RUN,
+  ],
+  jobs: JOBS.slice(0, 1),
+  ownOpId,
+};
+
+/** A push far past its usual checks: only one can hold the queue. */
+export const TOLD_SLOW: Scene = { ops: [HOLDER], jobs: [], ownOpId };
 
 /** Nothing else runs, and this push is landing. */
 export const CALM: Scene = {

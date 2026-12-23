@@ -24,6 +24,9 @@ const scene = (id: string, label: string, name: SceneName) =>
 
 export default [
   scene("busy", "open, a push next to land among many others", "Busy"),
+  scene("sections", "open, a row in every section", "Sections"),
+  scene("crowded", "open, more than a screen holds", "Crowded"),
+  scene("tooltips", "what each kind of row says on hover", "Tooltips"),
   scene("collapsed", "folded, the same moment", "Collapsed"),
   scene("calm", "open, the own push alone", "Calm"),
   scene("calm-collapsed", "folded, the own push landing", "CalmCollapsed"),

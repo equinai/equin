@@ -13,7 +13,7 @@ import { opStatusTheme } from "./internal/theme";
 
 export default {
   description:
-    "The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in three groups — the push queue, the builds, checks and tests, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).",
+    "The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in groups — the push queue, the builds, the checks, the tests, the rest, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).",
   contributions: [
     Conversation.AbovePromptInput({
       id: "op-status",

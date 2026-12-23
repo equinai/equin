@@ -108,16 +108,17 @@ await withBrowser(async (h) => {
     );
 
     await expandBanner(page);
-    const tooltip = await rowTooltip(page, "Asleep");
-    const spent = [...tooltip.matchAll(/([A-Z][a-z]+) (\d+(?::\d\d)+)/g)].map(
-      (m) => ({ label: m[1]!, clock: m[2]! }),
-    );
+    const tooltip = await rowTooltip(page, "asleep");
+    // Each line is a name and its time, `~` before a usual one.
+    const spent = [
+      ...tooltip.matchAll(/([A-Z][A-Za-z, ]+)\s+(\d+(?::\d\d)+)/g),
+    ].map((m) => ({ label: m[1]!, clock: m[2]! }));
     r.ok(
       `tooltip: Asleep ${ASLEEP_CLOCK}`,
-      spent.some((s) => s.label === "Asleep" && s.clock === ASLEEP_CLOCK),
+      spent.some((s) => s.label.includes("asleep") && s.clock === ASLEEP_CLOCK),
       `tooltip: ${JSON.stringify(tooltip)}`,
     );
-    const awake = spent.filter((s) => s.label !== "Asleep");
+    const awake = spent.filter((s) => !s.label.includes("asleep"));
     r.ok(
       `tooltip: every other time under ${MAX_AWAKE_S / 60} min (the nap is in none)`,
       awake.length > 0 &&

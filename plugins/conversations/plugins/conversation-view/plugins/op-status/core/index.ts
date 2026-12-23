@@ -4,5 +4,5 @@ export type {
   ActivityRow,
   ActivityState,
   Segment,
-  TimeSpent,
+  Step,
 } from "./internal/activity-row";

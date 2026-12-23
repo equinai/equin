@@ -6,14 +6,14 @@ import {
 import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
-import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import {
   cn,
-  WithTooltip,
+  useScrollFade,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   DataView,
@@ -47,6 +47,7 @@ import {
 import { opStatusTheme } from "../internal/theme";
 import { OwnOpHead } from "./own-op";
 import { Segments } from "./segments";
+import { WithStepsTooltip } from "./steps-tooltip";
 
 // Marker scraped by codegen (data-views.generated.ts). Must live in web/**.
 const ACTIVITY_VIEW = defineDataView("conversations.op-status.queue");
@@ -73,25 +74,6 @@ export function OpenConversationAction({ row }: ItemActionProps<ActivityRow>) {
 
 // ── cells ───────────────────────────────────────────────────────────────────
 
-/** What a cell reads of its row. */
-type CellRow = Pick<ActivityRow, "reason" | "spent" | "isSelf" | "slow">;
-
-/** What it is doing or waiting for, then where its time went. */
-function RowTooltip({ row }: { row: CellRow }) {
-  return (
-    <Stack gap="2xs">
-      <span className="font-medium">{row.reason}</span>
-      {row.spent.length > 0 && (
-        <span className="tabular-nums">
-          {row.spent
-            .map((s) => `${s.label} ${formatElapsed(s.ms)}`)
-            .join(" · ")}
-        </span>
-      )}
-    </Stack>
-  );
-}
-
 /**
  * How the list's fields present: one 32px line per activity — its title, its
  * progress mark, a few words of status, its time — with no column header: each
@@ -105,7 +87,7 @@ export const activityRowPresentation = FieldPresentation.Register({
       // A narrow pane takes the room from the status first.
       width: "minmax(6rem,1fr)",
       cell: (title, row) => (
-        <WithTooltip content={<RowTooltip row={row} />} side="top">
+        <WithStepsTooltip steps={row.steps} asleepMs={row.asleep}>
           <span
             className={
               row.isSelf
@@ -115,16 +97,17 @@ export const activityRowPresentation = FieldPresentation.Register({
           >
             {title}
           </span>
-        </WithTooltip>
+        </WithStepsTooltip>
       ),
     },
     state: {
       header: false,
       width: "max-content",
       cell: (_state, row) => (
-        <WithTooltip content={<RowTooltip row={row} />} side="top">
+        // The one the keyboard opens: a row has a single tooltip up at a time.
+        <WithStepsTooltip steps={row.steps} asleepMs={row.asleep} onRowFocus>
           <Segments segments={row.segments} />
-        </WithTooltip>
+        </WithStepsTooltip>
       ),
     },
     status: {
@@ -200,6 +183,25 @@ function usePanelHead(): PanelHead {
 }
 
 /**
+ * The list takes at most half the window: past that it scrolls under its head,
+ * and the transcript and the message box keep their room. A row fading out at
+ * the bottom says there is more; at the top the head stands above it.
+ */
+function ListScroll({ children }: { children: ReactNode }) {
+  const { measureRef, onScroll, bottom } = useScrollFade<HTMLElement>();
+  return (
+    <Scroll
+      ref={measureRef}
+      onScroll={onScroll}
+      data-fade-bottom={bottom ? "" : undefined}
+      className="max-h-[50dvh] scroll-edge-fade"
+    >
+      {children}
+    </Scroll>
+  );
+}
+
+/**
  * The panel's card — the DataView's hosted frame. Its head is the
  * conversation's own op and folds the list: folded, it shows the op's steps
  * and how many others there are; open, the op is a row like the others, and the
@@ -227,7 +229,9 @@ function ActivityCard({ options, body }: HostedToolbarParts) {
           </FoldMotion>
         )}
       </Line>
-      <FoldMotion {...contentProps}>{body}</FoldMotion>
+      <FoldMotion {...contentProps}>
+        <ListScroll>{body}</ListScroll>
+      </FoldMotion>
     </Part.Card>
   );
 }
@@ -247,7 +251,7 @@ export interface ActivityPanelProps extends ActivityInput {
 
 /**
  * The panel itself, from the ops and the clock it is given: this conversation's
- * op on top, and every activity on the machine under it in three groups. It
+ * op on top, and every activity on the machine under it in its group. It
  * reads nothing (`OpStatusBanner` does), so an exhibit draws it from fixtures.
  */
 export function ActivityPanel({

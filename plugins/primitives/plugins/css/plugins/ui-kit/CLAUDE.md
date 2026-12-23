@@ -974,6 +974,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `TooltipTrigger`
     - `trackInputModality`
     - `useCloseFloatingStack`
+    - `useControlFocusOpen`
     - `useControlSize`
     - `useHoldPopoverOpen`
     - `useInSidebarPanel`

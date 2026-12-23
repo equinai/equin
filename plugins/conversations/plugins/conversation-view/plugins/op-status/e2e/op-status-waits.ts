@@ -316,7 +316,7 @@ await withBrowser(async (h) => {
       [0, "Preparing", /Preparing to push/, "Prepare"],
       [1, "in line", /Next to land|in line to land/, "Wait"],
       [2, "Landing, rebase", /Pushing/, "Rebase"],
-      [3, "Landing, checks", /Pushing/, "Checks, 29 of 41 done"],
+      [3, "Landing, checks", /Pushing/, "29 of 41 checks"],
       [4, "Landing, publish", /Pushing/, "Publish"],
     ];
     for (const [step, says, head, tip] of pushStates) {

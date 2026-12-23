@@ -52,6 +52,8 @@ const rowsOf = (
     ...over,
   });
 const only = (spec: OpInFlightSpec): ActivityRow => rowsOf([op(spec)])[0]!;
+const current = (row: ActivityRow) =>
+  row.steps.find((s) => s.when === "current");
 const tones = (row: ActivityRow) => row.segments.map((s) => s.tone);
 
 describe("the groups and their order", () => {
@@ -88,7 +90,7 @@ describe("the groups and their order", () => {
     });
   });
 
-  test("the work: running before waiting, each by age; the background last, with the idle runs", () => {
+  test("the work by kind: running before waiting, each by age; the background last, with the idle runs", () => {
     const job: RunningJob = {
       id: "job",
       title: "Copy the database for a new agent",
@@ -100,7 +102,10 @@ describe("the groups and their order", () => {
         op({ opId: "waits", kind: "test", slug: "a", waited: 900 }),
         op({ opId: "young", kind: "check", slug: "b", waited: 0, ran: 5 }),
         op({ opId: "idle", kind: "test", slug: "main", waited: 0, ran: 116, opportunistic: true }), // prettier-ignore
-        op({ opId: "old", kind: "e2e", slug: "c", waited: 1, ran: 50 }),
+        op({ opId: "browser", kind: "e2e", slug: "c", waited: 1, ran: 50 }),
+        op({ opId: "old", kind: "test", slug: "d", waited: 1, ran: 90 }),
+        op({ opId: "script", kind: "script", slug: "e", waited: 0, ran: 700 }),
+        op({ opId: "build", kind: "build", slug: "f", phases: [0, 9] }),
         first,
       ],
       {
@@ -113,9 +118,12 @@ describe("the groups and their order", () => {
     );
     expect(rows.map((r) => [r.section, r.id])).toEqual([
       ["push", "first"],
-      ["work", "old"],
-      ["work", "young"],
-      ["work", "waits"],
+      ["build", "build"],
+      ["check", "young"],
+      ["test", "old"],
+      ["test", "browser"],
+      ["test", "waits"],
+      ["other", "script"],
       ["background", "idle"],
       ["background", "job"],
     ]);
@@ -127,7 +135,7 @@ describe("the groups and their order", () => {
       opId: null,
     });
     // The background is nobody's work: not among the others.
-    expect(othersCount(rows, "first")).toBe(3);
+    expect(othersCount(rows, "first")).toBe(6);
   });
 
   test("a script shows once it has run ten seconds", () => {
@@ -154,11 +162,11 @@ describe("a row", () => {
     const row = rowsOf([slowHolder])[0]!;
     expect(row.slow).toBe(true);
     expect(tones(row)[3]).toBe("slow");
-    expect(row.reason).toBe("Checks, usually 0:46");
+    expect(current(row)).toMatchObject({ label: "Checks", ms: 611_000, usualMs: 46_000 }); // prettier-ignore
     // Its usual not known, nothing is slow.
     const unknown = rowsOf([slowHolder], { usual: null })[0]!;
     expect(unknown.slow).toBe(false);
-    expect(unknown.reason).toBe("Checks");
+    expect(current(unknown)).toMatchObject({ label: "Checks", usualMs: null });
   });
 
   test("a wait is never slow", () => {
@@ -168,11 +176,10 @@ describe("a row", () => {
   test("a counted run: one segment filled to the share done", () => {
     const row = only({ opId: "c", kind: "check", slug: "a", waited: 8, ran: 33, progress: { done: 29, total: 41 } }); // prettier-ignore
     expect(row.status).toBe("Checking, 29 of 41");
-    expect(row.reason).toBe("29 of 41 checks done");
     expect(row.segments).toEqual([{ tone: "running", share: 29 / 41 }]);
-    expect(row.spent).toEqual([
-      { label: "Wait", ms: 8_000 },
-      { label: "Run", ms: 33_000 },
+    expect(row.steps.map((s) => [s.label, s.ms, s.detail])).toEqual([
+      ["Wait", 8_000, null],
+      ["Checking", 33_000, "29 of 41 checks"],
     ]);
   });
 
@@ -211,11 +218,46 @@ describe("a row", () => {
 
   test("the waiting tooltip says why, with its place in the line", () => {
     const rows = rowsOf([slowHolder, first, second]);
-    expect(rows[1]!.reason).toBe("Queued behind another push · next in line");
-    expect(rows[2]!.reason).toBe("Queued behind another push · 2nd in line");
+    const why = (row: ActivityRow | undefined) => current(row!)?.detail;
+    expect(why(rows[1])).toBe("Queued behind another push");
+    expect(why(rows[2])).toBe("Queued behind 2 pushes");
+    // Its turn, nobody landing: nothing to count, so the wait's own words.
+    expect(why(rowsOf([first])[0])).toBe("Queued behind another push · next in line"); // prettier-ignore
     const held = only({ opId: "b", kind: "build", slug: "a", phases: [40], waitKind: "duress-valve", waitReason: "loadRatio", cycle: 2 }); // prettier-ignore
-    expect(held.reason).toContain("(loadRatio) · requeue #2");
+    expect(why(held)).toContain("(loadRatio) · requeue #2");
     expect(held.status).toBe("Waiting to build");
+  });
+
+  test("the tooltip counts by the queue's own order: a sidequest push stands behind", () => {
+    const sidequest = op({ opId: "side", kind: "push", slug: "s", phases: [5, 900], waitPriority: "low" }); // prettier-ignore
+    const main = op({ opId: "main", kind: "push", slug: "m", phases: [5, 30], waitPriority: "normal" }); // prettier-ignore
+    const rows = rowsOf([sidequest, main, holder]);
+    expect(rows.map((r) => [r.id, current(r)?.detail])).toEqual([
+      ["holder", null],
+      ["main", "Queued behind another push"],
+      ["side", "Queued behind 2 pushes"],
+    ]);
+  });
+
+  test("the tooltip's phases: past, skipped, the current one, the usual of those ahead", () => {
+    const row = only({ opId: "p", kind: "push", slug: "a", phases: [4, 0, 22, 16] }); // prettier-ignore
+    expect(row.steps.map((s) => [s.label, s.ms, s.skipped, s.usualMs])).toEqual(
+      [
+        ["Prepare", 4_000, false, null],
+        ["Wait", null, true, null],
+        ["Rebase", 22_000, false, null],
+        ["Checks", 16_000, false, 46_000],
+        ["Publish", null, false, 6_000],
+      ],
+    );
+    // Unknown is never a zero.
+    const unknown = rowsOf([holder], { usual: null })[0]!;
+    expect(unknown.steps.map((s) => s.usualMs)).toEqual([null, null, null, null, null]); // prettier-ignore
+  });
+
+  test("a run without phases that waits lists its wait alone", () => {
+    const row = only({ opId: "t", kind: "test", slug: "a", waited: 164 });
+    expect(row.steps.map((s) => s.label)).toEqual(["Wait"]);
   });
 
   test("the title: the conversation's, else what and where", () => {

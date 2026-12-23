@@ -11,7 +11,7 @@ const ink = (pct: number) =>
 /**
  * The activity panel's look (prototype proto-1797892842-vh43nt, direction
  * `board`): a card whose rows run edge to edge under full-width heading bands,
- * so its three groups read apart at a glance. Colour is kept for what runs
+ * so its groups read apart at a glance. Colour is kept for what runs
  * (`info`) and what is late (`warning`); everything else is an ink.
  *
  * It states the board's layout and how far each tone stands off the card, never
