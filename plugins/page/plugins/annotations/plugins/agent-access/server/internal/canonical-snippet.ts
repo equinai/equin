@@ -1,6 +1,9 @@
 import {
+  fenceScanner,
+  markdownFences,
   parseInlineMarkdown,
   serializeInlineMarkdown,
+  type MarkdownContext,
 } from "@plugins/page/plugins/editor/core";
 
 /**
@@ -24,21 +27,20 @@ import {
  * mid-line, or open a tag it does not close), which the block parser cannot be
  * handed. What the line-level pass leaves alone is the block syntax that is not
  * inline text: the indentation and list / to-do / heading / quote marker in
- * front of it, a tag line, and a fenced body, which is verbatim.
+ * front of it, a tag line, an equation, and a fenced body, which is verbatim.
  */
 export function canonicalSnippet(
   snippet: string,
-  protectedSpans: RegExp[],
+  {
+    handles,
+    protectedSpans,
+  }: Pick<MarkdownContext, "handles" | "protectedSpans">,
 ): string {
-  let inFence = false;
+  const fenceLine = fenceScanner(markdownFences(handles));
   return snippet
     .split("\n")
     .map((line) => {
-      const fence = FENCE.test(line);
-      if (inFence || fence) {
-        if (fence) inFence = !inFence;
-        return line;
-      }
+      if (fenceLine(line) !== null || EQUATION.test(line)) return line;
       const [, prefix = "", text = ""] = BLOCK_PREFIX.exec(line)!;
       if (text === "" || text.startsWith("<")) return line;
       return (
@@ -53,8 +55,8 @@ export function canonicalSnippet(
     .join("\n");
 }
 
-/** A fence's open / close line: ```` ``` ```` (code) or `$$` (equation). */
-const FENCE = /^[ \t]*(?:```|\$\$)/;
+/** An equation: one whole line of LaTeX, no inline markdown in it. */
+const EQUATION = /^[ \t]*\$\$/;
 
 /**
  * The block syntax in front of a line's inline text: indentation, then at most

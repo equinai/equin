@@ -163,14 +163,13 @@ const codeBlock = defineBlock({
   empty: () => ({ code: "" }),
   markdown: {
     fence: {
-      open: "```",
-      close: "```",
+      delimiter: "```",
       parseFenced: (info, body) => ({
         code: body,
         ...(info ? { language: info } : {}),
       }),
+      serializeFenced: (d) => ({ info: d.language ?? "", body: d.code }),
     },
-    serialize: (d) => "```" + (d.language ?? "") + "\n" + d.code + "\n```",
   },
   markdownPrefixes: ["```"],
 });

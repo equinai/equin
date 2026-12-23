@@ -59243,8 +59243,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DocumentField`
           - `DocumentFieldModeSwitch`
       - Core:
-        - Uses: 29 symbols — full list in [`plugins/page/plugins/document-field/REFERENCE.md`](../plugins/page/plugins/document-field/REFERENCE.md)
-          - `page/editor` ×20
+        - Uses: 32 symbols — full list in [`plugins/page/plugins/document-field/REFERENCE.md`](../plugins/page/plugins/document-field/REFERENCE.md)
+          - `page/editor` ×23
           - `page/bulleted-list.bulletedListBlock`
           - `page/code-block.codeBlock`
           - `page/divider.dividerBlock`
@@ -59660,6 +59660,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ColorToken`
           - `CreateBlockBody`
           - `DocRankChange`
+          - `FenceDelimiter`
+          - `FenceLine`
           - `ForestGranularity`
           - `IdentifiedBlock`
           - `InlineFormatContext`
@@ -59738,6 +59740,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `deleteBlock`
           - `diffBlocks`
           - `dropBlankLinesBesideTags`
+          - `fenceScanner`
           - `formatTagLine`
           - `getBlockPage`
           - `hasTextKey`
@@ -59749,6 +59752,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `listBlocks`
           - `listPages`
           - `MARK_ORDER`
+          - `markdownFences`
           - `markdownLineClaim`
           - `markdownParseTagNames`
           - `markdownTagIsIdentified`

@@ -75,8 +75,8 @@
     - `DocumentField`
     - `DocumentFieldModeSwitch`
 - Core:
-  - Uses: 29 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `page/editor` ×20
+  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `page/editor` ×23
     - `page/bulleted-list.bulletedListBlock`
     - `page/code-block.codeBlock`
     - `page/divider.dividerBlock`

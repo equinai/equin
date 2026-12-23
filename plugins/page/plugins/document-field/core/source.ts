@@ -1,4 +1,6 @@
 import {
+  fenceScanner,
+  markdownFences,
   markdownParseTagNames,
   parseInlineMarkdown,
   parseMarkdownToForest,
@@ -6,6 +8,7 @@ import {
   runsOf,
   scanInlineMarkdown,
   type ColorToken,
+  type FenceDelimiter,
   type InlineScan,
   type Mark,
   type MarkdownContext,
@@ -123,7 +126,7 @@ function computeLineShape(trimmed: string, ctx: MarkdownContext): LineShape {
 
 interface TagNames {
   names: Set<string>;
-  fences: { open: string; close: string }[];
+  fences: FenceDelimiter[];
 }
 
 const tagNamesMemo = new WeakMap<MarkdownContext, TagNames>();
@@ -132,9 +135,7 @@ function tagNamesOf(ctx: MarkdownContext): TagNames {
   if (!found) {
     found = {
       names: new Set(ctx.handles.flatMap(markdownParseTagNames)),
-      fences: ctx.handles.flatMap((h) =>
-        h.markdown?.fence ? [h.markdown.fence] : [],
-      ),
+      fences: markdownFences(ctx.handles),
     };
     tagNamesMemo.set(ctx, found);
   }
@@ -167,7 +168,7 @@ export function sourceLines(
   const lines: SourceLine[] = [];
   const roles: LineRole[] = [];
   let at = 0;
-  let fence: { close: string } | null = null;
+  const fenceLine = fenceScanner(fences);
   for (const text of raw) {
     const start = at;
     const end = at + text.length;
@@ -175,27 +176,15 @@ export function sourceLines(
     const indent = /^\s*/.exec(text)![0].length;
     const trimmed = text.slice(indent);
     const base = { start, end, contentStart: start, scan: null, block: null };
-    if (fence) {
-      if (trimmed.trimEnd() === fence.close) {
-        fence = null;
-        lines.push({ ...base, kind: "syntax" });
-        roles.push("fence-close");
-      } else {
-        lines.push({ ...base, kind: "code" });
-        roles.push(null);
-      }
+    const inFence = fenceLine(trimmed);
+    if (inFence !== null) {
+      lines.push({ ...base, kind: inFence === "body" ? "code" : "syntax" });
+      roles.push(inFence === "body" ? null : `fence-${inFence}`);
       continue;
     }
     if (trimmed.trim() === "") {
       lines.push({ ...base, kind: "blank" });
       roles.push(null);
-      continue;
-    }
-    const opened = fences.find((f) => trimmed.startsWith(f.open));
-    if (opened) {
-      fence = opened;
-      lines.push({ ...base, kind: "syntax" });
-      roles.push("fence-open");
       continue;
     }
     const tag = tagLineOf(trimmed, names);

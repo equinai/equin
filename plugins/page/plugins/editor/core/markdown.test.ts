@@ -217,8 +217,8 @@ describe("soft line breaks (a block's text is ONE document line)", () => {
   });
 
   test("a code block STILL emits three lines — the encode site's regression guard", () => {
-    // `code-block` declares an explicit `markdown.serialize` returning a
-    // genuinely multi-line fenced string, and `renderList`'s `line.split("\n")`
+    // `code-block` declares a `markdown.fence`, written as a
+    // genuinely multi-line string, and `renderList`'s `line.split("\n")`
     // is what turns it into real lines. Escaping there instead of in run text
     // would collapse every fence onto one line and turn the code's own newlines
     // into literal `\n`.
@@ -625,6 +625,96 @@ describe("code fence", () => {
     expect(parse(md)[0]!.data).toEqual({
       code: "def f():\n    return 1",
       language: "py",
+    });
+  });
+
+  describe("code holding a fence line of its own", () => {
+    const code = (text: string, language?: string) =>
+      node("code-block", { code: text, ...(language ? { language } : {}) });
+
+    /** Each code, and the fence it is written in. */
+    const cases: [string, string, string][] = [
+      ["three backticks", "a\n```\nb", "````"],
+      ["a fenced block, with a language", "```ts\nx\n```", "````"],
+      ["four backticks", "a\n````\nb", "`````"],
+      ["three and six", "```\n``````\n```", "```````"],
+      ["an indented fence line", "a\n      ```\nb", "````"],
+      ["a tab-indented fence line", "a\n\t```\nb", "````"],
+      ["nothing but a fence line", "```", "````"],
+      ["tildes", "~~~\nx\n~~~~", "```"],
+      ["two backticks", "``\nx", "```"],
+      ["backticks inside a line", "say ``` here", "```"],
+      ["blank edges", "\n```\n", "````"],
+    ];
+
+    for (const [what, text, fence] of cases) {
+      test(`${what}: round-trips, written in ${fence}`, () => {
+        for (const language of [undefined, "md"]) {
+          const forest = [
+            code(text, language),
+            node("text", { text: runs("after") }),
+          ];
+          const md = serialize(forest);
+          expect(md).toBe(
+            `${fence}${language ?? ""}\n${text}\n${fence}\nafter`,
+          );
+          expect(parse(md)).toEqual(forest);
+        }
+      });
+
+      test(`${what}: round-trips nested in a list, a card and a quote`, () => {
+        for (const [type, data] of [
+          ["bulleted-list", { text: runs("item") }],
+          ["agent-note", {}],
+          ["quote", {}],
+        ] as const) {
+          const forest = [
+            { ...node(type, data), children: [code(text, "md")] },
+            node("text", { text: runs("after") }),
+          ];
+          expect(parse(serialize(forest))).toEqual(forest);
+        }
+      });
+    }
+
+    test("a closing tag after an inner fence line does not close the card", () => {
+      const forest = [
+        {
+          ...node("agent-note", {}),
+          children: [code("```\n</agent-inline>\n```\n</agent-inline>")],
+        },
+      ];
+      expect(parse(serialize(forest))).toEqual(forest);
+    });
+
+    test("a language opening with a backtick keeps the fence closed", () => {
+      const forest = [code("x", "`md"), node("text", { text: runs("after") })];
+      expect(parse(serialize(forest))).toEqual(forest);
+    });
+
+    test("a longer closing fence closes, a shorter one is code", () => {
+      expect(parse("````\na\n```\nb\n`````\nc")).toEqual([
+        code("a\n```\nb"),
+        node("text", { text: runs("c") }),
+      ]);
+    });
+
+    test("a shorter closing fence leaves the block open, as in CommonMark", () => {
+      expect(parse("````\na\n```\nb")).toEqual([code("a\n```\nb")]);
+      // Inside a card it takes the closing tag too, so the card is not one.
+      expect(
+        parse("<agent-inline>\n````\na\n```\n</agent-inline>").map(
+          (b) => b.type,
+        ),
+      ).toEqual(["text", "code-block"]);
+    });
+
+    test("an agent's blank lines and ids inside a longer fence are verbatim", () => {
+      const md = "````\n```\n<quote>\n\n`task-1-ab`\n```\n\n<quote>\n````";
+      expect(dropBlankLinesBesideTags(md, handles)).toBe(md);
+      expect(unwrapAgentCodeSpans(md, handles, [/task-\d+-[a-z]+/], "")).toBe(
+        md,
+      );
     });
   });
 });

@@ -52,6 +52,33 @@ function leaves(forest: SerializedBlock[]): SerializedBlock[] {
 }
 
 describe("the dialect", () => {
+  test("code holding a fence line is one block in both readings", () => {
+    const forest: SerializedBlock[] = [
+      {
+        type: "code-block",
+        data: { code: "a\n```ts\nb\n```\nc", language: "md" },
+        expanded: true,
+        children: [],
+      },
+      {
+        type: "text",
+        data: { text: [{ text: "after" }] },
+        expanded: true,
+        children: [],
+      },
+    ];
+    const value = serializeDocument(forest, MAIL);
+    expect(parseDocument(value, MAIL)).toEqual(forest);
+    const lines = sourceLines(value, MAIL);
+    expect(lines.map((l) => l.kind)).toEqual([
+      "syntax",
+      ...Array<"code">(5).fill("code"),
+      "syntax",
+      "text",
+    ]);
+    expect(lines.map((l) => l.block)).toEqual([0, 0, 0, 0, 0, 0, 0, 1]);
+  });
+
   test("a Mail body round-trips through the forest", () => {
     const forest = parseDocument(BODY, MAIL);
     expect(serializeDocument(forest, MAIL)).toBe(BODY);

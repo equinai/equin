@@ -313,8 +313,8 @@ reads `snake\_case`, a bold run is split around an id chip — so an agent quoti
 text it WROTE (from its own earlier `new_string`, not from a read) missed every
 time. Still with no match, each line of `old_string` is re-spelled through the
 same `parseInlineMarkdown` → `serializeInlineMarkdown` pair the read uses (the
-identity on canonical text), leaving block prefixes, tag lines and fenced bodies
-alone, and matched again. A miss after that names the first line not on the
+identity on canonical text), leaving block prefixes, tag lines, equations and
+fenced bodies alone, and matched again. A miss after that names the first line not on the
 page, which then really is a stale or misremembered line.
 
 `write_agent_note` composes its document rather than editing one, so it passes no

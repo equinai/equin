@@ -216,6 +216,7 @@ export {
   unwrapAgentCodeSpans,
   formatTagLine,
   parseTagLine,
+  markdownFences,
   markdownLineClaim,
   markdownParseTagNames,
   markdownTagIsIdentified,
@@ -235,6 +236,9 @@ export type {
   ReadOnlyTagText,
   TagLine,
 } from "./markdown";
+
+export { fenceScanner } from "./fence";
+export type { FenceDelimiter, FenceLine } from "./fence";
 
 export { textDataSchema, textBlockSchema } from "./text-data";
 export type { TextData, TextBearingSchema } from "./text-data";

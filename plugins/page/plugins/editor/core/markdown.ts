@@ -21,6 +21,14 @@ import {
   type SoftBreaks,
 } from "./inline-markdown";
 import { withoutDisplayOnly, type BlockHandle } from "./define-block";
+import {
+  closesFence,
+  fenceScanner,
+  openFence,
+  writeFence,
+  type FenceDelimiter,
+  type OpenFence,
+} from "./fence";
 import type { SerializedBlock } from "./serialized-block";
 
 // ---------------------------------------------------------------------------
@@ -402,13 +410,35 @@ export type BlockTagSpelling<T> = Omit<
   data: Partial<T>;
 };
 
-export interface BlockMarkdown<T> {
-  /**
-   * Emit this block as markdown line(s), with NO indentation — the central walk
-   * indents (including splitting multi-line output). Default for text-bearing
-   * types: `outputPrefix + ctx.md(text)`.
-   */
-  serialize?(data: T, ctx: MdSerializeCtx): string;
+/**
+ * How a block type maps to and from markdown. A type writes its own lines
+ * (`serialize`) OR sits in a fence, never both: a fence is both directions, and
+ * the type says what goes in it, never how long it is — `./fence.ts` writes one
+ * the body cannot close.
+ */
+export type BlockMarkdown<T> = BlockMarkdownCommon<T> &
+  (
+    | {
+        /**
+         * Emit this block as markdown line(s), with NO indentation — the central
+         * walk indents (including splitting multi-line output). Default for
+         * text-bearing types: `outputPrefix + ctx.md(text)`.
+         */
+        serialize?(data: T, ctx: MdSerializeCtx): string;
+        fence?: undefined;
+      }
+    | {
+        serialize?: undefined;
+        /** Fenced multi-line: a verbatim body between two fence lines. */
+        fence: {
+          delimiter: FenceDelimiter;
+          parseFenced(info: string, body: string, ctx: MdParseCtx): T;
+          serializeFenced(data: T): { info: string; body: string };
+        };
+      }
+  );
+
+interface BlockMarkdownCommon<T> {
   /**
    * Claim one line → this type's data payload, or `null` to decline. Default for
    * text-bearing types: a `markdownPrefixes` match → `{ ...empty(), text: runs }`.
@@ -432,12 +462,6 @@ export interface BlockMarkdown<T> {
     /** Lines this claimer takes. At least one; each must really be claimed by it. */
     claims: readonly string[];
     parse(line: string, ctx: MdParseCtx): T | null;
-  };
-  /** Fenced multi-line: the walk accumulates open→close, then calls `parseFenced`. */
-  fence?: {
-    open: string;
-    close: string;
-    parseFenced(info: string, body: string, ctx: MdParseCtx): T;
   };
   /**
    * A RUN of consecutive lines with no closing delimiter — a GFM table, whose
@@ -485,7 +509,7 @@ export interface BlockMarkdown<T> {
   precedence?: number;
   /**
    * Tag-delimited region — the ONLY mapping that can carry children, and the
-   * default for a type with neither a text lens nor a `serialize`. Declaring it
+   * default for a type with no text lens, `serialize` or `fence`. Declaring it
    * beside a `serialize` makes it PARSE-only for that type: `serialize` wins on
    * the way out, which is how `page/text` emits a BLANK LINE for an empty
    * paragraph while `<text/>` keeps parsing back into one — the spelling every
@@ -797,7 +821,7 @@ function tagsFor(h: Handle): ResolvedTags | null {
   const spec = h.markdown?.tag;
   const declared: BlockTag<unknown> | null = spec
     ? (spec as BlockTag<unknown>)
-    : h.markdown?.serialize || h.text
+    : h.markdown?.serialize || h.markdown?.fence || h.text
       ? null
       : {};
   if (declared === null) return null;
@@ -909,8 +933,8 @@ function encodeAttrs(
  *
  * Order matters and is the whole coverage rule: an explicitly declared `tag`
  * always wins (even beside a `serialize`, which then owns only the way out); a
- * text-bearing type keeps its derived `prefix + text` line; and a type with
- * NEITHER falls back to the derived tag — the branch that used to emit `""`.
+ * text-bearing type keeps its derived `prefix + text` line, a fenced one its
+ * fence; and a type with NONE of these falls back to the derived tag — the branch that used to emit `""`.
  * Which SPELLING of that tag is the row's data's choice — see
  * {@link BlockTag.spellings}.
  */
@@ -1037,6 +1061,16 @@ type ResolvedSerializer =
 
 function serializerFor(h: Handle, data: unknown): ResolvedSerializer {
   const explicit = h.markdown?.serialize;
+  const fence = h.markdown?.fence;
+  if (fence) {
+    return {
+      kind: "lines",
+      serialize: (d) => {
+        const { info, body } = fence.serializeFenced(d);
+        return writeFence(fence.delimiter, info, body);
+      },
+    };
+  }
   if (explicit) return { kind: "lines", serialize: explicit };
   const tag = tagForData(h, data);
   if (tag) return { kind: "tag", tag };
@@ -1150,7 +1184,12 @@ const PROBE_PARSE_CTX: MdParseCtx = { runs: () => [], protectedSpans: [] };
 
 /** Which entry of a {@link Claimers} takes one line. */
 type Claim =
-  | { kind: "fence"; handle: Handle; fence: FenceClaimer["fence"] }
+  | {
+      kind: "fence";
+      handle: Handle;
+      fence: FenceClaimer["fence"];
+      open: OpenFence;
+    }
   | { kind: "run"; handle: Handle; lineRun: RunClaimer["lineRun"] }
   | { kind: "line"; handle: Handle; claimer: LineClaimer }
   | { kind: "prose"; handle: Handle };
@@ -1171,8 +1210,10 @@ function lineContent(line: string): string {
 
 function claimOf(line: string, claimers: Claimers): Claim | undefined {
   const content = lineContent(line);
-  const fence = claimers.fences.find((f) => content.startsWith(f.fence.open));
-  if (fence) return { kind: "fence", handle: fence.handle, fence: fence.fence };
+  for (const { handle, fence } of claimers.fences) {
+    const open = openFence(content, fence.delimiter);
+    if (open) return { kind: "fence", handle, fence, open };
+  }
   // A line run is still a SINGLE-LINE claim here: its first line `matches`.
   // Whether the run then parses is the walk's business (a decline falls to
   // prose), exactly as a fence's opening line claims before its body is read.
@@ -1567,7 +1608,7 @@ export function parseMarkdownToForest(
   // The ONE dispatch order, shared with the serialize side — see `claimersOf`.
   const claimers = claimersOf(handles);
   const fallback = claimers.fallback;
-  const fences = claimers.fences.map((f) => f.fence);
+  const fences = claimers.fences.map((f) => f.fence.delimiter);
   const tagParsers = tagParsersOf(handles);
 
   // An empty text has no line, not one blank line (which the dialect that
@@ -1656,11 +1697,10 @@ export function parseMarkdownToForest(
     // Fenced multi-line (code): capture the info string, accumulate until the
     // closing fence, then hand the body to the type's `parseFenced`.
     if (claim?.kind === "fence") {
-      const { fence } = claim;
-      const info = content.slice(fence.open.length).trim();
+      const { fence, open } = claim;
       const body: string[] = [];
       i++;
-      while (i < lines.length && !lines[i]!.trim().startsWith(fence.close)) {
+      while (i < lines.length && !closesFence(lines[i]!, open)) {
         // The serializer indents EVERY line of a multi-line block by its depth,
         // so a nested fence's body arrives carrying the fence token's own
         // indent. Pushing it raw made a nested code block accrete two spaces per
@@ -1673,7 +1713,7 @@ export function parseMarkdownToForest(
       tokens.push({
         indent,
         type: claim.handle.type,
-        data: fence.parseFenced(info, body.join("\n"), parseCtx),
+        data: fence.parseFenced(open.info, body.join("\n"), parseCtx),
       });
       continue;
     }
@@ -1889,7 +1929,7 @@ function claimTag(
   indent: number,
   content: string,
   tagParsers: Map<string, ResolvedTag>,
-  fences: { open: string; close: string }[],
+  fences: readonly FenceDelimiter[],
   parseCtx: MdParseCtx,
   ctx: MarkdownContext,
   readOnly: ReadOnlySink | undefined,
@@ -1991,18 +2031,12 @@ function claimTag(
   let j = start + 1;
   // A FENCED region inside the body is opaque: its lines are code, so a
   // `</name>` sitting in a string literal must not close this tag.
-  let fenceClose: string | null = null;
+  const inFence = fenceScanner(fences);
   for (; j < lines.length; j++) {
     const line = lines[j]!.trim();
-    if (fenceClose !== null) {
-      if (line.startsWith(fenceClose)) fenceClose = null;
-    } else {
-      const opened = fences.find((f) => line.startsWith(f.open));
-      if (opened) fenceClose = opened.close;
-      else {
-        depth += depthDelta(line);
-        if (depth === 0) break;
-      }
+    if (inFence(line) === null) {
+      depth += depthDelta(line);
+      if (depth === 0) break;
     }
     body.push(lines[j]!);
   }
@@ -2182,7 +2216,7 @@ function assertNoLineAnnotations(node: MarkdownNode): void {
 /** What a derived body's lines must not look like, read off the registry. */
 interface DerivedBodyGuard {
   tagNames: ReadonlySet<string>;
-  fenceOpens: readonly string[];
+  fences: readonly FenceDelimiter[];
 }
 
 /**
@@ -2210,7 +2244,7 @@ function derivedBodyLines(
         ? "is blank (a blank line beside a tag is a spacer to the editing tools)"
         : /[\r\n]/.test(line)
           ? "holds a line terminator"
-          : guard.fenceOpens.some((open) => content.startsWith(open))
+          : guard.fences.some((f) => openFence(content, f) !== null)
             ? "opens a fence, which would swallow the lines after it"
             : tagName !== undefined && guard.tagNames.has(tagName)
               ? `opens or closes the registered <${tagName}> tag`
@@ -2325,7 +2359,7 @@ export function serializeForestToMarkdown(
   const derivedGuard = (): DerivedBodyGuard =>
     (guard ??= {
       tagNames: new Set(tagParsersOf(ctx.handles).keys()),
-      fenceOpens: claimers.fences.map((f) => f.fence.open),
+      fences: claimers.fences.map((f) => f.fence.delimiter),
     });
   const md = (text: RichText | string): string =>
     serializeInlineMarkdown(runsOf(text), ctx.protectedSpans, ctx.softBreaks);
@@ -2388,9 +2422,9 @@ export function serializeForestToMarkdown(
           // THE LINE A BLOCK EMITS IS CLAIMED BY THAT BLOCK, OR IT IS ESCAPED —
           // `claimSafeLines` is the whole of it, and it also owns the split.
           //
-          // The split STAYS, and `code-block` is its one reason: it declares an
-          // explicit `markdown.serialize` returning a genuinely multi-line
-          // fenced string, and a declared serializer takes this branch. Every
+          // The split STAYS, and a `markdown.fence` (`code-block`) is its one
+          // reason: it writes a genuinely multi-line string, and a fence takes
+          // this branch. Every
           // other type here emits ONE line — which used to be a statement about
           // the handles that happen to be registered and is now ASSERTED in our
           // own dialect, because `equation` was a live counter-example (a
@@ -2576,18 +2610,17 @@ function fenceLines(
   lines: readonly string[],
   handles: BlockHandle<unknown>[],
 ): boolean[] {
-  const fences = claimersOf(handles).fences.map((f) => f.fence);
-  let fenceClose: string | null = null;
-  return lines.map((line) => {
-    const content = line.trim();
-    if (fenceClose !== null) {
-      if (content.startsWith(fenceClose)) fenceClose = null;
-      return true;
-    }
-    const fence = fences.find((f) => content.startsWith(f.open));
-    if (fence) fenceClose = fence.close;
-    return fence !== undefined;
-  });
+  const scan = fenceScanner(markdownFences(handles));
+  return lines.map((line) => scan(line) !== null);
+}
+
+/** The fences this handle set declares, for a {@link fenceScanner} over its documents. */
+export function markdownFences(
+  handles: readonly BlockHandle<unknown>[],
+): FenceDelimiter[] {
+  return handles.flatMap((h) =>
+    h.markdown?.fence ? [h.markdown.fence.delimiter] : [],
+  );
 }
 
 /** One single-backtick inline code span: `` `x` ``, never inside ``` `` ``` runs or after `\`. */

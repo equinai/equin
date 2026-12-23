@@ -626,9 +626,7 @@ async function editPage(
     const old = withHeader ? oldString : withoutPageMeta(oldString);
     return findEdits(
       markdown,
-      canonical
-        ? canonicalSnippet(old, serverMarkdownContext().protectedSpans)
-        : old,
+      canonical ? canonicalSnippet(old, serverMarkdownContext()) : old,
       agentWrittenText(
         withHeader ? newString : withoutPageMeta(newString),
         old,
@@ -648,7 +646,7 @@ async function editPage(
   if (found.kind === "none") {
     const missing = canonicalSnippet(
       withoutPageMeta(oldString),
-      serverMarkdownContext().protectedSpans,
+      serverMarkdownContext(),
     )
       .split("\n")
       .map((line) => line.trim())

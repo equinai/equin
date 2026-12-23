@@ -203,7 +203,11 @@ export function roundTripCorpus(
     {
       type: "code-block",
       data: (r) => ({
-        code: `const x = ${Math.floor(r() * 100)};\nreturn x;`,
+        // One in three holds a fence line of its own, three to five long.
+        code:
+          r() < 0.33
+            ? `a\n${" ".repeat(Math.floor(r() * 3))}${"`".repeat(3 + Math.floor(r() * 3))}\nb`
+            : `const x = ${Math.floor(r() * 100)};\nreturn x;`,
         ...(r() < 0.5 ? { language: "ts" } : {}),
       }),
       children: true,

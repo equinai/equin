@@ -30,16 +30,16 @@ export const codeBlock = defineBlock({
   empty: () => ({ code: "" }),
   // Fenced markdown: ```lang\n…code…\n``` round-trips code + language. The info
   // string after the opening fence is the shiki language id (empty ⇒ plain text).
+  // Code holding a fence line of its own is written in a longer fence.
   markdown: {
     fence: {
-      open: "```",
-      close: "```",
+      delimiter: "```",
       parseFenced: (info, body) => ({
         code: body,
         ...(info ? { language: info } : {}),
       }),
+      serializeFenced: (d) => ({ info: d.language ?? "", body: d.code }),
     },
-    serialize: (d) => "```" + (d.language ?? "") + "\n" + d.code + "\n```",
   },
   // Typing ``` at the start of a text block converts it into a code block. The
   // generic MarkdownShortcutPlugin reads this off the slot — no editor changes.

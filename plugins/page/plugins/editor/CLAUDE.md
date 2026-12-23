@@ -2240,7 +2240,7 @@ set is asserted equal to the registry's). Design:
   path inherits it). Dialect `MarkdownContext.softBreaks`, required: `"escaped"` for the
   agent-facing document and planner (MUST agree), `"newline"` for the clipboard; parse
   decodes `\n` in both.
-  - `markdown.ts`'s `line.split("\n")` stays (code-block's fenced serialize is genuinely
+  - `markdown.ts`'s `line.split("\n")` stays (a `markdown.fence` is genuinely
     multi-line).
   - **The escaped dialect asserts one line**: `serializeInlineMarkdown` throws on a link
     href or `"protect"` span holding a newline.
@@ -2268,6 +2268,11 @@ set is asserted equal to the registry's). Design:
     by its declarer and that one backslash makes it unclaimed.
   Design:
   [`research/2026-09-20-page-markdown-line-claim-escape.md`](../../../../research/2026-09-20-page-markdown-line-claim-escape.md).
+- **A fence is longer than any fence line in its body** (`core/fence.ts`, CommonMark's
+  rule: only a run at least as long as the opening one closes it). A type declares
+  `markdown.fence` (`delimiter`, `parseFenced`, `serializeFenced`) and never writes the
+  fence itself; every reader of fenced lines goes through `core/fence.ts`
+  (outside the parse loop, `fenceScanner`).
 - **A block with no closing line is a LINE RUN** (`markdown.lineRun`: `claims`,
   line-local `matches(line)`, `parse(lines, ctx) → { data, consumed } | null`) — the
   third claim kind beside `parseLine` and `fence` (GFM tables).
@@ -2742,6 +2747,8 @@ mint a dangling one.
     - `ColorToken`
     - `CreateBlockBody`
     - `DocRankChange`
+    - `FenceDelimiter`
+    - `FenceLine`
     - `ForestGranularity`
     - `IdentifiedBlock`
     - `InlineFormatContext`
@@ -2820,6 +2827,7 @@ mint a dangling one.
     - `deleteBlock`
     - `diffBlocks`
     - `dropBlankLinesBesideTags`
+    - `fenceScanner`
     - `formatTagLine`
     - `getBlockPage`
     - `hasTextKey`
@@ -2831,6 +2839,7 @@ mint a dangling one.
     - `listBlocks`
     - `listPages`
     - `MARK_ORDER`
+    - `markdownFences`
     - `markdownLineClaim`
     - `markdownParseTagNames`
     - `markdownTagIsIdentified`
