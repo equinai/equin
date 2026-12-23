@@ -5,9 +5,10 @@
       "module": "plugins/apps/plugins/flashcards/plugins/qa/e2e/ml-sample-seed.ts",
       "scenes": [
         "home-toki",
-        "home-ml"
+        "home-ml",
+        "home-preset-save"
       ],
-      "note": "home-toki draws the deck \"ML interview\" closed and home-ml opens it: the mock's ten sample cards in the mock's tree"
+      "note": "home-toki and home-preset-save draw the deck \"ML interview\" closed and home-ml opens it: the mock's ten sample cards in the mock's tree"
     }
   ],
   "appSetup": [
@@ -27,17 +28,42 @@
     },
     {
       "scene": "home-ml",
+      "click": ".fc-deck[data-open] :nth-child(2 of :has(> .fc-section[data-parent])) > .fc-section .fc-section-caret",
+      "note": "folds Deep learning first, so the third top section moves up into the tree box's part above the deck's sticky Play bar: when the deck opens, the box runs on under that bar until the page scrolls (a person scrolling sees every row; the run's click on the caret there landed on the bar)"
+    },
+    {
+      "scene": "home-ml",
       "click": ".fc-deck[data-open] :nth-child(3 of :has(> .fc-section[data-parent])) > .fc-section .fc-section-caret",
       "note": "the mock's home-ml shows Transformers & LLMs folded (its sample's open set); the app opens every top section, so the run folds the seeded deck's third top section, Transformers & LLMs, by its caret (each row sits in its own row-fold wrapper: the third wrapper holding a top section)"
+    },
+    {
+      "scene": "home-ml",
+      "click": ".fc-deck[data-open] :nth-child(2 of :has(> .fc-section[data-parent])) > .fc-section .fc-section-caret",
+      "note": "unfolds Deep learning again, as the mock draws it"
+    },
+    {
+      "scene": "home-preset-save",
+      "click": ".fc-deck[data-name='Toki Pona'] .fc-deck-info",
+      "note": "the mock's home-preset-save opens the Toki Pona deck (open=toki); the app opens it by its head"
+    },
+    {
+      "scene": "home-preset-save",
+      "click": ".fc-deck[data-open] .fc-preset-new",
+      "note": "Save as preset opens the field naming the selection (the mock's save=1)"
     }
   ],
   "decisions": [
     {
-      "on": "mock",
-      "mock": ".decks > button.add",
-      "kind": "user-decided",
-      "decision": "dec-1796962307-bs1zoy",
-      "reason": "\"+ New deck\" is not built (D7 = B); + New deck: out of the plan's scope (research/2026-12-11-apps-flashcards.md, Out of scope); a deck is made by an agent through flashcards_write_deck"
+      "on": "view",
+      "scenes": [
+        "card-recall-two",
+        "card-recall-two-en",
+        "card-all-fields",
+        "card-review"
+      ],
+      "kind": "deferred-app-work",
+      "task": "task-1797878789-25gris",
+      "reason": "the round views in another direction (show the word, recall English or sitelen pona) and the look-back at a past card: no mapping reaches them yet (the round seed plays one direction, nothing clicks a past segment), so no mapping measures them"
     }
   ],
   "measuredElsewhere": [
@@ -70,12 +96,12 @@
         "cards-ml-gallery",
         "cards-all",
         "cards-section",
-        "cards-fields-all",
-        "cards-gallery-glyphs",
         "cards-search",
         "cards-ready",
         "cards-none",
-        "cards-ml-open"
+        "cards-ml-open",
+        "cards-fields-all",
+        "cards-gallery-glyphs"
       ],
       "mapping": "plugins/apps/plugins/flashcards/plugins/cards/e2e/proto-1796941087-qzib19.parts.json"
     }
@@ -602,9 +628,9 @@
     },
     {
       "scene": "home-toki",
-      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all) > [role=meter] > [data-meter-fill]",
+      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) > [role=meter] > [data-meter-fill]",
       "label": "lesson bar fill",
-      "mock": ".deck-body .tn.kid .bar i",
+      "mock": ".deck-body .tn.kid.on .bar i",
       "props": [
         "height",
         "background-color"
@@ -612,9 +638,9 @@
     },
     {
       "scene": "home-toki",
-      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all) .fc-section-box",
+      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) .fc-section-box",
       "label": "lesson check box",
-      "mock": ".deck-body .tn.kid .cb",
+      "mock": ".deck-body .tn.kid.on .cb",
       "props": [
         "box",
         "border",
@@ -625,9 +651,9 @@
     },
     {
       "scene": "home-toki",
-      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all) .fc-section-title",
+      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) .fc-section-title",
       "label": "lesson name",
-      "mock": ".deck-body .tn.kid .nm > span:not(.n)",
+      "mock": ".deck-body .tn.kid.on .nm > span:not(.n)",
       "props": [
         "type",
         "color"
@@ -635,9 +661,9 @@
     },
     {
       "scene": "home-toki",
-      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all) .fc-section-n",
+      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) .fc-section-n",
       "label": "lesson count",
-      "mock": ".deck-body .tn.kid .nm .n",
+      "mock": ".deck-body .tn.kid.on .nm .n",
       "props": [
         "type",
         "color"
@@ -645,9 +671,9 @@
     },
     {
       "scene": "home-toki",
-      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all) > [role=meter]",
+      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) > [role=meter]",
       "label": "lesson bar",
-      "mock": ".deck-body .tn.kid .bar",
+      "mock": ".deck-body .tn.kid.on .bar",
       "props": [
         "width",
         "height",
@@ -657,9 +683,9 @@
     },
     {
       "scene": "home-toki",
-      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all) .fc-section-pct",
+      "app": ".fc-deck-body .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) .fc-section-pct",
       "label": "lesson percent",
-      "mock": ".deck-body .tn.kid .pc",
+      "mock": ".deck-body .tn.kid.on .pc",
       "props": [
         "type",
         "color"
@@ -807,8 +833,8 @@
     {
       "scene": "home-toki",
       "label": "chip label (English)",
-      "mock": ".pair .chip:not(:has(i))",
-      "app": "[data-slot=toggle-chip]:not(:has(.fc-tp-chip-word)) .truncate > span",
+      "mock": ".pair .chip.on:not(:has(*))",
+      "app": "[data-slot=toggle-chip][aria-pressed=true]:not(:has(.fc-tp-chip-word, .fc-tp-chip-sp, .fc-tp-chip-ss))",
       "props": [
         "type",
         "color"
@@ -1378,6 +1404,19 @@
         "color",
         "type",
         "children"
+      ]
+    },
+    {
+      "mock": ".decks > button.add",
+      "app": ".fc-new-deck",
+      "label": "new deck button",
+      "props": [
+        "box",
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type"
       ]
     }
   ],

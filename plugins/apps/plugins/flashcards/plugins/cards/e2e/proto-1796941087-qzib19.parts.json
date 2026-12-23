@@ -5,7 +5,8 @@
       "module": "plugins/apps/plugins/flashcards/plugins/qa/e2e/ml-sample-seed.ts",
       "scenes": [
         "cards-ml",
-        "cards-ml-gallery"
+        "cards-ml-gallery",
+        "cards-ml-open"
       ],
       "note": "the interview scenes list the deck \"ML interview\", the mock's ten sample cards in the mock's tree"
     }
@@ -78,7 +79,7 @@
     },
     {
       "scene": "cards-fields",
-      "click": "[data-part~=\"dv.control\"][aria-label=\"Properties\"]",
+      "click": "[data-part~=\"dv.control\"][aria-label^=\"Properties\"]",
       "note": "the mock's Fields menu is the DataView's Properties, promoted to its own toolbar button"
     },
     {
@@ -130,25 +131,201 @@
       "scene": "cards-ml-gallery",
       "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:last-child",
       "note": "the layout toggle's Gallery (the layout is the view's, saved: picked every run)"
+    },
+    {
+      "scene": "cards-all",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards"
+    },
+    {
+      "scene": "cards-all",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
+    },
+    {
+      "scene": "cards-all",
+      "click": "[data-part=\"fc.cards-sections\"]",
+      "note": "the section chip opens its menu"
+    },
+    {
+      "scene": "cards-all",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"Sections shown\"] > [data-slot=\"segmented-control-item\"]:last-child",
+      "note": "All sections (the mock's secs=all)"
+    },
+    {
+      "scene": "cards-all",
+      "click": "[data-part=\"fc.cards-sections\"]",
+      "note": "the chip again closes the menu, as the mock's scene shows it closed"
+    },
+    {
+      "scene": "cards-section",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards"
+    },
+    {
+      "scene": "cards-section",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
+    },
+    {
+      "scene": "cards-section",
+      "click": "[data-part=\"fc.cards-sections\"]",
+      "note": "the section chip opens its menu"
+    },
+    {
+      "scene": "cards-section",
+      "click": "[data-tree-row][data-tree-id=\"fcnode-1796956422-bgmtbt\"]",
+      "note": "unticks 1. Basic Sentences, leaving the deck's one other picked section, 2. Direct Objects — the mock's secs=l2 (Direct objects)"
+    },
+    {
+      "scene": "cards-section",
+      "click": "[data-part=\"fc.cards-sections\"]",
+      "note": "the chip again closes the menu, as the mock's scene shows it closed"
+    },
+    {
+      "scene": "cards-search",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards"
+    },
+    {
+      "scene": "cards-search",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
+    },
+    {
+      "scene": "cards-search",
+      "type": "input[data-part~=\"dv.search\"]",
+      "text": "water",
+      "note": "the mock's q=water"
+    },
+    {
+      "scene": "cards-ready",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards"
+    },
+    {
+      "scene": "cards-ready",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
+    },
+    {
+      "scene": "cards-ready",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"Memory\"] > [data-slot=\"segmented-control-item\"]:nth-child(3)",
+      "note": "the Memory chip Ready (the mock's filter=ready)"
+    },
+    {
+      "scene": "cards-none",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards"
+    },
+    {
+      "scene": "cards-none",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
+    },
+    {
+      "scene": "cards-none",
+      "type": "input[data-part~=\"dv.search\"]",
+      "text": "xyz",
+      "note": "the mock's q=xyz: a search that finds nothing"
+    },
+    {
+      "scene": "cards-ml-open",
+      "goto": "/flashcards",
+      "note": "the decks"
+    },
+    {
+      "scene": "cards-ml-open",
+      "click": ".fc-deck[data-name='ML interview'] .fc-deck-info",
+      "note": "opens the ML interview deck — on the build, the mock's sample seeded by the mapping's ml-sample-seed.ts seed"
+    },
+    {
+      "scene": "cards-ml-open",
+      "click": ".fc-deck[data-open] [data-part=\"fc.deck-acts\"] > button:last-child",
+      "note": "All cards, beside History"
+    },
+    {
+      "scene": "cards-ml-open",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows (the layout is the view's, saved: picked every run)"
+    },
+    {
+      "scene": "cards-ml-open",
+      "click": "button[data-row-key][tabindex=\"0\"]",
+      "note": "opens L1 vs L2 in the rows, as the mock does: the list's first row (the seed puts it first in Fundamentals), the one row holding the list's roving focus in a fresh session"
+    },
+    {
+      "scene": "cards-fields-all",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards"
+    },
+    {
+      "scene": "cards-fields-all",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:first-child",
+      "note": "the layout toggle's Rows"
+    },
+    {
+      "scene": "cards-fields-all",
+      "click": "[data-part~=\"dv.control\"][aria-label^=\"Properties\"]",
+      "note": "opens Properties, the mock's Fields menu"
+    },
+    {
+      "scene": "cards-fields-all",
+      "click": "button[aria-label=\"Show sitelen sitelen\"]",
+      "note": "the mock's field ss"
+    },
+    {
+      "scene": "cards-fields-all",
+      "click": "button[aria-label=\"Show Times asked\"]",
+      "note": "the mock's field seen"
+    },
+    {
+      "scene": "cards-fields-all",
+      "click": "button[aria-label=\"Show Last answer\"]",
+      "note": "the mock's field last"
+    },
+    {
+      "scene": "cards-fields-all",
+      "click": "[data-part~=\"dv.control\"][aria-label^=\"Properties\"]",
+      "note": "the trigger again closes the panel, as the mock's scene shows it closed (its label now also counts the fields shown)"
+    },
+    {
+      "scene": "cards-gallery-glyphs",
+      "goto": "/flashcards/cards/fcdeck-1796956422-0mm9rh",
+      "note": "the Toki Pona deck's All cards"
+    },
+    {
+      "scene": "cards-gallery-glyphs",
+      "click": "[data-slot=\"segmented-control\"][aria-label=\"View\"] > [data-slot=\"segmented-control-item\"]:last-child",
+      "note": "the layout toggle's Gallery"
+    },
+    {
+      "scene": "cards-gallery-glyphs",
+      "click": "[data-part~=\"dv.control\"][aria-label^=\"Properties\"]",
+      "note": "opens Properties, the mock's Fields menu"
+    },
+    {
+      "scene": "cards-gallery-glyphs",
+      "click": "button[aria-label=\"Show sitelen sitelen\"]",
+      "note": "the mock's field ss"
+    },
+    {
+      "scene": "cards-gallery-glyphs",
+      "click": "button[aria-label=\"Hide English\"]",
+      "note": "the mock's fields leave en out"
+    },
+    {
+      "scene": "cards-gallery-glyphs",
+      "click": "button[aria-label=\"Hide Memory\"]",
+      "note": "the mock's fields leave state out"
+    },
+    {
+      "scene": "cards-gallery-glyphs",
+      "click": "[data-part~=\"dv.control\"][aria-label^=\"Properties\"]",
+      "note": "the trigger again closes the panel, as the mock's scene shows it closed (its label now also counts the fields shown)"
     }
   ],
   "decisions": [
-    {
-      "on": "view",
-      "scenes": [
-        "cards-all",
-        "cards-section",
-        "cards-fields-all",
-        "cards-gallery-glyphs",
-        "cards-search",
-        "cards-ready",
-        "cards-none",
-        "cards-ml-open"
-      ],
-      "kind": "deferred-app-work",
-      "task": "task-1797781773-3uyl26",
-      "reason": "All cards states this mapping does not reach yet (every section, one section, every field, the glyph gallery, search, the Ready filter, no card, an ML card open): the pane's look is brought to the mock by that task, which adds them"
-    },
     {
       "on": "mock",
       "mock": ".filters .sep",
@@ -186,6 +363,96 @@
       "task": "task-1797819162-787qbi",
       "reason": "the mock lines the words up in a fixed 92px column, so every row's English starts at one x; a list row's title takes its own width, so the English follows each word: a lined-up title column is that task",
       "appValue": "55.91"
+    },
+    {
+      "on": "view",
+      "scenes": [
+        "card-recall-two",
+        "card-recall-two-en",
+        "card-all-fields",
+        "card-review"
+      ],
+      "kind": "deferred-app-work",
+      "task": "task-1797878789-25gris",
+      "reason": "the round views in another direction (show the word, recall English or sitelen pona) and the look-back at a past card: no mapping reaches them yet (the round seed plays one direction, nothing clicks a past segment), so no mapping measures them"
+    },
+    {
+      "on": "app",
+      "app": "[data-part~=\"dv.control\"][aria-label=\"Filter\"]",
+      "kind": "app-better",
+      "decision": "dec-1797819182-hwwspf",
+      "better": "the only way to narrow the cards by a deck's other fields, and every other list has it",
+      "reason": "the list's Filter control, which the mock does not draw: kept (D46)"
+    },
+    {
+      "on": "app",
+      "app": "[data-part~=\"dv.control\"][aria-label=\"Sort\"]",
+      "kind": "app-better",
+      "decision": "dec-1797819182-hwwspf",
+      "better": "the only way to order the cards by a deck's other fields, and every other list has it",
+      "reason": "the list's Sort control, which the mock does not draw: kept (D46)"
+    },
+    {
+      "on": "app",
+      "app": "[data-part~=\"dv.control\"][aria-label=\"View settings\"]",
+      "kind": "app-better",
+      "decision": "dec-1797819182-hwwspf",
+      "better": "grouping and folding, as on every other list",
+      "reason": "the list's View settings control, which the mock does not draw: kept (D46)"
+    },
+    {
+      "on": "value",
+      "parts": [
+        "title"
+      ],
+      "prop": "font-size",
+      "mockValue": "22",
+      "appValue": "18",
+      "kind": "app-better",
+      "decision": "dec-1797812371-r0cew3",
+      "better": "one title size for every Flashcards pane: the panes of one app agree",
+      "reason": "the mock's pane title is 22px on All cards and 18px on its other panes; the app keeps 18px (D44, 1)"
+    },
+    {
+      "on": "mock",
+      "mock": ".gt .aa",
+      "scene": "cards-ml-gallery",
+      "kind": "app-better",
+      "decision": "dec-1797812371-r0cew3",
+      "better": "one field list shared by Rows and Gallery: switching the layout is presentation, so the fields shown stay the same",
+      "reason": "the mock's interview gallery shows each card's answer, which its rows do not: the app keeps one Properties list for both layouts (D44, 3)"
+    },
+    {
+      "on": "mock",
+      "mock": ".gt .fig",
+      "scene": "cards-ml-gallery",
+      "kind": "app-better",
+      "decision": "dec-1797812371-r0cew3",
+      "better": "one field list shared by Rows and Gallery: switching the layout is presentation, so the fields shown stay the same",
+      "reason": "the mock's interview gallery shows each card's figure, which its rows do not: the app keeps one Properties list for both layouts (D44, 3)"
+    },
+    {
+      "on": "pair",
+      "aspect": "label",
+      "against": [
+        "\"Fields\" → no words (named only by its label \"Properties\")"
+      ],
+      "area": "page",
+      "parts": [
+        "Fields"
+      ],
+      "kind": "user-decided",
+      "reason": "the mock's button says Fields, the app's Properties trigger shows only its icon: the word is Properties, as in every app (D44, 4), and the user asked for this toolbar to be icon-only (\"Filter, sort,... should be icon only. No text\", task-1797871403-psb5wc, noted on D44)",
+      "decision": "dec-1797812371-r0cew3"
+    },
+    {
+      "on": "app",
+      "app": ".fc-more",
+      "scene": "cards-ml-open",
+      "kind": "app-better",
+      "decision": "dec-1797783092-nhk2l2",
+      "better": "the card's explanation, expert details and related terms are one click away, folded, so the revealed side stays the answer; the mock's sample cards carry none of them",
+      "reason": "Explain and Details, folded under the open card's answer: the same shared folds (decks' CardExtras) as in the round, which the user accepted (D42)"
     },
     {
       "on": "value",
@@ -232,6 +499,20 @@
       "decision": "dec-1797812371-r0cew3",
       "reason": "D44 #2: the mock's open-card paddings and gaps (10 / 18 / 20 / 30px) are placeholders off the spacing scale; the app draws the nearest spacing steps (theme detailPad* / cardOpenSummaryPadX, the faces' gap 2xl)",
       "appValue": "32"
+    },
+    {
+      "on": "pair",
+      "aspect": "spacing",
+      "against": [
+        "gap 30 → 32"
+      ],
+      "area": "page",
+      "parts": [
+        "div.cd-faces"
+      ],
+      "kind": "mock-placeholder",
+      "reason": "D44 #2: the mock's open-card paddings and gaps (10 / 18 / 20 / 30px) are placeholders off the spacing scale; the app draws the nearest spacing steps (theme detailPad* / cardOpenSummaryPadX, the faces' gap 2xl)",
+      "decision": "dec-1797812371-r0cew3"
     }
   ],
   "measuredElsewhere": [
@@ -249,14 +530,10 @@
       "scenes": [
         "card",
         "card-revealed",
-        "card-recall-two",
-        "card-recall-two-en",
-        "card-all-fields",
         "card-ml",
         "card-ml-curve",
         "card-ml-plain",
         "card-settings",
-        "card-review",
         "done",
         "ask-open",
         "ask-toki",
@@ -344,7 +621,7 @@
     {
       "mock": ".tools .pick > .chip",
       "part": "dv.control",
-      "app": "[data-part~=\"dv.control\"][aria-label=\"Properties\"]",
+      "app": "[data-part~=\"dv.control\"][aria-label^=\"Properties\"]",
       "label": "Fields (Properties) trigger",
       "props": [
         "box",
@@ -469,18 +746,173 @@
     {
       "mock": ".par-h",
       "part": "dv.group-label",
-      "label": "part heading words",
+      "label": "part heading words (cards)",
       "props": [
         "x",
         "type",
         "color"
-      ]
+      ],
+      "scene": "cards"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-sections)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-sections"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-fields)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-fields"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-open)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-open"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-gallery)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-gallery-open)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery-open"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-ml)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-ml-gallery)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml-gallery"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-all)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-all"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-section)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-section"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-search)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-search"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-ready)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-ready"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-ml-open)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml-open"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-fields-all)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-fields-all"
+    },
+    {
+      "mock": ".par-h",
+      "part": "dv.group-label",
+      "label": "part heading words (cards-gallery-glyphs)",
+      "props": [
+        "x",
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery-glyphs"
     },
     {
       "mock": ".grp-h",
       "part": "dv.group-header",
       "appNth": 1,
-      "label": "section header",
+      "label": "section header (cards)",
       "props": [
         "x",
         "height",
@@ -489,48 +921,907 @@
         "type",
         "color",
         "children"
-      ]
+      ],
+      "scene": "cards"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-sections)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-sections"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-fields)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-fields"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-open)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-open"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-gallery)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-gallery"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-gallery-open)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-gallery-open"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-ml)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-ml"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-ml-gallery)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-ml-gallery"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-all)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-all"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-section)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-section"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-search)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-search"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-ready)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-ready"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-ml-open)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-ml-open"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-fields-all)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-fields-all"
+    },
+    {
+      "mock": ".grp-h",
+      "part": "dv.group-header",
+      "appNth": 1,
+      "label": "section header (cards-gallery-glyphs)",
+      "props": [
+        "x",
+        "height",
+        "padding",
+        "gap",
+        "type",
+        "color",
+        "children"
+      ],
+      "scene": "cards-gallery-glyphs"
     },
     {
       "mock": ".grp-h .car svg",
       "part": "dv.group-chevron",
       "appNth": 1,
-      "label": "section chevron",
+      "label": "section chevron (cards)",
       "props": [
         "width",
         "height",
         "color"
-      ]
+      ],
+      "scene": "cards"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-sections)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-sections"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-fields)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-fields"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-open)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-open"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-gallery)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-gallery"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-gallery-open)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-gallery-open"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-ml)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-ml"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-ml-gallery)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-ml-gallery"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-all)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-all"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-section)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-section"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-search)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-search"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-ready)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-ready"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-ml-open)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-ml-open"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-fields-all)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-fields-all"
+    },
+    {
+      "mock": ".grp-h .car svg",
+      "part": "dv.group-chevron",
+      "appNth": 1,
+      "label": "section chevron (cards-gallery-glyphs)",
+      "props": [
+        "width",
+        "height",
+        "color"
+      ],
+      "scene": "cards-gallery-glyphs"
     },
     {
       "mock": ".grp-h > span:nth-child(2)",
       "part": "dv.group-label",
       "appNth": 1,
-      "label": "section name",
+      "label": "section name (cards)",
       "props": [
         "type",
         "color"
-      ]
+      ],
+      "scene": "cards"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-sections)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-sections"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-fields)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-fields"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-open)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-open"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-gallery)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-gallery-open)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery-open"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-ml)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-ml-gallery)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml-gallery"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-all)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-all"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-section)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-section"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-search)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-search"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-ready)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ready"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-ml-open)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml-open"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-fields-all)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-fields-all"
+    },
+    {
+      "mock": ".grp-h > span:nth-child(2)",
+      "part": "dv.group-label",
+      "appNth": 1,
+      "label": "section name (cards-gallery-glyphs)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery-glyphs"
     },
     {
       "mock": ".grp-h .n",
       "part": "dv.group-count",
       "appNth": 1,
-      "label": "section count",
+      "label": "section count (cards)",
       "props": [
         "type",
         "color"
-      ]
+      ],
+      "scene": "cards"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-sections)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-sections"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-fields)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-fields"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-open)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-open"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-gallery)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-gallery-open)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery-open"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-ml)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-ml-gallery)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml-gallery"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-all)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-all"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-section)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-section"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-search)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-search"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-ready)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ready"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-ml-open)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml-open"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-fields-all)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-fields-all"
+    },
+    {
+      "mock": ".grp-h .n",
+      "part": "dv.group-count",
+      "appNth": 1,
+      "label": "section count (cards-gallery-glyphs)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery-glyphs"
     },
     {
       "mock": ".grp-h .pc",
       "part": "dv.group-summary",
       "appNth": 1,
-      "label": "section known",
+      "label": "section known (cards)",
       "props": [
         "type",
         "color"
-      ]
+      ],
+      "scene": "cards"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-sections)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-sections"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-fields)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-fields"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-open)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-open"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-gallery)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-gallery-open)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery-open"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-ml)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-ml-gallery)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml-gallery"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-all)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-all"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-section)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-section"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-search)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-search"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-ready)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ready"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-ml-open)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-ml-open"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-fields-all)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-fields-all"
+    },
+    {
+      "mock": ".grp-h .pc",
+      "part": "dv.group-summary",
+      "appNth": 1,
+      "label": "section known (cards-gallery-glyphs)",
+      "props": [
+        "type",
+        "color"
+      ],
+      "scene": "cards-gallery-glyphs"
     },
     {
       "mock": ".rows",

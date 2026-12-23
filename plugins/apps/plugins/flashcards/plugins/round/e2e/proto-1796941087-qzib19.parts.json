@@ -24,6 +24,15 @@
         "card-ml-plain"
       ],
       "note": "the interview scenes play the deck \"ML interview\" as the mock's ten sample cards with no memory, so a round of New opens on the mock's first card"
+    },
+    {
+      "module": "plugins/apps/plugins/flashcards/plugins/round/e2e/ml-round-seed.ts",
+      "scenes": [
+        "card-ml",
+        "card-ml-curve",
+        "card-ml-plain"
+      ],
+      "note": "after ml-sample-seed: the interview scenes open one fixed round, fcround-1000000000-compml, the picked cards in the mock's pool order (L1 vs L2, Bias–variance, Precision vs recall, …) — Play draws a round of New at random, so the scene's card was any of the seven"
     }
   ],
   "appSetup": [
@@ -138,13 +147,8 @@
     },
     {
       "scene": "card-ml",
-      "goto": "/flashcards",
-      "note": "the decks"
-    },
-    {
-      "scene": "card-ml",
-      "click": ".fc-deck[data-name='ML interview'] .fc-play",
-      "note": "Play on the ML interview deck: the mock's ten sample cards with no memory (the mapping's ml-sample-seed.ts seed), so a round of New opens on the mock's first card"
+      "goto": "/flashcards/round/fcround-1000000000-compml",
+      "note": "the fixed interview round the mapping's ml-round-seed.ts leaves: the mock's cards in its order"
     },
     {
       "scene": "card-ml",
@@ -153,13 +157,8 @@
     },
     {
       "scene": "card-ml-curve",
-      "goto": "/flashcards",
-      "note": "the decks"
-    },
-    {
-      "scene": "card-ml-curve",
-      "click": ".fc-deck[data-name='ML interview'] .fc-play",
-      "note": "Play on the ML interview deck: the mock's ten sample cards with no memory (the mapping's ml-sample-seed.ts seed), so a round of New opens on the mock's first card"
+      "goto": "/flashcards/round/fcround-1000000000-compml",
+      "note": "the fixed interview round the mapping's ml-round-seed.ts leaves: the mock's cards in its order"
     },
     {
       "scene": "card-ml-curve",
@@ -176,13 +175,8 @@
     },
     {
       "scene": "card-ml-plain",
-      "goto": "/flashcards",
-      "note": "the decks"
-    },
-    {
-      "scene": "card-ml-plain",
-      "click": ".fc-deck[data-name='ML interview'] .fc-play",
-      "note": "Play on the ML interview deck: the mock's ten sample cards with no memory (the mapping's ml-sample-seed.ts seed), so a round of New opens on the mock's first card"
+      "goto": "/flashcards/round/fcround-1000000000-compml",
+      "note": "the fixed interview round the mapping's ml-round-seed.ts leaves: the mock's cards in its order"
     },
     {
       "scene": "card-ml-plain",
@@ -209,44 +203,65 @@
   "decisions": [
     {
       "on": "app",
-      "app": ".fc-qa-more",
-      "kind": "open",
-      "reason": "not decided: the task it cites (task-1796951428-w6qmq2) is done and carries no user decision on showing it — Explain and Details, folded under the answer: the card's explanation, expert details and related terms, which the mock's sample cards do not carry (task-1796951428-w6qmq2 decides to show them, folded, so the revealed side stays the answer)",
-      "scene": "card-ml"
+      "app": ".fc-more",
+      "scene": "card-ml",
+      "kind": "app-better",
+      "decision": "dec-1797783092-nhk2l2",
+      "better": "the card's explanation, expert details and related terms are one click away, folded, so the revealed side stays the answer; the mock's sample cards carry none of them",
+      "reason": "Explain and Details, folded under the answer: the user accepted the app's version (D42)"
     },
     {
       "on": "app",
-      "app": ".fc-qa-more",
-      "kind": "open",
-      "reason": "not decided: the task it cites (task-1796951428-w6qmq2) is done and carries no user decision on showing it — Explain and Details, folded under the answer: the card's explanation, expert details and related terms, which the mock's sample cards do not carry (task-1796951428-w6qmq2 decides to show them, folded, so the revealed side stays the answer)",
-      "scene": "card-ml-curve"
+      "app": ".fc-more",
+      "scene": "card-ml-curve",
+      "kind": "app-better",
+      "decision": "dec-1797783092-nhk2l2",
+      "better": "the card's explanation, expert details and related terms are one click away, folded, so the revealed side stays the answer; the mock's sample cards carry none of them",
+      "reason": "Explain and Details, folded under the answer: the user accepted the app's version (D42)"
     },
     {
       "on": "app",
-      "app": ".fc-qa-more",
-      "kind": "open",
-      "reason": "not decided: the task it cites (task-1796951428-w6qmq2) is done and carries no user decision on showing it — Explain and Details, folded under the answer: the card's explanation, expert details and related terms, which the mock's sample cards do not carry (task-1796951428-w6qmq2 decides to show them, folded, so the revealed side stays the answer)",
-      "scene": "card-ml-plain"
+      "app": ".fc-more",
+      "scene": "card-ml-plain",
+      "kind": "app-better",
+      "decision": "dec-1797783092-nhk2l2",
+      "better": "the card's explanation, expert details and related terms are one click away, folded, so the revealed side stays the answer; the mock's sample cards carry none of them",
+      "reason": "Explain and Details, folded under the answer: the user accepted the app's version (D42)"
     },
     {
       "on": "mock",
       "mock": "kbd",
-      "kind": "open",
-      "reason": "not decided (the plan says so; no user decision recorded): key hints: the plan (research/2026-12-11-apps-flashcards.md, Theme and UI) and the task say no visible key hints"
+      "kind": "user-decided",
+      "decision": "dec-1797783085-mxb53j",
+      "reason": "key hints: kept out, as the Flashcards plan says (D40)"
     },
     {
       "on": "mock",
       "mock": ".also .spk",
-      "kind": "open",
-      "reason": "not decided (the plan says so; no user decision recorded): the listen button: audio is out of the plan's scope",
-      "scene": "card-revealed"
+      "scene": "card-revealed",
+      "kind": "user-decided",
+      "decision": "dec-1797783088-ohpa7l",
+      "reason": "the listen button (read the card aloud): left out for now, speech is out of the plan's scope (D41)"
     },
     {
       "on": "mock",
       "mock": ".also .spk",
-      "kind": "open",
-      "reason": "not decided (the plan says so; no user decision recorded): the listen button: audio is out of the plan's scope",
-      "scene": "card-settings"
+      "scene": "card-settings",
+      "kind": "user-decided",
+      "decision": "dec-1797783088-ohpa7l",
+      "reason": "the listen button (read the card aloud): left out for now, speech is out of the plan's scope (D41)"
+    },
+    {
+      "on": "view",
+      "scenes": [
+        "card-recall-two",
+        "card-recall-two-en",
+        "card-all-fields",
+        "card-review"
+      ],
+      "kind": "deferred-app-work",
+      "task": "task-1797878789-25gris",
+      "reason": "the round views in another direction (show the word, recall English or sitelen pona) and the look-back at a past card: no mapping reaches them yet (the round seed plays one direction, nothing clicks a past segment), so no mapping measures them"
     }
   ],
   "measuredElsewhere": [
@@ -255,7 +270,8 @@
         "start",
         "home",
         "home-toki",
-        "home-ml"
+        "home-ml",
+        "home-preset-save"
       ],
       "mapping": "plugins/apps/plugins/flashcards/plugins/home/e2e/proto-1796941087-qzib19.parts.json"
     },
@@ -271,12 +287,12 @@
         "cards-ml-gallery",
         "cards-all",
         "cards-section",
-        "cards-fields-all",
-        "cards-gallery-glyphs",
         "cards-search",
         "cards-ready",
         "cards-none",
-        "cards-ml-open"
+        "cards-ml-open",
+        "cards-fields-all",
+        "cards-gallery-glyphs"
       ],
       "mapping": "plugins/apps/plugins/flashcards/plugins/cards/e2e/proto-1796941087-qzib19.parts.json"
     }
@@ -608,24 +624,6 @@
       "note": "the card's content is the round's own card (a word or a sentence, whichever the build's memory brings up) where the mock's is a sample sentence, so what its height moves (the card's height, everything's y) is not judged here; the scene card judges the bare card's size"
     },
     {
-      "app": "[data-answer=far]",
-      "label": "not soon",
-      "mock": ".ab.far",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "children",
-        "x",
-        "width",
-        "height"
-      ],
-      "scene": "card-revealed",
-      "note": "the card's content is the round's own card (a word or a sentence, whichever the build's memory brings up) where the mock's is a sample sentence, so what its height moves (the card's height, everything's y) is not judged here; the scene card judges the bare card's size"
-    },
-    {
       "app": ".fc-card > * > .fc-tp-word",
       "label": "card face (word) (card-revealed)",
       "mock": ".card > .f-word",
@@ -650,7 +648,7 @@
       "note": "the card's content is the round's own card (a word or a sentence, whichever the build's memory brings up) where the mock's is a sample sentence, so what its height moves (the card's height, everything's y) is not judged here; the scene card judges the bare card's size"
     },
     {
-      "app": ".fc-ans > * > .fc-tp-english",
+      "app": ".fc-ans > * > .fc-text",
       "label": "answer face (English)",
       "mock": ".ans > .f-en",
       "props": [
@@ -739,7 +737,7 @@
       "note": "children not judged here: a section's percent is the build's real progress (its text width moves the gap before it); home-toki judges the same row's children"
     },
     {
-      "app": ".fc-side .fc-section:not([data-parent])",
+      "app": ".fc-side .fc-section:not([data-parent], .fc-section-all)",
       "label": "lesson row",
       "mock": ".pane .tn.kid",
       "props": [
@@ -1118,16 +1116,6 @@
     },
     {
       "scene": "card-settings",
-      "app": ".fc-card > * > .fc-tp-sitelen-pona",
-      "label": "card face (sitelen pona)",
-      "mock": ".card > .f-sp",
-      "props": [
-        "color"
-      ],
-      "note": "its glyph size follows the round's card (a word 132 px, a sentence 68: data-long), so only its colour is judged; the sizes are the toki-pona exhibit's"
-    },
-    {
-      "scene": "card-settings",
       "app": ".fc-answers",
       "label": "answers (card-settings)",
       "mock": ".answers",
@@ -1177,24 +1165,6 @@
     },
     {
       "scene": "card-settings",
-      "app": "[data-answer=far]",
-      "label": "not soon (card-settings)",
-      "mock": ".ab.far",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "children",
-        "x",
-        "width",
-        "height"
-      ],
-      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
-    },
-    {
-      "scene": "card-settings",
       "app": ".fc-ans",
       "label": "answer (card-settings)",
       "mock": ".ans",
@@ -1209,7 +1179,7 @@
     },
     {
       "scene": "card-settings",
-      "app": ".fc-ans > * > .fc-tp-english",
+      "app": ".fc-ans > * > .fc-text",
       "label": "answer face (English) (card-settings)",
       "mock": ".ans > .f-en",
       "props": [
@@ -1219,19 +1189,9 @@
     },
     {
       "scene": "card-settings",
-      "app": ".fc-also .fc-tp-word",
-      "label": "other face: word",
-      "mock": ".also > .f-word",
-      "props": [
-        "type",
-        "color"
-      ]
-    },
-    {
-      "scene": "card-settings",
-      "app": ".fc-side .fc-section:not([data-parent]) > [role=meter] > [data-meter-fill]",
+      "app": ".fc-side .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) > [role=meter] > [data-meter-fill]",
       "label": "lesson bar fill",
-      "mock": ".pane .tn.kid .bar i",
+      "mock": ".pane .tn.kid.on .bar i",
       "props": [
         "height",
         "background-color"
@@ -1270,9 +1230,9 @@
     },
     {
       "scene": "card-settings",
-      "app": ".fc-side .fc-section:not([data-parent]) .fc-section-box",
+      "app": ".fc-side .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) .fc-section-box",
       "label": "lesson check box",
-      "mock": ".pane .tn.kid .cb",
+      "mock": ".pane .tn.kid.on .cb",
       "props": [
         "box",
         "border",
@@ -1283,9 +1243,9 @@
     },
     {
       "scene": "card-settings",
-      "app": ".fc-side .fc-section:not([data-parent]) .fc-section-title",
+      "app": ".fc-side .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) .fc-section-title",
       "label": "lesson name",
-      "mock": ".pane .tn.kid .nm > span:not(.n)",
+      "mock": ".pane .tn.kid.on .nm > span:not(.n)",
       "props": [
         "type",
         "color"
@@ -1293,9 +1253,9 @@
     },
     {
       "scene": "card-settings",
-      "app": ".fc-side .fc-section:not([data-parent]) .fc-section-n",
+      "app": ".fc-side .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) .fc-section-n",
       "label": "lesson count",
-      "mock": ".pane .tn.kid .nm .n",
+      "mock": ".pane .tn.kid.on .nm .n",
       "props": [
         "type",
         "color"
@@ -1303,9 +1263,9 @@
     },
     {
       "scene": "card-settings",
-      "app": ".fc-side .fc-section:not([data-parent]) > [role=meter]",
+      "app": ".fc-side .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) > [role=meter]",
       "label": "lesson bar",
-      "mock": ".pane .tn.kid .bar",
+      "mock": ".pane .tn.kid.on .bar",
       "props": [
         "width",
         "height",
@@ -1315,9 +1275,9 @@
     },
     {
       "scene": "card-settings",
-      "app": ".fc-side .fc-section:not([data-parent]) .fc-section-pct",
+      "app": ".fc-side .fc-section:not([data-parent], .fc-section-all):has(.fc-section-box[data-state=on]) .fc-section-pct",
       "label": "lesson percent",
-      "mock": ".pane .tn.kid .pc",
+      "mock": ".pane .tn.kid.on .pc",
       "props": [
         "type",
         "color"
@@ -1614,24 +1574,6 @@
     },
     {
       "scene": "ask-open",
-      "app": "[data-answer=far]",
-      "label": "not soon (ask-open)",
-      "mock": ".ab.far",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "children",
-        "x",
-        "width",
-        "height"
-      ],
-      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
-    },
-    {
-      "scene": "ask-open",
       "label": "ask button (ask-open)",
       "mock": ".ask-btn",
       "app": ".fc-ask-btn",
@@ -1785,24 +1727,6 @@
       "app": "[data-answer=right]",
       "label": "right (ask-toki)",
       "mock": ".ab.ok",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "children",
-        "x",
-        "width",
-        "height"
-      ],
-      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
-    },
-    {
-      "scene": "ask-toki",
-      "app": "[data-answer=far]",
-      "label": "not soon (ask-toki)",
-      "mock": ".ab.far",
       "props": [
         "border",
         "border-radius",
@@ -1986,24 +1910,6 @@
     },
     {
       "scene": "ask-ml",
-      "app": "[data-answer=far]",
-      "label": "not soon (ask-ml)",
-      "mock": ".ab.far",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "children",
-        "x",
-        "width",
-        "height"
-      ],
-      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
-    },
-    {
-      "scene": "ask-ml",
       "label": "ask button (ask-ml)",
       "mock": ".ask-btn",
       "app": ".fc-ask-btn",
@@ -2172,24 +2078,6 @@
     },
     {
       "scene": "ask-past",
-      "app": "[data-answer=far]",
-      "label": "not soon (ask-past)",
-      "mock": ".ab.far",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "children",
-        "x",
-        "width",
-        "height"
-      ],
-      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
-    },
-    {
-      "scene": "ask-past",
       "label": "ask button (ask-past)",
       "mock": ".ask-btn",
       "app": ".fc-ask-btn",
@@ -2321,24 +2209,6 @@
       "app": "[data-answer=right]",
       "label": "right (ask-dot)",
       "mock": ".ab.ok",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "children",
-        "x",
-        "width",
-        "height"
-      ],
-      "scene": "ask-dot",
-      "note": "the card's content is the round's own card (a word or a sentence, whichever the build's memory brings up) where the mock's is a sample sentence, so what its height moves (the card's height, everything's y) is not judged here; the scene card judges the bare card's size"
-    },
-    {
-      "app": "[data-answer=far]",
-      "label": "not soon (ask-dot)",
-      "mock": ".ab.far",
       "props": [
         "border",
         "border-radius",
@@ -3724,7 +3594,7 @@
     },
     {
       "scene": "card-ml",
-      "app": ".fc-card .fc-qa-question",
+      "app": ".fc-card .fc-text[data-look=prompt]",
       "label": "question (card-ml)",
       "mock": ".card > .f-q",
       "props": [
@@ -3749,7 +3619,7 @@
     },
     {
       "scene": "card-ml",
-      "app": ".fc-qa-figure",
+      "app": ".fc-figure",
       "label": "figure (card-ml)",
       "mock": ".fig",
       "props": [
@@ -3763,7 +3633,7 @@
     },
     {
       "scene": "card-ml",
-      "app": ".fc-qa-figure svg",
+      "app": ".fc-figure svg",
       "label": "figure picture (card-ml)",
       "mock": ".fig svg",
       "props": [
@@ -3773,7 +3643,7 @@
     },
     {
       "scene": "card-ml",
-      "app": ".fc-qa-figure text:not(.k):not(.a)",
+      "app": ".fc-figure text:not(.k):not(.a)",
       "label": "figure label (card-ml)",
       "mock": ".fig text:not(.k):not(.a)",
       "props": [
@@ -3785,7 +3655,7 @@
     },
     {
       "scene": "card-ml",
-      "app": ".fc-qa-figure text.k",
+      "app": ".fc-figure text.k",
       "label": "figure key label (card-ml)",
       "mock": ".fig text.k",
       "props": [
@@ -3795,7 +3665,7 @@
     },
     {
       "scene": "card-ml",
-      "app": ".fc-qa-figure text.a",
+      "app": ".fc-figure text.a",
       "label": "figure accent label (card-ml)",
       "mock": ".fig text.a",
       "props": [
@@ -3805,7 +3675,7 @@
     },
     {
       "scene": "card-ml",
-      "app": ".fc-qa-a",
+      "app": ".fc-marked-a",
       "label": "answer text (card-ml)",
       "mock": ".ans .f-a",
       "props": [
@@ -3820,7 +3690,7 @@
     },
     {
       "scene": "card-ml",
-      "app": ".fc-qa-a b, .fc-qa-bullets b",
+      "app": ".fc-marked-a b, .fc-marked-bullets b",
       "label": "answer bold (card-ml)",
       "mock": ".ans b",
       "props": [
@@ -3862,23 +3732,6 @@
       "app": "[data-answer=right]",
       "label": "right (card-ml)",
       "mock": ".ab.ok",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "x",
-        "width",
-        "height"
-      ],
-      "note": "children not judged: the rest each button names follows the card's memory, the mock's a sample step"
-    },
-    {
-      "scene": "card-ml",
-      "app": "[data-answer=far]",
-      "label": "not soon (card-ml)",
-      "mock": ".ab.far",
       "props": [
         "border",
         "border-radius",
@@ -3974,7 +3827,7 @@
     },
     {
       "scene": "card-ml-curve",
-      "app": ".fc-card .fc-qa-question",
+      "app": ".fc-card .fc-text[data-look=prompt]",
       "label": "question (card-ml-curve)",
       "mock": ".card > .f-q",
       "props": [
@@ -3999,7 +3852,7 @@
     },
     {
       "scene": "card-ml-curve",
-      "app": ".fc-qa-figure",
+      "app": ".fc-figure",
       "label": "figure (card-ml-curve)",
       "mock": ".fig",
       "props": [
@@ -4013,7 +3866,7 @@
     },
     {
       "scene": "card-ml-curve",
-      "app": ".fc-qa-figure svg",
+      "app": ".fc-figure svg",
       "label": "figure picture (card-ml-curve)",
       "mock": ".fig svg",
       "props": [
@@ -4023,7 +3876,7 @@
     },
     {
       "scene": "card-ml-curve",
-      "app": ".fc-qa-figure text:not(.k):not(.a)",
+      "app": ".fc-figure text:not(.k):not(.a)",
       "label": "figure label (card-ml-curve)",
       "mock": ".fig text:not(.k):not(.a)",
       "props": [
@@ -4035,7 +3888,7 @@
     },
     {
       "scene": "card-ml-curve",
-      "app": ".fc-qa-figure text.k",
+      "app": ".fc-figure text.k",
       "label": "figure key label (card-ml-curve)",
       "mock": ".fig text.k",
       "props": [
@@ -4045,7 +3898,7 @@
     },
     {
       "scene": "card-ml-curve",
-      "app": ".fc-qa-figure text.a",
+      "app": ".fc-figure text.a",
       "label": "figure accent label (card-ml-curve)",
       "mock": ".fig text.a",
       "props": [
@@ -4055,7 +3908,7 @@
     },
     {
       "scene": "card-ml-curve",
-      "app": ".fc-qa-bullets",
+      "app": ".fc-marked-bullets",
       "label": "answer bullets (card-ml-curve)",
       "mock": ".ans ul",
       "props": [
@@ -4070,7 +3923,7 @@
     },
     {
       "scene": "card-ml-curve",
-      "app": ".fc-qa-bullets li",
+      "app": ".fc-marked-bullets li",
       "label": "answer bullet (card-ml-curve)",
       "mock": ".ans li",
       "props": [
@@ -4085,7 +3938,7 @@
     },
     {
       "scene": "card-ml-curve",
-      "app": ".fc-qa-a b, .fc-qa-bullets b",
+      "app": ".fc-marked-a b, .fc-marked-bullets b",
       "label": "answer bold (card-ml-curve)",
       "mock": ".ans b",
       "props": [
@@ -4127,23 +3980,6 @@
       "app": "[data-answer=right]",
       "label": "right (card-ml-curve)",
       "mock": ".ab.ok",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "x",
-        "width",
-        "height"
-      ],
-      "note": "children not judged: the rest each button names follows the card's memory, the mock's a sample step"
-    },
-    {
-      "scene": "card-ml-curve",
-      "app": "[data-answer=far]",
-      "label": "not soon (card-ml-curve)",
-      "mock": ".ab.far",
       "props": [
         "border",
         "border-radius",
@@ -4249,7 +4085,7 @@
     },
     {
       "scene": "card-ml-plain",
-      "app": ".fc-card .fc-qa-question",
+      "app": ".fc-card .fc-text[data-look=prompt]",
       "label": "question (card-ml-plain)",
       "mock": ".card > .f-q",
       "props": [
@@ -4274,7 +4110,7 @@
     },
     {
       "scene": "card-ml-plain",
-      "app": ".fc-qa-a",
+      "app": ".fc-marked-a",
       "label": "answer text (card-ml-plain)",
       "mock": ".ans .f-a",
       "props": [
@@ -4289,7 +4125,7 @@
     },
     {
       "scene": "card-ml-plain",
-      "app": ".fc-qa-a b, .fc-qa-bullets b",
+      "app": ".fc-marked-a b, .fc-marked-bullets b",
       "label": "answer bold (card-ml-plain)",
       "mock": ".ans b",
       "props": [
@@ -4345,23 +4181,6 @@
     },
     {
       "scene": "card-ml-plain",
-      "app": "[data-answer=far]",
-      "label": "not soon (card-ml-plain)",
-      "mock": ".ab.far",
-      "props": [
-        "border",
-        "border-radius",
-        "background-color",
-        "color",
-        "type",
-        "x",
-        "width",
-        "height"
-      ],
-      "note": "children not judged: the rest each button names follows the card's memory, the mock's a sample step"
-    },
-    {
-      "scene": "card-ml-plain",
       "app": ".fc-segs i[data-state=ok]",
       "label": "segment right (card-ml-plain)",
       "mock": ".segs i.ok",
@@ -4393,17 +4212,6 @@
       "note": "words not judged: the rest each button names follows the card's memory, the mock's a sample step"
     },
     {
-      "scene": "card-ml",
-      "app": "[data-answer=far] small",
-      "label": "not soon rest (card-ml)",
-      "mock": ".ab.far > small",
-      "props": [
-        "type",
-        "color"
-      ],
-      "note": "words not judged: the rest each button names follows the card's memory, the mock's a sample step"
-    },
-    {
       "scene": "card-ml-curve",
       "app": "[data-answer=wrong] small",
       "label": "wrong rest (card-ml-curve)",
@@ -4426,17 +4234,6 @@
       "note": "words not judged: the rest each button names follows the card's memory, the mock's a sample step"
     },
     {
-      "scene": "card-ml-curve",
-      "app": "[data-answer=far] small",
-      "label": "not soon rest (card-ml-curve)",
-      "mock": ".ab.far > small",
-      "props": [
-        "type",
-        "color"
-      ],
-      "note": "words not judged: the rest each button names follows the card's memory, the mock's a sample step"
-    },
-    {
       "scene": "card-ml-plain",
       "app": "[data-answer=wrong] small",
       "label": "wrong rest (card-ml-plain)",
@@ -4452,17 +4249,6 @@
       "app": "[data-answer=right] small",
       "label": "right rest (card-ml-plain)",
       "mock": ".ab.ok > small",
-      "props": [
-        "type",
-        "color"
-      ],
-      "note": "words not judged: the rest each button names follows the card's memory, the mock's a sample step"
-    },
-    {
-      "scene": "card-ml-plain",
-      "app": "[data-answer=far] small",
-      "label": "not soon rest (card-ml-plain)",
-      "mock": ".ab.far > small",
       "props": [
         "type",
         "color"
@@ -4608,6 +4394,216 @@
         "color"
       ],
       "note": "its y follows the card's height, which is the card's own content (see card)"
+    },
+    {
+      "app": "[data-answer=shaky]",
+      "label": "shaky",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children",
+        "x",
+        "width",
+        "height"
+      ],
+      "scene": "card-revealed",
+      "note": "the card's content is the round's own card (a word or a sentence, whichever the build's memory brings up) where the mock's is a sample sentence, so what its height moves (the card's height, everything's y) is not judged here; the scene card judges the bare card's size"
+    },
+    {
+      "scene": "card-settings",
+      "app": "[data-answer=shaky]",
+      "label": "shaky (card-settings)",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children",
+        "x",
+        "width",
+        "height"
+      ],
+      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
+    },
+    {
+      "scene": "ask-open",
+      "app": "[data-answer=shaky]",
+      "label": "shaky (ask-open)",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children",
+        "x",
+        "width",
+        "height"
+      ],
+      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
+    },
+    {
+      "scene": "ask-toki",
+      "app": "[data-answer=shaky]",
+      "label": "shaky (ask-toki)",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children",
+        "x",
+        "width",
+        "height"
+      ],
+      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
+    },
+    {
+      "scene": "ask-ml",
+      "app": "[data-answer=shaky]",
+      "label": "shaky (ask-ml)",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children",
+        "x",
+        "width",
+        "height"
+      ],
+      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
+    },
+    {
+      "scene": "ask-past",
+      "app": "[data-answer=shaky]",
+      "label": "shaky (ask-past)",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children",
+        "x",
+        "width",
+        "height"
+      ],
+      "note": "the card's content is the round's own card where the mock's is a sample, so what its height moves is not judged here; the scene card judges the bare card's size"
+    },
+    {
+      "app": "[data-answer=shaky]",
+      "label": "shaky (ask-dot)",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "children",
+        "x",
+        "width",
+        "height"
+      ],
+      "scene": "ask-dot",
+      "note": "the card's content is the round's own card (a word or a sentence, whichever the build's memory brings up) where the mock's is a sample sentence, so what its height moves (the card's height, everything's y) is not judged here; the scene card judges the bare card's size"
+    },
+    {
+      "scene": "card-ml",
+      "app": "[data-answer=shaky]",
+      "label": "shaky (card-ml)",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "x",
+        "width",
+        "height"
+      ],
+      "note": "children not judged: the rest each button names follows the card's memory, the mock's a sample step"
+    },
+    {
+      "scene": "card-ml-curve",
+      "app": "[data-answer=shaky]",
+      "label": "shaky (card-ml-curve)",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "x",
+        "width",
+        "height"
+      ],
+      "note": "children not judged: the rest each button names follows the card's memory, the mock's a sample step"
+    },
+    {
+      "scene": "card-ml-plain",
+      "app": "[data-answer=shaky]",
+      "label": "shaky (card-ml-plain)",
+      "mock": ".ab.meh",
+      "props": [
+        "border",
+        "border-radius",
+        "background-color",
+        "color",
+        "type",
+        "x",
+        "width",
+        "height"
+      ],
+      "note": "children not judged: the rest each button names follows the card's memory, the mock's a sample step"
+    },
+    {
+      "scene": "card-ml",
+      "app": "[data-answer=shaky] small",
+      "label": "shaky rest (card-ml)",
+      "mock": ".ab.meh > small",
+      "props": [
+        "type",
+        "color"
+      ],
+      "note": "words not judged: the rest each button names follows the card's memory, the mock's a sample step"
+    },
+    {
+      "scene": "card-ml-curve",
+      "app": "[data-answer=shaky] small",
+      "label": "shaky rest (card-ml-curve)",
+      "mock": ".ab.meh > small",
+      "props": [
+        "type",
+        "color"
+      ],
+      "note": "words not judged: the rest each button names follows the card's memory, the mock's a sample step"
+    },
+    {
+      "scene": "card-ml-plain",
+      "app": "[data-answer=shaky] small",
+      "label": "shaky rest (card-ml-plain)",
+      "mock": ".ab.meh > small",
+      "props": [
+        "type",
+        "color"
+      ],
+      "note": "words not judged: the rest each button names follows the card's memory, the mock's a sample step"
     }
   ],
   "sampleContent": [

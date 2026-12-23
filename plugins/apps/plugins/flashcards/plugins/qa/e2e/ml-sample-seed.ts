@@ -1,11 +1,12 @@
 // Seeds this build's "ML interview" deck for the prototype's interview scenes
 // (proto-1796941087-qzib19: home-ml, card-ml, card-ml-curve, card-ml-plain,
-// cards-ml, cards-ml-gallery): the mock's own ten sample cards — read from the
+// cards-ml, cards-ml-gallery, cards-ml-open; closed in home-toki and
+// home-preset-save): the mock's own ten sample cards — read from the
 // prototype's index.html, figures included — in the mock's tree, its picked
 // sections (Fundamentals, Metrics, Optimisation, Regularisation), round size
-// 10, mode New, and no memory. So a round opens on the mock's first card (L1
-// vs L2), the next one on Bias–variance, the third on Precision vs recall —
-// which the round's parts mapping answers its way to. The three Flashcards
+// 10, and no memory. A round started by Play draws its cards at
+// random, so the round's interview scenes open a fixed round in the mock's
+// order instead (round/e2e/ml-round-seed.ts, run after this). The three Flashcards
 // mappings name it in their `seeds`, so compare-diff runs it before each of
 // those scenes (a scene's round answers cards and so moves what the next
 // round opens on); `ml-sample.ts` runs it by hand.
@@ -91,8 +92,7 @@ const seed: MappingSeed = {
       title,
       cards: at.map((i) => payloads[i]!),
     });
-    // The mock's tree; the first three cards open the first picked lesson, so a
-    // round of New asks them first.
+    // The mock's tree.
     const doc = {
       sections: [
         {

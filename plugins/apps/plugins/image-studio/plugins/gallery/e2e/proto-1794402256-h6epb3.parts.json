@@ -15,8 +15,10 @@
     {
       "on": "app",
       "app": "[data-part~=\"dv.control\"][aria-label=\"View settings\"]",
-      "kind": "open",
-      "reason": "not decided (no user decision says the app may draw it): the shared DataView's View settings control (properties, group by, fold): every DataView draws it and the mock has no counterpart — the gallery needs it for Group by and the thumbnail size on narrow bars"
+      "kind": "app-better",
+      "decision": "dec-1797783082-9x5sb3",
+      "better": "every list in every app has it: the gallery's fields, grouping and sort, consistent with the rest of the app",
+      "reason": "the shared DataView's View settings control, which the mock does not draw: kept (D39)"
     },
     {
       "on": "pair",
