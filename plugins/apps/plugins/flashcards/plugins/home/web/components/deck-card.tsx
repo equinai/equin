@@ -42,6 +42,9 @@ import { cardsPane } from "@plugins/apps/plugins/flashcards/plugins/cards/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
+import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
+import { deckActionsTheme } from "../internal/deck-actions-theme";
 import { DeckHistoryButton } from "./deck-history";
 import "./deck-card.css";
 
@@ -170,17 +173,20 @@ export function DeckCard({
             All cards while open, Play while closed (open, Play is in the
             foot). */}
         {open ? (
-          // The mock's small buttons (`.btn.sm`): the 36px `lg` controls.
-          <ControlSizeProvider size="lg">
-            <Stack direction="row" gap="sm" data-part="fc.deck-acts">
-              <DeckHistoryButton
-                deckId={deck.id}
-                nodes={nodes}
-                placements={placements}
-              />
-              <AllCardsButton deckId={deck.id} />
-            </Stack>
-          </ControlSizeProvider>
+          // The mock's small buttons (`.btn.sm`): the 36px `lg` controls, in
+          // the quiet frame of their own sub-theme.
+          <Theme name={subThemeScope(deckActionsTheme)} surface="none">
+            <ControlSizeProvider size="lg">
+              <Stack direction="row" gap="sm" data-part="fc.deck-acts">
+                <DeckHistoryButton
+                  deckId={deck.id}
+                  nodes={nodes}
+                  placements={placements}
+                />
+                <AllCardsButton deckId={deck.id} />
+              </Stack>
+            </ControlSizeProvider>
+          </Theme>
         ) : (
           play
         )}

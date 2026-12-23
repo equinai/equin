@@ -54,6 +54,7 @@ buttons, `--chrome-mask`).
     - `primitives/css/ui-kit`
   - Imported by:
     - `apps/desktop/shell`
+    - `apps/flashcards/shell`
     - `apps/image-studio/gallery`
     - `apps/prototypes/shell`
     - `apps/sonata/shell`

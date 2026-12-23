@@ -8047,8 +8047,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Slots: `flashcards-home.actions`
             - Slot contributors: `flashcards-home.actions` ← `primitives.pane`
-            - Contributes: `Pane.Register` "flashcards-home"
-            - Uses: 32 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md)
+            - Contributes:
+              - `Pane.Register` "flashcards-home"
+              - `ThemeEngine.SubTheme` "Flashcards deck actions"
+            - Uses: 34 symbols — full list in [`plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md`](../plugins/apps/plugins/flashcards/plugins/home/REFERENCE.md)
               - `apps/flashcards/selector` ×7
               - `network/live/live-state` ×3
               - `primitives/collapsible` ×3
@@ -8063,12 +8065,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
+              - `primitives/css/theme-boundary.Theme`
               - `primitives/launch.LaunchAgentPopover`
               - `primitives/link-gesture.activationProps`
               - `primitives/loading.Loading`
               - `ui/icons.Icon`
+              - `ui/theme-engine.ThemeEngine`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/color-palette --border`
               - `ui/tokens/color-palette --card`
               - `ui/tokens/color-palette --card-foreground`
               - `ui/tokens/color-palette --foreground`
@@ -65910,8 +65915,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/sidebar-palette --sidebar`
               - `ui/tokens/sidebar-palette --sidebar-accent`
-            - Imported by: 38 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
-              - `apps` ×13
+            - Imported by: 39 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
+              - `apps` ×14
               - `apps-core` ×8
               - `primitives` ×4
               - `conversations` ×2
@@ -83854,10 +83859,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ThemeEngine.SubTheme`
           - `ThemeEngine.FixedTheme`
           - `ThemeEngine.ThemeSource`
-        - Slot contributors: 67 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Slot contributors: 68 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ThemeEngine.TokenGroup` ×24
           - `ThemeEngine.Theme` ×18
-          - `ThemeEngine.SubTheme` ×12
+          - `ThemeEngine.SubTheme` ×13
           - `ThemeEngine.VariantGroup` ×6
           - `ThemeEngine.FixedTheme` ×5
           - `ThemeEngine.ThemeSource` ×2
@@ -84017,9 +84022,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tokenGroupMatchesSearch`
           - `transformValues`
       - Cross-plugin:
-        - Imported by: 93 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Imported by: 94 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ui` ×59
-          - `apps` ×25
+          - `apps` ×26
           - `apps-core` ×2
           - `companions/panel`
           - `conversations/conversation-view/op-status`
@@ -84479,8 +84484,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `runs`
               - `tag-tree/picker`
               - `wish`
-            - Imported by: 27 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×19
+            - Imported by: 28 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×20
               - `apps-core` ×2
               - `ui` ×2
               - `companions/panel`
@@ -84908,6 +84913,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit`
             - Imported by:
               - `apps/desktop/shell`
+              - `apps/flashcards/shell`
               - `apps/image-studio/gallery`
               - `apps/prototypes/shell`
               - `apps/sonata/shell`
@@ -84959,6 +84965,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/multi-select`
               - `primitives/overlay/tooltip`
             - Imported by:
+              - `apps/flashcards/shell`
               - `apps/mail/shell`
               - `apps/prototypes/shell`
               - `apps/sonata/shell`
@@ -85182,8 +85189,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker`
               - `upstream`
               - `wish`
-            - Imported by: 22 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
-              - `apps` ×17
+            - Imported by: 23 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+              - `apps` ×18
               - `apps-core/chrome-theme`
               - `companions/panel`
               - `hints`
@@ -85494,23 +85501,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `media/player`
               - `screenshot`
               - `tag-tree/picker`
-            - Imported by:
+            - Imported by: 21 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+              - `apps` ×16
               - `apps-core/chrome-theme`
-              - `apps/agent-manager/shell`
-              - `apps/browser/shell`
-              - `apps/deploy/shell`
-              - `apps/file-explorer/browser`
-              - `apps/file-explorer/shell`
-              - `apps/flashcards/shell`
-              - `apps/home/shell`
-              - `apps/image-studio/shell`
-              - `apps/mail/shell`
-              - `apps/pages/shell`
-              - `apps/prototypes/shell`
-              - `apps/sonata/shell`
-              - `apps/website/pages/apps`
-              - `apps/website/pages/download`
-              - `apps/website/shell`
               - `companions/panel`
               - `hints`
               - `media/player`

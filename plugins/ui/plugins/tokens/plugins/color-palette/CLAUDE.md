@@ -57,8 +57,8 @@
     - `runs`
     - `tag-tree/picker`
     - `wish`
-  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×19
+  - Imported by: 28 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×20
     - `apps-core` ×2
     - `ui` ×2
     - `companions/panel`

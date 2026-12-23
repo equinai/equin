@@ -93,23 +93,9 @@ follow.
     - `media/player`
     - `screenshot`
     - `tag-tree/picker`
-  - Imported by:
+  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×16
     - `apps-core/chrome-theme`
-    - `apps/agent-manager/shell`
-    - `apps/browser/shell`
-    - `apps/deploy/shell`
-    - `apps/file-explorer/browser`
-    - `apps/file-explorer/shell`
-    - `apps/flashcards/shell`
-    - `apps/home/shell`
-    - `apps/image-studio/shell`
-    - `apps/mail/shell`
-    - `apps/pages/shell`
-    - `apps/prototypes/shell`
-    - `apps/sonata/shell`
-    - `apps/website/pages/apps`
-    - `apps/website/pages/download`
-    - `apps/website/shell`
     - `companions/panel`
     - `hints`
     - `media/player`

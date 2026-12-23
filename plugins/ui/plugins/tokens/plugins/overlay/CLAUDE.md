@@ -109,6 +109,7 @@ popover width roles (the `panel` padding role).
     - `primitives/multi-select`
     - `primitives/overlay/tooltip`
   - Imported by:
+    - `apps/flashcards/shell`
     - `apps/mail/shell`
     - `apps/prototypes/shell`
     - `apps/sonata/shell`

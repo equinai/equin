@@ -4,6 +4,8 @@ import { dataViewGroup } from "@plugins/ui/plugins/tokens/plugins/data-view/core
 import { densityGroup } from "@plugins/ui/plugins/tokens/plugins/density/core";
 import { fontFamilyGroup } from "@plugins/ui/plugins/tokens/plugins/font-family/core";
 import { iconsGroup } from "@plugins/ui/plugins/tokens/plugins/icons/core";
+import { materialGroup } from "@plugins/ui/plugins/tokens/plugins/material/core";
+import { overlayGroup } from "@plugins/ui/plugins/tokens/plugins/overlay/core";
 import { shadowGroup } from "@plugins/ui/plugins/tokens/plugins/shadow/core";
 import { shapeGroup } from "@plugins/ui/plugins/tokens/plugins/shape/core";
 import { surfacePartsGroup } from "@plugins/ui/plugins/tokens/plugins/surface-parts/core";
@@ -240,12 +242,11 @@ const dataView = dataViewGroup.fragment(
     searchFamily: "sans",
     searchHeight: "2.375rem",
     searchRadius: "0.75rem",
-    // The mock's search is 240px and the first to yield (`.find`: flex 0 100
-    // 240px, 110px at least); the DataView's is a fixed lane, so on the
-    // 680px column it is set narrower, leaving the card count room beside
-    // the section menu. Compensates for: the search lane cannot yield
-    // before the title (task-1797871830-4zsm3m).
-    searchWidth: "10.5rem",
+    // 240px, and the first in the row to give way (`.find`: flex 0 100 240px,
+    // 110px at least), so the title and the card count stay whole.
+    searchYield: "first",
+    searchWidth: "15rem",
+    searchWidthMin: "110px",
     searchBorder: "var(--border)",
     searchFill: "var(--card)",
     searchPlaceholderInk: "var(--muted-foreground)",
@@ -339,6 +340,45 @@ const shadow = shadowGroup.fragment({
   },
 });
 
+/** The mock's key hint in the search field (`.find kbd`): the field's muted ink at
+ *  45%. The tokens reach every key hint of the app; the search field's `/` is
+ *  the only one drawn today (the mock draws them all this way, at 45–50%). */
+const KEY_INK = "color-mix(in srgb, var(--muted-foreground) 45%, transparent)";
+
+/**
+ * A menu's entry (`.menu`: `fadein .15s`, up 6px, no scaling) and the search
+ * field's `/` key (`kbd`: 10px semibold mono in a 1px outline of its own ink,
+ * no fill, 4px corners, 2px / 5px in). Every floating panel enters this way,
+ * the History dialog too. The mock's tooltips are the browser's own (`title`),
+ * so the tooltip's box and words keep the defaults.
+ */
+const overlay = overlayGroup.fragment(
+  both({
+    overlayEnterDuration: "150ms",
+    overlayEnterEasing: "ease",
+    overlayEnterTranslate: "0 6px",
+    overlayEnterScale: "1",
+    kbdFill: "transparent",
+    kbdBorder: KEY_INK,
+    kbdForeground: KEY_INK,
+    kbdRadius: "4px",
+    kbdHeight: "1rem",
+    kbdPadX: "0.3125rem",
+    kbdRole: "3xs",
+    kbdEmphasis: "semibold",
+  }),
+);
+
+/** A menu is the solid surface (`.menu`: `--surface`), nothing showing
+ *  through: the group's defaults, measured on the mock. Floating chrome is
+ *  left unset, the mock draws none. */
+const material = materialGroup.fragment(
+  both({
+    popoverFill: "var(--popover)",
+    popoverBackdrop: "none",
+  }),
+);
+
 /**
  * Line icons as the mockup draws them (2.2 stroke, round caps): the app's own
  * family (`flashcardsIcons`, flashcards/icons), which falls back to each
@@ -360,6 +400,8 @@ export const flashcardsTheme = defineTheme({
     density,
     fontFamily,
     icons,
+    material,
+    overlay,
     shadow,
     shape,
     surfaceParts,

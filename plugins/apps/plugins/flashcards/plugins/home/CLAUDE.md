@@ -21,8 +21,10 @@ more" a version, restorable) and All cards (the `cards` plugin's pane, a link
 - Web:
   - Slots: `flashcards-home.actions`
   - Slot contributors: `flashcards-home.actions` ← `primitives.pane`
-  - Contributes: `Pane.Register` "flashcards-home"
-  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes:
+    - `Pane.Register` "flashcards-home"
+    - `ThemeEngine.SubTheme` "Flashcards deck actions"
+  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/flashcards/selector` ×7
     - `network/live/live-state` ×3
     - `primitives/collapsible` ×3
@@ -37,12 +39,15 @@ more" a version, restorable) and All cards (the `cards` plugin's pane, a link
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
+    - `primitives/css/theme-boundary.Theme`
     - `primitives/launch.LaunchAgentPopover`
     - `primitives/link-gesture.activationProps`
     - `primitives/loading.Loading`
     - `ui/icons.Icon`
+    - `ui/theme-engine.ThemeEngine`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --border`
     - `ui/tokens/color-palette --card`
     - `ui/tokens/color-palette --card-foreground`
     - `ui/tokens/color-palette --foreground`
