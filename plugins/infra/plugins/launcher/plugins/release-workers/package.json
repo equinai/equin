@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-infra-launcher-release-workers",
+  "private": true,
+  "version": "0.0.1",
+  "description": "The backend's Bun Worker entries a release vendors beside its compiled server (RELEASE_WORKERS), and where each sits in the bundle (releaseWorkerFile): the one list the release writes them from, the launcher points the backend at them by, and the release:workers-load check loads them through."
+}

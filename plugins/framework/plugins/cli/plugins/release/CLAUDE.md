@@ -47,6 +47,10 @@ The `release:fixed-entrypoints-bundle` check bundles the launcher, pg-start,
 pgbouncer-start and teardown with those registries empty, npm resolved, so what
 no composition can shrink fails at build time rather than at deploy time.
 
+The backend's Worker entries are bundled apart (`infra/launcher/release-workers`
+lists them and says where they go); `release:workers-load` puts each one there
+and loads it.
+
 ## `--platform` help text restates the tag list
 
 `PLATFORM_TAGS` lives in `@plugins/release/core`, whose barrel reaches zod, so a

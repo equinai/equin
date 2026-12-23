@@ -5658,6 +5658,10 @@
     "plugins/infra/plugins/launcher/plugins/login-services": {
       "name": "@equin/plugin-infra-launcher-login-services",
     },
+    "plugins/infra/plugins/launcher/plugins/release-workers": {
+      "name": "@equin/plugin-infra-launcher-release-workers",
+      "version": "0.0.1",
+    },
     "plugins/infra/plugins/launcher/plugins/runtime-env": {
       "name": "@equin/plugin-infra-launcher-runtime-env",
       "version": "0.0.1",
@@ -12144,6 +12148,8 @@
     "@equin/plugin-infra-launcher-instance-owner": ["@equin/plugin-infra-launcher-instance-owner@workspace:plugins/infra/plugins/launcher/plugins/instance-owner"],
 
     "@equin/plugin-infra-launcher-login-services": ["@equin/plugin-infra-launcher-login-services@workspace:plugins/infra/plugins/launcher/plugins/login-services"],
+
+    "@equin/plugin-infra-launcher-release-workers": ["@equin/plugin-infra-launcher-release-workers@workspace:plugins/infra/plugins/launcher/plugins/release-workers"],
 
     "@equin/plugin-infra-launcher-runtime-env": ["@equin/plugin-infra-launcher-runtime-env@workspace:plugins/infra/plugins/launcher/plugins/runtime-env"],
 

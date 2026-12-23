@@ -40,6 +40,10 @@ import { gatewayBuild } from "../../deps";
 import type { Ready } from "@plugins/infra/plugins/deps/deps";
 import type { BuildSource } from "@plugins/infra/plugins/deps/plugins/build/deps";
 import { unbundledExecutable } from "@plugins/infra/plugins/launcher/plugins/login-services/core";
+import {
+  RELEASE_WORKERS,
+  releaseWorkerFile,
+} from "@plugins/infra/plugins/launcher/plugins/release-workers/core";
 import { runtimeEnvNames } from "@plugins/infra/plugins/launcher/plugins/runtime-env/core";
 import { PRINCIPAL_STAMPS } from "@plugins/framework/plugins/principal/core";
 import {
@@ -88,11 +92,11 @@ export function releaseBackendEnv(
       "watcher.node",
     ),
     // Worker entries `bun --compile` does not trace, vendored as .js.
-    [envName("SENTINEL_WORKER_JS")]: join(bundleRoot, "sentinel", "worker.js"),
-    [envName("FORK_MEMORY_WORKER_JS")]: join(
-      bundleRoot,
-      "machine-usage",
-      "fork-memory-worker.js",
+    ...Object.fromEntries(
+      RELEASE_WORKERS.map((w) => [
+        envName(w.env),
+        join(bundleRoot, releaseWorkerFile(w)),
+      ]),
     ),
     // The raw git-layer config tree (Settings "View raw", per-app un-fork).
     [envName("REPO_CONFIG_DIR")]: join(bundleRoot, "config"),

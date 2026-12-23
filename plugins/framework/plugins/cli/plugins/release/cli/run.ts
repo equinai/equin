@@ -4,6 +4,7 @@ import {
   type AppPath,
 } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import { RELEASE_WORKERS } from "@plugins/infra/plugins/launcher/plugins/release-workers/core";
 import type { CliAction } from "@plugins/framework/plugins/cli/core";
 import {
   cpSync,
@@ -65,6 +66,7 @@ import {
   compositionRegistryRedirects,
 } from "@plugins/framework/plugins/tooling/plugins/codegen/plugins/composition-registries/core";
 import {
+  bundleReleaseWorker,
   FIXED_ENTRIES,
   registryRedirectPlugin,
   SERVER_ENTRY,
@@ -129,6 +131,8 @@ import {
 //     pg-client/bin/<tool>          vendored Postgres client tools (PG_CLIENT_TOOLS)
 //     parcel-watcher/watcher.node   vendored @parcel/watcher native addon (darwin:
 //                                  the sealed patched build; linux: the prebuild)
+//     workers.bundle/<entry>.js     the backend's Bun Worker entries, each at its
+//                                  source's path (launcher/release-workers)
 //     config/                      raw git-layer config tree (EQUIN_REPO_CONFIG_DIR)
 //     web/                         filtered Vite dist (served statically)
 //     RELEASE.json                 { composition, target, platform, builtAt, port, runId, commitSha, commitDirty, activationProtocol }
@@ -143,29 +147,6 @@ import {
 
 // The compiled entrypoints live in `../shared/entrypoints` (SERVER_ENTRY,
 // FIXED_ENTRIES), which the `release:fixed-entrypoints-bundle` check reads too.
-
-// The backend's Bun Worker entries. `bun --compile` does not trace/embed a
-// `new Worker(new URL(...))` entry, so each is bundled separately to a
-// standalone `.js` and vendored on disk at `<out>/<file>`; launch.ts points
-// the worker's env key at it and its host spawns from there (mirrors the
-// vendored parcel-watcher native addon).
-const VENDORED_WORKERS = [
-  // The cluster sentinel: sampler + duress-latch lifecycle
-  // (EQUIN_SENTINEL_WORKER_JS, sentinel worker-host.ts).
-  {
-    label: "sentinel worker",
-    entry: "plugins/debug/plugins/sentinel/server/internal/worker/entry.ts",
-    file: "sentinel/worker.js",
-  },
-  // machine-usage's Postgres memory-map walk
-  // (EQUIN_FORK_MEMORY_WORKER_JS, machine-usage fork-memory/host.ts).
-  {
-    label: "fork-memory worker",
-    entry:
-      "plugins/debug/plugins/sentinel/plugins/machine-usage/machine/internal/fork-memory/entry.ts",
-    file: "machine-usage/fork-memory-worker.js",
-  },
-] as const;
 
 // The composition's filtered registries, checked present before compiling: the
 // compiled backend's imports of the committed server and machine registries
@@ -444,33 +425,6 @@ async function compile(opts: {
   if (!result.success) {
     for (const log of result.logs) console.error(String(log));
     throw new Error(`bun build --compile failed for ${entry}`);
-  }
-}
-
-/**
- * Bundle one worker entry to a standalone `.js` (bundle mode, NOT
- * `--compile`): its lean closure inlines into one file that the release's
- * compiled backend spawns as a `Worker`. `bun --compile` cannot embed a
- * `new Worker(new URL(...))` entry, so the worker is vendored on disk instead
- * — launch.ts points the worker's env key at this file.
- */
-async function bundleWorker(opts: {
-  root: AppPath;
-  entry: string;
-  label: string;
-  outfile: string;
-}): Promise<void> {
-  const { root, entry, label, outfile } = opts;
-  mkdirSync(dirname(outfile), { recursive: true });
-  const result = await Bun.build({
-    entrypoints: [join(root, entry)],
-    outdir: dirname(outfile),
-    naming: basename(outfile),
-    target: "bun",
-  });
-  if (!result.success) {
-    for (const log of result.logs) console.error(String(log));
-    throw new Error(`bun build failed for the ${label} (${entry})`);
   }
 }
 
@@ -1378,15 +1332,10 @@ const runRelease: CliAction<[], ReleaseOptions> = async (opts) => {
 
   // Worker entries: `bun --compile` can't embed a `new Worker(new
   // URL(...))` entry, so bundle each to a standalone .js the backend spawns
-  // via its env key (set by launch.ts).
-  for (const w of VENDORED_WORKERS) {
+  // via its env key (the launcher's releaseBackendEnv).
+  for (const w of RELEASE_WORKERS) {
     console.log(`  • ${w.label} bundle`);
-    await bundleWorker({
-      root,
-      entry: w.entry,
-      label: w.label,
-      outfile: join(out, w.file),
-    });
+    await bundleReleaseWorker(root, w, out);
   }
 
   // Migration SQL files: the runner reads them from disk at boot (they are

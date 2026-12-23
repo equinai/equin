@@ -50739,6 +50739,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `InstalledJob`
               - `LoginService`
             - Exports (values): `loginService`
+        - **`release-workers`** — The backend's Bun Worker entries a release vendors beside its compiled server (RELEASE_WORKERS), and where each sits in the bundle (releaseWorkerFile): the one list the release writes them from, the launcher points the backend at them by, and the release:workers-load check loads them through.
+          - Core:
+            - Uses:
+              - `infra/paths/repo-root.BUNDLE_DIR_SUFFIX`
+              - `infra/paths/repo-root.bundledScriptName`
+            - Exports (types): `ReleaseWorker`
+            - Exports (values):
+              - `RELEASE_WORKERS`
+              - `releaseWorkerFile`
+          - Cross-plugin:
+            - Imported by:
+              - `framework/cli/release`
+              - `infra/launcher`
         - **`runtime-env`** — What environment the runtime tree starts from: the declared allowlist the launcher spawns the gateway with and the gateway forwards to its children (pickRuntimeEnv / runtimeEnvNames / pickHostEnv), and the runtime's PATH with mise's shims first (runtimePath / runtimeShimsDir). A core-only leaf, so a tool runner needing the runtime PATH never bundles the launcher's release boot.
           - Core:
             - Uses:
@@ -51690,9 +51703,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `REPO_ROOT_MODULE`
               - `scriptPath`
           - Cross-plugin:
-            - Imported by: 75 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
+            - Imported by: 76 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
               - `framework` ×16
-              - `infra` ×15
+              - `infra` ×16
               - `apps` ×9
               - `build` ×6
               - `conversations` ×5

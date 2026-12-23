@@ -51,6 +51,11 @@ interface Binding {
 let binding: Binding | null = null;
 function bind(): Binding {
   if (!binding) {
+    // Never asked elsewhere: `sample.ts` walks only when a process reading
+    // charged shared pages whole, and Linux's async one is proportional.
+    if (process.platform !== "darwin") {
+      throw new Error("[machine-usage] proc_pidinfo regions are macOS-only");
+    }
     const { symbols } = dlopen("libc.dylib", {
       proc_pidinfo: {
         args: ["i32", "i32", "u64", "ptr", "i32"],
@@ -80,9 +85,6 @@ const view = new DataView(buf.buffer);
  * gone). Addresses fit a double exactly (user space is below 2^47).
  */
 export const readProcRegion: RegionReader = (pid, address) => {
-  if (process.platform !== "darwin") {
-    throw new Error("[machine-usage] proc_pidinfo regions are macOS-only");
-  }
   const n = bind().procPidinfo(
     pid,
     PROC_PIDREGIONINFO,

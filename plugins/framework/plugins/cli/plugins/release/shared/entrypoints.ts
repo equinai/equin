@@ -1,8 +1,11 @@
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
+import {
+  releaseWorkerFile,
+  type ReleaseWorker,
+} from "@plugins/infra/plugins/launcher/plugins/release-workers/core";
 
-// The entrypoints `release` compiles with `bun build --compile`, shared with
-// the `release:fixed-entrypoints-bundle` check so the check measures exactly
-// what a release compiles.
+// What `release` bundles, shared with the `release:fixed-entrypoints-bundle` and
+// `release:workers-load` checks so they measure exactly what a release ships.
 
 /** The backend: the main composition's serving entry, whose server and machine
  *  registries a release bundles as the composition's (`RegistryRedirects`). */
@@ -63,4 +66,30 @@ export function registryRedirectPlugin(
       });
     },
   };
+}
+
+/**
+ * Bundle one worker entry (`Bun.build`, NOT `--compile`) to its place in the
+ * release at `out`, its closure inlined into one `.js`. Returns that file;
+ * throws with the bundler's own errors.
+ */
+export async function bundleReleaseWorker(
+  root: string,
+  worker: ReleaseWorker,
+  out: string,
+): Promise<string> {
+  const file = join(out, releaseWorkerFile(worker));
+  const result = await Bun.build({
+    entrypoints: [join(root, worker.entry)],
+    outdir: dirname(file),
+    naming: basename(file),
+    target: "bun",
+    throw: false,
+  });
+  if (!result.success) {
+    throw new Error(
+      `bun build failed for the ${worker.label} (${worker.entry}):\n${result.logs.map(String).join("\n")}`,
+    );
+  }
+  return file;
 }

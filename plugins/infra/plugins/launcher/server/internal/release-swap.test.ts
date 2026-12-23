@@ -3,6 +3,10 @@ import {
   RUNTIME_FORWARDED_ENV,
   envName,
 } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import {
+  RELEASE_WORKERS,
+  releaseWorkerFile,
+} from "@plugins/infra/plugins/launcher/plugins/release-workers/core";
 import { asNamespace } from "@plugins/infra/plugins/namespace/core";
 import { releaseBackendSpec } from "./release-swap";
 
@@ -35,6 +39,11 @@ describe("releaseBackendSpec", () => {
     expect(spec.env?.[envName("MIGRATIONS_DIR")]).toBe(
       "/srv/equin/website/runtime/equin-release/website-abc/migrations/data",
     );
+    for (const w of RELEASE_WORKERS) {
+      expect(spec.env?.[envName(w.env)]).toBe(
+        `/srv/equin/website/runtime/equin-release/website-abc/${releaseWorkerFile(w)}`,
+      );
+    }
     expect(spec.env?.[envName("RELEASE_RUN_ID")]).toBe("run-2");
     expect(spec.env?.[envName("RELEASE_COMPOSITION")]).toBe("website");
   });

@@ -52,6 +52,9 @@ the literal to know what to carry, and refuses a call it cannot read.
 **A bundle is a root.** A module located inside a directory named `*.bundle`
 (`BUNDLE_DIR_SUFFIX`) answers that directory as `REPO_ROOT`; the bundler
 allows no other module to read its own location (`REPO_ROOT_MODULE`).
+A release's vendored Workers sit in such a directory too
+(`infra/launcher/release-workers`), but only the workers: it carries no
+`scriptPath` script, and nothing refuses a call there.
 
 A leaf (its one import is `user-path/core`'s types), so `tooling/lint/core`'s
 `lintRuleCreator` and web-folder tests can import it without reaching
@@ -74,9 +77,9 @@ A leaf (its one import is `user-path/core`'s types), so `tooling/lint/core`'s
     - `REPO_ROOT_MODULE`
     - `scriptPath`
 - Cross-plugin:
-  - Imported by: 75 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 76 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `framework` ×16
-    - `infra` ×15
+    - `infra` ×16
     - `apps` ×9
     - `build` ×6
     - `conversations` ×5
