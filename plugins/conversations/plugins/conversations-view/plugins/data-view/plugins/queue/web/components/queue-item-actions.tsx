@@ -191,6 +191,7 @@ export function StepDownAction({
     <IconButton
       icon={keyboardDoubleArrowDownIcon}
       label="Move down 5"
+      repeats
       onClick={(e) => {
         e.stopPropagation();
         return fetchEndpoint(

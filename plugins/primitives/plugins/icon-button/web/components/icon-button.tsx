@@ -102,6 +102,12 @@ export interface IconButtonOwnProps
    */
   tooltip?: ReactNode;
   shortcut?: string;
+  /**
+   * The action is one the user repeats (a step, an undo): in row form the `⋯`
+   * panel stays open after it. Every other action closes the panel. Row-form
+   * only — INERT at full size and as a menu item.
+   */
+  repeats?: boolean;
 }
 
 /**
@@ -146,6 +152,7 @@ export function IconButton({
   tooltip,
   shortcut,
   badge,
+  repeats,
   variant = "ghost",
   className,
   ...props
@@ -211,6 +218,7 @@ export function IconButton({
         label={label}
         shortcut={shortcut}
         detail={badge}
+        repeats={repeats}
         variant={variant === "destructive" ? "destructive" : "default"}
       />
     );

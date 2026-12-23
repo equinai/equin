@@ -35,6 +35,7 @@ import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
+import { useActionDone } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 
 const chevronRightIcon = symbol("chevron-right");
 const checkIcon = symbol("check");
@@ -45,13 +46,22 @@ function DropdownMenu({
   onOpenChange,
   ...props
 }: Omit<MenuPrimitive.Root.Props, "actionsRef">) {
+  // Picking an item closes the whole chain: a menu opened from a `⋯` panel
+  // closes the panel too. Escape or an outside press closes this menu alone.
+  const actionDone = useActionDone();
   // Publish open state to the enclosing PopupOpenScope, so chrome that must
   // hold itself visible while its menu is open (a hover-revealed row-action
   // cluster — the menu's own anchor) reads a typed boolean.
   const { onOpenChange: handleOpenChange, isOpen } = usePopupOpenMirror({
     open,
     defaultOpen,
-    onOpenChange,
+    onOpenChange: (
+      next: boolean,
+      details: MenuPrimitive.Root.ChangeEventDetails,
+    ) => {
+      onOpenChange?.(next, details);
+      if (!next && details.reason === "item-press") actionDone();
+    },
   });
   // A click inside an iframe never reaches base-ui's outside-press listener.
   const actionsRef = useFrameFocusDismiss<MenuPrimitive.Root.Actions>(isOpen);

@@ -61,6 +61,8 @@ export interface BarRegistry {
   declare(id: string, ladder: Required<ShrinkLadder>): () => void;
   hold(id: string): () => void;
   setPopupOpen(id: string, open: boolean): void;
+  /** This item's action ran: close the panel, if that is where the item is. */
+  actionDone(id: string): void;
   /**
    * This item's contribution started or stopped rendering anything.
    *

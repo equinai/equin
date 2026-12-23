@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -59,6 +60,13 @@ export interface ItemFormChannel {
   declare(ladder: Required<ShrinkLadder>): () => void;
   /** Widget → region: freeze this item's assignment. Returns a release. */
   hold(): () => void;
+  /**
+   * Widget → region: the action ran and there is nothing more to do here. A
+   * region that drew the item in something closable (a bar's `⋯` panel) closes
+   * it, as a menu closes on a pick; one that did not does nothing. Read through
+   * {@link useActionDone}.
+   */
+  done(): void;
 }
 
 /**
@@ -112,11 +120,26 @@ export function ActionFormShield({
   );
 }
 
-/** The one channel every `MenuItemForm` hands out: a menu has no ledger, no holds. */
+const NOTHING_TO_CLOSE = (): void => {};
+
+/**
+ * What an action calls once it ran, to close the `⋯` panel it was drawn in.
+ * Called by the renderers of an action — `PanelActionRow` on a click, ui-kit's
+ * `DropdownMenu` when an item of it is picked — never by a feature plugin: an
+ * action does not know where it is drawn. Every popup's content is shielded
+ * ({@link ActionFormShield}), so a button inside a popover opened from the
+ * panel never closes the panel.
+ */
+export function useActionDone(): () => void {
+  return useContext(ItemFormChannelContext)?.done ?? NOTHING_TO_CLOSE;
+}
+
+/** The one channel every `MenuItemForm` hands out: a menu has no ledger, no holds, and closes itself. */
 const MENU_ITEM_CHANNEL: ItemFormChannel = {
   form: "menu-item",
   declare: () => () => {},
   hold: () => () => {},
+  done: NOTHING_TO_CLOSE,
 };
 
 /**
@@ -139,8 +162,8 @@ export function MenuItemForm({
   );
 }
 
-/** The one channel every `PanelRowsForm` hands out: rows that already left the row have no ledger, no holds. */
-const PANEL_ROW_CHANNEL: ItemFormChannel = {
+/** What every `PanelRowsForm` hands out: rows that already left the row have no ledger, no holds. */
+const PANEL_ROW_CHANNEL: Omit<ItemFormChannel, "done"> = {
   form: "row",
   declare: () => () => {},
   hold: () => () => {},
@@ -150,17 +173,22 @@ const PANEL_ROW_CHANNEL: ItemFormChannel = {
  * Renders `children` — actions — as rows standing in the overflow panel: the
  * `"row"` twin of `MenuItemForm`. `ActionMenu` mounts it around its entries
  * once the bar relocates the menu, so the entries are the panel's own rows
- * instead of a second `⋯` inside the first. The channel is static (it declares
- * nothing and holds nothing), so one around several actions is the same as one
- * per action.
+ * instead of a second `⋯` inside the first. The channel declares nothing and
+ * holds nothing, so one around several actions is the same as one per action;
+ * its `done` is the item's around it, so a row closes the panel it stands in.
  */
 export function PanelRowsForm({
   children,
 }: {
   children: ReactNode;
 }): ReactElement {
+  const done = useActionDone();
+  const channel = useMemo<ItemFormChannel>(
+    () => ({ ...PANEL_ROW_CHANNEL, done }),
+    [done],
+  );
   return (
-    <ItemFormChannelContext.Provider value={PANEL_ROW_CHANNEL}>
+    <ItemFormChannelContext.Provider value={channel}>
       {children}
     </ItemFormChannelContext.Provider>
   );
@@ -215,6 +243,8 @@ export function RowsOnlyItem({
         };
       },
       hold: () => () => {},
+      // The list closes through what its host hands the actions (ChromeDismiss).
+      done: NOTHING_TO_CLOSE,
       check,
     };
     return rows;

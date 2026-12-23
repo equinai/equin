@@ -280,9 +280,10 @@ function PortaledBarItem({
     [registry, id],
   );
   const hold = useCallback(() => registry.hold(id), [registry, id]);
+  const done = useCallback(() => registry.actionDone(id), [registry, id]);
   const channel = useMemo<ItemFormChannel>(
-    () => ({ form, declare: declareLadder, hold }),
-    [form, declareLadder, hold],
+    () => ({ form, declare: declareLadder, hold, done }),
+    [form, declareLadder, hold, done],
   );
 
   return (

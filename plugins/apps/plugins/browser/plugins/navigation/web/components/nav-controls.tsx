@@ -30,6 +30,7 @@ export function NavControls() {
         label="Back"
         tooltip="Back"
         onClick={back}
+        repeats
         disabled={!canGoBack}
       />
       <IconButton
@@ -37,6 +38,7 @@ export function NavControls() {
         label="Forward"
         tooltip="Forward"
         onClick={forward}
+        repeats
         disabled={!canGoForward}
       />
       {loading ? (

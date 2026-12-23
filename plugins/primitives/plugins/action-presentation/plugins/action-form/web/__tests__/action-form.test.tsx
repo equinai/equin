@@ -28,7 +28,7 @@ function makeChannel(form: ActionForm) {
   const hold = vi.fn<() => () => void>();
   const holdRelease = vi.fn();
   hold.mockImplementation(() => holdRelease);
-  const channel: ItemFormChannel = { form, declare, hold };
+  const channel: ItemFormChannel = { form, declare, hold, done: () => {} };
   return { channel, declare, release, hold, holdRelease };
 }
 

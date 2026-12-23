@@ -796,11 +796,12 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
 - Description: Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — `useIsPhone()`: a real phone, or a tab in Mobile view — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
 - Web:
   - Contributes: `Core.Root` → `InputModalityTracker`
-  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/overlay/popup-open` ×5
     - `primitives/dom/gestures` ×4
     - `primitives/dom/auto-scroll` ×3
     - `primitives/dom/element-size` ×3
+    - `primitives/action-presentation/action-form` ×2
     - `primitives/dom/after-layout` ×2
     - `primitives/dom/input-mode` ×2
     - `primitives/latest-ref` ×2
@@ -808,7 +809,6 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `primitives/select-scope` ×2
     - `primitives/shortcuts` ×2
     - `ui/icons` ×2
-    - `primitives/action-presentation/action-form.ActionFormShield`
     - `primitives/css/motion.useSizeMotion`
     - `primitives/css/script-var.defineScriptVar`
     - `primitives/dom/box-presence.generatesBox`

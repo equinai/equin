@@ -45,12 +45,14 @@ import {
   type WidthCache,
 } from "@plugins/primitives/plugins/adaptive-bar/core";
 import { lineageOrigin } from "@plugins/primitives/plugins/ui-context/web";
-import type {
-  ActionForm,
-  ShrinkLadder,
+import {
+  useActionDone,
+  type ActionForm,
+  type ShrinkLadder,
 } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import {
   cn,
+  isPointerModality,
   SingleLineProvider,
   useRegionForwardedAttrs,
   usePortalForwardedAttrs,
@@ -65,6 +67,7 @@ import {
   useResizeObserver,
 } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
+import { focusElement } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import { AdaptiveBarItem } from "./bar-item";
 import {
@@ -764,6 +767,27 @@ function AdaptiveBarShell({
     [],
   );
 
+  // A bar inside another bar's panel closes both: the whole chain, as a menu's.
+  const outerDone = useActionDone();
+  const closeAfterAction = useLatestRef((container: HTMLElement) => {
+    if (panelDock?.contains(container) !== true) return;
+    setPanelOpen(false);
+    // The row just used goes inert with the panel, which would drop a keyboard
+    // user's focus to the page: it goes back to the `⋯`, unless the action
+    // already moved it. Never on a pointer's click — it would hold a
+    // hover-revealed `⋯` on screen.
+    const active = document.activeElement;
+    if (
+      !isPointerModality(document) &&
+      active !== null &&
+      (panelDock.contains(active) || active.closest('[role="menu"]') !== null)
+    ) {
+      const button = trigger?.querySelector("button");
+      if (button) focusElement(button, { reveal: false });
+    }
+    outerDone();
+  });
+
   const registry = useMemo<BarRegistry>(
     () => ({
       register(id, container) {
@@ -860,6 +884,10 @@ function AdaptiveBarShell({
         // screen; closing is what releases a stored target.
         if (!open) bump();
       },
+      actionDone(id) {
+        const entry = entriesRef.current.get(id);
+        if (entry !== undefined) closeAfterAction.current(entry.container);
+      },
       contentChanged(id) {
         const entry = entriesRef.current.get(id);
         if (entry === undefined) return;
@@ -898,7 +926,7 @@ function AdaptiveBarShell({
         if (Math.abs(floor - yieldFloorRef.current) >= 1) bump();
       },
     }),
-    [bump, putLadder],
+    [bump, putLadder, closeAfterAction],
   );
 
   /**

@@ -184,6 +184,7 @@ second mount. `ActionPresenceScope` / `useReportActionPresence` went with it.
   - Uses:
     - `primitives/action-presentation/action-form.MenuItemForm`
     - `primitives/action-presentation/action-form.PanelRowsForm`
+    - `primitives/action-presentation/action-form.useActionDone`
     - `primitives/action-presentation/action-form.useActionForm`
     - `primitives/action-presentation/action-form.useActionRowMark`
     - `primitives/css/fill.Fill`

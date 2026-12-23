@@ -16,7 +16,10 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { useActionRowMark } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
+import {
+  useActionDone,
+  useActionRowMark,
+} from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 
 /**
  * What an action shows as its glyph: an icon as data, or a LIVE glyph the
@@ -69,6 +72,13 @@ export interface PanelActionRowProps
    */
   onClick?: MouseEventHandler<HTMLElement>;
   /**
+   * The action is one the user repeats (a step, an undo): the `⋯` panel stays
+   * open after it. Any other action closes the panel, as a menu closes on a
+   * pick — except a toggle (`aria-pressed`) and a popup's trigger, which this
+   * row reads off its own attributes.
+   */
+  repeats?: boolean;
+  /**
    * The rest of a link's gestures (`link-gesture`): a middle-click arrives as
    * an aux click, never a click, so a relocated link that dropped these would
    * go inert for it in the panel while working inline.
@@ -120,11 +130,18 @@ export function PanelActionRow({
   onAuxClick,
   onMouseDown,
   detail,
+  repeats = false,
   ...rest
 }: PanelActionRowProps) {
   // The host's word on every row it lists (a developer-only action's mark):
   // drawn after the label, ON the row, by the one renderer of the rung.
   const mark = useActionRowMark();
+  const done = useActionDone();
+  const staysOpen =
+    repeats ||
+    rest["aria-pressed"] !== undefined ||
+    rest["aria-haspopup"] !== undefined ||
+    rest["aria-expanded"] !== undefined;
   const destructive = variant === "destructive";
   // The row rung IS the panel form, so this row says it is on a menu surface
   // itself (panel-row corners, menu headings). The panel cannot say it: a
@@ -138,7 +155,14 @@ export function PanelActionRow({
           active,
           className: destructive ? "text-destructive" : undefined,
         })}
-        onClick={onClick}
+        onClick={
+          staysOpen
+            ? onClick
+            : (e) => {
+                onClick?.(e);
+                done();
+              }
+        }
         onAuxClick={onAuxClick}
         onMouseDown={onMouseDown}
         // `disabled` drives `Row`'s element inference as much as `onClick` does:

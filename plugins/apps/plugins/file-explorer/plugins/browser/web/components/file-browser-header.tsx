@@ -504,6 +504,7 @@ export function FileBrowserNav(): ReactNode {
         variant="ghost"
         disabled={!nav.canBack}
         onClick={nav.back}
+        repeats
       />
       <IconButton
         icon={forwardIcon}
@@ -511,12 +512,14 @@ export function FileBrowserNav(): ReactNode {
         variant="ghost"
         disabled={!nav.canForward}
         onClick={nav.forward}
+        repeats
       />
       <IconButton
         icon={upIcon}
         label="Enclosing folder"
         variant="ghost"
         disabled={upTarget === undefined}
+        repeats
         {...activationProps(upTarget)}
       />
     </Line>
