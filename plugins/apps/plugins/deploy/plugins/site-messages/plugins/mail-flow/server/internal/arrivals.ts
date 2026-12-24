@@ -23,30 +23,28 @@ export interface SeenCanary {
 }
 
 /**
- * The mail checks among the summaries the change sync just read: a thread
- * whose subject is a mail check's, holding a message seen for the first time
- * (`arrived`) from an address on the site's domain. Where it landed is its
+ * The mail checks among the summaries just read: a thread whose subject is a
+ * mail check's, holding a message from an address on the site's domain.
+ * Whatever read it — the change sync as it arrives, or a re-list after a gap
+ * in the sync: it is in the mailbox either way. Where it landed is its
  * mailboxes: Spam, else the Inbox. Any other mailbox (a filter's label that
  * skipped the Inbox) still counts as the Inbox — it arrived, unfiled as spam.
  */
 export function seenCanaries(
   summaries: readonly ThreadSummary[],
-  arrived: ReadonlySet<string>,
 ): SeenCanary[] {
   const seen: SeenCanary[] = [];
   for (const s of summaries) {
     const sendId = canarySendIdOfSubject(s.subject);
     if (sendId === null) continue;
-    const fresh = s.messages.find(
+    const check = s.messages.find(
       (m) =>
-        arrived.has(m.id) &&
-        m.from !== null &&
-        m.from.address.toLowerCase().endsWith(SITE_DOMAIN),
+        m.from !== null && m.from.address.toLowerCase().endsWith(SITE_DOMAIN),
     );
-    if (fresh === undefined) continue;
+    if (check === undefined) continue;
     seen.push({
       sendId,
-      mailbox: fresh.mailboxes.includes(SPAM) ? "spam" : "inbox",
+      mailbox: check.mailboxes.includes(SPAM) ? "spam" : "inbox",
       threadId: s.id,
     });
   }
@@ -54,9 +52,10 @@ export function seenCanaries(
 }
 
 /**
- * The Mail cache's row deriver that sees the site's mail checks arrive: in
- * the sync step that first reads them (Gmail's push, the fallback tick),
- * each is recorded with where it landed, and one in the Inbox is filed away
+ * The Mail cache's row deriver that sees the site's mail checks arrive: the
+ * first read of each (almost always the sync step that learns it: Gmail's
+ * push, the fallback tick) records where it landed, and files one in the
+ * Inbox away
  * (`site-mail-flow.tidy-canary`). Answers no derived column.
  */
 export const canaryArrivalDeriver = defineMailRowDeriver({
@@ -66,9 +65,8 @@ export const canaryArrivalDeriver = defineMailRowDeriver({
     tables: [],
     reason: "answers no column: it only records mail checks as they arrive",
   },
-  async summarized(_accountId, summaries, { arrived }) {
-    if (arrived.size === 0) return;
-    for (const c of seenCanaries(summaries, arrived)) {
+  async summarized(_accountId, summaries) {
+    for (const c of seenCanaries(summaries)) {
       const fresh = await recordArrival(db, { ...c, seenAt: new Date() });
       const inInbox = summaries.some(
         (s) => s.id === c.threadId && s.mailboxes.includes(INBOX),

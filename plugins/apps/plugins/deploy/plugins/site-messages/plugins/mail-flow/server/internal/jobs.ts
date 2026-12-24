@@ -66,7 +66,8 @@ export const siteMailRoutingCheckJob = defineJob({
  * the Mail account is connected files `site-mail-canary-missing`, and checks
  * the routing again (its facts are the diagnosis). A check that never left
  * Resend, or a Mail app that cannot look, files nothing: the row says
- * unknown, never missing.
+ * unknown, never missing. It looks first (a sync step): a deadline that passed
+ * while this computer slept runs as it wakes, before Mail has caught up.
  */
 export const siteMailCanaryDeadlineJob = defineJob({
   name: "site-mail-flow.canary-deadline",
@@ -83,8 +84,12 @@ export const siteMailCanaryDeadlineJob = defineJob({
     if ((await arrivalOf(db, input.sendId)) !== null) return;
     // Never left Resend, or still retried by it: the Resend step says so.
     if (send.delivery !== null && send.delivery !== "delivered") return;
+    await mailCache.sync();
+    if ((await arrivalOf(db, input.sendId)) !== null) return;
     const status = await mailCache.status();
     if (status.kind !== "account" || status.connection !== "connected") return;
+    // That step failed (reported by Mail itself): it could not look.
+    if (status.syncFailure !== null) return;
     // The rule forwards the address to another mailbox than the one the Mail
     // app reads: nothing to look for here (the Gmail step says so).
     const routing = await routingOf(db, CONTACT_EMAIL);

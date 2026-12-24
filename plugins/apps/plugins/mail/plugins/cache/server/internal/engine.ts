@@ -2460,16 +2460,20 @@ export function createMailCache(deps: MailCacheDeps) {
     await db
       .insert(_mailThreads)
       .values(
-        found.map((s) => ({
-          accountId,
-          threadId: s.id,
-          version: s.version,
-          summary: storeSummary(s),
-          lastMessageAt: s.lastMessageAt,
-          stale: false,
-          fetchedAt: now,
-          lastUsedAt: now,
-        })),
+        // By id: rows are locked in insert order, and every writer of several
+        // threads locks them in that one order (`landPage`, `relabelCached`).
+        [...found]
+          .sort((x, y) => (x.id < y.id ? -1 : 1))
+          .map((s) => ({
+            accountId,
+            threadId: s.id,
+            version: s.version,
+            summary: storeSummary(s),
+            lastMessageAt: s.lastMessageAt,
+            stale: false,
+            fetchedAt: now,
+            lastUsedAt: now,
+          })),
       )
       .onConflictDoUpdate({
         target: [_mailThreads.accountId, _mailThreads.threadId],
@@ -3298,36 +3302,24 @@ export function createMailCache(deps: MailCacheDeps) {
         // (pins end on leaving the Inbox). Its relabels are re-read instead:
         // rare (Gmail: past 5,000 records).
         const relabeled = changes.more ? [] : changes.relabeled;
+        let read: ThreadChangesRead | null = null;
         if (ids.length > 0) {
-          await applyThreadChanges(
+          read = await readThreadChanges(
             { ...a, cursor: changes.next },
             changes.more ? ids : changes.threads,
             relabeled,
-            cursor,
             hold,
             readAt,
           );
           for (const id of ids) moved.add(id);
-        } else {
-          // Nothing moved: every query verified at the old cursor stays so.
-          await db
-            .update(_mailQueries)
-            .set({ verifiedCursor: changes.next })
-            .where(
-              and(
-                eq(_mailQueries.accountId, a.id),
-                eq(_mailQueries.verifiedCursor, cursor),
-              ),
-            );
         }
         // Counts move with mail on every provider, and only a relist reads
         // them (and, `mailboxDefinitions: "relist"`, the definitions) — per
         // page, before its cursor (a page is up to 5,000 records: rare).
         if (changes.mailboxes === "changed") await relistMailboxes(a, bg);
-        await db
-          .update(_mailAccounts)
-          .set({ cursor: changes.next })
-          .where(eq(_mailAccounts.id, a.id));
+        // Every provider call of the page is behind: it lands whole or not
+        // at all.
+        await landPage(a, cursor, changes.next, read);
         cursor = changes.next;
         if (!changes.more) break;
       }
@@ -3340,19 +3332,29 @@ export function createMailCache(deps: MailCacheDeps) {
     return true;
   }
 
+  /** What a page's changed threads read as: what `landPage` re-checks the queries on. */
+  type ThreadChangesRead = {
+    /** The threads read, their summaries stored: judged as stored when the page lands. */
+    ids: readonly string[];
+    /** Past the re-read bounds: some changed thread is not in `ids`. */
+    partial: boolean;
+  };
+
   /**
-   * Applies the changes from `from` to `a.cursor` — a relabel over its
-   * cached summary, every other changed thread re-read — and re-checks every
-   * locally maintained query on them, per message.
+   * Reads a page's changed threads into the cache: a relabel laid over its
+   * cached summary, every other one re-read, a new one read — whatever state
+   * the queries are in, since this is the one place mail is learned as it
+   * arrives. (Until 2026-12-24 new mail was read only while some query was
+   * verified: with none, each step dropped it and moved the cursor past it,
+   * reporting success — report-1798071667-zyj9bo.)
    */
-  async function applyThreadChanges(
+  async function readThreadChanges(
     a: Account,
     changed: readonly ThreadId[],
     relabeled: readonly MailThreadRelabel[],
-    from: ChangeCursor,
     hold: SummaryHold,
     readAt: Date,
-  ) {
+  ): Promise<ThreadChangesRead> {
     // A relabel costs no provider call: before, each was a full summary
     // re-read (Gmail: 40 units), paced at background's share (~940 units a
     // minute). On main (2026-12-02 22:36 UTC) a step re-read 135 threads the
@@ -3376,15 +3378,8 @@ export function createMailCache(deps: MailCacheDeps) {
       );
     const cached = new Set(cachedRows.map((r) => r.threadId));
     const fresh = ids.filter((id) => !cached.has(id));
-    const queries = await db
-      .select()
-      .from(_mailQueries)
-      .where(eq(_mailQueries.accountId, a.id));
-    const local = queries.filter(
-      (q) => q.locallyMaintained && q.verifiedCursor !== null,
-    );
     let toRead: ThreadId[] = ids.filter((id) => cached.has(id));
-    let unverifyLocal = false;
+    let partial = false;
     if (toRead.length > CATCH_UP_REFETCH_MAX) {
       // Too many to re-read now: re-read each when it is next listed.
       await db
@@ -3397,85 +3392,190 @@ export function createMailCache(deps: MailCacheDeps) {
           ),
         );
       toRead = [];
-      unverifyLocal = true;
+      partial = true;
     }
-    if (fresh.length > 0 && local.length > 0) {
-      if (fresh.length > CATCH_UP_NEW_MAX) unverifyLocal = true;
-      else toRead = [...toRead, ...fresh];
-    }
+    // Past the bound, the re-list of the queries left unverified reads those
+    // a cached view holds; any other is read when a window first lists it.
+    if (fresh.length > CATCH_UP_NEW_MAX) partial = true;
+    else toRead = [...toRead, ...fresh];
     // A thread gone at the provider is deleted here, its memberships with it.
     // The one place mail is learned as it ARRIVES (the change sync): a
     // deriver may treat it as new (Mail sorting holds it while it sorts).
     const summaries = await fetchSummaries(a, toRead, bg, hold, "sync");
     for (const [id, s] of relabelledNow) summaries.set(id, s);
-    // Each query re-checked under its own lock (a fill or re-list of it may
-    // be moving its floor), its row read again inside. Only a query verified
-    // exactly at `from` stays verified, at `a.cursor`: one that missed an
-    // earlier step, or past the re-read bounds, is unverified (re-listed on
-    // its next read). One statement per query.
-    for (const q0 of local) {
-      await queryMutex.run(String(q0.queryId), async () => {
-        const [q] = await db
+    return { ids: [...summaries.keys()], partial };
+  }
+
+  /**
+   * Lands a page of changes: every locally maintained query re-checked on
+   * the threads read, per message, and the queries' and the account's cursor
+   * moved from `from` to `next` — in ONE transaction. A step cut off anywhere
+   * before (offline, the machine asleep, a restart) so leaves both where they
+   * were, and the next one applies the page again to queries still verified.
+   * Saved apart, a step cut off in between left the queries ahead of the
+   * account: the next took them all for behind and unverified them (main,
+   * 2026-12-23 20:14 UTC, report-1798071667-zyj9bo).
+   *
+   * Under the coverage lock of every query it re-checks (a fill or re-list
+   * may be moving a floor), each row read again inside. Only a query verified
+   * exactly at `from` stays verified, at `next`: one that missed an earlier
+   * step, or any past the re-read bounds, is unverified (`relistUnverified`).
+   *
+   * Judged on the summaries as stored NOW, their rows locked: the page's
+   * provider calls (the mailbox relist, waiting on quota) sit between the
+   * read and here, and a triage op may have moved a thread meanwhile.
+   */
+  async function landPage(
+    a: Account,
+    from: ChangeCursor,
+    next: ChangeCursor,
+    read: ThreadChangesRead | null,
+  ): Promise<void> {
+    if (read === null) {
+      // Nothing moved: every query verified at the old cursor stays so.
+      await writeAtomically(db, [
+        db
+          .update(_mailQueries)
+          .set({ verifiedCursor: next })
+          .where(
+            and(
+              eq(_mailQueries.accountId, a.id),
+              eq(_mailQueries.verifiedCursor, from),
+            ),
+          ),
+        db
+          .update(_mailAccounts)
+          .set({ cursor: next })
+          .where(eq(_mailAccounts.id, a.id)),
+      ]);
+      return;
+    }
+    const local = await db
+      .select({ queryId: _mailQueries.queryId })
+      .from(_mailQueries)
+      .where(
+        and(
+          eq(_mailQueries.accountId, a.id),
+          eq(_mailQueries.locallyMaintained, true),
+          isNotNull(_mailQueries.verifiedCursor),
+        ),
+      )
+      .orderBy(asc(_mailQueries.queryId));
+    const queryIds = local.map((q) => q.queryId);
+    await underCoverageLocks(queryIds, () =>
+      db.transaction(async (tx) => {
+        const queries = await tx
           .select()
           .from(_mailQueries)
-          .where(eq(_mailQueries.queryId, q0.queryId));
-        if (!q) return; // evicted meanwhile
-        const unverify = db
-          .update(_mailQueries)
-          .set({ verifiedCursor: null })
-          .where(eq(_mailQueries.queryId, q.queryId));
-        if (unverifyLocal || q.verifiedCursor !== from) {
-          await unverify;
-          return;
-        }
-        const filter =
-          q.filter === null
-            ? undefined
-            : (decodeFilter(q.filter, MAIL_QUERY_COLUMNS) as Filter);
-        const enter: { threadId: string; at: Date }[] = [];
-        const leave: string[] = [];
-        for (const s of summaries.values()) {
-          const at = localMatchAt(s, filter);
-          if (at !== null && covers(a.definition, q, s.messages, at)) {
-            enter.push({ threadId: s.id, at });
-          } else leave.push(s.id);
-        }
-        await writeAtomically(db, [
-          enter.length === 0
-            ? null
-            : db
-                .insert(_mailQueryMembers)
-                .values(
-                  enter.map((e) => ({
-                    queryId: q.queryId,
-                    accountId: a.id,
-                    ...e,
-                  })),
-                )
-                .onConflictDoUpdate({
-                  target: [
-                    _mailQueryMembers.queryId,
-                    _mailQueryMembers.threadId,
-                  ],
-                  set: { at: sql`excluded.at` },
-                }),
-          leave.length === 0
-            ? null
-            : db
-                .delete(_mailQueryMembers)
-                .where(
-                  and(
-                    eq(_mailQueryMembers.queryId, q.queryId),
-                    inArray(_mailQueryMembers.threadId, leave),
-                  ),
-                ),
-          db
+          .where(inArray(_mailQueries.queryId, queryIds))
+          .orderBy(asc(_mailQueries.queryId))
+          // Not `update`: that would also hold off a triage op's membership
+          // insert (its foreign key check), which takes no coverage lock.
+          .for("no key update");
+        const stored = await tx
+          .select({ summary: _mailThreads.summary })
+          .from(_mailThreads)
+          .where(
+            and(
+              eq(_mailThreads.accountId, a.id),
+              inArray(_mailThreads.threadId, [...read.ids]),
+            ),
+          )
+          .orderBy(asc(_mailThreads.threadId))
+          .for("share");
+        const summaries = stored.map((r) => loadSummary(r.summary));
+        for (const q of queries) {
+          const kept = !read.partial && q.verifiedCursor === from;
+          await tx
             .update(_mailQueries)
-            .set({ verifiedCursor: a.cursor })
-            .where(eq(_mailQueries.queryId, q.queryId)),
-        ]);
-      });
-    }
+            .set({ verifiedCursor: kept ? next : null })
+            .where(eq(_mailQueries.queryId, q.queryId));
+          if (!kept) continue;
+          const filter =
+            q.filter === null
+              ? undefined
+              : (decodeFilter(q.filter, MAIL_QUERY_COLUMNS) as Filter);
+          const enter: { threadId: string; at: Date }[] = [];
+          const leave: string[] = [];
+          for (const s of summaries) {
+            const at = localMatchAt(s, filter);
+            if (at !== null && covers(a.definition, q, s.messages, at)) {
+              enter.push({ threadId: s.id, at });
+            } else leave.push(s.id);
+          }
+          if (enter.length > 0) {
+            await tx
+              .insert(_mailQueryMembers)
+              .values(
+                enter.map((e) => ({
+                  queryId: q.queryId,
+                  accountId: a.id,
+                  ...e,
+                })),
+              )
+              .onConflictDoUpdate({
+                target: [_mailQueryMembers.queryId, _mailQueryMembers.threadId],
+                set: { at: sql`excluded.at` },
+              });
+          }
+          if (leave.length > 0) {
+            await tx
+              .delete(_mailQueryMembers)
+              .where(
+                and(
+                  eq(_mailQueryMembers.queryId, q.queryId),
+                  inArray(_mailQueryMembers.threadId, leave),
+                ),
+              );
+          }
+        }
+        await tx
+          .update(_mailAccounts)
+          .set({ cursor: next })
+          .where(eq(_mailAccounts.id, a.id));
+      }),
+    );
+  }
+
+  /**
+   * `run` under the coverage lock of every query in `queryIds` (ascending).
+   * The one place that holds more than one: every other holder takes a single
+   * lock and does only database work under it, so none can wait on this one
+   * while it waits on them.
+   */
+  function underCoverageLocks(
+    queryIds: readonly number[],
+    run: () => Promise<void>,
+  ): Promise<void> {
+    const [first, ...rest] = queryIds;
+    if (first === undefined) return run();
+    return queryMutex.run(String(first), () => underCoverageLocks(rest, run));
+  }
+
+  /**
+   * Re-lists, in the background, every locally maintained view a step ended
+   * without keeping (a history reset, a page past the re-read bounds, an op
+   * given up on). Nobody may be reading: left to the next read, mail that
+   * arrived meanwhile stayed unknown to everything but an open Mail app
+   * (sorting, the site's mail checks). A provider-evaluated query is left to
+   * its next read — every change unverifies it — and so is a search, or a
+   * query never filled (it holds nothing to correct).
+   */
+  async function relistUnverified(accountId: string): Promise<void> {
+    const behind = await db
+      .select({ queryId: _mailQueries.queryId })
+      .from(_mailQueries)
+      .innerJoin(_mailAccounts, eq(_mailAccounts.id, _mailQueries.accountId))
+      .where(
+        and(
+          eq(_mailQueries.accountId, accountId),
+          eq(_mailQueries.locallyMaintained, true),
+          eq(_mailQueries.isSearch, false),
+          or(isNotNull(_mailQueries.floorAt), eq(_mailQueries.exhausted, true)),
+          sql`${_mailQueries.verifiedCursor} is distinct from ${_mailAccounts.cursor}`,
+        ),
+      );
+    for (const q of behind) relists.trigger(q.queryId);
   }
 
   /**
@@ -3597,6 +3697,7 @@ export function createMailCache(deps: MailCacheDeps) {
     let recorded = true;
     try {
       recorded = await catchUp(accountId);
+      if (recorded) await relistUnverified(accountId);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (
@@ -4808,6 +4909,7 @@ export function createMailCache(deps: MailCacheDeps) {
               inArray(_mailThreads.threadId, [...ids]),
             ),
           )
+          .orderBy(asc(_mailThreads.threadId))
           .for("update");
         const before = rows.map((r) => loadSummary(r.summary));
         const after = before.map((s) => predictSummary(s, op));

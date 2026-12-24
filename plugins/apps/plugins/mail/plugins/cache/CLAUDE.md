@@ -279,6 +279,17 @@ on main 2026-11-27 01:01–01:11 UTC, while every read answered from the cache
     says: keeps the cursor inside Gmail's history window with nobody
     watching, and catches a notification Google dropped (it says push may).
   - A read still triggers a step, so a view opened between ticks is current.
+- **New mail is read by the step it arrives in, whatever state the queries
+  are in**, and a page **lands whole** (`landPage`): the memberships, the
+  queries' verified cursors and the account's cursor move in one transaction,
+  after every provider call. Main, 2026-12-23 20:14 UTC
+  (report-1798071667-zyj9bo): new mail was read only while some query was
+  verified, and with the cursors saved apart a step cut off in between left
+  every query unverified; from then on each step dropped new mail, moved the
+  cursor past it and reported success, until someone opened Mail.
+- **A step ends by re-listing, in the background, every locally maintained
+  query (searches aside) not verified at the account's cursor**
+  (`relistUnverified`), reader or not.
 - **A step's effects land before its page's cursor** (the mailbox relist
   included), so a step failing mid-way re-reads that page next time; the
   threads it already moved are notified whatever fails after. Cost: a step

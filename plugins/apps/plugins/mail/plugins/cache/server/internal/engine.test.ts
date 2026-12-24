@@ -733,6 +733,119 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
     expect(await h.cache.status()).toMatchObject({ syncFailure: null });
   });
 
+  const arrival = (n: number) => ({
+    id: `m${n}`,
+    date: `2026-01-02T${String(n).padStart(2, "0")}:00:00Z`,
+    from: ana,
+    subject: `new ${n}`,
+  });
+  const cursors = async () => ({
+    account: (
+      (await t.db.execute(sql`select cursor from mail_accounts`)).rows[0] as {
+        cursor: string;
+      }
+    ).cursor,
+    queries: (
+      (await t.db.execute(sql`select verified_cursor from mail_queries`))
+        .rows as { verified_cursor: string | null }[]
+    ).map((r) => r.verified_cursor),
+  });
+
+  test("a step cut off before its cursor is saved leaves every query as it was: the next one applies it whole, and later mail still enters", async () => {
+    // Main, 2026-12-23 20:14 UTC (report-1798071667-zyj9bo): the queries had
+    // moved to the new cursor and the account had not, so the next step took
+    // them all for behind, unverified them, and from then on read no new mail.
+    const h = harness({ threads: inboxThreads(3) });
+    await h.cache.window(win({ limit: 10 }));
+    await settle(h);
+    const before = await cursors();
+    expect(before.queries).toEqual([before.account]);
+    h.f.deliver("t8", arrival(8));
+    h.f.failNext(
+      "listMailboxes",
+      new MailUnreachableError("labels", new Error("ENETDOWN")),
+    );
+    await h.cache.sync();
+    expect(await cursors()).toEqual(before);
+    h.resetCalls();
+    await h.cache.sync();
+    h.f.deliver("t9", arrival(9));
+    await h.cache.sync();
+    const after = await cursors();
+    expect(after.queries).toEqual([after.account]);
+    // Kept by the steps alone: nothing re-listed.
+    expect(ids(await h.cache.window(win({ limit: 10 })))).toEqual([
+      "t9",
+      "t8",
+      "t3",
+      "t2",
+      "t1",
+    ]);
+    expect(h.count("listMessages")).toBe(0);
+    await settle(h);
+  });
+
+  test("a thread archived while a step waits on the provider is not put back by it", async () => {
+    // Opus review: memberships were judged on the summaries read before the
+    // mailbox relist, a provider call that may wait on Gmail's quota.
+    const h = harness({ threads: inboxThreads(3) });
+    await h.cache.window(win({ limit: 10 }));
+    await settle(h);
+    h.f.deliver("t3", arrival(8));
+    const held = h.f.holdNext("listMailboxes", "background");
+    const step = h.cache.sync();
+    await held.reached;
+    await h.cache.apply(["t3"], { kind: "archive" });
+    held.release();
+    await step;
+    expect(ids(await h.cache.window(win({ limit: 10 })))).toEqual(["t2", "t1"]);
+    await settle(h);
+  });
+
+  test("new mail is read by the step it arrives in, whatever state the queries are in", async () => {
+    const h = harness({ threads: inboxThreads(3) });
+    await h.cache.window(win({ limit: 10 }));
+    await settle(h);
+    // Held back, so the summary can only come from the step itself.
+    await t.db.execute(sql`delete from mail_queries`);
+    h.f.deliver("t9", arrival(9));
+    await h.cache.sync();
+    const stored = (
+      await t.db.execute(
+        sql`select thread_id from mail_threads where thread_id = 't9'`,
+      )
+    ).rows;
+    expect(stored.length).toBe(1);
+    await settle(h);
+  });
+
+  test("a step leaves no locally maintained query unverified: it is re-listed with nobody reading", async () => {
+    const h = harness({ threads: inboxThreads(3) });
+    await h.cache.window(win({ limit: 10 }));
+    await settle(h);
+    // Mail an earlier step skipped: the cursor past it, the query unverified.
+    h.f.deliver("t8", arrival(8));
+    await t.db.execute(
+      sql`update mail_accounts set cursor = ${await h.f.provider.currentCursor()}`,
+    );
+    await t.db.execute(sql`update mail_queries set verified_cursor = null`);
+    await h.cache.sync();
+    const [q] = (await t.db.execute(sql`select query_id from mail_queries`))
+      .rows as { query_id: number }[];
+    await h.cache.relistSettled(q!.query_id);
+    const after = await cursors();
+    expect(after.queries).toEqual([after.account]);
+    h.resetCalls();
+    expect(ids(await h.cache.window(win({ limit: 10 })))).toEqual([
+      "t8",
+      "t3",
+      "t2",
+      "t1",
+    ]);
+    expect(h.count("listMessages")).toBe(0);
+    await settle(h);
+  });
+
   test("a burst of signals folds: one step running, one trailing", async () => {
     const h = harness({ threads: inboxThreads(2) });
     await h.cache.window(win({ limit: 10 }));
