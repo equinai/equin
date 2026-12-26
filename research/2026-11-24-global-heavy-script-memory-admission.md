@@ -197,6 +197,13 @@ is inside the tolerance of the measured 17.1 GB mean), it changes when a
 nightly job is scheduled on small hosts (`cannotRunHere` reads the units),
 and a host with no records needs a seed either way. Filed as a follow-up.
 
+**Done 2026-12-26** (`measuredRigidShare`), when the check failed at a 21.7 GB
+mean: the oracle grows with the source (0.19–0.21 GB per MB over 37 runs). One
+thing the plan above missed: 21.7 GB is 7 quanta, one more than the 64 GB
+host's background lane holds, so re-deriving the constant, or deriving the
+units alone, would have unscheduled the job there. Slots are now capped at the
+lane, and whether a host can hold the work is judged in bytes.
+
 **Can a rigid holder be under-booked by construction? Before this change,
 yes, three ways; one is left.**
 

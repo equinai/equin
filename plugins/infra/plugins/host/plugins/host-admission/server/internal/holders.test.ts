@@ -3,7 +3,11 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { listCpuHolders, publishCpuHolder } from "./holders";
+import {
+  listCpuHolders,
+  publishCpuHolder,
+  rigidShareFromPeaks,
+} from "./holders";
 
 const dirs: string[] = [];
 function scratch(): AppPath {
@@ -58,4 +62,33 @@ test("a missing directory lists no holder", async () => {
   expect(await listCpuHolders(join(scratch(), "absent") as AppPath)).toEqual(
     [],
   );
+});
+
+test("a rigid holder's slots and reservation follow its recorded peaks, the seed only without them", () => {
+  const mac64 = { cpus: 18, ramBytes: 64 * 2 ** 30 };
+  const seed = 22.1e9;
+  const tenOf = (bytes: number) => Array.from({ length: 10 }, () => bytes);
+  expect(rigidShareFromPeaks([], seed, mac64)).toEqual({
+    fits: true,
+    units: 6,
+    weightBytes: seed,
+    basis: "seed",
+  });
+  // Fewer than ten records never lower the seed…
+  expect(
+    rigidShareFromPeaks(tenOf(16e9).slice(1), seed, mac64).weightBytes,
+  ).toBe(seed);
+  // …but two of them above it raise it; one alone does not.
+  expect(rigidShareFromPeaks([28e9, 16e9, 29e9], seed, mac64)).toMatchObject({
+    weightBytes: 28e9,
+    basis: "measured",
+  });
+  expect(rigidShareFromPeaks([28e9, 16e9], seed, mac64).weightBytes).toBe(seed);
+  expect(rigidShareFromPeaks(tenOf(16e9), seed, mac64)).toEqual({
+    fits: true,
+    units: 5,
+    weightBytes: 16e9,
+    basis: "measured",
+  });
+  expect(rigidShareFromPeaks(tenOf(40e9), seed, mac64).fits).toBe(false);
 });

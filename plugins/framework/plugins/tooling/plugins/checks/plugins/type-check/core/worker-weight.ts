@@ -83,58 +83,48 @@ export const TYPE_CHECK_LIGHT_UNITS = Math.ceil(
 );
 
 /**
- * The type-check BACKSTOP's peak physical footprint: a `dual` run
- * (`plugins/backstop`), the worker whose oracle is one fresh whole program
- * over every root (`../shared/full-check-process.ts`). The oracle is never
- * batched — a whole program is what makes it the cold ground truth — so it is
- * the largest thing the type check builds, and no K bounds it.
+ * What the type-check BACKSTOP is taken to weigh on a host that has not
+ * measured it yet: a `dual` run (`plugins/backstop`), whose oracle is one
+ * fresh whole program over every root (`../shared/full-check-process.ts`). The
+ * oracle is never batched — a whole program is what makes it the cold ground
+ * truth — so it is the largest thing the type check builds, and no K bounds it.
  *
- * It ran inside the worker, stacked on what the worker held of its walks,
- * admitted at the worker's weight (2 units): the holder-peak ledger read its
- * process tree at 14.9–21.3 GB on each of six nights (2026-11-14..19), and
- * `sample` read the worker at 16.8 GB peak footprint with the host swapping
- * (2026-11-20). Now the oracle has a process of its own, run before the walks,
- * so the tree peak is the larger phase, not the sum.
+ * A SEED, not the weight: while a host has ten runs recorded in the last 14
+ * days, their slots come from those records (host-admission's `measuredRigidShare`), as their
+ * reservation already did. It decides two things only: the runs of a host
+ * with fewer records, and whether a host is large enough for the nightly job to be
+ * scheduled. Stale, it schedules the job on a host the oracle has outgrown,
+ * whose runs then fail saying what machine they need: at ~0.14 GB a day from
+ * 22 GB, a 48 GB host (25.2 GB) from about mid-January 2027, a 64 GB one
+ * (32.4 GB) from about March.
  *
- * MEASURED 2026-11-20, the oracle alone (cold, heap paced at 4 GB, 18,280
- * sources), n = 3: 16.8, 16.1 and 15.7 GB peak footprint, 238–338 CPU-s.
- * Split by phase: `createProgram` 3.4 GB (2.4 GB live heap), the semantic
- * check of every file 15.0 GB (10.5 GB live: the checker's types for the
- * whole repo at once), the per-file `.d.ts` emit a transient +1 GB. So the
- * cost IS the whole program — what makes the oracle the oracle — not
- * anything held beside it, and K cannot bound it. In the real dual run the
- * worker's own peak was 1.8 GB (its walks, after the oracle) and its batches
- * 5.2 GB at once. The weight is the record's definition of a dual run's tree
- * (`backstopTreePeak`: worker + oracle, an upper bound): 16.2 GB oracle mean
- * + 1.8 GB worker = 18.0 GB, 5 units of 3.6 GB.
+ * From the record of 2026-12-26: the reservation (`holderReserve`) of the last
+ * 14 days' runs on the 64 GB host, 19.9–22.5 GB.
  *
- * Every dual run appends its measurement (`fullCheckBytes`) to the worker
- * memory log, and `type-check:worker-weight-measured` holds this value to the
- * last 14 days' mean, as it holds the worker's.
+ * Why it is not a constant weight any more: the oracle grows with the repo.
+ * Over 37 nightly runs (2026-11-20 → 12-26) its peak was 0.19–0.21 GB per MB
+ * of `.ts`/`.tsx` source throughout, while the source went 80.6 → 106.5 MB and
+ * the peak 15.7 → 20.9–22.1 GB. Split by phase on 2026-11-20 (18,280 sources):
+ * `createProgram` 3.4 GB, the semantic check of every file 15.0 GB (the
+ * checker's types for the whole repo at once), the `.d.ts` emit +1 GB.
  */
-export const TYPE_CHECK_BACKSTOP_PEAK_BYTES = 18.0e9;
+export const TYPE_CHECK_BACKSTOP_SEED_BYTES = 22.1e9;
 
 /**
- * The grant units a dual run spends: its peak in the host's quantum, rounded
- * up — derived, like `TYPE_CHECK_WORKER_UNITS`.
- */
-export const TYPE_CHECK_BACKSTOP_UNITS = Math.ceil(
-  TYPE_CHECK_BACKSTOP_PEAK_BYTES / PER_UNIT_BYTES,
-);
-
-/**
- * The units a worker weighs, by the pool that admits it: a light run
- * (`type-check-light`) its small programs; a heavy one by `mode` — a `dual`
- * run carries its whole-program oracle, every other mode only batched
- * programs. The one place a spawner reads its weight from, so a run cannot be
- * admitted at another's.
+ * The units a worker spends of a grant holding `granted`, by the pool that
+ * admits it: a light run (`type-check-light`) its small programs; a heavy one
+ * by `mode` — a `dual` run is its holder's whole work and was admitted at its
+ * own measured weight (`plugins/backstop`), so it spends the whole grant;
+ * every other mode only batched programs. The one place a spawner reads its
+ * weight from, so a run cannot be admitted at another's.
  */
 export function typeCheckWorkerUnits(
   mode: TscMode,
   pool: "light" | "heavy",
+  granted: number,
 ): number {
   if (pool === "light") return TYPE_CHECK_LIGHT_UNITS;
-  return mode === "dual" ? TYPE_CHECK_BACKSTOP_UNITS : TYPE_CHECK_WORKER_UNITS;
+  return mode === "dual" ? granted : TYPE_CHECK_WORKER_UNITS;
 }
 
 /**

@@ -509,15 +509,38 @@ the returned `slots` in an in-process `createSemaphore(slots)`
   ledger records — reserve it only `units × PER_UNIT_BYTES` of that short
   grant; a rigid share is reserved its whole weight from its first run.
   Background lane only; a `min` above the lane's static window on this host
-  (`backgroundLimit`) throws rather than wait for ever — `withHostGrant`
-  first, in the words of `rigidShareFit` (core: does a rigid share of N slots
-  EVER fit this lane here, and if not, the smallest machine it needs — 5
-  background slots need ≥ 47 GB of RAM and 7 cores). That verdict is a static
-  fact of the host, so whatever SCHEDULES such work reads it once instead of
-  failing every run: a supervised job declares `hostShare` and, where it does
-  not fit, `cannotRunHere` (`infra/jobs`) keeps it unscheduled and says why in
-  the Background catalog. A host that fits statically still waits for the
-  measured window like any acquire.
+  (`backgroundLimit`) throws rather than wait for ever, in the words of
+  `rigidShareFit`.
+- **A rigid holder's slots follow its measured peaks** (`measuredRigidShare({
+  work, seedBytes })`, server): the reservation its work's ledger gives
+  (`holderReserve`) is both what the share is reserved (`weightBytes`) and, in
+  quanta, how many slots it takes. No declared count, so nothing drifts from
+  the work; `seedBytes` stands in while the host has under 10 records, unless
+  two of them peaked above it. Slots
+  are capped at the background lane (core's `rigidWeightShare`): the lane says
+  how many slots background may take, not how large one holder may be. Whether
+  a host can EVER hold it is asked in bytes, against the whole fleet budget
+  (`B` quanta). Asked in slots, the backstop's 21.7 GB mean was one slot over
+  the 64 GB host's lane (6 × 3.6 = 21.6 GB), and its nightly job would have
+  been unscheduled on the machine that ran it every night (2026-12-26). That
+  verdict is a static fact of the host, so a supervised job declares
+  `hostShare: { weightBytes }` and, where it does not fit, `cannotRunHere`
+  (`infra/jobs`) keeps it unscheduled and says why in the Background catalog.
+  A host that fits statically still waits for the measured window like any
+  acquire. Limits:
+  - The window is counted in slots, so a holder capped at the lane can be
+    admitted on less free room than its weight while interactive slots are
+    held (a 22 GB one on 18 GB), a gap that grows with the holder; it is
+    reserved its whole weight from that moment.
+  - A holder that takes the whole lane waits until every other background
+    holder has left, with the slots it gathered held, and runs alone in the
+    lane: 6 slots for the backstop, where a declared 5 let one more in (4 of
+    its 18 runs before 2026-12-26 overlapped another background holder at
+    their first reading).
+  - The schedule verdict reads the declared weight, not the ledger, so work
+    that outgrows a host already running it fails at each run, in words. A
+    refused run records nothing, so once the old records leave the 14-day
+    window the seed is back and a run or two are admitted under-booked.
 - `grant.run(fn)` — spend one unit through the in-process semaphore. Every heavy
   child (a type-check worker, tsc, vite, the Chromium suite) goes through it.
   `grant.run(fn, { units })` spends more than one — see *Weighted spend* below.
@@ -670,6 +693,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `HostPool`
     - `HostPoolSpec`
     - `InheritSlot`
+    - `MeasuredRigidShare`
     - `PoolHolder`
     - `PoolOccupancy`
     - `RepoPushLock`
@@ -684,6 +708,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `inheritedGrant`
     - `listCpuHolders`
     - `listWorksFor`
+    - `measuredRigidShare`
     - `publishFleetMemory`
     - `publishWorksFor`
     - `pushPool`
@@ -720,11 +745,13 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `Lane`
     - `Priority`
     - `RigidShareFit`
+    - `RigidWeightShare`
     - `UnmeasuredCause`
     - `WorksForMarker`
   - Exports (values):
     - `admissionSlots`
     - `admittedSinceReading`
+    - `corroboratedPeak`
     - `cpuBudget`
     - `CpuHolderMarkerSchema`
     - `describeE2eHolders`
@@ -756,6 +783,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `PER_UNIT_BYTES`
     - `rawFleetCeiling`
     - `rigidShareFit`
+    - `rigidWeightShare`
     - `shareReserve`
     - `unmeasuredWindow`
     - `WorksForMarkerSchema`

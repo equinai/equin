@@ -6,6 +6,7 @@ export type {
   HostFacts,
   HostPoolId,
   RigidShareFit,
+  RigidWeightShare,
 } from "./internal/budget";
 export {
   E2E_CALL_SLOTS,
@@ -19,6 +20,7 @@ export {
   cpuBudget,
   grantPriority,
   rigidShareFit,
+  rigidWeightShare,
 } from "./internal/budget";
 export type { Grant, GrantHooks, GrantShare } from "./internal/grant";
 export {
@@ -28,6 +30,7 @@ export {
 } from "./internal/e2e-holders";
 export type { E2eHolderMarker } from "./internal/e2e-holders";
 export {
+  corroboratedPeak,
   CpuHolderMarkerSchema,
   HOLDER_PEAK_WINDOW_MS,
   HolderPeakRecordSchema,

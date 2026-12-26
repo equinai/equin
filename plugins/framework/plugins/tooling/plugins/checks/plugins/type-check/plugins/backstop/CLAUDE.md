@@ -16,19 +16,22 @@ file.
 - Reproduce by hand with `../../scripts/dual-check.ts` on the trees before and
   after the commit in question.
 - Main only (a scheduled job's default), in a supervised child: a background
-  grant of the DUAL weight (`typeCheckWorkerUnits("dual", "heavy")`, from the measured
-  `TYPE_CHECK_BACKSTOP_PEAK_BYTES` — the oracle is one unbatched whole program,
-  far heavier than a batched worker), then a worker slot. The grant is RIGID
-  (`min: max`): unlike a batched worker the oracle cannot shrink to a short
-  grant, so it waits for its whole weight rather than run ~16 GB on a share of
-  a few — and an inherited grant smaller than the weight is refused. The job
-  declares that share (`hostShare`), so on a machine whose background lane
-  can never hold it (under ~47 GB of RAM: a 16, 32 or 36 GB Mac) it is never
-  scheduled, and Debug → Background activity says what it needs, instead of
+  grant sized from what its own earlier runs peaked at (host-admission's
+  `measuredRigidShare`, over the holder-peak ledger; at most the whole
+  background lane), then a worker slot. The oracle is one unbatched whole
+  program, far heavier than a batched worker, and grows with the repo (~0.2 GB
+  per MB of source), so no constant states its weight:
+  `TYPE_CHECK_BACKSTOP_SEED_BYTES` stands in only on a host with under ten
+  recorded runs. The grant is RIGID (`min: max`): unlike a batched worker the
+  oracle cannot shrink to a short grant, so it waits for its whole share — and
+  an inherited grant smaller than it is refused. The job declares the seed
+  (`hostShare`), so on a machine that can never hold it (under ~47 GB of RAM: a
+  16, 32 or 36 GB Mac) it is never scheduled, and Debug → Background activity
+  says what it needs, instead of
   failing every night. Not part of any
   build. Its run is recorded in the worker memory log like every worker's
-  (`spawnTypeCheckWorker`), with the oracle's footprint, and
-  `type-check:worker-weight-measured` holds the weight to it. The transcript's
+  (`spawnTypeCheckWorker`), with the oracle's footprint. The transcript's
+  `backstop share: …` line says what it was admitted at, and its
   `backstop at …` line prints the worker's, the oracle's and the batches'
   peaks.
 - The child is the `./equin type-check-backstop` command (`cli/`), not a

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CLI_NAME } from "@plugins/framework/plugins/cli/plugins/cli-name/core";
-import { typeCheckWorkerUnits } from "@plugins/framework/plugins/tooling/plugins/checks/plugins/type-check/core";
+import { TYPE_CHECK_BACKSTOP_SEED_BYTES } from "@plugins/framework/plugins/tooling/plugins/checks/plugins/type-check/core";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { defineSupervisedJob } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
 import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
@@ -35,11 +35,11 @@ const backstopLog = defineLogSink({
  *
  * `runAttempts: 1`: the next daily tick is the retry.
  *
- * `hostShare`: the child takes a RIGID background share of the dual weight
- * (`../../cli/run.ts`, the same `typeCheckWorkerUnits("dual", "heavy")`). On a machine
- * whose background lane can never hold it (under ~47 GB of RAM: a 16, 32 or 36 GB
- * Mac) the job is never scheduled and the Background catalog says what it
- * needs — not a failed run every night.
+ * `hostShare`: the child takes a RIGID background share, sized from its
+ * recorded peaks (`../../cli/run.ts`). On a machine that can never hold the
+ * seed weight (under ~47 GB of RAM: a 16, 32 or 36 GB Mac) the job is never
+ * scheduled and the Background catalog says what it needs — not a failed run
+ * every night.
  */
 export const typeCheckBackstopJob = defineSupervisedJob({
   name: "type-check.backstop",
@@ -57,10 +57,7 @@ export const typeCheckBackstopJob = defineSupervisedJob({
   },
   schedule: { cron: "30 4 * * *" }, // daily at 04:30 UTC; main only
   runAttempts: 1,
-  hostShare: {
-    lane: "background",
-    units: typeCheckWorkerUnits("dual", "heavy"),
-  },
+  hostShare: { weightBytes: TYPE_CHECK_BACKSTOP_SEED_BYTES },
   argv: () => ({
     argv: [`./${CLI_NAME}`, "type-check-backstop"],
     cwd: REPO_ROOT,

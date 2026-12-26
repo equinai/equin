@@ -439,12 +439,9 @@ export function laneSplit(B: number): CpuBudget {
  * background lane's `backgroundLimit`, the interactive lane's whole `B`) is
  * the most it can ever hold, whatever the measured memory window does.
  *
- * Read once by whatever schedules such work (`defineSupervisedJob`'s
- * `hostShare`), so a host too small for it shows that as a fact about the
- * host — the job never scheduled, the reason in words — instead of a run that
- * fails every time it is tried. The acquire still refuses the same share
- * loudly (`AcquireHooks.min` above the lane's window), so a scheduler that
- * skipped this question fails at its first run, never waits for ever.
+ * `withHostGrant` asks it before any wait, so a share that can never be
+ * granted is refused loudly, in words. Work that knows its weight asks
+ * `rigidWeightShare` instead, whose slots always fit the lane.
  */
 export type RigidShareFit =
   | { fits: true }
@@ -482,10 +479,6 @@ export function rigidShareFit(
   let B = 1;
   while (laneCeiling(lane, B) < units) B++;
   const needs: HostFacts = { cpus: B, ramBytes: (B * PER_UNIT_BYTES) / 0.5 };
-  // Binary gigabytes, as the OS sells and shows them ("a 16 GB Mac"): the
-  // need rounded up, what the host has rounded to the nearest.
-  const gb = (bytes: number, round: (n: number) => number): string =>
-    `${round(bytes / 2 ** 30)} GB`;
   return {
     fits: false,
     lane,
@@ -493,8 +486,70 @@ export function rigidShareFit(
     ceiling,
     needs,
     words:
-      `needs a machine with at least ${gb(needs.ramBytes, Math.ceil)} of RAM and ${needs.cpus} cores ` +
-      `(${units} ${lane} slots at once); this one has ${gb(host.ramBytes, Math.round)} and ${host.cpus} cores, ` +
+      `${needsWords(needs)} (${units} ${lane} slots at once); ${hasWords(host)}, ` +
       `so its ${lane} lane never holds more than ${ceiling}`,
+  };
+}
+
+// Binary gigabytes, as the OS sells and shows them ("a 16 GB Mac"): the need
+// rounded up, what the host has rounded to the nearest.
+const needsWords = (needs: HostFacts): string =>
+  `needs a machine with at least ${Math.ceil(needs.ramBytes / 2 ** 30)} GB of RAM and ${needs.cpus} cores`;
+const hasWords = (host: HostFacts): string =>
+  `this one has ${Math.round(host.ramBytes / 2 ** 30)} GB and ${host.cpus} cores`;
+
+/**
+ * The background share of ONE holder that weighs `weightBytes` and cannot
+ * narrow, on a host: the slots it takes, or why this host can never run it.
+ */
+export type RigidWeightShare =
+  | {
+      fits: true;
+      /** Its weight in quanta, never above the background lane's window. */
+      units: number;
+    }
+  | { fits: false; needs: HostFacts; words: string };
+
+/**
+ * Slots and memory are two questions, answered apart:
+ *
+ * - **Can this host ever hold it?** In BYTES, against the whole fleet's budget
+ *   (`B` quanta): a running holder is charged what it measures, so its weight
+ *   comes out of that budget, whichever lane it is in.
+ * - **How many slots?** Its weight in quanta, capped at the background lane:
+ *   the lane's width is how many slots background may take from interactive
+ *   work, not how large one holder may be. A holder heavier than the lane's
+ *   quanta takes the whole lane, and is reserved its whole weight beside it
+ *   (`withHostGrant`'s `weightBytes`).
+ *
+ * Asked in slots alone, a holder one byte over the lane's quanta "never fits":
+ * on a 64 GB host (lane 6, 21.6 GB) the type-check backstop, which had been
+ * running there nightly, would have been unscheduled for good at a 21.7 GB
+ * mean (2026-12-26).
+ */
+export function rigidWeightShare(
+  weightBytes: number,
+  host: HostFacts = thisHost(),
+): RigidWeightShare {
+  if (!Number.isFinite(weightBytes) || weightBytes <= 0) {
+    throw new Error(
+      `rigidWeightShare: weightBytes must be a positive number, got ${String(weightBytes)}`,
+    );
+  }
+  const quanta = Math.ceil(weightBytes / PER_UNIT_BYTES);
+  const { B, backgroundLimit } = cpuBudget(host);
+  if (quanta <= B)
+    return { fits: true, units: Math.min(quanta, backgroundLimit) };
+  const needs: HostFacts = {
+    cpus: quanta,
+    ramBytes: (quanta * PER_UNIT_BYTES) / 0.5,
+  };
+  const gb = (bytes: number): string => `${(bytes / 1e9).toFixed(1)} GB`;
+  return {
+    fits: false,
+    needs,
+    words:
+      `${needsWords(needs)} (one process of ${gb(weightBytes)}); ${hasWords(host)}, ` +
+      `so agent work there never holds more than ${gb(B * PER_UNIT_BYTES)}`,
   };
 }

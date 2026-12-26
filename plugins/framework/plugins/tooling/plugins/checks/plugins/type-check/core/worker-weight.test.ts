@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   TYPE_CHECK_FULL_PROFILE,
   TYPE_CHECK_ONE_UNIT_PROFILE,
-  TYPE_CHECK_BACKSTOP_UNITS,
   TYPE_CHECK_LIGHT_UNITS,
   TYPE_CHECK_WORKER_UNITS,
   typeCheckProfileFor,
@@ -14,13 +13,13 @@ describe("typeCheckWorkerUnits", () => {
     // On a 2-unit build grant a light run must fit beside another heavy
     // child's unit, not wait for the whole grant (report-1796865882-st0x92).
     expect(TYPE_CHECK_LIGHT_UNITS).toBe(1);
-    expect(typeCheckWorkerUnits("keyed", "light")).toBe(1);
-    expect(typeCheckWorkerUnits("keyed", "heavy")).toBe(
+    expect(typeCheckWorkerUnits("keyed", "light", 5)).toBe(1);
+    expect(typeCheckWorkerUnits("keyed", "heavy", 5)).toBe(
       TYPE_CHECK_WORKER_UNITS,
     );
-    expect(typeCheckWorkerUnits("dual", "heavy")).toBe(
-      TYPE_CHECK_BACKSTOP_UNITS,
-    );
+  });
+  test("a dual run spends its holder's whole grant", () => {
+    expect(typeCheckWorkerUnits("dual", "heavy", 6)).toBe(6);
   });
 });
 

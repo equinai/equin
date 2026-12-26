@@ -9,8 +9,8 @@
 // In its own process it holds nothing else, its footprint is measured apart
 // (`peakFootprint: "report"`), and the worker spawns it FIRST, while it holds
 // nothing of its walks either — so the run's peak is the larger of the two,
-// never their sum. The backstop's weight is sized from that measurement
-// (`TYPE_CHECK_BACKSTOP_PEAK_BYTES`, `../core/worker-weight.ts`).
+// never their sum. The backstop's share follows its recorded peaks
+// (host-admission's `measuredRigidShare`).
 
 import { writeFileSync } from "fs";
 import { fileURLToPath } from "url";

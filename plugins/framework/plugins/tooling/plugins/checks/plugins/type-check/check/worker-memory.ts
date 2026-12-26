@@ -23,8 +23,6 @@ import type {
   CheckResult,
 } from "@plugins/framework/plugins/tooling/core";
 import {
-  TYPE_CHECK_BACKSTOP_PEAK_BYTES,
-  TYPE_CHECK_BACKSTOP_UNITS,
   TYPE_CHECK_LIGHT_PEAK_BYTES,
   TYPE_CHECK_LIGHT_UNITS,
   TYPE_CHECK_WORKER_PEAK_BYTES,
@@ -64,21 +62,6 @@ export function heavyTreePeak(r: WorkerMemoryRecord): number | null {
 export function lightTreePeak(r: WorkerMemoryRecord): number | null {
   if (r.admission !== "light" || (r.mode ?? "keyed") !== "keyed") return null;
   return r.workerBytes;
-}
-
-/**
- * A dual run's tree peak, as the backstop's weight is defined: the larger of
- * its two phases — the oracle process beside the worker (spawned first, while
- * the worker holds nothing of its walks; the worker's own LIFETIME peak is
- * added all the same, so an upper bound), and the worker beside its batches.
- * Null for any run that is not a dual one with its oracle measured.
- */
-export function backstopTreePeak(r: WorkerMemoryRecord): number | null {
-  if (r.mode !== "dual" || r.fullCheckBytes === undefined) return null;
-  return Math.max(
-    r.workerBytes + r.fullCheckBytes,
-    r.workerBytes + (r.batches?.concurrentBytes ?? 0),
-  );
 }
 
 /** How far a declared constant may sit from the measured mean before it is stale. */
@@ -158,24 +141,8 @@ export function judgeWorkerWeight(
 }
 
 /**
- * The verdict on the backstop's declared peak, given the dual runs' tree
- * peaks. Pure. Its units are derived from the peak and the quantum, so only
- * the peak is judged here: the quantum is the fleet's, calibrated on the
- * worker above.
- */
-export function judgeBackstopWeight(
-  peaks: readonly number[],
-  peakBytes: number,
-): CheckResult {
-  return judgeDeclaredPeak(peaks, peakBytes, {
-    constant: "TYPE_CHECK_BACKSTOP_PEAK_BYTES",
-    what: "dual (backstop) type-check runs (larger of oracle or batches, beside the worker)",
-  });
-}
-
-/**
  * The verdict on the light run's declared peak, given the light runs' peaks.
- * Pure. Like the backstop's, its units are derived from the peak and the
+ * Pure. Its units are derived from the peak and the
  * fleet's quantum, so only the peak is judged.
  */
 export function judgeLightWeight(
@@ -231,7 +198,7 @@ const peaksOf = (
 /**
  * The weights' verdicts as one: any real failure fails (all of them named);
  * otherwise a weight judged ok passes the check even while another is still
- * short of samples (the backstop's, for its first days: it runs once a day);
+ * short of samples;
  * inconclusive only when no weight could be judged at all.
  */
 export function combineVerdicts(verdicts: readonly CheckResult[]): CheckResult {
@@ -254,7 +221,7 @@ export function combineVerdicts(verdicts: readonly CheckResult[]): CheckResult {
 export const workerWeightCheck: Check = {
   id: "type-check:worker-weight-measured",
   description:
-    "The type-check worker's declared peak (TYPE_CHECK_WORKER_PEAK_BYTES), host admission's RAM quantum per unit it spends (PER_UNIT_BYTES), the light run's declared peak (TYPE_CHECK_LIGHT_PEAK_BYTES) and the backstop's declared peak (TYPE_CHECK_BACKSTOP_PEAK_BYTES) each agree within 20 % with the last 14 days of measured footprints on this host.",
+    "The type-check worker's declared peak (TYPE_CHECK_WORKER_PEAK_BYTES), host admission's RAM quantum per unit it spends (PER_UNIT_BYTES) and the light run's declared peak (TYPE_CHECK_LIGHT_PEAK_BYTES) each agree within 20 % with the last 14 days of measured footprints on this host.",
   // About this machine's record of runs, not the tree: every checkout's runs
   // land in the one host log.
   scope: "host",
@@ -270,7 +237,6 @@ export const workerWeightCheck: Check = {
       `peak:${TYPE_CHECK_WORKER_PEAK_BYTES}`,
       `units:${TYPE_CHECK_WORKER_UNITS}`,
       `light:${TYPE_CHECK_LIGHT_PEAK_BYTES}:${TYPE_CHECK_LIGHT_UNITS}`,
-      `backstop:${TYPE_CHECK_BACKSTOP_PEAK_BYTES}:${TYPE_CHECK_BACKSTOP_UNITS}`,
       `unit:${PER_UNIT_BYTES}`,
     ].join("\n");
   },
@@ -285,10 +251,6 @@ export const workerWeightCheck: Check = {
       judgeLightWeight(
         peaksOf(records, lightTreePeak),
         TYPE_CHECK_LIGHT_PEAK_BYTES,
-      ),
-      judgeBackstopWeight(
-        peaksOf(records, backstopTreePeak),
-        TYPE_CHECK_BACKSTOP_PEAK_BYTES,
       ),
     ]);
   },

@@ -421,7 +421,7 @@ const check: Check = {
         // grant's lane — `type-check-light` for a run whose programs stay
         // small, else `type-check-worker`; the memory bound the grant's
         // clamped weight could not express — then
-        // its pool's weight (`typeCheckWorkerUnits(mode, pool)`) of the CPU grant the invoking
+        // its pool's weight (`typeCheckWorkerUnits(mode, pool, granted)`) of the CPU grant the invoking
         // build/check/push already holds (`ctx.grant`). The worker runs in the
         // foreground as the slot's holder, whatever the lane.
         // The record phase runs INSIDE the spawn's `consume`, so the worker's

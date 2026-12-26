@@ -379,7 +379,7 @@ export interface TypeCheckWorkerResult {
    * `dual` mode only: the oracle's own process (`../shared/full-check-process.ts`)
    * — one fresh whole program, run before the walks — its CPU and its peak
    * physical footprint. What the backstop's weight is measured on
-   * (`TYPE_CHECK_BACKSTOP_PEAK_BYTES`). Null in every other mode.
+   * (`plugins/backstop`). Null in every other mode.
    */
   fullCheckProcess: {
     cpuSeconds: number;

@@ -181,7 +181,7 @@ function heavyFromTheStart(
  *    16 min behind whole-tree runs on the heavy pool's one background slot;
  * 2. `typeCheckWorkerUnits(tscMode, pool)` of the holder's grant — the CPU
  *    share (a light run weighs its small programs, `TYPE_CHECK_LIGHT_UNITS`;
- *    a dual run its whole-program oracle, `TYPE_CHECK_BACKSTOP_UNITS`). A set
+ *    a dual run, admitted at its own weight, the whole grant). A set
  *    larger than `TYPE_CHECK_BATCH_FILES` is checked in batch processes the
  *    worker runs one at a time, inside the same share
  *    (research/2026-10-23-global-type-check-bounded-batches.md).
@@ -285,8 +285,8 @@ export async function spawnTypeCheckWorker<T>(
             };
           },
           // A light run weighs its small programs; a heavy one its batches,
-          // a dual one its whole-program oracle.
-          { units: typeCheckWorkerUnits(tscMode, kind) },
+          // a dual one the whole grant its oracle was admitted on.
+          { units: typeCheckWorkerUnits(tscMode, kind, grant.units) },
         );
       },
       { lane: grant.lane },
@@ -382,8 +382,7 @@ export async function spawnTypeCheckWorker<T>(
 }
 
 /**
- * The run's memory, as a host record: what the worker's and the backstop's
- * grant weights and host admission's RAM quantum are judged against
+ * The run's memory, as a host record: what the worker's grant weight and host admission's RAM quantum are judged against
  * (`type-check:worker-weight-measured`). Here, where every worker starts, so
  * no caller's runs are missing from it. A run with any part unmeasured
  * records nothing: a partial peak would read as a small one. A failed append

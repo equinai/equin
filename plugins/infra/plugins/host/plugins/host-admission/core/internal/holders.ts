@@ -35,7 +35,7 @@ export const HOLDER_WORK = [
   "push",
   /** A supervised job body or a CLI exec context (`admitBackground`): one unit. */
   "job",
-  /** The type-check backstop's dual-mode worker run (`TYPE_CHECK_BACKSTOP_UNITS`). */
+  /** The type-check backstop's dual-mode worker run (`measuredRigidShare`). */
   "type-check-backstop",
   /**
    * A plain `./equin run` script whose own recent runs peaked at a quantum or
@@ -218,6 +218,15 @@ export function holderReserve(
     basis: "measured",
     samples: peaks.length,
   };
+}
+
+/**
+ * The largest peak at least `HOLDER_PEAK_CORROBORATION` holders reached: what
+ * a work too young for a reservation of its own (`MIN_HOLDER_PEAKS`) has shown
+ * all the same. Null with fewer holders than that.
+ */
+export function corroboratedPeak(peaks: readonly number[]): number | null {
+  return peaks.length < HOLDER_PEAK_CORROBORATION ? null : quantile(peaks, 1);
 }
 
 /**

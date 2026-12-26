@@ -3,11 +3,20 @@ import {
   readHistory,
 } from "@plugins/infra/plugins/file-sink/core";
 import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import {
+  corroboratedPeak,
   CpuHolderMarkerSchema,
+  HOLDER_PEAK_WINDOW_MS,
   HolderPeakRecordSchema,
+  holderReserve,
+  peaksByWork,
+  rigidWeightShare,
   type CpuHolderMarker,
   type HolderPeakRecord,
+  type HolderWork,
+  type HostFacts,
+  type RigidWeightShare,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { cpuHoldersDir, holderPeaksLogDir } from "../../data-dirs";
 import { listMarkers, publishMarker, type HeldMarker } from "./markers";
@@ -143,4 +152,51 @@ export async function readHolderPeaks(sinceMs: number): Promise<HolderPeaks> {
   // `readHistory` reads newest first; a work's latest holders are its last.
   records.sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   return { records, unreadable };
+}
+
+/** What a rigid holder of one work takes on this host, and what says so. */
+export type MeasuredRigidShare = RigidWeightShare & {
+  /** What it is reserved (`withHostGrant`'s `weightBytes`). */
+  weightBytes: number;
+  /** Where the weight comes from: the work's record, or the seed (too few records, none two of them above it). */
+  basis: "measured" | "seed";
+};
+
+/**
+ * The share a holder of `work` that cannot narrow takes: its slots and its
+ * reservation both derived from what earlier holders of that work were
+ * measured to peak at (the ledger, by the rule every reservation follows:
+ * `holderReserve`), so neither is a declared number that drifts from the work.
+ * `seedBytes` stands in only while this host has too few records, and never
+ * below what two of those few reached.
+ */
+export async function measuredRigidShare(opts: {
+  work: HolderWork;
+  seedBytes: number;
+}): Promise<MeasuredRigidShare> {
+  const now = wallNow("lookback");
+  const { records } = await readHolderPeaks(now - HOLDER_PEAK_WINDOW_MS);
+  return rigidShareFromPeaks(
+    peaksByWork(records, now).get(opts.work) ?? [],
+    opts.seedBytes,
+  );
+}
+
+/** `measuredRigidShare` over the peaks themselves (oldest first). Pure. */
+export function rigidShareFromPeaks(
+  peaks: readonly number[],
+  seedBytes: number,
+  host?: HostFacts,
+): MeasuredRigidShare {
+  const reserve = holderReserve(1, peaks);
+  const recorded =
+    reserve.basis === "measured" ? reserve.bytes : corroboratedPeak(peaks);
+  const measured =
+    recorded !== null && (reserve.basis === "measured" || recorded > seedBytes);
+  const weightBytes = measured ? recorded : seedBytes;
+  return {
+    ...rigidWeightShare(weightBytes, host),
+    weightBytes,
+    basis: measured ? "measured" : "seed",
+  };
 }

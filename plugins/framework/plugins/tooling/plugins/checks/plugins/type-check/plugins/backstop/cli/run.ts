@@ -1,8 +1,8 @@
 import type { CliAction } from "@plugins/framework/plugins/cli/core";
 import { repoProgram } from "@plugins/framework/plugins/tooling/plugins/checks/core";
 import {
+  TYPE_CHECK_BACKSTOP_SEED_BYTES,
   TYPE_CHECK_DIVERGENCE_KIND,
-  typeCheckWorkerUnits,
 } from "@plugins/framework/plugins/tooling/plugins/checks/plugins/type-check/core";
 import { readTypeCheckTree } from "@plugins/framework/plugins/tooling/plugins/checks/plugins/type-check/cli";
 import {
@@ -12,6 +12,7 @@ import {
 import type { Grant } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import {
   inheritedGrant,
+  measuredRigidShare,
   withHostGrant,
 } from "@plugins/infra/plugins/host/plugins/host-admission/server";
 import {
@@ -30,6 +31,8 @@ const MAX_REPORTS = 20;
 
 // A wedge-breaker for one metadata read, not a latency budget.
 const GIT_TIMEOUT_MS = 30_000;
+
+const WORK = "type-check-backstop";
 
 /**
  * One backstop run (the daily `type-check.backstop` job's child, `../server`):
@@ -98,11 +101,20 @@ const run: CliAction<[], object> = async () => {
       },
       report,
     );
-  // What a dual run weighs (its whole-program oracle), never a batched
-  // worker's weight. RIGID: the oracle is one process as large as the whole
-  // program, so unlike a batched worker it cannot shrink to a short grant —
-  // admitted on fewer units, it would take ~16 GB on a share of a few.
-  const units = typeCheckWorkerUnits("dual", "heavy");
+  // What earlier runs peaked at (the seed while this host has too few records), never
+  // a batched worker's weight. RIGID: the oracle is one process as large as
+  // the whole program, so unlike a batched worker it cannot shrink to a short
+  // grant.
+  const share = await measuredRigidShare({
+    work: WORK,
+    seedBytes: TYPE_CHECK_BACKSTOP_SEED_BYTES,
+  });
+  if (!share.fits)
+    throw new Error(`type-check backstop: the oracle ${share.words}`);
+  const { units } = share;
+  console.log(
+    `backstop share: ${units} slot(s), ${formatBytes(share.weightBytes)} reserved (${share.basis === "seed" ? "the seed: too few recorded runs" : "from recorded runs"})`,
+  );
   const inherited = inheritedGrant();
   if (inherited) {
     if (inherited.units < units)
@@ -117,7 +129,8 @@ const run: CliAction<[], object> = async () => {
         priority: "normal",
         max: units,
         min: units,
-        work: "type-check-backstop",
+        weightBytes: share.weightBytes,
+        work: WORK,
       },
       spawn,
     );

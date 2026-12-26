@@ -19,9 +19,10 @@ export {
 } from "./internal/grant";
 export { pushPool, repoPushLock } from "./internal/push";
 export { publishFleetMemory } from "./internal/fleet-memory";
-export type { HolderPeaks } from "./internal/holders";
+export type { HolderPeaks, MeasuredRigidShare } from "./internal/holders";
 export {
   listCpuHolders,
+  measuredRigidShare,
   readHolderPeaks,
   recordHolderPeak,
 } from "./internal/holders";

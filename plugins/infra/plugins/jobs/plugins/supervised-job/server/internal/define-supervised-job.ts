@@ -9,9 +9,8 @@ import {
 } from "@plugins/infra/plugins/jobs/server";
 import type { LogChannel } from "@plugins/primitives/plugins/log-channels/server";
 import {
-  rigidShareFit,
+  rigidWeightShare,
   type HostPoolId,
-  type Lane,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import type { RunTerminal } from "../../core";
 import {
@@ -176,20 +175,20 @@ interface SupervisedJobBase<N extends string, S extends z.ZodType> {
    */
   schedule?: ScheduleSpec;
   /**
-   * The RIGID host `cpu` share the child takes — `units` slots of `lane` at
-   * once, never fewer (`withHostGrant({ lane, max: units, min: units })`):
-   * work whose peak cannot narrow to a short grant, such as the type-check
-   * backstop's whole-program oracle. Declared here so it is decided ONCE
-   * whether this machine can ever grant it (`rigidShareFit`, a static fact of
-   * the host): where it cannot, the job `cannotRunHere` — never scheduled, an
-   * enqueue refused, the Background catalog saying what machine it needs —
-   * instead of a run that fails on the acquire every time it fires.
+   * What the child weighs, when its peak cannot narrow to a short grant (the
+   * type-check backstop's whole-program oracle): it takes a RIGID background
+   * `cpu` share. Declared here so it is decided ONCE whether this machine can
+   * ever hold it (`rigidWeightShare`, a static fact of the host): where it
+   * cannot, the job `cannotRunHere` — never scheduled, an enqueue refused, the
+   * Background catalog saying what machine it needs — instead of a run that
+   * fails on the acquire every time it fires.
    *
-   * Read the units from the same constant the child acquires with, so the
-   * two cannot disagree; if they do, the child's acquire still refuses a
-   * share above the lane's window loudly.
+   * The declared weight decides only that. The child takes its slots and its
+   * reservation from what earlier runs were measured at
+   * (`measuredRigidShare`, this weight as its seed), and refuses loudly if
+   * those outgrew the machine.
    */
-  hostShare?: { lane: Lane; units: number };
+  hostShare?: { weightBytes: number };
 }
 
 /** The two bodies that run ONE child per attempt. */
@@ -617,7 +616,9 @@ export function defineSupervisedJob<N extends string, S extends z.ZodType>(
   }
 
   const fit =
-    spec.hostShare === undefined ? null : rigidShareFit(spec.hostShare);
+    spec.hostShare === undefined
+      ? null
+      : rigidWeightShare(spec.hostShare.weightBytes);
   const common = {
     name: spec.name,
     description: spec.description,

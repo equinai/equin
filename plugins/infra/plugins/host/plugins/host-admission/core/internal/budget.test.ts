@@ -9,6 +9,7 @@ import {
   PER_UNIT_BYTES,
   rawFleetCeiling,
   rigidShareFit,
+  rigidWeightShare,
 } from "./budget";
 
 // `budget.ts` is pure `node:os` arithmetic — it touches no flock file and no
@@ -89,6 +90,25 @@ test("a rigid share within the lane's static window fits", () => {
   expect(rigidShareFit({ lane: "interactive", units: 2 }, mac16).fits).toBe(
     true,
   );
+});
+
+// The lane is how many slots background may take, not how large one holder may
+// be: the backstop's 21.7 GB mean is 7 quanta, one over the 64 GB host's lane.
+test("a holder heavier than the background lane takes the whole lane, up to the fleet's budget", () => {
+  expect(rigidWeightShare(18e9, mac64)).toEqual({ fits: true, units: 5 });
+  expect(rigidWeightShare(21.7e9, mac64)).toEqual({ fits: true, units: 6 });
+  // B = 9: 32.4 GB is the most the fleet may ever hold there.
+  expect(rigidWeightShare(9 * PER_UNIT_BYTES, mac64).fits).toBe(true);
+  expect(rigidWeightShare(9 * PER_UNIT_BYTES + 1, mac64).fits).toBe(false);
+});
+
+test("a weight over the fleet's budget never fits, and names the host it needs", () => {
+  const share = rigidWeightShare(22.1e9, mac16);
+  if (share.fits) throw new Error("expected 22.1 GB not to fit a 16 GB host");
+  expect(rigidWeightShare(22.1e9, share.needs).fits).toBe(true);
+  expect(share.words).toContain("at least 47 GB of RAM and 7 cores");
+  expect(share.words).toContain("this one has 16 GB and 10 cores");
+  expect(() => rigidWeightShare(0, mac64)).toThrow(/positive number/);
 });
 
 // The e2e pool's script slots are one per browser's worth of cores

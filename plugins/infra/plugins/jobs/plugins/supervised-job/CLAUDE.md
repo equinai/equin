@@ -146,12 +146,14 @@ attempt ≥ 2 now throws.
 ### `hostShare`: a rigid share decided once
 
 A child that takes a RIGID host `cpu` share (`withHostGrant({ min: max })`,
-work whose peak cannot narrow) declares it: `hostShare: { lane, units }`.
-`defineSupervisedJob` asks host-admission's `rigidShareFit` once; where this
-machine's lane can never hold it, the job `cannotRunHere` (`infra/jobs`):
+work whose peak cannot narrow) declares its weight: `hostShare: { weightBytes }`.
+`defineSupervisedJob` asks host-admission's `rigidWeightShare` once; where this
+machine can never hold it, the job `cannotRunHere` (`infra/jobs`):
 never scheduled, enqueue refused, the catalog saying what machine it needs.
-The child acquires from the same constant; if the two ever disagree, its
-acquire refuses loudly. Today: the type-check backstop.
+The declared weight decides only that: the child takes its slots and
+reservation from its recorded peaks (`measuredRigidShare`, the same weight as
+its seed) and fails, in words, when they have outgrown the machine. Today: the type-check
+backstop.
 
 ## Across a switch: `acrossSwitch` (required)
 

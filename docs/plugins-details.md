@@ -43835,8 +43835,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `LINT_GROUP_ALL`
                   - `LINT_GROUP_BASE`
                   - `NO_TYPED_PARTS`
-                  - `TYPE_CHECK_BACKSTOP_PEAK_BYTES`
-                  - `TYPE_CHECK_BACKSTOP_UNITS`
+                  - `TYPE_CHECK_BACKSTOP_SEED_BYTES`
                   - `TYPE_CHECK_BATCH_FILES`
                   - `TYPE_CHECK_DIVERGENCE_KIND`
                   - `TYPE_CHECK_FULL_PROFILE`
@@ -49065,6 +49064,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `HostPool`
               - `HostPoolSpec`
               - `InheritSlot`
+              - `MeasuredRigidShare`
               - `PoolHolder`
               - `PoolOccupancy`
               - `RepoPushLock`
@@ -49079,6 +49079,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `inheritedGrant`
               - `listCpuHolders`
               - `listWorksFor`
+              - `measuredRigidShare`
               - `publishFleetMemory`
               - `publishWorksFor`
               - `pushPool`
@@ -49115,11 +49116,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Lane`
               - `Priority`
               - `RigidShareFit`
+              - `RigidWeightShare`
               - `UnmeasuredCause`
               - `WorksForMarker`
             - Exports (values):
               - `admissionSlots`
               - `admittedSinceReading`
+              - `corroboratedPeak`
               - `cpuBudget`
               - `CpuHolderMarkerSchema`
               - `describeE2eHolders`
@@ -49151,6 +49154,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PER_UNIT_BYTES`
               - `rawFleetCeiling`
               - `rigidShareFit`
+              - `rigidWeightShare`
               - `shareReserve`
               - `unmeasuredWindow`
               - `WorksForMarkerSchema`

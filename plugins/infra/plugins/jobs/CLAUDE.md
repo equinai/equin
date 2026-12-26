@@ -57,7 +57,7 @@ once when the job is defined, not a failure to rediscover on every tick:
 share), refuses `enqueue` with the reason, and lists the job in the
 Background catalog as "Never on this machine" with the reason as a fact.
 Nobody writes it by hand today: `defineSupervisedJob` derives it from its
-`hostShare` (host-admission's `rigidShareFit`). A new requirement of the same
+`hostShare` (host-admission's `rigidWeightShare`). A new requirement of the same
 kind derives it the same way — never a run that fails because the host is
 small.
 
