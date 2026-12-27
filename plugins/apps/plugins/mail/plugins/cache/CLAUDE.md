@@ -295,7 +295,11 @@ on main 2026-11-27 01:01–01:11 UTC, while every read answered from the cache
   threads it already moved are notified whatever fails after. Cost: a step
   where nothing moved is one `history.list` (2 units); one where mail moved
   adds the changed threads' summaries (`threads.get` metadata, 40 units
-  each) — a label-only change (an archive, a read, a label: most often the
+  each), none for a thread that only lost messages for good (`dropDeleted`:
+  not cached, nothing to do; every held message deleted, dropped; else
+  re-read. Main, 2026-12-27 08:05 UTC: a step read some 45 uncached threads
+  Gmail had purged, ~1,800 units that stored nothing, and new mail waited a
+  minute behind it, report-1798361695-l0phdh) — a label-only change (an archive, a read, a label: most often the
   echo of Mail's own triage) none: on main 2026-12-02 a step re-read 135
   threads the user had triaged in Mail (5,400 units, ~6 min at background's
   share, starving prefetch, enrichment and the sorting model's reads, and

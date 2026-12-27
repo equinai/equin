@@ -11149,6 +11149,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailQueryColumn`
               - `MailQueryRefusal`
               - `MailQueryRefusalReason`
+              - `MailThreadDeletion`
               - `MailThreadRelabel`
               - `MailWriteTarget`
               - `MessageBody`
@@ -53662,7 +53663,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `gmailPacerMeter`
               - `gmailService`
           - Core:
-            - Uses: `integrations/billing.createRateWindow`
+            - Uses:
+              - `integrations/billing.createRateWindow`
+              - `packages/sleep-clock/history.continuousNow`
             - Exports (types):
               - `BatchRequestPart`
               - `BatchResponsePart`
@@ -57849,6 +57852,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `awakeMsSince`
               - `awakeSpanStart`
+              - `continuousNow`
               - `currentSleepReading`
               - `darkWakeDuring`
               - `inDarkWake`
@@ -57864,6 +57868,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `framework/server-core`
               - `infra/host/machine-sleep`
+              - `integrations/gmail/api`
               - `network/live/change-feed`
         - **`stamp`** — The one way to judge an age on awake time: ClockStamp (a wall instant plus the machine's sleep clock at it — boot and cumulative time asleep), and awakeBetween(from, to) — the wall span between two stamps, the sleep inside it and the awake time left, whichever processes took them; sleptBetween for the sleep alone. Pure and web-safe (no bun:ffi): sleep-clock reads the stamp (clockStampNow), anything stores and compares it. ClockStamp is branded, so an object literal is not one: clockStamp(wallMs, sleep) names two halves read together (a decoded record), unstampedInstant(wallMs) an instant with no sleep reading.
           - Cross-plugin:

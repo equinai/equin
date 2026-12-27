@@ -75,6 +75,7 @@ export {
   type MailCallPriority,
   type MailChanges,
   type MailMessageRelabel,
+  type MailThreadDeletion,
   type MailThreadRelabel,
   type MailFlags,
   type MailWriteTarget,

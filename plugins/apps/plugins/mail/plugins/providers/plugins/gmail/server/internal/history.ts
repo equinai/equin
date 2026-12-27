@@ -3,6 +3,7 @@ import {
   messageId,
   threadVersion,
   type MailMessageRelabel,
+  type MailThreadDeletion,
   type MailThreadRelabel,
   type ThreadId,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
@@ -14,7 +15,9 @@ const DRAFT_LABEL = "DRAFT";
 
 /**
  * What a run of history records (oldest first) changed, as the contract
- * says it: threads to re-read, and threads whose messages only moved labels
+ * says it: threads to re-read, threads that only lost messages for good
+ * (`messagesDeleted`: Gmail emptying trash or spam; a relabel of a message
+ * deleted since counts for nothing), and threads whose messages only moved labels
  * — each changed message's labels as the LAST record naming it gives them
  * (`message.labelIds` of a labelsAdded / labelsRemoved entry: the message's
  * labels after that change; measured on the real account 2026-12-02,
@@ -37,10 +40,17 @@ export class HistoryChanges {
     { version: string; messages: Map<string, readonly string[]> }
   >();
 
+  private readonly deleted = new Map<ThreadId, Set<string>>();
+
   add(rec: GmailHistoryRecord): void {
-    for (const list of [rec.messagesAdded, rec.messagesDeleted])
-      for (const c of list ?? [])
-        this.reread.add(threadOfGmail(c.message.threadId));
+    for (const c of rec.messagesAdded ?? [])
+      this.reread.add(threadOfGmail(c.message.threadId));
+    for (const c of rec.messagesDeleted ?? []) {
+      const thread = threadOfGmail(c.message.threadId);
+      const gone = this.deleted.get(thread);
+      if (gone === undefined) this.deleted.set(thread, new Set([c.message.id]));
+      else gone.add(c.message.id);
+    }
     for (const list of [rec.labelsAdded, rec.labelsRemoved]) {
       for (const c of list ?? []) {
         const thread = threadOfGmail(c.message.threadId);
@@ -62,17 +72,39 @@ export class HistoryChanges {
 
   /** Whether any typed change was read (mailbox counts can move only with one). */
   get any(): boolean {
-    return this.reread.size > 0 || this.relabels.size > 0;
+    return (
+      this.reread.size > 0 || this.relabels.size > 0 || this.deleted.size > 0
+    );
   }
 
+  /** Whether a message of `thread` that is still there moved labels. */
+  private survivorMoved(thread: ThreadId): boolean {
+    const gone = this.deleted.get(thread);
+    const moved = this.relabels.get(thread)?.messages.keys() ?? [];
+    return [...moved].some((id) => !gone?.has(id));
+  }
+
+  /** Re-read: a message added or (un)made a draft, or some lost while others moved. */
   threads(): ThreadId[] {
-    return [...this.reread];
+    const both = [...this.deleted.keys()].filter(
+      (t) => !this.reread.has(t) && this.survivorMoved(t),
+    );
+    return [...this.reread, ...both];
+  }
+
+  deletions(): MailThreadDeletion[] {
+    const out: MailThreadDeletion[] = [];
+    for (const [thread, gone] of this.deleted) {
+      if (this.reread.has(thread) || this.survivorMoved(thread)) continue;
+      out.push({ thread, messages: [...gone].map(messageId) });
+    }
+    return out;
   }
 
   relabeled(): MailThreadRelabel[] {
     const out: MailThreadRelabel[] = [];
     for (const [thread, r] of this.relabels) {
-      if (this.reread.has(thread)) continue;
+      if (this.reread.has(thread) || this.deleted.has(thread)) continue;
       out.push({
         thread,
         version: threadVersion(r.version),

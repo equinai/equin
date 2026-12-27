@@ -103,14 +103,29 @@ export type ConnectedMailAccount =
  * and flags (an archive, a read, a label, a trash — most often the echo of
  * the caller's own write), with each changed message's facts as they now
  * stand: applied over a cached summary holding those messages, no re-read.
- * A message added, deleted or made / unmade a draft is never one: its
- * thread is in `threads` instead.
+ * A message added or made / unmade a draft is never one: its thread is in
+ * `threads` instead (a message deleted: in `deletions`).
  */
 export type MailThreadRelabel = {
   thread: ThreadId;
   /** The thread's version once these changes are applied (the summary's `version`). */
   version: ThreadVersion;
   messages: MailMessageRelabel[];
+};
+
+/**
+ * A thread whose only changes since the cursor are messages deleted for good
+ * (Gmail emptying its trash or spam after 30 days). Nothing arrived, so there
+ * is nothing to read to learn it: a caller holding no summary of the thread
+ * has nothing to do, one whose summary holds only these messages drops it,
+ * and any other re-reads it. Apart from `threads` because a re-read of a
+ * purged thread is a paid "not found": on main (2026-12-27 08:05 UTC) one
+ * sync step read some 45 of them, 40 quota units each, held new mail behind
+ * two of Gmail's minutes and stored nothing.
+ */
+export type MailThreadDeletion = {
+  thread: ThreadId;
+  messages: MessageId[];
 };
 
 /** One message's mailboxes and flags as they now stand. */
@@ -125,7 +140,7 @@ export type MailMessageRelabel = {
 export type MailChanges =
   | {
       kind: "changes";
-      /** Threads to re-read (added to, changed, or maybe gone: `getThreads` says which). */
+      /** Threads to re-read: added to, or changed in a way only a read tells. */
       threads: ThreadId[];
       /**
        * Threads whose messages only moved mailboxes or flags, with the facts
@@ -133,6 +148,8 @@ export type MailChanges =
        * current cached summary holding every named message re-reads it.
        */
       relabeled: MailThreadRelabel[];
+      /** Threads that only lost messages for good — none of them in `threads` or `relabeled`. */
+      deletions: MailThreadDeletion[];
       /** Whether mailbox counts may have moved. */
       mailboxes: "changed" | "unchanged";
       next: ChangeCursor;

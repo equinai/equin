@@ -131,6 +131,28 @@ export function darkWakeDuring(startMs: number, endMs: number): number | null {
 }
 
 /**
+ * Now (ms, from an arbitrary origin) on a clock that never steps back and
+ * keeps running while the machine sleeps: `performance.now()`, which pauses,
+ * plus the time asleep. For a span the OUTSIDE world counts — a provider's
+ * rate window — where awake time runs late after every sleep and the wall
+ * clock can be stepped. Never for a watchdog on this machine's own work. Only
+ * differences within one process mean anything. Where no sleep clock is
+ * installed or supported it is `performance.now()`: a span over a sleep then
+ * reads short, never long. The host installs its sleep clock before anything
+ * reads this: installed between two reads, it would add every sleep since boot.
+ */
+export function continuousNow(): number {
+  // The sleep reading is two clocks read one after the other: preempted in
+  // between, it reads low by that much. Never handed out as a step back.
+  lastContinuousMs = Math.max(
+    lastContinuousMs,
+    (publisher?.asleepMs() ?? 0) + performance.now(),
+  );
+  return lastContinuousMs;
+}
+let lastContinuousMs = 0;
+
+/**
  * The AWAKE time since a past wall instant nothing could stamp (a Postgres
  * commit's `clock_timestamp()`, a change's `changedAt`), as of now: the wall
  * span less the sleep this process saw inside it. Where the sleep cannot be

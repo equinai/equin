@@ -3,6 +3,7 @@ import {
   rate,
 } from "@plugins/integrations/plugins/billing/core";
 import { defineExternalService } from "@plugins/integrations/plugins/billing/server";
+import { continuousNow } from "@plugins/packages/plugins/sleep-clock/plugins/history/core";
 import {
   GMAIL_PROJECT_UNITS_PER_MINUTE,
   GMAIL_USER_UNITS_PER_MINUTE,
@@ -69,7 +70,7 @@ export const gmailPacerMeter: PacerMeter = {
     gmailService.rate("user-rate").observe(windowUnits);
     gmailService
       .rate("project-rate")
-      .observe(projectWindow.add(performance.now(), units, undefined));
+      .observe(projectWindow.add(continuousNow(), units, undefined));
   },
   held(demandUnits) {
     gmailService.rate("user-rate").observe(demandUnits);

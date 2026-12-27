@@ -202,11 +202,12 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
   let historyFloor = 0;
   let nextId = 1;
   const mint = (p: string) => `${p}${nextId++}`;
-  /** The change log; `relabel`: the messages a label / flag write moved (nothing else of the thread changed). */
+  /** The change log; `relabel`: the messages a label / flag write moved, `deleted`: those deleted for good (nothing else of the thread changed). */
   const log: {
     at: number;
     thread: ThreadId | null;
     relabel?: readonly MessageId[];
+    deleted?: readonly MessageId[];
   }[] = [];
   const threads = new Map<ThreadId, FakeThread>();
   const mailboxes = new Map<MailboxId, Omit<Mailbox, "counts" | "color">>();
@@ -244,6 +245,31 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
       if (t) t.version = clock;
     }
     log.push({ at: clock, thread, ...(relabel ? { relabel } : {}) });
+  }
+
+  /** Deletes whole threads for good, as a provider emptying its trash does; records the changes. */
+  function purge(ids: readonly ThreadId[]) {
+    for (const id of ids) {
+      const t = threads.get(id);
+      if (!t) throw new Error(`fake mail: no thread ${id}`);
+      threads.delete(id);
+      clock++;
+      log.push({ at: clock, thread: id, deleted: t.messages.map((m) => m.id) });
+    }
+  }
+
+  /** Deletes one message of a thread for good, others left; records the change. */
+  function deleteMessage(id: string) {
+    for (const t of threads.values()) {
+      const m = t.messages.find((x) => x.id === id);
+      if (!m) continue;
+      if (t.messages.length === 1) return purge([t.id]);
+      t.messages = t.messages.filter((x) => x !== m);
+      t.version = ++clock;
+      log.push({ at: clock, thread: t.id, deleted: [m.id] });
+      return;
+    }
+    throw new Error(`fake mail: no message ${id}`);
   }
 
   /**
@@ -571,10 +597,16 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
           return { kind: "reset" };
         const after = log.filter((e) => e.at > since);
         // Per thread in the page: re-read, or relabeled (every change a
-        // label / flag write) with the messages it moved and its version.
+        // label / flag write) with the messages it moved and its version, or
+        // deletions only.
         const changed = new Map<
           ThreadId,
-          { reread: boolean; at: number; messages: Set<MessageId> }
+          {
+            reread: boolean;
+            at: number;
+            messages: Set<MessageId>;
+            deleted: Set<MessageId>;
+          }
         >();
         let upTo = clock;
         for (const e of after) {
@@ -585,17 +617,29 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
               upTo = e.at - 1;
               break;
             }
-            c = { reread: false, at: e.at, messages: new Set() };
+            c = {
+              reread: false,
+              at: e.at,
+              messages: new Set(),
+              deleted: new Set(),
+            };
             changed.set(e.thread, c);
           }
           c.at = e.at;
           if (e.relabel) for (const m of e.relabel) c.messages.add(m);
+          else if (e.deleted) for (const m of e.deleted) c.deleted.add(m);
           else c.reread = true;
         }
+        for (const c of changed.values())
+          if (
+            c.deleted.size > 0 &&
+            [...c.messages].some((m) => !c.deleted.has(m))
+          )
+            c.reread = true;
         const relabeled: MailThreadRelabel[] = [];
         for (const [id, c] of changed) {
           const t = threads.get(id);
-          if (c.reread || !t) continue;
+          if (c.reread || c.deleted.size > 0 || !t) continue;
           relabeled.push({
             thread: id,
             version: threadVersion(String(c.at)),
@@ -611,10 +655,11 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
         }
         return {
           kind: "changes",
-          threads: [...changed]
-            .filter(([id, c]) => c.reread || !threads.has(id))
-            .map(([id]) => id),
+          threads: [...changed].filter(([, c]) => c.reread).map(([id]) => id),
           relabeled,
+          deletions: [...changed]
+            .filter(([, c]) => !c.reread && c.deleted.size > 0)
+            .map(([thread, c]) => ({ thread, messages: [...c.deleted] })),
           mailboxes: after.some((e) => e.at <= upTo) ? "changed" : "unchanged",
           next: changeCursor(String(upTo)),
           more: upTo < clock,
@@ -800,6 +845,8 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
     /** Every call made, in order: the method and how many thread ids it carried. */
     calls,
     deliver,
+    purge,
+    deleteMessage,
     /** Write targets naming every message of each thread (a test's change made elsewhere). */
     targets(ids: readonly ThreadId[]): MailWriteTarget[] {
       return ids.map((id) => {

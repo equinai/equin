@@ -5,9 +5,11 @@
  * caller), so an owner admitting work by its own rules (tiers, shares) asks
  * the window instead of keeping its own.
  *
- * `now` is the owner's clock, in ms — monotonic (`performance.now`): a wall
- * clock stepped back would leave charges in the "future" and hold the window
- * for the size of the jump. Pure bookkeeping: no timers, no I/O.
+ * `now` is the owner's clock, in ms: `continuousNow` (sleep-clock/history),
+ * which never steps back and runs while the machine sleeps, as the provider's
+ * window does. A wall clock stepped back would leave charges in the "future"
+ * and hold the window for the size of the jump; `performance.now` pauses in a
+ * sleep and keeps charges the provider has forgotten. Pure bookkeeping: no timers, no I/O.
  */
 export interface RateWindow<T> {
   readonly windowMs: number;

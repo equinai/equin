@@ -597,6 +597,7 @@ export function createGmailMailProvider(
             kind: "changes",
             threads: changes.threads(),
             relabeled: changes.relabeled(),
+            deletions: changes.deletions(),
             mailboxes: changes.any ? "changed" : "unchanged",
             next: changeCursor(next),
             more,

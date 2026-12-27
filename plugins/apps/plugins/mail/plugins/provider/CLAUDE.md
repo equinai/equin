@@ -96,8 +96,10 @@ A `Filter` tree (`network/live/plugins/filter`) over `MAIL_QUERY_COLUMNS`:
   - `changesSince(cursor)` answers `changes` (`threads` to re-read,
     `relabeled` — threads whose messages only moved mailboxes or flags, each
     changed message's facts as they now stand, applied over a cached summary
-    with no re-read; a message added, deleted or made / unmade a draft makes
-    its thread a re-read —, `mailboxes` changed or not, `next`, and `more`
+    with no re-read; a message added or made / unmade a draft makes its
+    thread a re-read —, `deletions` — threads that only lost messages for
+    good (a trash emptied): nothing to read unless a cached summary holds
+    messages that are left —, `mailboxes` changed or not, `next`, and `more`
     when another call is needed) or `reset` (Gmail 404, JMAP `cannotCalculateChanges`, IMAP
     UIDVALIDITY).
 - **Writes are semantic and idempotent:** `archive`, `moveToInbox`, `trash`,
@@ -252,6 +254,7 @@ The cache and e2e tests run on it, never on Gmail.
     - `MailQueryColumn`
     - `MailQueryRefusal`
     - `MailQueryRefusalReason`
+    - `MailThreadDeletion`
     - `MailThreadRelabel`
     - `MailWriteTarget`
     - `MessageBody`

@@ -202,6 +202,8 @@ export type WakeBefore =
 export interface SleepPublisher {
   /** The last published reading, reading the clock first if nothing was yet. */
   current(): SleepNow;
+  /** Cumulative time asleep since boot, as of now (a wake moments ago counts); `null` where it cannot tell. */
+  asleepMs(): number | null;
   /** Read the clock; tell every listener only when it changed. */
   publish(): void;
   /**
@@ -355,6 +357,10 @@ export function createSleepPublisher(
   return {
     current() {
       return last === null ? first(read()) : last.value;
+    },
+    asleepMs() {
+      refresh();
+      return last?.value?.asleepMs ?? null;
     },
     publish,
     sleptDuring(startMs, endMs) {

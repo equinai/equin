@@ -65,6 +65,7 @@ import {
   type MailProvider,
   type MailProviderDefinition,
   type MailQuery,
+  type MailThreadDeletion,
   type MailThreadRelabel,
   type MailWriteTarget,
   type MessageId,
@@ -3296,6 +3297,7 @@ export function createMailCache(deps: MailCacheDeps) {
           ...changes.threads,
           ...changes.relabeled.map((r) => r.thread),
         ];
+        const lost = changes.deletions;
         // An answer with more to come is behind the mailbox by up to its page
         // budget: its labels may be older than a summary already stored (a
         // fill's, a landed triage op's), and a deriver acts on what it sees
@@ -3303,15 +3305,18 @@ export function createMailCache(deps: MailCacheDeps) {
         // rare (Gmail: past 5,000 records).
         const relabeled = changes.more ? [] : changes.relabeled;
         let read: ThreadChangesRead | null = null;
-        if (ids.length > 0) {
+        if (ids.length > 0 || lost.length > 0) {
           read = await readThreadChanges(
             { ...a, cursor: changes.next },
             changes.more ? ids : changes.threads,
             relabeled,
+            lost,
             hold,
             readAt,
+            (id) => moved.add(id),
           );
           for (const id of ids) moved.add(id);
+          for (const d of lost) moved.add(d.thread);
         }
         // Counts move with mail on every provider, and only a relist reads
         // them (and, `mailboxDefinitions: "relist"`, the definitions) — per
@@ -3344,7 +3349,8 @@ export function createMailCache(deps: MailCacheDeps) {
    * Reads a page's changed threads into the cache: a relabel laid over its
    * cached summary, every other one re-read, a new one read — whatever state
    * the queries are in, since this is the one place mail is learned as it
-   * arrives. (Until 2026-12-24 new mail was read only while some query was
+   * arrives. A thread that only lost messages is read only when a cached
+   * summary holds some that are left (`dropDeleted`). (Until 2026-12-24 new mail was read only while some query was
    * verified: with none, each step dropped it and moved the cursor past it,
    * reporting success — report-1798071667-zyj9bo.)
    */
@@ -3352,8 +3358,10 @@ export function createMailCache(deps: MailCacheDeps) {
     a: Account,
     changed: readonly ThreadId[],
     relabeled: readonly MailThreadRelabel[],
+    deletions: readonly MailThreadDeletion[],
     hold: SummaryHold,
     readAt: Date,
+    dropped: (id: string) => void,
   ): Promise<ThreadChangesRead> {
     // A relabel costs no provider call: before, each was a full summary
     // re-read (Gmail: 40 units), paced at background's share (~940 units a
@@ -3366,6 +3374,7 @@ export function createMailCache(deps: MailCacheDeps) {
     const ids = [
       ...changed,
       ...relabeled.map((r) => r.thread).filter((id) => !relabelledNow.has(id)),
+      ...(await dropDeleted(a, deletions, dropped)),
     ];
     const cachedRows = await db
       .select({ threadId: _mailThreads.threadId })
@@ -3404,6 +3413,83 @@ export function createMailCache(deps: MailCacheDeps) {
     const summaries = await fetchSummaries(a, toRead, bg, hold, "sync");
     for (const [id, s] of relabelledNow) summaries.set(id, s);
     return { ids: [...summaries.keys()], partial };
+  }
+
+  /**
+   * Threads that only lost messages for good, with no provider call for the
+   * two common cases: one not cached holds nothing to correct (it can be no
+   * query's member, and nothing arrived on it), and one whose current summary
+   * holds only deleted messages is dropped as `gone`. Answered, for the
+   * caller to re-read: the cached ones with messages left (or a stale
+   * summary), and any thread another operation holds (`inUse`) — its provider
+   * read may predate the deletion and be stored after this. Asked before the
+   * rows are read: one held only later reads the provider after the deletion.
+   * (Its old answer still wins if stored after the re-read's: no summary
+   * write compares versions.)
+   *
+   * `dropped` hears each thread dropped once that is committed, so it is
+   * notified though a read after it fails. Only those: every window a notify
+   * re-reads starts a step, so notifying the page's other ids from a step that
+   * keeps failing would loop; a replay drops nothing.
+   */
+  async function dropDeleted(
+    a: Account,
+    deletions: readonly MailThreadDeletion[],
+    dropped: (id: string) => void,
+  ): Promise<ThreadId[]> {
+    if (deletions.length === 0) return [];
+    const held = new Set(
+      deletions
+        .map((d) => d.thread)
+        .filter((id) => inUse.has(inUseKey(a.id, id))),
+    );
+    const left: ThreadId[] = [...held];
+    const gone: string[] = [];
+    // Rows locked, in id order (as every locker of several): a summary
+    // stored meanwhile is judged, never deleted unseen.
+    await db.transaction(async (tx) => {
+      const rows = await tx
+        .select({
+          threadId: _mailThreads.threadId,
+          summary: _mailThreads.summary,
+          stale: _mailThreads.stale,
+        })
+        .from(_mailThreads)
+        .where(
+          and(
+            eq(_mailThreads.accountId, a.id),
+            inArray(
+              _mailThreads.threadId,
+              deletions.map((d) => d.thread),
+            ),
+          ),
+        )
+        .orderBy(asc(_mailThreads.threadId))
+        .for("update");
+      const cached = new Map(rows.map((r) => [r.threadId, r]));
+      for (const d of deletions) {
+        const row = cached.get(d.thread);
+        if (row === undefined || held.has(d.thread)) continue;
+        const deleted = new Set<string>(d.messages);
+        if (
+          !isStale(row) &&
+          loadSummary(row.summary).messages.every((m) => deleted.has(m.id))
+        )
+          gone.push(d.thread);
+        else left.push(d.thread);
+      }
+      if (gone.length === 0) return;
+      await tx
+        .delete(_mailThreads)
+        .where(
+          and(
+            eq(_mailThreads.accountId, a.id),
+            inArray(_mailThreads.threadId, gone),
+          ),
+        );
+    });
+    for (const id of gone) dropped(id);
+    return left;
   }
 
   /**

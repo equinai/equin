@@ -1,4 +1,5 @@
 import { createRateWindow } from "@plugins/integrations/plugins/billing/core";
+import { continuousNow } from "@plugins/packages/plugins/sleep-clock/plugins/history/core";
 import { GMAIL_USER_UNITS_PER_MINUTE } from "./quota";
 
 /**
@@ -41,7 +42,12 @@ const PRIORITIES: readonly GmailPriority[] = [
 /**
  * The clock the pacer waits on; a test hands it a fake one. Monotonic: a
  * wall clock stepped back (NTP, a manual change) would leave charges in the
- * "future" and stall admission for the size of the jump.
+ * "future" and stall admission for the size of the jump. And running while
+ * the machine sleeps, as Google's minute does: on `performance.now`, which
+ * pauses, charges Google had long forgotten held calls back for a minute of
+ * AWAKE time after every sleep (main, 2026-12-27 08:05 UTC: two waits of 60 s
+ * awake took 49 min of a Mac waking for seconds at a time). A timer set
+ * across a sleep fires on wake.
  */
 export type PacerClock = {
   now(): number;
@@ -50,7 +56,7 @@ export type PacerClock = {
 };
 
 const systemClock: PacerClock = {
-  now: () => performance.now(),
+  now: continuousNow,
   setTimeout: (fn, ms) => setTimeout(fn, ms),
   clearTimeout: (handle) =>
     clearTimeout(handle as ReturnType<typeof setTimeout>),
@@ -391,7 +397,7 @@ export function createQuotaPacer(opts: QuotaPacerOptions = {}): QuotaPacer {
           opts.meter?.held(slide.total(clock.now()) + units);
         if (!settled && onQueued) {
           const now = clock.now();
-          // The pacer's clock is monotonic (not the wall clock): `until` is
+          // The pacer's clock has its own origin (it is not the wall clock): `until` is
           // said in epoch ms, what a reader counts down against.
           const epoch = (at: number | undefined) =>
             at === undefined ? undefined : Date.now() + (at - now);

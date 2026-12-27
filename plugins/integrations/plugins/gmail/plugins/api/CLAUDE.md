@@ -152,7 +152,10 @@ refusal for rate — a whole request's, or a batch part's inside a 200
   re-sending a 5xx or an unreachable call) and `gmail-api` (an `io` wait: the
   HTTP round trip — still the waiter's own time unless it is filed). Queue
   waits are not the waiter's own time.
-- The pacer runs on a monotonic clock (`performance.now`).
+- The pacer runs on `continuousNow` (sleep-clock/history): it never steps
+  back, and it keeps running while the machine sleeps, as Google's minute
+  does. On `performance.now`, which pauses, every sleep kept charges Google
+  had forgotten (2026-12-27: two waits, 2 min awake, 49 min on the clock).
 - A 2xx answer whose shape Gmail does not document throws
   `GmailResponseShapeError`. The client never guesses.
 
@@ -207,7 +210,9 @@ refusal for rate — a whole request's, or a batch part's inside a 200
     - `gmailPacerMeter`
     - `gmailService`
 - Core:
-  - Uses: `integrations/billing.createRateWindow`
+  - Uses:
+    - `integrations/billing.createRateWindow`
+    - `packages/sleep-clock/history.continuousNow`
   - Exports (types):
     - `BatchRequestPart`
     - `BatchResponsePart`

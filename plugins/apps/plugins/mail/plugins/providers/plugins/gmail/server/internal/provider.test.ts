@@ -782,6 +782,7 @@ describe("Gmail provider: changes", () => {
           ],
         },
       ],
+      deletions: [],
       mailboxes: "changed",
       next: changeCursor("20"),
       more: false,
@@ -854,8 +855,62 @@ describe("Gmail provider: changes", () => {
           ],
         },
       ],
+      deletions: [],
       mailboxes: "changed",
       next: changeCursor("40"),
+      more: false,
+    });
+  });
+
+  test("messages deleted for good are deletions, never a re-read — unless the thread also gained one or a surviving one moved", async () => {
+    const [purged, trashed, replied, moved] = ["a1", "a2", "a3", "a4"].map(
+      (x) => `00000000000000${x}`,
+    ) as [string, string, string, string];
+    const del = (id: string, message: string, threadId: string) => ({
+      id,
+      messages: [{ id: message, threadId }],
+      messagesDeleted: [{ message: { id: message, threadId } }],
+    });
+    const trash = (id: string, message: string, threadId: string) => ({
+      id,
+      messages: [{ id: message, threadId }],
+      labelsAdded: [
+        {
+          message: { id: message, threadId, labelIds: ["TRASH"] },
+          labelIds: ["TRASH"],
+        },
+      ],
+    });
+    const g = gmail((r) =>
+      r.path === `${ME}/history`
+        ? json(200, {
+            history: [
+              del("41", "p1", purged),
+              del("42", "p2", purged),
+              trash("43", "q1", trashed),
+              del("44", "q1", trashed),
+              added("45", replied),
+              del("46", "r0", replied),
+              trash("47", "s1", moved),
+              del("48", "s2", moved),
+            ],
+            historyId: "50",
+          })
+        : undefined,
+    );
+    expect(await g.provider.changesSince(changeCursor("40"))).toEqual({
+      kind: "changes",
+      threads: [threadOfGmail(replied), threadOfGmail(moved)],
+      relabeled: [],
+      deletions: [
+        {
+          thread: threadOfGmail(purged),
+          messages: [messageId("p1"), messageId("p2")],
+        },
+        { thread: threadOfGmail(trashed), messages: [messageId("q1")] },
+      ],
+      mailboxes: "changed",
+      next: changeCursor("50"),
       more: false,
     });
   });
@@ -894,6 +949,7 @@ describe("Gmail provider: changes", () => {
       kind: "changes",
       threads: [threadOfGmail("00000000000000d1")],
       relabeled: [],
+      deletions: [],
       mailboxes: "changed",
       next: changeCursor("60"),
       more: false,
@@ -915,6 +971,7 @@ describe("Gmail provider: changes", () => {
       kind: "changes",
       threads: [],
       relabeled: [],
+      deletions: [],
       mailboxes: "unchanged",
       next: changeCursor("60"),
       more: false,

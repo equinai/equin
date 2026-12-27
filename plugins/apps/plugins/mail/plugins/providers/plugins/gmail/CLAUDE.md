@@ -22,7 +22,9 @@ Registered as `MailProviders.Provider` (id `gmail`). Only this plugin imports
     records, then `more`, resuming after the last record).
   - A 404 is `reset`.
   - Only the typed arrays count (`history.ts`, `HistoryChanges`): a
-    message added or deleted, or a `DRAFT` label moved, re-reads its thread;
+    message added, or a `DRAFT` label moved, re-reads its thread; a thread
+    that only lost messages (`messagesDeleted`: Gmail empties trash and spam
+    after 30 days) is a **deletion**, never a paid read of a 404;
     a label added or removed is a **relabel** — the message's labels as the
     last record naming it gives them (`message.labelIds`, omitted when
     empty), no `threads.get`. A record naming messages in `messages` alone

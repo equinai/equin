@@ -683,6 +683,127 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
     await settle(h);
   });
 
+  test("threads purged at the provider cost no read: not cached, nothing; cached with every message deleted, dropped", async () => {
+    // Main, 2026-12-27 08:05 UTC: some 45 threads Gmail had purged, none
+    // cached, each read (40 units) to be told it is gone.
+    const h = harness({
+      threads: [
+        ...Array.from({ length: 45 }, (_, i) => ({
+          id: `p${i}`,
+          messages: [
+            {
+              id: `pm${i}`,
+              date: "2025-12-01T00:00:00Z",
+              from: ana,
+              subject: "old",
+              mailboxes: [roleMailboxId("trash")],
+            },
+          ],
+        })),
+        ...inboxThreads(3),
+      ],
+    });
+    const inboxView = win({ where: inbox, limit: 10 });
+    await h.cache.window(inboxView);
+    await settle(h);
+    h.f.purge(Array.from({ length: 45 }, (_, i) => threadIdKind.key(`p${i}`)));
+    h.f.purge([threadIdKind.key("t2")]);
+    h.f.deliver("t9", {
+      id: "m9",
+      date: "2026-01-05T08:00:00Z",
+      from: ana,
+      subject: "new",
+    });
+    h.resetCalls();
+    await h.cache.sync();
+    // Only the new mail is read.
+    expect(h.ids("getThreads")).toBe(1);
+    h.resetCalls();
+    expect(ids(await h.cache.window(inboxView))).toEqual(["t9", "t3", "t1"]);
+    expect(h.count("listMessages")).toBe(0);
+    const left = await t.db.execute(
+      sql`select 1 from mail_threads where thread_id = 't2'`,
+    );
+    expect(left.rows).toHaveLength(0);
+    await settle(h);
+  });
+
+  test("a cached thread that lost one message of two, or whose summary is stale, is re-read", async () => {
+    const two = inboxThreads(3);
+    two[0]!.messages.push({
+      id: "m1b",
+      date: "2026-01-01T12:00:00Z",
+      from: ana,
+      subject: "reply",
+    });
+    const h = harness({ threads: two });
+    await h.cache.window(win({ limit: 10 }));
+    await settle(h);
+    h.f.deleteMessage("m1b");
+    h.f.purge([threadIdKind.key("t2")]);
+    await t.db.execute(
+      sql`update mail_threads set stale = true where thread_id = 't2'`,
+    );
+    h.resetCalls();
+    await h.cache.sync();
+    expect(h.ids("getThreads")).toBe(2);
+    expect(ids(await h.cache.window(win({ limit: 10 })))).toEqual(["t3", "t1"]);
+    const [row] = await h.cache.rows(["t1"]);
+    expect(row!.date).toEqual(new Date("2026-01-01T10:00:00Z"));
+    await settle(h);
+  });
+
+  test("a thread read by an operation still in flight when its deletion is synced is read again", async () => {
+    const h = harness({ threads: inboxThreads(2) });
+    h.f.deliver("t1", {
+      id: "m1b",
+      date: "2026-01-01T12:00:00Z",
+      from: ana,
+      subject: "reply",
+    });
+    await h.cache.window(
+      win({ limit: 1, where: clause("unread", "eq", true) as Filter }),
+    );
+    await settle(h);
+    // The fill has asked for the summaries and is held at the provider.
+    const held = h.f.holdNext("getThreads", "foreground");
+    const filling = h.cache.window(win({ limit: 10 }));
+    await held.reached;
+    h.f.deleteMessage("m1b");
+    h.resetCalls();
+    await h.cache.sync();
+    expect(h.ids("getThreads")).toBe(1);
+    held.release();
+    await filling;
+    await settle(h);
+  });
+
+  test("a dropped thread is notified though a read after it in the step fails", async () => {
+    const h = harness({ threads: inboxThreads(3) });
+    await h.cache.window(win({ limit: 10 }));
+    await settle(h);
+    h.f.purge([threadIdKind.key("t2")]);
+    h.f.deliver("t9", arrival(9));
+    h.f.failNext("getThreads", new Error("read down"));
+    h.notifiedIds.splice(0);
+    await h.cache.sync();
+    expect(h.notifiedIds).toEqual([["t2"]]);
+    // Failing again, it has nothing new to say: no notify, so no loop
+    // through the windows it would make re-read.
+    h.f.failNext("getThreads", new Error("read down"));
+    h.notifiedIds.splice(0);
+    await h.cache.sync();
+    expect(h.notifiedIds).toEqual([]);
+    // The next step replays the page: the drop costs nothing, the mail enters.
+    await h.cache.sync();
+    expect(ids(await h.cache.window(win({ limit: 10 })))).toEqual([
+      "t9",
+      "t3",
+      "t1",
+    ]);
+    await settle(h);
+  });
+
   test("a point read of a thread not cached reads it from the provider and stores it", async () => {
     const h = harness({ threads: inboxThreads(3) });
     // No window was read: nothing is cached.
