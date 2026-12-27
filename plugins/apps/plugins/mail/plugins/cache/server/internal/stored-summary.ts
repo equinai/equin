@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { canonicalJson } from "@plugins/network/plugins/live/plugins/canonical-params/core";
 import {
   messageId,
   threadIdKind,
@@ -88,6 +89,20 @@ export function storeSummary(s: ThreadSummary): StoredSummary {
     lastMessageAt: s.lastMessageAt.toISOString(),
     messages: s.messages.map((m) => ({ ...m, date: m.date.toISOString() })),
   };
+}
+
+/**
+ * Whether two summaries of a thread say the same: every stored field but the
+ * provider's version, which can move with nothing a reader is shown. Compared
+ * as stored, so one loaded from the cache equals the same one just read.
+ */
+export function sameSummary(a: ThreadSummary, b: ThreadSummary): boolean {
+  const text = (s: ThreadSummary) =>
+    canonicalJson({
+      ...StoredSummarySchema.parse(storeSummary(s)),
+      version: null,
+    });
+  return text(a) === text(b);
 }
 
 export function loadSummary(s: StoredSummary): ThreadSummary {

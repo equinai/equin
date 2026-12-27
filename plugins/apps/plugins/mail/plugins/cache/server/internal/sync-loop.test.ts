@@ -1,8 +1,9 @@
 /**
  * The cache behind the real live runtime (`serveCollectionOn` on the resource
  * runtime's harness, a fake mail provider): what a sync step's own notify
- * makes the open windows do. Served as `served.ts` serves it, minus the
- * throttle.
+ * makes the open windows do, and what a thread whose content and summary keep
+ * disagreeing makes the open windows and the reader do. Served as `served.ts`
+ * serves it, minus the throttle.
  */
 import {
   afterAll,
@@ -32,7 +33,7 @@ beforeEach(async () => {
   await t.db.execute(sql`delete from mail_accounts`);
 });
 
-/** Laps after which a loop is proven and the relist stops failing, so the test ends. */
+/** Laps after which a loop is proven and its cause stops (the relist's failure, the mismatch), so the test ends. */
 const LAPS_MAX = 6;
 
 const mail = (n: number) => ({
@@ -42,10 +43,18 @@ const mail = (n: number) => ({
   subject: `s${n}`,
 });
 
-function served() {
+function served(opts: { prefetch?: number } = {}) {
   const f = createFakeMailProvider({
     threads: [1, 2, 3].map((n) => ({ id: `t${n}`, messages: [mail(n)] })),
   });
+  const notified: string[] = [];
+  /** The open reader (`openReader`): re-read on each notify of its thread, as `mail.thread` is. */
+  let reader: { id: string; reads: number; last: Promise<void> } | null = null;
+  const readAgain = () => {
+    const r = reader!;
+    r.reads++;
+    r.last = r.last.then(async () => void (await cache.thread(r.id)));
+  };
   const h = createHarness();
   const failures: unknown[] = [];
   let failing = false;
@@ -55,8 +64,17 @@ function served() {
     db: t.db,
     providers: () => ({ all: [f.definition], chosen: null }),
     refuse: (code, message) => mailThreads.refuse(code, message),
-    notifyThreads: (ids) =>
-      threads.notify(ids === undefined ? undefined : { ids: [...ids] }),
+    notifyThreads: (ids) => {
+      notified.push(...(ids ?? ["*"]));
+      // A loop is proven: the thread's content agrees again, so it ends.
+      if (notified.filter((id) => id === "t2").length >= LAPS_MAX)
+        f.hideFromContent("t2", []);
+      threads.notify(ids === undefined ? undefined : { ids: [...ids] });
+      if (reader && (ids === undefined || ids.includes(reader.id))) readAgain();
+    },
+    ...(opts.prefetch === undefined
+      ? {}
+      : { prefetch: { perRun: () => opts.prefetch! } }),
     notifyMailboxes: () => {},
     notifyStatus: () => {},
     changeSignal: () => ({
@@ -102,6 +120,12 @@ function served() {
       armFailure();
     },
     windowReads: () => windowReads,
+    notified,
+    openReader(id: string) {
+      reader = { id, reads: 0, last: Promise.resolve() };
+      readAgain();
+    },
+    readerReads: () => reader!.reads,
     open: (tab: number) =>
       h.subscribe(
         mailThreads.key,
@@ -123,6 +147,8 @@ function served() {
         seen = now;
         await new Promise((r) => setTimeout(r, 200));
         await cache.settled();
+        if (opts.prefetch !== undefined) await cache.prefetchSettled();
+        await reader?.last;
       }
     },
   };
@@ -175,5 +201,114 @@ describe("mail cache: a sync step's own notify starts no other step", () => {
     expect(s.calls("changesSince")).toBe(1);
     const status = await s.cache.status();
     expect(status.kind === "account" && status.syncedAt).toBeTruthy();
+  });
+});
+
+describe("mail cache: a thread whose content and summary keep disagreeing", () => {
+  /** t2 holds m2 and m9, unread; its content never lists m9. */
+  function disagreeing(opts: { prefetch?: number } = {}) {
+    const s = served(opts);
+    s.f.deliver("t2", { ...mail(9), unread: true });
+    s.f.hideFromContent("t2", ["m9"]);
+    return s;
+  }
+  const contentReads = (s: ReturnType<typeof served>) =>
+    s.calls("getThreadContent");
+  const mismatches = (s: ReturnType<typeof served>) =>
+    s.failures.map((e) => (e as Error).message);
+
+  test("prefetch reads it once per view read, not again by itself", async () => {
+    const s = disagreeing({ prefetch: 25 });
+    await s.open(0);
+    await s.quiet();
+    expect(contentReads(s)).toBe(1);
+    expect(s.notified).not.toContain("t2");
+    // Once may be one answer lagging behind the other: not reported yet.
+    expect(mismatches(s)).toEqual([]);
+
+    // Each other view read tries it once more; lasting, it is reported once.
+    await s.open(1);
+    await s.quiet();
+    expect(contentReads(s)).toBe(2);
+    expect(mismatches(s)).toHaveLength(1);
+    await s.open(2);
+    await s.quiet();
+    expect(contentReads(s)).toBe(3);
+    expect(mismatches(s)).toHaveLength(1);
+  });
+
+  test("the reader reads it once, shows the content read, and reports counts only", async () => {
+    const s = disagreeing();
+    await s.open(0);
+    await s.quiet();
+    s.notified.splice(0);
+    s.openReader("t2");
+    await s.quiet();
+    expect(s.readerReads()).toBe(1);
+    expect(contentReads(s)).toBe(1);
+    expect(s.notified).not.toContain("t2");
+
+    const read = await s.cache.thread("t2");
+    expect(read.content.messages.map((m) => String(m.id))).toEqual(["m2"]);
+    expect(mismatches(s)).toHaveLength(1);
+    expect(mismatches(s)[0]).toContain(
+      "1 in the content, 2 in the summary, 0 only in the content, 1 only in the summary",
+    );
+    expect(mismatches(s)[0]).not.toMatch(/ana|s2|s9|m2|m9/i);
+  });
+
+  test("a real change is still picked up: a reply re-reads the open reader once, the mismatch lasting", async () => {
+    const s = disagreeing();
+    await s.open(0);
+    s.openReader("t2");
+    await s.quiet();
+    s.f.deliver("t2", mail(12));
+    await s.cache.sync();
+    await s.quiet();
+    expect(s.readerReads()).toBe(2);
+    expect(contentReads(s)).toBe(2);
+    const read = await s.cache.thread("t2");
+    expect(read.content.messages.map((m) => String(m.id))).toEqual([
+      "m2",
+      "m12",
+    ]);
+  });
+
+  test("content that only lagged: the fetch that agrees again re-reads the open reader once, and reports nothing", async () => {
+    const s = disagreeing({ prefetch: 25 });
+    s.openReader("t2");
+    await s.quiet();
+    const reads = s.readerReads();
+    s.notified.splice(0);
+    // The provider caught up; a view read's prefetch fetches the thread again.
+    s.f.hideFromContent("t2", []);
+    await s.open(0);
+    await s.quiet();
+    expect(s.notified.filter((id) => id === "t2")).toHaveLength(1);
+    expect(s.readerReads()).toBe(reads + 1);
+    const before = contentReads(s);
+    const read = await s.cache.thread("t2");
+    expect(read.content.messages.map((m) => String(m.id))).toEqual([
+      "m2",
+      "m9",
+    ]);
+    expect(contentReads(s)).toBe(before);
+    expect(s.failures).toEqual([]);
+  });
+
+  test("a re-read that finds the thread moved still notifies it once, and reports nothing", async () => {
+    const s = served();
+    s.f.deliver("t2", mail(9));
+    await s.open(0);
+    await s.quiet();
+    s.notified.splice(0);
+    // Landed since the summary: the content holds it, the cached summary not.
+    s.f.deliver("t2", mail(12));
+    s.openReader("t2");
+    await s.quiet();
+    expect(s.notified.filter((id) => id === "t2")).toHaveLength(1);
+    expect(s.pushed()).toContain("t2");
+    expect(contentReads(s)).toBe(1);
+    expect(s.failures).toEqual([]);
   });
 });

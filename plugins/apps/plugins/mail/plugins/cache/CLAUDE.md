@@ -343,6 +343,17 @@ on main 2026-11-27 01:01–01:11 UTC, while every read answered from the cache
   and a reply landed meanwhile is caught by the summary's next change).
   One flight per thread (`createInflight`): an open joins the prefetch of
   the same thread.
+- **Content that lists other messages than the summary** has the summary
+  re-read, and the thread is notified only when that re-read changed it
+  (`sameSummary`: everything stored but the version). A provider whose two
+  answers keep disagreeing (never seen from Gmail) moves nothing, so it
+  notifies nobody; notified anyway, each open window and the reader fetched
+  the thread again without end (`sync-loop.test.ts`). The content read is
+  shown and kept. While it lasts, each open and each prefetch run that wants
+  the thread fetches it once more (Gmail: content and summary, up to 160
+  units). A second fetch with the same difference is reported, once per
+  thread, as counts only (`noteMismatch`); a fetch that agrees again notifies
+  the thread once, so an open reader leaves the older content.
 - **A body stored by an older `CONTENT_SCHEMA`** (`stored-content.ts`; 2:
   each message's Sender and DKIM signers) does not answer an open or count
   as prefetched: it is fetched again, as a stale one — offline it still

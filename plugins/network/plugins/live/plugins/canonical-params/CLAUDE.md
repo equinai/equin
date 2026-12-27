@@ -29,6 +29,7 @@ spelling, and a value with none is refused rather than encoded as another.
   - Imported by:
     - `apps/deploy/analytics/dashboard`
     - `apps/flashcards/decks`
+    - `apps/mail/cache`
     - `conversations/conversation-view/code`
     - `conversations/conversation-view/jsonl-viewer`
     - `debug/slow-ops`

@@ -41,6 +41,7 @@ import { ResourceRefusal } from "@plugins/network/plugins/live/plugins/resource-
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
 import { createKeyedCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { createInflight } from "@plugins/packages/plugins/inflight/core";
+import { SubjectError } from "@plugins/packages/plugins/error-subject/core";
 import {
   beginWait,
   runTracked,
@@ -105,6 +106,7 @@ import {
 } from "./enrichment";
 import {
   loadSummary,
+  sameSummary,
   storedSchemaCurrent,
   storeSummary,
   type StoredSummary,
@@ -276,7 +278,11 @@ export type MailCacheDeps = {
   changeSignal: (
     definition: MailProviderDefinition,
   ) => Extract<MailAccountStatus, { kind: "account" }>["changeSignal"];
-  /** A background run's failure that is not "offline": surfaced, never dropped. */
+  /**
+   * A background run's failure that is not "offline", or a thread whose
+   * content and summary keep disagreeing (`noteMismatch`): surfaced, never
+   * dropped.
+   */
   onBackgroundError: (what: string, err: unknown) => void;
   /** The stored bodies' byte budget, read per store (default {@link MAIL_BODY_BUDGET_BYTES}). */
   bodyBudgetBytes?: () => number;
@@ -3872,7 +3878,10 @@ export function createMailCache(deps: MailCacheDeps) {
    * Fetches `id`'s content from the provider and stores it (one flight per
    * thread: an open joins the prefetch of the same thread), its summary read
    * again when the two disagree on the messages (the thread moved between
-   * the reads). Null: gone.
+   * the reads), and the thread notified only if that re-read changed it: a
+   * provider whose two answers keep disagreeing changes nothing, and the
+   * open windows and reader a notify re-reads would fetch it again, without
+   * end. Null: gone.
    */
   function fetchBody(
     a: Account,
@@ -3884,6 +3893,46 @@ export function createMailCache(deps: MailCacheDeps) {
     // background-priority fetch of the same thread.
     return contentFlights.run(`${a.id}\0${id}\0${o.priority}`, () =>
       holding(a.id, (hold) => fetchBodyHeld(a, id, o, hold, required)),
+    );
+  }
+
+  /**
+   * The threads whose last fetched content listed other messages than their
+   * summary: what the two listed (`seen`), and whether that was reported.
+   * It decides what is announced, never what is fetched. In memory: a restart
+   * re-reads every open reader, and the report is one per thread by its
+   * subject.
+   */
+  const mismatches = new Map<string, { seen: string; reported: boolean }>();
+  const mismatchKey = (accountId: string, id: string) => `${accountId}\0${id}`;
+
+  /**
+   * Notes that `id`'s content and its summary, read again, list different
+   * messages. One of the provider's answers may only lag behind the other, so
+   * it is reported once a second fetch finds the very same difference: once
+   * per thread, as counts only.
+   */
+  function noteMismatch(
+    accountId: string,
+    id: string,
+    content: readonly string[],
+    listed: readonly string[],
+  ) {
+    const key = mismatchKey(accountId, id);
+    const seen = JSON.stringify([content, listed]);
+    const before = mismatches.get(key);
+    const lasts = before?.seen === seen;
+    const reported = before?.reported ?? false;
+    mismatches.set(key, { seen, reported: reported || lasts });
+    if (!lasts || reported) return;
+    const missingFrom = (from: readonly string[], ids: readonly string[]) =>
+      ids.filter((x) => !from.includes(x)).length;
+    deps.onBackgroundError(
+      "thread content check",
+      new SubjectError(
+        `the provider's content and summary of a thread list different messages, the same ones on two fetches: ${content.length} in the content, ${listed.length} in the summary, ${missingFrom(listed, content)} only in the content, ${missingFrom(content, listed)} only in the summary (0 and 0: another order)`,
+        { subject: `thread ${id}` },
+      ),
     );
   }
 
@@ -3917,12 +3966,20 @@ export function createMailCache(deps: MailCacheDeps) {
       }
       const ids = r.content.messages.map((m) => m.id as string);
       if (!bodyAnswers(ids, summary)) {
-        const fresh = await fetchSummaries(a, [threadIdKind.key(id)], o, hold);
-        summary = fresh.get(id) ?? null;
-        if (summary === null) return null;
+        const fetched = await fetchSummaries(
+          a,
+          [threadIdKind.key(id)],
+          o,
+          hold,
+        );
+        const fresh = fetched.get(id);
+        if (fresh === undefined) return null;
         // The list showed the thread as it was: it re-reads it.
-        notifyThreads([id]);
+        if (!sameSummary(summary, fresh)) notifyThreads([id]);
+        summary = fresh;
       }
+      const agrees = bodyAnswers(ids, summary);
+      if (!agrees) noteMismatch(a.id, id, ids, messageIdsOf(summary));
       const now = new Date();
       try {
         await db
@@ -3953,6 +4010,10 @@ export function createMailCache(deps: MailCacheDeps) {
         if (isForeignKeyViolation(err)) return null;
         throw err;
       }
+      // Shown until now with the content that disagreed: an open reader
+      // re-reads it, from the body just stored (which answers, so this ends).
+      if (agrees && mismatches.delete(mismatchKey(a.id, id)))
+        notifyThreads([id]);
       await evictBodies(a.id, id);
       await enrich(a.id, summary, r.content, required);
       return { summary, content: r.content };

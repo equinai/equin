@@ -213,6 +213,8 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
   const mailboxes = new Map<MailboxId, Omit<Mailbox, "counts" | "color">>();
   const colors = new Map<MailboxId, MailboxColor>();
   const calls: FakeCall[] = [];
+  /** Per thread, the messages its content leaves out (`hideFromContent`). */
+  const hidden = new Map<string, Set<string>>();
   const failures = new Map<string, { error: Error; after: boolean }>();
   /** Held calls (`holdNext`), by `method` and priority: each awaits its gate. */
   const holds = new Map<
@@ -538,7 +540,9 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
           content: {
             id,
             version: threadVersion(String(t.version)),
-            messages: t.messages.map(content),
+            messages: t.messages
+              .filter((m) => !hidden.get(id)?.has(m.id))
+              .map(content),
           },
         };
       }),
@@ -847,6 +851,14 @@ export function createFakeMailProvider(opts: FakeMailProviderOptions = {}) {
     deliver,
     purge,
     deleteMessage,
+    /**
+     * From now on `thread`'s content (`getThreadContent`) leaves out these
+     * messages, which its summary still lists: a provider whose two answers
+     * keep disagreeing. None: it holds them all again.
+     */
+    hideFromContent(thread: string, messages: readonly string[]) {
+      hidden.set(thread, new Set(messages));
+    },
     /** Write targets naming every message of each thread (a test's change made elsewhere). */
     targets(ids: readonly ThreadId[]): MailWriteTarget[] {
       return ids.map((id) => {
