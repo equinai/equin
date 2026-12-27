@@ -324,6 +324,17 @@ type Answer<T> = Promise<T> | T;
  * an HTTP read) it never aborts.
  */
 export type LiveSourceRead = {
+  /**
+   * Why the answer is read. `"reader"`: somebody asked for it (a view opened,
+   * a tab reconnected or reloaded, an HTTP read). `"change"`: the server
+   * re-reads a tuple still open because of a change the source announced
+   * (`notify`), or loads it for itself with no reader. A source that looks
+   * for news on being read (Mail starts a sync step) does so for a reader
+   * only: done for a change too, news that notifies starts the search again,
+   * and one that keeps failing after it notified never ends. A reader who
+   * joins a change's read in flight shares that read, so it is not told apart.
+   */
+  readonly cause: "reader" | "change";
   readonly signal: AbortSignal;
   /**
    * Say the answer is waiting on something outside this server (a provider's
@@ -358,6 +369,9 @@ const sourceRead = (
       }
     | undefined,
 ): LiveSourceRead => ({
+  // The runtime hands a signal to a reader's read, whatever its form, and to
+  // no other (`LoadRun.signal`; an external source's reads never batch).
+  cause: run?.signal === undefined ? "change" : "reader",
   signal: run?.signal ?? NEVER_CUT,
   wait: run?.wait ?? NOBODY_SHOWN,
 });

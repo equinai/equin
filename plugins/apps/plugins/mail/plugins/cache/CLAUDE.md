@@ -170,8 +170,8 @@ triggered a sync step and a prefetch run (692 window loads, 169 sync steps,
   stays complete by construction: a matching thread is either positioned
   above the floor and a member, or below it and listed by the next fill.
 - **Freshness.** Summaries are current at the account's change cursor. A
-  background **catch-up** (the sync step below: after each read, and on the
-  change signal) reads
+  background **catch-up** (the sync step below: after each reader's read, and on
+  the change signal) reads
   `changesSince`, lays each **relabel** (a thread whose messages only moved
   mailboxes or flags, with their facts as they now stand) over its cached
   summary with no provider call (`relabelCached`: rows locked in id order,
@@ -278,7 +278,12 @@ on main 2026-11-27 01:01–01:11 UTC, while every read answered from the cache
   - `mail.sync-idle` (a `defineJob`, every 10 min, main only), whatever push
     says: keeps the cursor inside Gmail's history window with nobody
     watching, and catches a notification Google dropped (it says push may).
-  - A read still triggers a step, so a view opened between ticks is current.
+  - A reader's read triggers a step, so a view opened between ticks is
+    current; the re-read of an open window on a change does not (live's
+    `LiveSourceRead.cause`). It did until 2026-12-27: a step that notified
+    the threads it read and then failed (its mailbox relist down) started
+    itself again through each window showing one of them, a history call, the
+    thread reads, a relist and a report per lap (`sync-loop.test.ts`).
 - **New mail is read by the step it arrives in, whatever state the queries
   are in**, and a page **lands whole** (`landPage`): the memberships, the
   queries' verified cursors and the account's cursor move in one transaction,

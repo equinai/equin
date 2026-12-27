@@ -1621,9 +1621,13 @@ export interface LoadRun {
    * whose tuple every subscriber left while it ran (no HTTP read or push
    * drain awaiting it either — `ReadAbandoned`). A loader doing paced or slow
    * work (an external source's provider calls) stops there; whatever it
-   * already committed stays. Absent for a load no one can abandon (a push
-   * drain, an HTTP read, a scoped refill). A loader that ignores it runs to
-   * its end, as before, and its answer is dropped.
+   * already committed stays. Present on a gated read (a subscription's, or an
+   * HTTP read's, which is never aborted while its caller waits) unless it is
+   * point-batched, which an external source's never is; absent on a push
+   * drain, a scoped refill and a server-side load by key. `network/live`
+   * tells a reader's read from a change's by it (`LiveSourceRead.cause`). A
+   * loader that ignores it runs to its end, as before, and its answer is
+   * dropped.
    */
   readonly signal?: AbortSignal;
   /**

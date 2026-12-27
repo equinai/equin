@@ -990,6 +990,9 @@ export function createMailCache(deps: MailCacheDeps) {
           .update(_mailAccounts)
           .set({ cursor })
           .where(eq(_mailAccounts.id, c.accountId));
+        // A new account's first step, whatever read made it: after a provider
+        // switch that is an open window's re-read, which starts none itself.
+        catchUps.trigger(c.accountId);
       }
       return {
         id: c.accountId,
@@ -3428,9 +3431,8 @@ export function createMailCache(deps: MailCacheDeps) {
    * write compares versions.)
    *
    * `dropped` hears each thread dropped once that is committed, so it is
-   * notified though a read after it fails. Only those: every window a notify
-   * re-reads starts a step, so notifying the page's other ids from a step that
-   * keeps failing would loop; a replay drops nothing.
+   * notified though a read after it fails. Only those: nothing else of the
+   * page is known to have changed yet, and a replay drops nothing.
    */
   async function dropDeleted(
     a: Account,
@@ -4433,6 +4435,12 @@ export function createMailCache(deps: MailCacheDeps) {
    * left while it was filling): the fill stops at its next provider call,
    * keeping every batch it committed, so the quota goes to the view the
    * person is on (task-1795724905-sk9a06).
+   *
+   * Only a reader's read starts a sync step (`read.cause`; a direct call is a
+   * reader's), never the re-read of an open window on a change: the change
+   * was often a step's own notify, and a step that fails after notifying (its
+   * mailbox relist down) then started itself again through the windows it
+   * re-read, for as long as it failed.
    */
   async function window(
     w: MailWindowQuery,
@@ -4442,6 +4450,9 @@ export function createMailCache(deps: MailCacheDeps) {
     // A provider call held by its quota tells the view's readers so: they
     // read "waiting on …", not a bare spinner (live's `LiveSourceRead.wait`).
     const waiting = read?.wait;
+    const catchUpAfter = (accountId: string) => {
+      if (read?.cause !== "change") catchUps.trigger(accountId);
+    };
     const a = await account();
     const mailboxes = await mailboxesOf(a);
     const split = splitWindowWhere(w);
@@ -4471,7 +4482,7 @@ export function createMailCache(deps: MailCacheDeps) {
         {},
         true,
       );
-      catchUps.trigger(a.id);
+      catchUpAfter(a.id);
       prefetches.trigger(a.id);
       return rows;
     }
@@ -4495,7 +4506,7 @@ export function createMailCache(deps: MailCacheDeps) {
       out = await answerCovered();
     }
     const { qr, rows } = out;
-    catchUps.trigger(a.id);
+    catchUpAfter(a.id);
     prefetches.trigger(a.id);
     if (qr.verifiedCursor !== a.cursor) relists.trigger(qr.queryId);
     return rows;
@@ -4788,7 +4799,7 @@ export function createMailCache(deps: MailCacheDeps) {
   /**
    * `mail.account-status`, read from the account row alone: the connection
    * as the last sync step found it (no connection read here — it has no
-   * change signal; the next step, at the latest the next read or tick,
+   * change signal; the next step, at the latest the next reader's read or tick,
    * records a reconnect or a revocation).
    */
   async function status(): Promise<MailAccountStatus> {

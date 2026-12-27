@@ -897,8 +897,11 @@ frame (Mail's "Done all" / Undo bounce, 2026-12-03).
   the flight and aborts the signal (`cuttableLoad`, `cutUnwantedLoad`). The
   load's rejection — whatever the loader threw on the abort — is a
   `ReadAbandoned`, so `serveSub` sends nothing and the slot is given back. A
-  loader that ignores the signal runs to its end as before. A push drain, an
-  HTTP read and a scoped refill get no signal (nobody can abandon them).
+  loader that ignores the signal runs to its end as before. An HTTP
+  read's signal never aborts while its caller waits. A push drain and a
+  scoped refill get none (nobody can abandon them), which is how
+  `network/live` tells a reader's read from a change's
+  (`LiveSourceRead.cause`); nor does a point batch.
   Counted per key in `_debug.cutLoads`. Mail's cold fills, paced by Gmail's
   quota, kept running for views the person had left (task-1795724905-sk9a06).
   Pinned by `runtime-read-abandon.test.ts` (*a running read*).

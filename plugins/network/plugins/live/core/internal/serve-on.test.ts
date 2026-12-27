@@ -112,6 +112,48 @@ describe("serveCollectionOn — a window collection", () => {
     ]);
   });
 
+  test("a source is told a reader's read from a re-read on a change", async () => {
+    const h = createHarness();
+    const c = windowCollection(key("cause"));
+    const src = source(initial);
+    const causes: string[] = [];
+    const served = serveCollectionOn(h.runtime, c, {
+      source: "external",
+      changes: "notified",
+      keyText,
+      window: (q, read) => {
+        causes.push(`window:${read.cause}`);
+        return src.window(q.limit);
+      },
+      rows: (ids, read) => {
+        causes.push(`rows:${read.cause}`);
+        return src.byIds(ids);
+      },
+    });
+    await h.subscribe(c.key, c.window.defaultParams);
+    await h.subscribe(c.rows.key, c.rows.point.encode(["a"]));
+    expect(causes.splice(0)).toEqual(["window:reader", "rows:reader"]);
+    served.notify();
+    await settle(h);
+    expect(causes.splice(0).sort()).toEqual(["rows:change", "window:change"]);
+    served.notify({ ids: ["a"] });
+    await settle(h);
+    expect(causes.splice(0).sort()).toEqual(["rows:change", "window:change"]);
+    // Another tuple opened: its own reader's.
+    await h.subscribe(c.key, { ...c.window.defaultParams, limit: "5" });
+    expect(causes.splice(0)).toEqual(["window:reader"]);
+    // An HTTP read is a reader's too.
+    const params = { ...c.window.defaultParams, limit: "6" };
+    const res = await h.runtime.handleResourceHttp(
+      new Request(
+        `http://test/api/resources/${c.key}?${new URLSearchParams(params)}`,
+      ),
+      { key: c.key },
+    );
+    expect(res.status).toBe(200);
+    expect(causes).toEqual(["window:reader"]);
+  });
+
   test(":rows subscribes, and notify({ ids }) re-reads only the tuples holding one", async () => {
     const h = createHarness();
     const c = windowCollection(key("rows"));

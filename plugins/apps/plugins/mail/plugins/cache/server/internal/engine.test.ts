@@ -788,8 +788,7 @@ describe("mail cache: the sync step (the change signal's entry)", () => {
     h.notifiedIds.splice(0);
     await h.cache.sync();
     expect(h.notifiedIds).toEqual([["t2"]]);
-    // Failing again, it has nothing new to say: no notify, so no loop
-    // through the windows it would make re-read.
+    // Failing again, it has nothing new to say: no notify.
     h.f.failNext("getThreads", new Error("read down"));
     h.notifiedIds.splice(0);
     await h.cache.sync();

@@ -419,7 +419,11 @@ with no same-named column is bound in `columns: { name: (j) => j.base.col }`
     cached): the reader's error arm is `kind: "refused"`, never a
     misleading empty list nor a reported failure. An undeclared code is
     `loader-failed`.
-  - **Every answer is asked under a `read: { signal }`** (`LiveSourceRead`,
+  - **A source is told why it is read — `read.cause`**: `"reader"` (a
+    subscription, an HTTP read) or `"change"` (the re-read of an open tuple
+    on a `notify`). A source that looks for news when read does it for a
+    reader only, or its own notify starts it again (Mail's sync step).
+  - **Every answer is asked under a `read.signal`** (`LiveSourceRead`,
     the last argument of `window` / `rows` / `all` / `groups` / `count`): it
     aborts once every subscriber of the tuple left while the answer was being
     computed (resource-runtime's `LoadRun.signal`); never for a read nobody
