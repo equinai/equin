@@ -3,6 +3,6 @@
   "private": true,
   "version": "0.0.1",
   "devDependencies": {
-    "ccusage": "^20.1.3"
+    "ccusage": "^20.1.4"
   }
 }

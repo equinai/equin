@@ -1,12 +1,12 @@
-diff --git a/floating-ui-react/components/FloatingFocusManager.js b/floating-ui-react/components/FloatingFocusManager.js
-index 2f60849ba336ae72a6aab12053538f7813e7a498..8a4f3666e00efbca352650d7b76ce30b239c80fa 100644
---- a/floating-ui-react/components/FloatingFocusManager.js
-+++ b/floating-ui-react/components/FloatingFocusManager.js
-@@ -271,7 +271,15 @@ function FloatingFocusManager(props) {
+diff --git a/utils/popups/focus/FloatingFocusManager.js b/utils/popups/focus/FloatingFocusManager.js
+index ba37c0c1ccf30a99c6391d59971eeefa53778d5e..fc9051a9f1c7e795f89eac565f8f848d24959e29 100644
+--- a/utils/popups/focus/FloatingFocusManager.js
++++ b/utils/popups/focus/FloatingFocusManager.js
+@@ -287,7 +287,15 @@ function FloatingFocusManager(props) {
  
          // Restore focus to the previously focused tabbable element to prevent
          // focus from being lost outside the floating tree.
--        if (restoreFocus && currentTarget !== domReference && !(0, _composite.isElementVisible)(target) && (0, _element.activeElement)(doc) === doc.body) {
+-        if (restoreFocus && currentTarget !== domReference && !(0, _listIndex.isElementVisible)(target) && (0, _shadowDom.activeElement)(doc) === doc.body) {
 +        // equin (patches/@base-ui%2Freact@*.patch): never while the popup is
 +        // closing. A click that both closes the popup and unmounts the focused
 +        // control inside it (a launcher's "Back to Desktop") would otherwise
@@ -15,15 +15,15 @@ index 2f60849ba336ae72a6aab12053538f7813e7a498..8a4f3666e00efbca352650d7b76ce30b
 +        // 43-102 ms idle, up to 688 ms under load). Focus is left where it fell
 +        // (the body); the return-focus cleanup that runs when the popup
 +        // unmounts places it as its returnFocus says.
-+        if (restoreFocus && openRef.current && currentTarget !== domReference && !(0, _composite.isElementVisible)(target) && (0, _element.activeElement)(doc) === doc.body) {
++        if (restoreFocus && openRef.current && currentTarget !== domReference && !(0, _listIndex.isElementVisible)(target) && (0, _shadowDom.activeElement)(doc) === doc.body) {
            // Let `FloatingPortal` effect knows that focus is still inside the
            // floating tree.
            if ((0, _dom.isHTMLElement)(floatingFocusElement)) {
-diff --git a/floating-ui-react/components/FloatingFocusManager.mjs b/floating-ui-react/components/FloatingFocusManager.mjs
-index 5d2a271a88933fbf3b7c09504eb85a17a4b085d2..fbfee27c95d68025002d4465bffcd29eff054300 100644
---- a/floating-ui-react/components/FloatingFocusManager.mjs
-+++ b/floating-ui-react/components/FloatingFocusManager.mjs
-@@ -265,7 +265,15 @@ export function FloatingFocusManager(props) {
+diff --git a/utils/popups/focus/FloatingFocusManager.mjs b/utils/popups/focus/FloatingFocusManager.mjs
+index 628283b06bb5ac8df83a0ff865abfbbc0af5b482..6e02e4a1ac56e012768513be6a3dafc35f2b9f12 100644
+--- a/utils/popups/focus/FloatingFocusManager.mjs
++++ b/utils/popups/focus/FloatingFocusManager.mjs
+@@ -281,7 +281,15 @@ export function FloatingFocusManager(props) {
  
          // Restore focus to the previously focused tabbable element to prevent
          // focus from being lost outside the floating tree.
