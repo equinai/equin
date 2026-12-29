@@ -241,6 +241,19 @@ describe("applyFailurePolicy", () => {
     }
   });
 
+  test("a run cut by sleep twice is done, but its exit code alone excuses nothing", () => {
+    const cut = {
+      ...base,
+      terminal: ended(81),
+      attempt: 3,
+      failure: { errorMessage: "timeout", retryable: null, cancelled: false },
+    };
+    expect(applyFailurePolicy({ ...cut, sleptThrough: true })).toBe("done");
+    expect(thrown(() => applyFailurePolicy(cut)).message).toContain(
+      "exited 81",
+    );
+  });
+
   test("a TERM with no cancel stamp (a reboot) stays a retryable failure", () => {
     expect(
       applyFailurePolicy({

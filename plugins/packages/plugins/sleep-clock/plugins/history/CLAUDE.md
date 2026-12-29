@@ -74,6 +74,7 @@ Which tool for an age (a stamp, an awake timer, this history):
   - Imported by:
     - `framework/server-core`
     - `infra/host/machine-sleep`
+    - `infra/jobs/supervised-job`
     - `integrations/gmail/api`
     - `network/live/change-feed`
 

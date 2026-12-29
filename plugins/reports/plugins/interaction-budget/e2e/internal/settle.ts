@@ -2,6 +2,12 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
+import {
+  clockStampNow,
+  processStartStamp,
+} from "@plugins/packages/plugins/sleep-clock/core";
+import type { ClockStamp } from "@plugins/packages/plugins/sleep-clock/plugins/stamp/core";
+import { sleepThatCutRun } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
 import { fileReportFromProcess } from "@plugins/reports/plugins/outbox/plugins/file/core";
 import {
   INTERACTION_BUDGET_KIND,
@@ -70,12 +76,19 @@ async function recordWithinBudget(
  * Print a scenario's cases against their budgets, and — on a filing run —
  * settle the verdict: over budget files one `interaction-budget` report
  * (the commit range since the last run within budget), within budget records
- * this commit as that range's new start.
+ * this commit as that range's new start. Over budget in a run the machine
+ * slept through (`span`: this process so far) is not filed.
  *
  * A filing run whose report did not reach the outbox throws: the report, not
  * the exit code, is the verdict's delivery, so losing it must be loud.
  */
-export async function settleBudget(run: BudgetRun): Promise<BudgetVerdict> {
+export async function settleBudget(
+  run: BudgetRun,
+  span: { from: ClockStamp; to: ClockStamp } = {
+    from: processStartStamp(),
+    to: clockStampNow(),
+  },
+): Promise<BudgetVerdict> {
   console.log(`\n${run.title} — ${run.metric} (median), against budget:`);
   for (const c of run.cases) {
     const mark = c.measured > c.budget ? "OVER" : "ok  ";
@@ -95,6 +108,15 @@ export async function settleBudget(run: BudgetRun): Promise<BudgetVerdict> {
       `within budget at ${shortCommit(commit)} — recorded as the range start`,
     );
     return { kind: "within" };
+  }
+  // What a page does on waking is not the interaction's work: unfiled, the
+  // script exits 1 and `./equin run` turns that into an interrupted run.
+  const sleptMs = sleepThatCutRun(span.from, span.to);
+  if (sleptMs !== null) {
+    console.log(
+      `not filed: the machine slept ${Math.round(sleptMs / 1000)} s during this run, so its numbers are not a verdict`,
+    );
+    return { kind: "over", over, filed: false };
   }
   const data: InteractionBudgetPayload = {
     scenario: run.scenario,

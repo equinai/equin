@@ -1,6 +1,7 @@
 import type { JobCtx } from "@plugins/infra/plugins/jobs/server";
 import {
   observeRun,
+  SUPERVISED_EXIT_SLEPT_THROUGH,
   SUPERVISED_EXIT_SUPERSEDED,
   type RunTerminal,
 } from "../../core";
@@ -167,10 +168,40 @@ export function isSupersededRun(terminal: RunTerminal): boolean {
   );
 }
 
+/**
+ * How many times a run the machine slept through looks for a full wake before
+ * its one re-run starts regardless: about 12 h of pauses, a night of
+ * maintenance wakes.
+ */
+export const SLEPT_THROUGH_CHECKS = 50;
+
+/**
+ * The durable pause before the `n`-th (0-based) of those looks: a minute
+ * doubling, capped at 15 (the spacing of a lid-shut Mac's maintenance wakes).
+ * A pure function of `n`, so a replay pauses the same.
+ */
+export function sleptThroughPauseMs(n: number): number {
+  return Math.min(15 * 60_000, 60_000 * 2 ** Math.min(n, 4));
+}
+
+/** Whether `started` is a repo script that failed in a run the machine slept through. */
+export function isSleptThroughRun(
+  started: StartedRunAttempt,
+  terminal: RunTerminal,
+): boolean {
+  return (
+    started.repoScript === true &&
+    terminal.signalCode === null &&
+    terminal.exitCode === SUPERVISED_EXIT_SLEPT_THROUGH
+  );
+}
+
 /** One spawned child: the run it serves, and the process group it lives in. */
 export interface StartedRunAttempt {
   readonly runId: string;
   readonly pid: number;
+  /** The child is `./equin run <script>`, the one command that exits 81. */
+  readonly repoScript?: true;
 }
 
 export interface SuperviseRunsSpec {
@@ -206,6 +237,15 @@ export interface SuperviseRunsSpec {
       respawn: number,
     ): void;
   };
+  /** What the one re-run of a run the machine slept through needs. */
+  readonly sleptThrough: {
+    /** Whether the machine is awake for no person: the re-run waits it out. */
+    inDarkWake(): boolean;
+    /** As `superseded.wasCancelled`: a cancelled run is not run again. */
+    wasCancelled(runId: string): Promise<boolean>;
+    /** Told when the re-run starts (the job's log channel). */
+    onRespawn(started: StartedRunAttempt, attempt: number): void;
+  };
   /**
    * The ledger's bare terminal write — see `SupervisedJobLedger.closeRow`.
    *
@@ -238,7 +278,7 @@ export type RunVerdict = "done" | "retry";
 export type SuperviseRunsResult =
   /**
    * The claim lost its race: another run of this kind is already in flight.
-   * `afterRuns`: lost by a superseded run's re-run, so this workflow already
+   * `afterRuns`: lost by a superseded or slept-through run's re-run, so this workflow already
    * ran (and waited on) a child — its durable state is the caller's to release.
    */
   | { readonly outcome: "not-claimed"; readonly afterRuns?: true }
@@ -289,6 +329,11 @@ export type SuperviseRunsResult =
  * the workflow `not-claimed`: another run holds the work's lock, or this
  * backend's start gate refused it (a `cancel` job on a backend main left),
  * and its own trigger asks again.
+ *
+ * **Nor is a run the machine slept through** ({@link isSleptThroughRun}): it
+ * is run once more within the attempt, once the machine is fully awake, with
+ * no `onEnded` for the cut run. The re-run's end is the attempt's, whatever it
+ * is. Its names are `spawn:<attempt>:slept:<n>` and `run-ended:<attempt>:slept:<i>`.
  */
 export async function superviseRuns(
   spec: SuperviseRunsSpec,
@@ -360,6 +405,42 @@ export async function superviseRuns(
         pid: again.pid,
         name: `run-ended:${attempt}:superseded:${respawn}`,
       });
+    }
+    if (isSleptThroughRun(started, terminal)) {
+      const cutRun: StartedRunAttempt = started;
+      const cutTerminal = terminal;
+      let again: StartedRunAttempt | "dark" | "cancelled" | null = "dark";
+      for (let check = 0; again === "dark"; check++) {
+        await spec.ctx.sleep(sleptThroughPauseMs(check));
+        // One memoized step decides and spawns, as for a superseded run.
+        again = await spec.ctx.step(
+          `spawn:${attempt}:slept:${check}`,
+          async (): Promise<
+            StartedRunAttempt | "dark" | "cancelled" | null
+          > => {
+            if (await spec.sleptThrough.wasCancelled(cutRun.runId))
+              return "cancelled";
+            if (
+              check < SLEPT_THROUGH_CHECKS - 1 &&
+              spec.sleptThrough.inDarkWake()
+            )
+              return "dark";
+            await spec.closeRow(cutRun.runId, cutTerminal);
+            spec.sleptThrough.onRespawn(cutRun, attempt);
+            return spec.spawn(attempt);
+          },
+        );
+      }
+      if (again === null) return { outcome: "not-claimed", afterRuns: true };
+      if (again !== "cancelled") {
+        started = again;
+        terminal = await awaitSupervisedRun(spec.ctx, {
+          kind: spec.kind,
+          runId: again.runId,
+          pid: again.pid,
+          name: `run-ended:${attempt}:slept`,
+        });
+      }
     }
     const verdict = await spec.onEnded(started, terminal, attempt);
     last = { outcome: "ended", runId: started.runId, attempt, terminal };

@@ -6,6 +6,7 @@ import {
   runtimeNamespace,
 } from "@plugins/infra/plugins/runtime-identity/core";
 import { defineWarmup } from "@plugins/infra/plugins/warmup/server";
+import { SUPERVISED_EXIT_SLEPT_THROUGH } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
 import { latestSupervisedRun } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
 import { isMainCompositionBuild } from "@plugins/build/core";
 import { buildStatusOf } from "@plugins/build/plugins/build-status/core";
@@ -45,8 +46,16 @@ async function measureIfDeployed(row: BuildRow): Promise<void> {
   // A run of this commit measured it — unless it was cancelled: a run a
   // previous backend left going is cancelled at the next boot
   // (`acrossSwitch: { cancel }`), and that boot's warm-up measures again.
+  // Nor did a run the machine slept through measure it. Its re-run may still
+  // be pending when a restart asks here: then the commit is measured twice, at
+  // the cost of one browser run (never at once, the lock is the commit).
   const latest = await latestSupervisedRun(fullscreenBudgetJob, { commit });
-  if (latest !== null && !latest.cancelled) return;
+  if (
+    latest !== null &&
+    !latest.cancelled &&
+    latest.exitCode !== SUPERVISED_EXIT_SLEPT_THROUGH
+  )
+    return;
   await fullscreenBudgetJob.enqueue({ commit });
 }
 

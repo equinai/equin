@@ -243,6 +243,24 @@ that knows the code generation (a row only a backend serving main's current
 code may fetch) — the open structural option, owed the day a daily check must
 be cancelled and re-run.
 
+### An e2e script cut by the machine's sleep is run once more (exit 81)
+
+Playwright's timers count time asleep and take no other clock, so a Mac that
+sleeps mid-run fails the script on waking (`desktop.fullscreen-budget`:
+report-1798379982-h2eku8, 939 s; report-1798492902-mrm4xd, 1,004 s).
+`./equin run` knows it from the sleep clock and gives such a FAILED e2e run
+`SUPERVISED_EXIT_SLEPT_THROUGH` (81). For any single-child job whose command is
+`./equin run …` — read off the argv, nothing to declare — `superviseRuns`
+then runs it once more in the same attempt: no `onEnded`, no failure policy, no
+report for the cut run. The re-run waits for a full wake (`sleptThroughPauseMs`
+1 min doubling to 15, at most `SLEPT_THROUGH_CHECKS`), since in a lid-shut
+Mac's maintenance wake it would only be cut again. Its end is the attempt's: a
+failure without a sleep is reported as ever, and with the
+built-in ledger a second cut run ends `done`, exit 81 on its row (an own ledger
+records it as any failed run) — so a trigger that asks "was this measured?" must not count
+81 (`fullscreen-budget`'s `measureIfDeployed`). Names:
+`spawn:<a>:slept:<n>`, `run-ended:<a>:slept:<i>`.
+
 ## Long work, short runs
 
 The handler is short at both ends and empty in the middle:
@@ -995,6 +1013,7 @@ construction, and the job and the body it spawns cannot drift apart.
     - `RunMarkerError`
     - `SUPERVISED_EXEC_COMMAND`
     - `SUPERVISED_EXIT_SCHEMA_NOT_READY`
+    - `SUPERVISED_EXIT_SLEPT_THROUGH`
     - `SUPERVISED_EXIT_SUPERSEDED`
     - `SUPERVISED_EXIT_TEMPFAIL`
     - `supervisedArgv`
@@ -1010,8 +1029,8 @@ construction, and the job and the body it spawns cannot drift apart.
     - `takeRunErrorPath`
     - `writeRunErrorSync`
 - Cross-plugin:
-  - Imported by: 47 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `framework` ×14
+  - Imported by: 48 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `framework` ×15
     - `apps` ×8
     - `infra` ×8
     - `build` ×3

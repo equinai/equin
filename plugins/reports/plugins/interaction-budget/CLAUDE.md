@@ -21,7 +21,9 @@ enough for the stall report (≥ 5 s) to catch.
   (`plugins/reports/plugins/outbox`), within budget records the commit as the
   scenario's last within budget (`data-dirs/`: `state/interaction-budget/<scenario>.json`).
   The report names the range `lastWithinBudget..commit` — every commit in it is
-  a candidate.
+  a candidate. Over budget in a run the machine slept through files nothing: the
+  script exits 1, which `./equin run` turns into an interrupted run
+  (`infra/jobs/supervised-job`, exit 81).
 
 One row per scenario (fingerprint `interaction-budget:<scenario>`): each
 over-budget run bumps its count and replaces the payload. Warning variant, the

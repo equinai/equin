@@ -73,6 +73,10 @@ rendered — and none is slow enough for the stall report to see.
   browser, the demo broken, a trace with no style recalc — `traceSwitch`
   throws) exits 1: the built-in ledger dead-letters it and files a
   `job-attempt-failed` report, never "succeeded".
+- **A run the machine slept through is not a failure**: it exits 81, is run once
+  more when the Mac is awake, and files nothing if that one is cut too — the
+  next boot asks again for its commit (`infra/jobs/supervised-job` § exit 81).
+  An over-budget count from such a run is not filed either (`settleBudget`).
 - On demand from any worktree: `./equin run <the script>` against your own
   build; exits 1 while over budget.
 

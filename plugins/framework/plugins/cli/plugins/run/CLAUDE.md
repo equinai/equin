@@ -121,6 +121,12 @@ exit code; the child inherits stdin/stdout/stderr, so it is indistinguishable
 from the script run by hand. A child killed by a signal is reported as a
 failure even when its exit code is 0 — it did not finish, it was killed.
 
+**One exception: an e2e script that failed in a run the machine slept through
+exits 81** (`SUPERVISED_EXIT_SLEPT_THROUGH`), under an `INTERRUPTED BY SLEEP`
+line. Browser timeouts count time asleep, so that failure proves nothing about
+the app; a scheduled run is run again instead of reported
+(`infra/jobs/supervised-job`). A pass stays 0, a usage refusal stays 2.
+
 ## Every script is an op; an e2e script and a heavy script are admitted
 
 Every script run plants the worktree op marker and lands an op-log record —

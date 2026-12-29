@@ -12,6 +12,8 @@ import {
   rigidWeightShare,
   type HostPoolId,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
+import { CLI_NAME } from "@plugins/framework/plugins/cli/plugins/cli-name/core";
+import { inDarkWake } from "@plugins/packages/plugins/sleep-clock/plugins/history/core";
 import type { RunTerminal } from "../../core";
 import {
   applyFailurePolicy,
@@ -22,7 +24,12 @@ import {
   type RecordedFailure,
 } from "./builtin-ledger";
 import { finishSupervisedRun } from "./finish";
-import { SUPERSEDED_RESPAWNS, superviseRuns, type RunVerdict } from "./loop";
+import {
+  isSleptThroughRun,
+  SUPERSEDED_RESPAWNS,
+  superviseRuns,
+  type RunVerdict,
+} from "./loop";
 import {
   defineRunBodyTask,
   type RunBodyTask,
@@ -680,6 +687,15 @@ export function defineSupervisedJob<N extends string, S extends z.ZodType>(
   return supervised;
 }
 
+/**
+ * Whether a child is `./equin run <script>` — the one command whose exit 81
+ * is `SUPERVISED_EXIT_SLEPT_THROUGH`. Read off the command itself, so a job
+ * that runs an e2e script has nothing to declare.
+ */
+export function isRepoScriptCommand(argv: readonly string[]): boolean {
+  return argv[0] === `./${CLI_NAME}` && argv[1] === "run";
+}
+
 async function runSingleChildJob<I>(opts: {
   jobName: string;
   kind: SupervisedRunKind;
@@ -708,6 +724,8 @@ async function runSingleChildJob<I>(opts: {
   ctx: JobCtx;
 }): Promise<void> {
   const { kind, ledger, input, ctx } = opts;
+  const wasCancelled = async (runId: string): Promise<boolean> =>
+    ledger.builtin && (await readRecordedFailure(runId)).cancelled;
   let result;
   try {
     result = await superviseRuns({
@@ -745,13 +763,23 @@ async function runSingleChildJob<I>(opts: {
           },
           runId,
         );
-        return { runId, pid };
+        return isRepoScriptCommand(command.argv)
+          ? { runId, pid, repoScript: true }
+          : { runId, pid };
       },
       closeRow: ledger.closeRow,
+      sleptThrough: {
+        // `null` (this host cannot tell) is not a reason to wait.
+        inDarkWake: () => inDarkWake() === true,
+        wasCancelled,
+        onRespawn: (started, attempt) =>
+          kind.spec.channel.publish(
+            `[supervised-job] ${opts.jobName}: run ${started.runId} (attempt ${String(attempt)}) failed while the machine slept through it — running it once more, now that the machine is awake`,
+          ),
+      },
       superseded: opts.runBody
         ? {
-            wasCancelled: async (runId) =>
-              ledger.builtin && (await readRecordedFailure(runId)).cancelled,
+            wasCancelled,
             onRespawn: (started, attempt, respawn) =>
               kind.spec.channel.publish(
                 `[supervised-job] ${opts.jobName}: run ${started.runId} (attempt ${String(attempt)}) was started from a main slot main has moved past — starting it again (${String(respawn + 1)}/${String(SUPERSEDED_RESPAWNS)}), on the backend main serves now`,
@@ -768,6 +796,7 @@ async function runSingleChildJob<I>(opts: {
           onEnded: opts.onEnded,
           runId: started.runId,
           terminal,
+          sleptThrough: isSleptThroughRun(started, terminal),
           attempt,
           input,
         }),
@@ -821,6 +850,8 @@ export async function endAttempt<I>(opts: {
     | undefined;
   runId: string;
   terminal: RunTerminal;
+  /** Cut by the machine's sleep, as was the run before it (`isSleptThroughRun`). */
+  sleptThrough?: boolean;
   attempt: number;
   input: I;
 }): Promise<RunVerdict> {
@@ -842,6 +873,7 @@ export async function endAttempt<I>(opts: {
     attempt,
     runAttempts: opts.runAttempts,
     verdictExits: opts.verdictExits ?? [],
+    sleptThrough: opts.sleptThrough ?? false,
     failure,
   });
 }

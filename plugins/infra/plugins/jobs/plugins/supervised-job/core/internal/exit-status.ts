@@ -34,3 +34,13 @@ export const SUPERVISED_EXIT_SCHEMA_NOT_READY = 79;
  * main serves now. Only once those re-runs are spent is it the job's failure.
  */
 export const SUPERVISED_EXIT_SUPERSEDED = 80;
+
+/**
+ * The exit status `./equin run` gives an e2e script that FAILED in a run the
+ * machine slept through (e2e-harness's `sleepThatCutRun`). A browser's own
+ * timeouts count the time asleep, so the failure says nothing about the app:
+ * `superviseRuns` runs the script once more when the machine is fully awake,
+ * and a second run cut the same way ends without a report. Only read off a
+ * child that is `./equin run` — any other command's 81 is its own.
+ */
+export const SUPERVISED_EXIT_SLEPT_THROUGH = 81;

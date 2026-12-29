@@ -43,6 +43,7 @@ awake timer or `sleptDuring`: the table in `packages/sleep-clock/CLAUDE.md`.
     - `framework/cli/op-runtime`
     - `framework/cli/push`
     - `framework/tooling/checks`
+    - `framework/tooling/e2e-harness`
     - `infra/git/main-slots`
     - `infra/git/main-slots/boot-lease`
     - `infra/host/host-admission`

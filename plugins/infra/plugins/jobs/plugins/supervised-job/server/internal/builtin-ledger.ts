@@ -405,6 +405,8 @@ export async function readRecordedFailure(
  * - failed, but the run was cancelled (`cancelSupervisedJobByLock`) → `done`:
  *   the user asked for it to stop, so there is nothing to retry and nothing to
  *   alert on.
+ * - failed in a run the machine slept through, as its one re-run did too →
+ *   `done`: it says nothing about the work, and the row keeps exit 81.
  * - failed, and (not retryable, or the last attempt) → throw
  *   `NonRetryableError` naming the job, the run, how it ended, and the child's
  *   recorded error (or that it recorded none).
@@ -423,6 +425,8 @@ export function applyFailurePolicy(args: {
   runAttempts: number;
   /** Exit codes that are the child's verdict about its work (`verdictExits`). */
   verdictExits?: readonly number[];
+  /** The run was cut by the machine's sleep, and so was its one re-run. */
+  sleptThrough?: boolean;
   failure: RecordedFailure | null;
 }): "done" | "retry" {
   const { terminal } = args;
@@ -437,7 +441,7 @@ export function applyFailurePolicy(args: {
       `[supervised-job] ${args.jobName}: a failed run's policy needs its recorded failure.`,
     );
   }
-  if (args.failure.cancelled) return "done";
+  if (args.failure.cancelled || args.sleptThrough === true) return "done";
   const last = args.attempt >= args.runAttempts;
   if (args.failure.retryable !== false && !last) return "retry";
   const ended =

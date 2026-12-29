@@ -8,7 +8,10 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { LogChannel } from "@plugins/primitives/plugins/log-channels/server";
-import { defineSupervisedJob } from "./define-supervised-job";
+import {
+  defineSupervisedJob,
+  isRepoScriptCommand,
+} from "./define-supervised-job";
 
 const description = "Test job.";
 const channel = { publishAll: () => {} } as unknown as LogChannel;
@@ -302,4 +305,10 @@ describe("DefineSupervisedJobSpec", () => {
     };
     expect(typeof typeOnly).toBe("function");
   });
+});
+
+test("only `./equin run` can end as slept through: another command's 81 is its own", () => {
+  expect(isRepoScriptCommand(["./equin", "run", "some/script.ts"])).toBe(true);
+  expect(isRepoScriptCommand(["./equin", "project-exec", "run"])).toBe(false);
+  expect(isRepoScriptCommand(["sh", "run"])).toBe(false);
 });

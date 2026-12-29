@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { worktreeArtifacts } from "@plugins/infra/plugins/paths/core";
 import {
   HARD_KILL_EXIT_CODE,
+  SUPERVISED_EXIT_SLEPT_THROUGH,
   SUPERVISED_EXIT_SUPERSEDED,
   type RunTerminal,
 } from "../../core";
@@ -23,6 +24,8 @@ import { defineSupervisedRunKind } from "./run/registry";
 import {
   awaitSupervisedRun,
   backoffMsAfter,
+  SLEPT_THROUGH_CHECKS,
+  sleptThroughPauseMs,
   SUPERSEDED_RESPAWNS,
   supersededBackoffMs,
   superviseRuns,
@@ -162,6 +165,13 @@ function verdictOf(terminal: RunTerminal): RunVerdict {
   return terminal.exitCode === 0 ? "done" : "retry";
 }
 
+/** A machine fully awake, for a test no sleep cuts. */
+const AWAKE = {
+  inDarkWake: () => false,
+  wasCancelled: () => Promise.resolve(false),
+  onRespawn: () => {},
+};
+
 /** What a `run` body's job hands the loop: nothing cancelled, nothing logged. */
 const RUN_BODY = {
   wasCancelled: () => Promise.resolve(false),
@@ -183,6 +193,7 @@ describe("superviseRuns", () => {
 
     const result = await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -209,6 +220,7 @@ describe("superviseRuns", () => {
 
     const result = await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -245,6 +257,7 @@ describe("superviseRuns", () => {
 
     await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -271,6 +284,7 @@ describe("superviseRuns", () => {
 
     const result = await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -306,6 +320,7 @@ describe("superviseRuns", () => {
 
     const result = await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 2,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -356,6 +371,7 @@ describe("superviseRuns", () => {
 
     const result = await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: (runId) => {
         closed.push(runId);
@@ -402,6 +418,7 @@ describe("superviseRuns", () => {
     const ended: EndedRecord[] = [];
     await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -426,6 +443,7 @@ describe("superviseRuns", () => {
     const { ctx } = createCtx();
     const result = await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -448,6 +466,7 @@ describe("superviseRuns", () => {
     const ended: EndedRecord[] = [];
     await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -473,6 +492,7 @@ describe("superviseRuns", () => {
     const ended: EndedRecord[] = [];
     await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -495,6 +515,7 @@ describe("superviseRuns", () => {
     const ended: EndedRecord[] = [];
     await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -512,6 +533,140 @@ describe("superviseRuns", () => {
     expect(ended).toHaveLength(1);
   });
 
+  describe("a repo script the machine slept through", () => {
+    const CUT = `${String(SUPERVISED_EXIT_SLEPT_THROUGH)} -\n`;
+
+    /** One workflow whose successive children end with `markers`. */
+    async function runMarkers(
+      markers: readonly string[],
+      opts: {
+        repoScript?: false;
+        dark?: () => boolean;
+        cancelled?: boolean;
+      } = {},
+    ) {
+      const { ctx, steps, sleeps } = createCtx();
+      const ended: EndedRecord[] = [];
+      const ids: string[] = [];
+      const closed: string[] = [];
+      const result = await superviseRuns({
+        kind,
+        sleptThrough: {
+          inDarkWake: opts.dark ?? (() => false),
+          wasCancelled: () => Promise.resolve(opts.cancelled ?? false),
+          onRespawn: () => {},
+        },
+        runAttempts: 1,
+        closeRow: (runId) => {
+          closed.push(runId);
+          return Promise.resolve();
+        },
+        ctx,
+        spawn: () => {
+          const marker = markers[ids.length];
+          if (marker === undefined) return Promise.resolve(null);
+          const runId = uniqueRunId("slept");
+          ids.push(runId);
+          writeMarker(runId, marker);
+          return Promise.resolve(
+            opts.repoScript === false
+              ? { runId, pid: process.pid }
+              : { runId, pid: process.pid, repoScript: true as const },
+          );
+        },
+        onEnded: (started, terminal, attempt) => {
+          ended.push(record(started, terminal, attempt));
+          return Promise.resolve("done");
+        },
+      });
+      return {
+        result,
+        steps,
+        sleeps,
+        ids,
+        closed,
+        exits: ended.map((e) => e.exitCode),
+      };
+    }
+
+    test("is run once more, and only the re-run's end is one (report-1798492902-mrm4xd)", async () => {
+      const r = await runMarkers([CUT, "0 -\n"]);
+      expect(r.steps).toEqual(["spawn:1", "spawn:1:slept:0"]);
+      expect(r.sleeps).toEqual([sleptThroughPauseMs(0)]);
+      expect(r.closed).toEqual([r.ids[0]!]);
+      expect(r.exits).toEqual([0]);
+    });
+
+    test("a replay walks the same names and starts no other child", async () => {
+      const run = uniqueRunId("cut");
+      const rerun = uniqueRunId("rerun");
+      const proc = spawnLiveChild();
+      const { ctx, steps, waits } = createCtx(() =>
+        writeMarker(rerun, "0 -\n"),
+      );
+      writeMarker(run, CUT);
+      let spawns = 0;
+      const spec = {
+        kind,
+        sleptThrough: AWAKE,
+        runAttempts: 1,
+        closeRow: () => Promise.resolve(),
+        ctx,
+        spawn: () =>
+          Promise.resolve({
+            runId: spawns++ === 0 ? run : rerun,
+            pid: proc.pid,
+            repoScript: true as const,
+          }),
+        onEnded: () => Promise.resolve("done" as const),
+      };
+      const first = await superviseRuns(spec);
+      expect(waits).toEqual(["run-ended:1:slept:0"]);
+      expect(await superviseRuns(spec)).toEqual(first);
+      expect(spawns).toBe(2);
+      expect(steps.slice(2)).toEqual(steps.slice(0, 2));
+    });
+
+    test("a re-run that fails without a sleep is the attempt's failure", async () => {
+      expect((await runMarkers([CUT, "1 -\n"])).exits).toEqual([1]);
+    });
+
+    test("is run once more only: a second cut run ends the attempt", async () => {
+      const r = await runMarkers([CUT, CUT, "0 -\n"]);
+      expect(r.ids).toHaveLength(2);
+      expect(r.exits).toEqual([SUPERVISED_EXIT_SLEPT_THROUGH]);
+    });
+
+    test("waits out dark wakes, and not forever", async () => {
+      let looks = 0;
+      const r = await runMarkers([CUT, "0 -\n"], { dark: () => looks++ < 2 });
+      expect(r.sleeps).toEqual([0, 1, 2].map(sleptThroughPauseMs));
+      const always = await runMarkers([CUT, "0 -\n"], { dark: () => true });
+      expect(always.sleeps).toHaveLength(SLEPT_THROUGH_CHECKS);
+      expect(always.exits).toEqual([0]);
+    });
+
+    test("a cancelled one is not run again; a lost claim ends quietly", async () => {
+      const cancelled = await runMarkers([CUT, "0 -\n"], { cancelled: true });
+      expect(cancelled.ids).toHaveLength(1);
+      expect(cancelled.exits).toEqual([SUPERVISED_EXIT_SLEPT_THROUGH]);
+      const lost = await runMarkers([CUT]);
+      expect(lost.result).toEqual({ outcome: "not-claimed", afterRuns: true });
+    });
+
+    test("a plain failure, a signalled 81 and another command's 81 stand", async () => {
+      for (const [marker, repoScript] of [
+        ["1 -\n", undefined],
+        [`${String(SUPERVISED_EXIT_SLEPT_THROUGH)} TERM\n`, undefined],
+        [CUT, false],
+      ] as const) {
+        const r = await runMarkers([marker, "0 -\n"], { repoScript });
+        expect(r.steps).toEqual(["spawn:1"]);
+        expect(r.exits).toHaveLength(1);
+      }
+    });
+  });
+
   test("a second attempt's waits are named apart from the first's", async () => {
     const first = uniqueRunId("waitname1");
     const second = uniqueRunId("waitname2");
@@ -524,6 +679,7 @@ describe("superviseRuns", () => {
 
     await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 2,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -545,6 +701,7 @@ describe("superviseRuns", () => {
 
     await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 3,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -567,6 +724,7 @@ describe("superviseRuns", () => {
 
     const result = await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 3,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -600,6 +758,7 @@ describe("superviseRuns", () => {
 
     const spec = {
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 1,
       closeRow: () => Promise.resolve(),
       ctx,
@@ -647,6 +806,7 @@ describe("the retry ladder", () => {
 
     await superviseRuns({
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 2,
       ctx,
       spawn: (attempt) => {
@@ -683,6 +843,7 @@ describe("the retry ladder", () => {
     await expect(
       superviseRuns({
         kind,
+        sleptThrough: AWAKE,
         runAttempts: 2,
         ctx,
         spawn: (attempt) => {
@@ -708,6 +869,7 @@ describe("the retry ladder", () => {
     let spawns = 0;
     const spec = {
       kind,
+      sleptThrough: AWAKE,
       runAttempts: 3,
       ctx,
       spawn: (attempt: number): Promise<StartedRunAttempt> => {

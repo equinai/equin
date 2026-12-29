@@ -44194,7 +44194,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exempts itself from: `boundaries/no-platform-api` — `core/discover.ts` (debt)
         - **`e2e-harness`** — Shared Playwright harness for the per-plugin e2e/ scripts: argv parsing, worktree-derived target URL, browser/session lifecycle, error capture, pass/fail reporting, screenshots, and Chromium on demand (the first run on a machine installs it through `./equin deps install chromium`). Also owns the generic tools: screenshot, perf, and main-thread-trace (a page's main-thread tasks, wall time beside thread CPU time — so a browser starved of CPU is not read as a page doing work).
           - Core:
-            - Uses: `framework/tooling/guards/module-extension.MODULE_EXTENSION`
+            - Uses:
+              - `framework/tooling/guards/module-extension.MODULE_EXTENSION`
+              - `packages/sleep-clock/stamp.awakeBetween`
+              - `packages/sleep-clock/stamp.ClockStamp`
             - Exports (types):
               - `E2eScript`
               - `ManualReason`
@@ -44202,8 +44205,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `e2eScriptSchema`
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
+              - `RUN_CUTTING_SLEEP_MS`
+              - `sleepThatCutRun`
           - Cross-plugin:
-            - Imported by: 246 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 247 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×75
               - `primitives` ×38
               - `conversations` ×30
@@ -44211,9 +44216,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug` ×12
               - `tasks` ×9
               - `apps-core` ×7
+              - `reports` ×5
               - `companions` ×4
               - `framework` ×4
-              - `reports` ×4
               - `active-data` ×3
               - `config_v2` ×3
               - `infra` ×3
@@ -50186,6 +50191,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RunMarkerError`
               - `SUPERVISED_EXEC_COMMAND`
               - `SUPERVISED_EXIT_SCHEMA_NOT_READY`
+              - `SUPERVISED_EXIT_SLEPT_THROUGH`
               - `SUPERVISED_EXIT_SUPERSEDED`
               - `SUPERVISED_EXIT_TEMPFAIL`
               - `supervisedArgv`
@@ -50201,8 +50207,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `takeRunErrorPath`
               - `writeRunErrorSync`
           - Cross-plugin:
-            - Imported by: 47 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
-              - `framework` ×14
+            - Imported by: 48 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
+              - `framework` ×15
               - `apps` ×8
               - `infra` ×8
               - `build` ×3
@@ -57827,14 +57833,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `readProcessAwakeAge`
           - `readSleepClock`
       - Cross-plugin:
-        - Imported by: 21 plugins — full list in [`plugins/packages/plugins/sleep-clock/REFERENCE.md`](../plugins/packages/plugins/sleep-clock/REFERENCE.md)
+        - Imported by: 23 plugins — full list in [`plugins/packages/plugins/sleep-clock/REFERENCE.md`](../plugins/packages/plugins/sleep-clock/REFERENCE.md)
           - `infra` ×6
           - `debug` ×5
-          - `framework` ×4
+          - `framework` ×5
           - `conversations` ×3
           - `auth`
           - `config_v2`
           - `integrations/github-events`
+          - `reports/interaction-budget`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/sleep-clock.ts` (debt)
       - Plugins:
@@ -57869,6 +57876,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `framework/server-core`
               - `infra/host/machine-sleep`
+              - `infra/jobs/supervised-job`
               - `integrations/gmail/api`
               - `network/live/change-feed`
         - **`stamp`** — The one way to judge an age on awake time: ClockStamp (a wall instant plus the machine's sleep clock at it — boot and cumulative time asleep), and awakeBetween(from, to) — the wall span between two stamps, the sleep inside it and the awake time left, whichever processes took them; sleptBetween for the sleep alone. Pure and web-safe (no bun:ffi): sleep-clock reads the stamp (clockStampNow), anything stores and compares it. ClockStamp is branded, so an object literal is not one: clockStamp(wallMs, sleep) names two halves read together (a decoded record), unstampedInstant(wallMs) an instant with no sleep reading.
@@ -57884,6 +57892,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/op-runtime`
               - `framework/cli/push`
               - `framework/tooling/checks`
+              - `framework/tooling/e2e-harness`
               - `infra/git/main-slots`
               - `infra/git/main-slots/boot-lease`
               - `infra/host/host-admission`

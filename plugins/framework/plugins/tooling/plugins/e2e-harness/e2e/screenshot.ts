@@ -141,9 +141,9 @@ await withBrowser(async (h) => {
   // Poll instead of sampling once: on a cold boot the app can take longer than
   // the fixed --wait to first paint, and a single count() check reads as
   // "no such button" when the truth is "not booted yet".
-  const deadline = Date.now() + 20_000;
+  const deadline = performance.now() + 20_000;
   let btn: Locator | null = null;
-  while (!btn && Date.now() < deadline) {
+  while (!btn && performance.now() < deadline) {
     for (const role of roles) {
       // exact: getByRole's default name match is substring, which happily
       // "matches" any long text that merely contains the label.

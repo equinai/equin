@@ -26,6 +26,7 @@ export { assertRunKindId, assertRunId, isRunId } from "./internal/ids";
 export { SUPERVISED_EXEC_COMMAND } from "./internal/exec-command";
 export {
   SUPERVISED_EXIT_SCHEMA_NOT_READY,
+  SUPERVISED_EXIT_SLEPT_THROUGH,
   SUPERVISED_EXIT_SUPERSEDED,
   SUPERVISED_EXIT_TEMPFAIL,
 } from "./internal/exit-status";

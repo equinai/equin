@@ -20,6 +20,8 @@ import type { CliAction } from "@plugins/framework/plugins/cli/core";
 // never in `./index.ts`, which `cli:command-declarations-light` measures.
 import { MODULE_EXTENSION } from "@plugins/framework/plugins/tooling/plugins/guards/plugins/module-extension/core";
 import { isE2eScriptPath } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
+import { SUPERVISED_EXIT_SLEPT_THROUGH } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
+import { clockStampNow } from "@plugins/packages/plugins/sleep-clock/core";
 import { withDirectOp } from "@plugins/framework/plugins/cli/plugins/op-runtime/cli";
 import {
   readDarwinBackground,
@@ -38,6 +40,7 @@ import {
 import { gatewayPortSync } from "@plugins/infra/plugins/launcher/plugins/gateway-port/data-dirs";
 import { readScriptPeaks, recordScriptPeak } from "./internal/script-peaks";
 import { scriptWeight } from "./internal/script-weight";
+import { sleepBehindFailure } from "./internal/sleep-behind-failure";
 
 /**
  * Refuse, naming the path, rather than running something else.
@@ -236,6 +239,8 @@ const run: CliAction<[string, string[]], object> = async (script, args) => {
         }),
         },
       );
+    // Stamped once admitted: a sleep while queued for a slot cuts nothing.
+    const startedAt = clockStampNow();
     const { exitCode, signalCode, resourceUsage } =
       grant === null
         ? await spawnScript(null)
@@ -263,6 +268,21 @@ const run: CliAction<[string, string[]], object> = async (script, args) => {
     // refusal, 1 for failed checks); this command is a wrapper, not a verdict
     // of its own. The exit below reads it back.
     if (exitCode !== 0) {
+      // Its one exception: a failure the machine's sleep may have caused.
+      const sleptMs = sleepBehindFailure({
+        kind,
+        exitCode,
+        from: startedAt,
+        to: clockStampNow(),
+      });
+      if (sleptMs !== null) {
+        console.error(
+          `\nINTERRUPTED BY SLEEP: the machine slept ${Math.round(sleptMs / 1000)} s during this run, and browser timeouts count time asleep. ` +
+            `The failure above (exit ${exitCode}) proves nothing about the app — run it again.`,
+        );
+        process.exitCode = SUPERVISED_EXIT_SLEPT_THROUGH;
+        return "failed";
+      }
       process.exitCode = exitCode;
       return "failed";
     }
