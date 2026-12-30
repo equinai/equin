@@ -48,12 +48,16 @@ A nav row (ui-kit `SidebarMenuButton`, which the app-shell nav row draws):
   container style query per name (ui-kit `SIDEBAR_ACTIVE_EMPHASIS_CLASS`); an
   engine without style queries draws `medium`.
 
-A pane section head's box (`SidebarGroupLabel`): `sidebarHeadingHeight` (a
-length, padding included — the icon rail folds the head away by a negative
-margin of it; default `2rem`) and `sidebarHeadingPad` (a `padding` shorthand,
-default `0 var(--space-sm)`). A mock head that is a bare 13px line, 18px above,
-6px below and 10px in is `calc(13px + 24px)` + `18px 10px 6px`. Its ink, and a
-nav group head's, is sidebar-palette `sidebarHeadingForeground` (default
+Both heads' box: `sidebarHeadingHeight` (a length, padding included — the icon
+rail folds a pane section's head away by a negative margin of it) and
+`sidebarHeadingPad` (a `padding` shorthand). Unset (`initial`, the default),
+each keeps its own: `2rem` / `0 var(--space-sm)` for a pane section's
+(`SidebarGroupLabel`), the row's `p-row` for a nav group's. A pane section also
+adds `sidebarSectionPadTop` above its head (default `var(--space-sm)`; `0px`
+spaces both kinds alike). A nav group head's hover fill is sidebar-palette
+`sidebarHeadingHover`. A mock head that is a bare 13px line, 18px above,
+6px below and 10px in is `calc(13px + 24px)` + `18px 10px 6px`. Both heads' ink is
+sidebar-palette `sidebarHeadingForeground` (default
 `initial`: each keeps its own — the sidebar text at 70% for a pane section's,
 `groupForeground` for a nav group's).
 
@@ -159,6 +163,7 @@ agent manager's conversation rows and view switcher) sizes it with the same
     - `primitives/css/row`
     - `primitives/css/ui-kit`
     - `primitives/data-view/view-core`
+    - `reorder/node-types/header`
     - `ui/sidebar-framing/floating`
     - `ui/sidebar-framing/flush`
     - `ui/sidebar-framing/inset`

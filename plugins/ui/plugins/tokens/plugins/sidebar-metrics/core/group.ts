@@ -91,20 +91,29 @@ export const sidebarMetricsGroup = defineTokenGroup("sidebar-metrics", {
     default: "initial",
     label: "Sidebar heading tracking",
   },
-  // A pane section head's box (ui-kit `SidebarGroupLabel`: "Tags", "Sites"):
-  // its height — a LENGTH, padding included (the icon rail folds the head
-  // away by a negative margin of this height) — and its padding (a `padding`
-  // shorthand). Defaults = the `h-8` / `px-sm` box it always drew. A mock
-  // whose heads are a bare 13px line with 18px above and 6px below, 10px in,
-  // is `calc(13px + 24px)` + `18px 10px 6px`. A nav group's head ("Views")
-  // keeps its row's box.
+  // A section head's box, both kinds ("Tags", "Views"): its height — a
+  // LENGTH, padding included (the icon rail folds a pane section's head away
+  // by a negative margin of this height) — and its padding (a `padding`
+  // shorthand). Both default to `initial` (UNSET): each head keeps the box it
+  // always drew — `2rem` / `0 var(--space-sm)` for a pane section's (ui-kit
+  // `SidebarGroupLabel`), the row's own (`p-row`, as tall as its line) for a
+  // nav group's (reorder's header node). A mock whose heads are a bare 13px
+  // line with 18px above and 6px below, 10px in, is `calc(13px + 24px)` +
+  // `18px 10px 6px`: set both together.
   sidebarHeadingHeight: {
-    default: "2rem",
+    default: "initial",
     label: "Sidebar heading height",
   },
   sidebarHeadingPad: {
-    default: "0 var(--space-sm)",
+    default: "initial",
     label: "Sidebar heading padding",
+  },
+  // The space a pane section adds above its head (ui-kit `SidebarGroup`), on
+  // top of the head's own padding; a nav group adds none. Default = the `sm`
+  // step it always was; `0px` spaces both kinds of head alike.
+  sidebarSectionPadTop: {
+    default: "var(--space-sm)",
+    label: "Sidebar section top padding",
   },
   // A section heading's type, picked (`SIDEBAR_HEADING_PICKS`): its rung,
   // its weight (`role` = the rung's own) and its family (`role` = the rung's

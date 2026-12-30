@@ -708,7 +708,11 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-group"
       data-sidebar="group"
-      className={cn("relative flex w-full min-w-0 flex-col p-sm", className)}
+      className={cn(
+        // The icon rail keeps the step: its sections part by a hairline.
+        "relative flex w-full min-w-0 flex-col p-sm pt-sidebar-section rail:pt-sm",
+        className,
+      )}
       {...props}
     />
   );
@@ -735,7 +739,7 @@ function SidebarGroupLabel({
       {
         // The head's box and ink are the theme's (sidebar-metrics
         // `sidebarHeadingHeight` / `sidebarHeadingPad`, sidebar-palette
-        // `sidebarHeadingForeground`); defaults = the `h-8 px-sm` box at
+        // `sidebarHeadingForeground`); unset, the `h-8 px-sm` box at
         // 70% of the sidebar text it always drew. In icon-collapsed mode a
         // negative margin of that height pulls it out of flow (animated)
         // so the rail closes up.

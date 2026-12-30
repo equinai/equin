@@ -152,6 +152,7 @@ const sidebarPalette = sidebarPaletteGroup.fragment(
     sidebarActive: accent(16),
     sidebarActiveForeground: c.ink,
     sidebarHeadingForeground: c.ink3,
+    sidebarHeadingHover: "transparent",
     sidebarCountForeground: c.ink3,
     // The Inbox's pill, the one count to look at.
     sidebarCountAttention: ACCENT,
@@ -178,6 +179,7 @@ const sidebarMetrics = sidebarMetricsGroup.fragment(
     // An 11px line, 18px above it and 6px under.
     sidebarHeadingHeight: "2.3125rem",
     sidebarHeadingPad: "1.125rem 0.625rem 0.375rem",
+    sidebarSectionPadTop: "0px",
     sidebarHeadingRole: "2xs",
     sidebarHeadingEmphasis: "semibold",
     sidebarCountRole: "2xs",
@@ -501,9 +503,12 @@ const heatmap = heatmapGroup.fragment(
   })),
 );
 
-const chart = chartGroup.fragment(
-  schemes((c) => (c.accentInk === undefined ? {} : { "chart-1": c.accentInk })),
-);
+/** The heatmap's amber. On the light page the accent reads at 1.9:1: there it
+ *  is the same hue, darkened to the 3:1 a chart's mark needs. */
+const chart = chartGroup.fragment({
+  light: { "chart-1": "#c27f02" },
+  dark: { "chart-1": ACCENT },
+});
 
 export const jukeboxTheme = defineTheme({
   id: "jukebox",

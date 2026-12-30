@@ -1609,12 +1609,18 @@
  * `sm` step the row's `py-sm` always was). */
 @utility py-sidebar-row { padding-block: var(--sidebar-row-pad-y); } /* twmerge: extend py */
 /* A pane section head's box (ui-kit `SidebarGroupLabel`; sidebar-metrics
- * `sidebarHeadingHeight` / `sidebarHeadingPad`, defaults the `h-8` / `px-sm`
+ * `sidebarHeadingHeight` / `sidebarHeadingPad`; unset, the `h-8` / `px-sm`
  * it always drew), and the icon rail's fold of it: a negative margin of that
  * height pulls the head out of flow (animated) so the rail closes up. */
-@utility h-sidebar-heading { height: var(--sidebar-heading-height); } /* twmerge: extend h */
-@utility p-sidebar-heading { padding: var(--sidebar-heading-pad); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend p */
-@utility mt-sidebar-heading-fold { margin-top: calc(-1 * var(--sidebar-heading-height)); } /* twmerge: standalone -- the icon rail's fold of a pane section head, on a group variant; no other margin class sits beside it on the head. */
+@utility h-sidebar-heading { height: var(--sidebar-heading-height, 2rem); } /* twmerge: extend h */
+@utility p-sidebar-heading { padding: var(--sidebar-heading-pad, 0 var(--space-sm)); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend p */
+@utility mt-sidebar-heading-fold { margin-top: calc(-1 * var(--sidebar-heading-height, 2rem)); } /* twmerge: standalone -- the icon rail's fold of a pane section head, on a group variant; no other margin class sits beside it on the head. */
+/* A nav group head's box (reorder's header node): the same two tokens; unset,
+ * its row's own (`p-row`, as tall as its line). And the space a pane section
+ * adds above its head (`sidebarSectionPadTop`, default the `sm` step). */
+@utility h-sidebar-group-heading { height: var(--sidebar-heading-height, auto); } /* twmerge: extend h */
+@utility p-sidebar-group-heading { padding: var(--sidebar-heading-pad, var(--pad-row-y) var(--pad-row-x)); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend p */
+@utility pt-sidebar-section { padding-top: var(--sidebar-section-pad-top); } /* twmerge: extend pt */
 /* A count's box (app-shell nav-count; sidebar-metrics `sidebarCountHeight` /
  * `sidebarCountPad`, defaults auto / 0: the bare number), and an `attention`
  * count's (`sidebarCountAttentionHeight` / `Pad`, defaults the plain count's). */

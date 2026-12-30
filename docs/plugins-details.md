@@ -66393,12 +66393,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 528 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses tokens: 529 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `ui/tokens/data-view` ×149
               - `ui/tokens/density` ×110
               - `ui/tokens/color-palette` ×85
               - `ui/tokens/type-scale` ×56
-              - `ui/tokens/sidebar-metrics` ×25
+              - `ui/tokens/sidebar-metrics` ×26
               - `ui/tokens/overlay` ×23
               - `ui/tokens/shape` ×19
               - `ui/tokens/sidebar-palette` ×18
@@ -75428,11 +75428,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --foreground`
               - `ui/tokens/color-palette --group-foreground`
               - `ui/tokens/color-palette --muted-foreground`
+              - `ui/tokens/density --pad-row-x`
+              - `ui/tokens/density --pad-row-y`
               - `ui/tokens/density --space-2xs`
               - `ui/tokens/density --space-xs`
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
+              - `ui/tokens/sidebar-metrics --sidebar-heading-height`
+              - `ui/tokens/sidebar-metrics --sidebar-heading-pad`
               - `ui/tokens/sidebar-palette --sidebar-heading-foreground`
+              - `ui/tokens/sidebar-palette --sidebar-heading-hover`
         - **`overflow`** — Overflow reorder node type: a container whose authored members all relocate behind one ⋯ panel, via AdaptiveBar.Collapsed — each rendering the form it declared, so a plain action becomes a labelled row and a richer widget stays itself, one live instance either way. In edit mode it is a labelled inline box so the bucket stays draggable. Owns the label payload schema.
           - Web:
             - Contributes: `ReorderNodes.NodeType` "overflow"
@@ -85513,6 +85518,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/row`
               - `primitives/css/ui-kit`
               - `primitives/data-view/view-core`
+              - `reorder/node-types/header`
               - `ui/sidebar-framing/floating`
               - `ui/sidebar-framing/flush`
               - `ui/sidebar-framing/inset`

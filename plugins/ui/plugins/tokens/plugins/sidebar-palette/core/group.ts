@@ -58,6 +58,14 @@ export const sidebarPaletteGroup = defineTokenGroup("sidebar-palette", {
     default: "initial",
     label: "Sidebar heading text",
   },
+  // A nav group head's fill under the pointer (its whole box, padding
+  // included). Default = the nav rows' hover; a theme whose heads carry their
+  // spacing as padding (sidebar-metrics `sidebarHeadingPad`) sets
+  // `transparent`, as a pane section's head has no fill.
+  sidebarHeadingHover: {
+    default: "var(--sidebar-accent)",
+    label: "Sidebar heading hover",
+  },
   // The nav icons' colour at rest. `currentColor` (the default) paints them in
   // the row's text colour, as they always were; a theme can quiet them. A
   // hovered or active row paints its icon in its own text colour either way.
