@@ -6,7 +6,8 @@
  * 500 ms: it must stay within one device pixel of where it was pressed — but
  * at the scroller's end, where the content no longer reaches (a fold at the
  * end shrinking below it, a thread too short to scroll unfolding above it),
- * it slides down with the content, never back up; and the scroller is never
+ * it slides down with the content, never back up, and at its top, where
+ * content shrinking above it takes it up; and the scroller is never
  * scrolled past its content's end (no room under it). A pressed element that
  * leaves (a Done row) is replaced by the row before it, which must stay.
  * Opening a message must also leave the start of its body under its header,
@@ -73,7 +74,7 @@ import {
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
-import { contentEndSlide } from "../core";
+import { avoidableMoves } from "../core";
 import {
   installPaintedFramesOnPage,
   type PaintedFramesWindow,
@@ -1418,21 +1419,29 @@ await withBrowser(async (h) => {
         clipped &&
         settled > 0 &&
         base + settled <= samples[0]!.viewTop + PIN_SLACK;
-      // The content's edges win (auto-scroll/core's contentEndSlide, the
+      // The content's edges win (auto-scroll/core's avoidableMoves, the
       // rule PressedWatch judges by too): at the scroller's end, the pressed
       // element may come DOWN by what the content no longer covers (a fold
       // at the end shrinking below it, a thread too short to scroll
-      // unfolding above it) — sliding with the content, never back up.
-      const end = contentEndSlide(tolerance);
+      // unfolding above it) — sliding with the content, never back up; and
+      // at offset 0 it may go UP. But not in a case ABOUT the top: there no
+      // scroll could hold it, and the case is that nothing above it may
+      // shrink first (the content's own layout, mail-quoted-open).
+      const moves = avoidableMoves(tolerance);
+      let up = 0;
       const moved = deltas.filter((d, i) => {
         if (Math.abs(d) <= tolerance) return false;
         if (pinStep && Math.abs(d - settled) <= tolerance) return false;
-        return !end.explains(d, samples[i]!.toEnd);
+        const avoidable = moves.see(d, samples[i]!);
+        if (Math.abs(avoidable) > tolerance) return true;
+        if (c.scrollTo === "top" && d < 0) return true;
+        up = Math.min(up, d);
+        return false;
       }).length;
-      const slid = end.slid();
-      const detail = `moved in ${moved}/${samples.length} frames, worst ${fmt(worst)} px${slid > 0 ? `, slid ${fmt(slid)} px with the content's end` : ""}`;
+      const slid = moves.slid();
+      const detail = `moved in ${moved}/${samples.length} frames, worst ${fmt(worst)} px${slid > 0 ? `, slid ${fmt(slid)} px with the content's end` : ""}${up < 0 ? `, went ${fmt(-up)} px up with the scroller at its top` : ""}`;
       r.ok(
-        `${label}: the pressed element stays within ${fmt(tolerance)} px for ${WATCH_MS} ms, but for what the content's end moves`,
+        `${label}: the pressed element stays within ${fmt(tolerance)} px for ${WATCH_MS} ms, but for what the content's edges move`,
         moved === 0,
         detail,
       );

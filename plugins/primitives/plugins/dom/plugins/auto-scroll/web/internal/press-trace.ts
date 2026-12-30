@@ -1,4 +1,4 @@
-import { contentEndSlide } from "../../core";
+import { avoidableMoves } from "../../core";
 
 /**
  * One frame of a watched press: where the pressed element is in its
@@ -25,8 +25,6 @@ export interface PressFrame {
   /** The scroller's drawn height (`getBoundingClientRect().height`): it is
    *  fractional where `clientHeight` is rounded. */
   height: number;
-  /** The scroll owner's room marker (`[data-scroll-room]`) is in the scroller. */
-  room: boolean;
   /** The scroller's INLINE `overflow-anchor` ("" when not set). */
   overflowAnchor: string;
 }
@@ -60,27 +58,6 @@ export function agreedMove(
   return Math.sign(layout) * Math.min(Math.abs(layout), Math.abs(drawn));
 }
 
-/** The frame furthest from where the press found the element, and by how
- *  much (signed: positive = moved down). */
-export interface PressMove {
-  by: number;
-  at: number;
-}
-
-/** Fold one frame into the running peak. */
-export function peakMove(
-  first: PressFrame,
-  peak: PressMove,
-  frame: PressFrame,
-): PressMove {
-  const by = agreedMove(first, frame);
-  return Math.abs(by) > Math.abs(peak.by) ? { by, at: frame.t } : peak;
-}
-
-export function movedPastThreshold(peak: PressMove): boolean {
-  return Math.abs(peak.by) > PRESS_MOVE_THRESHOLD_PX;
-}
-
 /**
  * Whether the scroller's offset moved in any recorded frame. A press is
  * judged only then: the class watched is the scroller (a scroll writer, a
@@ -98,45 +75,55 @@ export function scrollerMoved(frames: readonly PressFrame[]): boolean {
   );
 }
 
-/**
- * Whether any frame moved the element in a way the scroller could have
- * prevented: past {@link PRESS_MOVE_THRESHOLD_PX} from `first`, and not the
- * content's end ({@link contentEndSlide}: at its end, the element slides
- * down with the content, never back up — keeping it would take an offset
- * past the end). A tool card collapsed 62 px from the transcript's end
- * (report-1797678793-b5q5ul: its header came down 298 px as 436 px left
- * below it) and a popover growing to show the row its Follow-up button
- * appended above it (report-1797766187-cgvpe3: 78 px as the panel grew from
- * 262 to 340 px) were filed as moves while the owner kept each one until
- * the end stopped it.
- */
-export function movedPastContentEnd(
-  first: PressFrame,
-  frames: readonly PressFrame[],
-): boolean {
-  const judge = contentEndJudge(first);
-  for (const f of frames) judge.see(f);
-  return judge.moved();
+/** The frame with the largest avoidable move, and that move (signed:
+ *  positive = moved down). */
+export interface PressMove {
+  by: number;
+  at: number;
 }
 
-/** {@link movedPastContentEnd}, frame by frame: every frame painted is
- *  seen, recorded in the trace or not (past its cap). */
-export function contentEndJudge(first: PressFrame): {
+/** What {@link pressJudge} makes of a press's frames. */
+export interface PressVerdict {
+  /** The largest avoidable move of any frame ({ by: 0 }: none). */
+  peak: PressMove;
+  /** The avoidable move of the last frame seen. */
+  finalBy: number;
+}
+
+/**
+ * Judges a press frame by frame: of each frame's move from `first`, only the
+ * part the scroller could have prevented counts ({@link avoidableMoves}) —
+ * what is left once `scrollTop` is at 0 one way, the content's end the other,
+ * is no scroller's. A tool card collapsed 62 px from the transcript's end
+ * (report-1797678793-b5q5ul) slides down with the end; a row pressed while a
+ * taller one folds above it goes up once the list is at its top
+ * (report-1798650532-4cozev: held while `scrollTop` went from 690 to 0, then
+ * 177 px up).
+ *
+ * Every frame painted is seen, recorded in the trace or not (past its cap).
+ */
+export function pressJudge(first: PressFrame): {
   see(frame: PressFrame): void;
-  moved(): boolean;
+  verdict(): PressVerdict;
 } {
-  const end = contentEndSlide(PRESS_MOVE_THRESHOLD_PX);
-  let moved = false;
+  const moves = avoidableMoves(PRESS_MOVE_THRESHOLD_PX);
+  let peak: PressMove = { by: 0, at: 0 };
+  let finalBy = 0;
   return {
     see(f) {
-      if (moved) return;
-      const by = agreedMove(first, f);
-      if (Math.abs(by) <= PRESS_MOVE_THRESHOLD_PX) return;
-      if (!end.explains(by, f.scrollHeight - f.scrollTop - f.clientHeight))
-        moved = true;
+      finalBy = moves.see(agreedMove(first, f), {
+        scrollTop: f.scrollTop,
+        toEnd: f.scrollHeight - f.scrollTop - f.clientHeight,
+      });
+      if (Math.abs(finalBy) > Math.abs(peak.by))
+        peak = { by: finalBy, at: f.t };
     },
-    moved: () => moved,
+    verdict: () => ({ peak, finalBy }),
   };
+}
+
+export function movedPastThreshold(peak: PressMove): boolean {
+  return Math.abs(peak.by) > PRESS_MOVE_THRESHOLD_PX;
 }
 
 /** Two frames that say the same thing: a quiet frame is not recorded. */
@@ -148,7 +135,6 @@ export function sameFrame(a: PressFrame, b: PressFrame): boolean {
     a.scrollHeight === b.scrollHeight &&
     a.clientHeight === b.clientHeight &&
     Math.abs(a.height - b.height) < 0.01 &&
-    a.room === b.room &&
     a.overflowAnchor === b.overflowAnchor
   );
 }

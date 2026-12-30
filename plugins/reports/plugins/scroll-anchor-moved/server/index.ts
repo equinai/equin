@@ -11,7 +11,7 @@ import {
 
 export default {
   description:
-    "Scroll-anchor-moved report kind: validates auto-scroll's pressed-element faults (the element the reader pressed in a scroller moved, with no scroll input from them, before the motion the press started settled), fingerprints by the scroller's owner alone (one report per scroller, whatever was pressed in it), and renders a task with the per-frame trace (the element's top, scrollTop, scrollHeight, clientHeight, the drawn height, a scroll-room marker, the inline overflow-anchor). Re-arms every 6h.",
+    "Scroll-anchor-moved report kind: validates auto-scroll's pressed-element faults (the element the reader pressed in a scroller moved, with no scroll input from them, before the motion the press started settled), fingerprints by the scroller's owner alone (one report per scroller, whatever was pressed in it), and renders a task with the per-frame trace (the element's top, scrollTop, scrollHeight, clientHeight, the drawn height, the inline overflow-anchor). Re-arms every 6h.",
   contributions: [
     ReportKind({
       kind: "scroll-anchor-moved",

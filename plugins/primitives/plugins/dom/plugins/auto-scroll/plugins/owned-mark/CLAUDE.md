@@ -22,6 +22,7 @@ registry (`ownerOfScroller`), not the attribute.
     - `primitives/css/scroll`
     - `primitives/dom/auto-scroll`
     - `primitives/dom/overscroll-hint`
+    - `reports/scroll-anchor-moved`
 - Core:
   - Exports (types):
     - `UnownedReason`

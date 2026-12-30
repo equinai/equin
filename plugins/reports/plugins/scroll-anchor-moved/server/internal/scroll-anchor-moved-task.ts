@@ -26,22 +26,22 @@ function describe(label: string, info: ElementInfo): string[] {
 }
 
 function row(f: ScrollAnchorMovedFrame, first: ScrollAnchorMovedFrame): string {
-  return `| ${f.t} | ${(f.top - first.top).toFixed(2)} | ${f.visualTop} | ${f.scrollTop} | ${f.scrollHeight} | ${f.clientHeight} | ${f.height} | ${f.room ? "yes" : ""} | ${f.overflowAnchor} |`;
+  return `| ${f.t} | ${(f.top - first.top).toFixed(2)} | ${f.visualTop} | ${f.scrollTop} | ${f.scrollHeight} | ${f.clientHeight} | ${f.height} | ${f.overflowAnchor} |`;
 }
 
 export function traceTable(frames: ScrollAnchorMovedFrame[]): string[] {
   const first = frames[0];
   if (first === undefined) return [];
   const head = [
-    "| t (ms) | moved | visual top | scrollTop | scrollHeight | clientHeight | height | room | overflow-anchor |",
-    "|---|---|---|---|---|---|---|---|---|",
+    "| t (ms) | moved | visual top | scrollTop | scrollHeight | clientHeight | height | overflow-anchor |",
+    "|---|---|---|---|---|---|---|---|",
   ];
   if (frames.length <= TABLE_HEAD + TABLE_TAIL)
     return [...head, ...frames.map((f) => row(f, first))];
   return [
     ...head,
     ...frames.slice(0, TABLE_HEAD).map((f) => row(f, first)),
-    `| … ${frames.length - TABLE_HEAD - TABLE_TAIL} frames (in the report's data) | | | | | | | | |`,
+    `| … ${frames.length - TABLE_HEAD - TABLE_TAIL} frames (in the report's data) | | | | | | | |`,
     ...frames.slice(-TABLE_TAIL).map((f) => row(f, first)),
   ];
 }
@@ -62,12 +62,12 @@ export function renderScrollAnchorMovedTask(row: ReportRow): {
     `**Fault**`,
     ...describe("Pressed", data.pressed),
     ...describe("Scroller", data.scroller),
-    `- **Moved:** ${data.peakBy} px at its furthest (${data.peakAt} ms after the press), ${data.finalBy} px where it ended (positive: down)`,
+    `- **Moved:** ${data.peakBy} px at its furthest (${data.peakAt} ms after the press), ${data.finalBy} px where it ended (positive: down) — only what the scroller could have prevented with the scroll it had left; the trace shows the whole move`,
     `- **Released:** ${data.releasedAt === null ? "still pressed" : `${data.releasedAt} ms after the press`}`,
     `- **Ended:** ${data.ended === "settled" ? "settled" : "still moving when the watch stopped"} — ${data.framesWatched} frames watched, ${data.frames.length} recorded${data.truncated ? " (truncated)" : ""}`,
     `- **devicePixelRatio:** ${data.devicePixelRatio}`,
     "",
-    `**Trace** (frames that changed; \`moved\` is the layout top's change, \`room\` the scroll owner's room marker in the scroller, \`overflow-anchor\` its inline value)`,
+    `**Trace** (frames that changed; \`moved\` is the layout top's change, \`overflow-anchor\` its inline value)`,
     "",
     ...traceTable(data.frames),
     "",
@@ -82,7 +82,7 @@ export function renderScrollAnchorMovedTask(row: ReportRow): {
     ...(row.userAgent ? [`- **User-Agent:** ${row.userAgent}`] : []),
     "",
     `**How to read it**`,
-    `A \`scrollTop\` that changes frame after frame with no input is a scroll writer (the scroll owner, a follower, a funnel in \`primitives/dom/auto-scroll\`) or the browser clamping or anchoring. A \`scrollHeight\` falling while \`scrollTop\` follows it is a clamp; \`room\` says whether the owner's end room was in place. A \`moved\` with \`scrollTop\` still is content above the element changing size. Fix the owner of the move, never the detector.`,
+    `A \`scrollTop\` that changes frame after frame with no input is a scroll writer (the scroll owner, a follower, a funnel in \`primitives/dom/auto-scroll\`) or the browser clamping or anchoring. A \`scrollHeight\` falling while \`scrollTop\` follows it is a clamp. A \`moved\` with \`scrollTop\` still is content above the element changing size. Fix the owner of the move, never the detector.`,
   ];
   return { title, description: lines.join("\n") };
 }

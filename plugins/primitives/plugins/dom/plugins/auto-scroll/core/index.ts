@@ -1,1 +1,1 @@
-export { AT_END_SLACK_PX, contentEndSlide } from "./content-end";
+export { AT_END_SLACK_PX, avoidableMoves } from "./avoidable-move";

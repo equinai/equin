@@ -10,10 +10,8 @@ import {
   type ReaderInput,
 } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/plugins/reader-input/web";
 import {
-  agreedMove,
-  contentEndJudge,
   movedPastThreshold,
-  peakMove,
+  pressJudge,
   scrollerMoved,
   sameFrame,
   wasReveal,
@@ -39,10 +37,11 @@ export interface PressedMovedFault {
   framesWatched: number;
   /** Frames past {@link MAX_FRAMES} that changed and were not recorded. */
   truncated: boolean;
-  /** The furthest the element got from where the first frame painted
-   *  after the press showed it. */
+  /** The largest move from where the first frame painted after the press
+   *  showed the element, counting only what the scroller could have
+   *  prevented (`pressJudge`). */
   peak: PressMove;
-  /** Where it ended, relative to that first frame. */
+  /** The same, in the last frame. */
   finalBy: number;
   devicePixelRatio: number;
   /** ms after the press the pointer came up (null: still down). */
@@ -136,7 +135,6 @@ function sample(
     scrollHeight: scroller.scrollHeight,
     clientHeight: scroller.clientHeight,
     height: round(box.height),
-    room: scroller.firstElementChild?.hasAttribute("data-scroll-room") ?? false,
     overflowAnchor: scroller.style.overflowAnchor,
   };
 }
@@ -208,14 +206,13 @@ function startWatch(
   let first: PressFrame | null = null;
   let last: PressFrame | null = null;
   const frames: PressFrame[] = [];
-  let peak: PressMove = { by: 0, at: 0 };
   let lastChange = 0;
   let releasedAt: number | null = null;
   let watched = 0;
   let truncated = false;
   let elementHeight = 0;
-  /** The content's-end rule, fed every frame (`movedPastContentEnd`). */
-  let endJudge: ReturnType<typeof contentEndJudge> | null = null;
+  /** Set from the first frame, then fed every one that changed. */
+  let press: ReturnType<typeof pressJudge> | null = null;
 
   const measure = (): Seen => {
     // The pressed element left (a Done row, a closed popover's item), or
@@ -303,16 +300,16 @@ function startWatch(
   function judge(
     ended: PressedMovedFault["ended"],
     s: PressSetup,
-    start: PressFrame,
     end: PressFrame,
   ): void {
     stop();
+    if (press === null) throw new Error("PressedWatch: judged with no frame");
+    const { peak, finalBy } = press.verdict();
     if (!movedPastThreshold(peak) || !scrollerMoved(frames)) return;
-    if (endJudge === null || !endJudge.moved()) return;
     const withinPinStep =
       s.selfClipped ||
       (Math.abs(peak.by) <= s.headAbove + 1 &&
-        Math.abs(agreedMove(start, end)) <= s.headAbove + 1);
+        Math.abs(finalBy) <= s.headAbove + 1);
     const clippedAtPress = s.selfClipped || s.headAbove > 0.5;
     if (
       withinPinStep &&
@@ -329,8 +326,8 @@ function startWatch(
       frames,
       framesWatched: watched,
       truncated,
-      peak,
-      finalBy: round(agreedMove(start, end)),
+      peak: { by: round(peak.by), at: peak.at },
+      finalBy: round(finalBy),
       devicePixelRatio: s.dpr,
       releasedAt,
       ended,
@@ -361,21 +358,20 @@ function startWatch(
       first = now;
       last = now;
       frames.push(now);
-      endJudge = contentEndJudge(now);
+      press = pressJudge(now);
     } else if (!sameFrame(now, last)) {
       lastChange = now.t;
-      peak = peakMove(first, peak, now);
-      endJudge?.see(now);
+      press?.see(now);
       if (frames.length < MAX_FRAMES) frames.push(now);
       else truncated = true;
       last = now;
     }
-    if (now.t >= MAX_MS) return judge("capped", s, first, last);
+    if (now.t >= MAX_MS) return judge("capped", s, last);
     if (
       releasedAt !== null &&
       now.t - Math.max(lastChange, releasedAt) >= SETTLE_MS
     )
-      return judge("settled", s, first, last);
+      return judge("settled", s, last);
   };
   stopFrames = watchPaintedFrames(measure, onFrame);
 
@@ -396,10 +392,11 @@ function startWatch(
  *
  * Judged only when the scroller's offset changed while watched
  * (`scrollerMoved`): content reflowing above the element with the offset
- * still is a disclosure's own layout, not a scroller's move. And only for a
- * move the content's end does not explain (`movedPastContentEnd`, the scroll
- * owner's rule the e2e invariant judges by too): at the end, what the
- * reader pressed slides down with the content, never back up.
+ * still is a disclosure's own layout, not a scroller's move. And only for the
+ * part of a move the scroll left could have undone (`avoidableMoves`, the
+ * scroll owner's rule the e2e invariant judges by too): at offset 0 what the
+ * reader pressed goes up with content shrinking above it, at the content's
+ * end it slides down with the content, never back up.
  *
  * Not a fault, so never judged: the reader scrolling (wheel, touch, a scroll
  * key, find), a drag, the element leaving or going inert, a navigation (a

@@ -140,6 +140,39 @@ describe("installPressedWatch", () => {
     expect(faults).toHaveLength(1);
   });
 
+  it("files nothing for a row going up once the scroller is at its top", () => {
+    // A taller row folds above the pressed one (report-1798650532-4cozev):
+    // the offset follows it to 0, then nothing is left to hold the row with.
+    const { row, layout } = fakeLayout();
+    press(row);
+    release();
+    let n = 0;
+    frames(1500, () => {
+      if (n++ >= 20) return;
+      layout.rowAt -= 20;
+      layout.scrollHeight -= 20;
+      layout.scrollTop = Math.max(0, layout.scrollTop - 20);
+    });
+    expect(layout.scrollTop).toBe(0);
+    expect(faults).toHaveLength(0);
+  });
+
+  it("files only the part of a move the scroll left could have undone", () => {
+    const { row, layout } = fakeLayout();
+    press(row);
+    release();
+    // 340 px folds above, the offset follows by 260 only: 80 px up, 40 of
+    // them with 40 px of scroll left.
+    frames(100, () => {
+      layout.rowAt = 160;
+      layout.scrollTop = 40;
+    });
+    frames(1000);
+    expect(faults).toHaveLength(1);
+    expect(faults[0]!.peak.by).toBe(-40);
+    expect(faults[0]!.finalBy).toBe(-40);
+  });
+
   it("files a row going back up at the end after it slid", () => {
     const { row, layout } = fakeLayout();
     layout.scrollTop = 1600; // at the end

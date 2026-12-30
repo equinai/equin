@@ -1,4 +1,5 @@
 import type { PressedMovedFault } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { isScrollOwned } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/plugins/owned-mark/core";
 import { collectMeta } from "@plugins/primitives/plugins/ui-context/web";
 import { report } from "@plugins/reports/web";
 import {
@@ -35,8 +36,7 @@ export function collectScrollAnchorMoved(f: PressedMovedFault): void {
   const key = scrollAnchorMovedPlace(scroller);
   if (filed.has(key)) return;
   filed.add(key);
-  // The scroll owner's marker (its name is from when it held an end room).
-  const owned = f.frames.some((fr) => fr.room);
+  const owned = isScrollOwned(f.scroller);
   const data = {
     scroller,
     pressed,
@@ -49,7 +49,7 @@ export function collectScrollAnchorMoved(f: PressedMovedFault): void {
     framesWatched: f.framesWatched,
     truncated: f.truncated,
     frames: f.frames,
-    message: `${pressed.element} moved ${f.peak.by} px in ${scroller.element} ${f.peak.at} ms after it was pressed (${f.finalBy} px where it ended${owned ? "; the scroller is owned" : "; the scroller is not owned"}).`,
+    message: `${pressed.element} moved ${f.peak.by} px, with scroll left to prevent it, in ${scroller.element} ${f.peak.at} ms after it was pressed (${f.finalBy} px where it ended${owned ? "; the scroller is owned" : "; the scroller is not owned"}).`,
   } satisfies ScrollAnchorMovedPayload;
   void report({
     kind: "scroll-anchor-moved",
