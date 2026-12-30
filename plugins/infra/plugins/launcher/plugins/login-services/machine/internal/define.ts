@@ -1,4 +1,6 @@
 import type { Dep, DepSource, Ready } from "@plugins/infra/plugins/deps/deps";
+import type { ConfigDescriptor } from "@plugins/config_v2/core";
+import type { BoolFieldDef } from "@plugins/fields/plugins/bool/plugins/config/core";
 import type { BundleSigner } from "@plugins/infra/plugins/codesign/deps";
 import {
   executableEnv,
@@ -18,6 +20,9 @@ export interface ServiceForUser {
   readonly name: string;
   readonly gives: string;
 }
+
+/** A config whose `enabled` switch says whether a service runs. */
+export type LoginServiceSetting = ConfigDescriptor<{ enabled: BoolFieldDef }>;
 
 /** What a declaration's `spec` computes from its installed dependency. */
 export type LoginServiceRun = Omit<LoginServiceJob, "description">;
@@ -63,6 +68,14 @@ export interface DefineLoginServiceSpec<
    * declared anywhere else — `start`, `stop` and main's boot never see it.
    */
   platforms?: readonly NodeJS.Platform[];
+  /**
+   * The setting that turns the service on (registered by the declaring plugin
+   * on the server). With one, main's backend alone adds and removes the
+   * service, as the setting says (`follow-main.ts`): `./equin start` never
+   * adds it, so there is no command to run and no second way to be on.
+   * Absent: `start` adds it.
+   */
+  setting?: LoginServiceSetting;
   /**
    * The dependency the service runs. `start` ensures it from the main checkout
    * and holds it, so the deps sweep never deletes the binary the job names.

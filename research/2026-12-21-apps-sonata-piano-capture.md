@@ -11,8 +11,9 @@ Built as planned, except:
   takes areas inside it. It is never reclaimed.
 - **The debug page is its own plugin**, `debug/plugins/piano-sessions`, so
   Sonata does not pull the Debug app into a composition.
-- **Not strictly opt-in:** a plain `./equin start` installs every declared
-  login service, this one included (`--leave-out` skips it).
+- **A setting turns it on**, not a command: *Record my piano*, off by default.
+  Main's backend adds or removes the login service as it says (`setting` on
+  `defineLoginService`); `./equin start` leaves it out.
 - The sidecar has `pitchLow` / `pitchHigh`; the table keeps the `.mid`'s
   absolute path. No health row for the recorder.
 - **Not tested before landing:** live capture (CoreMIDI refuses a client inside

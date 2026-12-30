@@ -4,6 +4,7 @@ import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/
 import { cargoBinary } from "@plugins/infra/plugins/deps/plugins/rust/deps";
 import { componentIdentity } from "@plugins/infra/plugins/launcher/plugins/login-services/core";
 import { defineLoginService } from "@plugins/infra/plugins/launcher/plugins/login-services/machine";
+import { pianoCaptureConfig } from "../core";
 import { pianoCaptureLogs, pianoSessionsDir } from "../data-dirs";
 import { pianoRecorder } from "../deps";
 
@@ -20,6 +21,8 @@ export const pianoRecorderService = defineLoginService({
   session: "graphical",
   // CoreMIDI.
   platforms: ["darwin"],
+  // Off until the user turns it on.
+  setting: pianoCaptureConfig,
   dep: pianoRecorder,
   executable: {
     name: "equin-piano-recorder",

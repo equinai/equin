@@ -13,13 +13,19 @@ import {
   onDepInstallSettled,
   requestDep,
 } from "@plugins/infra/plugins/deps/server";
+import { getConfig, watchConfig } from "@plugins/config_v2/server";
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
 import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
 import { loginServiceId, type LoginServiceDeclaration } from "./define";
 import { loginServiceManager } from "./host";
-import type { LoginServiceManager } from "./login-service";
+import type { LoginService, LoginServiceManager } from "./login-service";
 import { machineMacosAppHost, macosAppToolDeps } from "./macos-app";
-import { reconcileLoginService, type ReconcileOutcome } from "./reconcile";
+import {
+  reconcileLoginService,
+  turnOffLoginService,
+  type ReconcileOutcome,
+  type ReconcilePolicy,
+} from "./reconcile";
 import { declaredLoginServices } from "./registry";
 import { reportLoginServiceStopped } from "./stopped-report";
 
@@ -44,18 +50,55 @@ const followLog = defineLogSink({
  * main's identity yet is requested through `deps` (built off the boot path, in
  * the `deps.install` job) and reconciled when that settles; the old service
  * keeps running meanwhile.
+ *
+ * A service with a `setting` is on when its setting says so, whatever is
+ * registered: added when on, removed when off.
  */
 export async function followMain(): Promise<void> {
   const manager = await loginServiceManager();
   if (manager === null) return;
   for (const decl of await declaredLoginServices()) {
-    const service = await manager.service(loginServiceId(decl));
-    // Opt-in: only what a `start` registered follows main. Checked again
-    // inside the reconcile, which owns the rule; here it spares an identity
-    // hash for every service nobody started.
-    if (!(await exists(service.definitionPath()))) continue;
+    if (decl.setting === undefined) {
+      const service = await manager.service(loginServiceId(decl));
+      // Opt-in: only what a `start` registered follows main. Checked again
+      // inside the reconcile, which owns the rule; here it spares an identity
+      // hash for every service nobody started.
+      if (!(await exists(service.definitionPath()))) continue;
+    }
     await followOne(manager, decl);
   }
+}
+
+/**
+ * Follow every service's `setting`: a change adds or removes the service at
+ * once. Main's backend only, for the life of the process; the state at boot is
+ * {@link followMain}'s.
+ */
+export async function followSettings(): Promise<void> {
+  const manager = await loginServiceManager();
+  if (manager === null) return;
+  for (const decl of await declaredLoginServices()) {
+    if (decl.setting === undefined) continue;
+    // watchConfig calls back once on registration: not a change.
+    let registered = false;
+    watchConfig(decl.setting, () => {
+      if (registered) void followOne(manager, decl);
+      registered = true;
+    });
+  }
+}
+
+/**
+ * How far the reconcile may go now. A service with a setting that is on but
+ * not running is started; a loaded one follows main like any other.
+ */
+async function policyNow(
+  decl: LoginServiceDeclaration,
+  service: LoginService,
+): Promise<ReconcilePolicy | "off"> {
+  if (decl.setting === undefined) return "follow";
+  if (!getConfig(decl.setting).enabled) return "off";
+  return (await service.state()).kind === "loaded" ? "follow" : "start";
 }
 
 async function followOne<S extends DepSource>(
@@ -96,7 +139,10 @@ async function followOne<S extends DepSource>(
 /**
  * Reconcile `decl` under `follow` when main's build of its dependency — and
  * every tool installing into the macOS app needs — is installed; whether it
- * was (false: one is absent or installing — wait for a settle). A failed
+ * was (false: one is absent or installing — wait for a settle). A service
+ * whose setting is off needs no build: it is removed. The setting is read
+ * inside the mutex, so a build that settles after a change of mind obeys the
+ * latest one. A failed
  * build throws: the service keeps its old binary, and the failure is loud
  * rather than a service that silently never follows main again.
  */
@@ -105,6 +151,17 @@ async function reconcileIfBuilt<S extends DepSource>(
   decl: LoginServiceDeclaration<S>,
 ): Promise<boolean> {
   return serviceMutex.run(decl.id, async () => {
+    const log = (line: string) =>
+      followLog.publish(`${decl.id} (${decl.owner}): ${line}`);
+    const policy = await policyNow(
+      decl,
+      await manager.service(loginServiceId(decl)),
+    );
+    if (policy === "off") {
+      if (await turnOffLoginService(manager, decl))
+        log("turned off in the settings; stopped and removed");
+      return true;
+    }
     const now = await builtNow(decl, decl.dep);
     if (now === null) return false;
     let tool: RcodesignTool | null = null;
@@ -113,13 +170,11 @@ async function reconcileIfBuilt<S extends DepSource>(
       if (installed === null) return false;
       tool = { installed };
     }
-    const log = (line: string) =>
-      followLog.publish(`${decl.id} (${decl.owner}): ${line}`);
     const { service, outcome } = await reconcileLoginService(
       manager,
       decl,
       now,
-      "follow",
+      policy,
       {
         // Off macOS nothing is installed, so nothing asks for the tool.
         host: machineMacosAppHost(tool, log),
@@ -167,8 +222,8 @@ function describeFollow(outcome: ReconcileOutcome): string | null {
     case "rewritten":
       return `stopped; its definition now names main's build (${outcome.path})`;
     case "started":
-      return `reloaded onto main's build (PID ${outcome.pid ?? "none between runs"})`;
+      return `${outcome.reloaded ? "reloaded onto main's build" : "turned on in the settings; started"} (PID ${outcome.pid ?? "none between runs"})`;
     case "stopped":
-      return `stopped right after its reload onto main's build; turned off and its definition removed (${outcome.facts.join("; ")})`;
+      return `stopped right after it was started on main's build; turned off and its definition removed (${outcome.facts.join("; ")})`;
   }
 }

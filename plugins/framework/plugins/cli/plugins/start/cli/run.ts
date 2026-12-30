@@ -194,7 +194,11 @@ const SYSTEM_SETUP_MARK = "system-setup:";
 const run: CliAction<[], Opts> = async (opts) => {
   // `--only` is resolved first: a typo fails before anything is installed,
   // built or restarted.
-  const declared = await declaredLoginServices();
+  // A service with a setting is main's backend's to add and remove, as the
+  // setting says: `start` neither adds nor names it.
+  const declared = (await declaredLoginServices()).filter(
+    (d) => d.setting === undefined,
+  );
   const manager = await loginServiceManager();
   // The label the gateway's service is bound to on this machine — the old one
   // until `./equin data-dir migrate` relabels it (`installedAs`).

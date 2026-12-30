@@ -16232,17 +16232,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses tokens:
                   - `ui/tokens/color-palette --primary`
                   - `ui/tokens/shadow --shadow-sm`
-        - **`piano-capture`** — Registers the piano session id kind (piano) in the browser. No Sonata surface shows the sessions yet; Debug → Piano sessions lists them. Recorded piano sessions: the sonata_piano_sessions table (an index of the recorder's files) and the live sonata.piano-sessions collection over it.
+        - **`piano-capture`** — Registers the piano session id kind (piano) and the Record my piano setting in the browser. No Sonata surface shows the sessions yet; Debug → Piano sessions lists them. Recorded piano sessions: the sonata_piano_sessions table (an index of the recorder's files) and the live sonata.piano-sessions collection over it. Registers the recorder's switch (Record my piano, off by default).
           - Web:
-            - Contributes: `IdKinds.Kind` "piano"
-            - Uses: `ids.IdKinds`
+            - Contributes:
+              - `ConfigV2.WebRegister` "piano-capture"
+              - `IdKinds.Kind` "piano"
+            - Uses:
+              - `config_v2.ConfigV2`
+              - `ids.IdKinds`
           - Server:
             - Contributes:
+              - `ConfigV2.Register` "piano-capture"
               - `ids.kind` "piano"
               - `resource.declare` "sonata.piano-sessions"
               - `resource.declare` "sonata.piano-sessions:groups"
               - `resource.declare` "sonata.piano-sessions:rows"
             - Uses:
+              - `config_v2.ConfigV2`
               - `ids.IdKinds`
               - `infra/entities.defineEntity`
               - `network/live.serveCollection`
@@ -16254,6 +16260,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `sonata.piano-sessions:rows` (keyed, point)
           - Core:
             - Uses:
+              - `config_v2.defineConfig`
+              - `fields/bool/config.boolField`
               - `fields/date/config.dateField`
               - `fields/duration/config.durationField`
               - `fields/int/config.intField`
@@ -16268,6 +16276,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PianoSessionId`
               - `PianoSessionSidecar`
             - Exports (values):
+              - `pianoCaptureConfig`
               - `pianoSessionIdKind`
               - `pianoSessions`
               - `pianoSessionsEntityRef`
@@ -24075,8 +24084,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 129 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×129
+    - Slot contributors: 130 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×130
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -24358,14 +24367,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withValueAtMergePath`
       - `withValueRestoredAtMergePath`
   - Cross-plugin:
-    - Imported by: 194 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `apps` ×57
+    - Imported by: 196 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `apps` ×58
       - `conversations` ×20
       - `debug` ×18
       - `tasks` ×15
       - `backup` ×12
+      - `infra` ×11
       - `ui` ×11
-      - `infra` ×10
       - `config_v2` ×9
       - `auth` ×6
       - `framework` ×5
@@ -39234,8 +39243,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 104 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
-              - `apps` ×38
+            - Imported by: 105 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+              - `apps` ×39
               - `debug` ×14
               - `backup` ×11
               - `conversations` ×7
@@ -50774,7 +50783,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `framework/cli/build`
               - `framework/cli/start`
-        - **`login-services`** — Per-user login services, generalized from the gateway's: a LoginService over a LoginServiceSpec (label, argv, cwd, env, stdio log, session background | graphical), rendered as a launchd LaunchAgent on macOS (graphical → LimitLoadToSessionType=Aqua) or a systemd user unit on Linux (graphical → graphical-session.target, no lingering); defineLoginService and the collected login-services/ registry, so ./equin start / stop bring every declared service up and down without naming one. On main's boot and on every advance of main (a git-watcher ref reaction — main's build may keep its backend), every declared service a start registered follows main: reloaded when main's build of its dependency changed its job (rewritten only, when stopped), the dependency requested through deps first when it is not built yet. On macOS every service (the gateway too) runs from ONE app bundle, equin.app (bundle id dev.equin, signed with the machine's identity, at a stable path under state/macos-app): installServiceExecutable copies a component's build in and swaps the re-signed bundle in whole, so every permission prompt, System Settings row and tccutil reset names one app, equin.
+        - **`login-services`** — Per-user login services, generalized from the gateway's: a LoginService over a LoginServiceSpec (label, argv, cwd, env, stdio log, session background | graphical), rendered as a launchd LaunchAgent on macOS (graphical → LimitLoadToSessionType=Aqua) or a systemd user unit on Linux (graphical → graphical-session.target, no lingering); defineLoginService and the collected login-services/ registry, so ./equin start / stop bring every declared service up and down without naming one. On main's boot and on every advance of main (a git-watcher ref reaction — main's build may keep its backend), every declared service a start registered follows main: reloaded when main's build of its dependency changed its job (rewritten only, when stopped), the dependency requested through deps first when it is not built yet. A service declared with a setting is added and removed by main's backend as its config's enabled switch says, never by start. On macOS every service (the gateway too) runs from ONE app bundle, equin.app (bundle id dev.equin, signed with the machine's identity, at a stable path under state/macos-app): installServiceExecutable copies a component's build in and swaps the re-signed bundle in whole, so every permission prompt, System Settings row and tccutil reset names one app, equin.
           - Server:
             - Contributes: `report-kind` "login-service-stopped"
           - Core:
@@ -50819,6 +50828,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `LoginServiceDeclaration`
               - `LoginServiceManager`
               - `LoginServiceRun`
+              - `LoginServiceSetting`
               - `LoginServiceState`
               - `MacosAppHost`
               - `ReconcileHost`

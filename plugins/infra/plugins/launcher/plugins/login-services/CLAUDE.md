@@ -49,7 +49,14 @@ export default [
   off macOS) — for a service that signs bundles of its own with the identity
   `equin.app` is signed with (the menu-bar helper's app shims). Resolved by the
   reconcile like the labels, so a new identity renders a changed job.
-- `start`: ensures `dep` from the MAIN checkout (building it in the
+- **`setting`** (optional) names a config whose `enabled` switch says whether
+  the service runs — for a service a person may not want. Main's backend then
+  owns it: at boot, on every advance of main and the moment the setting
+  changes, it adds the service (policy `start`) or stops and removes it
+  (`turnOffLoginService`). `./equin start` leaves it out, so nobody runs a
+  command for it; `stop` still stops it. The declaring plugin registers the
+  config in its server and web barrels. A worktree's setting changes nothing.
+- `start` (services without a `setting`): ensures `dep` from the MAIN checkout (building it in the
   foreground if needed) BEFORE the gateway starts — the gateway's first boot
   deploys main, and a build queued behind it waits minutes for the host's
   build slot — then, after the gateway, reconciles the service under `start`
@@ -292,7 +299,7 @@ folder needs only its boundary row, not a barrel's doc and shipping policy.
 
 ## Plugin reference
 
-- Description: Per-user login services, generalized from the gateway's: a LoginService over a LoginServiceSpec (label, argv, cwd, env, stdio log, session background | graphical), rendered as a launchd LaunchAgent on macOS (graphical → LimitLoadToSessionType=Aqua) or a systemd user unit on Linux (graphical → graphical-session.target, no lingering); defineLoginService and the collected login-services/ registry, so ./equin start / stop bring every declared service up and down without naming one. On main's boot and on every advance of main (a git-watcher ref reaction — main's build may keep its backend), every declared service a start registered follows main: reloaded when main's build of its dependency changed its job (rewritten only, when stopped), the dependency requested through deps first when it is not built yet. On macOS every service (the gateway too) runs from ONE app bundle, equin.app (bundle id dev.equin, signed with the machine's identity, at a stable path under state/macos-app): installServiceExecutable copies a component's build in and swaps the re-signed bundle in whole, so every permission prompt, System Settings row and tccutil reset names one app, equin.
+- Description: Per-user login services, generalized from the gateway's: a LoginService over a LoginServiceSpec (label, argv, cwd, env, stdio log, session background | graphical), rendered as a launchd LaunchAgent on macOS (graphical → LimitLoadToSessionType=Aqua) or a systemd user unit on Linux (graphical → graphical-session.target, no lingering); defineLoginService and the collected login-services/ registry, so ./equin start / stop bring every declared service up and down without naming one. On main's boot and on every advance of main (a git-watcher ref reaction — main's build may keep its backend), every declared service a start registered follows main: reloaded when main's build of its dependency changed its job (rewritten only, when stopped), the dependency requested through deps first when it is not built yet. A service declared with a setting is added and removed by main's backend as its config's enabled switch says, never by start. On macOS every service (the gateway too) runs from ONE app bundle, equin.app (bundle id dev.equin, signed with the machine's identity, at a stable path under state/macos-app): installServiceExecutable copies a component's build in and swaps the re-signed bundle in whole, so every permission prompt, System Settings row and tccutil reset names one app, equin.
 - Server:
   - Contributes: `report-kind` "login-service-stopped"
 - Core:
@@ -337,6 +344,7 @@ folder needs only its boundary row, not a barrel's doc and shipping policy.
     - `LoginServiceDeclaration`
     - `LoginServiceManager`
     - `LoginServiceRun`
+    - `LoginServiceSetting`
     - `LoginServiceState`
     - `MacosAppHost`
     - `ReconcileHost`

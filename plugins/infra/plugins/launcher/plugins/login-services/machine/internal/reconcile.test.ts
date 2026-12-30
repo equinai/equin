@@ -31,6 +31,7 @@ import type { MacosAppHost } from "./macos-app";
 import {
   reconcileLoginService,
   reloadService,
+  turnOffLoginService,
   type ReconcilePolicy,
 } from "./reconcile";
 
@@ -578,5 +579,25 @@ describe("reconcileLoginService — started is not up", () => {
       kind: "stopped",
       output: ["Gtk-ERROR: cannot open display"],
     });
+  });
+});
+
+describe("turnOffLoginService", () => {
+  test("stops a running service and removes it", async () => {
+    const fake = fakeService("loaded", oldBuild);
+    expect(await turnOffLoginService(fake.manager, decl)).toBe(true);
+    expect(fake.calls).toEqual(["unload", "remove"]);
+    expect(fake.definition()).toBeNull();
+  });
+
+  test("a stopped service does not come back at the next login", async () => {
+    const fake = fakeService("registered-unloaded", oldBuild);
+    expect(await turnOffLoginService(fake.manager, decl)).toBe(true);
+    expect(fake.definition()).toBeNull();
+  });
+
+  test("nothing to take off when it was never added", async () => {
+    const fake = fakeService("unregistered", oldBuild);
+    expect(await turnOffLoginService(fake.manager, decl)).toBe(false);
   });
 });

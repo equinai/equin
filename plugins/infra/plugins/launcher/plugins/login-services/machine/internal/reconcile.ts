@@ -261,6 +261,23 @@ async function settle(
   };
 }
 
+/**
+ * Take a declared service off this machine: stopped, its process gone, its
+ * definition removed. Whether there was anything to take off.
+ */
+export async function turnOffLoginService(
+  manager: LoginServiceManager,
+  decl: LoginServiceDeclaration,
+): Promise<boolean> {
+  const service = await manager.service(loginServiceId(decl));
+  const state = await service.state();
+  if (state.kind === "loaded") {
+    await service.unload();
+    if (state.pid !== null) await awaitProcessGone(state.pid);
+  }
+  return (await service.remove()) || state.kind === "loaded";
+}
+
 /** The last non-empty lines a service printed — empty when it printed nothing. */
 async function outputTail(stdioLog: AppPath): Promise<string[]> {
   const text = await readFile(stdioLog, "utf8").catch((err: unknown) => {

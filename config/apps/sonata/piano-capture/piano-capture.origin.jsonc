@@ -1,0 +1,5 @@
+// @hash 6e322ece5c0c
+{
+  // Save everything played on a digital piano connected to this Mac, by cable or Bluetooth. Recording starts with the first note and stops after 3 minutes of silence. The recordings stay on this computer. macOS only.
+  "enabled": false
+}
