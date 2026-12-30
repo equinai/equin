@@ -7,15 +7,15 @@ export async function oneClickPost(url: string): Promise<number> {
   try {
     res = await safeFetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "content-type": "application/x-www-form-urlencoded" },
       body: "List-Unsubscribe=One-Click",
       timeoutMs: 30_000,
     });
   } catch (err) {
-    // A target that is not a public address never becomes one: no retry.
+    // A target this machine may not call never becomes one: no retry.
     if (err instanceof SsrfError)
       throw new UnsubscribeRefusedError(
-        `The sender's unsubscribe address is not public: ${err.message}`,
+        `The sender's unsubscribe address may not be called: ${err.message}`,
       );
     throw err;
   }

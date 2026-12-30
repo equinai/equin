@@ -1,5 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import type { ServerReport } from "@plugins/framework/plugins/server-core/core";
+import {
+  contentFetchOf,
+  safeFetch,
+  SsrfError,
+  type ContentFetch,
+} from "@plugins/infra/plugins/safe-fetch/server";
 import type { ServiceEntry } from "../../server/internal/service";
 import { EgressRefusedError } from "../../server/internal/egress";
 import { createAuditedFetch } from "./audit";
@@ -16,11 +22,15 @@ const entry = (id: string, hosts: string[], paid: boolean): ServiceEntry => ({
   meters: {},
 });
 const catalogue = [
-  entry("paid", ["api.paid.dev"], true),
+  entry("paid", ["api.paid.dev", "*.img.paid.dev"], true),
   entry("free", ["registry.free.dev"], false),
 ];
 
-function harness(answer: () => Response, inScope: string | null = null) {
+function harness(
+  answer: () => Response,
+  inScope: string | null = null,
+  content: ContentFetch | null = null,
+) {
   const reports: ServerReport[] = [];
   const sent: string[] = [];
   const audited = createAuditedFetch(
@@ -31,6 +41,7 @@ function harness(answer: () => Response, inScope: string | null = null) {
     {
       catalogue,
       inScope: () => inScope,
+      contentOf: () => content,
       report: (r) => reports.push(r),
       now: () => new Date("2026-12-11T10:00:00Z"),
     },
@@ -147,7 +158,7 @@ describe("the audited fetch records refusals made around every client", () => {
     expect(h.reports).toEqual([]);
   });
 
-  test("a safeFetch dial pinned to an IP is judged by its Host when a service declares it", async () => {
+  test("a dial pinned to an IP is judged by its Host when a service declares it", async () => {
     const h = harness(() => new Response("", { status: 429 }));
     await h.audited("https://93.184.216.34/pkg", {
       headers: { host: "registry.free.dev" },
@@ -165,5 +176,109 @@ describe("the audited fetch records refusals made around every client", () => {
       headers: { host: "someones-blog.example" },
     });
     expect(h.reports).toEqual([]);
+  });
+
+  /** safeFetch's mark, asked for by Mail's image proxy. */
+  const askedByMail = (): ContentFetch => {
+    const askedAt = new Error();
+    askedAt.stack = [
+      "Error",
+      "    at safeFetch (/repo/plugins/infra/plugins/safe-fetch/server/internal/ssrf.ts:9:9)",
+      "    at handleImage (/repo/plugins/apps/plugins/mail/plugins/reader/machine/internal/image.ts:114:5)",
+    ].join("\n");
+    return { askedAt, by: "url" };
+  };
+  const pinned = (host: string) => ({ headers: { host } });
+
+  test("a URL from content on a free declared host is sent, with no census", async () => {
+    const h = harness(() => new Response("png"), null, askedByMail());
+    const res = await h.audited(
+      "https://93.184.216.34/a.png",
+      pinned("registry.free.dev"),
+    );
+    expect(await res.text()).toBe("png");
+    expect(h.reports).toEqual([]);
+  });
+
+  test("a rate refusal it meets is not equin's quota: nothing filed", async () => {
+    const h = harness(
+      () => new Response("", { status: 429 }),
+      null,
+      askedByMail(),
+    );
+    await h.audited("https://93.184.216.34/a.png", pinned("registry.free.dev"));
+    expect(h.reports).toEqual([]);
+  });
+
+  test("a sender naming many subdomains of a paid service files one report", async () => {
+    const h = harness(() => new Response("png"), null, askedByMail());
+    for (const host of ["a.img.paid.dev", "b.img.paid.dev"])
+      await expect(
+        h.audited("https://93.184.216.34/a.png", pinned(host)),
+      ).rejects.toThrow(SsrfError);
+    expect(kinds(h.reports)).toEqual(["egress-bypass"]);
+  });
+
+  test("a URL from content on a paid host is refused as a blocked URL, naming safeFetch's caller", async () => {
+    const h = harness(() => new Response("png"), null, askedByMail());
+    await expect(
+      h.audited("https://93.184.216.34/a.png", pinned("api.paid.dev")),
+    ).rejects.toThrow(SsrfError);
+    expect(h.sent).toEqual([]);
+    expect(kinds(h.reports)).toEqual(["egress-bypass"]);
+    expect(h.reports[0]!.data).toMatchObject({
+      host: "api.paid.dev",
+      content: true,
+      caller:
+        "plugins/apps/plugins/mail/plugins/reader/machine/internal/image.ts",
+    });
+  });
+});
+
+describe("the real safeFetch under the audit", () => {
+  test("content passes on a free host, is refused on a paid one a redirect names, and the report names this file", async () => {
+    await mock.module("node:dns/promises", () => ({
+      lookup: async () => [{ address: "93.184.216.34", family: 4 }],
+    }));
+    const realFetch = globalThis.fetch;
+    const reports: ServerReport[] = [];
+    const sent: string[] = [];
+    const audited = createAuditedFetch(
+      (async (input: unknown) => {
+        sent.push(String(input));
+        return String(input).endsWith("/hop")
+          ? new Response(null, {
+              status: 302,
+              headers: { location: "https://api.paid.dev/x" },
+            })
+          : new Response("png");
+      }) as typeof fetch,
+      {
+        catalogue,
+        inScope: () => null,
+        contentOf: contentFetchOf,
+        report: (r) => reports.push(r),
+        now: () => new Date(),
+      },
+    );
+    globalThis.fetch = Object.assign(audited, realFetch);
+    try {
+      const res = await safeFetch("https://registry.free.dev/a.png");
+      expect(await res.text()).toBe("png");
+      expect(reports).toEqual([]);
+      await expect(safeFetch("https://registry.free.dev/hop")).rejects.toThrow(
+        SsrfError,
+      );
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    expect(sent).toEqual([
+      "https://93.184.216.34/a.png",
+      "https://93.184.216.34/hop",
+    ]);
+    expect(kinds(reports)).toEqual(["egress-bypass"]);
+    expect((reports[0]!.data as { caller: string }).caller).toContain(
+      "audit.test.ts",
+    );
   });
 });

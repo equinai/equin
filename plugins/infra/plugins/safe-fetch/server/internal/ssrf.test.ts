@@ -1,11 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import {
   SsrfError,
   TooManyRedirectsError,
   buildPinnedDial,
+  contentFetchOf,
   isPrivateIp,
   isUnreachableError,
   parsePublicUrl,
+  safeFetch,
 } from "./ssrf";
 
 describe("isPrivateIp", () => {
@@ -172,5 +174,65 @@ describe("isUnreachableError", () => {
     expect(isUnreachableError(new SsrfError("blocked"))).toBe(false);
     expect(isUnreachableError(withCode(Error, "EACCES"))).toBe(false);
     expect(isUnreachableError("ENOTFOUND")).toBe(false);
+  });
+});
+
+describe("contentFetchOf", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  /** Every init safeFetch hands `fetch`; the first answer redirects once. */
+  function capture(): (RequestInit | undefined)[] {
+    const inits: (RequestInit | undefined)[] = [];
+    globalThis.fetch = Object.assign(
+      async (_input: unknown, init?: RequestInit) => {
+        inits.push(init);
+        return inits.length === 1
+          ? new Response(null, { status: 302, headers: { location: "/b" } })
+          : new Response("ok");
+      },
+      realFetch,
+    ) as typeof fetch;
+    return inits;
+  }
+
+  test("every hop safeFetch sends is marked, with the stack of its caller", async () => {
+    const inits = capture();
+    await safeFetch("https://93.184.216.34/a");
+    expect(inits).toHaveLength(2);
+    for (const init of inits)
+      expect(contentFetchOf(init)?.askedAt.stack).toContain("ssrf.test.ts");
+  });
+
+  test("an asker given by the caller is kept", async () => {
+    const inits = capture();
+    const askedAt = new Error("asked");
+    await safeFetch("https://93.184.216.34/a", { askedAt });
+    expect(contentFetchOf(inits[1])?.askedAt).toBe(askedAt);
+  });
+
+  test("a copy of a marked init, or any other, is no content fetch", async () => {
+    const inits = capture();
+    await safeFetch("https://93.184.216.34/a");
+    expect(contentFetchOf({ ...inits[0] })).toBeNull();
+    expect(contentFetchOf(undefined)).toBeNull();
+  });
+
+  test("a credential header is a type error, and throws when a variable hides it", async () => {
+    const inits = capture();
+    const target = "https://93.184.216.34/a";
+    const hidden = { accept: "a", authorization: "Bearer x" };
+    await expect(safeFetch(target, { headers: hidden })).rejects.toThrow(
+      'no "authorization" header',
+    );
+    await expect(
+      safeFetch(target, {
+        // @ts-expect-error -- content gets no credential of ours
+        headers: { cookie: "x" },
+      }),
+    ).rejects.toThrow('no "cookie" header');
+    expect(inits).toEqual([]);
   });
 });

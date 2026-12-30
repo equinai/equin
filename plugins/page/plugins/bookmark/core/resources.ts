@@ -17,8 +17,8 @@ const LINK_FETCH = { feature: "Fetching a link's preview" } as const;
  * On-demand: a scrape of a third-party page nothing pushes a change to.
  *
  * Refusals:
- * - `blocked` — the url is not a public http(s) address (SSRF guard), or does
- *   not parse;
+ * - `blocked` — the url is not a public http(s) address (SSRF guard), is on a
+ *   paid service's host (egress audit), or does not parse;
  * - `unreachable` — the page answered with a non-2xx status.
  */
 export const linkPreview = liveValue("bookmark.link-preview", {

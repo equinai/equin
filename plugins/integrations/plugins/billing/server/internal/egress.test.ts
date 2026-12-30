@@ -6,6 +6,7 @@ import {
   EGRESS_UNDECLARED_REPORT_KIND,
   egressReport,
   judgeEgress,
+  logicalHost,
 } from "./egress";
 import type { ServiceEntry } from "./service";
 import { month, rate } from "../../core";
@@ -38,28 +39,32 @@ describe("judgeEgress", () => {
       "box.internal",
       "agent-browser",
     ])
-      expect(judgeEgress(catalogue, h, null).kind).toBe("internal");
+      expect(judgeEgress(catalogue, h, null, null).kind).toBe("internal");
   });
   test("a paid host through its client is fine; around it, a bypass", () => {
-    expect(judgeEgress(catalogue, "api.paid.dev", "paid").kind).toBe(
+    expect(judgeEgress(catalogue, "api.paid.dev", "paid", null).kind).toBe(
       "through-client",
     );
-    expect(judgeEgress(catalogue, "a.img.paid.dev", null)).toEqual({
+    expect(judgeEgress(catalogue, "a.img.paid.dev", null, null)).toEqual({
       kind: "bypass",
       service: "paid",
     });
     // Another service's client scope does not cover it.
-    expect(judgeEgress(catalogue, "api.paid.dev", "free").kind).toBe("bypass");
+    expect(judgeEgress(catalogue, "api.paid.dev", "free", null).kind).toBe(
+      "bypass",
+    );
   });
   test("a runtime-hosts service's client scope covers the host its plugin allowed", () => {
     const own: ServiceEntry = {
       ...entry("own", [], false),
       runtimeHosts: "the user's deployed sites",
     };
-    expect(judgeEgress([own], "site.example", "own").kind).toBe(
+    expect(judgeEgress([own], "site.example", "own", null).kind).toBe(
       "through-client",
     );
-    expect(judgeEgress([own], "site.example", null).kind).toBe("undeclared");
+    expect(judgeEgress([own], "site.example", null, null).kind).toBe(
+      "undeclared",
+    );
   });
   test("a free service whose limits equin counts is a bypass raw (Places, Gmail)", () => {
     const places: ServiceEntry = {
@@ -88,33 +93,75 @@ describe("judgeEgress", () => {
         }),
       },
     };
-    expect(judgeEgress([places], "places.api.dev", null).kind).toBe("bypass");
-    expect(judgeEgress([gmail], "gmail.api.dev", null).kind).toBe("bypass");
+    expect(judgeEgress([places], "places.api.dev", null, null).kind).toBe(
+      "bypass",
+    );
+    expect(judgeEgress([gmail], "gmail.api.dev", null, null).kind).toBe(
+      "bypass",
+    );
   });
   test("a free host is fine raw; an unknown one is undeclared", () => {
-    expect(judgeEgress(catalogue, "registry.free.dev", null).kind).toBe("free");
-    expect(judgeEgress(catalogue, "api.unknown.dev", null).kind).toBe(
+    expect(judgeEgress(catalogue, "registry.free.dev", null, null).kind).toBe(
+      "free",
+    );
+    expect(judgeEgress(catalogue, "api.unknown.dev", null, null).kind).toBe(
       "undeclared",
     );
   });
 });
 
+describe("a URL from content (safeFetch)", () => {
+  test("on a free service's host it is content: sent, no report", () => {
+    const v = judgeEgress(catalogue, "registry.free.dev", null, "url");
+    expect(v).toEqual({ kind: "content", service: "free" });
+    expect(egressReport(v, "registry.free.dev", "c", true)).toBeNull();
+  });
+  test("a paid service only a page calls is refused to it too (Google Maps)", () => {
+    const maps: ServiceEntry = {
+      ...entry("maps-js", ["maps.dev"], true),
+      transport: "browser",
+    };
+    // A final dot names the same host.
+    const host = logicalHost([maps], "93.184.216.34", "maps.dev.:443");
+    expect(judgeEgress([maps], host, null, "url")).toEqual({
+      kind: "bypass",
+      service: "maps-js",
+    });
+    expect(judgeEgress([maps], host, null, null).kind).toBe("undeclared");
+    // A page rendered by browserFetch loads its map with its own key.
+    expect(judgeEgress([maps], host, null, "page").kind).toBe("content");
+  });
+  test("a rendered page's request to a paid API's host stays a bypass", () => {
+    expect(judgeEgress(catalogue, "api.paid.dev", null, "page").kind).toBe(
+      "bypass",
+    );
+  });
+  test("on a paid service's host it stays a bypass", () => {
+    expect(judgeEgress(catalogue, "api.paid.dev", null, "url")).toEqual({
+      kind: "bypass",
+      service: "paid",
+    });
+  });
+});
+
 describe("egressReport", () => {
   test("files the census kinds, nothing for internal or client calls", () => {
-    expect(egressReport({ kind: "undeclared" }, "h", "c")?.kind).toBe(
+    expect(egressReport({ kind: "undeclared" }, "h", "c", false)?.kind).toBe(
       EGRESS_UNDECLARED_REPORT_KIND,
     );
     expect(
-      egressReport({ kind: "bypass", service: "paid" }, "h", "c")?.kind,
+      egressReport({ kind: "bypass", service: "paid" }, "h", "c", false)?.kind,
     ).toBe(EGRESS_BYPASS_REPORT_KIND);
     expect(
-      egressReport({ kind: "free", service: "free" }, "h", "c"),
+      egressReport({ kind: "free", service: "free" }, "h", "c", false),
     ).toMatchObject({
       kind: EGRESS_RAW_REPORT_KIND,
       data: { host: "h", caller: "c", service: "free" },
     });
-    expect(egressReport({ kind: "through-client" }, "h", "c")).toBeNull();
-    expect(egressReport({ kind: "internal" }, "h", "c")).toBeNull();
+    expect(
+      egressReport({ kind: "through-client" }, "h", "c", false),
+    ).toBeNull();
+    expect(egressReport({ kind: "internal" }, "h", "c", false)).toBeNull();
   });
 });
 

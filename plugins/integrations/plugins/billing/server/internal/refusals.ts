@@ -131,7 +131,7 @@ function renderTask(row: ReportRow): { title: string; description: string } {
       "",
       d.caller === "client"
         ? "- Sent through the service's client."
-        : `- Sent by \`${d.caller}\` with a raw \`fetch\`, around every client (seen by the egress audit).`,
+        : `- Sent by \`${d.caller}\` outside the service's client (seen by the egress audit).`,
       ...(d.service === null
         ? [
             "- No service declares this host: declare it (`defineExternalService`, integrations/billing) with the limits it calls under.",

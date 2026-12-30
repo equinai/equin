@@ -123,6 +123,8 @@ export async function browserFetch(
   target: string | URL,
   init: BrowserFetchInit = {},
 ): Promise<BrowserFetchResult> {
+  // Before the first await: names our caller for the page's own requests.
+  const askedAt = new Error();
   const opts = resolveInit(init);
 
   // Validate BEFORE pool admission: a refusal must never queue behind someone
@@ -136,7 +138,9 @@ export async function browserFetch(
   // for.
   const browser = await installedChromium(logicalUrl.href);
 
-  return withBrowserSlot(() => renderChain(logicalUrl, ip, opts, browser));
+  return withBrowserSlot(() =>
+    renderChain(logicalUrl, ip, opts, browser, askedAt),
+  );
 }
 
 /**
@@ -198,6 +202,7 @@ async function renderChain(
   startIp: string,
   opts: ResolvedInit,
   browser: Ready<PlaywrightBrowserSource>,
+  askedAt: Error,
 ): Promise<BrowserFetchResult> {
   // The whole-op clock starts HERE, after admission — a call is not charged for
   // time it spent queueing behind other renders.
@@ -210,7 +215,15 @@ async function renderChain(
   let redirects = 0;
 
   for (;;) {
-    const hop = await renderOnce(url, ip, opts, deadline, totals, browser);
+    const hop = await renderOnce(
+      url,
+      ip,
+      opts,
+      deadline,
+      totals,
+      browser,
+      askedAt,
+    );
 
     if (hop.kind === "page") {
       return {
@@ -247,6 +260,7 @@ async function renderOnce(
   deadline: number,
   totals: HopTotals,
   installed: Ready<PlaywrightBrowserSource>,
+  askedAt: Error,
 ): Promise<HopResult> {
   const href = logicalUrl.href;
   const pinnedHost = logicalUrl.hostname.toLowerCase();
@@ -349,7 +363,12 @@ async function renderOnce(
           return;
         case "proxy": {
           const remaining = opts.maxNetworkBytes - state.networkBytes;
-          const outcome = await proxySubresource(route, request, remaining);
+          const outcome = await proxySubresource(
+            route,
+            request,
+            remaining,
+            askedAt,
+          );
           if (outcome.ok) chargeBytes(outcome.bytes);
           return;
         }

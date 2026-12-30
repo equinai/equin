@@ -17,7 +17,10 @@ import { lookup } from "node:dns/promises";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 import { unreachableCodeOf } from "@plugins/packages/plugins/unreachable/core";
 
-/** Thrown when a URL is disallowed (bad scheme, or resolves to a non-public IP). */
+/**
+ * Thrown when a URL is disallowed: bad scheme, resolves to a non-public IP, or
+ * on the host of a paid or metered service (thrown by the egress audit).
+ */
 export class SsrfError extends Error {
   constructor(message: string) {
     super(message);
@@ -79,8 +82,55 @@ export function isUnreachableError(err: unknown): boolean {
 const DEFAULT_TIMEOUT_MS = 20_000;
 const DEFAULT_MAX_REDIRECTS = 8;
 
+/** The headers {@link ContentHeaders} admits, checked at run time too. */
+const CONTENT_HEADERS = ["accept", "user-agent", "content-type"] as const;
+
+/**
+ * The headers a content fetch may send, each one saying nothing about who asks:
+ * a URL content chose gets no credential of ours. Any other (`authorization`, a
+ * cookie, an API key) is a type error in a literal and throws in the call, so
+ * safeFetch is no way to call a service that authenticates by header.
+ */
+export type ContentHeaders = Partial<
+  Record<(typeof CONTENT_HEADERS)[number], string>
+>;
+
+/** What {@link safeFetch} says about a request it sends, for {@link contentFetchOf}. */
+export interface ContentFetch {
+  /** Made where the fetch was asked for: its stack names safeFetch's caller. */
+  askedAt: Error;
+  /** `url`: one URL content named. `page`: a request a rendered page made for itself (browser-fetch). */
+  by: "url" | "page";
+}
+
+/** Every request safeFetch sent, by the very init object it handed `fetch`. */
+const contentFetches = new WeakMap<object, ContentFetch>();
+
+/**
+ * Whether the request sent with `init` is safeFetch's — a URL that came from
+ * content — and who asked for it; `null` for any other. Read by the egress
+ * audit (integrations/billing), which wraps the `fetch` safeFetch calls. Only
+ * safeFetch can mark a request, so nothing else can pass for one.
+ */
+export function contentFetchOf(
+  init: RequestInit | undefined,
+): ContentFetch | null {
+  return init === undefined ? null : (contentFetches.get(init) ?? null);
+}
+
 export interface SafeFetchInit {
-  headers?: Record<string, string>;
+  headers?: ContentHeaders;
+  /**
+   * The headers a page rendered by browser-fetch chose for its own request,
+   * forwarded as they are. Never headers this code writes: those are `headers`.
+   */
+  pageHeaders?: Record<string, string>;
+  /**
+   * Where the fetch was asked for, when safeFetch is called from a place whose
+   * stack no longer shows it (a rendered page's request handler): an `Error`
+   * made there. Absent: safeFetch's own caller.
+   */
+  askedAt?: Error;
   /** HTTP method (default GET). */
   method?: string;
   /**
@@ -321,14 +371,29 @@ function withLogicalUrl(res: Response, logicalUrl: URL): Response {
   return res;
 }
 
-/** Merge caller headers with the pinned `Host`, dropping any caller-supplied
- * host-ish key (case-insensitive) so the validated authority always wins. */
-function headersWithHost(
-  headers: Record<string, string> | undefined,
-  host: string,
+/** `headers` as sent, or a throw for one that {@link ContentHeaders} does not admit. */
+function checkedHeaders(
+  headers: ContentHeaders | undefined,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(headers ?? {})) {
+    if (!(CONTENT_HEADERS as readonly string[]).includes(k.toLowerCase()))
+      throw new Error(
+        `safeFetch sends no "${k}" header: it fetches URLs that come from content. Call a service through its own client.`,
+      );
+    out[k] = v;
+  }
+  return out;
+}
+
+/** Merge caller headers with the pinned `Host`, dropping any caller-supplied
+ * host-ish key (case-insensitive) so the validated authority always wins. */
+function headersWithHost(
+  headers: Record<string, string>,
+  host: string,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(headers)) {
     if (k.toLowerCase() !== "host") out[k] = v;
   }
   out.host = host;
@@ -346,6 +411,11 @@ function headersWithHost(
  * https) `tls.serverName`, so vhost routing and certificate identity stay bound
  * to the original host while the socket targets the security-checked address.
  *
+ * For a URL that came from content (an image in a mail, a link a user pasted):
+ * the egress audit lets it reach a free declared service's host without its
+ * client, and refuses, as an {@link SsrfError}, one on a paid or metered
+ * service's host. A URL this code chose goes through its service's client.
+ *
  * - `timeoutMs` (default 20s) bounds the whole request via `AbortSignal.timeout`.
  * - `signal` is honored in addition to the timeout (whichever fires first).
  * - Throws {@link SsrfError} on a blocked target/redirect, a
@@ -357,6 +427,12 @@ export async function safeFetch(
   target: string | URL,
   init: SafeFetchInit = {},
 ): Promise<Response> {
+  // Before the first await: afterwards the stack no longer shows the caller.
+  const content: ContentFetch = {
+    askedAt: init.askedAt ?? new Error(),
+    by: init.pageHeaders === undefined ? "url" : "page",
+  };
+  const headers = { ...init.pageHeaders, ...checkedHeaders(init.headers) };
   const maxRedirects = init.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const timeoutMs = init.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
@@ -376,15 +452,17 @@ export async function safeFetch(
   for (let hop = 0; hop <= maxRedirects; hop++) {
     const dial = buildPinnedDial(logicalUrl, ip);
     const signal = mergeSignals(awakeTimeoutSignal(timeoutMs), init.signal);
-    const res = await fetch(dial.href, {
+    const sent = {
       method,
       body,
       redirect: "manual",
       signal,
-      headers: headersWithHost(init.headers, dial.host),
+      headers: headersWithHost(headers, dial.host),
       // Bind SNI + cert verification to the hostname even though we dial the IP.
       ...(dial.serverName ? { tls: { serverName: dial.serverName } } : {}),
-    } as RequestInit);
+    } as RequestInit;
+    contentFetches.set(sent, content);
+    const res = await fetch(dial.href, sent);
 
     if (res.status < 300 || res.status >= 400) {
       return withLogicalUrl(res, logicalUrl);

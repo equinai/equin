@@ -13,6 +13,7 @@
     - `apps/mail/reader`
     - `apps/mail/unsubscribe`
     - `infra/safe-fetch/browser-fetch`
+    - `integrations/billing`
     - `page/bookmark`
 - Exemptions:
   - Exempts itself from:
@@ -20,11 +21,14 @@
     - `boundaries/no-platform-api` — `server/internal/ssrf.ts` (debt)
 - Server:
   - Exports (types):
+    - `ContentFetch`
+    - `ContentHeaders`
     - `PinnedDial`
     - `SafeFetchInit`
   - Exports (values):
     - `assertResolvesPublic`
     - `buildPinnedDial`
+    - `contentFetchOf`
     - `isPrivateIp`
     - `isUnreachableError`
     - `parsePublicUrl`
@@ -43,7 +47,15 @@ a BIMI logo, a pasted event page. Pinning the dial to the IP it checked is
 what keeps such a URL off this machine and the private network.
 
 Not for a declared external service (integrations/billing): its hosts are
-fixed and its client refuses any other, so pinning guards nothing there, and
-a pinned dial is a call around the client to the egress audit. Call the
-service's own `fetch` with a `Request` (bound it with `awakeTimeoutSignal`
+fixed and its client refuses any other, so pinning guards nothing there. A
+plugin that calls `safeFetch` and names a declared service's host fails
+`billing:no-content-fetch-to-service`.
+Call the service's own `fetch` with a `Request` (bound it with `awakeTimeoutSignal`
 from packages/deadline).
+
+A content URL may still land on a declared service's host (a mail's image on
+github.com). `safeFetch` marks what it sends (`contentFetchOf`), so the egress
+audit lets it through on a free service and refuses it on a paid or metered
+one, as an `SsrfError`: handle it as any blocked URL. Reports name whoever
+called `safeFetch`. `headers` takes only `accept`, `user-agent` and `content-type` (anything else
+throws); `pageHeaders` is browser-fetch's, for what a rendered page sent.

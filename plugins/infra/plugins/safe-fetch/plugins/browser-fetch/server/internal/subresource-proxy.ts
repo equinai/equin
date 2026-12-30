@@ -57,13 +57,15 @@ export async function proxySubresource(
   route: Route,
   request: PlaywrightRequest,
   maxBytes: number,
+  askedAt: Error,
 ): Promise<ProxyOutcome> {
   const url = request.url();
   try {
     const res = await safeFetch(url, {
       method: request.method(),
-      headers: filterHeaders(request.headers(), DROPPED_REQUEST_HEADERS),
+      pageHeaders: filterHeaders(request.headers(), DROPPED_REQUEST_HEADERS),
       body: request.postDataBuffer() ?? undefined,
+      askedAt,
     });
 
     // A declared length over the cap is refused before a byte is buffered — the

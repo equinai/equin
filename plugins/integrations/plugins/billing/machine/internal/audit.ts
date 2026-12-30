@@ -3,6 +3,11 @@ import {
   reportServer,
   type ServerReport,
 } from "@plugins/framework/plugins/server-core/core";
+import {
+  contentFetchOf,
+  SsrfError,
+  type ContentFetch,
+} from "@plugins/infra/plugins/safe-fetch/server";
 import { installServiceScope } from "../../server/internal/egress-scope";
 import {
   callerOf,
@@ -19,8 +24,12 @@ import {
   type ServiceEntry,
 } from "../../server/internal/service";
 
-/** The files of the audit itself: a caller is the first frame outside them. */
-const AUDIT_FILES = ["billing/machine/internal/audit.ts"];
+/** What stands between a caller and the audit: a caller is the first frame outside them. */
+const PASS_THROUGH = [
+  "billing/machine/internal/audit.ts",
+  // A call safeFetch or browserFetch sends is their caller's.
+  "infra/plugins/safe-fetch/",
+];
 
 /** The service whose client is sending, through every await of its request. */
 const clientScope = new AsyncLocalStorage<string>();
@@ -46,6 +55,8 @@ export interface AuditDeps {
   catalogue: readonly ServiceEntry[];
   /** The service whose client is sending this call, or `null` outside every client. */
   inScope: () => string | null;
+  /** safeFetch's mark on a request it sends for a URL from content, or `null`. */
+  contentOf: (init: RequestInit | undefined) => ContentFetch | null;
   report: (report: ServerReport) => void;
   now: () => Date;
 }
@@ -85,6 +96,9 @@ function methodOf(input: unknown, init: RequestInit | undefined): string {
  * recorded: a 429, or a 403 naming a rate or quota limit, files
  * `billing-refused` for the host's service. A call through a client is not
  * read here: its client records its refusal, so each refusal is filed once.
+ * A call safeFetch sends is for a URL that came from content: to a free host
+ * it goes through, unrecorded; to a paid or metered one it is refused as
+ * an `SsrfError`. Its caller is whoever called safeFetch.
  */
 export function createAuditedFetch(
   original: typeof fetch,
@@ -106,33 +120,56 @@ export function createAuditedFetch(
       (url.protocol !== "https:" && url.protocol !== "http:")
     )
       return original(input, init);
+    const content = deps.contentOf(init);
     const host = logicalHost(
       deps.catalogue,
       url.hostname,
       // Only a pinned dial's Host header can name another host.
       isIpLiteral(url.hostname) ? hostHeaderOf(input, init) : null,
     );
-    const verdict = judgeEgress(deps.catalogue, host, deps.inScope());
-    if (verdict.kind === "internal" || verdict.kind === "through-client")
+    const verdict = judgeEgress(
+      deps.catalogue,
+      host,
+      deps.inScope(),
+      content?.by ?? null,
+    );
+    // Content on a free host is nobody's bypass, and a rate refusal it meets is
+    // about whoever hosts that content, not about a limit equin calls under.
+    if (
+      verdict.kind === "internal" ||
+      verdict.kind === "through-client" ||
+      verdict.kind === "content"
+    )
       return original(input, init);
     // The stack is only readable now, before the first await; it is read
-    // into a caller only when a report needs one.
-    const at = new Error();
+    // into a caller only when a report needs one. safeFetch awaits a DNS
+    // lookup before it calls fetch, so it brings the one it took on entry.
+    const at = content?.askedAt ?? new Error();
     let caller: string | null = null;
     const callerNow = (): string =>
-      (caller ??= callerOf(at.stack ?? "", AUDIT_FILES));
+      (caller ??= callerOf(at.stack ?? "", PASS_THROUGH));
     // The census report is filed once per verdict, host and caller in this
     // process: egress-undeclared-host / egress-bypass for a refused call,
     // egress-raw for a raw call to a free host (still sent).
-    const key = `${verdict.kind}|${host}|${callerNow()}`;
+    // For content, once per service: a sender picks the subdomains.
+    const subject =
+      content !== null && verdict.kind === "bypass" ? verdict.service : host;
+    const key = `${verdict.kind}|${subject}|${content !== null}|${callerNow()}`;
     if (!seen.has(key)) {
       seen.add(key);
-      const report = egressReport(verdict, host, callerNow());
+      const report = egressReport(verdict, host, callerNow(), content !== null);
       if (report !== null) deps.report(report);
     }
-    // Refused before anything is sent, every time.
-    if (egressRefuses(verdict))
+    // Refused before anything is sent, every time. To safeFetch's callers it
+    // is one more URL that may not be fetched, which they all answer already:
+    // content someone sent must not crash the reader.
+    if (egressRefuses(verdict)) {
+      if (content !== null)
+        throw new SsrfError(
+          `URL host is not allowed: ${host} belongs to a paid or metered service`,
+        );
       throw new EgressRefusedError(verdict, host, callerNow());
+    }
     // judgeEgress found this service in this catalogue.
     const service = deps.catalogue.find((s) => s.id === verdict.service)!;
     const response = await original(input, init);
@@ -164,7 +201,8 @@ export function createAuditedFetch(
  * fingerprint keeps repeats on one row across processes). A raw call to a
  * free declared host is sent and files `egress-raw` (the census before it is
  * refused too, task-1797819360-akxy2z); its provider refusal files
- * `billing-refused`.
+ * `billing-refused`. A call safeFetch sends for a URL from content goes
+ * through to a free service's host and is refused (`SsrfError`) to a paid one.
  *
  * Not covered: `node:http` / `node:https` used directly (an SDK with its own
  * transport), subprocesses, and a redirect `fetch` follows (only the first
@@ -180,6 +218,7 @@ export function installEgressAudit(): void {
   const audited = createAuditedFetch(original, {
     catalogue: ExternalService.getContributions(),
     inScope: () => clientScope.getStore() ?? null,
+    contentOf: contentFetchOf,
     report: reportServer,
     now: () => new Date(),
   });

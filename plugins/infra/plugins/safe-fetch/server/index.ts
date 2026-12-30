@@ -9,8 +9,14 @@ export {
   buildPinnedDial,
   isPrivateIp,
   safeFetch,
+  contentFetchOf,
 } from "./internal/ssrf";
-export type { SafeFetchInit, PinnedDial } from "./internal/ssrf";
+export type {
+  ContentFetch,
+  ContentHeaders,
+  SafeFetchInit,
+  PinnedDial,
+} from "./internal/ssrf";
 
 export default {
   description:

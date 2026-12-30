@@ -15,6 +15,7 @@ export type ExemptableRuleId =
   | "audio-context/no-raw-audio-context"
   | "auto-scroll:vertical-scrollers"
   | "bar/no-adhoc-bar"
+  | "billing:no-content-fetch-to-service"
   | "billing:no-undeclared-host"
   | "blocking-fs/no-sync-fs"
   | "blocking-fs/sync-named"

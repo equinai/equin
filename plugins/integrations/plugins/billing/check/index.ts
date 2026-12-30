@@ -1,11 +1,17 @@
 import { join } from "node:path";
 import type { Check } from "@plugins/framework/plugins/tooling/core";
 import { grepCode } from "@plugins/framework/plugins/tooling/plugins/checks/core";
+import { pluginDirOfRepoPath } from "@plugins/framework/plugins/plugin-id/core";
 import { getWorktreeRoot } from "@plugins/infra/plugins/spawn/core";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { judgeExternalService } from "./internal/auth-services";
 import { catalogueEntries, LIST_ENTRIES_FILE } from "../core";
-import { catalogueHosts, undeclaredHosts } from "./internal/hosts";
+import {
+  catalogueHosts,
+  clientHosts,
+  serviceHosts,
+  undeclaredHosts,
+} from "./internal/hosts";
 
 const RULE = "billing:no-undeclared-host";
 
@@ -70,6 +76,79 @@ const noUndeclaredHost: Check = {
   },
 };
 
+const CONTENT_RULE = "billing:no-content-fetch-to-service";
+
+/** Code that can end in a backend call: a URL constant often sits in core/ or shared/. */
+const CALLABLE = /^plugins\/(.+\/)?(server|machine|core|shared)\//;
+
+// Compensates for: safeFetch takes any URL, and whether content or the code
+// chose it is not in the value. The egress audit lets a safeFetch call reach a
+// free declared service (someone's content may sit there), so this names the
+// plugin that would use it to go around that service's client. It sees literal
+// hosts of the same plugin only. Held elsewhere: safeFetch sends no credential
+// header, and the audit refuses paid and metered hosts. Still open: a free
+// service that needs no header, its host built at run time or imported
+// (task-1798650556-407r8g).
+const noContentFetchToService: Check = {
+  id: CONTENT_RULE,
+  description:
+    "A plugin that calls safeFetch or browserFetch (for URLs that come from content) names no host of a declared external service (integrations/billing) in its server/, machine/, core/ or shared/ code — so a service is called through its client, never around it as if its URL were content",
+  exemptable: {
+    [CONTENT_RULE]:
+      "names a declared service's host for something other than a safeFetch call (its client's own request, an OAuth scope)",
+  },
+  async run(ctx) {
+    const root = await getWorktreeRoot();
+    const exempt = await ctx.exempt(CONTENT_RULE);
+    const clients = clientHosts(
+      await readFile(join(root, LIST_ENTRIES_FILE), "utf8"),
+    );
+    const shipped = (path: string): boolean =>
+      CALLABLE.test(path) && !NOT_SHIPPED.test(path);
+    const callers = new Set(
+      (
+        await grepCode({
+          root,
+          pattern: /\b(safeFetch|browserFetch)\b/,
+          grepArg: "safeFetch|browserFetch",
+          fixed: false,
+          pathspecs: ["*.ts"],
+        })
+      )
+        .filter((m) => shipped(m.path))
+        .map((m) => pluginDirOfRepoPath(m.path)),
+    );
+    const named = await grepCode({
+      root,
+      pattern: /https?:\/\/[A-Za-z0-9.-]+/,
+      grepArg: "https?://",
+      fixed: false,
+      maskStrings: false,
+      pathspecs: ["*.ts"],
+    });
+    const offenders = named
+      .filter((m) => shipped(m.path))
+      .filter((m) => callers.has(pluginDirOfRepoPath(m.path)))
+      .filter((m) => !exempt.skips(m.path))
+      .flatMap((m) =>
+        serviceHosts(m.text, clients).map(
+          (host) => `${m.path}:${m.line}: ${host}`,
+        ),
+      )
+      .sort();
+    if (offenders.length === 0) return { ok: true };
+    return {
+      ok: false,
+      message: `${offenders.length} host(s) of a declared external service named in a plugin that calls safeFetch:\n    ${offenders.join("\n    ")}`,
+      hint: [
+        "safeFetch and browserFetch are for URLs that content chose (an image in a mail, a link a user pasted). A URL this code chose goes through its service's `fetch` (the handle `defineExternalService` made; import it from the plugin that declares the service).",
+        `If the host is named for something else (a request that does go through the client, an OAuth scope), exempt that file: \`${CONTENT_RULE}\` in the plugin's exempt/index.ts, with the reason.`,
+        "Compensates for: safeFetch takes any URL, and whether content or the code chose it is not in the value.",
+      ].join("\n"),
+    };
+  },
+};
+
 /** An auth provider's runtime: its descriptor lives in central. */
 const AUTH_CENTRAL = /^plugins\/auth\/(.+\/)?central\//;
 
@@ -118,4 +197,8 @@ const authProviderService: Check = {
   },
 };
 
-export default [noUndeclaredHost, authProviderService] satisfies Check[];
+export default [
+  noUndeclaredHost,
+  noContentFetchToService,
+  authProviderService,
+] satisfies Check[];

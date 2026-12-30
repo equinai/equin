@@ -24,18 +24,37 @@ function isNeverThirdParty(host: string): boolean {
   );
 }
 
-/** The hosts a line's `http(s)://` literals name that `known` does not account for. */
-export function undeclaredHosts(
-  line: string,
-  known: readonly string[],
-): string[] {
+/** Every host a declared service names, whoever may call it (its client, a page, the installer): none is content. */
+export function clientHosts(generated: string): string[] {
+  return catalogueEntries(generated).flatMap((e) => e.hosts);
+}
+
+/** The hosts a line's `http(s)://` literals name. */
+function literalHosts(line: string): string[] {
   const out: string[] = [];
   for (const m of line.matchAll(
     /https?:\/\/([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g,
   )) {
     const host = m[1]!.toLowerCase();
-    if (isNeverThirdParty(host) || hostMatches(known, host)) continue;
     if (!out.includes(host)) out.push(host);
   }
   return out;
+}
+
+/** The hosts a line's `http(s)://` literals name that `known` does not account for. */
+export function undeclaredHosts(
+  line: string,
+  known: readonly string[],
+): string[] {
+  return literalHosts(line).filter(
+    (host) => !isNeverThirdParty(host) && !hostMatches(known, host),
+  );
+}
+
+/** The hosts a line's `http(s)://` literals name that belong to a service's client. */
+export function serviceHosts(
+  line: string,
+  clients: readonly string[],
+): string[] {
+  return literalHosts(line).filter((host) => hostMatches(clients, host));
 }

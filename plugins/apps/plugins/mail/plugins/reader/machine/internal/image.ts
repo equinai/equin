@@ -27,7 +27,7 @@ const IMAGE_TIMEOUT_MS = 15_000;
 export type ImageRefusal =
   /** The URL is not one this process signed (a restart re-keys: the body re-renders). */
   | { reason: "unsigned" }
-  /** The URL names a host the SSRF guard refuses. */
+  /** The URL names a host safeFetch may not call: not public, or a paid service's. */
   | { reason: "blocked"; host: string; message: string }
   /** The sender's server could not be reached, or cut the body. */
   | { reason: "upstream-unreachable"; host: string; message: string }
@@ -72,7 +72,7 @@ function escapeXml(s: string): string {
 
 /**
  * The HTTP status a refusal answers: 403 for a URL this proxy will not fetch
- * (not signed here, or a host the SSRF guard refuses), 502 for a sender's
+ * (not signed here, or a host safeFetch may not call), 502 for a sender's
  * server that gave no image.
  */
 function statusOf(r: ImageRefusal): number {

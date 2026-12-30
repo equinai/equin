@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { catalogueHosts, undeclaredHosts } from "./hosts";
+import {
+  catalogueHosts,
+  clientHosts,
+  serviceHosts,
+  undeclaredHosts,
+} from "./hosts";
 
 const GENERATED = `export const serverListEntries = {
   "external-services": [
@@ -48,5 +53,20 @@ describe("billing:no-undeclared-host", () => {
 
   test("a catalogue missing from the build is loud", () => {
     expect(() => catalogueHosts("export const x = {};")).toThrow();
+  });
+});
+
+describe("billing:no-content-fetch-to-service", () => {
+  const clients = clientHosts(GENERATED);
+
+  test("a host a service's client calls is named; a console link or any other is not", () => {
+    expect(serviceHosts('new URL("https://api.x.com/a")', clients)).toEqual([
+      "api.x.com",
+    ]);
+    expect(serviceHosts('"https://img.cdn.x.com/a.png"', clients)).toEqual([
+      "img.cdn.x.com",
+    ]);
+    expect(serviceHosts('"https://x.com/billing"', clients)).toEqual([]);
+    expect(serviceHosts('"https://someones.blog/a"', clients)).toEqual([]);
   });
 });

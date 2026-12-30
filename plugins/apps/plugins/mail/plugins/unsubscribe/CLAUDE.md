@@ -52,7 +52,7 @@ left by mail.
   being made.
 - **The job** (desktop: safe-fetch) claims `queued` → `sending`, then: the
   one-click POST (`List-Unsubscribe=One-Click`, form-encoded, SSRF-guarded,
-  no cookies) — 2xx done, an address that is not public refused; 5xx / 408 / 429 retried; any other status means this URI does not
+  no cookies) — 2xx done, an address that is not public, or on a paid service's host, refused; 5xx / 408 / 429 retried; any other status means this URI does not
   take the POST (a sender listing RFC 8058 yet not serving it —
   report-1796914641-51d6b9: a 405 — or a dead per-message token) —
   recorded alone on the row (`one_click_refused`) before anything that can

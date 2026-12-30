@@ -30,6 +30,8 @@ export type EgressVerdict =
   | { kind: "internal" }
   | { kind: "through-client" }
   | { kind: "free"; service: string }
+  /** safeFetch reaching a free service's host for a URL that came from content: sent, never reported. */
+  | { kind: "content"; service: string }
   | { kind: "bypass"; service: string }
   | { kind: "undeclared" };
 
@@ -58,8 +60,8 @@ export function isIpLiteral(host: string): boolean {
  * The host a call is really for, to judge it by: its URL's host — or, for a
  * dial pinned to an IP literal that names its host in a `Host` header
  * (safeFetch's SSRF-guarded dials), that host when a declared service owns
- * it, so a declared service reached through safeFetch is judged (and its
- * refusals recorded) like any other call. A pinned dial to a host no service
+ * it, so a declared service's host is judged there too (as content, when
+ * safeFetch sent the call: see {@link judgeEgress}). A pinned dial to a host no service
  * declares stays judged by its IP (internal): those are user-given URLs
  * (bookmarks, mail images), not integrations, and stay out of the census.
  */
@@ -69,22 +71,32 @@ export function logicalHost(
   hostHeader: string | null,
 ): string {
   if (hostHeader === null || !isIpLiteral(urlHost)) return urlHost;
-  const named = hostHeader.trim().toLowerCase().replace(/:\d+$/, "");
-  return catalogue.some(
-    (s) => s.transport === "http" && hostMatches(s.hosts, named),
-  )
-    ? named
-    : urlHost;
+  const named = hostHeader
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "")
+    .replace(/\.$/, "");
+  return catalogue.some((s) => hostMatches(s.hosts, named)) ? named : urlHost;
 }
 
 /**
  * Judge one call to `host`, made inside the client scope of `inScope` (the
  * service whose client sends it) or outside every client (`null`).
+ * `content`: safeFetch sent it, for a URL that came from content (an image
+ * in a mail, a pasted link). Anyone's content may sit on a declared service's
+ * host (GitHub, Discord and Google serve public images), so on a free one that
+ * is no bypass. On a paid or metered one it stays a bypass, refused: a mistake
+ * there costs money, and a broken image does not. A service only a page or
+ * the installer calls (transport `browser` / `download`) answers for its hosts
+ * here too, or safeFetch could spend equin's own Maps key unseen. A request a
+ * rendered page made for itself (`page`) may reach a `browser` one: a venue's
+ * page loads its map with the venue's key, and is incomplete without it.
  */
 export function judgeEgress(
   catalogue: readonly ServiceEntry[],
   host: string,
   inScope: string | null,
+  content: "url" | "page" | null,
 ): EgressVerdict {
   if (isInternalHost(host)) return { kind: "internal" };
   if (inScope !== null) {
@@ -98,9 +110,13 @@ export function judgeEgress(
       return { kind: "through-client" };
   }
   const owner = catalogue.find(
-    (s) => s.transport === "http" && hostMatches(s.hosts, host),
+    (s) =>
+      (s.transport === "http" || content !== null) &&
+      hostMatches(s.hosts, host),
   );
   if (owner === undefined) return { kind: "undeclared" };
+  if (content === "page" && owner.transport === "browser")
+    return { kind: "content", service: owner.id };
   // A call around the client is a bypass when the service has something to
   // count: money it costs, or a limit equin counts itself (by its client, its
   // pacer or an owner's ledger). A free service whose limits nobody counts
@@ -111,23 +127,22 @@ export function judgeEgress(
   const counts =
     !("free" in owner.cost) ||
     Object.values(owner.meters).some((m) => m.source === "counted");
-  return counts
-    ? { kind: "bypass", service: owner.id }
-    : { kind: "free", service: owner.id };
+  if (counts) return { kind: "bypass", service: owner.id };
+  return { kind: content !== null ? "content" : "free", service: owner.id };
 }
 
 /**
  * The module that made a call, from a stack taken inside the fetch wrapper:
- * the first frame outside this plugin's audit, as a repo path
+ * the first frame outside `skip` (path fragments: the audit, safeFetch), as a repo path
  * (`plugins/…/x.ts`), or an npm package (`npm:octokit`) — the second half of
  * the reports' fingerprint, so each caller of a host is one row.
  */
-export function callerOf(stack: string, auditFiles: readonly string[]): string {
+export function callerOf(stack: string, skip: readonly string[]): string {
   for (const line of stack.split("\n").slice(1)) {
     const m = /\(?((?:\/|[A-Za-z]:\\)[^():]+):\d+:\d+\)?\s*$/.exec(line);
     if (m === null) continue;
     const file = m[1]!;
-    if (auditFiles.some((f) => file.endsWith(f))) continue;
+    if (skip.some((f) => file.includes(f))) continue;
     const npm = /node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(file);
     if (npm !== null) return `npm:${npm[1]}`;
     const start = file.indexOf("/plugins/");
@@ -171,6 +186,8 @@ const EgressSchema = z.object({
   caller: z.string(),
   /** The service whose host was reached around its client (bypass and raw; null when undeclared). */
   service: z.string().nullable(),
+  /** safeFetch sent it, for a URL that came from content (absent on older rows). */
+  content: z.boolean().default(false),
 });
 type EgressData = z.infer<typeof EgressSchema>;
 
@@ -179,10 +196,12 @@ export function egressReport(
   verdict: EgressVerdict,
   host: string,
   caller: string,
+  fromContent: boolean,
 ): ServerReport | null {
   switch (verdict.kind) {
     case "internal":
     case "through-client":
+    case "content":
       return null;
     case "free":
       return {
@@ -192,22 +211,29 @@ export function egressReport(
           host,
           caller,
           service: verdict.service,
+          content: fromContent,
         } satisfies EgressData,
       };
     case "undeclared":
       return {
         kind: EGRESS_UNDECLARED_REPORT_KIND,
         message: `${caller} calls ${host}, which no external service declares`,
-        data: { host, caller, service: null } satisfies EgressData,
+        data: {
+          host,
+          caller,
+          service: null,
+          content: fromContent,
+        } satisfies EgressData,
       };
     case "bypass":
       return {
         kind: EGRESS_BYPASS_REPORT_KIND,
-        message: `${caller} calls ${host} (${verdict.service}) around its metered client`,
+        message: `${caller} calls ${host} (${verdict.service}) ${fromContent ? "for a URL from content" : "around its metered client"}`,
         data: {
           host,
           caller,
           service: verdict.service,
+          content: fromContent,
         } satisfies EgressData,
       };
     default:
@@ -238,11 +264,13 @@ function renderUndeclared(row: ReportRow): {
 function renderBypass(row: ReportRow): { title: string; description: string } {
   const d = EgressSchema.parse(row.data);
   return {
-    title: `[egress] ${d.caller} reaches ${d.service ?? d.host} around its client`,
+    title: `[egress] ${d.caller} reaches ${d.service ?? d.host} ${d.content ? "for a URL from content" : "around its client"}`,
     description: [
       `\`${d.caller}\` called **${d.host}**, a host of the paid service \`${d.service}\`, without going through that service's client — so its meters would never see the call.`,
       "",
-      `The audit refused the call (it threw \`EgressRefusedError\` from \`fetch\`). Send it through the service handle's \`fetch\` (pass the handle's \`fetch\` where the code takes a fetch function).`,
+      d.content
+        ? `It went through \`safeFetch\`, which is for URLs that come from content (an image in a mail, a pasted link). The audit refused it (safeFetch threw \`SsrfError\`). First find who chose the URL. If this code did, send it through the service handle's \`fetch\`. If content did (a sender's image on that host), the refusal is the intended answer and the caller shows it as a blocked URL; should such content have to load, narrow the hosts the service declares to those its client calls.`
+        : `The audit refused the call (it threw \`EgressRefusedError\` from \`fetch\`). Send it through the service handle's \`fetch\` (pass the handle's \`fetch\` where the code takes a fetch function).`,
       "",
       `**Occurrences:** ${row.count}`,
       `**First seen:** ${row.firstSeenAt.toISOString()}`,
@@ -283,10 +311,13 @@ export const egressUndeclaredKind = ReportKind({
 export const egressBypassKind = ReportKind({
   kind: EGRESS_BYPASS_REPORT_KIND,
   schema: EgressSchema,
-  fingerprint: (d: EgressData) => `${d.host}|${d.caller}`,
+  // A sender picks the hosts of their content: one row per service, not one
+  // per subdomain they name.
+  fingerprint: (d: EgressData) =>
+    d.content ? `${d.service}|${d.caller}|content` : `${d.host}|${d.caller}`,
   meta: {
     tag: "[egress]",
-    notif: "A paid service called around its client",
+    notif: "A call to a paid service's host outside its client was refused",
     variant: "warning",
     category: "error",
   },

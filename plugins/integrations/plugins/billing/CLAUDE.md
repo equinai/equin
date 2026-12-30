@@ -306,6 +306,12 @@ at the next hourly beat (`dueMeters`), not a cadence later.
   user is exempted by the plugin naming it (`exempt/index.ts`). It reads the
   catalogue from the build's list entries. Compensates for: global fetch is
   reachable from every module.
+- **Check `billing:no-content-fetch-to-service`** (rung 3): a plugin that calls
+  `safeFetch` or `browserFetch` names no host of a declared service in its
+  `server/`, `machine/`, `core/` or `shared/` code, so it cannot pass a
+  service's URL off as content (below). A file naming one for another reason
+  (its client's own request, an OAuth scope) is exempted by its plugin.
+  Compensates for: safeFetch takes any URL, and who chose it is not in the value.
 - **Check `billing:auth-provider-service`**: every auth descriptor's
   `externalService` id names a catalogue service (central cannot import the
   server catalogue, so the id is a string). An oauth2 provider's URLs are
@@ -340,12 +346,32 @@ at the next hourly beat (`dueMeters`), not a cadence later.
   user-given URLs are invisible to it. Except: a dial pinned to an IP whose
   `Host` header names a declared service's host is judged by that host
   (`logicalHost`), so a declared service reached through safeFetch is judged
-  like any raw call. No caller does that any more: safeFetch's pinning
-  guards a host a user gave, and a declared service's host is fixed by its
-  client (which refuses any other), so a declared service is called through
-  its client, never through safeFetch (openverse, ultimate-guitar,
-  litellm-prices, dmda, salsanueva and coworkmeet moved, task-1797819800-1bls62). A redirect `fetch`
-  follows is not judged again: only the first URL is.
+  like any raw call — except as content, next. A redirect `fetch` follows is
+  not judged again: only the first URL is (safeFetch follows its own, each
+  hop judged).
+- **Content** (`{ kind: "content" }`, task-1798650556-407r8g). safeFetch is for
+  URLs that content chose, and content sits on declared hosts too: mails load
+  images from github.com, `*.googleusercontent.com` and Discord. safeFetch
+  marks each request it sends (`contentFetchOf(init)`, a mark only it can
+  make), and the audit answers by the host's service:
+  - *free*: sent, nothing filed (not even a rate refusal: it is about whoever
+    hosts that content), and never to be refused.
+  - *paid or metered*, a browser-only service included (Google Maps):
+    **refused**, with one `egress-bypass` per service and caller. It is thrown as
+    `SsrfError`, which every safeFetch caller already answers as a blocked URL
+    (a broken-image box in a mail). Known cost: an image or page on a host a
+    paid service declares does not load (Runware's own mail, `*.runware.ai`; a
+    Google static map in a mail). A page `browserFetch` renders still loads a
+    browser-only service for itself (a venue's map, on the venue's key).
+  - *undeclared*: judged by its IP, internal, as before.
+
+  A report about such a call names safeFetch's (or browserFetch's) caller: the
+  mark carries the stack taken on entry, before the DNS lookup drops it.
+  (A function that only returns `safeFetch(…)` is a tail call, which Bun drops
+  from the stack: its own caller is named.) A service's own URL never goes
+  through safeFetch: it sends no credential header, and the check above names
+  a literal host. Not covered: the main page `browserFetch` renders, which
+  Chromium loads itself (its cross-host subresources go through safeFetch).
 
 ## Manual meters and custom items
 
@@ -437,7 +463,7 @@ report for the period; the next crossing line, or a refusal, still files.
 
 ## Plugin reference
 
-- Description: The external-service catalogue (ExternalService, a data list every paid or free integration declares into) and its only client: defineExternalService({ id, provider, account, hosts, consoleUrl, cost, limits }) with both answers required and asked apart — cost { meters } (plans, balances, spend) or { free: why }, limits { meters } (quotas, rate limits) or { none: why }, so a free service still declares what limits it — whose fetch(req, { charge }) counts each call on its counted meters before sending it (billing_counts, one atomic upsert per meter and period), refuses a call a blocking quota cannot take (typed, nothing sent) and files a billing-quota report at the increment that crosses a quota's warn line or limit (billing-overage past an allow-overage limit). A call the provider neither bills nor caps is fetch(req, { free: <kind> }), typed against the kinds the service declares as freeCalls (each with why): sent, never counted. Manual meters (manual({ kind, label, why }): plans, credits, spend no API tells) read the newest value the user typed (billing_manual_entries, append-only, written through POST /api/billing/manual-entries); custom items the user adds on the page are manual meters of the reserved custom service (billing_custom_meters, POST / DELETE /api/billing/custom-items). Live meters (live({ kind, label, everyMinutes, cadence }) — a balance also declares its lowBelow floor, a spend its period) are read by readers their plugins contribute (BillingReader(defineBillingReader(service, meter, read)), answering a reading or why there is none): the hourly billing.refresh job queues one billing.read-meter per due meter, POST /api/billing/refresh reads one now, each read is stored in billing_readings (newest plus one a day, a year) and files billing-read-failed (never for a missing credential: that meter reads not set up) or billing-level (a spend keyed per period); POST /api/billing/live-held marks a live meter not used (never read) or takes it back. A service whose meters are all live, adapter-read, typed or rate meters gets a client with no charge. Rate meters (rate({ label, unit, limit, windowSeconds, per })) are charged by the service's own pacer through service.rate(meter).observe(windowUnits) over the shared sliding window (core createRateWindow), keeping each UTC day's busiest window in billing_counts. billing-refused (one report per service and UTC day) is filed when a provider refuses a call for rate or quota (a 429, a 403 naming a rate or quota limit), declared limit or not, whatever path sent it: by the service's client, or by the egress audit (desktop backend) for a raw fetch to a free declared host (the audit refuses, unsent, a call to an undeclared host or to a paid host around its client, and files egress-raw for a raw call to a free declared host — the census before refusing those too). The egress audit's verdicts and reports (egress-undeclared-host, egress-bypass, egress-raw) live here; its machine half wraps fetch. Serves billing.meters — every declared meter and custom item with its newest count, entry or live read — and billing.meter-history (one meter's counts per period).
+- Description: The external-service catalogue (ExternalService, a data list every paid or free integration declares into) and its only client: defineExternalService({ id, provider, account, hosts, consoleUrl, cost, limits }) with both answers required and asked apart — cost { meters } (plans, balances, spend) or { free: why }, limits { meters } (quotas, rate limits) or { none: why }, so a free service still declares what limits it — whose fetch(req, { charge }) counts each call on its counted meters before sending it (billing_counts, one atomic upsert per meter and period), refuses a call a blocking quota cannot take (typed, nothing sent) and files a billing-quota report at the increment that crosses a quota's warn line or limit (billing-overage past an allow-overage limit). A call the provider neither bills nor caps is fetch(req, { free: <kind> }), typed against the kinds the service declares as freeCalls (each with why): sent, never counted. Manual meters (manual({ kind, label, why }): plans, credits, spend no API tells) read the newest value the user typed (billing_manual_entries, append-only, written through POST /api/billing/manual-entries); custom items the user adds on the page are manual meters of the reserved custom service (billing_custom_meters, POST / DELETE /api/billing/custom-items). Live meters (live({ kind, label, everyMinutes, cadence }) — a balance also declares its lowBelow floor, a spend its period) are read by readers their plugins contribute (BillingReader(defineBillingReader(service, meter, read)), answering a reading or why there is none): the hourly billing.refresh job queues one billing.read-meter per due meter, POST /api/billing/refresh reads one now, each read is stored in billing_readings (newest plus one a day, a year) and files billing-read-failed (never for a missing credential: that meter reads not set up) or billing-level (a spend keyed per period); POST /api/billing/live-held marks a live meter not used (never read) or takes it back. A service whose meters are all live, adapter-read, typed or rate meters gets a client with no charge. Rate meters (rate({ label, unit, limit, windowSeconds, per })) are charged by the service's own pacer through service.rate(meter).observe(windowUnits) over the shared sliding window (core createRateWindow), keeping each UTC day's busiest window in billing_counts. billing-refused (one report per service and UTC day) is filed when a provider refuses a call for rate or quota (a 429, a 403 naming a rate or quota limit), declared limit or not: by the service's client, or by the egress audit (desktop backend) for a raw fetch to a free declared host (the audit refuses, unsent, a call to an undeclared host or to a paid host around its client, and files egress-raw for a raw call to a free declared host — the census before refusing those too; a safeFetch call for a URL from content is sent to a free service's host with nothing filed, and refused on a paid one's). The egress audit's verdicts and reports (egress-undeclared-host, egress-bypass, egress-raw) live here; its machine half wraps fetch. Serves billing.meters — every declared meter and custom item with its newest count, entry or live read — and billing.meter-history (one meter's counts per period).
 - Server:
   - Contributes:
     - `report-kind` "billing-level"
