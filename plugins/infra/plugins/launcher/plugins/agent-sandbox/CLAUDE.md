@@ -124,6 +124,27 @@ Plan and measurements:
   aimed at, a folder the write list holds and Claude Code closes
   (`write list: .claude`), the operation when no path is known, and one
   row for all that could not be confirmed.
+- **Claude Code's own files in a checkout stay closed, whatever the list says**
+  (measured with 2.1.358, 2026-12-30): `.claude/settings.json`,
+  `settings.local.json`, `skills`, `hooks`, `agents`, `commands`, `.mcp.json`,
+  `.vscode`, `.idea`, `.gitmodules` and a few more. The next start loads them,
+  so no setting opens them. The Edit and Write tools can write those of the
+  agent's own worktree.
+  - **A rebase across them** cannot work in Bash: git stops half-way and
+    `--abort` is refused too. `.githooks/pre-rebase` refuses it before git
+    changes anything, asking the kernel (`[ -w ]`), and says what to do: make
+    main's change with Edit or Write in a temporary commit (git then has nothing
+    to write and drops it), or push, which rebases outside. Main changed a skill
+    in 24 of 1,392 commits over 30 days.
+  - **Not caught by the hook**: a `--onto` target, `--root`, `checkout`, `merge`,
+    `cherry-pick` (git has no hook before them), `--autostash` over an
+    uncommitted edit to such a file, a first file in a protected folder that
+    does not exist yet, a checkout older than the hook. Those get the refusal
+    hint, which says to stop, not to repeat or abort.
+  - **Main deleted one**: no tool of an agent can delete it, so there is no
+    rebase before the push.
+  - **A build that must rewrite `.claude/settings.json`** (the agent policy
+    changed) fails with the content to give it (`ClaudeSettingsClosedError`).
 - **A refusal whose output the command discarded is not seen**
   (`mkdir ~/x 2>/dev/null`): the write is still refused, but there is no
   hint and no report. It can be seen: `log stream --predicate 'sender ==

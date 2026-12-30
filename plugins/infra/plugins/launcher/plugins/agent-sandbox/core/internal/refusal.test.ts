@@ -182,6 +182,63 @@ describe("sandboxRefusalHint", () => {
   });
 });
 
+describe("a file Claude Code closes inside the list", () => {
+  const skill = "/h/u/repo/wt/.claude/skills/plan/SKILL.md";
+  const hint = (command: string, paths = [skill], pushOutside = true) =>
+    sandboxRefusalHint({
+      ...at,
+      places: [...places, { path: "/h/u/repo/.git", use: "tools" }],
+      pushOutside,
+      command,
+      refusal: { paths, line: "x", operation: "file-write-unlink" },
+    });
+
+  test("the path and the tool that can, no folder advice", () => {
+    const note = hint("echo x > .claude/skills/plan/SKILL.md");
+    expect(note).toContain(`cannot write ${skill}`);
+    expect(note).toContain("use the Edit or Write tool");
+    expect(note).not.toContain("half-way");
+    for (const advice of ["request_permission", envName("SCRATCH")])
+      expect(note).not.toContain(advice);
+  });
+
+  test("a git command that writes the tree: stop, never repeat or abort", () => {
+    for (const command of [
+      "git checkout main -- .",
+      "cd x && git -C . merge b",
+      "git cherry-pick abc",
+      "git apply x.patch",
+    ]) {
+      expect(hint(command)).toContain("half-way");
+      expect(hint(command)).toContain("stop and report it");
+      expect(hint(command)).not.toContain("temporary commit");
+    }
+    for (const command of [
+      "git log; echo rebase",
+      "cp x .claude/a; git diff $(git merge-base HEAD main)",
+      "echo x > .claude/a; git commit -m 'fix merge order'",
+    ]) {
+      expect(hint(command)).not.toContain("half-way");
+      expect(hint(command)).toContain("use the Edit or Write tool");
+    }
+  });
+
+  test("a rebase: how to do the next one, where push runs outside", () => {
+    for (const command of [
+      "git fetch origin main && git rebase origin/main",
+      "git pull --rebase",
+    ])
+      expect(hint(command)).toContain("temporary commit");
+    expect(hint("git rebase main", [skill], false)).not.toContain("push");
+  });
+
+  test("a place the Edit tool cannot write either is not offered it", () => {
+    expect(hint("touch a", ["/h/u/repo/.git/worktrees/b/HEAD"])).not.toContain(
+      "Edit",
+    );
+  });
+});
+
 describe("review additions", () => {
   test("zsh's refusal of a redirection in a call that succeeded", () => {
     expect(

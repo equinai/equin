@@ -147,6 +147,21 @@ describe("rebase-first.sh", () => {
     expect(await git("for-each-ref", "refs/equin/push-rebased")).toBe("");
   });
 
+  test("a rebase the pre-rebase hook refuses puts the work back", async () => {
+    const hooks = join(tmp, "hooks");
+    mkdirSync(hooks);
+    writeFileSync(join(hooks, "pre-rebase"), "#!/bin/sh\nexit 1\n");
+    chmodSync(join(hooks, "pre-rebase"), 0o755);
+    await git("config", "core.hooksPath", hooks);
+    writeFileSync(join(repo, "two"), "2 edited\n");
+    const before = await git("rev-parse", "HEAD");
+    const r = await stub("-m", "msg");
+    expect(r.exitCode).toBe(1);
+    expect(r.stderr).toContain("did not start");
+    expect(await git("rev-parse", "HEAD")).toBe(before);
+    expect(await git("diff", "--name-only")).toBe("two");
+  });
+
   test("leaves alone: contains main, merges, main itself, help", async () => {
     // help
     expect((await stub("--help")).exitCode).toBe(0);

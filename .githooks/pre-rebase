@@ -1,0 +1,135 @@
+#!/bin/sh
+# Refuse, before git touches a file, a rebase that must write a file this
+# process may not write.
+#
+# Claude Code's Bash sandbox keeps a checkout's `.claude/settings.json`,
+# `.claude/skills` and a few more read-only, whatever the write list says
+# (infra/launcher/agent-sandbox). git finds out half-way: the rebase either
+# never starts and leaves main's version of other files in the tree, or stops
+# in the middle, where `git rebase --abort` is refused too (measured 2026-12-30).
+#
+# Asked of the kernel (`[ -w ]`), never of a sandbox flag: the rebase
+# `./equin push` runs outside the sandbox passes.
+#
+# No flaw: git has no way to say "all of these files or none" before it starts.
+#
+# Not seen: a `--onto` target or `--root` (git does not pass them), `git
+# checkout`, `merge` and `cherry-pick` (git has no hook before them), an
+# `--autostash` of an uncommitted edit to such a file (git resets it before this
+# hook), and a first file in a protected folder that does not exist yet
+# (`.claude/hooks`).
+#
+# Refused though git might get through, since git passes no option to a hook
+# and the wrong answer here is the safe one: `--keep-base`, `-i` over the
+# branch's own commits, and a commit git would skip as already upstream.
+#
+# $1: the upstream; $2: the branch, absent when it is the current one.
+upstream=$1
+branch=${2:-HEAD}
+# `--root` passes no commit to compare with.
+git rev-parse --verify --quiet "$upstream^{commit}" >/dev/null || exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 1
+# The upstream as a `git diff` below names it: in full, since the git-diff-main
+# guard turns an agent's `git diff origin/main` into one against the merge-base.
+tip=$(git rev-parse --symbolic-full-name "$upstream" 2>/dev/null)
+tip=${tip:-$upstream}
+
+# Where Claude Code's protected files are; which of them are closed, the kernel
+# says below.
+kept=".claude .mcp.json .vscode .idea .gitmodules"
+unreadable() {
+  echo "pre-rebase: could not read what this rebase changes." >&2
+  exit 1
+}
+# What git writes to move from here to the upstream...
+# shellcheck disable=SC2086 # $kept is a list of plain names
+apart=$(git -c core.quotePath=false diff --name-only --no-renames \
+  HEAD "$upstream" -- $kept) || unreadable
+# ...and what each replayed commit writes on the way (a change a later commit
+# takes back is written all the same). A commit that gives a file the
+# upstream's own content writes nothing: it is there already.
+# shellcheck disable=SC2086
+replayed=$(
+  set -e
+  commits=$(git rev-list "$upstream..$branch" -- $kept)
+  for commit in $commits; do
+    touched=$(git -c core.quotePath=false diff-tree -r --root --no-commit-id \
+      --name-only --no-renames "$commit" -- $kept)
+    printf '%s\n' "$touched" | while IFS= read -r path; do
+      [ -n "$path" ] || continue
+      [ "$(git rev-parse --verify --quiet "$commit:$path")" = \
+        "$(git rev-parse --verify --quiet "$upstream:$path")" ] ||
+        printf '%s\n' "$path"
+    done
+  done
+) || unreadable
+
+# The paths of $1 this process may not write, one per line.
+closed() {
+  printf '%s\n' "$1" | sort -u | while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    # A file not there yet is made in its closest existing folder.
+    at=$path
+    while [ ! -e "$at" ] && [ "$at" != . ]; do at=$(dirname "$at"); done
+    [ -w "$at" ] || printf '  %s\n' "$path"
+  done
+}
+own=$(closed "$replayed")
+all=$(closed "$apart
+$replayed")
+[ -n "$all" ] || exit 0
+
+# The upstream deleted these (no tool of an agent deletes a file Bash may not).
+gone=$(printf '%s\n' "$all" | while IFS= read -r line; do
+  git cat-file -e "$upstream:${line#  }" 2>/dev/null || printf '%s\n' "$line"
+done)
+
+exec >&2
+cat <<MSG
+Rebase refused before it started: no file, commit or branch was changed.
+
+It must write files this command may not write. In an agent's session, Claude
+Code's sandbox keeps them read-only for Bash, and git would stop half-way,
+where --abort fails as well. Do not try checkout, merge, cherry-pick or --onto
+instead: they stop half-way on the same files.
+
+If all that is left is to push, and you may: ./equin push -m "..." (the whole
+Bash call) rebases by itself, outside the sandbox. Nothing below is needed.
+MSG
+if [ -n "$own" ]; then
+  cat <<MSG
+
+A commit of this branch gives these a content that is not $upstream's:
+$own
+See which:  git log --oneline $tip..$branch -- <file>
+  - Your own edits: git would write them again here, and may not. Only the push
+    above gets them onto $upstream. If you need $upstream's changes before you
+    may push, stop and report it.
+  - A copy of $upstream's version, made for this rebase: it must be exact in the
+    commit that makes it, not in a later one. If that commit is the last one,
+    correct the file, then git add <file> && git commit --amend --no-edit. If
+    only the correction is on top of it: git reset --soft HEAD~1 first.
+MSG
+elif [ -n "$gone" ]; then
+  cat <<MSG
+
+$upstream deleted these, and no tool of yours can delete them:
+$gone
+Go on without the rebase, or stop and report it: a person can run it in a
+terminal.
+MSG
+else
+  cat <<MSG
+
+To rebase now, first give this branch $upstream's version of these files:
+$all
+  1. See what changed:  git diff HEAD $tip -- <file>
+     and make the same change with the Edit or Write tool, which may write them.
+  2. git add <files>
+  3. git diff $tip -- <files>     must print nothing.
+  4. git commit -m tmp
+  5. Run this rebase again (without -i). It drops that commit, and is refused
+     again while a file is not exactly $upstream's.
+MSG
+fi
+exit 1

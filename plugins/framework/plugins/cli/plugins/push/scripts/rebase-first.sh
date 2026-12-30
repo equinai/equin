@@ -99,6 +99,14 @@ rebase_first() {
   # Interrupted mid-rebase, the work must not stay in a temporary commit.
   trap 'git rebase --abort 2>/dev/null; restore_wip "$wip"; exit 130' INT TERM HUP
   if ! EQUIN_SKIP_POST_REWRITE=1 git rebase -q main; then
+    # Refused before it started (the pre-rebase hook): there is nothing to
+    # abort, and the tree is as the temporary commit left it.
+    if ! rebase_in_progress && left=$(git status --porcelain) && [ -z "$left" ]; then
+      trap - INT TERM HUP
+      restore_wip "$wip" || return 1
+      echo "push: the rebase of $branch onto main did not start (above). Nothing was pushed; your branch and your uncommitted work are as they were." >&2
+      return 1
+    fi
     if ! git rebase --abort; then
       echo "push: the rebase onto main failed and could not be aborted." >&2
       [ -n "$wip" ] && echo "Your uncommitted work is in the commit \"$wip\"." >&2
@@ -129,6 +137,11 @@ EOF
   restore_wip "$wip" || return 1
   git update-ref "refs/equin/push-rebased/$branch" HEAD || return 1
   return 10
+}
+
+rebase_in_progress() {
+  [ -e "$(git rev-parse --git-path rebase-merge)" ] ||
+    [ -e "$(git rev-parse --git-path rebase-apply)" ]
 }
 
 # Undo the temporary commit, its changes uncommitted again (untracked files

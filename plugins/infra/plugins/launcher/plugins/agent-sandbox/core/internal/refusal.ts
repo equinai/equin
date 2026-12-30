@@ -172,11 +172,60 @@ function limitNote(refusal: SandboxRefusal): string {
   return `the sandbox this session's Bash commands run in refused it (${operation}), and no setting or permission opens that. ${instead ?? "Do it another way, or do without."}`;
 }
 
+/** The git commands that write a checkout's files, and may stop between two. */
+const GIT_WRITES_TREE =
+  /\bgit(?:\s+-[cC]\s+\S+|\s+-\S+)*\s+(?:checkout|switch|restore|merge|cherry-pick|rebase|reset|pull|revert|stash|apply|am)(?![\w-])/;
+const GIT_REBASE =
+  /\bgit(?:\s+-[cC]\s+\S+|\s+-\S+)*\s+(?:rebase(?![\w-])|pull\b[^|;&\n]*\s(?:--rebase|-r)\b)/;
+
+/**
+ * The refusal is of a write the list allows: Claude Code closes files of its
+ * own inside a checkout (`.claude/settings.json`, `.claude/skills`, …)
+ * whatever the list says, so no folder advice applies.
+ */
+function isClosedInList(
+  refusal: SandboxRefusal,
+  places: readonly WritePlace[],
+): boolean {
+  return (
+    refusal.operation?.startsWith("file-write") === true &&
+    refusal.paths.length > 0 &&
+    refusedWrites(refusal, places).length === 0
+  );
+}
+
+/** `.githooks/pre-rebase` says the same before a rebase; here one it does not see, or an older checkout. */
+function closedInListNote(at: {
+  refusal: SandboxRefusal;
+  command: string;
+  places: readonly WritePlace[];
+  pushOutside: boolean;
+}): string {
+  const files = at.places.filter((p) => p.use === "files");
+  // The Write and Edit tools write to the `files` places, and only there.
+  const editable = refusedWrites(at.refusal, files).length === 0;
+  const git = GIT_WRITES_TREE.test(at.command);
+  const parts = [
+    `this session's Bash commands cannot write ${at.refusal.paths.join(", ")}: Claude Code keeps some files read-only for Bash even inside a folder that is writable, and no setting or permission opens them.`,
+    editable && !git
+      ? "To change one, use the Edit or Write tool (no tool of yours can delete one)."
+      : "",
+    git
+      ? "git may have stopped half-way: other files can already hold the other side's version, as if you had edited them. Do not commit what it left, and do not repeat the command or run its --abort. Run git status, then stop and report it with these paths: a person finishes it in a terminal."
+      : "",
+    at.pushOutside && GIT_REBASE.test(at.command)
+      ? 'For a later rebase in a clean checkout: `./equin push -m "…"`, once you may push, rebases by itself outside the sandbox. To rebase without pushing, when only main changed these files, first make main\'s change to them with the Edit or Write tool, `git add` them, check that `git diff refs/remotes/origin/main -- <files>` prints nothing, commit them as a temporary commit, then rebase: git drops that commit.'
+      : "",
+  ];
+  return parts.filter((p) => p !== "").join(" ");
+}
+
 /**
  * What the agent is told after a refused call: which call it is about, where
  * the file should go, and how to ask the user for a folder outside the list
- * (the `folder.write` permission). With no refused write named (a path inside the list, or none), the
- * other things the sandbox refuses.
+ * (the `folder.write` permission). For a file Claude Code closes inside the
+ * list, what else can change it. With no refused write named, the other things
+ * the sandbox refuses.
  */
 export function sandboxRefusalHint(at: {
   refusal: SandboxRefusal;
@@ -190,6 +239,8 @@ export function sandboxRefusalHint(at: {
 }): string {
   if (isSandboxLimit(at.refusal))
     return aboutCall(at.command, at.refusal) + limitNote(at.refusal);
+  if (isClosedInList(at.refusal, at.places))
+    return aboutCall(at.command, at.refusal) + closedInListNote(at);
   const writes = refusedWrites(at.refusal, at.places);
   const where =
     `Put a file only this session needs in $${envName("SCRATCH")} (${at.scratchDir}) and a file meant to last in $${envName("OUTPUT")}/<topic>/ (${at.outputDir}/<topic>/, made with mkdir -p; reuse the topic's folder if it exists). ` +
