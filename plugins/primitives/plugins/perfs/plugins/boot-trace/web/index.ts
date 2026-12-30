@@ -11,7 +11,7 @@ export type {
   FramelessStretch,
   PageShown,
 } from "../core";
-export { readFramelessStretch } from "./internal/frame-watch";
+export { firstPaintRecord, readFramelessStretch } from "./internal/frame-watch";
 export { readPageShown, subscribePageShown } from "./internal/page-shown";
 export {
   startBootSpan,

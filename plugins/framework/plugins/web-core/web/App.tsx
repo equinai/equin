@@ -36,6 +36,7 @@ import {
 import { TransportProvider } from "@plugins/primitives/plugins/networking/web";
 import { pageTransport } from "@plugins/primitives/plugins/networking/plugins/page-transport/web";
 import { yieldToMain } from "@plugins/primitives/plugins/perfs/plugins/scheduler/web";
+import { whenFramePainted } from "@plugins/primitives/plugins/perfs/plugins/first-frame/web";
 import { holdBackgroundLoads } from "@plugins/primitives/plugins/networking/plugins/background-loads/core";
 import {
   startBootSpan,
@@ -375,14 +376,17 @@ type BootState =
 
 /**
  * The boot is the download the visitor is waiting on: until the first app
- * frame has committed, a background load (an idle code preload — a page not
+ * frame has been painted, a background load (an idle code preload — a page not
  * shown, the text editor —, a video's metadata) waits instead of sharing the
  * link with it. "Idle" is no signal for that: the main thread is idle exactly
  * while the boot's own modules are still downloading, so on a slow link every
  * idle preload started there and landed before the first paint (equin.ai on a
  * phone: ~80 more files, ~870 KB, report-1795765021-3jqcwb). Taken when this
  * module evaluates — before any plugin defines a lazy component — and released
- * once by the first app commit, or by a boot that crashed (nothing will commit).
+ * once by the first app paint, or by a boot that crashed (nothing will paint).
+ * The paint, not the commit: a committed page still waits for its icons, and
+ * what started at the commit went ahead of them on the link (about 1 s more
+ * blank page on a 1.6 Mbps link, report-1798553283-skzf5w).
  */
 const releaseBootHold = holdBackgroundLoads();
 
@@ -427,9 +431,9 @@ function PageApp() {
       flushSync(() => setCatalog(full));
     }),
   );
-  // Resolves once the first app frame has committed: the deferred tier's
-  // drain waits on it, so its evaluation never competes with that render.
-  const [appCommitted] = useState(() => {
+  // Resolves once the first app frame has been painted: the deferred tier's
+  // drain waits on it, so its download and evaluation never delay that paint.
+  const [appPainted] = useState(() => {
     let resolve!: () => void;
     const promise = new Promise<void>((r) => (resolve = r));
     return { promise, resolve };
@@ -437,9 +441,11 @@ function PageApp() {
   const ready = state.phase === "ready";
   useEffect(() => {
     if (!ready) return;
-    appCommitted.resolve();
-    releaseBootHold();
-  }, [ready, appCommitted]);
+    void whenFramePainted().then(() => {
+      appPainted.resolve();
+      releaseBootHold();
+    });
+  }, [ready, appPainted]);
 
   // The two content milestones, stamped by the commits they name (a layout
   // effect: committed, not yet painted). Not from the DevTools commit hook: an
@@ -639,9 +645,9 @@ function PageApp() {
         setContentRegistered(true);
       }
 
-      // The rest of the deferred tier, AFTER the first app frame has
-      // committed (never competing with it): drained in yielding idle batches.
-      await appCommitted.promise;
+      // The rest of the deferred tier, AFTER the first app frame has been
+      // painted (never competing with it): drained in yielding idle batches.
+      await appPainted.promise;
       for (const batch of rest) {
         if (cancelled) break;
         await loadDeferredBatch(batch);
@@ -684,7 +690,7 @@ function PageApp() {
     return () => {
       cancelled = true;
     };
-  }, [registry, appCommitted, latestCatalog]);
+  }, [registry, appPainted, latestCatalog]);
 
   if (state.phase === "loading-code")
     return <BootScreen phase="loading-code" />;

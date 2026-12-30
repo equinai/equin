@@ -150,6 +150,7 @@ The DOM suites here (`web/__tests__/`) need the browser stack (jsdom + the `@plu
     - `primitives/perfs/boot-trace.markBootInstant`
     - `primitives/perfs/boot-trace.startBootSpan`
     - `primitives/perfs/boot-trace.traceBootPluginLoad`
+    - `primitives/perfs/first-frame.whenFramePainted`
     - `primitives/perfs/scheduler.yieldToMain`
     - `primitives/relative-time.ElapsedTime`
     - `primitives/slot-render.RenderCoreRoot`

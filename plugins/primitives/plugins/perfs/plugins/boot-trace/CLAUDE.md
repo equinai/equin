@@ -33,6 +33,7 @@ did not answer inside it. A visible page the browser draws nothing for
     - `debug/profiling/cold-start`
     - `framework/web-core`
     - `network/live/boot-snapshot`
+    - `primitives/perfs/first-frame`
     - `ui/icons/sprites`
 - Web:
   - Exports (types):
@@ -47,6 +48,7 @@ did not answer inside it. A visible page the browser draws nothing for
     - `PageShown`
   - Exports (values):
     - `bootWindowEnd`
+    - `firstPaintRecord`
     - `getBootTrace`
     - `markBootInstant`
     - `readFirstByteSplit`

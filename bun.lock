@@ -7947,6 +7947,10 @@
       "name": "@equin/plugin-primitives-perfs-boot-trace",
       "version": "0.0.1",
     },
+    "plugins/primitives/plugins/perfs/plugins/first-frame": {
+      "name": "@equin/plugin-primitives-perfs-first-frame",
+      "version": "0.0.1",
+    },
     "plugins/primitives/plugins/perfs/plugins/latency-signal": {
       "name": "@equin/plugin-primitives-perfs-latency-signal",
       "version": "0.0.1",
@@ -13237,6 +13241,8 @@
     "@equin/plugin-primitives-perfs": ["@equin/plugin-primitives-perfs@workspace:plugins/primitives/plugins/perfs"],
 
     "@equin/plugin-primitives-perfs-boot-trace": ["@equin/plugin-primitives-perfs-boot-trace@workspace:plugins/primitives/plugins/perfs/plugins/boot-trace"],
+
+    "@equin/plugin-primitives-perfs-first-frame": ["@equin/plugin-primitives-perfs-first-frame@workspace:plugins/primitives/plugins/perfs/plugins/first-frame"],
 
     "@equin/plugin-primitives-perfs-latency-signal": ["@equin/plugin-primitives-perfs-latency-signal@workspace:plugins/primitives/plugins/perfs/plugins/latency-signal"],
 

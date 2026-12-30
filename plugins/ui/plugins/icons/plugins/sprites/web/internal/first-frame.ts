@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { z } from "zod";
 import { recordBootSpan } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/web";
+import { hideFrame } from "@plugins/primitives/plugins/perfs/plugins/first-frame/web";
 import { defineStore } from "@plugins/primitives/plugins/dom/plugins/web-storage/web";
 import { ownerPrefix } from "@plugins/primitives/plugins/dom/plugins/web-storage/core";
 import { isStyleKey } from "@plugins/ui/plugins/icons/core";
@@ -62,7 +63,9 @@ let gated = false;
  * screen's).
  *
  * - In the layout effect of that commit the document is hidden
- *   (`html { opacity: 0 }`, an adopted sheet: laid out, focusable, not painted).
+ *   (`hideFrame`: laid out, focusable, not painted), so everything that waits
+ *   for the first paint — the deferred plugins, every background load — waits
+ *   for these glyphs too instead of sharing the link with them.
  * - Every `<Icon>` asks for its glyphs in a layout effect too, so by this
  *   host's passive effect every want of the first commit is recorded.
  * - The document shows once the page's store has nothing pending (a failed
@@ -87,13 +90,7 @@ export function useFirstFrameGate(
     if (gated) return;
     gated = true;
     const startMs = performance.now();
-    // Laid out, not painted. A rule of its own (not an inline style on
-    // <html>). `opacity`, not `visibility`: nothing inherits it (taking it
-    // away restyles nothing else) and the page stays focusable — a field
-    // focusing itself in the first commit keeps its focus.
-    const hide = new CSSStyleSheet();
-    hide.replaceSync("html { opacity: 0; }");
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hide];
+    const show = hideFrame();
     let open = false;
     let released = false;
     let off = (): void => undefined;
@@ -102,9 +99,7 @@ export function useFirstFrameGate(
       open = true;
       off();
       clearTimeout(deadline);
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
-        (s) => s !== hide,
-      );
+      show();
       recordBootSpan({
         id: "icon-first-frame",
         phase: "paint",

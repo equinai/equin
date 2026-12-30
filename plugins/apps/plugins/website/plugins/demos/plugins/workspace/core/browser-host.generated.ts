@@ -854,6 +854,7 @@ export const browserHost = {
     "primitives.path-bar",
     "primitives.path-bar.folder-places",
     "primitives.perfs.boot-trace",
+    "primitives.perfs.first-frame",
     "primitives.perfs.page-pauses",
     "primitives.prompt-editor",
     "primitives.prompt-editor.voice-input",

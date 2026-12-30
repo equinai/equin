@@ -45104,6 +45104,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/perfs/boot-trace.markBootInstant`
           - `primitives/perfs/boot-trace.startBootSpan`
           - `primitives/perfs/boot-trace.traceBootPluginLoad`
+          - `primitives/perfs/first-frame.whenFramePainted`
           - `primitives/perfs/scheduler.yieldToMain`
           - `primitives/relative-time.ElapsedTime`
           - `primitives/slot-render.RenderCoreRoot`
@@ -72593,6 +72594,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/profiling/cold-start`
               - `framework/web-core`
               - `network/live/boot-snapshot`
+              - `primitives/perfs/first-frame`
               - `ui/icons/sprites`
           - Web:
             - Exports (types):
@@ -72607,6 +72609,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PageShown`
             - Exports (values):
               - `bootWindowEnd`
+              - `firstPaintRecord`
               - `getBootTrace`
               - `markBootInstant`
               - `readFirstByteSplit`
@@ -72656,6 +72659,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ROUTE_CONTENT_COMMIT_ID`
               - `shownForMs`
               - `waitedForMs`
+        - **`first-frame`** — When a committed frame is really painted: whenFramePainted() resolves once nothing hides the document and the browser has drawn a frame since, its first paint on record (at once in a page nobody sees, 5 s at most in one the browser draws no frame for). hideFrame() is the one way to hold a committed frame back (the icons' first-frame gate), so nothing waiting for the paint can mistake a hidden commit for one. The boot starts its deferred plugins and background loads from it.
+          - Web:
+            - Uses:
+              - `primitives/perfs/boot-trace.firstPaintRecord`
+              - `primitives/perfs/boot-trace.markBootInstant`
+              - `primitives/perfs/boot-trace.subscribeBootTrace`
+            - Exports (values):
+              - `hideFrame`
+              - `whenFramePainted`
+          - Cross-plugin:
+            - Imported by:
+              - `framework/web-core`
+              - `ui/icons/sprites`
         - **`latency-signal`** — The closed vocabulary of client latency signals (update: a pushed change applied; confirm: an optimistic write confirmed), each a fixed tuple of named phases, as plain data; ClientLatencySample (a union on signal, so a missing or misspelled phase is a tsc error), the clientLatencySink observation sink producers emit into and consumers subscribe to, and splitPhases.
           - Core:
             - Uses: `primitives/report-sink.defineObservationSink`
@@ -83500,6 +83516,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/web-storage.defineStore`
               - `primitives/latest-ref.useLatestRef`
               - `primitives/perfs/boot-trace.recordBootSpan`
+              - `primitives/perfs/first-frame.hideFrame`
               - `ui/icons.createScopedRuntimeSymbols`
               - `ui/icons.Icons`
               - `ui/icons.IconSpriteSheet`

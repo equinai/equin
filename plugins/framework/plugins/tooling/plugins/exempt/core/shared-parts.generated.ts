@@ -196,6 +196,7 @@ export type SharedPart =
   | "primitives/path-bar"
   | "primitives/path-bar/folder-places"
   | "primitives/perfs/boot-trace"
+  | "primitives/perfs/first-frame"
   | "primitives/perfs/page-pauses"
   | "primitives/perfs/scheduler"
   | "primitives/prompt-editor"

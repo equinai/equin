@@ -22,22 +22,31 @@ let watch: FrameWatch | null = null;
 /** A page that never gets a contentful paint stops asking after this long. */
 const MAX_WATCH_MS = 10 * 60 * 1000;
 
-function painted(): boolean {
-  return performance.getEntriesByName("first-contentful-paint").length > 0;
+/**
+ * Where the browser's own record of the page's first content paint stands:
+ * stamped once that frame is on screen (`subscribeBootTrace` tells when it
+ * lands). `untimed`: this browser keeps none.
+ */
+export function firstPaintRecord(): "recorded" | "awaited" | "untimed" {
+  const timed =
+    typeof PerformanceObserver !== "undefined" &&
+    (PerformanceObserver.supportedEntryTypes?.includes("paint") ?? false);
+  if (!timed) return "untimed";
+  return performance.getEntriesByName("first-contentful-paint").length > 0
+    ? "recorded"
+    : "awaited";
 }
 
 /** Start watching, at the content commit. Once per page; nothing to watch once painted. */
 export function watchFramesUntilPaint(contentMs: number): void {
   // Untimed paint: nothing would end the watch.
-  const timed =
-    typeof PerformanceObserver !== "undefined" &&
-    (PerformanceObserver.supportedEntryTypes?.includes("paint") ?? false);
-  if (watch !== null || !timed || painted()) return;
+  if (watch !== null || firstPaintRecord() !== "awaited") return;
   const w = createFrameWatch(contentMs);
   watch = w;
   let on = true;
   const stopIfDone = (now: number) => {
-    if (!painted() && now - contentMs <= MAX_WATCH_MS) return;
+    if (firstPaintRecord() === "awaited" && now - contentMs <= MAX_WATCH_MS)
+      return;
     on = false;
     clearInterval(beats);
     w.end(now);

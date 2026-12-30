@@ -33,7 +33,8 @@ is now the glyph (`GlyphKey`, name — the parent's "Glyphs and sprites").
   its own, read from the scope's server (its saved icons and Lucide glyphs).
 - **The first frame waits for its glyphs** (`web/internal/first-frame.ts`):
   the host hides the document in the layout effect of the app's first commit
-  (an adopted `html { visibility: hidden }` sheet), every `<Icon>` records its
+  (`perfs/first-frame`'s `hideFrame`, which also keeps the deferred plugins and
+  every background load off the link until the page is painted), every `<Icon>` records its
   wants in its own layout effect, and the host's passive effect shows the
   document once the page's store has nothing pending — or past
   `FIRST_FRAME_DEADLINE_MS` (3 s, a bound around the network; recorded on the
@@ -104,6 +105,7 @@ is now the glyph (`GlyphKey`, name — the parent's "Glyphs and sprites").
     - `primitives/dom/web-storage.defineStore`
     - `primitives/latest-ref.useLatestRef`
     - `primitives/perfs/boot-trace.recordBootSpan`
+    - `primitives/perfs/first-frame.hideFrame`
     - `ui/icons.createScopedRuntimeSymbols`
     - `ui/icons.Icons`
     - `ui/icons.IconSpriteSheet`

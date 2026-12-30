@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-primitives-perfs-first-frame",
+  "description": "When the app's first frame is really painted, and the one way to hide it until it is ready.",
+  "private": true,
+  "version": "0.0.1"
+}
