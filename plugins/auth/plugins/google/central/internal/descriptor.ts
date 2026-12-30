@@ -82,6 +82,8 @@ const GOOGLE_READ_ONLY_OF: Readonly<Record<string, string | null>> = {
   // Mail's sender pictures: already read-only.
   [`${GOOGLE}contacts.readonly`]: `${GOOGLE}contacts.readonly`,
   [`${GOOGLE}contacts.other.readonly`]: `${GOOGLE}contacts.other.readonly`,
+  // Cloud spend from the billing export: already read-only.
+  [`${GOOGLE}bigquery.readonly`]: `${GOOGLE}bigquery.readonly`,
   [`${GOOGLE}drive.file`]: null,
   [`${GOOGLE}pubsub`]: null,
   [`${GOOGLE}calendar.events.owned`]: null,

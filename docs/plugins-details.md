@@ -21016,6 +21016,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Auth.Integration` ← `apps.mail.providers.gmail`
       - `Auth.Integration` ← `auth.apple-signing.setup-wizard`
       - `Auth.Integration` ← `companions.browser-extension.accounts-row`
+      - `Auth.Integration` ← `integrations.google-cloud-billing`
       - `Auth.Integration` ← `integrations.google-maps`
       - `Auth.Integration` ← `integrations.google-maps.usage`
       - `Auth.ScopeRequirement` ← `apps.mail.avatars`
@@ -21057,6 +21058,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ConnectResult`
       - `DeclaredScopeRequirements`
       - `IntegrationStatus`
+      - `ScopeAccess`
     - Exports (values):
       - `accountPane`
       - `accountsPane`
@@ -21071,6 +21073,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useAccountStatus`
       - `useAuthState`
       - `useDeclaredScopeRequirements`
+      - `useScopeAccess`
   - Server:
     - Contributes:
       - `report-kind` "auth-refresh-failed"
@@ -21250,10 +21253,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/type-scale --font-weight-medium`
       - `ui/tokens/type-scale --font-weight-normal`
       - `ui/tokens/type-scale --line-height-caption`
-    - Imported by: 32 plugins — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+    - Imported by: 34 plugins — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
       - `auth` ×12
+      - `integrations` ×9
       - `apps` ×7
-      - `integrations` ×7
       - `backup` ×2
       - `media` ×2
       - `companions/browser-extension/accounts-row`
@@ -53741,15 +53744,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `GoogleServiceDisabledError`
           - `readGoogleApiError`
+    - **`google-bigquery`** — The read-only BigQuery scope on the shared Google connection, web half: useBigQueryAccess() (granted / missing / disconnected, as a read) and BigQueryGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope.
+      - Web:
+        - Uses:
+          - `auth.GrantAccessButton`
+          - `auth.ScopeAccess`
+          - `auth.useScopeAccess`
+        - Exports (types): `BigQueryAccess`
+        - Exports (values):
+          - `BigQueryGrantButton`
+          - `useBigQueryAccess`
+      - Cross-plugin:
+        - Imported by: `integrations/google-cloud-billing`
+      - Core:
+        - Exports (values): `BIGQUERY_SCOPES`
     - **`google-calendar`** — The calendar scope on the shared Google connection, web half: useCalendarAccess() (granted / missing / disconnected, as a read) and CalendarGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope. Google Calendar API client over the user's own Google connection: createCalendarClient({ accessToken }) — insertEvent (on the primary calendar, with its source link) and deleteEvent, a refusal a GoogleCalendarApiError (with the activation link when the project has the Calendar API off); getCalendarToken brokers the calendar.events.owned scope.
       - Web:
         - Uses:
           - `auth.GrantAccessButton`
-          - `auth.missingScopes`
-          - `auth.useAccountStatus`
-          - `network/live/live-state.mapResource`
-          - `network/live/live-state.ResourceResult`
-          - `network/live/live-state.ResourceUnavailable`
+          - `auth.ScopeAccess`
+          - `auth.useScopeAccess`
         - Exports (types): `CalendarAccess`
         - Exports (values):
           - `CalendarGrantButton`
@@ -53783,6 +53797,27 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GoogleCalendarApiError`
           - `googleCalendarEventBody`
           - `googleCalendarEventUrl`
+    - **`google-cloud-billing`** — Google Cloud spend's setup in Settings → Accounts (an Auth.Integration under Google): grant read-only BigQuery access, and turn on the Cloud Billing export to BigQuery, where equin can read what Cloud costs. No meter reads it yet.
+      - Web:
+        - Contributes: `Auth.Integration` "Google Cloud spend"
+        - Uses:
+          - `auth.Auth`
+          - `integrations/google-bigquery.BigQueryAccess`
+          - `integrations/google-bigquery.BigQueryGrantButton`
+          - `integrations/google-bigquery.useBigQueryAccess`
+          - `network/live/live-state.foldResource`
+          - `network/live/live-state.mapResource`
+          - `network/live/live-state.ResourceErrorInline`
+          - `network/live/live-state.ResourceResult`
+          - `network/live/live-state.ResourceUnavailable`
+          - `primitives/css/spacing.Stack`
+          - `primitives/css/text.Text`
+          - `primitives/loading.Loading`
+          - `primitives/setup-steps.Step`
+          - `primitives/setup-steps.StepDone`
+          - `primitives/setup-steps.StepLink`
+          - `primitives/setup-steps.StepNote`
+          - `primitives/setup-steps.Steps`
     - **`google-maps`** — Google Maps Platform access broker (web): per-capability readiness (Places lookups vs the live map), the public browser config read, the 'set up Google Maps' / 'set up the live map' affordances consumers render in place of routing the user to Settings, and the Live map setup — the Google Maps 'Live map' row of Settings → Accounts, rendered inline in its account pane — (browser key, plus the optional vector-map Map ID, checked live by a preview map the renderer plugin draws into the setup's LiveMapSetup.MapIdPreview slot).
       - Web:
         - Slots: `LiveMapSetup.MapIdPreview`
@@ -54040,11 +54075,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Uses:
           - `auth.GrantAccessButton`
-          - `auth.missingScopes`
-          - `auth.useAccountStatus`
-          - `network/live/live-state.mapResource`
-          - `network/live/live-state.ResourceResult`
-          - `network/live/live-state.ResourceUnavailable`
+          - `auth.ScopeAccess`
+          - `auth.useScopeAccess`
         - Exports (types): `PubSubAccess`
         - Exports (values):
           - `PubSubGrantButton`
@@ -56378,7 +56410,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 388 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 387 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×118
               - `conversations` ×51
               - `debug` ×32
@@ -56391,8 +56423,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `build` ×9
               - `active-data` ×6
               - `apps-core` ×6
-              - `integrations` ×5
               - `config_v2` ×4
+              - `integrations` ×4
               - `plugin-meta` ×4
               - `companions` ×3
               - `framework` ×3
@@ -65536,7 +65568,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 541 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 542 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×145
               - `conversations` ×87
               - `primitives` ×63
@@ -65554,8 +65586,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `build` ×5
               - `shell` ×5
               - `config_v2` ×4
+              - `integrations` ×4
               - `review` ×4
-              - `integrations` ×3
               - `reorder` ×3
               - `active-data` ×2
               - `backup` ×2
@@ -65905,7 +65937,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×52
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×3
-            - Imported by: 522 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 523 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×150
               - `conversations` ×95
               - `primitives` ×55
@@ -65920,8 +65952,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `stats` ×7
               - `companions` ×6
               - `build` ×5
+              - `integrations` ×5
               - `config_v2` ×4
-              - `integrations` ×4
               - `review` ×4
               - `shell` ×4
               - `apps-core` ×3
@@ -70578,7 +70610,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 278 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+        - Imported by: 279 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
           - `apps` ×94
           - `ui` ×28
           - `conversations` ×26
@@ -70592,10 +70624,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `plugin-meta` ×4
           - `review` ×4
           - `apps-core` ×3
+          - `integrations` ×3
           - `shell` ×3
           - `active-data` ×2
           - `infra` ×2
-          - `integrations` ×2
           - `map` ×2
           - `network` ×2
           - `audience/view-option`
@@ -73327,6 +73359,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `auth/runware`
           - `conversations/runtime-sdk`
           - `infra/claude-cli/availability`
+          - `integrations/google-cloud-billing`
           - `integrations/google-maps`
     - **`shortcuts`** — Central keyboard shortcut registry. Plugins contribute shortcuts via defineShortcut(); a single keydown listener dispatches to the active handler. Owns the page's focused surface and the paste that reaches it (useSurfacePaste: ⌘V on a surface wherever on it the focus is, a text field keeping its own), and surface signals keyed by it (defineSurfaceSignal: a surface publishes a value, global chrome reads the focused surface's, another part of the same surface its own — only when both render in the same plugin scope).
       - Web:
@@ -83179,7 +83212,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 695 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 696 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×201
           - `conversations` ×136
           - `primitives` ×62
@@ -83201,13 +83234,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `review` ×4
           - `audience` ×3
           - `hints` ×3
+          - `integrations` ×3
           - `map` ×3
           - `reorder` ×3
           - `wish` ×3
           - `backup` ×2
           - `code-explorer` ×2
           - `framework` ×2
-          - `integrations` ×2
           - `screenshot` ×2
           - `search` ×2
           - `fullscreen`

@@ -5,7 +5,7 @@ import {
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import type { AuthAccountState, AuthStateValue } from "@plugins/auth/core";
-import { authState } from "@plugins/auth/core";
+import { authState, missingScopes } from "@plugins/auth/core";
 
 /**
  * The shared auth state — `unavailable` on a host without the computer (the
@@ -31,4 +31,20 @@ export function useAccountStatus(
     useAuthState(),
     (state) => state.providers[providerId] ?? null,
   );
+}
+
+/** Whether a connected account carries a scope set: `granted`, `missing` (grant it), or no account (`disconnected`). */
+export type ScopeAccess = "granted" | "missing" | "disconnected";
+
+/** `scopes` on one provider's account, as a read (loading and failure are states). */
+export function useScopeAccess(
+  providerId: string,
+  scopes: readonly string[],
+): ResourceResult<ScopeAccess> | ResourceUnavailable {
+  return mapResource(useAccountStatus(providerId), (account) => {
+    if (account === null || !account.connected) return "disconnected";
+    return missingScopes([...scopes], account.scopes).length === 0
+      ? "granted"
+      : "missing";
+  });
 }

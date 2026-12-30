@@ -41,11 +41,8 @@ at once through the Calendar API when the user granted the
 - Web:
   - Uses:
     - `auth.GrantAccessButton`
-    - `auth.missingScopes`
-    - `auth.useAccountStatus`
-    - `network/live/live-state.mapResource`
-    - `network/live/live-state.ResourceResult`
-    - `network/live/live-state.ResourceUnavailable`
+    - `auth.ScopeAccess`
+    - `auth.useScopeAccess`
   - Exports (types): `CalendarAccess`
   - Exports (values):
     - `CalendarGrantButton`

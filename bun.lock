@@ -5893,8 +5893,16 @@
       "name": "@equin/plugin-integrations-google-api",
       "version": "0.0.1",
     },
+    "plugins/integrations/plugins/google-bigquery": {
+      "name": "@equin/plugin-integrations-google-bigquery",
+      "version": "0.0.1",
+    },
     "plugins/integrations/plugins/google-calendar": {
       "name": "@equin/plugin-integrations-google-calendar",
+      "version": "0.0.1",
+    },
+    "plugins/integrations/plugins/google-cloud-billing": {
+      "name": "@equin/plugin-integrations-google-cloud-billing",
       "version": "0.0.1",
     },
     "plugins/integrations/plugins/google-maps": {
@@ -12284,7 +12292,11 @@
 
     "@equin/plugin-integrations-google-api": ["@equin/plugin-integrations-google-api@workspace:plugins/integrations/plugins/google-api"],
 
+    "@equin/plugin-integrations-google-bigquery": ["@equin/plugin-integrations-google-bigquery@workspace:plugins/integrations/plugins/google-bigquery"],
+
     "@equin/plugin-integrations-google-calendar": ["@equin/plugin-integrations-google-calendar@workspace:plugins/integrations/plugins/google-calendar"],
+
+    "@equin/plugin-integrations-google-cloud-billing": ["@equin/plugin-integrations-google-cloud-billing@workspace:plugins/integrations/plugins/google-cloud-billing"],
 
     "@equin/plugin-integrations-google-maps": ["@equin/plugin-integrations-google-maps@workspace:plugins/integrations/plugins/google-maps"],
 

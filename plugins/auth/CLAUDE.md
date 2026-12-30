@@ -175,6 +175,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `Auth.Integration` ← `apps.mail.providers.gmail`
     - `Auth.Integration` ← `auth.apple-signing.setup-wizard`
     - `Auth.Integration` ← `companions.browser-extension.accounts-row`
+    - `Auth.Integration` ← `integrations.google-cloud-billing`
     - `Auth.Integration` ← `integrations.google-maps`
     - `Auth.Integration` ← `integrations.google-maps.usage`
     - `Auth.ScopeRequirement` ← `apps.mail.avatars`
@@ -216,6 +217,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `ConnectResult`
     - `DeclaredScopeRequirements`
     - `IntegrationStatus`
+    - `ScopeAccess`
   - Exports (values):
     - `accountPane`
     - `accountsPane`
@@ -230,6 +232,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `useAccountStatus`
     - `useAuthState`
     - `useDeclaredScopeRequirements`
+    - `useScopeAccess`
 - Server:
   - Contributes:
     - `report-kind` "auth-refresh-failed"
@@ -409,10 +412,10 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --line-height-caption`
-  - Imported by: 32 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 34 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `auth` ×12
+    - `integrations` ×9
     - `apps` ×7
-    - `integrations` ×7
     - `backup` ×2
     - `media` ×2
     - `companions/browser-extension/accounts-row`

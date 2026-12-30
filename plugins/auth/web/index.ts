@@ -12,7 +12,8 @@ export type {
   IntegrationStatus,
 } from "./slots";
 export { accountsPane, accountPane, useAccountName } from "./panes";
-export { useAuthState, useAccountStatus } from "./hooks";
+export { useAuthState, useAccountStatus, useScopeAccess } from "./hooks";
+export type { ScopeAccess } from "./hooks";
 export { ConnectButton } from "./components/connect-button";
 export { GrantAccessButton } from "./components/grant-access-button";
 export type { ConnectButtonProps } from "./components/connect-button";

@@ -50,11 +50,8 @@ notification within one round trip — the same latency, a plain `fetch`.
 - Web:
   - Uses:
     - `auth.GrantAccessButton`
-    - `auth.missingScopes`
-    - `auth.useAccountStatus`
-    - `network/live/live-state.mapResource`
-    - `network/live/live-state.ResourceResult`
-    - `network/live/live-state.ResourceUnavailable`
+    - `auth.ScopeAccess`
+    - `auth.useScopeAccess`
   - Exports (types): `PubSubAccess`
   - Exports (values):
     - `PubSubGrantButton`

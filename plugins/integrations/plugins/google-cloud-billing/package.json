@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-integrations-google-cloud-billing",
+  "description": "Google Cloud spend from the Cloud Billing export to BigQuery: its setup in Settings → Accounts.",
+  "private": true,
+  "version": "0.0.1"
+}

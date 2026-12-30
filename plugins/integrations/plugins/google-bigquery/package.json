@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-integrations-google-bigquery",
+  "description": "The read-only BigQuery OAuth scope on the user's own Google connection, and its grant affordance.",
+  "private": true,
+  "version": "0.0.1"
+}
