@@ -26,22 +26,22 @@ function describe(label: string, info: ElementInfo): string[] {
 }
 
 function row(f: ScrollAnchorMovedFrame, first: ScrollAnchorMovedFrame): string {
-  return `| ${f.t} | ${(f.top - first.top).toFixed(2)} | ${f.visualTop} | ${f.scrollTop} | ${f.scrollHeight} | ${f.clientHeight} | ${f.height} | ${f.overflowAnchor} |`;
+  return `| ${f.t} | ${(f.top - first.top).toFixed(2)} | ${f.visualTop} | ${f.viewTop ?? ""} | ${f.viewLayoutTop ?? ""} | ${f.scrollTop} | ${f.scrollHeight} | ${f.clientHeight} | ${f.height} | ${f.overflowAnchor} |`;
 }
 
 export function traceTable(frames: ScrollAnchorMovedFrame[]): string[] {
   const first = frames[0];
   if (first === undefined) return [];
   const head = [
-    "| t (ms) | moved | visual top | scrollTop | scrollHeight | clientHeight | height | overflow-anchor |",
-    "|---|---|---|---|---|---|---|---|",
+    "| t (ms) | moved | visual top | scroller top | scroller layout top | scrollTop | scrollHeight | clientHeight | height | overflow-anchor |",
+    "|---|---|---|---|---|---|---|---|---|---|",
   ];
   if (frames.length <= TABLE_HEAD + TABLE_TAIL)
     return [...head, ...frames.map((f) => row(f, first))];
   return [
     ...head,
     ...frames.slice(0, TABLE_HEAD).map((f) => row(f, first)),
-    `| … ${frames.length - TABLE_HEAD - TABLE_TAIL} frames (in the report's data) | | | | | | | |`,
+    `| … ${frames.length - TABLE_HEAD - TABLE_TAIL} frames (in the report's data) | | | | | | | | | |`,
     ...frames.slice(-TABLE_TAIL).map((f) => row(f, first)),
   ];
 }
@@ -57,7 +57,7 @@ export function renderScrollAnchorMovedTask(row: ReportRow): {
   const title =
     rawTitle.length > 120 ? `${rawTitle.slice(0, 117)}...` : rawTitle;
   const lines = [
-    `**The element the reader pressed moved in its scroller, with no scroll input from them.** ${data.message} What the reader acts on must stay where they acted on it (plan: \`research/2026-12-15-global-single-scroll-owner.md\`, task 2).`,
+    `**The element the reader pressed moved on screen, with no scroll input from them.** ${data.message} What the reader acts on must stay where they acted on it (plan: \`research/2026-12-15-global-single-scroll-owner.md\`, task 2).`,
     "",
     `**Fault**`,
     ...describe("Pressed", data.pressed),
@@ -67,7 +67,7 @@ export function renderScrollAnchorMovedTask(row: ReportRow): {
     `- **Ended:** ${data.ended === "settled" ? "settled" : "still moving when the watch stopped"} — ${data.framesWatched} frames watched, ${data.frames.length} recorded${data.truncated ? " (truncated)" : ""}`,
     `- **devicePixelRatio:** ${data.devicePixelRatio}`,
     "",
-    `**Trace** (frames that changed; \`moved\` is the layout top's change, \`overflow-anchor\` its inline value)`,
+    `**Trace** (frames that changed; \`moved\` is the layout top's change in the scroller, \`visual top\` its drawn top there, \`scroller top\` where the scroller's box is on screen: \`visual top\` + \`scroller top\` is where the reader saw it, and that sum is what is judged, as far as the layout (\`moved\` + the change of \`scroller layout top\`) moved the same way; \`overflow-anchor\` its inline value)`,
     "",
     ...traceTable(data.frames),
     "",
@@ -82,7 +82,7 @@ export function renderScrollAnchorMovedTask(row: ReportRow): {
     ...(row.userAgent ? [`- **User-Agent:** ${row.userAgent}`] : []),
     "",
     `**How to read it**`,
-    `A \`scrollTop\` that changes frame after frame with no input is a scroll writer (the scroll owner, a follower, a funnel in \`primitives/dom/auto-scroll\`) or the browser clamping or anchoring. A \`scrollHeight\` falling while \`scrollTop\` follows it is a clamp. A \`moved\` with \`scrollTop\` still is content above the element changing size. Fix the owner of the move, never the detector.`,
+    `A \`scrollTop\` that changes frame after frame with no input is a scroll writer (the scroll owner, a follower, a funnel in \`primitives/dom/auto-scroll\`) or the browser clamping or anchoring. A \`scrollHeight\` falling while \`scrollTop\` follows it is a clamp. A \`moved\` with \`scrollTop\` still is content above the element changing size. A \`scroller top\` that changes with \`scrollTop\` still is something above the scroller changing size, or a scroller around it scrolling, with nothing making up for it. Fix the owner of the move, never the detector.`,
   ];
   return { title, description: lines.join("\n") };
 }

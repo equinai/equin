@@ -1,3 +1,4 @@
+import { KEYBOARD_INSET_VAR } from "@plugins/primitives/plugins/dom/plugins/viewport-insets/core";
 import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
 import { listenForNavigation } from "../announce-navigation";
 import { SCROLLER_ATTR, SCROLLER_FOLLOWS_ATTR } from "../scroller-marks";
@@ -20,7 +21,7 @@ import {
 } from "./press-trace";
 
 /**
- * The element the reader pressed moved in its scroller, with no scroll input
+ * The element the reader pressed moved on screen, with no scroll input
  * from them, before the motion the press started settled: what they acted on
  * did not stay where they acted on it. Carried as ELEMENTS (read by the
  * collector while they are live) plus the trace that explains the move.
@@ -69,6 +70,46 @@ function offsetsTop(el: HTMLElement): number {
   for (let n: Element | null = el; n instanceof HTMLElement; n = n.offsetParent)
     y += n.offsetTop;
   return y;
+}
+
+/** The scroller's own layout top: its offsets, less what every ancestor is
+ *  scrolled by, down to the page or the `position: fixed` layer holding it
+ *  (the element with no offsetParent). That layer's own place is left out: it
+ *  is where a script or the window's edge puts a floating panel, so a popover
+ *  repositioned as a whole moves nothing laid out in it. An engine whose offsets already count an
+ *  ancestor's scroll reads that scroll twice here; the drawn top, read
+ *  beside it, bounds the move (`agreedMove` takes the smaller). */
+function viewLayoutTopOf(scroller: HTMLElement): number {
+  const root = offsetRoot(scroller);
+  let y = offsetsTop(scroller);
+  if (root instanceof HTMLElement) y -= root.offsetTop;
+  const layer = root === document.body ? null : root;
+  for (let n: Element | null = scroller; n !== null && n !== layer;) {
+    n = n.parentElement;
+    if (n !== null) y -= n.scrollTop;
+  }
+  return y;
+}
+
+function withinFollowerAtEnd(scroller: HTMLElement): boolean {
+  for (let n: Element | null = scroller; n !== null; n = n.parentElement)
+    if (
+      n.hasAttribute(SCROLLER_FOLLOWS_ATTR) &&
+      n.scrollHeight - n.scrollTop - n.clientHeight <= 2
+    )
+      return true;
+  return false;
+}
+
+/** The height the app has: the window's, less a phone's keyboard
+ *  (viewport-insets publishes its height on `#root`). */
+function pageHeight(): number {
+  const root = document.getElementById("root");
+  const inset =
+    root === null
+      ? ""
+      : getComputedStyle(root).getPropertyValue(KEYBOARD_INSET_VAR);
+  return window.innerHeight - (inset === "" ? 0 : parseFloat(inset));
 }
 
 /** The last element of `el`'s offsetParent chain: what its offsets are from. */
@@ -131,6 +172,8 @@ function sample(
     t: round(performance.now() - t0),
     top: round(offsetsTop(pressed) - offsetsTop(ref) - scrollTop),
     visualTop: round(pressed.getBoundingClientRect().top - box.top),
+    viewLayoutTop: round(viewLayoutTopOf(scroller)),
+    viewTop: round(box.top),
     scrollTop: round(scrollTop),
     scrollHeight: scroller.scrollHeight,
     clientHeight: scroller.clientHeight,
@@ -141,12 +184,14 @@ function sample(
 
 /** What a press needs of its first painted frame to be watched at all. */
 interface PressSetup {
-  /** A follower at its end: it follows content arriving, as it should. */
+  /** The scroller, or one around it, is a follower at its end: it follows
+   *  content arriving, as it should, carrying what is inside it. */
   followingAtEnd: boolean;
   /** The pressed element's offsets and the content's come from different
    *  roots (a `position: fixed` ancestor inside the scroller). */
   otherRoot: boolean;
   width: number;
+  pageHeight: number;
   dpr: number;
   /** How far the pin head holding the element started above the
    *  scroller's content edge (0: none, or not above). */
@@ -164,6 +209,7 @@ type Seen =
       frame: PressFrame;
       elementHeight: number;
       width: number;
+      pageHeight: number;
       dpr: number;
       /** Read in the first frame only. */
       setup: PressSetup | null;
@@ -235,6 +281,7 @@ function startWatch(
       frame,
       elementHeight: pressBox.height,
       width,
+      pageHeight: pageHeight(),
       dpr: devicePixelRatio,
       setup: setup === null ? readSetup(frame, pressBox.height, width) : null,
     };
@@ -255,11 +302,10 @@ function startWatch(
     // edge is still judged.
     const head = pinHeadOf(pressed, scroller, PIN_HEAD_ATTR);
     return {
-      followingAtEnd:
-        scroller.hasAttribute(SCROLLER_FOLLOWS_ATTR) &&
-        frame.scrollHeight - frame.scrollTop - frame.clientHeight <= 2,
+      followingAtEnd: withinFollowerAtEnd(scroller),
       otherRoot: offsetRoot(pressed) !== offsetRoot(ref),
       width,
+      pageHeight: pageHeight(),
       dpr: devicePixelRatio,
       headAbove:
         head === null
@@ -275,7 +321,10 @@ function startWatch(
 
   let over = false;
   let stopFrames = (): void => undefined;
-  const unlistenNav = listenForNavigation(scroller, () => stop());
+  // Of the scroller, or of one around it: that carries its box.
+  const unlistenNavs: (() => void)[] = [];
+  for (let n: Element | null = scroller; n !== null; n = n.parentElement)
+    unlistenNavs.push(listenForNavigation(n, () => stop()));
   const onMove = (m: PointerEvent) => {
     if (releasedAt !== null || !m.isPrimary) return;
     if (Math.hypot(m.clientX - x0, m.clientY - y0) > DRAG_PX) stop();
@@ -290,7 +339,7 @@ function startWatch(
     if (over) return;
     over = true;
     stopFrames();
-    unlistenNav();
+    for (const unlisten of unlistenNavs) unlisten();
     removeEventListener("pointermove", onMove, opts);
     removeEventListener("dragstart", onStop, opts);
     removeEventListener("visibilitychange", onStop, opts);
@@ -348,6 +397,7 @@ function startWatch(
     if (
       location.href !== href ||
       Math.abs(seen.width - s.width) >= 0.5 ||
+      Math.abs(seen.pageHeight - s.pageHeight) >= 0.5 ||
       seen.dpr !== s.dpr
     )
       return stop();
@@ -386,12 +436,12 @@ function startWatch(
 
 /**
  * Watch every press inside a scroller until the motion it started settles,
- * and hand `emit` a fault when the pressed element moved in its scroller with
+ * and hand `emit` a fault when the pressed element moved on screen with
  * no scroll input from the reader. One press is watched at a time: a new
  * press ends the last watch unjudged.
  *
- * Judged only when the scroller's offset changed while watched
- * (`scrollerMoved`): content reflowing above the element with the offset
+ * Judged only when the scroller's offset or its box moved while watched
+ * (`scrollerMoved`): content reflowing above the element with both
  * still is a disclosure's own layout, not a scroller's move. And only for the
  * part of a move the scroll left could have undone (`avoidableMoves`, the
  * scroll owner's rule the e2e invariant judges by too): at offset 0 what the
@@ -400,13 +450,18 @@ function startWatch(
  *
  * Not a fault, so never judged: the reader scrolling (wheel, touch, a scroll
  * key, find), a drag, the element leaving or going inert, a navigation (a
- * link pressed, the URL changing, `announceNavigation` on the scroller), the
- * scroller's width or the zoom changing, a follower at its end, and a press
+ * link pressed, the URL changing, `announceNavigation` on the scroller or one around it), the
+ * scroller's width, the page's height in view (a phone's keyboard) or the
+ * zoom changing, a follower at its end (or one around it), and a press
  * on a clipped element that ends fully in view (the browser revealing what
  * the press focused, or a pin head partly above the scroller's content edge
- * coming down to where it pins). A popover opening moves nothing in the scroller, and
- * the top is measured in it, so a scroller that moves as a whole (a popover
- * repositioning) does not count.
+ * coming down to where it pins).
+ *
+ * The move is the element's ON SCREEN, its scroller's box included: a header
+ * growing above the scroller while the owner scrolls by as much moves
+ * nothing, one that carries the element down with the box does. A popover
+ * repositioned as a whole is no move: a transform (`agreedMove`), or a
+ * `position: fixed` layer put elsewhere (`viewLayoutTopOf`).
  */
 export function installPressedWatch(
   emit: (fault: PressedMovedFault) => void,

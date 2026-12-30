@@ -23,7 +23,8 @@ export const AT_END_SLACK_PX = 1;
  *
  * Read by everything that judges a press: the live detector (PressedWatch)
  * and `e2e/anchor-invariant.ts`, so the two cannot disagree on what is a
- * bug. Feed it every frame in order: `by` is the element's move from where
+ * bug. Feed it every frame in order: `by` is the element's move ON SCREEN (its
+ * scroller's box moving included) from where
  * the press found it (positive = down). A move within `tolerance` is none.
  */
 export function avoidableMoves(tolerance: number): {

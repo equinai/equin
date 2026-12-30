@@ -23,6 +23,12 @@ const FrameSchema = z.object({
   top: z.number(),
   // Its drawn top relative to the scroller's box.
   visualTop: z.number(),
+  // Where the scroller's box is: its layout top in the page or its fixed
+  // layer, and its drawn top on screen. What is judged is the element's place on screen: `top` +
+  // `viewLayoutTop`, `visualTop` + `viewTop`. Absent from reports filed
+  // before 2026-12-31, which measured in the scroller alone.
+  viewLayoutTop: z.number().optional(),
+  viewTop: z.number().optional(),
   scrollTop: z.number(),
   scrollHeight: z.number(),
   clientHeight: z.number(),
@@ -36,8 +42,8 @@ export type ScrollAnchorMovedFrame = z.infer<typeof FrameSchema>;
 // auto-scroll's MAX_FRAMES (`internal/pressed-watch.ts`).
 export const SCROLL_ANCHOR_MOVED_FRAMES_MAX = 240;
 
-// The scroll-anchor-moved payload: the element the reader pressed moved in
-// its scroller, with no scroll input from them, before the motion the press
+// The scroll-anchor-moved payload: the element the reader pressed moved on
+// screen, with no scroll input from them, before the motion the press
 // started settled.
 export const ScrollAnchorMovedPayloadSchema = z.object({
   scroller: ElementInfoSchema,
@@ -77,9 +83,9 @@ export function scrollAnchorMovedPlace(
 }
 
 // Fingerprint = sha256(the scroller's place), first 16 hex. A fault is
-// judged only when the scroller's offset moved (auto-scroll's
-// `scrollerMoved`): the defect is that scroller's writer, whatever was
-// pressed. The pressed element is no part of it — its owner names the JSX
+// judged only when the scroller's offset or its box moved (auto-scroll's
+// `scrollerMoved`): the defect is that scroller's writer, or what pushed its
+// box with nothing scrolled to make up for it, whatever was pressed. The pressed element is no part of it — its owner names the JSX
 // line of the part pressed, so every row and every part of a row (Mail's
 // Inbox: BundleRow :137 and :138, ParcelRow :163 and :167, TripRow) split
 // one defect into a report each (report-1797534869-il31a2 and four more in

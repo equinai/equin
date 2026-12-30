@@ -1,6 +1,6 @@
 # scroll-anchor-moved
 
-The report kind for **the element the reader pressed moving in its scroller,
+The report kind for **the element the reader pressed moving on screen,
 with no scroll input from them, before the motion the press started settled**
 — what the reader acted on did not stay where they acted on it. The class of
 the Mail thread bugs of 2026-12-15 (a fold at the end of a scrolled thread
@@ -19,8 +19,8 @@ through ui-context's `collectMeta` while they are live, and files
 auto-scroll never imports `reports`.
 
 Fingerprint: the scroller's owner (falling back to its source line, lineage,
-description) — the scroller whose offset moved is the defect, whatever was
-pressed in it. Never the pressed element (its owner is the JSX line of the
+description) — the scroller whose offset or box moved is where the defect
+shows, whatever was pressed in it. Never the pressed element (its owner is the JSX line of the
 part pressed: one report per row, 5 in 30 s of Mail use), never the amounts.
 
 What the watch does not judge, and why, is on `installPressedWatch`

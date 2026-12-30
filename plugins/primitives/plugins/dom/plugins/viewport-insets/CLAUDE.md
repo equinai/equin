@@ -176,6 +176,7 @@ the privacy page's stylesheets read the variables).
     - `conversations/conversation-view`
     - `primitives/css/ui-kit`
     - `primitives/data-view`
+    - `primitives/dom/auto-scroll`
     - `primitives/dom/viewport-insets/view-option`
     - `primitives/multi-select`
     - `shell/toast`

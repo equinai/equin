@@ -69080,6 +69080,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view`
               - `primitives/css/ui-kit`
               - `primitives/data-view`
+              - `primitives/dom/auto-scroll`
               - `primitives/dom/viewport-insets/view-option`
               - `primitives/multi-select`
               - `shell/toast`

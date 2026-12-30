@@ -2,7 +2,8 @@ import { avoidableMoves } from "../../core";
 
 /**
  * One frame of a watched press: where the pressed element is in its
- * scroller, and the scroller's own state that explains it.
+ * scroller, where the scroller's box is on screen, and the scroller's own
+ * state that explains them.
  *
  * The element's place is read twice, and each reading is wrong in its own
  * way. `top` is its LAYOUT top in the scroller's viewport (offsetTop sums,
@@ -13,12 +14,24 @@ import { avoidableMoves } from "../../core";
  * the scroller's box): exact, but a transform moves it. A move is what both
  * agree on ({@link agreedMove}). Constant offsets (borders, the offset
  * parents' edges) are left in, since only the CHANGE across frames is read.
+ *
+ * The scroller's box is read the same two ways (`viewLayoutTop`, `viewTop`),
+ * and only the sums are judged: where the element is ON SCREEN. A header
+ * growing above the scroller pushes the box down, and the scroll owner
+ * scrolls by as much to keep the element under the pointer: in the scroller
+ * that is a move, on screen it is none.
  */
 export interface PressFrame {
   /** ms since the press. */
   t: number;
   top: number;
   visualTop: number;
+  /** The scroller's box: its layout top (offsetTops, less what its own
+   *  ancestors are scrolled by) in the page or its `position: fixed` layer;
+   *  no transform counts, nor the layer's own place. */
+  viewLayoutTop: number;
+  /** The scroller's box: its drawn top on screen. */
+  viewTop: number;
   scrollTop: number;
   scrollHeight: number;
   clientHeight: number;
@@ -39,29 +52,40 @@ export interface PressFrame {
  */
 export const PRESS_MOVE_THRESHOLD_PX = 1;
 
-/**
- * How far the element moved from `from` to `to`, as far as both readings
- * agree: the smaller of the layout and the drawn move when they go the same
- * way, else 0. A rounding step in the layout top moves nothing drawn, and a
- * transform moves nothing laid out, so neither alone is a move; a scroller
- * moving its content moves both by the same amount. Measured on Mail's
- * Inbox at 2x (report-1797534888-70r005): the layout top read 119 → 117.5
- * → 118.5 while the drawn top stayed within 118.4–118.85.
- */
-export function agreedMove(
-  from: Pick<PressFrame, "top" | "visualTop">,
-  to: Pick<PressFrame, "top" | "visualTop">,
-): number {
-  const layout = to.top - from.top;
-  const drawn = to.visualTop - from.visualTop;
+/** The smaller of two readings of one move when they go the same way, else 0. */
+function agreed(layout: number, drawn: number): number {
   if (Math.sign(layout) !== Math.sign(drawn)) return 0;
   return Math.sign(layout) * Math.min(Math.abs(layout), Math.abs(drawn));
 }
 
+type Placed = Pick<
+  PressFrame,
+  "top" | "visualTop" | "viewLayoutTop" | "viewTop"
+>;
+
 /**
- * Whether the scroller's offset moved in any recorded frame. A press is
- * judged only then: the class watched is the scroller (a scroll writer, a
- * clamp, the browser's anchoring) moving what was pressed. Content reflowing
+ * How far the element moved on screen from `from` to `to`, as far as both
+ * readings agree: the smaller of the layout and the drawn move when they go the same
+ * way, else 0. A rounding step in the layout top moves nothing drawn, and a
+ * transform moves nothing laid out, so neither alone is a move; a scroller
+ * moving its content moves both by the same amount. Measured on Mail's
+ * Inbox at 2x (report-1797534888-70r005): the layout top read 119 → 117.5
+ * → 118.5 while the drawn top stayed within 118.4–118.85. A popover
+ * base-ui repositions as a whole is a transform too (a translate): the panel
+ * moved, not what is laid out in it.
+ */
+export function agreedMove(from: Placed, to: Placed): number {
+  return agreed(
+    to.viewLayoutTop + to.top - (from.viewLayoutTop + from.top),
+    to.viewTop + to.visualTop - (from.viewTop + from.visualTop),
+  );
+}
+
+/**
+ * Whether the scroller moved in any recorded frame: its offset, or its box
+ * in the layout. A press is judged only then: the class watched is the
+ * scroller (a scroll writer, a clamp, the browser's anchoring, a box pushed
+ * down the screen that nothing scrolled back) moving what was pressed. Content reflowing
  * above the element with the offset still (a "More" disclosure that grows
  * its items above its own toggle, measured: Mail's sidebar, 96 px at
  * scrollTop 0) is the disclosure's own layout, which no scroll owner holds
@@ -71,7 +95,14 @@ export function scrollerMoved(frames: readonly PressFrame[]): boolean {
   const first = frames[0];
   if (first === undefined) return false;
   return frames.some(
-    (f) => Math.abs(f.scrollTop - first.scrollTop) > PRESS_MOVE_THRESHOLD_PX,
+    (f) =>
+      Math.abs(f.scrollTop - first.scrollTop) > PRESS_MOVE_THRESHOLD_PX ||
+      Math.abs(
+        agreed(
+          f.viewLayoutTop - first.viewLayoutTop,
+          f.viewTop - first.viewTop,
+        ),
+      ) > PRESS_MOVE_THRESHOLD_PX,
   );
 }
 
@@ -91,7 +122,7 @@ export interface PressVerdict {
 }
 
 /**
- * Judges a press frame by frame: of each frame's move from `first`, only the
+ * Judges a press frame by frame: of each frame's move on screen from `first`, only the
  * part the scroller could have prevented counts ({@link avoidableMoves}) —
  * what is left once `scrollTop` is at 0 one way, the content's end the other,
  * is no scroller's. A tool card collapsed 62 px from the transcript's end
@@ -131,6 +162,8 @@ export function sameFrame(a: PressFrame, b: PressFrame): boolean {
   return (
     Math.abs(a.top - b.top) < 0.01 &&
     Math.abs(a.visualTop - b.visualTop) < 0.01 &&
+    Math.abs(a.viewLayoutTop - b.viewLayoutTop) < 0.01 &&
+    Math.abs(a.viewTop - b.viewTop) < 0.01 &&
     Math.abs(a.scrollTop - b.scrollTop) < 0.01 &&
     a.scrollHeight === b.scrollHeight &&
     a.clientHeight === b.clientHeight &&

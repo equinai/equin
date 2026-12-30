@@ -938,9 +938,9 @@ there it is a no-op. Repro: `e2e/fragment-hold.ts`.
 Mounted once at `Core.Root`: every primary press inside a `[data-scroller]`
 is watched frame by frame until the motion it started settles (quiet for
 600 ms after the release, capped at 4 s). When the pressed element's top
-in its scroller moved by more than 1 px with no scroll input from the
+on screen moved by more than 1 px with no scroll input from the
 reader, a `PressedMovedFault` — the scroller, the element and a per-frame
-trace (its top, `scrollTop`, `scrollHeight`, `clientHeight`, the drawn height,
+trace (its top, the scroller's top on screen, `scrollTop`, `scrollHeight`, `clientHeight`, the drawn height,
 the inline `overflow-anchor`) — goes into
 `pressedMovedSink`, which `reports/scroll-anchor-moved` files. It exists
 because this class of bug showed in the user's Chrome and in no browser an
@@ -954,11 +954,20 @@ agent drives (plan: `research/2026-12-15-global-single-scroll-owner.md`).
   layout top alone filed Mail's Inbox at 2x five times in 30 s: it stepped
   ±1.5 px while the drawn row stayed within 0.45 px — the owner following
   fractional growth in device-pixel steps (report-1797534888-70r005).
-  Measured inside the scroller, so the scroller moving as a whole (a popover
-  repositioning) does not count.
+- **On screen, not in the scroller**: both readings are the element's place in
+  the scroller plus the scroller's own box (`viewLayoutTop`, `viewTop`), as
+  the owner's press claim and `e2e/anchor-invariant.ts` see it. A header
+  growing 28 px above the scroller while the owner scrolls by 28 moves
+  nothing (`tag-sidebar-pick`; read in the scroller it was a −28 px move);
+  a box that carries the row down the screen, nothing scrolled, is a move —
+  also after the press claim ended, when the owner keeps a row in its
+  viewport only. A popover repositioned as a whole is no move: base-ui's is a
+  transform, `FloatingSurface` and a phone sheet are `position: fixed` layers,
+  whose own place the layout top leaves out. So a row really carried by a
+  transform or by its layer is not seen (the known limit).
 - **Only the scroller's moves**: a press is judged only when the scroller's
-  offset changed while it was watched (a scroll writer, a clamp, the
-  browser's anchoring). Content reflowing above the element with the offset
+  offset or its box in the layout moved while it was watched (a scroll
+  writer, a clamp, the browser's anchoring, a box pushed down). Content reflowing above the element with the offset
   still — Mail's sidebar "More" growing its items above its own toggle, 96 px
   at `scrollTop` 0 — is not filed: no scroll owner holds it today, and it
   would file every such disclosure. The single owner (plan task 4) is what
@@ -989,8 +998,13 @@ agent drives (plan: `research/2026-12-15-global-single-scroll-owner.md`).
 - **Not judged**: reader input (`reader-input`: gesture, key, find — a new
   press starts the next watch), a drag (> `DRAG_PX` while down, `dragstart`), the
   element leaving (disconnected, no box, `inert` under a modal), a navigation
-  (a link pressed, the URL changing, `announceNavigation` on the scroller),
-  the scroller's width or the zoom changing, a follower at its end, and a
+  (a link pressed, the URL changing, `announceNavigation` on the scroller or
+  one around it),
+  the scroller's width, the page's height in view (a phone's keyboard, so a
+  press that opens it is never judged) or
+  the zoom changing, a follower at its end (the scroller's own or one
+  around it: a bad move of a scroller inside a following transcript is not
+  seen either), and a
   press on a clipped element that ends fully in view (the browser revealing
   what it focused) — clipped counting the pin head it is in (`data-pin-head`:
   a Mail header flush with the pane's top, its head's inset above it, comes

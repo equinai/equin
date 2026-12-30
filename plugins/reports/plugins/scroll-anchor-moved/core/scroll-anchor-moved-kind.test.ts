@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  ScrollAnchorMovedPayloadSchema,
   scrollAnchorMovedFingerprint,
   type ScrollAnchorMovedPayload,
 } from "./scroll-anchor-moved-kind";
@@ -30,6 +31,27 @@ function fault(
     message: "",
   };
 }
+
+describe("ScrollAnchorMovedPayloadSchema", () => {
+  it("still reads a report filed before frames told where the scroller's box is", () => {
+    const old = {
+      ...fault(inbox, { element: "button — x" }),
+      frames: [
+        {
+          t: 0,
+          top: 537.5,
+          visualTop: 538.4,
+          scrollTop: 690.5,
+          scrollHeight: 2356,
+          clientHeight: 947,
+          height: 947,
+          overflowAnchor: "",
+        },
+      ],
+    };
+    expect(ScrollAnchorMovedPayloadSchema.parse(old)).toEqual(old);
+  });
+});
 
 describe("scrollAnchorMovedFingerprint", () => {
   it("is one per scroller, whatever row or part of a row was pressed", async () => {

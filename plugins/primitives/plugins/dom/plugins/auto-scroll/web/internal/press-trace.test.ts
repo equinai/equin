@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   movedPastThreshold,
   pressJudge,
+  scrollerMoved,
   type PressFrame,
   type PressVerdict,
 } from "./press-trace";
@@ -19,6 +20,8 @@ function f(
     t: 0,
     top,
     visualTop,
+    viewLayoutTop: 0,
+    viewTop: 0,
     scrollTop,
     scrollHeight,
     clientHeight,
@@ -248,6 +251,50 @@ describe("pressJudge", () => {
       f(350, 90, 1840, 400),
     ];
     expect(judge(frames).peak.by).toBe(-90);
+  });
+
+  /** The frame with its scroller's box this far down the screen. */
+  const at = (viewTop: number, frame: PressFrame): PressFrame => ({
+    ...frame,
+    viewLayoutTop: viewTop,
+    viewTop,
+  });
+
+  test("a header growing above the scroller, scrolled by as much, moves nothing", () => {
+    const frames = [
+      at(100, f(300, 200, 2000, 400)),
+      at(128, f(272, 228, 2000, 372)),
+    ];
+    expect(judge(frames)).toEqual({ peak: { by: 0, at: 0 }, finalBy: 0 });
+  });
+
+  test("a scroller's box carrying the element down files the whole move", () => {
+    const frames = [
+      at(100, f(300, 200, 2000, 400)),
+      at(128, f(300, 200, 2000, 372)),
+    ];
+    expect(judge(frames).peak.by).toBe(28);
+    expect(scrollerMoved(frames)).toBe(true);
+  });
+
+  test("a box carrying the element files only what the scroll left could undo", () => {
+    // Down 28 px with 10 px of scroll left below; up 28 px at offset 0.
+    expect(
+      judge([at(100, f(300, 200, 610, 400)), at(128, f(300, 200, 582, 372))])
+        .peak.by,
+    ).toBe(10);
+    expect(
+      files([at(128, f(300, 0, 2000, 372)), at(100, f(300, 0, 2000, 400))]),
+    ).toBe(false);
+  });
+
+  test("a popover repositioned by a transform moves nothing", () => {
+    const frames = [
+      at(100, f(300, 200, 2000, 400)),
+      { ...f(300, 200, 2000, 400), viewLayoutTop: 100, viewTop: 160 },
+    ];
+    expect(files(frames)).toBe(false);
+    expect(scrollerMoved(frames)).toBe(false);
   });
 
   test("an overscroll bounce settling at the top is not the scroller's (report-1798487191-wzp427)", () => {

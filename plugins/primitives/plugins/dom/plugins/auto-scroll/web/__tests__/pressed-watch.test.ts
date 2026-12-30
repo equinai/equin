@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { announceNavigation } from "../announce-navigation";
 import {
   installPressedWatch,
   type PressedMovedFault,
@@ -6,7 +7,8 @@ import {
 
 /**
  * A scroller and a pressed row with a layout of their own (jsdom has none):
- * the row sits `rowAt` px into the content; `scrollTop` moves it.
+ * the row sits `rowAt` px into the content; `scrollTop` moves it. The
+ * scroller's box is `boxAt` px down the page, `boxShift` more by a transform.
  */
 function fakeLayout() {
   const scroller = document.createElement("div");
@@ -17,7 +19,14 @@ function fakeLayout() {
   content.append(row);
   scroller.append(content);
   document.body.append(scroller);
-  const layout = { scrollTop: 300, rowAt: 500, width: 600, scrollHeight: 2000 };
+  const layout = {
+    scrollTop: 300,
+    rowAt: 500,
+    width: 600,
+    scrollHeight: 2000,
+    boxAt: 0,
+    boxShift: 0,
+  };
   const def = (el: HTMLElement, props: Record<string, () => unknown>) => {
     for (const [k, get] of Object.entries(props))
       Object.defineProperty(el, k, { configurable: true, get });
@@ -26,8 +35,8 @@ function fakeLayout() {
     scrollTop: () => layout.scrollTop,
     scrollHeight: () => layout.scrollHeight,
     clientHeight: () => 400,
-    offsetTop: () => 0,
-    offsetParent: () => null,
+    offsetTop: () => layout.boxAt,
+    offsetParent: () => document.body,
   });
   def(content, {
     offsetTop: () => 0,
@@ -38,9 +47,12 @@ function fakeLayout() {
     offsetParent: () => document.body,
   });
   scroller.getBoundingClientRect = () =>
-    DOMRect.fromRect({ y: 0, height: 400 });
+    DOMRect.fromRect({ y: layout.boxAt + layout.boxShift, height: 400 });
   row.getBoundingClientRect = () =>
-    DOMRect.fromRect({ y: layout.rowAt - layout.scrollTop, height: 20 });
+    DOMRect.fromRect({
+      y: layout.boxAt + layout.boxShift + layout.rowAt - layout.scrollTop,
+      height: 20,
+    });
   return { scroller, row, layout };
 }
 
@@ -383,6 +395,152 @@ describe("installPressedWatch", () => {
     release();
     frames(200, () => (layout.rowAt += 5));
     frames(1000);
+    expect(faults).toHaveLength(0);
+  });
+
+  it("files nothing for a header growing above the scroller, scrolled by as much", () => {
+    // The scroll owner's correct answer: the row stays under the pointer.
+    const { row, layout } = fakeLayout();
+    press(row);
+    release();
+    let n = 0;
+    frames(1500, () => {
+      if (n++ >= 14) return;
+      layout.boxAt += 2;
+      layout.scrollTop += 2;
+    });
+    expect(layout.boxAt).toBe(28);
+    expect(faults).toHaveLength(0);
+  });
+
+  it("files a row its scroller's box carried down the screen", () => {
+    const { row, layout } = fakeLayout();
+    press(row);
+    release();
+    frames(100, () => (layout.boxAt = 28));
+    frames(1000);
+    expect(faults).toHaveLength(1);
+    expect(faults[0]!.peak.by).toBe(28);
+    expect(faults[0]!.frames.at(-1)).toMatchObject({ viewTop: 28 });
+  });
+
+  it("files a row whose scroller is carried by an ancestor's scroll", () => {
+    const { scroller, row, layout } = fakeLayout();
+    const outer = document.createElement("div");
+    scroller.replaceWith(outer);
+    outer.append(scroller);
+    press(row);
+    release();
+    // Drawn 40 px up: the outer box scrolled, its content's layout still.
+    frames(100, () => {
+      outer.scrollTop = 40;
+      layout.boxShift = -40;
+    });
+    frames(1000);
+    expect(faults).toHaveLength(1);
+    expect(faults[0]!.peak.by).toBe(-40);
+  });
+
+  it("files nothing for a scroller repositioned by a transform (a popover)", () => {
+    const { row, layout } = fakeLayout();
+    press(row);
+    release();
+    frames(100, () => (layout.boxShift = 60));
+    frames(1000);
+    expect(faults).toHaveLength(0);
+  });
+
+  it("files nothing for a scroller whose fixed layer is put elsewhere (a floating surface)", () => {
+    const { scroller, row, layout } = fakeLayout();
+    const layer = document.createElement("div");
+    scroller.replaceWith(layer);
+    layer.append(scroller);
+    let layerAt = 0;
+    Object.defineProperty(layer, "offsetTop", { get: () => layerAt });
+    Object.defineProperty(layer, "offsetParent", { get: () => null });
+    Object.defineProperty(scroller, "offsetParent", { get: () => layer });
+    press(row);
+    release();
+    frames(100, () => (layerAt = layout.boxShift = 60));
+    frames(1000);
+    expect(faults).toHaveLength(0);
+  });
+
+  it("files a row a header pushes down inside a fixed layer, whatever scrolls behind it", () => {
+    const { scroller, row, layout } = fakeLayout();
+    const layer = document.createElement("div");
+    const behind = document.createElement("div");
+    scroller.replaceWith(behind);
+    behind.append(layer);
+    layer.append(scroller);
+    Object.defineProperty(layer, "offsetTop", { get: () => 50 });
+    Object.defineProperty(layer, "offsetParent", { get: () => null });
+    Object.defineProperty(scroller, "offsetParent", { get: () => layer });
+    press(row);
+    release();
+    frames(100, () => {
+      layout.boxAt = 28;
+      behind.scrollTop = 40;
+    });
+    frames(1000);
+    expect(faults).toHaveLength(1);
+    expect(faults[0]!.peak.by).toBe(28);
+  });
+
+  it("files nothing when a scroller around it is navigated", () => {
+    const { scroller, row, layout } = fakeLayout();
+    const outer = document.createElement("div");
+    outer.setAttribute("data-scroller", "");
+    scroller.replaceWith(outer);
+    outer.append(scroller);
+    press(row);
+    release();
+    announceNavigation(outer);
+    frames(100, () => {
+      outer.scrollTop = 40;
+      layout.boxShift = -40;
+    });
+    frames(1000);
+    expect(faults).toHaveLength(0);
+  });
+
+  it("files nothing for a scroller inside a follower at its end", () => {
+    // A streaming transcript scrolls the tool section pressed inside it.
+    const { scroller, row, layout } = fakeLayout();
+    const outer = document.createElement("div");
+    outer.setAttribute("data-scroll-follows", "");
+    scroller.replaceWith(outer);
+    outer.append(scroller);
+    press(row);
+    release();
+    frames(100, () => {
+      outer.scrollTop = 40;
+      layout.boxShift = -40;
+    });
+    frames(1000);
+    expect(faults).toHaveLength(0);
+  });
+
+  it("files nothing when a phone's keyboard opens or the window's height changes", () => {
+    const root = document.createElement("div");
+    root.id = "root";
+    root.style.setProperty("--keyboard-inset", "0px");
+    const { row, layout } = fakeLayout();
+    document.body.append(root);
+    press(row);
+    release();
+    root.style.setProperty("--keyboard-inset", "300px");
+    frames(100, () => (layout.boxAt = 100));
+    frames(1000);
+    expect(faults).toHaveLength(0);
+
+    const height = window.innerHeight;
+    press(row);
+    release();
+    window.innerHeight = height - 300;
+    frames(100, () => (layout.boxAt = 200));
+    frames(1000);
+    window.innerHeight = height;
     expect(faults).toHaveLength(0);
   });
 
