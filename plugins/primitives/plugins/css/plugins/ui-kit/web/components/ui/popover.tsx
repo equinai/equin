@@ -17,12 +17,12 @@ import {
 import { usePortalContainer } from "@plugins/primitives/plugins/overlay/plugins/portal-host/web";
 import { usePopupAnchorAtRest } from "@plugins/primitives/plugins/overlay/plugins/popup-open/web";
 import {
-  popoverAnchorLostSink,
-  useSteadyAnchor,
-  type PopoverAnchorLostFault,
-} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/steady-anchor";
+  createPopupAnchorContext,
+  usePopupAnchor,
+  usePopupAnchorHost,
+  usePopupTriggerRef,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-anchor";
 import { useTransient } from "@plugins/primitives/plugins/kept-state/web";
-import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
 import {
   SHEET_POSITIONER,
@@ -46,27 +46,8 @@ const PopoverEverOpenedContext = React.createContext(false);
  */
 const PopoverHoldContext = React.createContext<(() => () => void) | null>(null);
 
-/**
- * The popover's trigger element, as its `PopoverTrigger` mounted it, and the
- * setter that trigger reports itself through — what `PopoverContent` anchors
- * to (through `useSteadyAnchor`) when the caller names no `anchor`.
- */
-const PopoverTriggerContext = React.createContext<Element | null>(null);
-const SetPopoverTriggerContext = React.createContext<
-  ((el: Element | null) => void) | null
->(null);
-
-/** Files a lost anchor — what a `PopoverContent` outside a `Popover` does. */
-const fileAnchorLost = (fault: PopoverAnchorLostFault): void => {
-  popoverAnchorLostSink.emit(fault);
-};
-
-/**
- * What the enclosing popover does when its content's anchor loses its box —
- * see the anchor-lost rule in `Popover`.
- */
-const PopoverAnchorLostContext =
-  React.createContext<(fault: PopoverAnchorLostFault) => void>(fileAnchorLost);
+/** What the popover is placed against — see `popup-anchor.tsx`. */
+const PopoverAnchorContext = createPopupAnchorContext();
 
 /**
  * Keep the enclosing popover open while `active` — for content that hands the
@@ -140,33 +121,12 @@ function Popover({
     }
     handleOpenChange(next, details);
   };
-  // The anchor-lost rule: an open popover whose anchor is HIDDEN — still in
-  // the document, drawn as nothing (`display: none` on it or an ancestor) —
-  // closes. Whatever hid it took the button away from the user: a parent
-  // popover or dialog closing over the button that opened this one (the app
-  // launcher's grid hiding its DataView's View options), its tab going to the
-  // background, a bar folding away. The panel must not float on for a button
-  // that is no longer there. Re-checked a microtask later (the measurement
-  // runs inside Floating UI's layout pass), so a box that comes straight back
-  // closes nothing. A held popover (`useHoldPopoverOpen`) cannot close, and an
-  // anchor that LEFT the document may be a trigger being remounted, its
-  // replacement on its way: both stay where the steady anchor keeps them and
-  // are filed, as before — the bug of whoever hid or removed the anchor.
-  const onAnchorLost = React.useCallback(
-    (fault: PopoverAnchorLostFault) => {
-      if (fault.cause !== "no-box" || holds.current > 0) {
-        fileAnchorLost(fault);
-        return;
-      }
-      queueMicrotask(() => {
-        const { anchor } = fault;
-        if (anchor.isConnected && !generatesBox(anchor))
-          actionsRef.current?.close();
-      });
-    },
-    [actionsRef],
-  );
-  const [trigger, setTrigger] = React.useState<Element | null>(null);
+  // A held popover (`useHoldPopoverOpen`) cannot close when its anchor is lost.
+  const anchorHost = usePopupAnchorHost({
+    open: drawn,
+    actionsRef,
+    isHeld: () => holds.current > 0,
+  });
   // What a sheet-form content's grabber closes (see `sheet-form.tsx`).
   const sheetHost = React.useMemo(
     () => ({ open: drawn, close: () => closeVia(actionsRef) }),
@@ -176,9 +136,7 @@ function Popover({
   return (
     <SheetHostProvider value={sheetHost}>
     <PopoverEverOpenedContext.Provider value={everOpened}>
-      <PopoverAnchorLostContext.Provider value={onAnchorLost}>
-      <SetPopoverTriggerContext.Provider value={setTrigger}>
-        <PopoverTriggerContext.Provider value={trigger}>
+        <PopoverAnchorContext.Provider value={anchorHost}>
       <PopoverHoldContext.Provider value={hold}>
         {/* Always controlled by `drawn`: the mirror holds the requested
             state (`defaultOpen` included), so base-ui never keeps its own. */}
@@ -189,38 +147,14 @@ function Popover({
           {...props}
         />
       </PopoverHoldContext.Provider>
-        </PopoverTriggerContext.Provider>
-      </SetPopoverTriggerContext.Provider>
-      </PopoverAnchorLostContext.Provider>
+        </PopoverAnchorContext.Provider>
     </PopoverEverOpenedContext.Provider>
     </SheetHostProvider>
   );
 }
 
 function PopoverTrigger({ ref, ...props }: PopoverPrimitive.Trigger.Props) {
-  // Reports the trigger's element to the Popover, for `PopoverContent`'s
-  // steady anchor; the caller's own `ref` still gets it.
-  const setTrigger = React.useContext(SetPopoverTriggerContext);
-  const triggerRef = React.useCallback(
-    (el: HTMLButtonElement | null) => {
-      setTrigger?.(el);
-      let detach = () => {};
-      if (typeof ref === "function") {
-        const cleanup = ref(el);
-        detach = typeof cleanup === "function" ? cleanup : () => void ref(null);
-      } else if (ref) {
-        ref.current = el;
-        detach = () => {
-          ref.current = null;
-        };
-      }
-      return () => {
-        setTrigger?.(null);
-        detach();
-      };
-    },
-    [ref, setTrigger],
-  );
+  const triggerRef = usePopupTriggerRef(PopoverAnchorContext, ref);
   return (
     <PopoverPrimitive.Trigger
       data-slot="popover-trigger"
@@ -313,19 +247,11 @@ function PopoverContent({
   // popup would be invisible.
   const container = usePortalContainer();
   const everOpened = React.useContext(PopoverEverOpenedContext);
-  // Never laid out against an anchor that lost its box (left the document, or
-  // hidden under `display: none`): Floating UI would measure it as an empty
-  // rect at the viewport's origin and throw the panel into the screen's
-  // top-left corner. The panel keeps its last place instead, and the popover
-  // applies its anchor-lost rule (a hidden anchor closes it — see `Popover`).
-  const trigger = React.useContext(PopoverTriggerContext);
-  const onAnchorLost = React.useContext(PopoverAnchorLostContext);
   const positionerRef = React.useRef<HTMLDivElement>(null);
-  const steadyAnchor = useSteadyAnchor(
-    anchor,
-    trigger,
+  const steadyAnchor = usePopupAnchor(
+    PopoverAnchorContext,
     positionerRef,
-    onAnchorLost,
+    anchor,
   );
   const sheet = useSheetForm(phone);
   return (
@@ -335,33 +261,33 @@ function PopoverContent({
         keepMounted={everOpened && !resetOnClose}
       >
         <FocusBoundary>
-        {sheet && (
-          <PopoverPrimitive.Backdrop {...forwarded} className={SHEET_SCRIM} />
-        )}
-        <PopoverPrimitive.Positioner
-          ref={positionerRef}
-          {...forwarded}
-          className={cn(
-            "isolate z-popover outline-none",
-            sheet && SHEET_POSITIONER,
+          {sheet && (
+            <PopoverPrimitive.Backdrop {...forwarded} className={SHEET_SCRIM} />
           )}
-          align={align}
-          alignOffset={alignOffset}
-          side={side}
-          sideOffset={sideOffset}
-          anchor={steadyAnchor}
-          // Never fall back to the perpendicular axis. base-ui's default
-          // (`fallbackAxisSide: "end"`) re-flips a panel clamped to its
-          // `--available-height` whenever its content grows (a row expanding),
-          // and a bottom popover under a top-bar trigger then jumps beside the
-          // trigger at full viewport height. The panel always fits and scrolls
-          // (`OverlayPanel`), so it keeps its side and scrolls instead.
-          collisionAvoidance={{
-            fallbackAxisSide: "none",
-            ...collisionAvoidance,
-          }}
-        >
-          {/* The popup IS the shared panel: base-ui owns the state machine, and
+          <PopoverPrimitive.Positioner
+            ref={positionerRef}
+            {...forwarded}
+            className={cn(
+              "isolate z-popover outline-none",
+              sheet && SHEET_POSITIONER,
+            )}
+            align={align}
+            alignOffset={alignOffset}
+            side={side}
+            sideOffset={sideOffset}
+            anchor={steadyAnchor}
+            // Never fall back to the perpendicular axis. base-ui's default
+            // (`fallbackAxisSide: "end"`) re-flips a panel clamped to its
+            // `--available-height` whenever its content grows (a row expanding),
+            // and a bottom popover under a top-bar trigger then jumps beside the
+            // trigger at full viewport height. The panel always fits and scrolls
+            // (`OverlayPanel`), so it keeps its side and scrolls instead.
+            collisionAvoidance={{
+              fallbackAxisSide: "none",
+              ...collisionAvoidance,
+            }}
+          >
+            {/* The popup IS the shared panel: base-ui owns the state machine, and
             `render` hands it `OverlayPanel` as the element to clone its merged
             props onto (`{...props}` stays BEFORE `render`, and `render` is
             `Omit`ed from the public prop type, so a caller can never replace the

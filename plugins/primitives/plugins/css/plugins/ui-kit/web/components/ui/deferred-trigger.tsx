@@ -61,7 +61,10 @@ function sameSnapshot(a: Snapshot | null, b: Snapshot): boolean {
 }
 
 /** Attaches `ref` to `node`; returns its detach (React 19 ref semantics). */
-function attachRef(ref: Ref<Element> | undefined, node: Element): () => void {
+export function attachRef<E extends Element>(
+  ref: Ref<E> | undefined,
+  node: E,
+): () => void {
   if (!ref) return () => {};
   if (typeof ref === "function") {
     const cleanup = ref(node);

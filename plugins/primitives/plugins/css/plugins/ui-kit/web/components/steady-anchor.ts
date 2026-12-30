@@ -11,8 +11,8 @@ import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presen
  * {@link steadyAnchor} keeps it where it was instead.
  *
  * An anchor HIDDEN under an open popover (a parent popover or dialog closing
- * over it, its tab going to the background) closes the popover — `Popover`'s
- * anchor-lost rule: a panel never floats on for a button the user can no
+ * over it, its tab going to the background) closes the popover — the
+ * anchor-lost rule (`popup-anchor.tsx`): a panel never floats on for a button the user can no
  * longer see. What cannot close that way is filed into
  * {@link popoverAnchorLostSink}: an anchor that left the document (the bug of
  * whoever removed it under an open popover), or a hidden one whose popover is
@@ -65,9 +65,12 @@ function displayNoneAncestor(el: Element): Element | null {
  * An anchor that measures `target`'s element while it has a box, and holds
  * the last rect it measured while it has none — so a popover never re-lays
  * itself out against a vanished element (an empty rect at 0,0: the panel in
- * the screen's top-left corner). Each time the element loses its box the loss
+ * the screen's top-left corner). Once the popover is no longer open
+ * (`isOpen`), it holds that rect whatever the element does: a popover playing
+ * its exit never moves, and an anchor that goes away with it is no loss — the
+ * action that closed it may hide, move or remove its trigger. Each time the element loses its box the loss
  * is handed to `onLost` once (the popover decides what it means — see
- * `Popover`'s anchor-lost rule); it re-arms when the box comes back. A ref
+ * `popup-anchor.tsx`'s anchor-lost rule); it re-arms when the box comes back. A ref
  * target is read at every measurement (falling back to `fallback` while it is
  * empty, as base-ui does), so a ref repointed at a new node is measured as the
  * new node. Refs, not getters, so a render can build one without reading
@@ -77,6 +80,7 @@ export function steadyAnchor(
   target: Element | RefObject<Element | null>,
   fallback: Element | null,
   positionerRef: RefObject<Element | null>,
+  isOpen: () => boolean,
   onLost: (fault: PopoverAnchorLostFault) => void,
 ): SteadyAnchor {
   const resolve = () =>
@@ -88,6 +92,7 @@ export function steadyAnchor(
       return resolve() ?? undefined;
     },
     getBoundingClientRect() {
+      if (lastGood && !isOpen()) return lastGood;
       const el = resolve();
       if (!el) return lastGood ?? new DOMRect();
       const cause = boxCause(el);
@@ -133,27 +138,28 @@ export function useSteadyAnchor(
   anchor: PositionerAnchor,
   trigger: Element | null,
   positionerRef: RefObject<Element | null>,
+  isOpen: () => boolean,
   onLost: (fault: PopoverAnchorLostFault) => void,
 ): PositionerAnchor {
   return useMemo(() => {
     // No anchor (`null` included, as base-ui reads it): the trigger.
     if (anchor == null)
       return trigger
-        ? steadyAnchor(trigger, null, positionerRef, onLost)
+        ? steadyAnchor(trigger, null, positionerRef, isOpen, onLost)
         : anchor;
     if (isElement(anchor))
-      return steadyAnchor(anchor, null, positionerRef, onLost);
+      return steadyAnchor(anchor, null, positionerRef, isOpen, onLost);
     if (typeof anchor === "function") {
       // Base-ui calls it once per open; one steady anchor per call.
       return () => {
         const resolved = anchor();
         if (resolved !== null && !isElement(resolved)) return resolved;
         const el = resolved ?? trigger;
-        return el && steadyAnchor(el, null, positionerRef, onLost);
+        return el && steadyAnchor(el, null, positionerRef, isOpen, onLost);
       };
     }
     if ("current" in anchor)
-      return steadyAnchor(anchor, trigger, positionerRef, onLost);
+      return steadyAnchor(anchor, trigger, positionerRef, isOpen, onLost);
     return anchor;
-  }, [anchor, trigger, positionerRef, onLost]);
+  }, [anchor, trigger, positionerRef, isOpen, onLost]);
 }

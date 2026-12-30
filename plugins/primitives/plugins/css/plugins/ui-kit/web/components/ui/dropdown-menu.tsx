@@ -5,6 +5,12 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
 import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/portal-forward";
+import {
+  createPopupAnchorContext,
+  usePopupAnchor,
+  usePopupAnchorHost,
+  usePopupTriggerRef,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-anchor";
 import { usePopupOpenMirror } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-open-mirror";
 import { useFrameFocusDismiss } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/frame-focus-dismiss";
 import { useHoldDragDismiss } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/hold-drag-dismiss";
@@ -40,6 +46,9 @@ import { useActionDone } from "@plugins/primitives/plugins/action-presentation/p
 const chevronRightIcon = symbol("chevron-right");
 const checkIcon = symbol("check");
 
+/** What a menu or a submenu is placed against — see `popup-anchor.tsx`. */
+const MenuAnchorContext = createPopupAnchorContext();
+
 function DropdownMenu({
   open,
   defaultOpen,
@@ -72,16 +81,19 @@ function DropdownMenu({
     () => ({ open: isOpen, close: () => closeVia(actionsRef) }),
     [isOpen, actionsRef],
   );
+  const anchorHost = usePopupAnchorHost({ open: isOpen, actionsRef });
   return (
     <SheetHostProvider value={sheetHost}>
-      <MenuPrimitive.Root
-        data-slot="dropdown-menu"
-        open={open}
-        defaultOpen={defaultOpen}
-        onOpenChange={handleOpenChange}
-        actionsRef={actionsRef}
-        {...props}
-      />
+      <MenuAnchorContext.Provider value={anchorHost}>
+        <MenuPrimitive.Root
+          data-slot="dropdown-menu"
+          open={open}
+          defaultOpen={defaultOpen}
+          onOpenChange={handleOpenChange}
+          actionsRef={actionsRef}
+          {...props}
+        />
+      </MenuAnchorContext.Provider>
     </SheetHostProvider>
   );
 }
@@ -102,8 +114,15 @@ function DropdownMenuPortal({
   );
 }
 
-function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
-  return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
+function DropdownMenuTrigger({ ref, ...props }: MenuPrimitive.Trigger.Props) {
+  const triggerRef = usePopupTriggerRef(MenuAnchorContext, ref);
+  return (
+    <MenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      {...props}
+      ref={triggerRef}
+    />
+  );
 }
 
 function DropdownMenuContent({
@@ -157,52 +176,56 @@ function DropdownMenuContent({
   // Inside a PortalHost (a fullscreen region), draw there: under `body` the
   // popup would be invisible.
   const container = usePortalContainer();
+  const positionerRef = React.useRef<HTMLDivElement>(null);
+  const steadyAnchor = usePopupAnchor(MenuAnchorContext, positionerRef);
   return (
     <MenuSurfaceProvider value={true}>
       <MenuPrimitive.Portal container={container}>
         <FocusBoundary>
-        {sheet && (
-          <MenuPrimitive.Backdrop {...forwarded} className={SHEET_SCRIM} />
-        )}
-        <MenuPrimitive.Positioner
-          {...forwarded}
-          className={cn(
-            "isolate z-popover outline-none",
-            sheet && SHEET_POSITIONER,
+          {sheet && (
+            <MenuPrimitive.Backdrop {...forwarded} className={SHEET_SCRIM} />
           )}
-          align={align}
-          alignOffset={alignOffset}
-          side={side}
-          sideOffset={sideOffset}
-        >
-          {/* The popup IS the shared panel: base-ui owns the state machine, and
+          <MenuPrimitive.Positioner
+            ref={positionerRef}
+            anchor={steadyAnchor}
+            {...forwarded}
+            className={cn(
+              "isolate z-popover outline-none",
+              sheet && SHEET_POSITIONER,
+            )}
+            align={align}
+            alignOffset={alignOffset}
+            side={side}
+            sideOffset={sideOffset}
+          >
+            {/* The popup IS the shared panel: base-ui owns the state machine, and
             `render` hands it `OverlayPanel` as the element to clone its merged
             props onto (`{...props}` stays BEFORE `render`, and `render` is
             `Omit`ed from the public prop type, so a caller can never replace the
             panel). Chrome, geometry, viewport fit and the content-context resets
             all live in one place — see `overlay-panel.tsx`. */}
-          <MenuPrimitive.Popup
-            data-slot="dropdown-menu-content"
-            {...props}
-            render={
-              <OverlayPanel
-                width={width}
-                // The menu part: the body stands on the menu's fill edge and
-                // owes nothing, so the rows (`px-row` is their own pad), the
-                // header and every separator find their edge through the edge
-                // protocol.
-                // No `padding`: a menu's inset is the part's.
-                surface="menu"
-                maxHeight={maxHeight}
-                header={header}
-                {...(sheet ? { sheet: "popup" as const } : {})}
-                className={className}
-              >
-                {children}
-              </OverlayPanel>
-            }
-          />
-        </MenuPrimitive.Positioner>
+            <MenuPrimitive.Popup
+              data-slot="dropdown-menu-content"
+              {...props}
+              render={
+                <OverlayPanel
+                  width={width}
+                  // The menu part: the body stands on the menu's fill edge and
+                  // owes nothing, so the rows (`px-row` is their own pad), the
+                  // header and every separator find their edge through the edge
+                  // protocol.
+                  // No `padding`: a menu's inset is the part's.
+                  surface="menu"
+                  maxHeight={maxHeight}
+                  header={header}
+                  {...(sheet ? { sheet: "popup" as const } : {})}
+                  className={className}
+                >
+                  {children}
+                </OverlayPanel>
+              }
+            />
+          </MenuPrimitive.Positioner>
         </FocusBoundary>
       </MenuPrimitive.Portal>
     </MenuSurfaceProvider>
@@ -461,19 +484,22 @@ function DropdownMenuSub({
     () => ({ open: isOpen, close: () => closeVia(actionsRef) }),
     [isOpen],
   );
+  const anchorHost = usePopupAnchorHost({ open: isOpen, actionsRef });
   return (
     <SheetHostProvider value={sheetHost}>
-      <MenuPrimitive.SubmenuRoot
-        data-slot="dropdown-menu-sub"
-        open={open}
-        defaultOpen={defaultOpen}
-        onOpenChange={(next, details) => {
-          setOwnOpen(next);
-          onOpenChange?.(next, details);
-        }}
-        actionsRef={actionsRef}
-        {...props}
-      />
+      <MenuAnchorContext.Provider value={anchorHost}>
+        <MenuPrimitive.SubmenuRoot
+          data-slot="dropdown-menu-sub"
+          open={open}
+          defaultOpen={defaultOpen}
+          onOpenChange={(next, details) => {
+            setOwnOpen(next);
+            onOpenChange?.(next, details);
+          }}
+          actionsRef={actionsRef}
+          {...props}
+        />
+      </MenuAnchorContext.Provider>
     </SheetHostProvider>
   );
 }
@@ -482,10 +508,12 @@ function DropdownMenuSubTrigger({
   className,
   inset,
   children,
+  ref,
   ...props
 }: MenuPrimitive.SubmenuTrigger.Props & {
   inset?: boolean;
 }) {
+  const triggerRef = usePopupTriggerRef(MenuAnchorContext, ref);
   return (
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
@@ -497,6 +525,7 @@ function DropdownMenuSubTrigger({
         className,
       )}
       {...props}
+      ref={triggerRef}
     >
       {children}
       <span className={MENU_ROW_TRAIL}>

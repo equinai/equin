@@ -2,6 +2,7 @@
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { FocusBoundary } from "@plugins/primitives/plugins/dom/plugins/focus-group/plugins/boundary/web";
+import { useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
@@ -9,6 +10,12 @@ import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins
 import { OverlayBoundary } from "@plugins/primitives/plugins/overlay/plugins/overlay-boundary/web";
 import { usePortalContainer } from "@plugins/primitives/plugins/overlay/plugins/portal-host/web";
 import { OverlayPanel } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/overlay-panel";
+import {
+  createPopupAnchorContext,
+  usePopupAnchor,
+  usePopupAnchorHost,
+  usePopupTriggerRef,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-anchor";
 import { usePinOnClick } from "./use-pin-on-click";
 import { useLongPressOpen } from "./use-long-press-open";
 import { DeferredTrigger } from "./deferred-trigger";
@@ -76,12 +83,44 @@ function TooltipProvider({
   );
 }
 
-function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+/** What a tooltip is placed against — see `popup-anchor.tsx`. */
+const TooltipAnchorContext = createPopupAnchorContext();
+
+function Tooltip({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: Omit<TooltipPrimitive.Root.Props, "actionsRef">) {
+  const [ownOpen, setOwnOpen] = useState(defaultOpen ?? false);
+  const actionsRef = useRef<TooltipPrimitive.Root.Actions | null>(null);
+  const anchorHost = usePopupAnchorHost({ open: open ?? ownOpen, actionsRef });
+  return (
+    <TooltipAnchorContext.Provider value={anchorHost}>
+      <TooltipPrimitive.Root
+        data-slot="tooltip"
+        open={open}
+        defaultOpen={defaultOpen}
+        onOpenChange={(next, details) => {
+          setOwnOpen(next);
+          onOpenChange?.(next, details);
+        }}
+        actionsRef={actionsRef}
+        {...props}
+      />
+    </TooltipAnchorContext.Provider>
+  );
 }
 
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+function TooltipTrigger({ ref, ...props }: TooltipPrimitive.Trigger.Props) {
+  const triggerRef = usePopupTriggerRef(TooltipAnchorContext, ref);
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      {...props}
+      ref={triggerRef}
+    />
+  );
 }
 
 function TooltipContent({
@@ -103,34 +142,38 @@ function TooltipContent({
   // Inside a PortalHost (a fullscreen region), draw there: under `body` the
   // popup would be invisible.
   const container = usePortalContainer();
+  const positionerRef = useRef<HTMLDivElement>(null);
+  const steadyAnchor = usePopupAnchor(TooltipAnchorContext, positionerRef);
   return (
     <TooltipPrimitive.Portal container={container}>
       <FocusBoundary>
-      <TooltipPrimitive.Positioner
-        {...forwarded}
-        align={align}
-        alignOffset={alignOffset}
-        side={side}
-        sideOffset={sideOffset}
-        className="isolate z-popover"
-      >
-        <TooltipPrimitive.Popup
-          data-slot="tooltip-content"
-          className={cn(
-            // The chrome is the theme's (overlay token group: fill, ink, ring,
-            // corners, padding, shadow, distance, arrow — app.css); the words
-            // are the theme's role (`TOOLTIP_ROLE_CLASS`). It appears at
-            // once: no entry animation.
-            "z-popover inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-xs rounded-tooltip bg-tooltip p-tooltip text-caption text-tooltip-foreground shadow-tooltip inset-ring inset-ring-tooltip-border tooltip-offset has-data-[slot=kbd]:pr-xs **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-popover **:data-[slot=kbd]:rounded-sm",
-            TOOLTIP_TYPE,
-            className,
-          )}
-          {...props}
+        <TooltipPrimitive.Positioner
+          ref={positionerRef}
+          anchor={steadyAnchor}
+          {...forwarded}
+          align={align}
+          alignOffset={alignOffset}
+          side={side}
+          sideOffset={sideOffset}
+          className="isolate z-popover"
         >
-          <OverlayBoundary>{children}</OverlayBoundary>
-          <TooltipPrimitive.Arrow className="z-popover tooltip-arrow translate-y-[calc(-50%-2px)] rotate-45 rounded-sm bg-tooltip fill-tooltip data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
-        </TooltipPrimitive.Popup>
-      </TooltipPrimitive.Positioner>
+          <TooltipPrimitive.Popup
+            data-slot="tooltip-content"
+            className={cn(
+              // The chrome is the theme's (overlay token group: fill, ink, ring,
+              // corners, padding, shadow, distance, arrow — app.css); the words
+              // are the theme's role (`TOOLTIP_ROLE_CLASS`). It appears at
+              // once: no entry animation.
+              "z-popover inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-xs rounded-tooltip bg-tooltip p-tooltip text-caption text-tooltip-foreground shadow-tooltip inset-ring inset-ring-tooltip-border tooltip-offset has-data-[slot=kbd]:pr-xs **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-popover **:data-[slot=kbd]:rounded-sm",
+              TOOLTIP_TYPE,
+              className,
+            )}
+            {...props}
+          >
+            <OverlayBoundary>{children}</OverlayBoundary>
+            <TooltipPrimitive.Arrow className="z-popover tooltip-arrow translate-y-[calc(-50%-2px)] rotate-45 rounded-sm bg-tooltip fill-tooltip data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+          </TooltipPrimitive.Popup>
+        </TooltipPrimitive.Positioner>
       </FocusBoundary>
     </TooltipPrimitive.Portal>
   );
@@ -165,31 +208,38 @@ function TooltipCardContent({
   }) {
   const forwarded = usePortalForwardedAttrs();
   const container = usePortalContainer();
+  const positionerRef = useRef<HTMLDivElement>(null);
+  const steadyAnchor = usePopupAnchor(
+    TooltipAnchorContext,
+    positionerRef,
+    anchor,
+  );
   return (
     <TooltipPrimitive.Portal container={container}>
       <FocusBoundary>
-      <TooltipPrimitive.Positioner
-        {...forwarded}
-        anchor={anchor}
-        align={align}
-        side={side}
-        sideOffset={sideOffset}
-        className="isolate z-popover"
-      >
-        <TooltipPrimitive.Popup
-          data-slot="tooltip-card"
-          {...props}
-          render={
-            <OverlayPanel
-              width={wide ? "card-wide" : "card"}
-              surface="tooltip-card"
-              scroll={false}
-            >
-              {children}
-            </OverlayPanel>
-          }
-        />
-      </TooltipPrimitive.Positioner>
+        <TooltipPrimitive.Positioner
+          ref={positionerRef}
+          anchor={steadyAnchor}
+          {...forwarded}
+          align={align}
+          side={side}
+          sideOffset={sideOffset}
+          className="isolate z-popover"
+        >
+          <TooltipPrimitive.Popup
+            data-slot="tooltip-card"
+            {...props}
+            render={
+              <OverlayPanel
+                width={wide ? "card-wide" : "card"}
+                surface="tooltip-card"
+                scroll={false}
+              >
+                {children}
+              </OverlayPanel>
+            }
+          />
+        </TooltipPrimitive.Positioner>
       </FocusBoundary>
     </TooltipPrimitive.Portal>
   );

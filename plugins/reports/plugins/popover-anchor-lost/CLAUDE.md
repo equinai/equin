@@ -6,12 +6,12 @@ under `display: none`. Floating UI measures such an element as an empty rect
 at the viewport's origin, so the panel used to jump to the screen's top-left
 corner (the Wish popover did, with no reproduction).
 
-ui-kit's `PopoverContent` positions through a steady anchor
+ui-kit's popups position through a steady anchor
 (`ui-kit/web/components/steady-anchor.ts`): it measures the real element while
 it has a box and keeps the last rect while it has none, so the panel stays
 where it was. A HIDDEN anchor (still in the document, `display: none` on it or
 an ancestor — a parent popover or dialog closing over it, its tab going to the
-background) then closes its popover: `Popover`'s anchor-lost rule, so no panel
+background) then closes its popover: ui-kit's anchor-lost rule (`popup-anchor.tsx`, shared by menus, selects and tooltips), so no panel
 floats on for a button the user can no longer see, whoever hid it. What cannot
 close that way — an anchor that left the document (perhaps a trigger mid-
 remount), or a hidden one whose popover is held open (`useHoldPopoverOpen`) —

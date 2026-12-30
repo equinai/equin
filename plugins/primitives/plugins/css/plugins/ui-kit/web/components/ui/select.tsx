@@ -11,6 +11,12 @@ import {
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/lib/utils";
 import { useUnownedScroller } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
 import { usePortalForwardedAttrs } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/portal-forward";
+import {
+  createPopupAnchorContext,
+  usePopupAnchor,
+  usePopupAnchorHost,
+  usePopupTriggerRef,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-anchor";
 import { usePopupOpenMirror } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/popup-open-mirror";
 import { OverlayPanel } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/overlay-panel";
 import {
@@ -38,6 +44,9 @@ const keyboardArrowDownIcon = symbol("keyboard-arrow-down");
 const checkIcon = symbol("check");
 const keyboardArrowUpIcon = symbol("keyboard-arrow-up");
 
+/** What a listbox is placed against — see `popup-anchor.tsx`. */
+const SelectAnchorContext = createPopupAnchorContext();
+
 // Kept generic over base-ui's own `<Value, Multiple>` params: this was a bare
 // `const Select = SelectPrimitive.Root` alias, and a non-generic wrapper would
 // silently erase value inference for every consumer selecting object values.
@@ -60,8 +69,10 @@ function Select<Value, Multiple extends boolean | undefined = false>({
     () => ({ open: isOpen, close: () => closeVia(actionsRef) }),
     [isOpen],
   );
+  const anchorHost = usePopupAnchorHost({ open: isOpen, actionsRef });
   return (
     <SheetHostProvider value={sheetHost}>
+      <SelectAnchorContext.Provider value={anchorHost}>
       <SelectPrimitive.Root<Value, Multiple>
         open={open}
         defaultOpen={defaultOpen}
@@ -69,6 +80,7 @@ function Select<Value, Multiple extends boolean | undefined = false>({
         actionsRef={actionsRef}
         {...props}
       />
+      </SelectAnchorContext.Provider>
     </SheetHostProvider>
   );
 }
@@ -98,8 +110,10 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
 function SelectTrigger({
   className,
   children,
+  ref,
   ...props
 }: SelectPrimitive.Trigger.Props & DensityControlled) {
+  const triggerRef = usePopupTriggerRef(SelectAnchorContext, ref);
   // The same ambient field bundle as `Input` (`fieldSizeClassFor`): height,
   // inline padding, gap and text follow the control density, so a select sits
   // level with the buttons and inputs in its row. The compact sizes clamp their
@@ -117,6 +131,7 @@ function SelectTrigger({
         className,
       )}
       {...props}
+      ref={triggerRef}
     >
       {children}
       <SelectPrimitive.Icon
@@ -190,6 +205,8 @@ function SelectContent({
   // Inside a PortalHost (a fullscreen region), draw there: under `body` the
   // popup would be invisible.
   const container = usePortalContainer();
+  const positionerRef = React.useRef<HTMLDivElement>(null);
+  const steadyAnchor = usePopupAnchor(SelectAnchorContext, positionerRef);
   return (
     <MenuSurfaceProvider value={true}>
       <SelectPrimitive.Portal container={container}>
@@ -198,6 +215,8 @@ function SelectContent({
           <SelectPrimitive.Backdrop {...forwarded} className={SHEET_SCRIM} />
         )}
         <SelectPrimitive.Positioner
+            ref={positionerRef}
+            anchor={steadyAnchor}
           {...forwarded}
           side={side}
           sideOffset={sideOffset}

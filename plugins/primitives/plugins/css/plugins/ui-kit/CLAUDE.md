@@ -333,6 +333,20 @@ boundary-legal barrel and the dependency is visible to the boundary checker.
 (only `cn` reads the registry; the `app-css-utilities-in-sync` check reads `app.css`
 via the codegen generator).
 
+## A popup is placed by `popup-anchor`, and never moves while closing
+
+base-ui's positioner measures the trigger again whenever it moves, resizes or
+vanishes, also during the popup's exit, and an element with no box measures as
+an empty rect at 0,0. A pick in a menu opened from a `⋯` panel hides the
+trigger as the menu closes, so the menu was drawn in the top-left corner for a
+frame. Every popup here (popover, menu, submenu, select, tooltip) is therefore
+placed through `web/components/popup-anchor.tsx`: the root provides
+`usePopupAnchorHost`, the trigger takes `usePopupTriggerRef`, the positioner
+takes `usePopupAnchor`. Two rules: once closing, it holds its last place
+whatever its trigger does; while open, a trigger hidden under `display: none`
+closes it, and one that left the document is filed (`popoverAnchorLostSink`).
+A new popup host wires the same three.
+
 ## A closing popup never takes focus back (patched base-ui)
 
 `patches/@base-ui%2Freact@*.patch` changes one line of base-ui's

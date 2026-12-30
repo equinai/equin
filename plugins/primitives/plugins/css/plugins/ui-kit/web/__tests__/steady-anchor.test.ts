@@ -15,13 +15,19 @@ import {
 afterEach(() => {
   document.body.innerHTML = "";
   faults = [];
+  open = true;
 });
 
 let faults: PopoverAnchorLostFault[] = [];
+let open = true;
 
 function steadyAnchor(target: Element) {
-  return makeSteadyAnchor(target, null, { current: null }, (f) =>
-    faults.push(f),
+  return makeSteadyAnchor(
+    target,
+    null,
+    { current: null },
+    () => open,
+    (f) => faults.push(f),
   );
 }
 
@@ -80,5 +86,32 @@ describe("steadyAnchor", () => {
     btn.remove();
     expect(anchor.getBoundingClientRect().x).toBe(10);
     expect(faults[0]).toMatchObject({ cause: "detached", hiddenBy: null });
+  });
+
+  it("holds still while closing, whatever the anchor does, and reports nothing", () => {
+    const btn = document.body.appendChild(document.createElement("button"));
+    boxed(btn, new DOMRect(46, 330, 20, 20));
+    const anchor = steadyAnchor(btn);
+    anchor.getBoundingClientRect();
+    open = false;
+    boxed(btn, new DOMRect(0, 0, 0, 0));
+    expect(anchor.getBoundingClientRect().y).toBe(330);
+    boxed(btn, null);
+    expect(anchor.getBoundingClientRect().y).toBe(330);
+    btn.remove();
+    expect(anchor.getBoundingClientRect().y).toBe(330);
+    expect(faults).toHaveLength(0);
+  });
+
+  it("measures afresh once open again", () => {
+    const btn = document.body.appendChild(document.createElement("button"));
+    boxed(btn, new DOMRect(10, 10, 5, 5));
+    const anchor = steadyAnchor(btn);
+    anchor.getBoundingClientRect();
+    open = false;
+    boxed(btn, new DOMRect(90, 10, 5, 5));
+    expect(anchor.getBoundingClientRect().x).toBe(10);
+    open = true;
+    expect(anchor.getBoundingClientRect().x).toBe(90);
   });
 });
