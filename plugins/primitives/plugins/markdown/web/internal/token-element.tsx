@@ -27,7 +27,10 @@ function anchoredPattern(family: TokenFamily): RegExp {
  * a pattern that no longer matches the token whole, or a read that answers
  * `null` all draw the characters as they were written.
  *
- * Copies as its characters (`copiesAsText`), and a read that throws stays in
+ * An inline chip copies as its characters (`copiesAsText`), selected as one
+ * unit. A block does not: it shows its text to be read, so that text selects
+ * and copies like any other (the declaration would hide its highlight and copy
+ * the whole token for a few words of it). A read that throws stays in
  * its own boundary instead of taking the message down.
  */
 export function TokenElement(props: Record<string, unknown>) {
@@ -46,7 +49,7 @@ export function TokenElement(props: Record<string, unknown>) {
       className: block ? "my-flow-block" : "contents",
       "data-family": familyId,
       "data-vstart": vstart,
-      ...copiesAsText(token),
+      ...(block ? null : copiesAsText(token)),
     },
     <PluginErrorBoundary label={`token:${String(familyId)}`}>
       {drawn}

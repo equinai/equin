@@ -18,7 +18,7 @@ import {
   FoldMotion,
   useCollapsible,
 } from "@plugins/primitives/plugins/collapsible/web";
-import { selectionIsCollapsed } from "@plugins/primitives/plugins/dom/plugins/dom-selection/web";
+import { clickSelectedText } from "@plugins/primitives/plugins/dom/plugins/dom-selection/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import {
@@ -186,7 +186,7 @@ function FlagItem({ item }: { item: NormalizedItem }) {
         className="cursor-pointer rounded-sm hover:bg-warning/10"
         onClick={(e) => {
           if (e.target instanceof Element && e.target.closest("button")) return;
-          if (!selectionIsCollapsed()) return;
+          if (clickSelectedText(e)) return;
           toggle();
         }}
       >

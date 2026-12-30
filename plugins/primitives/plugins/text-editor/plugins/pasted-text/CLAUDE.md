@@ -62,7 +62,7 @@ since both are a `TextEditor`. Design: prototype `proto-1795704843-weeth6`.
 - Description: A large paste (10+ lines or 1000+ characters) in any text editor becomes a pasted block: a folded box with a 'Pasted log / code / JSON / text' header and its line count, unfolding on click to its editable text, with Copy, Delete and Expand-to-plain-text on hover. It is sent as a <pasted_content> tag (so the agent knows the text was pasted) and drawn back as the same block, read-only, in sent messages.
 - Web:
   - Contributes: `TextEditorSlots.Plugin` → `PastedTextPastePlugin`
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×3
     - `primitives/collapsible` ×2
     - `primitives/hover-reveal` ×2
@@ -76,6 +76,7 @@ since both are a `TextEditor`. Design: prototype `proto-1795704843-weeth6`.
     - `primitives/css/spacing.Inset`
     - `primitives/css/text.Text`
     - `primitives/css/yield.yieldClass`
+    - `primitives/dom/dom-selection.clickSelectedText`
     - `primitives/icon-button.IconButton`
     - `primitives/latest-ref.useLatestRef`
     - `primitives/text-editor/token-extension.registerTokenFamily`

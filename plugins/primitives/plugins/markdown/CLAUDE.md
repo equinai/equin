@@ -46,7 +46,7 @@ block's blank lines as paragraphs), and no walk over the rendered text can put
 it back together. `internal/token-claims.ts` masks each token at EQUAL length
 with an inert private-use run naming its claim, so every parse offset is the
 source offset; one pass after the parse turns a run in prose into a token
-element (`TokenElement`, `copiesAsText`, its own boundary; a `block`-layout
+element (`TokenElement`, its own boundary; `copiesAsText` for an inline chip — a `block`-layout token selects and copies as the text it shows; a `block`-layout
 token is lifted out of its paragraph) and puts the characters back anywhere
 the source is verbatim (code, raw HTML, a link). `untrusted` claims nothing.
 A source already holding those private-use characters is not claimed at all.

@@ -13,6 +13,10 @@ nothing, not React, not Lexical, not the floating-surface primitive.
 - `hasBox(rect)` → `boolean` — `rect.width !== 0 || rect.height !== 0`.
 - `selectionIsCollapsed()` → `boolean` — whether the user has nothing
   highlighted right now (no selection, no range, or a collapsed one).
+- `clickSelectedText(event)` → `boolean` — whether the click being handled ended
+  a text selection (the browser sends a `click` after a drag). A box of
+  selectable text with an `onClick` returns early on it; a focused text field
+  inside the box counts, whose selection `selectionIsCollapsed()` cannot see.
 
 ## The three-part guard is why this exists
 
@@ -135,7 +139,7 @@ need no guard; `getRangeAt` is the one read that does.
 
 ## Plugin reference
 
-- Description: The one sanctioned home for the guarded document-selection read: selectionRange() states the three-part guard (no selection → rangeCount 0 → getRangeAt(0) throwing IndexSizeError) that four hand-rolled copies each remembered a different subset of, selectionRect() is that range's bounding rect, hasBox(rect) is the one statement of 'a rect with no box is not an anchor', and selectionIsCollapsed() answers 'does the user have anything highlighted right now' — the question Lexical's model gets wrong for a whole task after a one-step selection gesture — and caretAtPoint(x, y) where a click at a point lands in the text (caretRangeFromPoint, or Firefox's caretPositionFromPoint). Named for the DOM selection to keep it apart from Lexical's model $getSelection; owns the range read too, since a copy handler wants the range for its content, not its geometry.
+- Description: The one sanctioned home for the guarded document-selection read: selectionRange() states the three-part guard (no selection → rangeCount 0 → getRangeAt(0) throwing IndexSizeError) that four hand-rolled copies each remembered a different subset of, selectionRect() is that range's bounding rect, hasBox(rect) is the one statement of 'a rect with no box is not an anchor', and selectionIsCollapsed() answers 'does the user have anything highlighted right now' — the question Lexical's model gets wrong for a whole task after a one-step selection gesture — clickSelectedText(event) whether the click being handled ended a text selection (a drag over the text), so a clickable box of text leaves it alone, and caretAtPoint(x, y) where a click at a point lands in the text (caretRangeFromPoint, or Firefox's caretPositionFromPoint). Named for the DOM selection to keep it apart from Lexical's model $getSelection; owns the range read too, since a copy handler wants the range for its content, not its geometry.
 - Cross-plugin:
   - Imported by:
     - `conversations/conversation-view/jsonl-viewer/assistant-text`
@@ -145,12 +149,14 @@ need no guard; `getRangeAt` is the one read that does.
     - `primitives/diff-view`
     - `primitives/dom/copy-source-text`
     - `primitives/text-editor/caret-trigger`
+    - `primitives/text-editor/pasted-text`
 - Exemptions:
   - Exempts itself from: `dom-selection-safety/no-raw-selection-range` — `web/internal/dom-selection.ts` (sanctioned)
 - Web:
   - Exports (types): `DomCaret`
   - Exports (values):
     - `caretAtPoint`
+    - `clickSelectedText`
     - `hasBox`
     - `selectionIsCollapsed`
     - `selectionRange`

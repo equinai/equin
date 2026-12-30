@@ -28836,7 +28836,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/css/spacing.Stack`
                       - `primitives/css/text.Text`
                       - `primitives/css/ui-kit.cn`
-                      - `primitives/dom/dom-selection.selectionIsCollapsed`
+                      - `primitives/dom/dom-selection.clickSelectedText`
                       - `ui/icons.Icon`
                   - Cross-plugin:
                     - Uses tokens:
@@ -68423,7 +68423,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `COLOR_SCHEME_PARAM`
               - `readDocumentColorScheme`
               - `withColorSchemeFlag`
-        - **`dom-selection`** — The one sanctioned home for the guarded document-selection read: selectionRange() states the three-part guard (no selection → rangeCount 0 → getRangeAt(0) throwing IndexSizeError) that four hand-rolled copies each remembered a different subset of, selectionRect() is that range's bounding rect, hasBox(rect) is the one statement of 'a rect with no box is not an anchor', and selectionIsCollapsed() answers 'does the user have anything highlighted right now' — the question Lexical's model gets wrong for a whole task after a one-step selection gesture — and caretAtPoint(x, y) where a click at a point lands in the text (caretRangeFromPoint, or Firefox's caretPositionFromPoint). Named for the DOM selection to keep it apart from Lexical's model $getSelection; owns the range read too, since a copy handler wants the range for its content, not its geometry.
+        - **`dom-selection`** — The one sanctioned home for the guarded document-selection read: selectionRange() states the three-part guard (no selection → rangeCount 0 → getRangeAt(0) throwing IndexSizeError) that four hand-rolled copies each remembered a different subset of, selectionRect() is that range's bounding rect, hasBox(rect) is the one statement of 'a rect with no box is not an anchor', and selectionIsCollapsed() answers 'does the user have anything highlighted right now' — the question Lexical's model gets wrong for a whole task after a one-step selection gesture — clickSelectedText(event) whether the click being handled ended a text selection (a drag over the text), so a clickable box of text leaves it alone, and caretAtPoint(x, y) where a click at a point lands in the text (caretRangeFromPoint, or Firefox's caretPositionFromPoint). Named for the DOM selection to keep it apart from Lexical's model $getSelection; owns the range read too, since a copy handler wants the range for its content, not its geometry.
           - Cross-plugin:
             - Imported by:
               - `conversations/conversation-view/jsonl-viewer/assistant-text`
@@ -68433,12 +68433,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/diff-view`
               - `primitives/dom/copy-source-text`
               - `primitives/text-editor/caret-trigger`
+              - `primitives/text-editor/pasted-text`
           - Exemptions:
             - Exempts itself from: `dom-selection-safety/no-raw-selection-range` — `web/internal/dom-selection.ts` (sanctioned)
           - Web:
             - Exports (types): `DomCaret`
             - Exports (values):
               - `caretAtPoint`
+              - `clickSelectedText`
               - `hasBox`
               - `selectionIsCollapsed`
               - `selectionRange`
@@ -74226,7 +74228,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`pasted-text`** — A large paste (10+ lines or 1000+ characters) in any text editor becomes a pasted block: a folded box with a 'Pasted log / code / JSON / text' header and its line count, unfolding on click to its editable text, with Copy, Delete and Expand-to-plain-text on hover. It is sent as a <pasted_content> tag (so the agent knows the text was pasted) and drawn back as the same block, read-only, in sent messages.
           - Web:
             - Contributes: `TextEditorSlots.Plugin` → `PastedTextPastePlugin`
-            - Uses: 22 symbols — full list in [`plugins/primitives/plugins/text-editor/plugins/pasted-text/REFERENCE.md`](../plugins/primitives/plugins/text-editor/plugins/pasted-text/REFERENCE.md)
+            - Uses: 23 symbols — full list in [`plugins/primitives/plugins/text-editor/plugins/pasted-text/REFERENCE.md`](../plugins/primitives/plugins/text-editor/plugins/pasted-text/REFERENCE.md)
               - `primitives/css/ui-kit` ×3
               - `primitives/collapsible` ×2
               - `primitives/hover-reveal` ×2
@@ -74240,6 +74242,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Inset`
               - `primitives/css/text.Text`
               - `primitives/css/yield.yieldClass`
+              - `primitives/dom/dom-selection.clickSelectedText`
               - `primitives/icon-button.IconButton`
               - `primitives/latest-ref.useLatestRef`
               - `primitives/text-editor/token-extension.registerTokenFamily`

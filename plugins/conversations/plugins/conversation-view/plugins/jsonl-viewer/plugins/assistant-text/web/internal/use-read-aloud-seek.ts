@@ -1,7 +1,7 @@
 import type { MouseEvent, RefObject } from "react";
 import {
   caretAtPoint,
-  selectionIsCollapsed,
+  clickSelectedText,
 } from "@plugins/primitives/plugins/dom/plugins/dom-selection/web";
 import { sentenceAtCaret } from "./paint-read-aloud";
 import type { ReadAloudMark } from "./read-aloud";
@@ -37,7 +37,7 @@ export function useReadAloudSeek(
         return;
       if (!(e.target instanceof Element) || e.target.closest(OWN_CLICK)) return;
       // A drag that selected text is a selection, not a jump.
-      if (!selectionIsCollapsed()) return;
+      if (clickSelectedText(e)) return;
       const el = ref.current;
       const caret = caretAtPoint(e.clientX, e.clientY);
       if (!el || !caret || !el.contains(caret.node)) return;

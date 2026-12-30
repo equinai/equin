@@ -24,6 +24,7 @@ import {
   FoldMotion,
   useCollapsible,
 } from "@plugins/primitives/plugins/collapsible/web";
+import { clickSelectedText } from "@plugins/primitives/plugins/dom/plugins/dom-selection/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
@@ -87,7 +88,9 @@ export function PastedTextBlock({
       contentEditable={false}
     >
       <Inset l="sm" r="xs" y="2xs">
-        <Line className="gap-xs">
+        {/* Chrome, not text: a selection running over the block copies what was
+            pasted, without the label and the count. */}
+        <Line className="gap-xs select-none">
           <Line
             as="button"
             className={cn(
@@ -147,7 +150,15 @@ export function PastedTextBlock({
             // the header does (the header button is the keyboard's trigger).
             // While composing, the click also lands the caret where it fell:
             // the same editor, unfolding around it.
-            onClick={open ? undefined : toggle}
+            // A drag that selected some of it is a selection to copy: the text
+            // stays put under it.
+            onClick={
+              open
+                ? undefined
+                : (e) => {
+                    if (!clickSelectedText(e)) toggle();
+                  }
+            }
             // Editable (inside the prompt editor): a press on the box around
             // its text field must not move the focus out of the editor to this
             // scroller. Read-only (a sent message): it takes the focus like any

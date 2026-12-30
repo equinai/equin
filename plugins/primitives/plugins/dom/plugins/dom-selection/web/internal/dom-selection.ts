@@ -113,6 +113,31 @@ export function selectionIsCollapsed(): boolean {
   return range === null || range.collapsed;
 }
 
+/**
+ * Whether the click being handled ended a text selection — a drag over the
+ * text, a double-click's word — rather than being a plain click. The browser
+ * sends a `click` after a drag too, so a box of selectable text whose click
+ * does something (unfolds it, jumps to it) asks this first and does nothing.
+ *
+ * A plain click has already dropped the old selection by the time its `click`
+ * fires, so what is highlighted then is what this gesture selected.
+ *
+ * A text field's selection is its own, not the document's: when the focused
+ * field is inside the box handling the click, it is asked too.
+ */
+export function clickSelectedText(event: {
+  currentTarget: EventTarget & Element;
+}): boolean {
+  if (!selectionIsCollapsed()) return true;
+  const field = event.currentTarget.ownerDocument.activeElement;
+  return (
+    (field instanceof HTMLTextAreaElement ||
+      field instanceof HTMLInputElement) &&
+    event.currentTarget.contains(field) &&
+    field.selectionStart !== field.selectionEnd
+  );
+}
+
 /** A caret position in the document: a node and an offset in it. */
 export interface DomCaret {
   node: Node;

@@ -127,6 +127,16 @@ describe("<Markdown> claims registered tokens before parsing", () => {
     const host = el.querySelector("[data-chip]")!.parentElement!.parentElement!;
     expect(host.outerHTML).toContain("task-1_a");
   });
+
+  test("a block token's text selects and copies as text, not as one unit", () => {
+    const el = md("see <pasted>\nx\n</pasted> and task-1_a");
+    expect(
+      el.querySelector("[data-chip='paste']")!.closest("[data-copy-text]"),
+    ).toBeNull();
+    expect(
+      el.querySelector("[data-chip='task']")!.closest("[data-copy-text]"),
+    ).not.toBeNull();
+  });
 });
 
 describe("breaks", () => {
