@@ -53,8 +53,8 @@ length are not followed.
   - Uses tokens:
     - `ui/tokens/color-palette --popover`
     - `ui/tokens/color-palette --primary-action`
-  - Tokens used by: 68 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×29
+  - Tokens used by: 69 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×30
     - `primitives` ×16
     - `ui` ×7
     - `page` ×3
@@ -74,6 +74,8 @@ length are not followed.
     - `apps/flashcards/shell`
     - `apps/image-studio/gallery`
     - `apps/image-studio/shell`
+    - `apps/jukebox/player`
+    - `apps/jukebox/shell`
     - `apps/mail/shell`
     - `apps/pages/shell`
     - `apps/prototypes/shell`

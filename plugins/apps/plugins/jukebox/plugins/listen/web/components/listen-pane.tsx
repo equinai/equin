@@ -19,8 +19,18 @@ import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
+import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
+import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
+import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
+import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
+import { coverHoverGroup } from "@plugins/primitives/plugins/data-view/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
-import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
+import {
+  IconButton,
+  PrimaryActionLook,
+} from "@plugins/primitives/plugins/icon-button/web";
 import {
   hoverRevealGroup,
   hoverRevealTarget,
@@ -53,7 +63,15 @@ import {
   usePlayScope,
   useSavedViewFilters,
 } from "@plugins/apps/plugins/jukebox/plugins/library/web";
-import { useJukeboxPlayer } from "@plugins/apps/plugins/jukebox/plugins/player/web";
+import {
+  SongNames,
+  useJukeboxPlayer,
+} from "@plugins/apps/plugins/jukebox/plugins/player/web";
+
+import { jukeboxHeroTheme } from "../internal/hero-theme";
+
+/** A shelf cover's year: white on a dark wash, over any still. */
+const yearPaint = paintClass("bg-black/70 text-white");
 
 /** The songs a shelf shows. */
 const SHELF_SIZE = 12;
@@ -62,6 +80,7 @@ const SHELF_SIZE = 12;
 const REDISCOVER_BEFORE_YEAR = FORGOTTEN_BEFORE_YEAR + 1;
 
 const shuffleIcon = symbol("shuffle");
+const playIcon = symbol("play-arrow");
 const rediscoverIcon = symbol("replay");
 
 /** The Jukebox's home: what to listen to now. */
@@ -80,7 +99,7 @@ function ListenPane(): ReactNode {
       {matchResource(reads, {
         loading: () => <Loading variant="rows" count={8} />,
         ready: ({ tags, artists, shape }) => (
-          <Stack gap="xl">
+          <Stack gap="2xl">
             <Hero tags={tags} artists={artists} shape={shape} />
             <Stations tags={tags} shape={shape} />
             <Shelves />
@@ -113,60 +132,69 @@ function Hero({
     Date.UTC(REDISCOVER_BEFORE_YEAR, 0, 1),
   ).toISOString();
   return (
-    <Stack gap="sm">
-      <Text variant="eyebrow" tone="faint">
-        Your library ·{" "}
-        {foldResource(songs, {
-          loading: () => "…",
-          error: () => "songs could not be counted",
-          ready: (n) => plural(n, "song"),
-        })}
-      </Text>
-      <Text as="h1" variant="display">
-        What are we listening to?
-      </Text>
-      <Text variant="body" tone="muted">
-        {plural(roots, "genre")} · {plural(tags.length - roots, "sub-tag")} ·{" "}
-        {plural(artists.length, "artist")}
-      </Text>
-      <Cluster gap="sm">
-        <Button
-          disabled={shape.tags.length === 0 && artists.length === 0}
-          onClick={() =>
-            play({
-              query: { scope: { kind: "all" } },
-              name: "Everything",
-              link: here,
-              mode: "shuffled",
-            })
-          }
-        >
-          <Icon icon={shuffleIcon} />
-          Shuffle everything
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() =>
-            play({
-              query: {
-                scope: { kind: "all" },
-                group: {
-                  by: "addedAt",
-                  from: new Date(0).toISOString(),
-                  to: rediscoverTo,
-                },
-              },
-              name: "Rediscover",
-              link: here,
-              mode: "shuffled",
-            })
-          }
-        >
-          <Icon icon={rediscoverIcon} />
-          Rediscover
-        </Button>
-      </Cluster>
-    </Stack>
+    <Theme name={subThemeScope(jukeboxHeroTheme)} surface="none">
+      <Part.Card wash="accent" inset="roomy">
+        <Cluster gap="xl" align="end">
+          <Fill className="min-w-60">
+            <Stack gap="xsm">
+              <Text variant="eyebrow" tone="muted">
+                Your library ·{" "}
+                {foldResource(songs, {
+                  loading: () => "…",
+                  error: () => "songs could not be counted",
+                  ready: (n) => plural(n, "song"),
+                })}
+              </Text>
+              <Text as="h1" variant="display">
+                What are we listening to?
+              </Text>
+              <Text variant="body" tone="muted">
+                {plural(roots, "genre")} ·{" "}
+                {plural(tags.length - roots, "sub-tag")} ·{" "}
+                {plural(artists.length, "artist")}
+              </Text>
+            </Stack>
+          </Fill>
+          <Cluster gap="smd">
+            <Button
+              disabled={shape.tags.length === 0 && artists.length === 0}
+              onClick={() =>
+                play({
+                  query: { scope: { kind: "all" } },
+                  name: "Everything",
+                  link: here,
+                  mode: "shuffled",
+                })
+              }
+            >
+              <Icon icon={shuffleIcon} />
+              Shuffle everything
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() =>
+                play({
+                  query: {
+                    scope: { kind: "all" },
+                    group: {
+                      by: "addedAt",
+                      from: new Date(0).toISOString(),
+                      to: rediscoverTo,
+                    },
+                  },
+                  name: "Rediscover",
+                  link: here,
+                  mode: "shuffled",
+                })
+              }
+            >
+              <Icon icon={rediscoverIcon} />
+              Rediscover
+            </Button>
+          </Cluster>
+        </Cluster>
+      </Part.Card>
+    </Theme>
   );
 }
 
@@ -188,11 +216,11 @@ function Stations({
       (a, b) => (counts.get(b.id)?.songs ?? 0) - (counts.get(a.id)?.songs ?? 0),
     );
   return (
-    <Stack gap="sm">
+    <Stack gap="md">
       <Text as="h2" variant="heading">
         Stations
       </Text>
-      <Grid minCellWidth="10rem" gap="md">
+      <Grid minCellWidth="10.625rem" gap="lg">
         {roots.map((t) => {
           const stats = counts.get(t.id);
           return (
@@ -221,41 +249,45 @@ function Station({
   const { tagLink } = useLibraryLinks();
   const play = usePlayScope();
   return (
-    <Stack gap="xs" className={hoverRevealGroup}>
-      <Button
-        variant="ghost"
-        className="h-auto"
-        aria-label={tag.name}
-        {...activationProps(tagLink(tag.id))}
-      >
-        <Mosaic covers={covers} size="fill" />
-      </Button>
-      <Stack direction="row" gap="xs" align="center">
-        <Fill>
-          <Stack gap="none">
+    <Part.Card inset="compact">
+      <div className={cn("relative", hoverRevealGroup)}>
+        <Stack
+          as="button"
+          gap="sm"
+          className="w-full text-left"
+          aria-label={tag.name}
+          {...activationProps(tagLink(tag.id))}
+        >
+          <Mosaic covers={covers} size="fill" />
+          <Stack gap="2xs">
             <Line>
-              <Text variant="label">{tag.name}</Text>
+              <Text variant="label" strong>
+                {tag.name}
+              </Text>
             </Line>
-            <Text variant="caption" tone="muted">
+            <Text variant="caption" tone="faint">
               {plural(songs, "song")}
             </Text>
           </Stack>
-        </Fill>
-        <IconButton
-          icon={shuffleIcon}
-          label={`Shuffle ${tag.name}`}
-          className={hoverRevealTarget}
-          onClick={() =>
-            play({
-              query: { scope: { kind: "tag", tagId: tag.id } },
-              name: tag.name,
-              link: tagLink(tag.id),
-              mode: "shuffled",
-            })
-          }
-        />
-      </Stack>
-    </Stack>
+        </Stack>
+        <Pin to="top-right" offset="xsm" className={hoverRevealTarget}>
+          <PrimaryActionLook>
+            <IconButton
+              icon={playIcon}
+              label={`Shuffle ${tag.name}`}
+              onClick={() =>
+                play({
+                  query: { scope: { kind: "tag", tagId: tag.id } },
+                  name: tag.name,
+                  link: tagLink(tag.id),
+                  mode: "shuffled",
+                })
+              }
+            />
+          </PrimaryActionLook>
+        </Pin>
+      </div>
+    </Part.Card>
   );
 }
 
@@ -265,7 +297,7 @@ function Shelves(): ReactNode {
   return matchResource(filters, {
     loading: () => <Loading variant="rows" count={3} />,
     ready: (f) => (
-      <Stack gap="xl">
+      <Stack gap="2xl">
         <Shelf viewId="month" where={f.month} pick="daily" hideWhenEmpty />
         <Shelf viewId="forgotten" where={f.forgotten} pick="daily" />
         <Shelf viewId="recent" where={f.recent} pick="latest" />
@@ -316,11 +348,13 @@ function Shelf({
   const title = view.title(now);
   const viewLink = openPane.to(savedViewPane, { viewId }, { mode: "root" });
   return (
-    <Stack gap="sm">
-      <Cluster gap="sm" align="baseline">
-        <Button
-          variant="link"
-          className="h-auto"
+    <Stack gap="md">
+      <Cluster gap="smd" align="baseline">
+        <Cluster
+          as="button"
+          gap="smd"
+          align="baseline"
+          className="text-left"
           {...activationProps(viewLink)}
         >
           <Text as="h2" variant="heading">
@@ -335,9 +369,9 @@ function Shelf({
             })}{" "}
             ›
           </Text>
-        </Button>
+        </Cluster>
         {view.note === undefined ? null : (
-          <Text variant="caption" tone="muted">
+          <Text variant="group" tone="faint">
             {view.note}
           </Text>
         )}
@@ -345,15 +379,17 @@ function Shelf({
       {matchResource(playlist, {
         loading: () => <Loading variant="cards" count={4} />,
         ready: (p) => (
-          <ShelfSongs
-            songs={
-              pick === "daily"
-                ? seededPick(p.songs, daySeed(now), SHELF_SIZE)
-                : p.songs.slice(0, SHELF_SIZE)
-            }
-            name={title}
-            link={viewLink}
-          />
+          <SongNames>
+            <ShelfSongs
+              songs={
+                pick === "daily"
+                  ? seededPick(p.songs, daySeed(now), SHELF_SIZE)
+                  : p.songs.slice(0, SHELF_SIZE)
+              }
+              name={title}
+              link={viewLink}
+            />
+          </SongNames>
         ),
       })}
     </Stack>
@@ -382,37 +418,44 @@ function ShelfSongs({
   }
   return (
     <Scroll axis="x">
-      <Stack direction="row" gap="md" align="start">
+      <Stack direction="row" gap="lg" align="start">
         {songs.map((s, i) => (
-          <Stack key={s.id} gap="xs" className={cn("w-48", rigidClass())}>
-            <Button
-              variant="ghost"
-              className="h-auto"
-              aria-label={`Play ${s.title}`}
-              onClick={() => playList(songs, i, { name, href: link.href() })}
-            >
-              <Clip className="aspect-video w-full rounded-lg bg-muted">
-                <img
-                  src={youtubeThumbnailUrl(s.youtubeId, "mq")}
-                  alt=""
-                  className="size-full object-cover"
-                />
-              </Clip>
-            </Button>
-            <Line>
-              <Text
-                variant="label"
-                tone={nowPlayingSongId === s.id ? "primary" : "default"}
+          <div key={s.id} className={cn("w-50", coverHoverGroup, rigidClass())}>
+            <Stack gap="sm">
+              <Button
+                variant="link"
+                aspect="inline"
+                className="h-auto w-full"
+                aria-label={`Play ${s.title}`}
+                onClick={() => playList(songs, i, { name, href: link.href() })}
               >
-                {s.title}
-              </Text>
-            </Line>
-            <Line>
-              <Text variant="caption" tone="muted">
-                {s.artist ?? "Unknown artist"}
-              </Text>
-            </Line>
-          </Stack>
+                <Clip className="relative aspect-video w-full rounded-cover bg-cover-fill">
+                  <img
+                    src={youtubeThumbnailUrl(s.youtubeId, "mq")}
+                    alt=""
+                    className="size-full object-cover transition-transform group-hover/cover:scale-cover-zoom"
+                  />
+                  <Pin to="bottom-left" offset="sm" decorative>
+                    <Badge colorClass={yearPaint}>{s.yearSaved}</Badge>
+                  </Pin>
+                </Clip>
+              </Button>
+              <Stack gap="2xs">
+                <Text
+                  variant="label"
+                  tone={nowPlayingSongId === s.id ? "primary" : "default"}
+                  className="line-clamp-2"
+                >
+                  {s.title}
+                </Text>
+                <Line>
+                  <Text variant="caption" tone="faint">
+                    {s.artist ?? "Unknown artist"}
+                  </Text>
+                </Line>
+              </Stack>
+            </Stack>
+          </div>
         ))}
       </Stack>
     </Scroll>

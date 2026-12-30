@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRevealOnActive } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
 import { youtubeThumbnailUrl } from "@plugins/integrations/plugins/youtube/core";
 import { useLive } from "@plugins/network/plugins/live/web";
@@ -55,11 +55,7 @@ export function QueuePanel({
           key={entry.key}
           youtubeId={entry.song.youtubeId}
           title={entry.song.title}
-          sub={
-            entry.refused
-              ? "Not playable — skipped"
-              : (entry.song.artist ?? "Unknown artist")
-          }
+          sub={entry.refused ? "Not playable — skipped" : entry.song.artist}
           current={queue.mix === null && index === queue.index}
           dimmed={entry.refused}
           onPlay={() => void transport.jump(entry.key)}
@@ -79,13 +75,20 @@ export function QueuePanel({
       return (
         <Stack gap="none">
           <Played>{entries.slice(0, at).map(entryRow)}</Played>
-          <OpenedHere>
+          <OpenedHere past={at > 0}>
             <PanelHeading>
               Up next{source !== null ? ` · ${source.name}` : ""}
             </PanelHeading>
           </OpenedHere>
+          {entries.length === 0 ? (
+            <Row>
+              <Text variant="body" tone="faint">
+                Queue is empty.
+              </Text>
+            </Row>
+          ) : null}
           {entries.slice(at, at + SHOWN).map(entryRow)}
-          {autoplay ? (
+          {autoplay && entries.length > 0 ? (
             <PanelHeading>∞ Then YouTube's Mix keeps playing</PanelHeading>
           ) : null}
         </Stack>
@@ -105,9 +108,20 @@ function Played({ children }: { children: ReactNode[] }): ReactNode {
   );
 }
 
-/** Where the panel opens: scrolled to the top, past what already played. */
-function OpenedHere({ children }: { children: ReactNode }): ReactNode {
-  const ref = useRevealOnActive(true, {
+/** Where the panel opens: scrolled to the top, past what already played (at
+ *  the panel's own top when nothing did). */
+function OpenedHere({
+  past,
+  children,
+}: {
+  /** Something already played above it. */
+  past: boolean;
+  children: ReactNode;
+}): ReactNode {
+  // As it was when the panel opened: the next song moves nothing the user
+  // scrolled to.
+  const [openedPast] = useState(past);
+  const ref = useRevealOnActive(openedPast, {
     revealOnMount: true,
     block: "start",
     scope: "nearest",
@@ -133,7 +147,7 @@ function MixPicks({
     return (
       <Stack gap="none">
         <Played>{played}</Played>
-        <OpenedHere>
+        <OpenedHere past={played.length > 0}>
           <PanelHeading>
             {controller === null
               ? `YouTube's Mix after “${seedTitle}” plays on the page playing it`
@@ -183,7 +197,7 @@ function MixPicks({
         return (
           <Stack gap="none">
             <Played>{[...played, ...before.map(pickRow)]}</Played>
-            <OpenedHere>
+            <OpenedHere past={played.length > 0}>
               <PanelHeading>
                 Up next · YouTube Mix after “{seedTitle}”
               </PanelHeading>
@@ -254,7 +268,7 @@ function PickNames({
 function PanelHeading({ children }: { children: ReactNode }): ReactNode {
   return (
     <Row>
-      <Text variant="eyebrow" tone="muted">
+      <Text variant="eyebrow" tone="faint">
         {children}
       </Text>
     </Row>
@@ -271,7 +285,8 @@ function QueueRow({
 }: {
   youtubeId: string;
   title: string;
-  sub: string;
+  /** The line under the title; null: none (no artist known). */
+  sub: string | null;
   current: boolean;
   dimmed: boolean;
   onPlay: () => void;
@@ -279,7 +294,7 @@ function QueueRow({
   return (
     <Row onClick={onPlay} selected={current}>
       <Fill>
-        <Line className={`gap-sm ${dimmed ? "opacity-50" : ""}`}>
+        <Line className={`gap-lg ${dimmed ? "opacity-50" : ""}`}>
           <img
             src={youtubeThumbnailUrl(youtubeId, "default")}
             alt=""
@@ -288,13 +303,17 @@ function QueueRow({
           <Fill>
             <Stack gap="none">
               <Line>
-                <Text variant="label">{title}</Text>
-              </Line>
-              <Line>
-                <Text variant="caption" tone="muted">
-                  {sub}
+                <Text variant="label" tone={current ? "primary" : "default"}>
+                  {title}
                 </Text>
               </Line>
+              {sub === null ? null : (
+                <Line>
+                  <Text variant="caption" tone="faint">
+                    {sub}
+                  </Text>
+                </Line>
+              )}
             </Stack>
           </Fill>
         </Line>

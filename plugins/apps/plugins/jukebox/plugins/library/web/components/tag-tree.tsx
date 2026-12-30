@@ -38,7 +38,7 @@ import { useLibraryReads } from "../internal/library-reads";
 /** How many artists a tag lists before "N more artists". */
 const ARTIST_CAP = 6;
 
-const tagIcon = symbol("label");
+const tagIcon = symbol("sell");
 const shuffleIcon = symbol("shuffle");
 const randomSongIcon = symbol("casino");
 const moreIcon = symbol("expand-more");

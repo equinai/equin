@@ -50,6 +50,7 @@
     - `apps/flashcards/shell`
     - `apps/image-studio/shell`
     - `apps/isle/shell`
+    - `apps/jukebox/shell`
     - `apps/mail/shell`
     - `apps/pages/shell`
     - `apps/prototypes/shell`

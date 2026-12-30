@@ -171,6 +171,7 @@ The pane's shared content inset is not here: it is density's `contentInset`
     - `ui/tokens/shadow --shadow`
   - Tokens used by:
     - `apps/flashcards/cards`
+    - `apps/jukebox/listen`
     - `conversations/before-after`
     - `conversations/conversation-view/op-status`
     - `primitives/css/row`
@@ -185,6 +186,8 @@ The pane's shared content inset is not here: it is density's `contentInset`
   - Imported by:
     - `apps/flashcards/shell`
     - `apps/image-studio/shell`
+    - `apps/jukebox/inbox`
+    - `apps/jukebox/shell`
     - `apps/mail/shell`
     - `apps/mail/threads`
     - `apps/prototypes/shell`

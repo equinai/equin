@@ -56,6 +56,7 @@ buttons, `--chrome-mask`).
     - `apps/desktop/shell`
     - `apps/flashcards/shell`
     - `apps/image-studio/gallery`
+    - `apps/jukebox/shell`
     - `apps/prototypes/shell`
     - `apps/sonata/shell`
     - `companions/panel`

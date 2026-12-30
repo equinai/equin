@@ -216,11 +216,15 @@ export interface PopoverBody {
 //     can switch off. A clamp without a scroller is exactly the unreachable tail
 //     again, so the two must never be separable at a call site.
 
-export type PopoverMaxHeight = "viewport" | "sm" | "md" | "lg" | "xl";
+// `tall` is a list read through rather than picked from (a play queue): most of
+// the window, and still short of it, so the page behind stays in sight.
+
+export type PopoverMaxHeight = "viewport" | "sm" | "md" | "lg" | "xl" | "tall";
 export const POPOVER_MAX_HEIGHT: Record<PopoverMaxHeight, string> = {
   viewport: "max-h-[var(--available-height,100vh)]",
   sm: "max-h-[min(12rem,var(--available-height,100vh))]",
   md: "max-h-[min(16rem,var(--available-height,100vh))]",
   lg: "max-h-[min(20rem,var(--available-height,100vh))]",
   xl: "max-h-[min(24rem,var(--available-height,100vh))]",
+  tall: "max-h-[min(60vh,var(--available-height,100vh))]",
 };

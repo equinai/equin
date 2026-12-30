@@ -112,7 +112,7 @@ function AllSongsBody(): ReactNode {
     [openPane, artistLink],
   );
   return (
-    <PaneChrome pane={allSongsPane} layout="fill">
+    <PaneChrome pane={allSongsPane} layout="page">
       <SongView
         songScope={songScope}
         filter={{ kind: "all" }}
@@ -126,7 +126,7 @@ function TagBody(): ReactNode {
   const { tagId } = tagPane.useParams();
   const reads = useLibraryReads();
   return (
-    <PaneChrome pane={tagPane} layout="fill">
+    <PaneChrome pane={tagPane} layout="page">
       <ResourceView
         resource={reads}
         fallback={<Loading variant="rows" count={6} />}
@@ -187,7 +187,7 @@ function ArtistBody(): ReactNode {
   const { artistId } = artistPane.useParams();
   const reads = useLibraryReads();
   return (
-    <PaneChrome pane={artistPane} layout="fill">
+    <PaneChrome pane={artistPane} layout="page">
       <ResourceView
         resource={reads}
         fallback={<Loading variant="rows" count={6} />}

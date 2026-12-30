@@ -55,6 +55,7 @@ A tree's selected row inside the sidebar wears the app's selection tier
     - `apps/browser/shell`
     - `apps/deploy/shell`
     - `apps/file-explorer/shell`
+    - `apps/jukebox/shell`
     - `apps/mail/shell`
     - `apps/pages/shell`
     - `ui/tokens/sidebar-palette/customizer`

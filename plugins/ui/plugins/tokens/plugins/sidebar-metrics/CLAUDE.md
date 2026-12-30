@@ -166,6 +166,7 @@ agent manager's conversation rows and view switcher) sizes it with the same
     - `apps-core/app-launcher`
     - `apps/agent-manager/shell`
     - `apps/file-explorer/shell`
+    - `apps/jukebox/shell`
     - `apps/mail/shell`
     - `apps/pages/content-search`
     - `apps/pages/shell`

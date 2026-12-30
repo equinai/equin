@@ -254,6 +254,7 @@ const PlaylistRow = z.object({
   title: z.string(),
   artist: z.string().nullable(),
   youtube_id: z.string(),
+  year_saved: z.number().int(),
   total: z.number().int(),
 });
 
@@ -261,6 +262,7 @@ async function loadPlaylist(query: PlaylistQuery): Promise<Playlist> {
   const rows = await executeRows(db, {
     query: sql`WITH RECURSIVE ${TAG_ANCESTRY}
       SELECT s.id, s.title, a.name AS artist, s.youtube_id,
+             EXTRACT(YEAR FROM s.added_at AT TIME ZONE 'UTC')::int AS year_saved,
              (count(*) OVER ())::int AS total
         FROM jukebox_songs s
         LEFT JOIN jukebox_artists a ON a.id = s.artist_id
@@ -280,6 +282,7 @@ async function loadPlaylist(query: PlaylistQuery): Promise<Playlist> {
       title: r.title,
       artist: r.artist,
       youtubeId: r.youtube_id,
+      yearSaved: r.year_saved,
     })),
     total: rows[0]?.total ?? 0,
   };

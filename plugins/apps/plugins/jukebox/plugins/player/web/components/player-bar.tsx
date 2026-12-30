@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import {
   useAppLinkProps,
   useSurfaceShown,
@@ -6,22 +6,40 @@ import {
 import { useConfig, useSetConfig } from "@plugins/config_v2/web";
 import { youtubeWatchUrl } from "@plugins/integrations/plugins/youtube/core";
 import { useLive } from "@plugins/network/plugins/live/web";
-import { matchResource } from "@plugins/network/plugins/live/plugins/live-state/web";
+import {
+  foldResource,
+  matchResource,
+} from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Bar } from "@plugins/primitives/plugins/bar/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  Fill,
+  fillClasses,
+} from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
+import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
+import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
+import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
+import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
+import {
+  Button,
+  ControlSizeProvider,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  IconButton,
+  PrimaryActionLook,
+} from "@plugins/primitives/plugins/icon-button/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
-import { symbol } from "@plugins/ui/plugins/icons/core";
+import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { jukeboxSongs } from "@plugins/apps/plugins/jukebox/plugins/library-core/core";
 import { useAddSong } from "@plugins/apps/plugins/jukebox/plugins/library-core/web";
 import { currentOfWindow, playableOf, type QueueSong } from "../../core";
 import { jukeboxPlayerConfig } from "../../shared/config";
+import { bandFit } from "../internal/band-fit";
 import { usePlayerState } from "../internal/pick-state";
 import { usePlayback } from "../internal/playback";
 import { usePlayerController } from "../internal/store";
@@ -29,7 +47,9 @@ import {
   useJukeboxTransport,
   type JukeboxTransport,
 } from "../internal/transport";
+import { jukeboxTransportTheme } from "../internal/transport-theme";
 import { QueuePanel } from "./queue-panel";
+import { SongNames } from "./song-names";
 import { SeekLine, SongClock, SongPositionOf } from "./seek-line";
 import { VideoSlot } from "./video-slot";
 import { LiveSong, SongLink } from "./song-link";
@@ -112,144 +132,370 @@ export function PlayerBar(): ReactNode {
       const elsewhere = transport.elsewhere;
       const sourceHref = queue.source?.href ?? null;
       return (
-        // The seek line's host: the line sits on the band's top edge, outside
-        // the Bar's own clip.
-        <div className="relative">
-          <SongPositionOf controller={controller} elsewhere={elsewhere}>
-            {(position) => <SeekLine position={position} />}
-          </SongPositionOf>
-          <Bar tier="subpane">
-            <Line className="w-full gap-md">
-              <VideoSlot
-                youtubeId={now.youtubeId}
-                expanded={video}
-                onToggle={
-                  controller === null ? null : () => setVideo((v) => !v)
-                }
-              />
-              <Fill>
-                <Stack gap="none">
-                  <LiveSong songId={now.songId}>
-                    {(song) => (
-                      <>
-                        <Line>
-                          {/* The title opens the song's folder: its tag, or the inbox. */}
-                          <SongLink song={song} slot="place">
-                            <Text variant="label">{now.title}</Text>
-                          </SongLink>
-                        </Line>
-                        <Line>
-                          <SongLink song={song} slot="artist">
-                            <Text variant="caption" tone="muted">
-                              {now.artist ?? "Unknown artist"}
-                            </Text>
-                          </SongLink>
-                        </Line>
-                      </>
-                    )}
-                  </LiveSong>
-                </Stack>
-              </Fill>
-              <IconButton
-                icon={previousIcon}
-                label="Previous"
-                onClick={transport.previous}
-              />
-              <IconButton
-                icon={transport.playingAnywhere ? pauseIcon : playIcon}
-                label={transport.playingAnywhere ? "Pause" : "Play"}
-                onClick={transport.toggle}
-              />
-              <IconButton
-                icon={nextIcon}
-                label="Next"
-                onClick={transport.next}
-              />
-              <Fill>
-                <Stack gap="none">
+        <PlayerBand
+          seek={
+            <SongPositionOf controller={controller} elsewhere={elsewhere}>
+              {(position) => <SeekLine position={position} />}
+            </SongPositionOf>
+          }
+          picture={
+            <VideoSlot
+              youtubeId={now.youtubeId}
+              expanded={video}
+              onToggle={controller === null ? null : () => setVideo((v) => !v)}
+            />
+          }
+          video={video}
+          song={
+            <LiveSong songId={now.songId}>
+              {(song) => (
+                <>
                   <Line>
-                    <Text variant="caption" tone="muted">
-                      {queue.mix !== null ? (
-                        `∞ YouTube autoplay · after ${queue.mix.seed.title}`
-                      ) : (
-                        <>
-                          Playing from{" "}
-                          {sourceHref !== null ? (
-                            // Back to the view the queue was started from.
-                            <button
-                              type="button"
-                              className="hover:underline"
-                              title={`Open ${queue.source?.name ?? "it"}`}
-                              {...appLinkProps(sourceHref)}
-                            >
-                              {queue.source?.name ?? "Queue"}
-                            </button>
-                          ) : (
-                            (queue.source?.name ?? "Queue")
-                          )}
-                          {` · ${queue.index + 1} / ${queue.total}`}
-                        </>
-                      )}
-                      <SongPositionOf
-                        controller={controller}
-                        elsewhere={elsewhere}
-                      >
-                        {(position) => <SongClock position={position} />}
-                      </SongPositionOf>
-                    </Text>
-                  </Line>
-                  {elsewhere !== null && elsewhere.playing ? (
-                    <Line>
-                      <Text variant="caption" tone="muted">
-                        Playing on {elsewhere.device}
+                    {/* The title opens the song's folder: its tag, or the inbox. */}
+                    <SongLink song={song} slot="place">
+                      <Text variant="label" strong>
+                        {now.title}
                       </Text>
-                    </Line>
-                  ) : null}
-                </Stack>
-              </Fill>
-              {elsewhere !== null && elsewhere.playing ? (
-                <Button variant="ghost" onClick={transport.play}>
-                  <Icon icon={playHereIcon} /> Play here
-                </Button>
-              ) : null}
-              {now.pickId !== null ? (
-                <SaveButton videoId={now.pickId} title={now.title} />
-              ) : null}
-              <AutoplaySwitch />
-              <InlinePopover
-                side="top"
-                align="end"
-                width="lg"
-                layout="fill"
-                trigger={<IconButton icon={queueIcon} label="Queue" />}
+                    </SongLink>
+                  </Line>
+                  <Line>
+                    <SongLink song={song} slot="artist">
+                      <Text variant="caption" tone="faint">
+                        {now.artist ?? "Unknown artist"}
+                      </Text>
+                    </SongLink>
+                  </Line>
+                </>
+              )}
+            </LiveSong>
+          }
+          transport={
+            <TransportButtons
+              playing={transport.playingAnywhere}
+              playLabel={transport.playingAnywhere ? "Pause" : "Play"}
+              onPlay={transport.toggle}
+              transport={transport}
+            />
+          }
+          caption={
+            <>
+              <PlaysFrom
+                lead={
+                  mix !== null ? "∞ YouTube autoplay · after" : "Playing from"
+                }
+                name={
+                  mix === null && sourceHref !== null ? (
+                    // Back to the view the queue was started from.
+                    <button
+                      type="button"
+                      className={`hover:underline ${yieldClass("x")}`}
+                      title={`Open ${queue.source?.name ?? "it"}`}
+                      {...appLinkProps(sourceHref)}
+                    >
+                      <Text variant="tag" tone="primary" strong>
+                        {queue.source?.name ?? "Queue"}
+                      </Text>
+                    </button>
+                  ) : (
+                    <Text variant="tag" tone="primary" strong>
+                      {mix !== null
+                        ? mix.seed.title
+                        : (queue.source?.name ?? "Queue")}
+                    </Text>
+                  )
+                }
               >
-                <QueuePanel transport={transport} />
-              </InlinePopover>
-            </Line>
-          </Bar>
-        </div>
+                {mix === null ? `· ${queue.index + 1} / ${queue.total}` : null}
+                <SongPositionOf controller={controller} elsewhere={elsewhere}>
+                  {(position) => <SongClock position={position} />}
+                </SongPositionOf>
+              </PlaysFrom>
+              {elsewhere !== null && elsewhere.playing ? (
+                <Line className="max-w-80">
+                  <Text variant="tag" tone="faint">
+                    Playing on {elsewhere.device}
+                  </Text>
+                </Line>
+              ) : null}
+            </>
+          }
+          end={(form) => (
+            <>
+              {elsewhere !== null && elsewhere.playing
+                ? barButton(form, {
+                    icon: playHereIcon,
+                    label: "Play here",
+                    onClick: transport.play,
+                  })
+                : null}
+              {now.pickId !== null ? (
+                <SaveButton
+                  form={form}
+                  videoId={now.pickId}
+                  title={now.title}
+                />
+              ) : null}
+              <AutoplaySwitch form={form} />
+              <QueueButton form={form} transport={transport} />
+            </>
+          )}
+        />
       );
     },
   });
 }
 
+/** How a switch at the band's end is drawn: its icon and words, or its icon. */
+type BarButtonForm = "words" | "icon";
+
+/**
+ * The band: the seek line on its top edge, then what plays at the start, the
+ * transport over its caption in the middle — centred in the window, whatever
+ * stands either side — and the switches at the end. While the picture is the
+ * video, the song's side takes all the slack: its title keeps its room.
+ */
+function PlayerBand({
+  seek,
+  picture,
+  video = false,
+  song,
+  transport,
+  caption,
+  end,
+}: {
+  seek: ReactNode;
+  picture: ReactNode;
+  /** The picture is the video, grown. */
+  video?: boolean;
+  /** Two lines: the title, then who made it. */
+  song: ReactNode;
+  transport: ReactNode;
+  /** Under the transport: where the music plays from. */
+  caption: ReactNode;
+  end: (form: BarButtonForm) => ReactNode;
+}): ReactNode {
+  const [measure, fit] = useElementSize((s) => bandFit(s.width));
+  const now = (
+    <Line className="gap-md">
+      {picture}
+      <Fill>
+        <Stack gap="2xs">{song}</Stack>
+      </Fill>
+    </Line>
+  );
+  const middle = (
+    <Theme
+      name={subThemeScope(jukeboxTransportTheme)}
+      surface="none"
+      className={rigidClass()}
+    >
+      <Stack gap="xsm" align="center">
+        {transport}
+        {caption}
+      </Stack>
+    </Theme>
+  );
+  const switches = (
+    <ControlSizeProvider size="xs">
+      <Stack direction="row" gap="sm" align="center" justify="end">
+        {end(fit === "row" ? "words" : "icon")}
+      </Stack>
+    </ControlSizeProvider>
+  );
+  return (
+    // The seek line's host: it sits on the band's top edge, outside the Bar's
+    // own clip.
+    <div ref={measure} className="relative">
+      {seek}
+      <Bar tier="subpane">
+        {fit === "stacked" ? (
+          <Fill>
+            <Stack gap="sm">
+              <Line className="gap-lg">
+                <Fill>{now}</Fill>
+                {switches}
+              </Line>
+              {middle}
+            </Stack>
+          </Fill>
+        ) : (
+          <Line className="w-full gap-lg">
+            <Fill>{now}</Fill>
+            {middle}
+            <div className={video ? rigidClass() : fillClasses("x")}>
+              {switches}
+            </div>
+          </Line>
+        )}
+      </Bar>
+    </div>
+  );
+}
+
+/** The caption's line — "Playing from Electro · 3 / 40 · 0:21 / 2:44": where
+ *  the music plays from, whose name gives way when the line is short, then
+ *  where in it the song is. */
+function PlaysFrom({
+  lead,
+  name,
+  children,
+}: {
+  lead: string;
+  name: ReactNode;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <Line className="max-w-80 gap-xs">
+      <Text variant="tag" tone="faint" className={rigidClass()}>
+        {lead}
+      </Text>
+      {name}
+      <Text variant="tag" tone="faint" className={rigidClass()}>
+        {children}
+      </Text>
+    </Line>
+  );
+}
+
+/** ⏮ and ⏭ stay quiet beside Play until pointed at. */
+const skipInk = "text-muted-foreground hover:text-foreground";
+
+/** ⏮ ▶ ⏭. */
+function TransportButtons({
+  playing,
+  playLabel,
+  onPlay,
+  transport,
+}: {
+  playing: boolean;
+  playLabel: string;
+  /** Null: what Play starts is not known yet. */
+  onPlay: (() => void) | null;
+  transport: JukeboxTransport;
+}): ReactNode {
+  return (
+    <Line className="gap-md">
+      <IconButton
+        icon={previousIcon}
+        label="Previous"
+        className={skipInk}
+        onClick={transport.previous}
+      />
+      <PrimaryActionLook>
+        <IconButton
+          icon={playing ? pauseIcon : playIcon}
+          label={playLabel}
+          disabled={onPlay === null}
+          onClick={onPlay ?? undefined}
+        />
+      </PrimaryActionLook>
+      <IconButton
+        icon={nextIcon}
+        label="Next"
+        className={skipInk}
+        onClick={transport.next}
+      />
+    </Line>
+  );
+}
+
+/** One switch at the band's end, in the form its width leaves it. An element,
+ *  not a component: a popover's trigger is handed its props directly. */
+function barButton(
+  form: BarButtonForm,
+  {
+    icon,
+    label,
+    tooltip,
+    pressed,
+    onClick,
+  }: {
+    icon: IconRef;
+    label: string;
+    tooltip?: string;
+    pressed?: boolean;
+    onClick?: () => void | Promise<void>;
+  },
+): ReactElement {
+  return form === "icon" ? (
+    <IconButton
+      variant="outline"
+      icon={icon}
+      label={label}
+      tooltip={tooltip}
+      pressed={pressed}
+      pressedLook="marked"
+      onClick={onClick}
+    />
+  ) : (
+    <Button
+      variant="outline"
+      tooltip={tooltip}
+      pressed={pressed}
+      pressedLook="marked"
+      onClick={onClick}
+    >
+      <Icon icon={icon} /> {label}
+    </Button>
+  );
+}
+
+/** ≡ Queue: opens what plays next over the band. */
+function QueueButton({
+  form,
+  transport,
+}: {
+  form: BarButtonForm;
+  transport: JukeboxTransport;
+}): ReactNode {
+  const [open, setOpen] = useState(false);
+  return (
+    <InlinePopover
+      side="top"
+      align="end"
+      width="described"
+      maxHeight="tall"
+      layout="flow"
+      open={open}
+      onOpenChange={setOpen}
+      trigger={barButton(form, {
+        icon: queueIcon,
+        label: "Queue",
+        pressed: open,
+      })}
+    >
+      <SongNames>
+        <QueuePanel transport={transport} />
+      </SongNames>
+    </InlinePopover>
+  );
+}
+
 /** ∞ Autoplay: when the queue ends, YouTube's Mix keeps playing. */
-function AutoplaySwitch(): ReactNode {
+function AutoplaySwitch({ form }: { form: BarButtonForm }): ReactNode {
   const { autoplay } = useConfig(jukeboxPlayerConfig);
   const setConfig = useSetConfig(jukeboxPlayerConfig);
-  return (
-    <IconButton
-      icon={autoplayIcon}
-      pressed={autoplay}
-      pressedLook="marked"
-      label={
-        autoplay
-          ? "Autoplay on: when the queue ends, YouTube's Mix keeps playing"
-          : "Autoplay off: playback stops when the queue ends"
-      }
-      onClick={() => setConfig("autoplay", !autoplay)}
-    />
-  );
+  const toast = useToast();
+  return barButton(form, {
+    icon: autoplayIcon,
+    label: "Autoplay",
+    pressed: autoplay,
+    tooltip: autoplay
+      ? "Autoplay on: when the queue ends, YouTube's Mix keeps playing"
+      : "Autoplay off: playback stops when the queue ends",
+    onClick: () => {
+      // Refused (and said so by the config itself): nothing changed.
+      if (!setConfig("autoplay", !autoplay)) return;
+      toast({
+        type: "jukebox-autoplay",
+        title: autoplay
+          ? "Autoplay off — stops when the queue ends"
+          : "Autoplay on — continues with YouTube's Mix",
+        description: "",
+        category: "confirmations",
+      });
+    },
+  });
 }
 
 /**
@@ -257,9 +503,11 @@ function AutoplaySwitch(): ReactNode {
  * pick is not a song already (looked up live by its YouTube id).
  */
 function SaveButton({
+  form,
   videoId,
   title,
 }: {
+  form: BarButtonForm;
   videoId: string;
   title: string;
 }): ReactNode {
@@ -275,67 +523,90 @@ function SaveButton({
     loading: () => null,
     error: () => null,
     ready: (count) =>
-      count > 0 ? null : (
-        <Button
-          variant="ghost"
-          onClick={async () => {
-            await addSong.mutateAsync({
-              body: { url: youtubeWatchUrl(videoId), title },
-            });
-            toast({
-              type: "jukebox-pick-saved",
-              title: `Saved to the inbox · ${title}`,
-              description: "",
-              category: "confirmations",
-            });
-          }}
-        >
-          <Icon icon={saveIcon} /> Save
-        </Button>
-      ),
+      count > 0
+        ? null
+        : barButton(form, {
+            icon: saveIcon,
+            label: "Save",
+            onClick: async () => {
+              await addSong.mutateAsync({
+                body: { url: youtubeWatchUrl(videoId), title },
+              });
+              toast({
+                type: "jukebox-pick-saved",
+                title: `Saved to the inbox · ${title}`,
+                description: "",
+                category: "confirmations",
+              });
+            },
+          }),
   });
 }
 
 /**
- * The bar before anything has played: a way to start — the library's most
- * recently saved songs (the library views start playback too).
+ * The band before anything has played: the round Play starts the library's
+ * most recently saved songs (the library views start playback too).
  */
 function IdleBar({ transport }: { transport: JukeboxTransport }): ReactNode {
   const recent = useLive(jukeboxSongs, {
     orderBy: [["addedAt", "desc"]],
     limit: 100,
   });
-  return (
-    <Bar tier="subpane">
-      <Line className="w-full gap-md">
-        <Fill>
-          <Text variant="caption" tone="muted">
-            Nothing playing
-          </Text>
-        </Fill>
-        {matchResource(recent, {
-          loading: () => null,
-          ready: (rows) => {
-            const songs: QueueSong[] = rows.flatMap((s) => {
-              const p = playableOf(s);
-              return p.kind === "playable" ? [p.song] : [];
+  // Null while they load, or when none of them plays: nothing to start.
+  const playRecent = foldResource(recent, {
+    loading: () => null,
+    error: () => null,
+    ready: (rows) => {
+      const songs: QueueSong[] = rows.flatMap((s) => {
+        const p = playableOf(s);
+        return p.kind === "playable" ? [p.song] : [];
+      });
+      return songs.length === 0
+        ? null
+        : () =>
+            transport.playList(songs, 0, {
+              name: "Recently saved",
+              href: null,
             });
-            return songs.length === 0 ? null : (
-              <Button
-                variant="ghost"
-                onClick={() =>
-                  transport.playList(songs, 0, {
-                    name: "Recently saved",
-                    href: null,
-                  })
-                }
-              >
-                <Icon icon={playIcon} /> Play recently saved
-              </Button>
-            );
-          },
-        })}
-      </Line>
-    </Bar>
+    },
+  });
+  return (
+    <PlayerBand
+      seek={<SeekLine position={null} />}
+      picture={<VideoSlot youtubeId={null} expanded={false} onToggle={null} />}
+      song={
+        <>
+          <Line>
+            <Text variant="label" strong>
+              Nothing playing
+            </Text>
+          </Line>
+          <Line>
+            <Text variant="caption" tone="faint">
+              Pick a tag, an artist, or shuffle everything
+            </Text>
+          </Line>
+        </>
+      }
+      transport={
+        <TransportButtons
+          playing={false}
+          playLabel="Play recently saved"
+          onPlay={playRecent}
+          transport={transport}
+        />
+      }
+      // Why Play has nothing to start, when the read failed.
+      caption={matchResource(recent, {
+        loading: () => null,
+        ready: () => null,
+      })}
+      end={(form) => (
+        <>
+          <AutoplaySwitch form={form} />
+          <QueueButton form={form} transport={transport} />
+        </>
+      )}
+    />
   );
 }

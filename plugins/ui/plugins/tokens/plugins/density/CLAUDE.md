@@ -124,8 +124,8 @@ value.
     - `tag-tree/picker`
     - `upstream`
     - `wish/github-issue`
-  - Imported by: 25 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×17
+  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×19
     - `primitives` ×2
     - `apps-core/chrome-theme`
     - `companions/panel`

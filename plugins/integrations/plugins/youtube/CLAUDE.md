@@ -318,7 +318,6 @@ calls the controller makes; `@types/youtube` is not a dependency.
     - `apps/chord/trainer`
     - `apps/chord/video-availability`
     - `apps/jukebox/find-video`
-    - `apps/jukebox/inbox`
     - `apps/jukebox/library`
     - `apps/jukebox/library-core`
     - `apps/jukebox/listen`

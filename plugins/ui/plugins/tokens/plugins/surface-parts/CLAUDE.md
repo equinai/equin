@@ -87,11 +87,18 @@ child plugin).
     - `ui/tokens/shadow --shadow`
     - `ui/tokens/shadow --shadow-sm`
     - `ui/tokens/shape --radius`
-  - Tokens used by: `primitives/css/surface-parts`
+  - Tokens used by:
+    - `apps/jukebox/explore`
+    - `apps/jukebox/listen`
+    - `apps/jukebox/shell`
+    - `primitives/css/surface-parts`
   - Imported by:
     - `apps/chord/shell`
     - `apps/deploy/shell`
     - `apps/flashcards/shell`
+    - `apps/jukebox/explore`
+    - `apps/jukebox/listen`
+    - `apps/jukebox/shell`
     - `apps/pages/shell`
     - `conversations/conversation-view/op-status`
     - `ui/tokens/surface-parts/customizer`

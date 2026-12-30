@@ -9465,17 +9465,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slot contributors: `jukebox-explore.actions` ← `primitives.pane`
             - Contributes:
               - `Pane.Register` "jukebox-explore"
+              - `ThemeEngine.SubTheme` "Jukebox figures"
               - `JukeboxShell.Sidebar` "Explore"
-            - Uses: 29 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/explore/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/explore/REFERENCE.md)
+            - Uses: 32 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/explore/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/explore/REFERENCE.md)
               - `primitives/pane` ×4
               - `apps/jukebox/library` ×3
+              - `primitives/css/ui-kit` ×3
               - `apps/jukebox/library-core` ×2
               - `network/live/live-state` ×2
-              - `primitives/css/ui-kit` ×2
               - `apps/jukebox/shell.JukeboxShell`
               - `network/live.useLive`
               - `primitives/app-shell.opensPane`
-              - `primitives/css/card.Card`
               - `primitives/css/cluster.Cluster`
               - `primitives/css/fill.Fill`
               - `primitives/css/grid.Grid`
@@ -9483,13 +9483,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/meter.Meter`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
+              - `primitives/css/theme-boundary.Theme`
               - `primitives/link-gesture.activationProps`
               - `primitives/loading.Loading`
               - `primitives/metrics/chart-kit.Heatmap`
               - `ui/icons.Icon`
+              - `ui/theme-engine.ThemeEngine`
           - Cross-plugin:
-            - Uses tokens: `ui/tokens/shape --spacing`
+            - Uses tokens:
+              - `ui/tokens/color-palette --foreground`
+              - `ui/tokens/shape --spacing`
+              - `ui/tokens/surface-parts --part-card-fill`
         - **`find-video`** — Find a Jukebox song a new YouTube video when its own was removed: a removed song's Find video row action, the info card's Find a new video and Broken links' header Find new videos (every song the view shows, in its order), and useFindVideo(songs) — the dialog (one song, or a list reviewed one by one: "N of M", Skip) with the song's YouTube matches searched live (thumbnail, length, title, channel with a check for the artist's own, views, Best match and short reasons), a pasted link instead, a preview playing the picked video beside the bookmark's own title, and Use this video — nothing changes before it — which gives the song the new video and keeps the old link in its history. Finding a Jukebox song a new video, server half: the jukebox_video_searches table (one row per search — its words and the song it judges matches against — with its state and ranked matches) and its live read, jukebox.video-search; searches answered more than 30 days ago are swept nightly.
           - Web:
             - Contributes:
@@ -9603,30 +9609,36 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `inbox-actions` ← `apps.jukebox.inbox`
             - Contributes:
               - `Pane.Register` "jukebox-inbox"
+              - `ThemeEngine.SubTheme` "Jukebox inbox"
               - `JukeboxPlayerSlots.SongPlace` → `SongInboxLink`
               - `JukeboxShell.Sidebar` "Inbox"
               - `inbox-actions` "play" → `PlayInboxAction`
               - `inbox-actions` "file-artist" → `FileUnderArtistAction`
               - `inbox-actions` "file-tag" → `FileUnderTagAction`
-            - Uses: 36 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/inbox/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/inbox/REFERENCE.md)
-              - `primitives/data-view` ×5
+            - Uses: 42 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/inbox/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/inbox/REFERENCE.md)
+              - `primitives/data-view` ×6
               - `apps/jukebox/library-core` ×4
               - `apps/jukebox/player` ×4
               - `network/live/live-state` ×4
               - `primitives/pane` ×4
+              - `apps/jukebox/library` ×3
               - `primitives/css/ui-kit` ×3
-              - `apps/jukebox/library.usePlayScope`
               - `apps/jukebox/shell.JukeboxShell`
+              - `fields/date/format.useDateFormatter`
               - `network/live.useLive`
               - `primitives/app-shell.opensPane`
               - `primitives/css/cluster.Cluster`
               - `primitives/css/fill.Fill`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
+              - `primitives/css/theme-boundary.Theme`
               - `primitives/icon-button.IconButton`
               - `shell/notifications.useToast`
               - `tag-tree/picker.TagPickerPopover`
               - `ui/icons.Icon`
+              - `ui/theme-engine.ThemeEngine`
+          - Cross-plugin:
+            - Uses tokens: `ui/tokens/shape --spacing`
         - **`library`** — The Jukebox library: the sidebar's All songs entry and Tags region — the one nested tag tree (a neutral mark, no colours, a song count and a hover Shuffle per tag) with the artists of each tag nested under it (those with more than one song, at most six, then "N more artists" / "Show fewer"; the open artist always listed) — and the song view each opens: a DataView over the songs scoped to all songs, a tag (its sub-tags' songs too) or an artist, as a list or a gallery of YouTube stills (a dead video dimmed), grouped by artist (an avatar per group, one-song unknown artists folded into Other artists), genre, year saved or source. The saved views — This month, years ago (saved in this month of an earlier year), Forgotten gems (saved before 2016), Recently saved (the last 150 saves), Not on YouTube, Broken links (every song whose video is dead) — each a sidebar entry (and a housekeeping view opened from Explore: Saved twice) with its count and a whole song view of its own (its own grouping and order), whose Play / Shuffle play what it shows, and what the SavedViewActions slot adds to its header (find-video's Find new videos on Broken links). A tag's header shows its cover mosaic, counts and Shuffle; an artist's its avatar, counts, Play / Shuffle and its tags. Row actions: Play (the scope from the row, in the view's order), Play next, Add to queue, Go to artist, Open on YouTube, Info (a card of what is known about the song: its bookmark title, link with Copy, when it was saved, its tags, its listens, and whether its YouTube video plays — the player's and oEmbed's dated evidence, a removed video said so, with what the SongInfo.DeadActions slot offers — find-video's Find a new video —; a replaced video says when, its old link kept as "Was …"); a group header's Play plays the whole group read from the server. The player bar's title opens the playing song's first tag and its artist line the song's artist (JukeboxPlayerSlots.SongPlace / SongArtist). The app's search (JukeboxShell.Search, the top strip): songs (ranked: title start, a title word's start, in the title, the artist, a tag), artists and tags as you type, each word matched in a song's title, artist or tags; recent searches before typing; Everywhere / In <the open tag, artist or saved view>; a song plays from the search's songs, an artist or a tag opens (Shuffle beside), Show all N songs opens the search pane — every song of the search as a song view, its header the query, its count, the artists and tags it names, Play all / Shuffle. The songs lists themselves no longer carry a search box.
           - Web:
             - Slots:
@@ -9656,8 +9668,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `JukeboxPlayerSlots.SongArtist` → `SongArtistLink`
               - `JukeboxPlayerSlots.SongPlace` → `SongTagLink`
               - `JukeboxShell.Search` → `LibrarySearch`
-            - Uses: 78 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/library/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/library/REFERENCE.md)
-              - `primitives/data-view` ×12
+            - Uses: 82 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/library/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/library/REFERENCE.md)
+              - `primitives/data-view` ×15
               - `network/live/live-state` ×7
               - `primitives/app-shell/top-search` ×7
               - `primitives/pane` ×5
@@ -9684,6 +9696,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
               - `primitives/css/toggle-chip.ToggleChip`
+              - `primitives/dom/element-size.useElementSize`
               - `primitives/icon-button.IconButton`
               - `primitives/link-gesture.activationProps`
               - `primitives/loading.Loading`
@@ -9697,9 +9710,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SavedViewActionProps`
             - Exports (values):
               - `Mosaic`
+              - `pageToolbar`
               - `SavedViewActions`
               - `savedViewPane`
               - `SongActions`
+              - `songCover`
               - `SongInfo`
               - `useLibraryLinks`
               - `useLibraryReads`
@@ -9707,6 +9722,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSavedViewFilters`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/color-palette --faint-foreground`
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --muted-foreground`
               - `ui/tokens/density --space-smd`
@@ -9965,42 +9981,52 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `ids:pk-declared` — `server/internal/tables-video-linked-event.ts` (debt)
           - Machine:
             - Register: `defineSupervisedJob('jukebox.videos.lengths')`
-        - **`listen`** — The Jukebox's Listen home — the app's index pane and the sidebar's Listen entry: a hero with the library's counts, Shuffle everything and Rediscover (songs saved before 2017, shuffled); Stations, one card per genre (root tag) with its cover mosaic and song count, opening the genre, a Shuffle on hover; and a shelf per saved view (This month, years ago — while it holds a song —, Forgotten gems, Recently saved): a dozen of its songs (a pick that changes daily, the latest saves in order), each playing the shelf from it, under a title that opens the whole view ('See all N ›').
+        - **`listen`** — The Jukebox's Listen home — the app's index pane and the sidebar's Listen entry: a hero with the library's counts, Shuffle everything and Rediscover (songs saved before 2017, shuffled); Stations, one card per genre (root tag) with its cover mosaic and song count, opening the genre, a round Shuffle over the cover on hover; and a shelf per saved view (This month, years ago — while it holds a song —, Forgotten gems, Recently saved): a dozen of its songs (a pick that changes daily, the latest saves in order), each playing the shelf from it, under a title that opens the whole view ('See all N ›').
           - Web:
             - Slots: `jukebox-home.actions`
             - Slot contributors: `jukebox-home.actions` ← `primitives.pane`
             - Contributes:
               - `Pane.Register` "jukebox-home"
+              - `ThemeEngine.SubTheme` "Jukebox home hero"
               - `JukeboxShell.Sidebar` "Listen"
-            - Uses: 33 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/listen/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/listen/REFERENCE.md)
+            - Uses: 41 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/listen/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/listen/REFERENCE.md)
               - `apps/jukebox/library` ×6
               - `primitives/pane` ×4
+              - `apps/jukebox/player` ×2
               - `network/live/live-state` ×2
               - `primitives/css/ui-kit` ×2
               - `primitives/hover-reveal` ×2
-              - `apps/jukebox/player.useJukeboxPlayer`
+              - `primitives/icon-button` ×2
               - `apps/jukebox/shell.JukeboxShell`
               - `network/live.useLive`
               - `primitives/app-shell.opensPane`
+              - `primitives/css/badge.Badge`
               - `primitives/css/clip.Clip`
               - `primitives/css/cluster.Cluster`
               - `primitives/css/fill.Fill`
               - `primitives/css/grid.Grid`
               - `primitives/css/line.Line`
+              - `primitives/css/pin.Pin`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
-              - `primitives/icon-button.IconButton`
+              - `primitives/css/theme-boundary.Theme`
+              - `primitives/data-view.coverHoverGroup`
               - `primitives/link-gesture.activationProps`
               - `primitives/loading.Loading`
               - `ui/icons.Icon`
+              - `ui/theme-engine.ThemeEngine`
           - Cross-plugin:
             - Uses tokens:
-              - `ui/tokens/color-palette --muted`
-              - `ui/tokens/shape --radius`
+              - `ui/tokens/color-palette --primary`
+              - `ui/tokens/data-view --cover-fill`
+              - `ui/tokens/data-view --cover-zoom`
+              - `ui/tokens/shape --radius-cover`
               - `ui/tokens/shape --spacing`
-        - **`player`** — The Jukebox player: one play queue for every tab and device (the server's jukebox.playback, read live), and one YouTube player per page — the `jukebox` background music source's Player, rendered at the page root, so playback outlives the app's views and follows Keep playing across apps; its iframe lives on a stage parked off screen and moved (Element.moveBefore, never reloaded) into the player bar's picture. Every page shows the shared queue and drives it (play a list from a song, play next, add to queue, previous / next, jump — each move awaited until this page reads it back before sound starts); one page makes the sound: the page whose player plays reports itself (device, playing, where in which song) and becomes the active page, another page starting the Jukebox takes the sound from it (the page it took it from pauses), a page not playing pauses the active page remotely, and its player bar says 'Playing on <device>' with Play here — the song starts there where the other page is now; a page whose music stops, or that goes away (a beacon on pagehide), releases its place. Asked to play with nothing ever queued, the player shuffles the whole library; the player bar under every view (JukeboxShell.BottomBar: thumbnail — on the page playing, a click grows it and the bar, animated, into the video —, title — opening the song's folder, dispatched on the song read live through JukeboxPlayerSlots.SongPlace by where it is kept (tag: the library opens its first tag; inbox: the Inbox; neither: plain) —, artist — opening its artist through JukeboxPlayerSlots.SongArtist —, ⏮ ▶ ⏭, where the song is — the band's top line, seekable on the page playing (read-only from the shared position on a page while another plays) — 'Playing from <scope> · n / N · 0:21 / 2:44', the scope's name opening the view the queue was started from, Queue); the queue panel; the media session with next / previous, and the music button's title, offer and ⏮ / ⏭ (the source's useTrackSkip), all from the shared queue; YouTube autoplay — past the queue's end, YouTube's Mix for its last song ('∞ YouTube autoplay · after <song>', its picks — on the page playing them — marked when in the library, ＋ Save into the inbox, the Autoplay switch, a config on by default); a refused video is reported to the dead-video ledger (library-core) and skipped. useJukeboxPlayer() is what the library starts playback with. The Jukebox player, server half: the one shared playback every tab and device shows and drives — the jukebox_playback row (the whole queue, and the page making sound as it last reported itself: its device, playing or paused, and where in which entry), served as jukebox.playback (a window of 50 entries before the one playing and 250 from it, the queue's length, the active page); POST /api/jukebox/playback/queue moves the queue with the core's reducer under a row lock (play a list, queue a song, next / previous from the entry still playing — so a second 'ended' or a double click is no step —, jump to an entry by key, a refused entry skipped; the queue running out marks the playing page paused) and POST /api/jukebox/playback/player takes a page's report of itself playing (it becomes the active page), a remote pause / resume, and the active page's release; both answer the write's transaction id to await. jukebox.page-presence ({ pageId }) is held subscribed by the page playing: its subscription ending — the page's socket gone past the live runtime's reconnect linger, never on a reconnect within it — marks that page paused if it still plays, so no page shows 'Playing on' a page that crashed, went offline or slept. Registers the player config (Autoplay — YouTube's Mix after the queue ends) for Settings → Config.
+              - `ui/tokens/surface-parts --part-card-fill`
+        - **`player`** — The Jukebox player: one play queue for every tab and device (the server's jukebox.playback, read live), and one YouTube player per page — the `jukebox` background music source's Player, rendered at the page root, so playback outlives the app's views and follows Keep playing across apps; its iframe lives on a stage parked off screen and moved (Element.moveBefore, never reloaded) into the player bar's picture. Every page shows the shared queue and drives it (play a list from a song, play next, add to queue, previous / next, jump — each move awaited until this page reads it back before sound starts); one page makes the sound: the page whose player plays reports itself (device, playing, where in which song) and becomes the active page, another page starting the Jukebox takes the sound from it (the page it took it from pauses), a page not playing pauses the active page remotely, and its player bar says 'Playing on <device>' with Play here — the song starts there where the other page is now; a page whose music stops, or that goes away (a beacon on pagehide), releases its place. Asked to play with nothing ever queued, the player shuffles the whole library (the idle bar's round Play starts the recently saved songs instead); the player bar under every view (JukeboxShell.BottomBar: thumbnail — on the page playing, a click grows it and the bar, animated, into the video —, title — opening the song's folder, dispatched on the song read live through JukeboxPlayerSlots.SongPlace by where it is kept (tag: the library opens its first tag; inbox: the Inbox; neither: plain) —, artist — opening its artist through JukeboxPlayerSlots.SongArtist —, ⏮ ▶ ⏭, where the song is — the band's top line, seekable on the page playing (read-only from the shared position on a page while another plays) — 'Playing from <scope> · n / N · 0:21 / 2:44', the scope's name opening the view the queue was started from, Queue); the queue panel; the media session with next / previous, and the music button's title, offer and ⏮ / ⏭ (the source's useTrackSkip), all from the shared queue; YouTube autoplay — past the queue's end, YouTube's Mix for its last song ('∞ YouTube autoplay · after <song>', its picks — on the page playing them — marked when in the library, ＋ Save into the inbox, the Autoplay switch, a config on by default); a refused video is reported to the dead-video ledger (library-core) and skipped. useJukeboxPlayer() is what the library starts playback with. The Jukebox player, server half: the one shared playback every tab and device shows and drives — the jukebox_playback row (the whole queue, and the page making sound as it last reported itself: its device, playing or paused, and where in which entry), served as jukebox.playback (a window of 50 entries before the one playing and 250 from it, the queue's length, the active page); POST /api/jukebox/playback/queue moves the queue with the core's reducer under a row lock (play a list, queue a song, next / previous from the entry still playing — so a second 'ended' or a double click is no step —, jump to an entry by key, a refused entry skipped; the queue running out marks the playing page paused) and POST /api/jukebox/playback/player takes a page's report of itself playing (it becomes the active page), a remote pause / resume, and the active page's release; both answer the write's transaction id to await. jukebox.page-presence ({ pageId }) is held subscribed by the page playing: its subscription ending — the page's socket gone past the live runtime's reconnect linger, never on a reconnect within it — marks that page paused if it still plays, so no page shows 'Playing on' a page that crashed, went offline or slept. Registers the player config (Autoplay — YouTube's Mix after the queue ends) for Settings → Config.
           - Web:
             - Slots:
               - `JukeboxPlayerSlots.SongPlace`
@@ -10011,20 +10037,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `JukeboxPlayerSlots.SongArtist` ← `apps.jukebox.library`
             - Contributes:
               - `ConfigV2.WebRegister` "config"
+              - `ThemeEngine.SubTheme` "Jukebox player transport"
+              - `ThemeEngine.SubTheme` "Jukebox song names"
               - `BackgroundMusic.Source` "jukebox"
               - `JukeboxShell.BottomBar` → `PlayerBar`
-            - Uses: 55 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/player/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/player/REFERENCE.md)
+            - Uses: 61 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/player/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/player/REFERENCE.md)
               - `integrations/youtube` ×6
               - `apps/jukebox/library-core` ×3
               - `config_v2` ×3
+              - `primitives/css/ui-kit` ×3
               - `apps-core/tabs` ×2
               - `infra/endpoints` ×2
               - `music/background` ×2
               - `network/live/live-state` ×2
               - `network/live` ×2
               - `primitives/css/coords` ×2
+              - `primitives/css/fill` ×2
               - `primitives/css/layer` ×2
-              - `primitives/css/ui-kit` ×2
+              - `primitives/icon-button` ×2
               - `primitives/latest-ref` ×2
               - `primitives/relative-time` ×2
               - `apps/jukebox/shell.JukeboxShell`
@@ -10034,22 +10064,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
               - `primitives/css/clip.Clip`
-              - `primitives/css/fill.Fill`
               - `primitives/css/line.Line`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/row.Row`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
+              - `primitives/css/theme-boundary.Theme`
               - `primitives/css/yield.yieldClass`
+              - `primitives/dom/element-size.useElementSize`
               - `primitives/dom/focus-group/boundary.createPortal`
               - `primitives/dom/scroll-reveal.useRevealOnActive`
-              - `primitives/icon-button.IconButton`
               - `primitives/link-gesture.linkProps`
               - `primitives/networking.useTransport`
               - `primitives/overlay/popover.InlinePopover`
               - `primitives/slot-render.defineDispatchSlot`
               - `shell/notifications.useToast`
               - `ui/icons.Icon`
+              - `ui/theme-engine.ThemeEngine`
             - Exports (types):
               - `JukeboxPlayer`
               - `SongLinkProps`
@@ -10057,6 +10088,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `JukeboxPlayerSlots`
               - `SongLinkButton`
+              - `SongNames`
               - `useJukeboxPlayer`
           - Server:
             - Contributes:
@@ -10137,15 +10169,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --muted-foreground`
               - `ui/tokens/color-palette --primary`
+              - `ui/tokens/color-palette --primary-action`
+              - `ui/tokens/density --space-lg`
               - `ui/tokens/density --space-md`
-              - `ui/tokens/density --space-sm`
+              - `ui/tokens/density --space-xs`
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
             - Imported by:
               - `apps/jukebox/inbox`
               - `apps/jukebox/library`
               - `apps/jukebox/listen`
-        - **`shell`** — The Jukebox app's rail entry and frame (the standard app shell around the full-pane renderer), the JukeboxShell.Sidebar slot (the app shell's sidebar: Listen from jukebox/listen, the songs, the saved views and the tag tree from jukebox/library, the Inbox from jukebox/inbox) and the JukeboxShell.BottomBar slot, the app shell's bottom bar across the whole app under the sidebar and the panes, where the player bar sits on every view, and the JukeboxShell.Search slot, the app shell's top strip over the panes, where the library's search sits.
+        - **`shell`** — The Jukebox app's rail entry and frame (the standard app shell around the full-pane renderer), the JukeboxShell.Sidebar slot (the app shell's sidebar: Listen from jukebox/listen, the songs, the saved views and the tag tree from jukebox/library, the Inbox from jukebox/inbox) and the JukeboxShell.BottomBar slot, the app shell's bottom bar across the whole app under the sidebar and the panes, where the player bar sits on every view, and the JukeboxShell.Search slot, the app shell's top strip over the panes, where the library's search sits; and the app's own theme (amber on near-black, or on warm white), which the jukebox app selects.
           - Web:
             - Slots:
               - `JukeboxShell.Sidebar`
@@ -10158,12 +10192,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `JukeboxShell.Sidebar` ← `apps.jukebox.listen`
               - `JukeboxShell.BottomBar` ← `apps.jukebox.player`
               - `JukeboxShell.Search` ← `apps.jukebox.library`
-            - Contributes: `Apps.App` "Jukebox" → `JukeboxLayout`
+            - Contributes:
+              - `Apps.App` "Jukebox" → `JukeboxLayout`
+              - `ThemeEngine.Theme` "Jukebox"
             - Uses:
               - `apps-core.Apps`
               - `layouts/full-pane.FullPane`
               - `primitives/app-shell.AppShellLayout`
               - `primitives/slot-render.defineRenderSlot`
+              - `ui/icons.Icon`
+              - `ui/theme-engine.ThemeEngine`
             - Exports (values): `JukeboxShell`
           - Core:
             - Uses:
@@ -10171,6 +10209,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/icons.symbol`
             - Exports (values): `jukeboxApp`
           - Cross-plugin:
+            - Uses tokens:
+              - `ui/tokens/color-palette --popover`
+              - `ui/tokens/color-palette --primary-action`
+              - `ui/tokens/shadow --shadow`
+              - `ui/tokens/shadow --shadow-cover`
+              - `ui/tokens/shadow --shadow-cover-hover`
+              - `ui/tokens/shadow --shadow-popover`
+              - `ui/tokens/shadow --shadow-segment-on`
+              - `ui/tokens/surface-parts --part-card-fill`
             - Imported by:
               - `apps/jukebox/explore`
               - `apps/jukebox/inbox`
@@ -39636,8 +39683,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `formatterFor`
               - `prefsOf`
           - Cross-plugin:
-            - Imported by: 73 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
-              - `apps` ×29
+            - Imported by: 74 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
+              - `apps` ×30
               - `debug` ×9
               - `conversations` ×7
               - `infra` ×6
@@ -44227,8 +44274,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RUN_CUTTING_SLEEP_MS`
               - `sleepThatCutRun`
           - Cross-plugin:
-            - Imported by: 247 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
-              - `apps` ×75
+            - Imported by: 248 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+              - `apps` ×76
               - `primitives` ×38
               - `conversations` ×30
               - `page` ×27
@@ -54340,7 +54387,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/chord/trainer`
           - `apps/chord/video-availability`
           - `apps/jukebox/find-video`
-          - `apps/jukebox/inbox`
           - `apps/jukebox/library`
           - `apps/jukebox/library-core`
           - `apps/jukebox/listen`
@@ -64346,8 +64392,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/shape` ×3
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 225 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
-              - `apps` ×47
+            - Imported by: 226 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+              - `apps` ×48
               - `debug` ×44
               - `conversations` ×36
               - `reports` ×26
@@ -64414,8 +64460,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --primary`
               - `ui/tokens/density --pad-card`
-            - Imported by: 32 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
-              - `apps` ×14
+            - Imported by: 31 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
+              - `apps` ×13
               - `tasks` ×4
               - `page` ×3
               - `primitives` ×3
@@ -65202,9 +65248,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `pinClasses`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --scrim`
-            - Imported by: 75 plugins — full list in [`plugins/primitives/plugins/css/plugins/pin/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/pin/REFERENCE.md)
+            - Imported by: 76 plugins — full list in [`plugins/primitives/plugins/css/plugins/pin/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/pin/REFERENCE.md)
               - `primitives` ×24
-              - `apps` ×19
+              - `apps` ×20
               - `page` ×10
               - `conversations` ×5
               - `tasks` ×4
@@ -65841,8 +65887,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/surface-parts` ×49
               - `ui/tokens/density` ×10
               - `ui/tokens/color-palette` ×6
-            - Imported by: 44 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
-              - `apps` ×14
+            - Imported by: 46 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+              - `apps` ×16
               - `debug` ×11
               - `primitives` ×5
               - `tasks` ×5
@@ -66079,8 +66125,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/sidebar-palette --sidebar`
               - `ui/tokens/sidebar-palette --sidebar-accent`
-            - Imported by: 39 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
-              - `apps` ×14
+            - Imported by: 43 plugins — full list in [`plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/theme-boundary/REFERENCE.md)
+              - `apps` ×18
               - `apps-core` ×8
               - `primitives` ×4
               - `conversations` ×2
@@ -67308,8 +67354,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shadow` ×5
           - `ui/tokens/type-scale` ×5
           - `ui/tokens/shape` ×3
-        - Imported by: 156 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `apps` ×46
+        - Imported by: 157 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `apps` ×47
           - `fields` ×40
           - `debug` ×19
           - `primitives` ×11
@@ -68538,9 +68584,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useResizeObserverSet`
               - `useScrollerPlacement`
           - Cross-plugin:
-            - Imported by: 58 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
+            - Imported by: 60 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
               - `primitives` ×29
-              - `apps` ×18
+              - `apps` ×20
               - `shell` ×2
               - `active-data/go`
               - `apps-core/phone-actions`
@@ -84055,10 +84101,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ThemeEngine.SubTheme`
           - `ThemeEngine.FixedTheme`
           - `ThemeEngine.ThemeSource`
-        - Slot contributors: 68 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Slot contributors: 73 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ThemeEngine.TokenGroup` ×24
-          - `ThemeEngine.Theme` ×18
-          - `ThemeEngine.SubTheme` ×13
+          - `ThemeEngine.Theme` ×19
+          - `ThemeEngine.SubTheme` ×17
           - `ThemeEngine.VariantGroup` ×6
           - `ThemeEngine.FixedTheme` ×5
           - `ThemeEngine.ThemeSource` ×2
@@ -84218,9 +84264,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tokenGroupMatchesSearch`
           - `transformValues`
       - Cross-plugin:
-        - Imported by: 94 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+        - Imported by: 99 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
           - `ui` ×59
-          - `apps` ×26
+          - `apps` ×31
           - `apps-core` ×2
           - `companions/panel`
           - `conversations/conversation-view/op-status`
@@ -84562,6 +84608,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `stats/scoreboard`
             - Imported by:
               - `apps/deploy/shell`
+              - `apps/jukebox/shell`
               - `apps/website/shell`
               - `ui/tokens/chart/customizer`
           - Plugins:
@@ -84640,8 +84687,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `colorPaletteGroup`
               - `DEFAULT_DARK_PRIMARY_TEXT`
           - Cross-plugin:
-            - Tokens used by: 633 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×155
+            - Tokens used by: 635 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×157
               - `conversations` ×101
               - `primitives` ×93
               - `debug` ×45
@@ -84680,8 +84727,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `runs`
               - `tag-tree/picker`
               - `wish`
-            - Imported by: 28 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×20
+            - Imported by: 30 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×22
               - `apps-core` ×2
               - `ui` ×2
               - `companions/panel`
@@ -84740,6 +84787,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shadow --shadow`
             - Tokens used by:
               - `apps/flashcards/cards`
+              - `apps/jukebox/listen`
               - `conversations/before-after`
               - `conversations/conversation-view/op-status`
               - `primitives/css/row`
@@ -84754,6 +84802,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/flashcards/shell`
               - `apps/image-studio/shell`
+              - `apps/jukebox/inbox`
+              - `apps/jukebox/shell`
               - `apps/mail/shell`
               - `apps/mail/threads`
               - `apps/prototypes/shell`
@@ -84838,8 +84888,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker`
               - `upstream`
               - `wish/github-issue`
-            - Imported by: 25 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
-              - `apps` ×17
+            - Imported by: 27 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+              - `apps` ×19
               - `primitives` ×2
               - `apps-core/chrome-theme`
               - `companions/panel`
@@ -84960,6 +85010,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/flashcards/shell`
               - `apps/image-studio/shell`
               - `apps/isle/shell`
+              - `apps/jukebox/shell`
               - `apps/mail/shell`
               - `apps/pages/shell`
               - `apps/prototypes/shell`
@@ -85020,7 +85071,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --control-height-xs`
               - `ui/tokens/density --space-2xs`
             - Tokens used by: `primitives/metrics/chart-kit`
-            - Imported by: `ui/tokens/heatmap/customizer`
+            - Imported by:
+              - `apps/jukebox/shell`
+              - `ui/tokens/heatmap/customizer`
           - Plugins:
             - **`customizer`** — Customizer section for the heatmap token group.
               - Web:
@@ -85113,6 +85166,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/desktop/shell`
               - `apps/flashcards/shell`
               - `apps/image-studio/gallery`
+              - `apps/jukebox/shell`
               - `apps/prototypes/shell`
               - `apps/sonata/shell`
               - `companions/panel`
@@ -85164,6 +85218,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/overlay/tooltip`
             - Imported by:
               - `apps/flashcards/shell`
+              - `apps/jukebox/shell`
               - `apps/mail/shell`
               - `apps/prototypes/shell`
               - `apps/sonata/shell`
@@ -85275,8 +85330,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/color-palette --popover`
               - `ui/tokens/color-palette --primary-action`
-            - Tokens used by: 68 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
-              - `apps` ×29
+            - Tokens used by: 69 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
+              - `apps` ×30
               - `primitives` ×16
               - `ui` ×7
               - `page` ×3
@@ -85296,6 +85351,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/flashcards/shell`
               - `apps/image-studio/gallery`
               - `apps/image-studio/shell`
+              - `apps/jukebox/player`
+              - `apps/jukebox/shell`
               - `apps/mail/shell`
               - `apps/pages/shell`
               - `apps/prototypes/shell`
@@ -85352,9 +85409,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 459 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 460 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×100
-              - `apps` ×98
+              - `apps` ×99
               - `primitives` ×67
               - `page` ×36
               - `debug` ×28
@@ -85387,8 +85444,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker`
               - `upstream`
               - `wish`
-            - Imported by: 23 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
-              - `apps` ×18
+            - Imported by: 24 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+              - `apps` ×19
               - `apps-core/chrome-theme`
               - `companions/panel`
               - `hints`
@@ -85463,6 +85520,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps-core/app-launcher`
               - `apps/agent-manager/shell`
               - `apps/file-explorer/shell`
+              - `apps/jukebox/shell`
               - `apps/mail/shell`
               - `apps/pages/content-search`
               - `apps/pages/shell`
@@ -85513,6 +85571,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/browser/shell`
               - `apps/deploy/shell`
               - `apps/file-explorer/shell`
+              - `apps/jukebox/shell`
               - `apps/mail/shell`
               - `apps/pages/shell`
               - `ui/tokens/sidebar-palette/customizer`
@@ -85589,11 +85648,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shadow --shadow`
               - `ui/tokens/shadow --shadow-sm`
               - `ui/tokens/shape --radius`
-            - Tokens used by: `primitives/css/surface-parts`
+            - Tokens used by:
+              - `apps/jukebox/explore`
+              - `apps/jukebox/listen`
+              - `apps/jukebox/shell`
+              - `primitives/css/surface-parts`
             - Imported by:
               - `apps/chord/shell`
               - `apps/deploy/shell`
               - `apps/flashcards/shell`
+              - `apps/jukebox/explore`
+              - `apps/jukebox/listen`
+              - `apps/jukebox/shell`
               - `apps/pages/shell`
               - `conversations/conversation-view/op-status`
               - `ui/tokens/surface-parts/customizer`
@@ -85644,6 +85710,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/app-shell`
               - `primitives/app-shell/top-search`
             - Imported by:
+              - `apps/jukebox/shell`
               - `primitives/app-shell/top-search`
               - `ui/tokens/top-search/customizer`
           - Plugins:
@@ -85699,8 +85766,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `media/player`
               - `screenshot`
               - `tag-tree/picker`
-            - Imported by: 21 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
-              - `apps` ×16
+            - Imported by: 24 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+              - `apps` ×19
               - `apps-core/chrome-theme`
               - `companions/panel`
               - `hints`

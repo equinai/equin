@@ -8,6 +8,7 @@ import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
+import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
@@ -17,6 +18,13 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 import { youtubeThumbnailUrl } from "@plugins/integrations/plugins/youtube/core";
 import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
+import { useLive } from "@plugins/network/plugins/live/web";
+import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
+import {
+  isDeadVideo,
+  jukeboxSongs,
+  type JukeboxSong,
+} from "@plugins/apps/plugins/jukebox/plugins/library-core/core";
 import type {
   LibraryShapeArtist,
   LibraryShapeTag,
@@ -30,6 +38,7 @@ import { useSongScope, useViewPlaylistQuery } from "./song-scope";
 const shuffleIcon = symbol("shuffle");
 const randomSongIcon = symbol("casino");
 const playIcon = symbol("play-arrow");
+const tagIcon = symbol("sell");
 const noteIcon = symbol("music-note");
 
 function plural(n: number, word: string): string {
@@ -46,7 +55,7 @@ function ScopeHeader({
   above,
 }: {
   art: ReactNode;
-  kind: string;
+  kind: ReactNode;
   name: string;
   sub: string;
   /** Its buttons (Play, Shuffle, …), in one wrapping line. */
@@ -56,45 +65,53 @@ function ScopeHeader({
   return (
     <Stack gap="sm">
       {above}
-      <Stack direction="row" gap="lg" align="end">
+      {/* Too narrow for both, the words go under the picture. */}
+      <Cluster gap="xl" align="end">
         {art}
-        <Fill>
-          <Stack gap="xs">
-            <Text variant="eyebrow" tone="faint">
-              {kind}
-            </Text>
-            <Text as="h1" variant="display" className="truncate">
-              {name}
-            </Text>
-            <Text variant="body" tone="muted">
-              {sub}
-            </Text>
-            <Cluster gap="sm">{children}</Cluster>
+        <Fill className="min-w-60">
+          <Stack gap="lg">
+            <Stack gap="sm">
+              <Stack gap="xs">
+                <Text variant="eyebrow" tone="faint">
+                  {kind}
+                </Text>
+                <Text as="h1" variant="display" className="truncate">
+                  {name}
+                </Text>
+              </Stack>
+              <Text variant="body" tone="muted">
+                {sub}
+              </Text>
+            </Stack>
+            {/* The page's own buttons: not the toolbar's compact ones. */}
+            <ControlSizeProvider size="md">
+              <Cluster gap="sm">{children}</Cluster>
+            </ControlSizeProvider>
           </Stack>
         </Fill>
-      </Stack>
+      </Cluster>
     </Stack>
   );
 }
 
-/** Up to four stills in a square: a tag's cover. One still fills it; none, a note. */
+/** Up to four stills in a 16:9 box, as the videos are: a tag's cover. One still fills it; none, a note. */
 export function Mosaic({
   covers,
   size = "lg",
 }: {
   covers: readonly string[];
-  /** `lg`: a header's square; `fill`: the width of its box (a station card). */
+  /** `lg`: a header's picture; `fill`: the width of its box (a station card). */
   size?: "lg" | "fill";
 }): ReactNode {
   const box = cn(
-    size === "lg" ? "size-32" : "aspect-square w-full",
-    "rounded-lg bg-muted",
+    size === "lg" ? "w-55" : "w-full",
+    "aspect-video rounded-lg bg-muted",
     rigidClass(),
   );
   if (covers.length === 0) {
     return (
       <Center axis="both" className={box}>
-        <Icon icon={noteIcon} className="size-8 text-muted-foreground" />
+        <Icon icon={noteIcon} className="size-5 text-faint-foreground" />
       </Center>
     );
   }
@@ -109,7 +126,7 @@ export function Mosaic({
   return (
     <Clip className={box}>
       {covers.length >= 4 ? (
-        <Grid cols={2} gap="none" className="size-full">
+        <Grid cols={2} gap="2xs" className="size-full">
           {covers.slice(0, 4).map(still)}
         </Grid>
       ) : (
@@ -147,19 +164,28 @@ export function TagHeader({
     <ScopeHeader
       above={
         path.length === 0 ? null : (
-          <ControlSizeProvider size="sm">
-            <Cluster gap="xs">
-              {path.map((p) => (
-                <Button key={p.id} variant="link" {...activationProps(p.link)}>
-                  {p.name} ›
-                </Button>
-              ))}
-            </Cluster>
-          </ControlSizeProvider>
+          <Cluster gap="sm">
+            {path.map((p) => (
+              <Text key={p.id} variant="group" tone="faint">
+                <button
+                  type="button"
+                  className="hover:underline"
+                  {...activationProps(p.link)}
+                >
+                  {p.name}
+                </button>{" "}
+                ›
+              </Text>
+            ))}
+          </Cluster>
         )
       }
       art={<Mosaic covers={stats?.covers ?? []} />}
-      kind={isRoot ? "Genre" : "Tag"}
+      kind={
+        <Line className="gap-xsm">
+          <Icon icon={tagIcon} /> {isRoot ? "Genre" : "Tag"}
+        </Line>
+      }
       name={name}
       sub={`${plural(songs, "song")} · ${plural(stats?.artists ?? 0, "artist")}`}
     >
@@ -210,7 +236,7 @@ export function ArtistHeader({
         cover === null ? (
           <Center
             axis="both"
-            className={cn("size-32 rounded-full bg-muted", rigidClass())}
+            className={cn("size-55 rounded-full bg-muted", rigidClass())}
           >
             <Icon
               icon={symbol("person")}
@@ -221,7 +247,7 @@ export function ArtistHeader({
           <img
             src={youtubeThumbnailUrl(cover, "mq")}
             alt=""
-            className={cn("size-32 rounded-full object-cover", rigidClass())}
+            className={cn("size-55 rounded-full object-cover", rigidClass())}
           />
         )
       }
@@ -253,8 +279,8 @@ export function ArtistHeader({
         {tags.map((t) => (
           <Button
             key={t.id}
-            variant="secondary"
-            className="rounded-full"
+            variant="outline"
+            shape="pill"
             {...activationProps(t.link)}
           >
             {t.name}
@@ -265,8 +291,21 @@ export function ArtistHeader({
   );
 }
 
+/** The songs read for a saved view's cover: enough to find four stills. */
+const COVER_SONGS = 12;
+
+/** The stills of the first four of these songs that play: a dead video has
+ *  none. */
+function coversOf(songs: readonly JukeboxSong[]): string[] {
+  return songs
+    .flatMap((s) =>
+      s.youtubeId === null || isDeadVideo(s.videoStatus) ? [] : [s.youtubeId],
+    )
+    .slice(0, 4);
+}
+
 /**
- * A saved view's header: its mark, its title and what it holds, Play /
+ * A saved view's header: the stills of its last saved songs, its title and what it holds, Play /
  * Shuffle (on a view that plays), then what `SavedViewActions` contributes.
  */
 export function SavedViewHeader({
@@ -284,17 +323,20 @@ export function SavedViewHeader({
   const play = usePlayScope();
   const playlistQuery = useViewPlaylistQuery();
   const { link } = useSongScope();
+  const newest = useLive(jukeboxSongs, { where, limit: COVER_SONGS });
   const name = view.title(now);
   const counted = songs === undefined ? "…" : plural(songs, "song");
   return (
     <ScopeHeader
       art={
-        <Center
-          axis="both"
-          className={cn("size-32 rounded-lg bg-muted", rigidClass())}
-        >
-          <Icon icon={view.icon} className="size-10 text-muted-foreground" />
-        </Center>
+        <Mosaic
+          covers={foldResource(newest, {
+            // Until known (and where no song has a still): the note.
+            loading: () => [],
+            error: () => [],
+            ready: (rows) => coversOf(rows),
+          })}
+        />
       }
       kind="View"
       name={name}
@@ -334,7 +376,7 @@ export function SavedViewHeader({
  */
 export function PageTitle({ name }: { name: string }): ReactNode {
   return (
-    <Text as="h1" variant="display" className="truncate">
+    <Text as="h1" variant="headline" className="truncate">
       {name}
     </Text>
   );
@@ -382,7 +424,7 @@ export function SearchHeader({
                 in
               </Text>
               <Text
-                as="a"
+                as="button"
                 variant="eyebrow"
                 tone="subtle"
                 {...activationProps(within.link)}

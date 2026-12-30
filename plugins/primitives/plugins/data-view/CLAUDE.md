@@ -1766,6 +1766,10 @@ interface ToolbarParts {
 - **Compact fold**: views pill (only with >1 view) + tools pill (`actions`, creators,
   the one options trigger, `CompactControls`); with nothing else the PILL reveals on
   hover (`CompactControls frame`).
+- **`ToolbarArrangement.narrow: "own"`**: an arrangement that fits any width
+  itself keeps its form on a band under `COMPACT_BREAKPOINT` (Jukebox's
+  pickers, wrapping, with the count and the layout toggle under them);
+  `density="compact"` still folds it.
 - **`spaceBelow`** renders as a sibling after the sticky band (scrolls away), dropped
   in compact. Views never pad their own top for a toolbar.
 
@@ -4095,8 +4099,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `ui/tokens/shadow` ×5
     - `ui/tokens/type-scale` ×5
     - `ui/tokens/shape` ×3
-  - Imported by: 156 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×46
+  - Imported by: 157 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×47
     - `fields` ×40
     - `debug` ×19
     - `primitives` ×11

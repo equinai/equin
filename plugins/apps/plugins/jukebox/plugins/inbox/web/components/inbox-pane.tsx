@@ -9,6 +9,7 @@ import {
   DataView,
   defineDataView,
   defineItemActions,
+  fieldOverrides,
   liveDataSource,
   type ItemActionProps,
 } from "@plugins/primitives/plugins/data-view/web";
@@ -27,12 +28,14 @@ import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
+import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
+import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
+import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
 import { TagPickerPopover } from "@plugins/tag-tree/plugins/picker/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
-import { youtubeThumbnailUrl } from "@plugins/integrations/plugins/youtube/core";
 import { jukeboxApp } from "@plugins/apps/plugins/jukebox/plugins/shell/core";
 import {
   jukeboxInboxSuggestions,
@@ -49,9 +52,15 @@ import {
   useJukeboxArtists,
   useUpdateSong,
 } from "@plugins/apps/plugins/jukebox/plugins/library-core/web";
-import { usePlayScope } from "@plugins/apps/plugins/jukebox/plugins/library/web";
+import {
+  pageToolbar,
+  songCover,
+  usePlayScope,
+} from "@plugins/apps/plugins/jukebox/plugins/library/web";
 import { playableOf } from "@plugins/apps/plugins/jukebox/plugins/player/core";
 import { useJukeboxPlayer } from "@plugins/apps/plugins/jukebox/plugins/player/web";
+
+import { jukeboxInboxTheme } from "../internal/inbox-theme";
 
 /** The inbox's songs: its own surface (newest first, no grouping). */
 export const INBOX_VIEW = defineDataView("jukebox.inbox");
@@ -67,10 +76,17 @@ const inboxSource = liveDataSource(jukeboxSongs, {
   searchable: [],
 }).scoped({ where: { inbox: true } });
 
+/** The title over its artist and the day it was saved. */
+const PLACE = { artist: "line2", addedAt: "line2" } as const;
+const VIEW_OPTIONS = { list: { stackedTrailing: "slots" } } as const;
+const inboxOverrides = fieldOverrides(jukeboxSongs, {
+  addedAt: { cell: (song) => <SavedOn at={song.addedAt} /> },
+});
+
 const playIcon = symbol("play-arrow");
 const equalizerIcon = symbol("graphic-eq");
 const fileIcon = symbol("person");
-const tagIcon = symbol("label");
+const tagIcon = symbol("sell");
 const addIcon = symbol("add-link");
 
 /** The inbox rows' actions: Play, file under the suggested artist, file under a tag. */
@@ -86,33 +102,61 @@ export const inboxPane = Pane.define({
 
 function InboxBody(): ReactNode {
   return (
-    <PaneChrome pane={inboxPane} layout="fill">
-      <DataView<JukeboxSong>
-        source={inboxSource}
-        views={["list"]}
-        defaultView="list"
-        title={<InboxHeader />}
-        cover={songCover}
-        itemActions={InboxActions}
-        selectedRowId={useJukeboxPlayer().nowPlayingSongId ?? undefined}
-        emptyState={<>Inbox zero — every song is filed.</>}
-      />
+    <PaneChrome pane={inboxPane} layout="page">
+      <Theme name={subThemeScope(jukeboxInboxTheme)} surface="none">
+        <InboxHeader />
+        <DataView<JukeboxSong>
+          source={inboxSource}
+          overrides={inboxOverrides}
+          place={PLACE}
+          viewOptions={VIEW_OPTIONS}
+          views={["list"]}
+          defaultView="list"
+          toolbar={pageToolbar}
+          switcherForm="none"
+          actions={<InboxToolbarActions />}
+          cover={songCover}
+          itemActions={InboxActions}
+          selectedRowId={useJukeboxPlayer().nowPlayingSongId ?? undefined}
+          emptyState={<>Inbox zero — every song is filed.</>}
+        />
+      </Theme>
     </PaneChrome>
   );
 }
 
-function songCover(song: JukeboxSong) {
-  return song.youtubeId === null
-    ? { kind: "icon" as const, icon: symbol("music-note") }
-    : {
-        kind: "image" as const,
-        src: youtubeThumbnailUrl(song.youtubeId, "mq"),
-        alt: "",
-      };
+/** The heading, what the inbox holds, and the add-a-link box beside them —
+ *  under them where the two do not fit. */
+function InboxHeader(): ReactNode {
+  const count = useLive(jukeboxSongs, { count: true, where: { inbox: true } });
+  return (
+    <Cluster gap="xl" align="end">
+      <Fill className="min-w-60">
+        <Stack gap="xs">
+          <Text as="h1" variant="headline">
+            Inbox
+          </Text>
+          <Text variant="body" tone="muted">
+            {foldResource(count, {
+              loading: () => "…",
+              error: () => "The inbox could not be counted",
+              ready: (n) =>
+                n === 0
+                  ? "Nothing to file."
+                  : `${n.toLocaleString()} song${n === 1 ? "" : "s"} saved and not filed yet, newest first.`,
+            })}
+          </Text>
+        </Stack>
+      </Fill>
+      <Fill className="min-w-80">
+        <AddSongForm />
+      </Fill>
+    </Cluster>
+  );
 }
 
-/** The heading, the add-a-link box, Listen through and File all. */
-function InboxHeader(): ReactNode {
+/** Over the whole inbox, at the toolbar's end: Listen through and File all. */
+function InboxToolbarActions(): ReactNode {
   const count = useLive(jukeboxSongs, { count: true, where: { inbox: true } });
   const suggestions = useLive(jukeboxInboxSuggestions);
   const fileAll = useFileSuggestedInbox();
@@ -125,23 +169,7 @@ function InboxHeader(): ReactNode {
     ready: (s) => s.suggestions.length,
   });
   return (
-    <Stack gap="md">
-      <Stack gap="xs">
-        <Text as="h1" variant="headline">
-          Inbox
-        </Text>
-        <Text variant="body" tone="muted">
-          {foldResource(count, {
-            loading: () => "…",
-            error: () => "The inbox could not be counted",
-            ready: (n) =>
-              n === 0
-                ? "Nothing to file."
-                : `${n.toLocaleString()} song${n === 1 ? "" : "s"} saved and not filed yet, newest first.`,
-          })}
-        </Text>
-      </Stack>
-      <AddSongForm />
+    <ControlSizeProvider size="xs">
       <Cluster gap="sm">
         <Button
           variant="outline"
@@ -173,14 +201,19 @@ function InboxHeader(): ReactNode {
             });
           }}
         >
-          <Icon icon={fileIcon} />
           {suggested === null
             ? "File all known artists"
             : `File all ${suggested.toLocaleString()} known artists`}
         </Button>
       </Cluster>
-    </Stack>
+    </ControlSizeProvider>
   );
+}
+
+/** A song's date saved, in words: "saved Jul 8, 2026". */
+function SavedOn({ at }: { at: Date }): ReactNode {
+  const format = useDateFormatter();
+  return <>saved {format.date(at, { year: "always" })}</>;
 }
 
 /**
@@ -315,10 +348,9 @@ export function FileUnderArtistAction({
   if (suggestion === undefined) return null;
   const { artist, why } = suggestion;
   return (
-    <ControlSizeProvider size="sm">
+    <ControlSizeProvider size="xs">
       <Button
-        variant="secondary"
-        className="rounded-full"
+        variant="dashed"
         aria-label={
           why === "artist"
             ? `File under ${artist.name}, the artist it was saved with`
@@ -365,8 +397,8 @@ export function FileUnderTagAction({
         });
       }}
       trigger={
-        <ControlSizeProvider size="sm">
-          <Button variant="ghost" onClick={(e) => e.stopPropagation()}>
+        <ControlSizeProvider size="xs">
+          <Button variant="outline" onClick={(e) => e.stopPropagation()}>
             <Icon icon={tagIcon} />
             {hasSuggestion ? "Tag instead…" : "Add a tag…"}
           </Button>

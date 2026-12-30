@@ -39,6 +39,7 @@ The field's text is a type pick, never a size: `topSearchFieldRole` / `Emphasis`
     - `primitives/app-shell`
     - `primitives/app-shell/top-search`
   - Imported by:
+    - `apps/jukebox/shell`
     - `primitives/app-shell/top-search`
     - `ui/tokens/top-search/customizer`
 - Sub-plugins:

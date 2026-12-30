@@ -1,0 +1,9 @@
+// @hash 81ba03048557
+{
+  // The Jukebox paints its own theme, `jukebox` (the approved prototype
+  // proto-1792801597-cohp0r: amber on near-black or warm paper, dark and
+  // light), contributed by the Jukebox shell
+  // (`plugins/apps/plugins/jukebox/plugins/shell/web/internal/theme.ts`) —
+  // never the desktop's runtime choice.
+  "theme": "jukebox"
+}

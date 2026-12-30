@@ -320,8 +320,10 @@ export function DataViewToolbar({
   // what that form is drawn for.
   const phone = useIsPhone();
   const ownPhone = phone && arrangement.phone === "own";
-  const compact =
-    density === "compact" || (!ownPhone && (stage === "compact" || phone));
+  // One that fits any width itself (`narrow: "own"`) keeps its form in a
+  // narrow window too: its controls stay in sight, never behind the fold.
+  const tooNarrow = stage === "compact" && arrangement.narrow !== "own";
+  const compact = density === "compact" || (!ownPhone && (tooNarrow || phone));
   // Below NARROW_SEARCH_BREAKPOINT (the compact stage included, as before).
   const narrowSearch = stage === "compact" || stage === "narrow-search";
   const narrow = narrowSearch || stage === "narrow";

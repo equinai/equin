@@ -1,0 +1,6 @@
+// @hash 3b71fc14a37d
+{
+  // The Jukebox (proto-1792801597-cohp0r) draws the sidebar and the main area
+  // edge to edge, the seam being the sidebar's own 1px border.
+  "variant": "flush"
+}

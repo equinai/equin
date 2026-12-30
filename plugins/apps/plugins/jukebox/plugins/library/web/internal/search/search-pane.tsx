@@ -68,7 +68,7 @@ function SearchBody(): ReactNode {
     [reads, viewFilters],
   );
   return (
-    <PaneChrome pane={searchPane} layout="fill">
+    <PaneChrome pane={searchPane} layout="page">
       <ResourceView
         resource={both}
         fallback={<Loading variant="rows" count={6} />}

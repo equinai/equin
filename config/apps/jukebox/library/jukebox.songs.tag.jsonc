@@ -9,11 +9,11 @@
       "icon": "view-list",
       "view": {
         "type": "list",
-        // The prototype's row: the still, the title over its artist, the
-        // tags as chips, the date saved.
+        // The prototype's row under an artist's heading: the still, the
+        // title, the tags as chips, the date saved. The heading names the
+        // artist.
         "properties": [
           { "id": "title" },
-          { "id": "artist" },
           { "id": "tags" },
           { "id": "addedAt" },
           { "id": "playCount" },

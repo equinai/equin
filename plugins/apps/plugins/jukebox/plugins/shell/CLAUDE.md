@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: The Jukebox app's rail entry and frame (the standard app shell around the full-pane renderer), the JukeboxShell.Sidebar slot (the app shell's sidebar: Listen from jukebox/listen, the songs, the saved views and the tag tree from jukebox/library, the Inbox from jukebox/inbox) and the JukeboxShell.BottomBar slot, the app shell's bottom bar across the whole app under the sidebar and the panes, where the player bar sits on every view, and the JukeboxShell.Search slot, the app shell's top strip over the panes, where the library's search sits.
+- Description: The Jukebox app's rail entry and frame (the standard app shell around the full-pane renderer), the JukeboxShell.Sidebar slot (the app shell's sidebar: Listen from jukebox/listen, the songs, the saved views and the tag tree from jukebox/library, the Inbox from jukebox/inbox) and the JukeboxShell.BottomBar slot, the app shell's bottom bar across the whole app under the sidebar and the panes, where the player bar sits on every view, and the JukeboxShell.Search slot, the app shell's top strip over the panes, where the library's search sits; and the app's own theme (amber on near-black, or on warm white), which the jukebox app selects.
 - Web:
   - Slots:
     - `JukeboxShell.Sidebar`
@@ -17,12 +17,16 @@
     - `JukeboxShell.Sidebar` ← `apps.jukebox.listen`
     - `JukeboxShell.BottomBar` ← `apps.jukebox.player`
     - `JukeboxShell.Search` ← `apps.jukebox.library`
-  - Contributes: `Apps.App` "Jukebox" → `JukeboxLayout`
+  - Contributes:
+    - `Apps.App` "Jukebox" → `JukeboxLayout`
+    - `ThemeEngine.Theme` "Jukebox"
   - Uses:
     - `apps-core.Apps`
     - `layouts/full-pane.FullPane`
     - `primitives/app-shell.AppShellLayout`
     - `primitives/slot-render.defineRenderSlot`
+    - `ui/icons.Icon`
+    - `ui/theme-engine.ThemeEngine`
   - Exports (values): `JukeboxShell`
 - Core:
   - Uses:
@@ -30,6 +34,15 @@
     - `ui/icons.symbol`
   - Exports (values): `jukeboxApp`
 - Cross-plugin:
+  - Uses tokens:
+    - `ui/tokens/color-palette --popover`
+    - `ui/tokens/color-palette --primary-action`
+    - `ui/tokens/shadow --shadow`
+    - `ui/tokens/shadow --shadow-cover`
+    - `ui/tokens/shadow --shadow-cover-hover`
+    - `ui/tokens/shadow --shadow-popover`
+    - `ui/tokens/shadow --shadow-segment-on`
+    - `ui/tokens/surface-parts --part-card-fill`
   - Imported by:
     - `apps/jukebox/explore`
     - `apps/jukebox/inbox`

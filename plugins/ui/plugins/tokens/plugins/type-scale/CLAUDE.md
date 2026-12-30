@@ -93,8 +93,8 @@ follow.
     - `media/player`
     - `screenshot`
     - `tag-tree/picker`
-  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×16
+  - Imported by: 24 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×19
     - `apps-core/chrome-theme`
     - `companions/panel`
     - `hints`

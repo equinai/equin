@@ -346,6 +346,7 @@ export const ICON_MANIFEST: {
     "school",
     "science",
     "search",
+    "sell",
     "send",
     "sensors",
     "sentiment-satisfied",

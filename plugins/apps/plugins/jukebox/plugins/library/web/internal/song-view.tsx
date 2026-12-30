@@ -1,15 +1,28 @@
-import { useCallback, useMemo, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from "react";
 import {
   DataView,
+  DataViewTypeToggle,
   defineDataView,
   fieldOverrides,
   isNoneSection,
   liveDataSource,
   useDataViewActiveState,
   type DataViewSection,
+  type DataViewTypeOption,
   type FieldOption,
 } from "@plugins/primitives/plugins/data-view/web";
-import type { FieldOptionsResult } from "@plugins/primitives/plugins/data-view/core";
+import type {
+  DataViewLoadedFrameProps,
+  FieldOptionsResult,
+} from "@plugins/primitives/plugins/data-view/core";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
@@ -25,15 +38,18 @@ import {
   songLengthClock,
   type JukeboxArtist,
   type JukeboxSong,
+  type JukeboxTag,
   type LibraryShape,
   type SavedViewId,
   type SongsWhere,
 } from "@plugins/apps/plugins/jukebox/plugins/library-core/core";
 import {
   useJukeboxArtists,
+  useJukeboxTags,
   useUpdateSong,
 } from "@plugins/apps/plugins/jukebox/plugins/library-core/web";
 import { useJukeboxPlayer } from "@plugins/apps/plugins/jukebox/plugins/player/web";
+import { pageToolbar } from "./page-toolbar";
 import { usePlayScope } from "./play";
 import { SongActions } from "./song-actions";
 import {
@@ -160,10 +176,43 @@ export type SongViewFilter =
   | { kind: "search"; where: SongsWhere | null };
 
 const playGroupIcon = symbol("play-arrow");
+const tagIcon = symbol("sell");
+
+/** The toolbar's layout toggle, in place of a tab per view. */
+const LAYOUTS: readonly DataViewTypeOption[] = [
+  { type: "list", label: "List" },
+  { type: "gallery", label: "Grid" },
+];
+/** Grouping is a control of its own, beside Filter and Sort. */
+const PROMOTED = ["data-view.group-by"] as const;
+/** The title over its artist, the tags and the date each in a column. */
+const PLACE = { artist: "line2" } as const;
+const VIEW_OPTIONS = { list: { stackedTrailing: "slots" } } as const;
+/** The toolbar's tally: "3,515 songs · 17 groups". */
+const TALLY = { one: "song", other: "songs" } as const;
+
+const SongHeaderContext = createContext<ReactNode>(null);
+
+/**
+ * The page's heading above the song view: it scrolls away with the page while
+ * the view's band pins. Drawn inside the surface (its `loadedFrame`), so the
+ * heading's Play and Shuffle read what the view shows.
+ */
+function UnderSongHeader({
+  children,
+}: DataViewLoadedFrameProps<JukeboxSong>): ReactNode {
+  return (
+    <Stack gap="lg">
+      {useContext(SongHeaderContext)}
+      <Stack gap="none">{children}</Stack>
+    </Stack>
+  );
+}
 
 /**
  * The library's song view: a DataView over the live songs, scoped to the
- * sidebar's selection, with a header above it (the tag's or the artist's).
+ * sidebar's selection, with a header above it (the tag's or the artist's), in
+ * a page's column (`PaneChrome layout="page"`).
  * Not searched here: the app's top search finds songs (its Show all opens
  * the search pane, a song view of its own). Grouped by artist (with each
  * artist's picture, "Other artists" last), genre, year saved or source;
@@ -200,26 +249,36 @@ export function SongView({
   const { nowPlayingSongId } = useJukeboxPlayer();
   return (
     <SongScopeProvider value={songScope}>
-      <DataView<JukeboxSong>
-        source={source}
-        overrides={overrides}
-        views={["list", "gallery"]}
-        defaultView="list"
-        title={header}
-        cover={songCover}
-        rowTone={songTone}
-        itemActions={SongActions}
-        selectedRowId={nowPlayingSongId ?? undefined}
-        headerActions={(section) => <PlayGroupAction section={section} />}
-        emptyState={<>No songs match.</>}
-      />
+      <SongHeaderContext value={header}>
+        <DataView<JukeboxSong>
+          source={source}
+          overrides={overrides}
+          views={["list", "gallery"]}
+          defaultView="list"
+          loadedFrame={UnderSongHeader}
+          toolbar={pageToolbar}
+          switcherForm="none"
+          promotedSettings={PROMOTED}
+          actions={<DataViewTypeToggle options={LAYOUTS} />}
+          tally={TALLY}
+          place={PLACE}
+          viewOptions={VIEW_OPTIONS}
+          cover={songCover}
+          rowTone={songTone}
+          itemActions={SongActions}
+          selectedRowId={nowPlayingSongId ?? undefined}
+          headerActions={(section) => <PlayGroupAction section={section} />}
+          emptyState={<>No songs match.</>}
+        />
+      </SongHeaderContext>
     </SongScopeProvider>
   );
 }
 
-/** A song's cover: its video's still; a song elsewhere shows its source's glyph. */
-function songCover(song: JukeboxSong) {
-  return song.youtubeId === null
+/** A song's cover: its video's still; a song elsewhere, or one whose video is
+ *  gone (YouTube answers its blank placeholder), shows a note. */
+export function songCover(song: JukeboxSong) {
+  return song.youtubeId === null || isDeadVideo(song.videoStatus)
     ? { kind: "icon" as const, icon: symbol("music-note") }
     : {
         kind: "image" as const,
@@ -274,6 +333,14 @@ function artistFieldOptions({
   return options;
 }
 
+/** The genres (the root tags) as the genre field's options: each a tag, so a
+ *  group by genre wears the tag's mark. */
+function genreFieldOptions(tags: readonly JukeboxTag[]): FieldOption[] {
+  return tags
+    .filter((t) => t.parentId === null)
+    .map((t) => ({ value: t.name, label: t.name, icon: tagIcon }));
+}
+
 /**
  * How the song fields present: the artist's values as options — each with
  * its picture (its most recent playable video's still), so a group by artist
@@ -286,6 +353,11 @@ function useSongFieldOverrides() {
   const artists = useJukeboxArtists();
   const { mutateAsync: updateSong } = useUpdateSong();
   const shape = useLive(jukeboxLibraryShape);
+  const tags = useJukeboxTags();
+  const genreOptions = useMemo(
+    () => fieldOptionsOf(tags, genreFieldOptions),
+    [tags],
+  );
   const artistReads = useCombinedResources({ artists, shape });
   const artistOptions = useMemo(
     () => fieldOptionsOf(artistReads, artistFieldOptions),
@@ -295,12 +367,15 @@ function useSongFieldOverrides() {
     () =>
       fieldOverrides(jukeboxSongs, {
         artist: { optionsResult: artistOptions },
+        genre: { optionsResult: genreOptions },
+        // A library's saved date: "Oct 2025".
+        addedAt: { cell: (song) => <SavedMonth at={song.addedAt} /> },
         // A row's listens in words: "3 plays", "played 2d ago" — beside the
         // date saved, a bare number and a second relative date read as noise.
         playCount: {
           cell: (song) =>
             song.playCount === null || song.playCount === 0 ? null : (
-              <Text tone="muted">
+              <Text variant="caption" tone="faint">
                 {song.playCount === 1 ? "1 play" : `${song.playCount} plays`}
               </Text>
             ),
@@ -309,7 +384,7 @@ function useSongFieldOverrides() {
         length: {
           cell: (song) =>
             song.length === null ? null : (
-              <Text tone="muted" className="tabular-nums">
+              <Text variant="caption" tone="faint" className="tabular-nums">
                 {songLengthClock(song.length)}
               </Text>
             ),
@@ -317,7 +392,7 @@ function useSongFieldOverrides() {
         lastPlayedAt: {
           cell: (song) =>
             song.lastPlayedAt === null ? null : (
-              <Text tone="muted">
+              <Text variant="caption" tone="faint">
                 played <RelativeTime date={new Date(song.lastPlayedAt)} />
               </Text>
             ),
@@ -331,7 +406,17 @@ function useSongFieldOverrides() {
           },
         },
       }),
-    [artistOptions, updateSong],
+    [artistOptions, genreOptions, updateSong],
+  );
+}
+
+/** The month a song was saved, in a row's small type. */
+function SavedMonth({ at }: { at: Date | string }): ReactNode {
+  const format = useDateFormatter();
+  return (
+    <Text variant="caption" tone="faint" className="tabular-nums">
+      {format.date(new Date(at), { day: false, year: "always" })}
+    </Text>
   );
 }
 
@@ -372,6 +457,7 @@ function PlayGroupAction({
   if (group === null || !playable) return null;
   return (
     <IconButton
+      variant="outline"
       icon={playGroupIcon}
       label={`Play ${label}`}
       onClick={(e) => {

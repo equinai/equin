@@ -33,8 +33,8 @@
     - `JukeboxPlayerSlots.SongArtist` → `SongArtistLink`
     - `JukeboxPlayerSlots.SongPlace` → `SongTagLink`
     - `JukeboxShell.Search` → `LibrarySearch`
-  - Uses: 78 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×12
+  - Uses: 82 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/data-view` ×15
     - `network/live/live-state` ×7
     - `primitives/app-shell/top-search` ×7
     - `primitives/pane` ×5
@@ -61,6 +61,7 @@
     - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/css/toggle-chip.ToggleChip`
+    - `primitives/dom/element-size.useElementSize`
     - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.activationProps`
     - `primitives/loading.Loading`
@@ -74,9 +75,11 @@
     - `SavedViewActionProps`
   - Exports (values):
     - `Mosaic`
+    - `pageToolbar`
     - `SavedViewActions`
     - `savedViewPane`
     - `SongActions`
+    - `songCover`
     - `SongInfo`
     - `useLibraryLinks`
     - `useLibraryReads`
@@ -84,6 +87,7 @@
     - `useSavedViewFilters`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --faint-foreground`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/density --space-smd`

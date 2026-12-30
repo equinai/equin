@@ -409,7 +409,7 @@ function FindVideoStep({
             }
             footer={
               <Stack direction="row" gap="sm" align="center">
-                <Text variant="caption" tone="muted" className={rigidClass()}>
+                <Text variant="caption" tone="faint" className={rigidClass()}>
                   Or a link
                 </Text>
                 <Fill>
@@ -533,15 +533,15 @@ function Compared({
 }): ReactNode {
   return (
     <Stack direction="row" gap="md" align="start">
-      <Text variant="caption" tone="muted" className={cn("w-24", rigidClass())}>
+      <Text variant="caption" tone="faint" className={cn("w-24", rigidClass())}>
         {label}
       </Text>
       <Fill>
         <Stack gap="2xs">
-          <Text variant="body" className="break-words">
+          <Text variant="group" className="break-words">
             {value}
           </Text>
-          <Text variant="caption" tone="muted">
+          <Text variant="caption" tone="faint">
             {sub}
           </Text>
         </Stack>

@@ -61,7 +61,7 @@ export function TagMark(): ReactNode {
       axis="both"
       className={cn("size-7.5 rounded-md bg-muted", rigidClass())}
     >
-      <Icon icon={symbol("label")} className="text-muted-foreground" />
+      <Icon icon={symbol("sell")} className="text-muted-foreground" />
     </Center>
   );
 }

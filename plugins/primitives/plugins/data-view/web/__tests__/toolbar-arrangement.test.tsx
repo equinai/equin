@@ -121,7 +121,39 @@ function renderToolbar(opts: {
   );
 }
 
-afterEach(cleanup);
+/** Reports every box it watches as 316px wide: a band in a narrow window. */
+class NarrowBandObserver {
+  static all: NarrowBandObserver[] = [];
+  private readonly watched = new Set<Element>();
+  constructor(private readonly cb: ResizeObserverCallback) {
+    NarrowBandObserver.all.push(this);
+  }
+  observe(el: Element): void {
+    this.watched.add(el);
+  }
+  unobserve(el: Element): void {
+    this.watched.delete(el);
+  }
+  disconnect(): void {
+    this.watched.clear();
+  }
+  deliver(): void {
+    const box = [{ inlineSize: 316, blockSize: 40 }];
+    this.cb(
+      [...this.watched].map(
+        (target) =>
+          ({ target, borderBoxSize: box }) as unknown as ResizeObserverEntry,
+      ),
+      this as unknown as ResizeObserver,
+    );
+  }
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  NarrowBandObserver.all = [];
+});
 
 describe("DataViewToolbar arrangements", () => {
   it("renders the default bar when no arrangement is passed", () => {
@@ -316,6 +348,28 @@ describe("DataViewToolbar arrangements", () => {
     // The trigger reveals on hover; the pill (holding create) stays.
     expect(options.className).toContain("opacity-0");
     expect(tools.className).not.toContain("opacity-0");
+  });
+
+  it("folds on a band too narrow for a wide row, unless the arrangement fits it (narrow: own)", () => {
+    vi.stubGlobal("ResizeObserver", NarrowBandObserver);
+    const own = { ...recordingArrangement, narrow: "own" as const };
+    const drawn = (
+      arrangement: ToolbarArrangement,
+      density?: DataViewDensity,
+    ) => {
+      renderToolbar({ arrangement, density });
+      act(() => {
+        for (const o of NarrowBandObserver.all) o.deliver();
+      });
+      const found = screen.queryByTestId("arrangement") !== null;
+      cleanup();
+      return found;
+    };
+
+    expect(drawn(recordingArrangement)).toBe(false);
+    expect(drawn(own)).toBe(true);
+    // A surface that asks for the fold still gets it.
+    expect(drawn(own, "compact")).toBe(false);
   });
 
   it("draws no search field, in any form, when the list has nothing to search", () => {

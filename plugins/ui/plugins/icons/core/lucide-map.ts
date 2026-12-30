@@ -383,6 +383,7 @@ export const LUCIDE_MAP = {
   school: "graduation-cap",
   science: "flask-conical",
   search: "search",
+  sell: "tag",
   send: "send",
   sensors: "radio",
   "sentiment-satisfied": "face-slightly-smiling",

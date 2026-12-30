@@ -118,20 +118,20 @@ function SongInfo({
       <Stack gap="smd">
         {song.originalTitle === null ? null : (
           <Fact label="Bookmark">
-            <Text variant="body">{song.originalTitle}</Text>
+            <Text variant="group">{song.originalTitle}</Text>
           </Fact>
         )}
         <Fact label="Link">
           <Line className="gap-xs">
             <Fill>
               <a {...newTabAnchorProps(link)} className="block">
-                <Text variant="body">{bareLink(link)}</Text>
+                <Text variant="group">{bareLink(link)}</Text>
               </a>
             </Fill>
             <CopyButton text={link} tooltip="Copy link" aspect="inline" />
           </Line>
           {song.replacedUrl === null ? null : (
-            <Text variant="caption" tone="muted">
+            <Text variant="caption" tone="faint">
               Was <s>{bareLink(song.replacedUrl)}</s>
             </Text>
           )}
@@ -142,8 +142,8 @@ function SongInfo({
         <Listens song={song} />
         {song.youtubeId === null ? (
           <Fact label="Plays on">
-            <Text variant="body">{capitalised(song.source)}</Text>
-            <Text variant="caption" tone="muted">
+            <Text variant="group">{capitalised(song.source)}</Text>
+            <Text variant="caption" tone="faint">
               Opens in a new tab
             </Text>
           </Fact>
@@ -171,7 +171,7 @@ function Head({ song, removed }: { song: JukeboxSong; removed: boolean }) {
           />
         ) : (
           <Center axis="both" className="size-full">
-            <Text variant="caption" tone="muted">
+            <Text variant="caption" tone="faint">
               {removed ? "removed" : song.source}
             </Text>
           </Center>
@@ -182,7 +182,7 @@ function Head({ song, removed }: { song: JukeboxSong; removed: boolean }) {
           <Text variant="label" strong>
             {song.title}
           </Text>
-          <Text variant="caption" tone="muted">
+          <Text variant="caption" tone="faint">
             {song.artist ?? "Unknown artist"}
           </Text>
         </Stack>
@@ -220,7 +220,7 @@ function DeadNotice({
         ready: (f) => {
           const checked = lastFoundDead(f);
           return checked === null ? null : (
-            <Text variant="caption" tone="muted">
+            <Text variant="caption" tone="faint">
               Can't play · checked {format.date(checked, { year: "always" })}
             </Text>
           );
@@ -263,8 +263,8 @@ function Saved({ song }: { song: JukeboxSong }) {
   const at = new Date(song.addedAt);
   return (
     <Fact label="Saved">
-      <Text variant="body">{format.date(at, { year: "always" })}</Text>
-      <Text variant="caption" tone="muted">
+      <Text variant="group">{format.date(at, { year: "always" })}</Text>
+      <Text variant="caption" tone="faint">
         {agoInWords(at, new Date())}
         {song.inbox ? " · in your inbox" : ""}
       </Text>
@@ -281,7 +281,7 @@ function Saved({ song }: { song: JukeboxSong }) {
 function Length({ song }: { song: JukeboxSong }) {
   return (
     <Fact label="Length">
-      <Text variant="body" className="tabular-nums">
+      <Text variant="group" className="tabular-nums">
         {song.length !== null
           ? songLengthClock(song.length)
           : song.lengthState === "pending"
@@ -308,8 +308,8 @@ function Tags({ song, onLeave }: { song: JukeboxSong; onLeave: () => void }) {
                 {song.tags.map((id) => (
                   <Button
                     key={id}
-                    variant="secondary"
-                    className="rounded-full"
+                    variant="outline"
+                    shape="pill"
                     onClickCapture={onLeave}
                     {...activationProps(tagLink(id))}
                   >
@@ -331,16 +331,16 @@ function Listens({ song }: { song: JukeboxSong }) {
   return (
     <Fact label="Listens">
       {plays + skips === 0 ? (
-        <Text variant="body" tone="faint">
+        <Text variant="group" tone="faint">
           Never played
         </Text>
       ) : (
         <>
-          <Text variant="body" className="tabular-nums">
+          <Text variant="group" className="tabular-nums">
             {plural(plays, "play")} · {plural(skips, "skip")}
           </Text>
           {song.lastPlayedAt === null ? null : (
-            <Text variant="caption" tone="muted">
+            <Text variant="caption" tone="faint">
               Last {agoInWords(new Date(song.lastPlayedAt), new Date())}
             </Text>
           )}
@@ -378,7 +378,7 @@ function YouTubeFact({
     <Fact label="YouTube">
       <Line className="gap-xsm">
         <StatusDot tone={verdict.tone} />
-        <Text variant="body">{verdict.words}</Text>
+        <Text variant="group">{verdict.words}</Text>
       </Line>
       {matchResource(facts, {
         ready: (f) => {
@@ -399,7 +399,7 @@ function YouTubeFact({
           return (
             <>
               {name === null ? null : (
-                <Text variant="caption" tone="muted">
+                <Text variant="caption" tone="faint">
                   {name}
                 </Text>
               )}
@@ -421,10 +421,10 @@ function YouTubeFact({
 function Evidence({ source, children }: { source: string; children: string }) {
   return (
     <Line className="gap-smd">
-      <Text variant="caption" tone="muted" className={`${rigidClass()} w-12`}>
+      <Text variant="caption" tone="faint" className={`${rigidClass()} w-12`}>
         {source}
       </Text>
-      <Text variant="caption" tone="muted" className="tabular-nums">
+      <Text variant="caption" tone="faint" className="tabular-nums">
         {children}
       </Text>
     </Line>
@@ -435,7 +435,7 @@ function Evidence({ source, children }: { source: string; children: string }) {
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Stack direction="row" gap="md" align="start">
-      <Text variant="caption" tone="muted" className={`${rigidClass()} w-20`}>
+      <Text variant="caption" tone="faint" className={`${rigidClass()} w-20`}>
         {label}
       </Text>
       <Fill>

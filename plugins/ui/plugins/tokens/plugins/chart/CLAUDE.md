@@ -42,6 +42,7 @@ The colours charts draw data in.
     - `stats/scoreboard`
   - Imported by:
     - `apps/deploy/shell`
+    - `apps/jukebox/shell`
     - `apps/website/shell`
     - `ui/tokens/chart/customizer`
 - Sub-plugins:

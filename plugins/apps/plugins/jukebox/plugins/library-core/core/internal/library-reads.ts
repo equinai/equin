@@ -174,6 +174,8 @@ export const PlaylistSongSchema = z.object({
   title: z.string(),
   artist: z.string().nullable(),
   youtubeId: z.string(),
+  /** The year it was saved (UTC), as the library's year groups read it. */
+  yearSaved: z.number().int(),
 });
 
 export const PlaylistSchema = z.object({

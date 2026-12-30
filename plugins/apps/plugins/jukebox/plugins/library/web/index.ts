@@ -32,7 +32,9 @@ export { savedViewPane, useSavedViewFilters } from "./internal/saved-views";
 export { useLibraryLinks } from "./internal/panes";
 export { useLibraryReads } from "./internal/library-reads";
 export { usePlayScope, type PlayRequest } from "./internal/play";
+export { pageToolbar } from "./internal/page-toolbar";
 export { Mosaic } from "./internal/headers";
+export { songCover } from "./internal/song-view";
 export { SongInfo } from "./internal/song-info-slots";
 export {
   SavedViewActions,
@@ -77,7 +79,7 @@ export default {
     JukeboxShell.Sidebar({
       id: "tags",
       title: "Tags",
-      icon: symbol("label"),
+      icon: symbol("sell"),
       component: TagTreeRegion,
       rail: "cells",
     }),

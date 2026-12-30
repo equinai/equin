@@ -163,6 +163,14 @@ export interface ToolbarArrangement {
    * `foldedControls`.
    */
   phone?: "own";
+  /**
+   * `"own"`: the arrangement fits any width itself (its row wraps, or its
+   * end goes on a line of its own), so a band too narrow for a wide row is
+   * not swapped for the host's compact fold, which keeps every control
+   * behind one trigger. A surface asking for `density: "compact"` still
+   * folds, and so does a phone unless {@link phone} is `"own"` too.
+   */
+  narrow?: "own";
 }
 
 /**

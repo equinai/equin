@@ -10,13 +10,19 @@ import {
   matchResource,
   useCombinedResources,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
-import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Button,
+  cn,
+  ControlSizeProvider,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
+import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
+import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import { Meter } from "@plugins/primitives/plugins/css/plugins/meter/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
@@ -43,6 +49,8 @@ import {
 } from "@plugins/apps/plugins/jukebox/plugins/library/web";
 import { Heatmap as ChartHeatmap } from "@plugins/primitives/plugins/metrics/plugins/chart-kit/web";
 
+import { jukeboxStatTheme } from "../internal/stat-theme";
+
 const checkIcon = symbol("travel-explore");
 
 /** The library seen whole: when each genre was saved, who most, what to tidy. */
@@ -62,16 +70,20 @@ function ExplorePane(): ReactNode {
       {matchResource(reads, {
         loading: () => <Loading variant="rows" count={8} />,
         ready: ({ explore: e, tags: t }) => (
-          <Stack gap="xl">
-            <Text as="h1" variant="headline">
-              Your taste, mapped
-            </Text>
-            <Headline explore={e} />
-            <Heatmap explore={e} tags={t} />
-            <Grid minCellWidth="22rem" mode="fit" gap="lg">
-              <TopArtists explore={e} />
-              <Housekeeping explore={e} />
-            </Grid>
+          <Stack gap="2xl">
+            <Stack gap="lg">
+              <Text as="h1" variant="headline">
+                Your taste, mapped
+              </Text>
+              <Headline explore={e} />
+            </Stack>
+            <Stack gap="lg">
+              <Heatmap explore={e} tags={t} />
+              <Grid minCellWidth="22rem" mode="fit" gap="lg">
+                <TopArtists explore={e} />
+                <Housekeeping explore={e} />
+              </Grid>
+            </Stack>
           </Stack>
         ),
       })}
@@ -93,16 +105,18 @@ function StatTile({
   label: ReactNode;
 }): ReactNode {
   return (
-    <Card>
-      <Stack gap="xs">
-        <Text variant="title" className="tabular-nums">
-          {value}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {label}
-        </Text>
-      </Stack>
-    </Card>
+    <Theme name={subThemeScope(jukeboxStatTheme)} surface="none">
+      <Part.Card inset="compact">
+        <Stack gap="2xs">
+          <Text variant="title" className="tabular-nums">
+            {value}
+          </Text>
+          <Text variant="caption" tone="faint">
+            {label}
+          </Text>
+        </Stack>
+      </Part.Card>
+    </Theme>
   );
 }
 
@@ -116,7 +130,7 @@ function Headline({ explore }: { explore: Explore }): ReactNode {
       ? 0
       : Math.round((100 * explore.playable) / explore.songs);
   return (
-    <Grid minCellWidth="10rem" mode="fit" gap="md">
+    <Grid minCellWidth="9.375rem" mode="fit" gap="md">
       <StatTile value={explore.songs.toLocaleString()} label="songs" />
       <StatTile value={explore.artists.toLocaleString()} label="artists" />
       <StatTile
@@ -154,12 +168,12 @@ function Heatmap({
   for (let y = EXPLORE_FIRST_YEAR; y <= lastYear; y++) years.push(y);
   const nameOf = (tagId: string) => names.get(tagId) ?? "Untitled genre";
   return (
-    <Stack gap="sm">
+    <Stack gap="md">
       <Stack direction="row" gap="sm" align="baseline">
         <Text as="h2" variant="heading">
           When each genre caught you
         </Text>
-        <Text variant="caption" tone="muted">
+        <Text variant="group" tone="faint">
           songs saved per year
         </Text>
       </Stack>
@@ -168,7 +182,7 @@ function Heatmap({
           No song is filed under a genre yet.
         </Text>
       ) : (
-        <Card>
+        <Part.Card>
           <ChartHeatmap
             label="Songs saved per genre and year"
             columns={years.map((year) => ({
@@ -183,17 +197,19 @@ function Heatmap({
               key: genre.tagId,
               genre,
               head: (
-                <Button
-                  variant="link"
-                  className="h-auto max-w-full"
-                  {...activationProps(tagLink(genre.tagId))}
-                >
-                  <Line>
-                    <Text variant="label" tone="subtle">
+                // The names read at the page's caption size; the chart draws
+                // its own labels a step smaller.
+                <ControlSizeProvider size="sm">
+                  <Line
+                    as="button"
+                    className="w-full text-left hover:underline"
+                    {...activationProps(tagLink(genre.tagId))}
+                  >
+                    <Text variant="caption" tone="muted">
                       {nameOf(genre.tagId)}
                     </Text>
                   </Line>
-                </Button>
+                </ControlSizeProvider>
               ),
             }))}
             cell={(row, column) => {
@@ -244,7 +260,7 @@ function Heatmap({
             }}
             legend={{ fewer: "fewer", more: "more" }}
           />
-        </Card>
+        </Part.Card>
       )}
     </Stack>
   );
@@ -254,7 +270,7 @@ function TopArtists({ explore }: { explore: Explore }): ReactNode {
   const { artistLink } = useLibraryLinks();
   const most = explore.topArtists[0]?.songs ?? 0;
   return (
-    <Card>
+    <Part.Card>
       <Stack gap="md">
         <Text as="h2" variant="heading">
           Most-saved artists
@@ -264,43 +280,43 @@ function TopArtists({ explore }: { explore: Explore }): ReactNode {
             No artist yet.
           </Text>
         ) : (
-          <Stack gap="2xs">
+          <Stack gap="xsm">
             {explore.topArtists.map((a) => (
-              <Button
+              <Stack
                 key={a.id}
-                variant="ghost"
-                className="h-auto w-full"
+                as="button"
+                direction="row"
+                gap="sm"
+                align="center"
+                className="group/artist w-full text-left"
                 aria-label={`${a.name}, ${a.songs} songs`}
                 {...activationProps(artistLink(a.id))}
               >
-                <Stack
-                  direction="row"
-                  gap="sm"
-                  align="center"
-                  className="w-full"
-                >
-                  <Line className={cn("w-36", rigidClass())}>
-                    <Text variant="label" tone="subtle">
-                      {a.name}
-                    </Text>
-                  </Line>
-                  <Fill>
-                    <Meter value={a.songs / most} label={a.name} />
-                  </Fill>
+                <Line className={cn("w-35", rigidClass())}>
                   <Text
-                    variant="count"
+                    variant="group"
                     tone="muted"
-                    className={cn("w-8 text-right", rigidClass())}
+                    className="group-hover/artist:text-foreground"
                   >
-                    {a.songs}
+                    {a.name}
                   </Text>
-                </Stack>
-              </Button>
+                </Line>
+                <Fill>
+                  <Meter value={a.songs / most} label={a.name} />
+                </Fill>
+                <Text
+                  variant="count"
+                  tone="faint"
+                  className={cn("w-9 text-right", rigidClass())}
+                >
+                  {a.songs}
+                </Text>
+              </Stack>
             ))}
           </Stack>
         )}
       </Stack>
-    </Card>
+    </Part.Card>
   );
 }
 
@@ -308,13 +324,17 @@ function Housekeeping({ explore }: { explore: Explore }): ReactNode {
   const h = explore.housekeeping;
   const sweep = useSweepVideos();
   return (
-    <Card>
+    <Part.Card>
       <Stack gap="md">
         <Text as="h2" variant="heading">
           Housekeeping
         </Text>
-        <Grid minCellWidth="8rem" mode="fit" gap="sm">
-          <ChoreTile viewId="twice" count={h.savedTwice} label="saved twice" />
+        <Grid minCellWidth="9.375rem" mode="fit" gap="md">
+          <ChoreTile
+            viewId="twice"
+            count={h.savedTwice}
+            label="songs saved twice"
+          />
           <ChoreTile
             viewId="elsewhere"
             count={h.notOnYouTube}
@@ -323,12 +343,12 @@ function Housekeeping({ explore }: { explore: Explore }): ReactNode {
           <ChoreTile viewId="dead" count={h.deleted} label="broken links" />
         </Grid>
         {h.unchecked === 0 ? (
-          <Text variant="caption" tone="muted">
+          <Text variant="caption" tone="faint">
             Every video was checked with YouTube.
           </Text>
         ) : (
           <Cluster gap="sm" align="center">
-            <Text variant="caption" tone="muted">
+            <Text variant="caption" tone="faint">
               {h.unchecked.toLocaleString()} video
               {h.unchecked === 1 ? " was" : "s were"} never checked with
               YouTube: more may be deleted.
@@ -340,7 +360,7 @@ function Housekeeping({ explore }: { explore: Explore }): ReactNode {
           </Cluster>
         )}
       </Stack>
-    </Card>
+    </Part.Card>
   );
 }
 
@@ -355,23 +375,19 @@ function ChoreTile({
   label: string;
 }): ReactNode {
   const openPane = useOpenPane();
+  const tile = <StatTile value={count.toLocaleString()} label={label} />;
+  // Nothing to tidy: the number alone.
+  if (count === 0) return tile;
   return (
-    <Button
-      variant="outline"
-      className="h-auto w-full"
-      disabled={count === 0}
+    <Stack
+      as="button"
+      gap="none"
+      className="w-full text-left"
       {...activationProps(
         openPane.to(savedViewPane, { viewId }, { mode: "root" }),
       )}
     >
-      <Stack gap="2xs" className="w-full">
-        <Text variant="title" className="tabular-nums">
-          {count.toLocaleString()}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {label}
-        </Text>
-      </Stack>
-    </Button>
+      {tile}
+    </Stack>
   );
 }

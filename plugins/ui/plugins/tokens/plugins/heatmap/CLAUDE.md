@@ -38,7 +38,9 @@ Edited in the theme customizer's "Heatmap" section (the `customizer` child).
     - `ui/tokens/density --control-height-xs`
     - `ui/tokens/density --space-2xs`
   - Tokens used by: `primitives/metrics/chart-kit`
-  - Imported by: `ui/tokens/heatmap/customizer`
+  - Imported by:
+    - `apps/jukebox/shell`
+    - `ui/tokens/heatmap/customizer`
 - Sub-plugins:
   - **`customizer`** — Customizer section for the heatmap token group.
 
