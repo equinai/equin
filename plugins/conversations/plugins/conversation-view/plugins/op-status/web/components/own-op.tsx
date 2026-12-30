@@ -5,14 +5,14 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { ActivityState } from "../../core";
 import type { OwnOp } from "../internal/activity";
 import { formatSpan } from "../internal/format-span";
-import { StateIcon } from "./state-icon";
+import { StateIcon, WaitedIcon } from "./state-icon";
 import { WithStepsTooltip } from "./steps-tooltip";
 import { TimeBar } from "./time-bar";
 
 /**
  * The panel's head: where the conversation's own op stands and since when, how
- * many activities run and wait on the machine, and — folded — the op's bar, its
- * usual next steps ahead of it. Open, the op is a row of the list like the
+ * many activities run and wait on the machine, and — folded — the wait it had
+ * and its bar, its usual next steps ahead of it. Open, the op is a row of the list like the
  * others, so the head keeps to its line.
  */
 export function OwnOpHead({
@@ -45,6 +45,12 @@ export function OwnOpHead({
           )}
         >
           {formatSpan(own.elapsed)}
+          {!open && own.waited !== null && (
+            <span className="op-waited text-faint-foreground">
+              <WaitedIcon />
+              {formatSpan(own.waited)}
+            </span>
+          )}
         </Text>
         <Text variant="caption" className="op-own-counts text-muted-foreground">
           {counts.running > 0 && <span>{counts.running} running</span>}

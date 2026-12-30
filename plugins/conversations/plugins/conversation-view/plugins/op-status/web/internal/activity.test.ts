@@ -404,6 +404,15 @@ describe("the own op", () => {
     expect(said(build(400), [])).toEqual(["Building", null]);
   });
 
+  test("its past wait is told once it runs, never while it waits", () => {
+    const ran = op({ opId: "t", kind: "test", slug: "a", waited: 21, ran: 90 });
+    expect(read(ran, [ran])).toMatchObject({ elapsed: 90_000, waited: 21_000 });
+    const waits = op({ opId: "w", kind: "test", slug: "a", waited: 21 });
+    expect(read(waits, [waits])).toMatchObject({ elapsed: 21_000, waited: null }); // prettier-ignore
+    const short = op({ opId: "s", kind: "test", slug: "a", waited: 0, ran: 9 });
+    expect(read(short, [short]).waited).toBeNull();
+  });
+
   test("one that waits promises nothing: why it waits is on its step", () => {
     const test_ = op({ opId: "t", kind: "test", slug: "a", waited: 5 });
     const held = op({ opId: "d", kind: "build", slug: "a", phases: [40], waitKind: "duress-valve" }); // prettier-ignore

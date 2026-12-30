@@ -190,6 +190,10 @@
   flex: 1;
   min-width: 0;
 }
+.op-own-time > .op-waited {
+  min-width: 0;
+  margin-inline-start: 10px;
+}
 .op-own-counts {
   display: flex;
   flex: none;

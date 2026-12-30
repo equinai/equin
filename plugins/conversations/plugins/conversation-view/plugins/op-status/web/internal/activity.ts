@@ -205,6 +205,12 @@ const stateOf = (row: OpRow): ActivityState =>
 const inStateMs = ({ row, times }: OpReading): number =>
   stateOf(row) === "running" ? times.workingMs : times.waitingMs;
 
+/** The wait a running op has behind it; `null` while it waits, or for one too short to tell. */
+const pastWaitOf = (op: OpReading): number | null =>
+  stateOf(op.row) === "running" && op.times.waitingMs >= WORTH_SAYING_MS
+    ? op.times.waitingMs
+    : null;
+
 /**
  * An op's time as it went: the work before its line, its waits, the work since.
  * One that waits has no work since, so all of it is before.
@@ -471,10 +477,7 @@ function opActivity(
     id: row.opId,
     title: titleOf(row, titleBySlug),
     total: times.elapsedMs,
-    waited:
-      state === "running" && !background && times.waitingMs >= WORTH_SAYING_MS
-        ? times.waitingMs
-        : null,
+    waited: background ? null : pastWaitOf(op),
     state,
     elapsed: background ? times.elapsedMs : inStateMs(op),
     section: groupOf(row),
@@ -545,6 +548,8 @@ export interface OwnOp {
   slow: boolean;
   /** How long it has done what it does now. */
   elapsed: number;
+  /** The wait it has behind it, while it runs. */
+  waited: number | null;
   /** Its time so far, then what its next steps usually take: the folded bar. */
   bar: BarPiece[];
   steps: Step[];
@@ -568,6 +573,7 @@ export function readOwnOp(
     state: stateOf(row),
     slow: op.slowAgainstMs !== null,
     elapsed: inStateMs(op),
+    waited: pastWaitOf(op),
     bar: [
       ...barOf(op),
       ...steps.flatMap(({ when, usualMs }) =>

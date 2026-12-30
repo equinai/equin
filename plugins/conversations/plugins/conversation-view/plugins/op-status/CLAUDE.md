@@ -23,8 +23,9 @@ waits). The panel's design is the prototype `proto-1798020343-95lt6f`, option
 
 - **Its head** (`OwnOpHead`, `readOwnOp`): where that op stands ("3rd in line to
   land", "Pushing"), whether it runs or waits and since when, and how many
-  activities run and wait on the machine. Folded, it also draws the op's bar,
-  its next steps' usual time faint ahead of it.
+  activities run and wait on the machine. Folded, it also tells the wait a
+  running op had (open, its row does) and draws the op's bar, its next steps'
+  usual time faint ahead of it.
 - **A row**: title, bar, the wait it had, running or waiting, and how long.
 - **Length is time.** Every bar is on one scale, the longest op's (two minutes
   at least), so a long op looks long. Colour is work, amber work far past its
