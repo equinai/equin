@@ -1,7 +1,7 @@
 // @hash 6ec84829688d
 // Needs attention (the default) lists the meters at or near a limit, the
-// manual ones whose value lapsed and the live reads that failed; All groups every meter by provider;
-// the four kind views slice the same collection.
+// live ones whose reading is out of date and the live reads that failed; All groups every meter by provider;
+// the three kind views slice the same collection.
 {
   "views": [
     {
@@ -33,7 +33,7 @@
               "value": [
                 "limit",
                 "warn",
-                "unconfirmed",
+                "stale",
                 "failed"
               ]
             }
@@ -57,34 +57,6 @@
             "direction": "asc"
           }
         ]
-      }
-    },
-    {
-      "id": "subscriptions",
-      "name": "Subscriptions",
-      "icon": "autorenew",
-      "view": {
-        "type": "list",
-        "sort": [
-          {
-            "fieldId": "label",
-            "direction": "asc"
-          }
-        ],
-        "filter": {
-          "kind": "group",
-          "id": "f-subscriptions",
-          "conjunction": "and",
-          "children": [
-            {
-              "kind": "rule",
-              "id": "r-subscriptions",
-              "fieldId": "kind",
-              "operatorId": "is",
-              "value": "plan"
-            }
-          ]
-        }
       }
     },
     {

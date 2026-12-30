@@ -58,7 +58,7 @@ export const placesService = defineExternalService({
   consoleUrl: "https://console.cloud.google.com/google/maps-apis/metrics",
   cost: {
     uncounted:
-      "Billed per call past each SKU's free monthly allowance (its limits), to the Cloud billing account: equin's callers step down at a SKU's declared step-down line under the allowance where they have one (budgetRung; the meter warns there, else at 80%), and billing-overage files at the first billed call. No meter here prices that spend; it draws on the Developer Program credit (google-cloud-credit), and Cloud spend from the BigQuery export is phase 3.",
+      "Billed per call past each SKU's free monthly allowance (its limits), to the Cloud billing account: equin's callers step down at a SKU's declared step-down line under the allowance where they have one (budgetRung; the meter warns there, else at 80%), and billing-overage files at the first billed call. No meter here prices that spend; it draws on the Developer Program credit (which no meter reads), and Cloud spend from the BigQuery export is phase 3.",
   },
   limits: {
     meters: {

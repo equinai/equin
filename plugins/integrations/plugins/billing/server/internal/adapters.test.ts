@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { adaptedQuota } from "../../core/internal/meters";
-import { adaptedSpend, manual, month, type MeterRow } from "../../core";
+import { adaptedSpend, live, month } from "../../core";
 import { defineBillingAdapter } from "./adapters";
 import { declareExternalService } from "./service";
-import { unconfirmedReport } from "./unconfirmed";
 
 const service = declareExternalService({
   id: "ledger-test",
@@ -29,7 +28,12 @@ const service = declareExternalService({
         ledger: "a test ledger",
         billed: true,
       }),
-      plan: manual({ kind: "plan", label: "Plan", why: "No API." }),
+      plan: live({
+        kind: "plan",
+        label: "Plan",
+        everyMinutes: 60,
+        cadence: "test",
+      }),
     },
   },
 });
@@ -109,58 +113,5 @@ describe("defineBillingAdapter", () => {
         },
       }),
     ).toThrow(/has none/);
-  });
-});
-
-describe("unconfirmedReport", () => {
-  const decl = manual({ kind: "plan", label: "AI Pro", why: "No API." });
-  const plan = {
-    kind: "plan" as const,
-    price: { micros: 21_990_000, currency: "EUR" as const },
-    per: "month" as const,
-    renewsAt: "2026-12-11T00:00:00.000Z",
-    extra: null,
-  };
-  const row = (enteredAt: string): MeterRow =>
-    ({
-      id: "google-ai-pro.plan",
-      label: "AI Pro",
-      service: "google-ai-pro",
-      provider: "google",
-      account: "google-one",
-      kind: "plan",
-      source: "manual",
-      consoleUrl: "https://one.google.com/settings",
-      meter: decl,
-      counted: null,
-      manual: { value: plan, enteredAt },
-      adapted: null,
-    }) as MeterRow;
-  const at = new Date("2026-12-11T00:00:01Z");
-
-  test("files once the scheduled entry lapsed", () => {
-    const r = unconfirmedReport(
-      row("2026-11-11T00:00:00.000Z"),
-      "2026-11-11T00:00:00.000Z",
-      at,
-    );
-    expect(r?.kind).toBe("billing-unconfirmed");
-    expect(r?.message).toContain("AI Pro needs confirming");
-  });
-
-  test("a newer value supersedes the scheduled one", () => {
-    expect(
-      unconfirmedReport(
-        row("2026-12-10T00:00:00.000Z"),
-        "2026-11-11T00:00:00.000Z",
-        at,
-      ),
-    ).toBeNull();
-  });
-
-  test("a deleted item files nothing", () => {
-    expect(
-      unconfirmedReport(undefined, "2026-11-11T00:00:00.000Z", at),
-    ).toBeNull();
   });
 });

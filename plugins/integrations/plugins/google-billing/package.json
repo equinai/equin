@@ -1,6 +1,0 @@
-{
-  "name": "@equin/plugin-integrations-google-billing",
-  "description": "What Google bills that no Google API tells equin: the Google AI Pro plan and the Google Developer Program's monthly Cloud credit, declared as manual billing meters the user types on Debug → Subscriptions & quotas.",
-  "private": true,
-  "version": "0.0.1"
-}

@@ -34970,7 +34970,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: `tasks/task-category.TaskCategory`
           - Core:
             - Exports (values): `BACKGROUND_CATEGORY_ID`
-    - **`billing`** — Debug → Subscriptions & quotas: every meter of billing.meters (integrations/billing) — per-currency totals (subscriptions a month, credits left, pay-as-you-go spend, how many need a look, opening the worst), then a DataView whose views slice the one collection (Needs attention — the default —, All by provider, Subscriptions, Credits, Free tiers, Spend), and a detail pane per meter: the reading, a counted quota's period against its cap with its pace to the reset and its earlier periods, where the value comes from (a live meter: when it was read and how often, or why its read failed with its last reading marked old — never a zero), Open provider billing, Refresh now and I don't use this / I use this for a live meter (one equin holds no credential for reads Not set up, with the setup step), Edit plan / Update balance for a manual meter, and Add custom item / Delete item for the ones the user adds. Plus the health report's Billing row: the worst meter's status (a failed live read is attention; one not read yet or not set up is not). A pure consumer of the generic collection: it never names a provider.
+    - **`billing`** — Debug → Subscriptions & quotas: every meter of billing.meters (integrations/billing) — per-currency totals (subscriptions a month when a meter reads one, credits left, pay-as-you-go spend, how many need a look, opening the worst), then a DataView whose views slice the one collection (Needs attention — the default —, All by provider, Credits, Free tiers, Spend), and a detail pane per meter: the reading, a counted quota's period against its cap with its pace to the reset and its earlier periods, where the value comes from (a live meter: when it was read and how often, or why its read failed with its last reading marked old — never a zero), Open provider billing, Refresh now and I don't use this / I use this for a live meter (one equin holds no credential for reads Not set up, with the setup step). No value is ever typed in. Plus the health report's Billing row: the worst meter's status (a failed live read is attention; one not read yet or not set up is not). A pure consumer of the generic collection: it never names a provider.
       - Web:
         - Slots:
           - `billing.actions`
@@ -34983,12 +34983,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Pane.Register` "debug-billing-meter"
           - `DebugApp.Sidebar` "Subscriptions & quotas"
           - `HealthReport.Row` "Billing"
-        - Uses: 48 symbols — full list in [`plugins/debug/plugins/billing/REFERENCE.md`](../plugins/debug/plugins/billing/REFERENCE.md)
-          - `primitives/css/ui-kit` ×12
+        - Uses: 37 symbols — full list in [`plugins/debug/plugins/billing/REFERENCE.md`](../plugins/debug/plugins/billing/REFERENCE.md)
           - `primitives/pane` ×7
           - `network/live/live-state` ×3
           - `primitives/data-view` ×3
           - `shell/health-report` ×3
+          - `primitives/css/ui-kit` ×2
           - `primitives/relative-time` ×2
           - `apps-core/tabs.useAppLinkProps`
           - `apps/debug/shell.DebugApp`
@@ -34996,7 +34996,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/endpoints.useFetchEndpoint`
           - `network/live.useLive`
           - `primitives/css/badge.Badge`
-          - `primitives/css/fill.Fill`
           - `primitives/css/grid.Grid`
           - `primitives/css/meter.Meter`
           - `primitives/css/placeholder.Placeholder`
@@ -45812,7 +45811,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `storedIdSchema`
       - `UUID_BODY`
   - Cross-plugin:
-    - Imported by: 87 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+    - Imported by: 86 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
       - `apps` ×37
       - `conversations` ×10
       - `tasks` ×9
@@ -45821,7 +45820,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `active-data` ×2
       - `auth` ×2
       - `build` ×2
-      - `integrations` ×2
       - `page` ×2
       - `release` ×2
       - `reports` ×2
@@ -45832,6 +45830,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `debug/tests`
       - `framework/cli/push`
       - `history/engine`
+      - `integrations/github-events`
       - `media/image-gen/images`
       - `shell/notifications`
       - `tag-tree/engine`
@@ -53074,22 +53073,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`integrations`** — Umbrella for third-party service integrations that consume an auth connection (Gmail, …).
   - Plugins:
-    - **`anthropic-billing`** — What Anthropic bills that no API equin holds a key for tells it: the Claude Max plan (claude-max, with its weekly limit as the plan's extra quota) and the Anthropic Console's prepaid credits (anthropic-console), declared as manual billing meters the user types — or marks as not held — on Debug → Subscriptions & quotas; and the Claude API the Console organization pays for (anthropic-api, api.anthropic.com): its cost this UTC month, a live meter read every 6 h from the Admin API's cost report (GET /v1/organizations/cost_report, daily buckets, amounts in cents) with the Anthropic Admin key (auth/anthropic-admin) — no key is no-credential, a refused key refused.
+    - **`anthropic-billing`** — What the Claude API costs the Anthropic Console organization (service anthropic-api, api.anthropic.com): its cost this UTC month, a live meter read every 6 h from the Admin API's cost report (GET /v1/organizations/cost_report, daily buckets, amounts in cents) with the Anthropic Admin key (auth/anthropic-admin) — no key is no-credential, a refused key refused.
       - Server:
         - Contributes:
           - `external-services` "anthropic-api"
-          - `external-services` "anthropic-console"
-          - `external-services` "claude-max"
           - `billing-readers` "anthropic-api.cost-month"
         - Uses:
           - `auth.getTokenFromCentral`
           - `integrations/billing.BillingReader`
-          - `integrations/billing.declareExternalService`
           - `integrations/billing.defineBillingReader`
           - `integrations/billing.defineExternalService`
           - `integrations/billing.ExternalService`
           - `integrations/billing.ReadContext`
-    - **`billing`** — The external-service catalogue (ExternalService, a data list every paid or free integration declares into) and its only client: defineExternalService({ id, provider, account, hosts, consoleUrl, cost, limits }) with both answers required and asked apart — cost { meters } (plans, balances, spend) or { free: why }, limits { meters } (quotas, rate limits) or { none: why }, so a free service still declares what limits it — whose fetch(req, { charge }) counts each call on its counted meters before sending it (billing_counts, one atomic upsert per meter and period), refuses a call a blocking quota cannot take (typed, nothing sent) and files a billing-quota report at the increment that crosses a quota's warn line or limit (billing-overage past an allow-overage limit). A call the provider neither bills nor caps is fetch(req, { free: <kind> }), typed against the kinds the service declares as freeCalls (each with why): sent, never counted. Manual meters (manual({ kind, label, why }): plans, credits, spend no API tells) read the newest value the user typed (billing_manual_entries, append-only, written through POST /api/billing/manual-entries); custom items the user adds on the page are manual meters of the reserved custom service (billing_custom_meters, POST / DELETE /api/billing/custom-items). Live meters (live({ kind, label, everyMinutes, cadence }) — a balance also declares its lowBelow floor, a spend its period) are read by readers their plugins contribute (BillingReader(defineBillingReader(service, meter, read)), answering a reading or why there is none): the hourly billing.refresh job queues one billing.read-meter per due meter, POST /api/billing/refresh reads one now, each read is stored in billing_readings (newest plus one a day, a year) and files billing-read-failed (never for a missing credential: that meter reads not set up) or billing-level (a spend keyed per period); POST /api/billing/live-held marks a live meter not used (never read) or takes it back. A service whose meters are all live, adapter-read, typed or rate meters gets a client with no charge. Rate meters (rate({ label, unit, limit, windowSeconds, per })) are charged by the service's own pacer through service.rate(meter).observe(windowUnits) over the shared sliding window (core createRateWindow), keeping each UTC day's busiest window in billing_counts. billing-refused (one report per service and UTC day) is filed when a provider refuses a call for rate or quota (a 429, a 403 naming a rate or quota limit), declared limit or not: by the service's client, or by the egress audit (desktop backend) for a raw fetch to a free declared host (the audit refuses, unsent, a call to an undeclared host or to a paid host around its client, and files egress-raw for a raw call to a free declared host — the census before refusing those too; a safeFetch call for a URL from content is sent to a free service's host with nothing filed, and refused on a paid one's). The egress audit's verdicts and reports (egress-undeclared-host, egress-bypass, egress-raw) live here; its machine half wraps fetch. Serves billing.meters — every declared meter and custom item with its newest count, entry or live read — and billing.meter-history (one meter's counts per period).
+    - **`billing`** — The external-service catalogue (ExternalService, a data list every paid or free integration declares into) and its only client: defineExternalService({ id, provider, account, hosts, consoleUrl, cost, limits }) with both answers required and asked apart — cost { meters } (plans, balances, spend) or { free: why }, limits { meters } (quotas, rate limits) or { none: why }, so a free service still declares what limits it — whose fetch(req, { charge }) counts each call on its counted meters before sending it (billing_counts, one atomic upsert per meter and period), refuses a call a blocking quota cannot take (typed, nothing sent) and files a billing-quota report at the increment that crosses a quota's warn line or limit (billing-overage past an allow-overage limit). A call the provider neither bills nor caps is fetch(req, { free: <kind> }), typed against the kinds the service declares as freeCalls (each with why): sent, never counted. No meter is typed in by hand: one equin can neither count nor read has no row. Live meters (live({ kind, label, everyMinutes, cadence }) — a balance also declares its lowBelow floor, a spend its period) are read by readers their plugins contribute (BillingReader(defineBillingReader(service, meter, read)), answering a reading or why there is none): the hourly billing.refresh job queues one billing.read-meter per due meter, POST /api/billing/refresh reads one now, each read is stored in billing_readings (newest plus one a day, a year) and files billing-read-failed (never for a missing credential: that meter reads not set up) or billing-level (a spend keyed per period); POST /api/billing/live-held marks a live meter not used (billing_not_held: never read) or takes it back. A service whose meters are all live, adapter-read or rate meters gets a client with no charge. Rate meters (rate({ label, unit, limit, windowSeconds, per })) are charged by the service's own pacer through service.rate(meter).observe(windowUnits) over the shared sliding window (core createRateWindow), keeping each UTC day's busiest window in billing_counts. billing-refused (one report per service and UTC day) is filed when a provider refuses a call for rate or quota (a 429, a 403 naming a rate or quota limit), declared limit or not: by the service's client, or by the egress audit (desktop backend) for a raw fetch to a free declared host (the audit refuses, unsent, a call to an undeclared host or to a paid host around its client, and files egress-raw for a raw call to a free declared host — the census before refusing those too; a safeFetch call for a URL from content is sent to a free service's host with nothing filed, and refused on a paid one's). The egress audit's verdicts and reports (egress-undeclared-host, egress-bypass, egress-raw) live here; its machine half wraps fetch. Serves billing.meters — every declared meter with its newest count or live read — and billing.meter-history (one meter's counts per period).
       - Server:
         - Contributes:
           - `report-kind` "billing-level"
@@ -53097,7 +53093,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `report-kind` "billing-quota"
           - `report-kind` "billing-read-failed"
           - `report-kind` "billing-refused"
-          - `report-kind` "billing-unconfirmed"
           - `report-kind` "egress-bypass"
           - `report-kind` "egress-raw"
           - `report-kind` "egress-undeclared-host"
@@ -53109,11 +53104,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database.Db`
           - `database.writeAtomically`
           - `database/sql-column.parsedJson`
-          - `ids.externalIdColumn`
           - `infra/endpoints.HttpError`
           - `infra/endpoints.implement`
           - `infra/jobs.defineJob`
-          - `infra/jobs.EnqueueTx`
           - `network/live.serveCollection`
           - `network/live.serveValue`
           - `reports.ReportKind`
@@ -53146,15 +53139,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ServiceTransport`
         - Exports (values):
           - `_billingCounts`
-          - `_billingCustomMeters`
-          - `_billingManualEntries`
+          - `_billingNotHeld`
           - `_billingReadings`
           - `BILLING_LEVEL_REPORT_KIND`
           - `BILLING_OVERAGE_REPORT_KIND`
           - `BILLING_QUOTA_REPORT_KIND`
           - `BILLING_READ_FAILED_REPORT_KIND`
           - `BILLING_REFUSED_REPORT_KIND`
-          - `BILLING_UNCONFIRMED_REPORT_KIND`
           - `BillingAdapter`
           - `BillingReader`
           - `CallNotSentError`
@@ -53169,7 +53160,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ServiceUnreachable`
           - `watchServiceCalls`
         - Register:
-          - `defineJob('billing.unconfirmed')`
           - `defineJob('billing.refresh')`
           - `defineJob('billing.read-meter')`
         - Resources:
@@ -53177,9 +53167,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `billing.meters` (keyed)
           - `billing.meters:rows` (keyed, point)
         - Routes:
-          - `POST /api/billing/manual-entries`
-          - `POST /api/billing/custom-items`
-          - `DELETE /api/billing/custom-items/:id`
           - `POST /api/billing/refresh`
           - `POST /api/billing/live-held`
       - Core:
@@ -53225,9 +53212,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `LiveMeterDecl`
           - `LiveSpec`
           - `LiveState`
-          - `ManualMeterDecl`
-          - `ManualState`
-          - `ManualValue`
           - `MeterDecl`
           - `MeteredEntry`
           - `MeterKind`
@@ -53264,8 +53248,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `adaptedSpend`
           - `AdaptedSpendDeclSchema`
           - `AdaptedStateSchema`
-          - `addCustomItem`
-          - `AddCustomItemBodySchema`
           - `BalanceReadingSchema`
           - `billingMeterHistory`
           - `BillingMeterHistorySchema`
@@ -53276,12 +53258,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CountStateSchema`
           - `createRateWindow`
           - `CURRENCIES`
-          - `CUSTOM_SERVICE`
           - `day`
           - `declareBrowserService`
           - `declareDownloadService`
           - `declareExternalService`
-          - `deleteCustomItem`
           - `externalServiceSpec`
           - `formatMoney`
           - `hostMatches`
@@ -53292,10 +53272,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `LIVE_MIN_EVERY_MINUTES`
           - `LiveMeterDeclSchema`
           - `LiveStateSchema`
-          - `manual`
-          - `ManualMeterDeclSchema`
-          - `ManualStateSchema`
-          - `ManualValueSchema`
           - `METER_HISTORY_PERIODS`
           - `METER_KINDS`
           - `METER_LEVELS`
@@ -53337,17 +53313,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `serviceEntryOf`
           - `setLiveMeterHeld`
           - `SetLiveMeterHeldBodySchema`
-          - `setManualEntry`
-          - `SetManualEntryBodySchema`
           - `SpendReadingSchema`
           - `totalsByCurrency`
-          - `unconfirmedAt`
           - `WARN_FRACTION`
       - Cross-plugin:
-        - Imported by: 47 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
+        - Imported by: 46 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
           - `apps` ×12
-          - `integrations` ×10
           - `infra` ×9
+          - `integrations` ×9
           - `media` ×5
           - `auth` ×3
           - `ui` ×3
@@ -53768,14 +53741,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `GoogleServiceDisabledError`
           - `readGoogleApiError`
-    - **`google-billing`** — What Google bills that no Google API tells equin: the Google AI Pro plan (google-ai-pro, on the Google One account) and the Google Developer Program's monthly Cloud credit (google-cloud-credit, on a Cloud billing account, asked again every 31 days), declared as manual billing meters the user types — or marks as not held — on Debug → Subscriptions & quotas.
-      - Server:
-        - Contributes:
-          - `external-services` "google-ai-pro"
-          - `external-services` "google-cloud-credit"
-        - Uses:
-          - `integrations/billing.declareExternalService`
-          - `integrations/billing.ExternalService`
     - **`google-calendar`** — The calendar scope on the shared Google connection, web half: useCalendarAccess() (granted / missing / disconnected, as a read) and CalendarGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope. Google Calendar API client over the user's own Google connection: createCalendarClient({ accessToken }) — insertEvent (on the primary calendar, with its source link) and deleteEvent, a refusal a GoogleCalendarApiError (with the activation link when the project has the Calendar API off); getCalendarToken brokers the calendar.events.owned scope.
       - Web:
         - Uses:
@@ -57173,7 +57138,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `waitForFlock`
     - **`floor-compat`** — Floor-safe spellings of built-ins newer than the browser floor (framework/tooling/lint/browser-floor), each answering as the built-in does: canParseUrl (URL.canParse), parseUrl (URL.parse), jsonResponse (Response.json), promiseWithResolvers (Promise.withResolvers), anySignal (AbortSignal.any), bytesToBase64 / base64ToBytes (Uint8Array toBase64 / fromBase64, without Buffer). Plain JS on every host.
       - Cross-plugin:
-        - Imported by: 27 plugins — full list in [`plugins/packages/plugins/floor-compat/REFERENCE.md`](../plugins/packages/plugins/floor-compat/REFERENCE.md)
+        - Imported by: 26 plugins — full list in [`plugins/packages/plugins/floor-compat/REFERENCE.md`](../plugins/packages/plugins/floor-compat/REFERENCE.md)
           - `apps` ×9
           - `conversations` ×3
           - `companions` ×2
@@ -57182,7 +57147,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `media` ×2
           - `auth`
           - `database`
-          - `debug/billing`
           - `integrations/youtube`
           - `network/live/resource-runtime`
           - `primitives/networking/request-guard`
@@ -64696,11 +64660,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 228 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+            - Imported by: 227 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
               - `apps` ×74
               - `primitives` ×38
               - `conversations` ×29
-              - `debug` ×19
+              - `debug` ×18
               - `tasks` ×13
               - `page` ×11
               - `ui` ×9
@@ -70253,7 +70217,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `writeDraft`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --input`
-        - Imported by: 160 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
+        - Imported by: 159 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
           - `apps` ×48
           - `primitives` ×32
           - `conversations` ×14
@@ -70262,8 +70226,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `page` ×9
           - `tasks` ×6
           - `ui` ×5
-          - `debug` ×4
           - `apps-core` ×3
+          - `debug` ×3
           - `companions` ×2
           - `infra` ×2
           - `screenshot` ×2

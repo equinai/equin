@@ -1,7 +1,7 @@
 # billing (Debug)
 
-Debug → **Subscriptions & quotas**: one page for every plan, credit, free-tier
-quota and spend equin runs on. Design:
+Debug → **Subscriptions & quotas**: one page for the credits, free-tier
+quotas and spend equin can count or read by itself. Design:
 [`research/2026-12-10-integrations-billing-meters.md`](../../../../research/2026-12-10-integrations-billing-meters.md)
 ("The debug page"); the model and the collection are
 [`integrations/billing`](../../../integrations/plugins/billing/CLAUDE.md).
@@ -13,21 +13,18 @@ quota and spend equin runs on. Design:
   same thresholds the server's reports use. The page re-reads its clock each
   minute, so a period ending moves a meter back to zero.
 - **Views are filters over the one collection** (`config/debug/billing/debug.billing.jsonc`):
-  Needs attention (the default), All (grouped by provider), Subscriptions,
-  Credits, Free tiers, Spend.
+  Needs attention (the default), All (grouped by provider), Credits, Free
+  tiers, Spend.
 - **Totals are per currency**, never converted (`€31.10 · $428.50`). A yearly
-  plan counts a twelfth of its price in Subscriptions / month. Pay-as-you-go
+  plan counts a twelfth of its price in Subscriptions / month, a card drawn only
+  when a meter reads a plan (none does today). Pay-as-you-go
   leaves out spend a plan already pays for (`billed: false`: Claude Code at
   API prices), and every total leaves out a meter the user does not hold.
 - **The pace chart** joins the period's start to now: equin keeps one count
   per period, so the shape in between is not drawn.
-- **Writes**: Edit plan / Update balance (a manual meter) and Add custom item /
-  Delete item go through billing's endpoints; the list updates live.
-- **Not held / unconfirmed.** The entry dialog's "I don't have this" records
-  a manual meter as not held (status `off`, never asked again). A value past
-  its renewal, expiry or confirm-by date reads "Needs confirming" and joins
-  Needs attention. A plan's dialog also takes its usage limit (Claude Max's
-  weekly limit).
+- **Nothing is typed in.** The page lists only what equin counts or reads; a
+  plan or credit no API tells is not there. Its only writes are a live
+  meter's Refresh now and I don't use this / I use this.
 - **Adapter meters** (Maps SKUs, Claude Code spend) show their ledger as the
   source; the per-period history chart is for client-counted quotas only.
 - **Live meters** (read from the provider's API) show when they were read
@@ -44,11 +41,10 @@ quota and spend equin runs on. Design:
 - **Totals count current readings only**: a failed live meter's last reading
   is left out (it may no longer hold).
 - **Health row** "Billing": critical at a limit, attention near one, once a
-  manual value lapsed, or while a live read fails (refused, unreadable). A
-  meter not set up, or a manual value never typed ("Not entered yet":
-  entering it is optional, and the user may never), is not trouble: the row
-  stays ok and counts them ("2 not set up, 3 not entered"), and Needs
-  attention leaves them out. When every meter needing a look is a read that
+  live reading is out of date ("Out of date": two of its intervals with no new
+  read), or while a live read fails (refused, unreadable). A meter not set up
+  is not trouble: the row stays ok and counts it ("2 not set up"), and Needs
+  attention leaves it out. When every meter needing a look is a read that
   never reached its provider (`unreachable`, its `dial`), the row is caused
   by the internet (`unreachableStatus`, attention): folded grey while the
   machine was offline, amber otherwise.
@@ -57,7 +53,7 @@ quota and spend equin runs on. Design:
 
 ## Plugin reference
 
-- Description: Debug → Subscriptions & quotas: every meter of billing.meters (integrations/billing) — per-currency totals (subscriptions a month, credits left, pay-as-you-go spend, how many need a look, opening the worst), then a DataView whose views slice the one collection (Needs attention — the default —, All by provider, Subscriptions, Credits, Free tiers, Spend), and a detail pane per meter: the reading, a counted quota's period against its cap with its pace to the reset and its earlier periods, where the value comes from (a live meter: when it was read and how often, or why its read failed with its last reading marked old — never a zero), Open provider billing, Refresh now and I don't use this / I use this for a live meter (one equin holds no credential for reads Not set up, with the setup step), Edit plan / Update balance for a manual meter, and Add custom item / Delete item for the ones the user adds. Plus the health report's Billing row: the worst meter's status (a failed live read is attention; one not read yet or not set up is not). A pure consumer of the generic collection: it never names a provider.
+- Description: Debug → Subscriptions & quotas: every meter of billing.meters (integrations/billing) — per-currency totals (subscriptions a month when a meter reads one, credits left, pay-as-you-go spend, how many need a look, opening the worst), then a DataView whose views slice the one collection (Needs attention — the default —, All by provider, Credits, Free tiers, Spend), and a detail pane per meter: the reading, a counted quota's period against its cap with its pace to the reset and its earlier periods, where the value comes from (a live meter: when it was read and how often, or why its read failed with its last reading marked old — never a zero), Open provider billing, Refresh now and I don't use this / I use this for a live meter (one equin holds no credential for reads Not set up, with the setup step). No value is ever typed in. Plus the health report's Billing row: the worst meter's status (a failed live read is attention; one not read yet or not set up is not). A pure consumer of the generic collection: it never names a provider.
 - Web:
   - Slots:
     - `billing.actions`
@@ -70,12 +66,12 @@ quota and spend equin runs on. Design:
     - `Pane.Register` "debug-billing-meter"
     - `DebugApp.Sidebar` "Subscriptions & quotas"
     - `HealthReport.Row` "Billing"
-  - Uses: 48 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×12
+  - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×7
     - `network/live/live-state` ×3
     - `primitives/data-view` ×3
     - `shell/health-report` ×3
+    - `primitives/css/ui-kit` ×2
     - `primitives/relative-time` ×2
     - `apps-core/tabs.useAppLinkProps`
     - `apps/debug/shell.DebugApp`
@@ -83,7 +79,6 @@ quota and spend equin runs on. Design:
     - `infra/endpoints.useFetchEndpoint`
     - `network/live.useLive`
     - `primitives/css/badge.Badge`
-    - `primitives/css/fill.Fill`
     - `primitives/css/grid.Grid`
     - `primitives/css/meter.Meter`
     - `primitives/css/placeholder.Placeholder`

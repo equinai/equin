@@ -59,13 +59,9 @@ function useResolveMeter({ id }: { id: string }): ResolveResult {
 
 function MeterBody(): ReactElement {
   const { id } = meterPane.useParams();
-  const openPane = useOpenPane();
   return (
     <PaneChrome pane={meterPane} layout="flow">
-      <MeterDetail
-        id={id}
-        onDeleted={() => openPane(billingPane, {}, { mode: "root" })}
-      />
+      <MeterDetail id={id} />
     </PaneChrome>
   );
 }

@@ -22,7 +22,6 @@ import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web"
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { useNow } from "@plugins/primitives/plugins/relative-time/web";
 import {
   billingItems,
@@ -36,12 +35,10 @@ import {
   type BillingItem,
 } from "../internal/present";
 import { MeterCell, SourceTag, sourceTagDrawn, WhenCell } from "./meter-cells";
-import { AddCustomItemButton } from "./entry-dialog";
 
 // Marker scraped by codegen (data-views.generated.ts). Its views — Needs
-// attention (the default), All by provider, Subscriptions, Credits, Free
-// tiers, Spend — are filters over the one collection, in
-// `config/debug/billing/debug.billing.jsonc`.
+// attention (the default), All by provider, Credits, Free tiers, Spend — are
+// filters over the one collection, in `config/debug/billing/debug.billing.jsonc`.
 const BILLING_VIEW = defineDataView("debug.billing");
 
 const NO_ROWS: MeterRow[] = [];
@@ -233,26 +230,26 @@ function SummaryStrip({
     !ready ? "…" : (text ?? none);
   return (
     <Stack gap="sm">
-      <Stack direction="row" gap="sm" align="center">
-        <Text tone="muted">
-          Every plan, credit and free tier equin runs on.
-        </Text>
-        <Fill />
-        <AddCustomItemButton />
-      </Stack>
+      <Text tone="muted">
+        What equin can count or read by itself. A plan or credit no provider
+        lets it read is not listed.
+      </Text>
       <Grid minCellWidth="12rem" gap="sm">
-        <Stat
-          label="Subscriptions / month"
-          value={v(s.subscriptions, "None entered")}
-          hint={
-            s.nextRenewal === null
-              ? null
-              : `Next: ${s.nextRenewal.label} · ${formatDay(dates, s.nextRenewal.at, now)}`
-          }
-        />
+        {/* Only when a meter reads one: "None" would deny plans nothing reads. */}
+        {s.subscriptions !== null && (
+          <Stat
+            label="Subscriptions / month"
+            value={s.subscriptions}
+            hint={
+              s.nextRenewal === null
+                ? null
+                : `Next: ${s.nextRenewal.label} · ${formatDay(dates, s.nextRenewal.at, now)}`
+            }
+          />
+        )}
         <Stat
           label="Credits left"
-          value={v(s.credits, "None entered")}
+          value={v(s.credits, "None read")}
           hint={
             s.creditCount === 0
               ? null

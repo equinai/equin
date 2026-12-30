@@ -4,7 +4,6 @@ import { month } from "./period";
 import {
   BalanceReadingSchema,
   live,
-  manual,
   quota,
   SpendReadingSchema,
   type BalanceReading,
@@ -31,7 +30,12 @@ const q = (
 });
 
 /** A declaration with no floor: the reading alone decides. */
-const plain = manual({ kind: "quota", label: "q", why: "test" });
+const plain = live({
+  kind: "quota",
+  label: "q",
+  everyMinutes: 60,
+  cadence: "test",
+});
 
 describe("pressure / meterLevel", () => {
   test("a quota warns from 80% and is at its limit at 100%", () => {

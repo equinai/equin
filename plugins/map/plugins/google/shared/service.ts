@@ -19,7 +19,7 @@ export const googleMapsJsService = declareBrowserService({
   consoleUrl: "https://console.cloud.google.com/google/maps-apis/metrics",
   cost: {
     uncounted:
-      "Billed per map load (Dynamic Maps) past Google's free monthly allowance, to the Cloud billing account the browser key belongs to; the page loads it with that key and nothing reports a load back, so no meter counts them. It draws on the Developer Program credit (google-cloud-credit).",
+      "Billed per map load (Dynamic Maps) past Google's free monthly allowance, to the Cloud billing account the browser key belongs to; the page loads it with that key and nothing reports a load back, so no meter counts them. It draws on the Developer Program credit (which no meter reads).",
   },
   limits: {
     uncounted:

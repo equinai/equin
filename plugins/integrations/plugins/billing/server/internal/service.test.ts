@@ -22,7 +22,7 @@ import {
 import type { ServerReport } from "@plugins/framework/plugins/server-core/core";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
-import { day, live, manual, month, quota, rate } from "../../core";
+import { day, live, month, quota, rate } from "../../core";
 import {
   CallNotSentError,
   defineExternalService,
@@ -636,7 +636,12 @@ describe("cost and limits", () => {
           limits: {
             meters: {
               // @ts-expect-error — a plan is a cost, not a limit
-              p: manual({ kind: "plan", label: "P", why: "no API" }),
+              p: live({
+                kind: "plan",
+                label: "P",
+                everyMinutes: 60,
+                cadence: "t",
+              }),
             },
           },
         },

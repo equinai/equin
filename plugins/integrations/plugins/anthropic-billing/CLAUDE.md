@@ -1,16 +1,10 @@
 # anthropic-billing
 
-What Anthropic bills that no API equin holds a key for tells it, as manual
-billing meters ([`integrations/billing`](../billing/CLAUDE.md)) the user types
-on Debug → Subscriptions & quotas — or marks as not held:
-
-- `claude-max.plan` — the Claude Max plan: price, renewal, and its weekly
-  limit as the plan's `extra` quota (typed until a reader exists).
-- `anthropic-console.credits` — the Console's prepaid API credits. Manual:
-  the Admin API reports what was spent, not the balance left.
-
-And one live meter, read with the Anthropic Admin key
-([`auth/anthropic-admin`](../../../auth/plugins/anthropic-admin/CLAUDE.md)):
+What Anthropic bills, as far as an API tells it: one live billing meter
+([`integrations/billing`](../billing/CLAUDE.md)), read with the Anthropic
+Admin key ([`auth/anthropic-admin`](../../../auth/plugins/anthropic-admin/CLAUDE.md)).
+The Claude Max plan and the Console's credit balance have no API, so they are
+no meters.
 
 - `anthropic-api.cost-month` — the Claude API the Console organization paid
   for this UTC month, every 6 h from the Admin API's cost report
@@ -29,17 +23,14 @@ What equin's agents spend at API prices is `claude-code.api-spend`, read by
 
 ## Plugin reference
 
-- Description: What Anthropic bills that no API equin holds a key for tells it: the Claude Max plan (claude-max, with its weekly limit as the plan's extra quota) and the Anthropic Console's prepaid credits (anthropic-console), declared as manual billing meters the user types — or marks as not held — on Debug → Subscriptions & quotas; and the Claude API the Console organization pays for (anthropic-api, api.anthropic.com): its cost this UTC month, a live meter read every 6 h from the Admin API's cost report (GET /v1/organizations/cost_report, daily buckets, amounts in cents) with the Anthropic Admin key (auth/anthropic-admin) — no key is no-credential, a refused key refused.
+- Description: What the Claude API costs the Anthropic Console organization (service anthropic-api, api.anthropic.com): its cost this UTC month, a live meter read every 6 h from the Admin API's cost report (GET /v1/organizations/cost_report, daily buckets, amounts in cents) with the Anthropic Admin key (auth/anthropic-admin) — no key is no-credential, a refused key refused.
 - Server:
   - Contributes:
     - `external-services` "anthropic-api"
-    - `external-services` "anthropic-console"
-    - `external-services` "claude-max"
     - `billing-readers` "anthropic-api.cost-month"
   - Uses:
     - `auth.getTokenFromCentral`
     - `integrations/billing.BillingReader`
-    - `integrations/billing.declareExternalService`
     - `integrations/billing.defineBillingReader`
     - `integrations/billing.defineExternalService`
     - `integrations/billing.ExternalService`

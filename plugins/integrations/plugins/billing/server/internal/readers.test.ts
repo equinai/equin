@@ -98,11 +98,11 @@ describe("dueMeters", () => {
     expect(
       dueMeters(
         [
-          { id: "a", meter: decl(60), manual: null, live: null },
+          { id: "a", meter: decl(60), notHeldSince: null, live: null },
           {
             id: "b",
             meter: decl(60),
-            manual: null,
+            notHeldSince: null,
             live: {
               latest: { at: "2026-12-11T11:08:00Z", result: { ok: true } },
             },
@@ -110,7 +110,7 @@ describe("dueMeters", () => {
           {
             id: "c",
             meter: decl(360),
-            manual: null,
+            notHeldSince: null,
             live: {
               latest: { at: "2026-12-11T11:08:00Z", result: { ok: true } },
             },
@@ -119,10 +119,7 @@ describe("dueMeters", () => {
           {
             id: "e",
             meter: decl(60),
-            manual: {
-              value: { kind: "not-held" },
-              enteredAt: "2026-12-10T00:00:00.000Z",
-            },
+            notHeldSince: "2026-12-10T00:00:00.000Z",
             live: null,
           },
           {
@@ -134,7 +131,7 @@ describe("dueMeters", () => {
               period: day("UTC"),
               onLimit: "block",
             }),
-            manual: null,
+            notHeldSince: null,
             live: null,
           },
         ],
@@ -149,7 +146,7 @@ describe("dueMeters", () => {
           {
             id: "u",
             meter: decl(360),
-            manual: null,
+            notHeldSince: null,
             live: {
               latest: {
                 at: "2026-12-11T11:08:00Z",
@@ -160,7 +157,7 @@ describe("dueMeters", () => {
           {
             id: "r",
             meter: decl(360),
-            manual: null,
+            notHeldSince: null,
             live: {
               latest: {
                 at: "2026-12-11T11:08:00Z",

@@ -1,6 +1,6 @@
 {
-  "id": "f57db9e1-760a-412b-b54e-976800c933f6",
-  "prevId": "69d3bc67-0e24-4666-b0fb-1f43a5f0b24b",
+  "id": "f4d20fdc-fe8f-49d1-87c7-a6104977b1ff",
+  "prevId": "f57db9e1-760a-412b-b54e-976800c933f6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -20413,42 +20413,18 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.billing_custom_meters": {
-      "name": "billing_custom_meters",
+    "public.billing_not_held": {
+      "name": "billing_not_held",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
+        "meter": {
+          "name": "meter",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account": {
-          "name": "account",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "console_url": {
-          "name": "console_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "meter": {
-          "name": "meter",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
+        "marked_at": {
+          "name": "marked_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -20458,46 +20434,6 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.billing_manual_entries": {
-      "name": "billing_manual_entries",
-      "schema": "",
-      "columns": {
-        "meter": {
-          "name": "meter",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reading": {
-          "name": "reading",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entered_at": {
-          "name": "entered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "billing_manual_entries_meter_entered_at_pk": {
-          "name": "billing_manual_entries_meter_entered_at_pk",
-          "columns": [
-            "meter",
-            "entered_at"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

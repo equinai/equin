@@ -1,14 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MeterRow } from "./live";
-import { meterState, meterStatus, unconfirmedAt } from "./live";
-import {
-  adaptedQuota,
-  adaptedSpend,
-  live,
-  manual,
-  quota,
-  rate,
-} from "./meters";
+import { meterState, meterStatus } from "./live";
+import { adaptedQuota, adaptedSpend, live, quota, rate } from "./meters";
 import { money } from "./money";
 import { day, month } from "./period";
 
@@ -30,7 +23,7 @@ const row = (counted: MeterRow["counted"]): MeterRow =>
       onLimit: "block",
     }),
     counted,
-    manual: null,
+    notHeldSince: null,
     adapted: null,
     live: null,
   }) as MeterRow;
@@ -69,154 +62,6 @@ describe("meterState", () => {
 
   test("never counted reads zero", () => {
     expect(meterState(row(null), now)).toMatchObject({ reading: { used: 0 } });
-  });
-});
-
-describe("manual meters", () => {
-  const now = new Date("2026-12-11T12:00:00Z");
-  const manualRow = (m: MeterRow["manual"]): MeterRow =>
-    ({
-      ...row(null),
-      id: "google.ai-pro",
-      kind: "plan",
-      source: "manual",
-      meter: manual({ kind: "plan", label: "AI Pro", why: "No API." }),
-      counted: null,
-      manual: m,
-    }) as MeterRow;
-
-  test("nothing typed yet is unknown, never zero — and needs the user", () => {
-    const s = meterState(manualRow(null), now);
-    expect(s).toEqual({ kind: "never-entered" });
-    expect(meterStatus(s)).toBe("missing");
-  });
-
-  test("the newest entry is the reading", () => {
-    const reading = {
-      kind: "plan" as const,
-      price: { micros: 21_990_000, currency: "EUR" as const },
-      per: "month" as const,
-      renewsAt: null,
-      extra: null,
-    };
-    const s = meterState(
-      manualRow({ value: reading, enteredAt: "2026-12-10T08:00:00.000Z" }),
-      now,
-    );
-    expect(s).toEqual({
-      kind: "reading",
-      reading,
-      level: "ok",
-      at: "2026-12-10T08:00:00.000Z",
-      unconfirmedSince: null,
-    });
-    expect(meterStatus(s)).toBe("ok");
-  });
-
-  test("not held is off: no value asked, never attention", () => {
-    const s = meterState(
-      manualRow({
-        value: { kind: "not-held" },
-        enteredAt: "2026-12-10T08:00:00.000Z",
-      }),
-      now,
-    );
-    expect(s).toEqual({ kind: "not-held", at: "2026-12-10T08:00:00.000Z" });
-    expect(meterStatus(s)).toBe("off");
-  });
-
-  test("a plan past its renewal with nothing new typed is unconfirmed", () => {
-    const reading = {
-      kind: "plan" as const,
-      price: { micros: 21_990_000, currency: "EUR" as const },
-      per: "month" as const,
-      renewsAt: "2026-12-11T00:00:00.000Z",
-      extra: null,
-    };
-    const m = { value: reading, enteredAt: "2026-11-11T08:00:00.000Z" };
-    const before = meterState(manualRow(m), new Date("2026-12-10T23:59:00Z"));
-    expect(meterStatus(before)).toBe("ok");
-    const after = meterState(manualRow(m), now);
-    expect(after).toMatchObject({
-      unconfirmedSince: "2026-12-11T00:00:00.000Z",
-    });
-    expect(meterStatus(after)).toBe("unconfirmed");
-  });
-
-  test("confirmEveryDays lapses from when the value was typed; the earliest lapse wins", () => {
-    const decl = manual({
-      kind: "balance",
-      label: "Cloud credit",
-      why: "No API.",
-      confirmEveryDays: 31,
-    });
-    const balance = {
-      kind: "balance" as const,
-      left: { micros: 5_000_000, currency: "EUR" as const },
-      total: { micros: 9_110_000, currency: "EUR" as const },
-      expiresAt: null,
-    };
-    const typed = new Date("2026-11-01T00:00:00Z");
-    expect(unconfirmedAt(decl, balance, typed)?.toISOString()).toBe(
-      "2026-12-02T00:00:00.000Z",
-    );
-    expect(
-      unconfirmedAt(
-        decl,
-        { ...balance, expiresAt: "2026-11-15T00:00:00.000Z" },
-        typed,
-      )?.toISOString(),
-    ).toBe("2026-11-15T00:00:00.000Z");
-    expect(
-      unconfirmedAt(
-        manual({ kind: "balance", label: "x", why: "y" }),
-        balance,
-        typed,
-      ),
-    ).toBeNull();
-  });
-
-  test("a lapsed value is unconfirmed whatever level it read: it no longer says where the meter stands", () => {
-    const reading = {
-      kind: "balance" as const,
-      left: { micros: 1_000_000, currency: "EUR" as const },
-      total: { micros: 10_000_000, currency: "EUR" as const },
-      expiresAt: "2026-12-01T00:00:00.000Z",
-    };
-    const s = meterState(
-      {
-        ...manualRow({ value: reading, enteredAt: "2026-11-01T00:00:00.000Z" }),
-        kind: "balance",
-        meter: manual({ kind: "balance", label: "c", why: "w" }),
-      },
-      now,
-    );
-    expect(meterStatus(s)).toBe("unconfirmed");
-  });
-
-  test("a plan's usage limit lapses at its own reset", () => {
-    const decl = manual({ kind: "plan", label: "Max", why: "No API." });
-    const plan = {
-      kind: "plan" as const,
-      price: { micros: 1, currency: "USD" as const },
-      per: "month" as const,
-      renewsAt: "2027-01-21T00:00:00.000Z",
-      extra: {
-        kind: "quota" as const,
-        used: 95,
-        limit: 100,
-        unit: "%",
-        resetsAt: "2026-12-12T00:00:00.000Z",
-        forecastAtReset: null,
-      },
-    };
-    expect(
-      unconfirmedAt(
-        decl,
-        plan,
-        new Date("2026-12-10T00:00:00Z"),
-      )?.toISOString(),
-    ).toBe("2026-12-12T00:00:00.000Z");
   });
 });
 
@@ -353,7 +198,7 @@ describe("live meters", () => {
   });
   const liveRow = (
     l: MeterRow["live"],
-    manualState: MeterRow["manual"] = null,
+    notHeldSince: string | null = null,
   ): MeterRow =>
     ({
       ...row(null),
@@ -361,7 +206,7 @@ describe("live meters", () => {
       kind: "balance",
       source: "live",
       meter: decl,
-      manual: manualState,
+      notHeldSince,
       live: l,
     }) as MeterRow;
   const reading = {
@@ -411,6 +256,19 @@ describe("live meters", () => {
     );
     expect(s).toMatchObject({ kind: "reading", level: "warn" });
     expect(meterStatus(s)).toBe("warn");
+    // Two cadences on, the same reading is out of date whatever level it read.
+    const later = meterState(
+      liveRow({
+        latest: {
+          result: { ok: true, reading: low },
+          at: "2026-12-11T11:00:00.000Z",
+        },
+        lastReading: { reading: low, at: "2026-12-11T11:00:00.000Z" },
+      }),
+      new Date("2026-12-11T13:30:00Z"),
+    );
+    expect(later).toMatchObject({ level: "warn" });
+    expect(meterStatus(later)).toBe("stale");
   });
 
   test("no credential is not set up — not a failure, never attention", () => {
@@ -465,10 +323,7 @@ describe("live meters", () => {
           },
           lastReading: null,
         },
-        {
-          value: { kind: "not-held" },
-          enteredAt: "2026-12-11T11:30:00.000Z",
-        },
+        "2026-12-11T11:30:00.000Z",
       ),
       now,
     );
@@ -546,7 +401,7 @@ describe("live meters", () => {
 });
 
 describe("a live reading not refreshed", () => {
-  test("reads unconfirmed once two cadences pass with no new read", () => {
+  test("reads out of date once two cadences pass with no new read", () => {
     const decl = live({
       kind: "spend",
       label: "s",
@@ -577,9 +432,9 @@ describe("a live reading not refreshed", () => {
     );
     const late = meterState(r, new Date("2026-12-11T12:30:00Z"));
     expect(late).toMatchObject({
-      unconfirmedSince: "2026-12-11T12:00:00.000Z",
+      staleSince: "2026-12-11T12:00:00.000Z",
     });
-    expect(meterStatus(late)).toBe("unconfirmed");
+    expect(meterStatus(late)).toBe("stale");
   });
 });
 

@@ -43,7 +43,7 @@ export const claudeCodeService = declareExternalService({
   },
   limits: {
     uncounted:
-      "Claude Code runs under the Claude Max plan's limits (the 5-hour session window and the weekly limit), which no API tells equin: the weekly one is typed with the plan (claude-max's extra quota).",
+      "Claude Code runs under the Claude Max plan's limits (the 5-hour session window and the weekly limit), which no API tells equin, so no meter keeps them.",
   },
 });
 

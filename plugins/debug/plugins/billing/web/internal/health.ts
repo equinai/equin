@@ -14,11 +14,10 @@ import {
 
 /**
  * The health report's Billing row: the worst meter's status — attention near
- * a limit or at it, once a manual value lapsed, or while a live meter's read
- * fails — so trouble shows without opening Debug. A live meter not read yet
+ * a limit or at it, once a live reading is out of date, or while a live
+ * meter's read fails — so trouble shows without opening Debug. A live meter not read yet
  * is not trouble (its first read is queued), nor one equin holds no
- * credential for (not set up: a fact about this checkout), nor a manual
- * value never typed (entering it is optional; the user may never). Never
+ * credential for (not set up: a fact about this checkout). Never
  * critical: a meter is something to know about, and the user may acknowledge
  * it (its key names every meter that needs a look, at its level, in its
  * period — so a new month, a worse level or another meter raises it again).
@@ -42,14 +41,12 @@ export function useBillingHealth(): HealthStatus {
     const fine = items.filter((i) => i.status === "ok").length;
     const pending = items.filter((i) => i.status === "pending").length;
     const notSetUp = items.filter((i) => i.status === "not-set-up").length;
-    const notEntered = items.filter((i) => i.status === "missing").length;
     return {
       state: "ok",
       summary:
         `${fine} meters within their limits` +
         (pending === 0 ? "" : `, ${pending} not read yet`) +
-        (notSetUp === 0 ? "" : `, ${notSetUp} not set up`) +
-        (notEntered === 0 ? "" : `, ${notEntered} not entered`),
+        (notSetUp === 0 ? "" : `, ${notSetUp} not set up`),
     };
   }
   const { attention } = summarize(items, now);

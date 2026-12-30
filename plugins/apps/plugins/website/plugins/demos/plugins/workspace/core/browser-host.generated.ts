@@ -1160,7 +1160,6 @@ export const hostReads: readonly {
   { key: "background.central-recent-runs", needsMachine: true },
   { key: "background.recent-runs", needsMachine: false },
   { key: "before-after.pairs", needsMachine: false },
-  { key: "billing.meters", needsMachine: false },
   { key: "bookmark.link-meta", needsMachine: true },
   { key: "bookmark.link-preview", needsMachine: true },
   { key: "build.chain-from", needsMachine: true },

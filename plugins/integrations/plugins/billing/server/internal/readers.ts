@@ -18,7 +18,6 @@ import {
   refreshMeter,
   setLiveMeterHeld,
   type LiveMeterDecl,
-  type ManualState,
   type MeterDecl,
   type MeterKind,
   type Reading,
@@ -31,7 +30,7 @@ import {
 } from "@plugins/packages/plugins/unreachable/core";
 import { loadMeters } from "./served";
 import { ExternalService, type MeteredEntry } from "./service";
-import { _billingManualEntries, _billingReadings } from "./tables";
+import { _billingNotHeld, _billingReadings } from "./tables";
 
 // ── Readers ──────────────────────────────────────────────────────────────────
 
@@ -180,15 +179,13 @@ function describeMeter(meter: string): {
   return { label: decl.label, decl, consoleUrl: service.consoleUrl };
 }
 
-/** Whether the user's newest word on `meter` is that they do not use it. */
+/** Whether the user marked `meter` as one they do not use. */
 async function isMarkedNotHeld(meter: string): Promise<boolean> {
-  const [newest] = await db
-    .select({ reading: _billingManualEntries.reading })
-    .from(_billingManualEntries)
-    .where(eq(_billingManualEntries.meter, meter))
-    .orderBy(desc(_billingManualEntries.enteredAt))
-    .limit(1);
-  return newest !== undefined && newest.reading.kind === "not-held";
+  const marks = await db
+    .select({ meter: _billingNotHeld.meter })
+    .from(_billingNotHeld)
+    .where(eq(_billingNotHeld.meter, meter));
+  return marks.length > 0;
 }
 
 /** The newest read of `meter` that gave a reading, or `null`. */
@@ -275,10 +272,6 @@ export const billingReadMeterJob = defineJob({
   },
 });
 
-/** Whether the user marked a meter as one they do not use. */
-const markedNotHeld = (manual: ManualState | null): boolean =>
-  manual !== null && manual.value.kind === "not-held";
-
 /**
  * The live meters due a read at `now`: never read, or read `everyMinutes`
  * ago — except one the user said they do not use.
@@ -287,7 +280,7 @@ export function dueMeters(
   meters: readonly {
     id: string;
     meter: MeterDecl;
-    manual: ManualState | null;
+    notHeldSince: string | null;
     live: {
       latest: { at: string; result: { ok: boolean; reason?: string } };
     } | null;
@@ -298,7 +291,7 @@ export function dueMeters(
   // must not slip to every two.
   const slackMs = 5 * 60 * 1000;
   return meters.flatMap((m) => {
-    if (m.meter.source !== "live" || markedNotHeld(m.manual)) return [];
+    if (m.meter.source !== "live" || m.notHeldSince !== null) return [];
     const decl: LiveMeterDecl = m.meter;
     if (m.live === null) return [m.id];
     // A read that never reached its provider is asked again at the next
@@ -349,7 +342,7 @@ export const handleRefreshMeter = implement(refreshMeter, async ({ body }) => {
       400,
       `${body.meter} is ${row.meter.source}: only a live meter is read`,
     );
-  if (markedNotHeld(row.manual))
+  if (row.notHeldSince !== null)
     throw new HttpError(
       409,
       `${body.meter} is marked as not used: say you use it before reading it`,
@@ -363,11 +356,10 @@ export const handleRefreshMeter = implement(refreshMeter, async ({ body }) => {
 });
 
 /**
- * "I don't use this" on a live meter, or taking it back. Not held is the same
- * entry a manual meter's "I don't have this" writes (`billing_manual_entries`,
- * `{ kind: "not-held" }`); a live meter has no other entry, so taking it back
- * deletes its entries, and it is read on the next beat. Marked not held, it
- * is never read (`dueMeters`), so its stored reads stay as they were.
+ * "I don't use this" on a live meter, or taking it back: a row of
+ * `billing_not_held`, deleted when it is taken back (and the meter read again
+ * at once). Marked not held, it is never read (`dueMeters`), so its stored
+ * reads stay as they were.
  */
 export const handleSetLiveMeterHeld = implement(
   setLiveMeterHeld,
@@ -377,7 +369,7 @@ export const handleSetLiveMeterHeld = implement(
     if (row.meter.source !== "live")
       throw new HttpError(
         400,
-        `${body.meter} is ${row.meter.source}: only a live meter is marked here (a manual meter's value says it)`,
+        `${body.meter} is ${row.meter.source}: only a live meter is marked here`,
       );
     if (body.held) {
       // Read it again at once: what is stored is from before it was marked
@@ -387,17 +379,18 @@ export const handleSetLiveMeterHeld = implement(
       );
       await db.transaction(async (tx) => {
         await tx
-          .delete(_billingManualEntries)
-          .where(eq(_billingManualEntries.meter, body.meter));
+          .delete(_billingNotHeld)
+          .where(eq(_billingNotHeld.meter, body.meter));
         if (readable)
           await billingReadMeterJob.enqueue({ meter: body.meter }, { tx });
       });
       return;
     }
-    if (markedNotHeld(row.manual)) return;
     await db
-      .insert(_billingManualEntries)
-      .values({ meter: body.meter, reading: { kind: "not-held" } });
+      .insert(_billingNotHeld)
+      .values({ meter: body.meter })
+      // Marked already: the first mark's date stands.
+      .onConflictDoNothing();
   },
 );
 

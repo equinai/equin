@@ -7,17 +7,18 @@ import { periodKey, PeriodSchema, type Period } from "./period";
 //
 // A meter is declared once, as plain data, by the plugin of the service that
 // draws from it. Four kinds (`plan`, `balance`, `quota`, `spend`), each read
-// one of three ways (`source`): `counted` — equin counts its own calls, through
+// one of two ways (`source`): `counted` — equin counts its own calls, through
 // the service's metered client (`by: "client"`) or in a ledger of its own an
-// adapter reads (`by: "adapter"`); `live` — a reader asks the provider (a
-// later phase); `manual` — the user types it.
+// adapter reads (`by: "adapter"`); `live` — a reader asks the provider. There is
+// no third way: a value only a person could type is not a meter (user decision
+// 2026-12-30), so a plan or credit nothing reads has no row.
 
 /** The kinds of meter. */
 export const METER_KINDS = ["plan", "balance", "quota", "spend"] as const;
 export type MeterKind = (typeof METER_KINDS)[number];
 
 /** How a meter's value is known. */
-export const METER_SOURCES = ["counted", "live", "manual"] as const;
+export const METER_SOURCES = ["counted", "live"] as const;
 export type MeterSource = (typeof METER_SOURCES)[number];
 
 /**
@@ -129,27 +130,6 @@ export type AdaptedSpendDecl = z.infer<typeof AdaptedSpendDeclSchema>;
 /** A meter an adapter reads from its owner's ledger. */
 export type AdaptedMeterDecl = AdaptedQuotaDecl | AdaptedSpendDecl;
 
-/**
- * A meter the user types in: a plan, a credit, a spend or a quota no API
- * tells equin about. Its reading is the newest entry typed for it
- * (`billing_manual_entries`); `why` says why it cannot be read ("the Cloud
- * Billing API exposes no credit balance"), shown beside it.
- */
-export const ManualMeterDeclSchema = z.object({
-  kind: z.enum(METER_KINDS),
-  source: z.literal("manual"),
-  label: LabelSchema,
-  why: z.string().trim().min(1),
-  /**
-   * How many days a value holds before the user is asked to confirm it again
-   * (a credit refilled each month), or `null`: it holds until a date it
-   * carries passes (a plan's renewal, a credit's expiry). Stored custom items
-   * predate it, hence the default.
-   */
-  confirmEveryDays: z.number().int().positive().nullable().default(null),
-});
-export type ManualMeterDecl = z.infer<typeof ManualMeterDeclSchema>;
-
 /** The shortest gap between two reads of a live meter: the refresh job runs hourly. */
 export const LIVE_MIN_EVERY_MINUTES = 60;
 
@@ -188,7 +168,6 @@ export const MeterDeclSchema = z.union([
   RateMeterDeclSchema,
   AdaptedQuotaDeclSchema,
   AdaptedSpendDeclSchema,
-  ManualMeterDeclSchema,
   LiveMeterDeclSchema,
 ]);
 export type MeterDecl = z.infer<typeof MeterDeclSchema>;
@@ -282,25 +261,6 @@ export type LimitKind = (typeof LIMIT_KINDS)[number];
 export type CostMeterDecl = MeterDecl & { kind: CostKind };
 /** A cap a service calls under: what a service's `limits` declares. */
 export type LimitMeterDecl = MeterDecl & { kind: LimitKind };
-
-/**
- * A meter of `kind` the user types in, with why no code can read it. Its
- * value is whatever was typed last on the page (Debug → Subscriptions &
- * quotas).
- */
-export function manual<K extends MeterKind>(spec: {
-  kind: K;
-  label: string;
-  why: string;
-  /** Ask again after this many days without a new value (a monthly credit: 31). */
-  confirmEveryDays?: number;
-}): ManualMeterDecl & { kind: K } {
-  // The kind is the one given: a cost meter's set reads it.
-  return ManualMeterDeclSchema.parse({
-    ...spec,
-    source: "manual",
-  }) as ManualMeterDecl & { kind: K };
-}
 
 /** What {@link live} takes: a live declaration of its kind, less its source. */
 export type LiveSpec = LiveMeterDecl extends infer D
@@ -485,14 +445,3 @@ export const ReadResultSchema = z.union([
   }),
 ]);
 export type ReadResult = z.infer<typeof ReadResultSchema>;
-
-/**
- * What the user typed for a manual meter: a reading of its kind, or that they
- * do not hold it at all (a fork's user with no AI Pro plan) — so a meter a
- * plugin declares for everyone never nags someone who has none of it.
- */
-export const ManualValueSchema = z.union([
-  ReadingSchema,
-  z.object({ kind: z.literal("not-held") }),
-]);
-export type ManualValue = z.infer<typeof ManualValueSchema>;

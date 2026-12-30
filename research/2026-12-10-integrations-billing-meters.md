@@ -11,6 +11,8 @@ User decisions (2026-12-10):
 - **Undeclared third-party hosts:** report first; block once the census is clean.
 - **Quotas:** report first, then block: warn before the limit, refuse at it (per-meter policy, below).
 
+User decision (2026-12-30): **no value is ever typed by hand.** "I never want to enter values by hand. Remove these four manual meters, and only track what can be read automatically." Manual meters, custom items and everything around them were built, then removed; the parts below that described them are marked, and the last addendum says what went.
+
 ## Context
 
 Today every meter is bespoke and most money is invisible:
@@ -30,8 +32,8 @@ Meter kinds (`core`, a discriminated union on `kind`):
 
 | kind | reading | example |
 |---|---|---|
-| `plan` | `price: Money, period, renewsAt, extra?: QuotaReading` | AI Pro, Claude Max (+ weekly limit as `extra`) |
-| `balance` | `left: Money, total: Money, expiresAt?` | Cloud credit, Console credits, Runware balance |
+| `plan` | `price: Money, period, renewsAt, extra?: QuotaReading` | none declared today |
+| `balance` | `left: Money, total: Money, expiresAt?` | Runware balance |
 | `quota` | `used, limit, unit, resetsAt, forecastAtReset?` | Maps SKU free caps, GitHub Actions minutes, Resend 3,000/month + 100/day |
 | `spend` | `amount: Money, budget?: Money, breakdown?` | Cloud spend, Claude Code API-priced spend, Runware images |
 
@@ -40,7 +42,7 @@ Meter kinds (`core`, a discriminated union on `kind`):
 - **Source**, declared per meter:
   - `counted`: equin counts its own calls. The service client increments the count (below), or an adapter reads an existing ledger.
   - `live`: a reader `(ctx) => Promise<ReadResult>` with a `cadence` and its reason.
-  - `manual`: the user types it. It declares `confirmEvery` / `renewsAt`, and optionally `drawsFrom: <spend meter>` (left = last typed balance − live spend since).
+  - ~~`manual`: the user types it.~~ Removed 2026-12-30.
 - **Failure is a type.** `ReadResult = { ok: true, reading } | { ok: false, reason: "no-credential" | "refused" | "unparseable", detail }`. A failed read is the meter's state ("Live · failed 2 h ago: 401"), never a zero. A declared meter whose reader is not started on this host reads `not-running-here`.
 
 ## The API
@@ -78,10 +80,9 @@ if (!res.ok && res.refused === "quota") …   // typed refusal, never a thrown s
 
 ### Plans and credits with no code (AI Pro, Claude Max, the Cloud credit)
 
-No code path touches these, so no code can prove they exist. The design makes that honest:
-- The provider's plugin declares them as `manual` meters on its account (Google: `ai-pro`, `developer-program-credit` with `drawsFrom: "cloud-spend"`; Anthropic: `claude-max`, `console-credits`), each with its console link and a "why manual" note ("the Cloud Billing API exposes no credit balance").
-- Once a `renewsAt` passes, or `confirmEvery` lapses, without a new entry, the meter reads **unconfirmed** (attention tone), never stale-but-green.
-- The page can add **custom items** (DB-only manual meters) for anything no plugin knows about.
+No code path touches these and no API tells them, so they are not meters: nothing on the page asks for a value. The Cloud credit may come back once Cloud spend is read from the BigQuery export (task-1797819353-ot6f6j), as a meter read automatically.
+
+(Until 2026-12-30 they were `manual` meters the user typed, with custom items beside them.)
 
 ## How we know a report is needed
 
@@ -92,7 +93,6 @@ The user asked: "how do we know we need to file a report in the first place?" Ea
 | A counted quota crosses warn / limit | inside `service.fetch`, at the increment that crosses (the count write returns old → new; a crossing is `old < t ≤ new`) | `billing-quota` (warn / limit), deduped per meter × period |
 | A live reading crosses a threshold, or a balance runs low | after each `billing.read-meter` job writes a reading: same pure `tone(reading)` | same kind |
 | A live read fails | the `ReadResult` failure | `billing-read-failed`, deduped per meter × reason |
-| A manual item goes unconfirmed | its `renewsAt` / `confirmEvery` instant: a job scheduled for that instant when the entry is written (no sweep) | `billing-unconfirmed` |
 | A call to an **undeclared host** | the egress audit (below), at the call | `egress-undeclared-host`, deduped per host × caller module |
 | A paid host reached **outside** `service.fetch` | the egress audit: the client marks its own calls (AsyncLocalStorage), any other call to a declared paid host is a bypass | `egress-bypass` |
 
@@ -109,7 +109,7 @@ The user asked: "how do we know we need to file a report in the first place?" Ea
 
 - `billing_counts` (meter, period key, dimension, units): counted meters. Each increment is one atomic upsert returning old/new.
 - `billing_readings` (meter, period key, observed at, reading JSON validated by the kind's zod schema): the latest reading plus one snapshot per day, for the sparkline and forecast.
-- `billing_manual_entries`, append-only: history, and the anchor for `drawsFrom`.
+- `billing_not_held`: the live meters the user marked "I don't use this".
 - `billing.refresh`: one `defineJob` on an hourly cron, documented as "no change signal upstream; providers have no usage webhooks". It enqueues one `billing.read-meter` per live meter that is due by its `cadence`. This gives per-meter isolation and failure state, plus **Refresh now** (enqueue one). Pattern: `plugins/shell/plugins/notifications/server/internal/ttl-cleanup.ts`.
 - Live read: `liveCollection("billing.meters")` (declaration ⋈ latest state, bounded by the catalogue) and `liveValue("billing.meter-history", { meter })`, served with `serveCollection` / `serveValue`.
 
@@ -120,32 +120,32 @@ The user asked: "how do we know we need to file a report in the first place?" Ea
 Debug → **Subscriptions & quotas** (`DebugApp.Sidebar` + `Pane.Register`, as in `plugins/debug/plugins/reports/web/index.ts`). It is a pure consumer of `billing.meters` and never names a provider. It follows the prototype:
 
 - **Summary strip:** subscriptions per month (per currency), credits left, near-a-limit count (opens the worst one), pay-as-you-go this month.
-- **Meters DataView** with a `DataViewSwitcher` of sources: *Needs attention* (default), *All* (grouped by provider), *Subscriptions*, *Credits*, *Free tiers*, *Spend*. A row shows name, kind, meter bar (`primitives/css/meter`), resets/renews/expires, and source dot (live · counted · manual / unconfirmed).
-- **Detail pane:** the big number, a cumulative-vs-cap chart with the pace to the reset, breakdown, and the "why manual" note. Actions: **Open provider billing**, **Refresh now** (live), **Update balance / Edit plan** (manual → `billing.manual.set` endpoint), and **Add custom item**.
+- **Meters DataView** with a `DataViewSwitcher` of sources: *Needs attention* (default), *All* (grouped by provider), *Credits*, *Free tiers*, *Spend*. A row shows name, kind, meter bar (`primitives/css/meter`), resets/renews/expires, and source dot (live · counted).
+- **Detail pane:** the big number, a cumulative-vs-cap chart with the pace to the reset, breakdown. Actions: **Open provider billing**, and for a live meter **Refresh now** and **I don't use this**.
 - **HealthReport row** "Billing": the worst tone across meters, so trouble surfaces without opening Debug.
 
 ## Plugin layout
 
 - `plugins/integrations/plugins/billing`: `core` (kinds, Money, Period, `tone`, `defineExternalService`, handles), `server` (`service.fetch`, tables, collection, jobs, reports, endpoints, egress audit), `check` (host check). The `integrations` description widens to "…and what they cost".
 - `plugins/debug/plugins/billing`: `web` only, the page.
-- Declarations live with their owners: `integrations/google-maps/plugins/usage`, `infra/claude-cli/plugins/usage-ledger`, `integrations/resend`, `auth/plugins/google` (AI Pro, Cloud credit). New: `integrations/github-billing`, `integrations/anthropic-admin` (Admin key via `defineSecretNamespace`), `integrations/runware` (when image generation lands, `research/` image-generation design), `integrations/google-cloud-billing` (BigQuery export).
+- Declarations live with their owners: `integrations/google-maps/plugins/usage`, `infra/claude-cli/plugins/usage-ledger`, `integrations/resend`, `auth/plugins/google`. New: `integrations/github-billing`, `integrations/anthropic-admin` (Admin key via `defineSecretNamespace`), `integrations/runware` (when image generation lands, `research/` image-generation design), `integrations/google-cloud-billing` (BigQuery export).
 
 ## Phases
 
-1. **Useful slice:** core model, data-list catalogue, `billing_*` tables, collection, Debug page. Contents: Resend as the first `service.fetch` (counted, `onLimit: "block"`); Maps quotas and Claude Code spend through adapters; manual AI Pro, Developer Program credit, Claude Max, Console credits (with `drawsFrom` and unconfirmed); quota-crossing reports; the HealthReport row.
+1. **Useful slice:** core model, data-list catalogue, `billing_*` tables, collection, Debug page. Contents: Resend as the first `service.fetch` (counted, `onLimit: "block"`); Maps quotas and Claude Code spend through adapters; manual plans and credits (removed 2026-12-30); quota-crossing reports; the HealthReport row.
 2. **Guarantee:** the host check and the egress audit (report-only); `externalService` required on auth providers; the refresh job with live readers for GitHub and the Anthropic Admin API; Runware.
 3. **Close it:** egress audit throws on undeclared hosts once its reports are clean; BigQuery Cloud-spend reader and Maps reconciliation; Maps JS load counting; Maps moved onto `billing_counts`; `clockParam.cycle`; forecasts.
 
 ## Verification
 
-- Unit (`./equin test`): `tone`/`pressure` thresholds; a count crossing warn files one report; a second crossing in the same period files none; `onLimit: "block"` refuses with the typed result and does not send; a `free` service's `fetch` rejects `charge` (type test); a failed live read stores its failure state, never zero; `drawsFrom` arithmetic; unconfirmed after `renewsAt`.
+- Unit (`./equin test`): `tone`/`pressure` thresholds; a count crossing warn files one report; a second crossing in the same period files none; `onLimit: "block"` refuses with the typed result and does not send; a `free` service's `fetch` rejects `charge` (type test); a failed live read stores its failure state, never zero.
 - Check: a fixture plugin with `fetch("https://api.example.com")` fails `billing:no-undeclared-host`; declaring the host passes.
-- E2E on the worktree build: the Debug page lists Resend, Maps and Claude meters with the right source dots. Sending a test email moves Resend's count live. Typing the Cloud credit balance updates its row. Screenshots via `e2e-harness/e2e/screenshot.ts`, then `register_before_after`.
+- E2E on the worktree build: the Debug page lists Resend, Maps and Claude meters with the right source dots. Sending a test email moves Resend's count live. Screenshots via `e2e-harness/e2e/screenshot.ts`, then `register_before_after`.
 - Egress audit in report-only mode for a week on main: the reports list every outbound host, and each becomes a declaration or a `free` service.
 
 ## Open questions (not blocking phase 1)
 
-- **Claude weekly limit:** manual, or inferred from `rate_limit` events (nothing reads it today)?
+- **Claude weekly limit:** inferred from `rate_limit` events (nothing reads it today)?
 - **Later home:** should the page also appear under Settings → Accounts for non-developers once it is stable?
 
 ## Addendum 2026-12-11: limits asked apart from cost (task-1796995178-xarryw)
@@ -193,7 +193,7 @@ The egress audit reported `places.googleapis.com` called around its client (`pla
 **The guarantee is the audit; the static check is the convenience.** Phase 2's review found `billing:no-undeclared-host` lets hosts through (a `consoleUrl` host counts as declared, exemptions cover whole files, asset-mirror remotes and run-time URLs are invisible to it). Rather than tighten both, the audit is THE guarantee — it sees every desktop-backend call whatever spelled the URL — and the check stays a permissive early warning that names a literal host before it ships; its comment and hint say so and say it is not tightened. Known gap: central's own process is outside the audit (no catalogue there), so for central the check is the only guard.
 
 **Not done here, and why:**
-- *`clockParam.cycle`.* No meter needs an anchored cycle yet: Claude Max's renewal and weekly reset are typed by the user as `renewsAt` / `extra.resetsAt` on a manual meter, and no counted or live meter runs on a cycle. Added when the first one does.
+- *`clockParam.cycle`.* No meter needs an anchored cycle yet: no counted or live meter runs on a cycle. Added when the first one does.
 - *Forecasts at reset.* Already there: counted and live quotas carry `forecastAtReset` (`paceAtReset`), drawn as the page's pace line; it deliberately never sets the level (phase 2).
 - *Cloud spend from BigQuery + Maps reconciliation.* Needs the user to turn on the Cloud Billing export to BigQuery for billing account "equin" and grant a BigQuery read scope; filed as its own task.
 - *Maps JS load counting.* Needs a counted meter on a browser service (today a browser service declares none) and a batched write from the two page loaders; filed as its own task.
@@ -214,3 +214,9 @@ Grep census at the same date (services whose handle's `fetch` no code calls): ho
 **No way around a client.** safeFetch sends no header but `accept`, `user-agent` and `content-type` (type error, or a throw); `billing:no-content-fetch-to-service` refuses a declared service's literal host in a plugin that calls safeFetch or browserFetch. What still passes: a free service that needs no header (none, or a key in the query or body), its host built at run time or imported from another plugin; and the main page browserFetch renders, which Chromium loads itself.
 
 **For the refusal (task-1797819809-tul4aq).** Add `free` to `egressRefuses`, not `content`.
+
+## Addendum 2026-12-30: no manual meters (task-1798652233-i3qorc)
+
+**The decision.** The four manual meters (Google AI Pro, Developer Program Cloud credit, Claude Max, Anthropic Console credits) could only be filled by typing, and the user never wants to. They are gone, and so is the mechanism, since nothing else used it: the `manual` source, `manual()`, custom items (hand-typed meters added on the page), their three endpoints and dialogs, the `billing.unconfirmed` job and its `billing-unconfirmed` report, `billing_manual_entries` and `billing_custom_meters` (both empty on main), and `integrations/google-billing`, which declared nothing else. `METER_SOURCES` is `counted | live`: a hand-typed meter has no spelling.
+
+**What stayed.** "I don't use this" on a live meter is a mark, not a value. It shared the manual table and now has its own, `billing_not_held` (a data migration moves existing marks). A live reading two intervals old still asks for a look; its status is now `stale`, "Out of date", instead of "Needs confirming". The `plan` kind stays in the model with no meter declared, so the page draws no Subscriptions view, and its Subscriptions / month card only when a meter reads a plan: a "None" there would deny plans equin merely cannot read.

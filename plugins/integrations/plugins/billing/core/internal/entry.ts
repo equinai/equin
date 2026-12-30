@@ -1,4 +1,3 @@
-import { CUSTOM_SERVICE } from "./live";
 import {
   COST_KINDS,
   LIMIT_KINDS,
@@ -146,7 +145,7 @@ export const ID = /^[a-z0-9-]+$/;
  * a program (`transport: "subprocess"` — the Claude CLI, its spend read by an
  * adapter over its own ledger), or one it only bills (`"none"` — a plan, a
  * credit). It has no client, so it takes no hosts and no client-counted
- * meter: its meters are adapter or manual ones. The owning plugin lists
+ * meter: its meters are read by an adapter or a reader. The owning plugin lists
  * `ExternalService(handle)` like any other.
  */
 export function declareExternalService<
@@ -384,7 +383,7 @@ export type MetersOf<A> = A extends { readonly meters: infer M }
   ? M
   : Record<never, never>;
 
-/** A service with no client: its meters are read by an adapter or a reader, or typed by the user. */
+/** A service with no client: its meters are read by an adapter or a reader. */
 export interface DeclaredService<
   M extends Readonly<Record<string, MeterDecl>>,
 > extends AnyExternalService {
@@ -407,10 +406,6 @@ export function serviceEntryOf(
   if (!ID.test(spec.id))
     throw new Error(
       `[billing] service id "${spec.id}" must be lowercase letters, digits and dashes`,
-    );
-  if (spec.id === CUSTOM_SERVICE)
-    throw new Error(
-      `[billing] service id "${CUSTOM_SERVICE}" is reserved for the items the user adds on the page`,
     );
   const runtime = Array.isArray(spec.hosts)
     ? null

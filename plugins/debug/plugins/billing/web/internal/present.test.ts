@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   adaptedSpend,
   live,
-  manual,
   money,
   month,
   type MeterRow,
@@ -19,25 +18,43 @@ import {
 
 const now = new Date("2026-12-11T12:00:00Z");
 
+/** A live meter read just now (`null`: not read yet, a plan). */
 function row(id: string, reading: Reading | null): MeterRow {
   const kind = reading?.kind ?? "plan";
+  const at = "2026-12-11T11:30:00.000Z";
+  const base = { label: id, everyMinutes: 60, cadence: "test" };
   return {
     id,
     label: id,
-    service: "custom",
+    service: id,
     provider: "p",
     account: "",
     kind,
-    source: "manual",
-    consoleUrl: null,
-    meter: manual({ kind, label: id, why: "test" }),
+    source: "live",
+    consoleUrl: "https://example.com/billing",
+    meter:
+      kind === "balance"
+        ? live({
+            ...base,
+            kind,
+            lowBelow: money(
+              0,
+              reading?.kind === "balance" ? reading.left.currency : "USD",
+            ),
+          })
+        : kind === "spend"
+          ? live({ ...base, kind, period: month("UTC") })
+          : live({ ...base, kind }),
     counted: null,
-    manual:
+    notHeldSince: null,
+    adapted: null,
+    live:
       reading === null
         ? null
-        : { value: reading, enteredAt: "2026-12-10T00:00:00.000Z" },
-    adapted: null,
-    live: null,
+        : {
+            latest: { result: { ok: true, reading }, at },
+            lastReading: { reading, at },
+          },
   } as MeterRow;
 }
 
@@ -94,16 +111,6 @@ describe("summarize", () => {
     expect(worstStatus(items)).toBe("warn");
   });
 
-  test("a manual meter with no value needs no look; nothing typed adds nothing", () => {
-    // Entering a value is optional: the user may never type a plan's price.
-    const items = billingItems([row("x", null)], now);
-    const s = summarize(items, now);
-    expect(s.subscriptions).toBeNull();
-    expect(items.map((i) => i.status)).toEqual(["missing"]);
-    expect(s.attention).toEqual([]);
-    expect(worstStatus(items)).toBe("ok");
-  });
-
   test("spend a plan pays for is not pay-as-you-go; a meter not held needs no look", () => {
     const unbilled = {
       ...row("claude", null),
@@ -115,7 +122,6 @@ describe("summarize", () => {
         ledger: "ledger",
         billed: false,
       }),
-      manual: null,
       adapted: {
         kind: "spend",
         periodKey: "2026-12",
@@ -130,10 +136,7 @@ describe("summarize", () => {
     });
     const notHeld = {
       ...row("ai-pro", null),
-      manual: {
-        value: { kind: "not-held" },
-        enteredAt: "2026-12-10T00:00:00.000Z",
-      },
+      notHeldSince: "2026-12-10T00:00:00.000Z",
     } as MeterRow;
     const items = billingItems([unbilled, billed, notHeld], now);
     const s = summarize(items, now);
@@ -214,8 +217,21 @@ describe("summarize", () => {
 
 describe("conditionKey", () => {
   test("names the meter, its status and the period it belongs to", () => {
-    const [missing] = billingItems([row("m", null)], now);
-    expect(conditionKey(missing!)).toBe("m:missing@");
+    const resetsAt = "2027-01-01T00:00:00.000Z";
+    const [near] = billingItems(
+      [
+        row("m", {
+          kind: "quota",
+          used: 90,
+          limit: 100,
+          unit: "calls",
+          resetsAt,
+          forecastAtReset: null,
+        }),
+      ],
+      now,
+    );
+    expect(conditionKey(near!)).toBe(`m:warn@${resetsAt}`);
   });
 });
 

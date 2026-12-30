@@ -3,12 +3,11 @@
 What the third-party services equin calls cost, in one generic model.
 Design: [`research/2026-12-10-integrations-billing-meters.md`](../../../../research/2026-12-10-integrations-billing-meters.md).
 Phase 1a: the model, the catalogue, the metered client, counted quotas and
-their reports, with Resend as the first service. Phase 1b: manual meters, the
-manual-entry and custom-item endpoints, and the Debug page
+their reports, with Resend as the first service. Phase 1b: the Debug page
 ([`debug/billing`](../../../debug/plugins/billing/CLAUDE.md)). Phase 1c:
 adapter meters (Maps' per-SKU quotas, Claude Code's spend), services with no
-client, the provider plugins' manual meters (`integrations/google-billing`,
-`integrations/anthropic-billing`), "not held" and unconfirmed manual values.
+client, "not held". Manual meters came with these two phases and were removed
+on 2026-12-30 (No typed values, below).
 Phase 2: live meters and their readers, the refresh jobs, the host check, the
 report-only egress audit, and a required `externalService` on every auth
 provider. Then (task-1796995178-xarryw): cost and limits asked apart, rate
@@ -20,13 +19,13 @@ Places onto its service's client — per-SKU counted quotas in
 (task-1796948357-bkoda6): the egress audit refuses an undeclared host and a
 paid host reached around its client. Then (task-1797819360-akxy2z): the
 `egress-raw` census of raw calls to free declared hosts. Still to do:
-`drawsFrom`, moving every raw caller of a free declared host onto its client
+moving every raw caller of a free declared host onto its client
 and refusing those too, Cloud spend from BigQuery, Maps JS load counting.
 
 ## The model (`core`)
 
 - **Meters** have a kind (`plan`, `balance`, `quota`, `spend`), a source
-  (`counted`, `live`, `manual`) and a `label` (what the page calls them).
+  (`counted`, `live`) and a `label` (what the page calls them).
   Declarable so far:
   - counted quotas the metered client counts, `quota({ label, unit, limit,
     period, onLimit, warnAt? })` (`by: "client"`) with `onLimit` required.
@@ -41,7 +40,6 @@ and refusing those too, Cloud spend from BigQuery, Maps JS load counting.
     pay-as-you-go). An adapter quota (`by: "adapter"`, the count and limit
     from the owner's ledger) is in the model, its constructor internal: no
     owner declares one since Maps moved onto its client;
-  - manual meters, `manual({ kind, label, why, confirmEveryDays? })`;
   - rate meters, `rate({ label, unit, limit, windowSeconds, per })` (kind
     `quota`, `by: "window"`): a provider's short-window limit (Gmail's 6,000
     units per user per minute). The service's own pacer admits calls under
@@ -61,13 +59,12 @@ and refusing those too, Cloud spend from BigQuery, Maps JS load counting.
     floor it warns at) and a live spend its `period` (what it adds up over):
     a live value moves with no one watching, so each kind carries its edge.
   A plan reading says how often it bills (`per: month | year`) and may carry
-  a usage limit (`extra`, Claude Max's weekly limit). A quota whose limit is
+  a usage limit (`extra`). No service declares a plan meter today. A quota whose limit is
   0 is switched off: it has no edge.
 - A balance's `total` may be `null`: a balance topped up at will whose
   provider tells only what is left (Runware). A live balance's edge is then
   its declared floor: `warn` at or below `lowBelow`, `limit` at nothing left
-  (with a total, the worse of that and its spent share). A manual balance
-  with no total has no edge — it only changes when the user types it.
+  (with a total, the worse of that and its spent share).
 - **Money** is integer micros in one currency (`EUR` / `USD`), never converted.
 - **Period** is `month(zone)`, `day(zone)` or none; `periodKey(period, now)`
   names the period a count is stored under, `periodResetsAt` when it ends.
@@ -272,10 +269,8 @@ at the next hourly beat (`dueMeters`), not a cadence later.
   that is not live, 409 when it is marked not used or its reader is not
   running on this host.
 - `POST /api/billing/live-held` (`{ meter, held }`): "I don't use this" on a
-  live meter writes the same `{ kind: "not-held" }` entry a manual meter's "I
-  don't have this" does (`billing_manual_entries`); `held: true` deletes the
-  live meter's entries (it has no other) and queues a read in the same
-  transaction. Not held: never read (`dueMeters` skips it), status `off`.
+  live meter writes its row of `billing_not_held`; `held: true` deletes the
+  row and queues a read in the same transaction. Not held: never read (`dueMeters` skips it), status `off`.
 - State: `not-read-yet` (status `pending`), a reading, `not-set-up` — the
   newest read had no credential and none ever read (no key, `gh` signed
   out): status `not-set-up`, not attention, its `detail` the setup step —
@@ -284,7 +279,8 @@ at the next hourly beat (`dueMeters`), not a cadence later.
   attention). A read that
   throws (a 5xx, a timeout, central offline — transient, the job retries)
   stores nothing, so a reading older than `LIVE_STALE_CADENCES` (2) of its
-  `everyMinutes` reads unconfirmed, never as current.
+  `everyMinutes` is out of date (`staleSince`, status `stale`, attention
+  whatever level it read), never shown as current.
 - `billing.refresh` is a schedule, so it runs on main only (the jobs
   default); a worktree reads a live meter only when asked (Refresh now).
 - Readers today: Runware's balance (media/image-gen runware), the Anthropic
@@ -373,38 +369,18 @@ at the next hourly beat (`dueMeters`), not a cadence later.
   a literal host. Not covered: the main page `browserFetch` renders, which
   Chromium loads itself (its cross-host subresources go through safeFetch).
 
-## Manual meters and custom items
+## No typed values
 
-- A manual meter's reading is the newest entry the user typed
-  (`billing_manual_entries`, append-only), through
-  `POST /api/billing/manual-entries` — refused for a meter that is not
-  manual, or a reading of another kind. Nothing typed yet reads
-  `never-entered` (status `missing`), never a zero — and not attention:
-  typing a value is optional (the user may never enter a plan's price). The user may type
-  `{ kind: "not-held" }` instead — they have none of it (a fork with no AI
-  Pro plan) — which reads `not-held` (status `off`): out of every total, never
-  attention.
-- **Unconfirmed.** A typed value lapses at `unconfirmedAt(decl, reading,
-  enteredAt)`: the first of its plan's `renewsAt`, the reset of a limit it
-  carries (a plan's `extra.resetsAt`, a quota's `resetsAt`), its credit's
-  `expiresAt` and `confirmEveryDays` after it was typed. Past that,
-  `meterState` carries `unconfirmedSince` (status `unconfirmed`, attention,
-  whatever level the stale value read) — computed at the reader's clock. The
-  write that types it enqueues `billing.unconfirmed` at that instant, in the
-  same transaction (no sweep); the job files `billing-unconfirmed` unless a
-  newer value was typed since. A date already passed is refused at the
-  write: every date typed is the next one.
-  Known gaps: the job is scheduled only when a value is typed, so changing a
-  declared meter's `confirmEveryDays` does not reschedule existing entries
-  (the page still shows the lapse); and typing a new value does not close an
-  open `billing-unconfirmed` report (the reports engine has no close API).
-- **Custom items** are manual meters no plugin declares, added on the page:
-  `billing_custom_meters`, id `custom.<slug>`, service `custom` (reserved: no
-  declared service may take it). `POST /api/billing/custom-items` adds one with
-  its first entry; `DELETE /api/billing/custom-items/:id` forgets it and its
-  entries.
+A meter is counted by equin or read from its provider; none is typed in by a
+person (user decision, 2026-12-30: "I never want to enter values by hand").
+`METER_SOURCES` has no such source, so one cannot be declared. A plan or
+credit no API tells (Google AI Pro, Claude Max, the Anthropic Console
+balance) is not a meter and is not listed. Until then such meters existed
+(`manual()`, custom items, their endpoints, tables and the
+`billing-unconfirmed` report); nothing had ever been typed in on main.
+
 - `meterStatus(state)` is the page's and the health row's one verdict:
-  `limit`, `warn`, `unconfirmed`, `failed`, `missing`, `ok`, `not-set-up`,
+  `limit`, `warn`, `stale`, `failed`, `ok`, `not-set-up`,
   `pending` or `off`.
 
 ## Reports
@@ -438,8 +414,6 @@ keeps any repeat on one row.
   so a multi-unit charge refused before the count reached the limit is
   reported, and later refusals count on that row.
 - `billing-overage` (error): the first unit past an `allow-overage` limit.
-- `billing-unconfirmed` (warning): a typed value lapsed with nothing new
-  typed, filed by the job scheduled at the lapse; one row per entry.
 
 Known gap: the count commits before its report is emitted (a held,
 asynchronous sink). A process dying between the two loses that crossing's
@@ -447,9 +421,9 @@ report for the period; the next crossing line, or a refusal, still files.
 
 ## Live reads
 
-- `billing.meters` — every declared meter and custom item with its newest
-  count, entry or live read, or its adapter's state (an external `all`
-  collection over the catalogue, the four tables and every adapter's ledger, re-read on
+- `billing.meters` — every declared meter with its newest count or live
+  read, or its adapter's state (an external `all`
+  collection over the catalogue, the three tables and every adapter's ledger, re-read on
   every write through its declared `reads` — a thunk over the adapters).
   Live reads are read for declared live meters only (two `DISTINCT ON` reads,
   one row per meter), so rows of a removed or renamed meter are never
@@ -463,7 +437,7 @@ report for the period; the next crossing line, or a refusal, still files.
 
 ## Plugin reference
 
-- Description: The external-service catalogue (ExternalService, a data list every paid or free integration declares into) and its only client: defineExternalService({ id, provider, account, hosts, consoleUrl, cost, limits }) with both answers required and asked apart — cost { meters } (plans, balances, spend) or { free: why }, limits { meters } (quotas, rate limits) or { none: why }, so a free service still declares what limits it — whose fetch(req, { charge }) counts each call on its counted meters before sending it (billing_counts, one atomic upsert per meter and period), refuses a call a blocking quota cannot take (typed, nothing sent) and files a billing-quota report at the increment that crosses a quota's warn line or limit (billing-overage past an allow-overage limit). A call the provider neither bills nor caps is fetch(req, { free: <kind> }), typed against the kinds the service declares as freeCalls (each with why): sent, never counted. Manual meters (manual({ kind, label, why }): plans, credits, spend no API tells) read the newest value the user typed (billing_manual_entries, append-only, written through POST /api/billing/manual-entries); custom items the user adds on the page are manual meters of the reserved custom service (billing_custom_meters, POST / DELETE /api/billing/custom-items). Live meters (live({ kind, label, everyMinutes, cadence }) — a balance also declares its lowBelow floor, a spend its period) are read by readers their plugins contribute (BillingReader(defineBillingReader(service, meter, read)), answering a reading or why there is none): the hourly billing.refresh job queues one billing.read-meter per due meter, POST /api/billing/refresh reads one now, each read is stored in billing_readings (newest plus one a day, a year) and files billing-read-failed (never for a missing credential: that meter reads not set up) or billing-level (a spend keyed per period); POST /api/billing/live-held marks a live meter not used (never read) or takes it back. A service whose meters are all live, adapter-read, typed or rate meters gets a client with no charge. Rate meters (rate({ label, unit, limit, windowSeconds, per })) are charged by the service's own pacer through service.rate(meter).observe(windowUnits) over the shared sliding window (core createRateWindow), keeping each UTC day's busiest window in billing_counts. billing-refused (one report per service and UTC day) is filed when a provider refuses a call for rate or quota (a 429, a 403 naming a rate or quota limit), declared limit or not: by the service's client, or by the egress audit (desktop backend) for a raw fetch to a free declared host (the audit refuses, unsent, a call to an undeclared host or to a paid host around its client, and files egress-raw for a raw call to a free declared host — the census before refusing those too; a safeFetch call for a URL from content is sent to a free service's host with nothing filed, and refused on a paid one's). The egress audit's verdicts and reports (egress-undeclared-host, egress-bypass, egress-raw) live here; its machine half wraps fetch. Serves billing.meters — every declared meter and custom item with its newest count, entry or live read — and billing.meter-history (one meter's counts per period).
+- Description: The external-service catalogue (ExternalService, a data list every paid or free integration declares into) and its only client: defineExternalService({ id, provider, account, hosts, consoleUrl, cost, limits }) with both answers required and asked apart — cost { meters } (plans, balances, spend) or { free: why }, limits { meters } (quotas, rate limits) or { none: why }, so a free service still declares what limits it — whose fetch(req, { charge }) counts each call on its counted meters before sending it (billing_counts, one atomic upsert per meter and period), refuses a call a blocking quota cannot take (typed, nothing sent) and files a billing-quota report at the increment that crosses a quota's warn line or limit (billing-overage past an allow-overage limit). A call the provider neither bills nor caps is fetch(req, { free: <kind> }), typed against the kinds the service declares as freeCalls (each with why): sent, never counted. No meter is typed in by hand: one equin can neither count nor read has no row. Live meters (live({ kind, label, everyMinutes, cadence }) — a balance also declares its lowBelow floor, a spend its period) are read by readers their plugins contribute (BillingReader(defineBillingReader(service, meter, read)), answering a reading or why there is none): the hourly billing.refresh job queues one billing.read-meter per due meter, POST /api/billing/refresh reads one now, each read is stored in billing_readings (newest plus one a day, a year) and files billing-read-failed (never for a missing credential: that meter reads not set up) or billing-level (a spend keyed per period); POST /api/billing/live-held marks a live meter not used (billing_not_held: never read) or takes it back. A service whose meters are all live, adapter-read or rate meters gets a client with no charge. Rate meters (rate({ label, unit, limit, windowSeconds, per })) are charged by the service's own pacer through service.rate(meter).observe(windowUnits) over the shared sliding window (core createRateWindow), keeping each UTC day's busiest window in billing_counts. billing-refused (one report per service and UTC day) is filed when a provider refuses a call for rate or quota (a 429, a 403 naming a rate or quota limit), declared limit or not: by the service's client, or by the egress audit (desktop backend) for a raw fetch to a free declared host (the audit refuses, unsent, a call to an undeclared host or to a paid host around its client, and files egress-raw for a raw call to a free declared host — the census before refusing those too; a safeFetch call for a URL from content is sent to a free service's host with nothing filed, and refused on a paid one's). The egress audit's verdicts and reports (egress-undeclared-host, egress-bypass, egress-raw) live here; its machine half wraps fetch. Serves billing.meters — every declared meter with its newest count or live read — and billing.meter-history (one meter's counts per period).
 - Server:
   - Contributes:
     - `report-kind` "billing-level"
@@ -471,7 +445,6 @@ report for the period; the next crossing line, or a refusal, still files.
     - `report-kind` "billing-quota"
     - `report-kind` "billing-read-failed"
     - `report-kind` "billing-refused"
-    - `report-kind` "billing-unconfirmed"
     - `report-kind` "egress-bypass"
     - `report-kind` "egress-raw"
     - `report-kind` "egress-undeclared-host"
@@ -483,11 +456,9 @@ report for the period; the next crossing line, or a refusal, still files.
     - `database.Db`
     - `database.writeAtomically`
     - `database/sql-column.parsedJson`
-    - `ids.externalIdColumn`
     - `infra/endpoints.HttpError`
     - `infra/endpoints.implement`
     - `infra/jobs.defineJob`
-    - `infra/jobs.EnqueueTx`
     - `network/live.serveCollection`
     - `network/live.serveValue`
     - `reports.ReportKind`
@@ -520,15 +491,13 @@ report for the period; the next crossing line, or a refusal, still files.
     - `ServiceTransport`
   - Exports (values):
     - `_billingCounts`
-    - `_billingCustomMeters`
-    - `_billingManualEntries`
+    - `_billingNotHeld`
     - `_billingReadings`
     - `BILLING_LEVEL_REPORT_KIND`
     - `BILLING_OVERAGE_REPORT_KIND`
     - `BILLING_QUOTA_REPORT_KIND`
     - `BILLING_READ_FAILED_REPORT_KIND`
     - `BILLING_REFUSED_REPORT_KIND`
-    - `BILLING_UNCONFIRMED_REPORT_KIND`
     - `BillingAdapter`
     - `BillingReader`
     - `CallNotSentError`
@@ -543,7 +512,6 @@ report for the period; the next crossing line, or a refusal, still files.
     - `ServiceUnreachable`
     - `watchServiceCalls`
   - Register:
-    - `defineJob('billing.unconfirmed')`
     - `defineJob('billing.refresh')`
     - `defineJob('billing.read-meter')`
   - Resources:
@@ -551,9 +519,6 @@ report for the period; the next crossing line, or a refusal, still files.
     - `billing.meters` (keyed)
     - `billing.meters:rows` (keyed, point)
   - Routes:
-    - `POST /api/billing/manual-entries`
-    - `POST /api/billing/custom-items`
-    - `DELETE /api/billing/custom-items/:id`
     - `POST /api/billing/refresh`
     - `POST /api/billing/live-held`
 - Core:
@@ -599,9 +564,6 @@ report for the period; the next crossing line, or a refusal, still files.
     - `LiveMeterDecl`
     - `LiveSpec`
     - `LiveState`
-    - `ManualMeterDecl`
-    - `ManualState`
-    - `ManualValue`
     - `MeterDecl`
     - `MeteredEntry`
     - `MeterKind`
@@ -638,8 +600,6 @@ report for the period; the next crossing line, or a refusal, still files.
     - `adaptedSpend`
     - `AdaptedSpendDeclSchema`
     - `AdaptedStateSchema`
-    - `addCustomItem`
-    - `AddCustomItemBodySchema`
     - `BalanceReadingSchema`
     - `billingMeterHistory`
     - `BillingMeterHistorySchema`
@@ -650,12 +610,10 @@ report for the period; the next crossing line, or a refusal, still files.
     - `CountStateSchema`
     - `createRateWindow`
     - `CURRENCIES`
-    - `CUSTOM_SERVICE`
     - `day`
     - `declareBrowserService`
     - `declareDownloadService`
     - `declareExternalService`
-    - `deleteCustomItem`
     - `externalServiceSpec`
     - `formatMoney`
     - `hostMatches`
@@ -666,10 +624,6 @@ report for the period; the next crossing line, or a refusal, still files.
     - `LIVE_MIN_EVERY_MINUTES`
     - `LiveMeterDeclSchema`
     - `LiveStateSchema`
-    - `manual`
-    - `ManualMeterDeclSchema`
-    - `ManualStateSchema`
-    - `ManualValueSchema`
     - `METER_HISTORY_PERIODS`
     - `METER_KINDS`
     - `METER_LEVELS`
@@ -711,17 +665,14 @@ report for the period; the next crossing line, or a refusal, still files.
     - `serviceEntryOf`
     - `setLiveMeterHeld`
     - `SetLiveMeterHeldBodySchema`
-    - `setManualEntry`
-    - `SetManualEntryBodySchema`
     - `SpendReadingSchema`
     - `totalsByCurrency`
-    - `unconfirmedAt`
     - `WARN_FRACTION`
 - Cross-plugin:
-  - Imported by: 47 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 46 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×12
-    - `integrations` ×10
     - `infra` ×9
+    - `integrations` ×9
     - `media` ×5
     - `auth` ×3
     - `ui` ×3

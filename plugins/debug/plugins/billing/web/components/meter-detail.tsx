@@ -1,8 +1,6 @@
-import { useState, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   billingMeterHistory,
-  CUSTOM_SERVICE,
-  deleteCustomItem,
   formatMoney,
   meterLevel,
   periodKey,
@@ -20,7 +18,6 @@ import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Meter } from "@plugins/primitives/plugins/css/plugins/meter/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
@@ -51,21 +48,13 @@ import {
 } from "../internal/present";
 import { useBillingItems } from "./billing-view";
 import { SourceTag } from "./meter-cells";
-import { EntryDialog } from "./entry-dialog";
 import { PaceChart } from "./pace-chart";
 
 /** How many earlier periods the detail lists: the recent trend, not the whole record. */
 const EARLIER_PERIODS = 6;
 
 /** One meter in full, read from the (already loaded) collection. */
-export function MeterDetail({
-  id,
-  onDeleted,
-}: {
-  id: string;
-  /** Leave the pane once its custom item is deleted. */
-  onDeleted: () => void;
-}): ReactElement {
+export function MeterDetail({ id }: { id: string }): ReactElement {
   const { result, items, now } = useBillingItems();
   const stand = (node: ReactNode) => (
     <Part.StandIn>
@@ -94,7 +83,7 @@ export function MeterDetail({
         No meter {id}: it is not declared here.
       </Placeholder>,
     );
-  return <MeterDetailBody item={item} now={now} onDeleted={onDeleted} />;
+  return <MeterDetailBody item={item} now={now} />;
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -124,11 +113,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function MeterDetailBody({
   item,
   now,
-  onDeleted,
 }: {
   item: BillingItem;
   now: Date;
-  onDeleted: () => void;
 }): ReactElement {
   const { row, state, status } = item;
   const decl = row.meter;
@@ -149,18 +136,10 @@ function MeterDetailBody({
         </Stack>
       </Stack>
 
-      {state.kind === "never-entered" ? (
+      {state.kind === "not-held" ? (
         <Placeholder tone="muted">
-          Nothing typed in yet. Enter what the provider's billing page shows, or
-          say you don't have it.
-        </Placeholder>
-      ) : state.kind === "not-held" ? (
-        <Placeholder tone="muted">
-          You said you don't {decl.source === "live" ? "use" : "have"} this (
-          {formatDay(dates, state.at, now)}). It is left out of every total and
-          {decl.source === "live"
-            ? " is never read."
-            : " never asks for a value."}
+          You said you don't use this ({formatDay(dates, state.at, now)}). It is
+          left out of every total and is never read.
         </Placeholder>
       ) : state.kind === "not-set-up" ? (
         // The detail is the remedy: what to connect or sign in to.
@@ -208,21 +187,11 @@ function MeterDetailBody({
         />
       )}
 
-      {state.kind === "reading" && state.unconfirmedSince !== null && (
+      {state.kind === "reading" && state.staleSince !== null && (
         <Placeholder tone="muted">
-          {decl.source === "live" ? (
-            <>
-              No new read since {formatDay(dates, state.unconfirmedSince, now)}:
-              the provider has not answered for two of its read intervals, so
-              this value may no longer hold. Refresh now asks again.
-            </>
-          ) : (
-            <>
-              This value lapsed {formatDay(dates, state.unconfirmedSince, now)}{" "}
-              (a renewal or expiry passed, or it was due to be confirmed). Check
-              the provider's billing page and type the current one.
-            </>
-          )}
+          Out of date since {formatDay(dates, state.staleSince, now)}: two of
+          its read intervals passed with no new read, so this value may no
+          longer hold. Refresh now asks again.
         </Placeholder>
       )}
 
@@ -249,11 +218,7 @@ function MeterDetailBody({
         )}
         {state.kind === "reading" && state.at !== null && (
           <Text variant="caption" tone="faint">
-            {decl.source === "manual"
-              ? "Entered"
-              : decl.source === "live"
-                ? "Read"
-                : "Last counted"}{" "}
+            {decl.source === "live" ? "Read" : "Last counted"}{" "}
             {formatDay(dates, state.at, now)}
           </Text>
         )}
@@ -271,7 +236,7 @@ function MeterDetailBody({
         )}
       </Section>
 
-      <Actions item={item} onDeleted={onDeleted} />
+      <Actions item={item} />
     </Stack>
   );
 }
@@ -436,39 +401,16 @@ function CountedHistory({
   );
 }
 
-/**
- * Open provider billing; for a manual meter, type its value; for a live one,
- * read it now; for a custom item, delete it.
- */
-function Actions({
-  item,
-  onDeleted,
-}: {
-  item: BillingItem;
-  /** Leave the pane: the item it shows is gone. */
-  onDeleted: () => void;
-}) {
+/** Open provider billing; for a live meter, read it now or say it is not used. */
+function Actions({ item }: { item: BillingItem }) {
   const { row, state } = item;
-  const [editing, setEditing] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const fetchEndpoint = useFetchEndpoint();
   const decl = row.meter;
   return (
     <Stack direction="row" gap="sm" wrap align="center">
-      {row.consoleUrl !== null && (
-        <NewTabButton href={row.consoleUrl} variant="default">
-          Open provider billing
-        </NewTabButton>
-      )}
-      {decl.source === "manual" && (
-        <Button variant="outline" onClick={() => setEditing(true)}>
-          {row.kind === "plan"
-            ? "Edit plan"
-            : row.kind === "balance"
-              ? "Update balance"
-              : "Update value"}
-        </Button>
-      )}
+      <NewTabButton href={row.consoleUrl} variant="default">
+        Open provider billing
+      </NewTabButton>
       {decl.source === "live" && state.kind !== "not-held" && (
         // Queues the read; its new state arrives live through billing.meters.
         <Button
@@ -495,33 +437,6 @@ function Actions({
         >
           {state.kind === "not-held" ? "I use this" : "I don't use this"}
         </Button>
-      )}
-      <Fill />
-      {row.service === CUSTOM_SERVICE &&
-        (confirmDelete ? (
-          <Button
-            variant="destructive"
-            onClick={async () => {
-              await fetchEndpoint(deleteCustomItem, { id: row.id }, {});
-              onDeleted();
-            }}
-          >
-            Delete for good
-          </Button>
-        ) : (
-          <Button variant="ghost" onClick={() => setConfirmDelete(true)}>
-            Delete item
-          </Button>
-        ))}
-      {editing && decl.source === "manual" && (
-        <EntryDialog
-          meter={row.id}
-          label={row.label}
-          kind={decl.kind}
-          current={state.kind === "reading" ? state.reading : null}
-          canBeNotHeld={row.service !== CUSTOM_SERVICE}
-          onClose={() => setEditing(false)}
-        />
       )}
     </Stack>
   );

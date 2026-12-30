@@ -5893,10 +5893,6 @@
       "name": "@equin/plugin-integrations-google-api",
       "version": "0.0.1",
     },
-    "plugins/integrations/plugins/google-billing": {
-      "name": "@equin/plugin-integrations-google-billing",
-      "version": "0.0.1",
-    },
     "plugins/integrations/plugins/google-calendar": {
       "name": "@equin/plugin-integrations-google-calendar",
       "version": "0.0.1",
@@ -12287,8 +12283,6 @@
     "@equin/plugin-integrations-gmail-api": ["@equin/plugin-integrations-gmail-api@workspace:plugins/integrations/plugins/gmail/plugins/api"],
 
     "@equin/plugin-integrations-google-api": ["@equin/plugin-integrations-google-api@workspace:plugins/integrations/plugins/google-api"],
-
-    "@equin/plugin-integrations-google-billing": ["@equin/plugin-integrations-google-billing@workspace:plugins/integrations/plugins/google-billing"],
 
     "@equin/plugin-integrations-google-calendar": ["@equin/plugin-integrations-google-calendar@workspace:plugins/integrations/plugins/google-calendar"],
 

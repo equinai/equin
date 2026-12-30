@@ -7,22 +7,15 @@ import {
 import {
   billingMeterHistory,
   billingMeters,
-  CUSTOM_SERVICE,
   METER_HISTORY_PERIODS,
   type AdaptedState,
   type CountState,
   type LiveState,
-  type ManualState,
   type MeterRow,
 } from "../../core";
 import { BillingAdapter } from "./adapters";
 import { ExternalService } from "./service";
-import {
-  _billingCounts,
-  _billingCustomMeters,
-  _billingManualEntries,
-  _billingReadings,
-} from "./tables";
+import { _billingCounts, _billingNotHeld, _billingReadings } from "./tables";
 
 /** Each counted meter's newest count (its latest period), by meter id. */
 async function latestCounts(): Promise<Map<string, CountState>> {
@@ -47,25 +40,10 @@ async function latestCounts(): Promise<Map<string, CountState>> {
   );
 }
 
-/** Each manual meter's newest entry, by meter id. */
-async function latestEntries(): Promise<Map<string, ManualState>> {
-  const rows = await db
-    .selectDistinctOn([_billingManualEntries.meter], {
-      meter: _billingManualEntries.meter,
-      reading: _billingManualEntries.reading,
-      enteredAt: _billingManualEntries.enteredAt,
-    })
-    .from(_billingManualEntries)
-    .orderBy(
-      _billingManualEntries.meter,
-      desc(_billingManualEntries.enteredAt),
-    );
-  return new Map(
-    rows.map((r) => [
-      r.meter,
-      { value: r.reading, enteredAt: r.enteredAt.toISOString() },
-    ]),
-  );
+/** When each live meter was marked as one the user does not use, by meter id. */
+async function notHeldMarks(): Promise<Map<string, string>> {
+  const rows = await db.select().from(_billingNotHeld);
+  return new Map(rows.map((r) => [r.meter, r.markedAt.toISOString()]));
 }
 
 /**
@@ -134,8 +112,8 @@ async function adaptedStates(): Promise<Map<string, AdaptedState>> {
 }
 
 /**
- * Every declared meter (the catalogue) and every custom item, each joined
- * with its newest count or entry, or its adapter's state. An adapter meter
+ * Every declared meter (the catalogue), each joined with its newest count or
+ * live read, or its adapter's state. An adapter meter
  * no adapter read throws: its owner declared it and contributed no reader.
  */
 export async function loadMeters(): Promise<MeterRow[]> {
@@ -145,14 +123,13 @@ export async function loadMeters(): Promise<MeterRow[]> {
       meter.source === "live" ? [`${service.id}.${key}`] : [],
     ),
   );
-  const [counts, entries, custom, adapted, reads] = await Promise.all([
+  const [counts, notHeld, adapted, reads] = await Promise.all([
     latestCounts(),
-    latestEntries(),
-    db.select().from(_billingCustomMeters),
+    notHeldMarks(),
     adaptedStates(),
     latestReads(liveIds),
   ]);
-  const declared = services.flatMap((service) =>
+  return services.flatMap((service) =>
     Object.entries(service.meters).map(([key, meter]): MeterRow => {
           const id = `${service.id}.${key}`;
           const state = adapted.get(id) ?? null;
@@ -175,34 +152,18 @@ export async function loadMeters(): Promise<MeterRow[]> {
             consoleUrl: service.consoleUrl,
             meter,
             counted: counts.get(id) ?? null,
-            manual: entries.get(id) ?? null,
+        notHeldSince: notHeld.get(id) ?? null,
             adapted: state,
             live: reads.get(id) ?? null,
           };
         }),
   );
-  const added = custom.map((c): MeterRow => ({
-    id: c.id,
-    label: c.meter.label,
-    service: CUSTOM_SERVICE,
-    provider: c.provider,
-    account: c.account,
-    kind: c.meter.kind,
-    source: c.meter.source,
-    consoleUrl: c.consoleUrl,
-    meter: c.meter,
-    counted: null,
-    manual: entries.get(c.id) ?? null,
-    adapted: null,
-    live: null,
-  }));
-  return [...declared, ...added];
 }
 
 /**
  * `billing.meters`, external over the catalogue (a data list, fixed for the
- * build), the three tables and every adapter's ledger: every count, entry or
- * custom item written, and every write to a table an adapter reads,
+ * build), the three tables and every adapter's ledger: every count, read or
+ * mark written, and every write to a table an adapter reads,
  * recomputes it through the change feed (the declared `reads` — a thunk, as
  * adapters register with their plugins); an adapter's `watch` (a config its
  * limits come from) notifies it while anyone reads.
@@ -216,14 +177,13 @@ export const billingMetersServed = serveCollection(billingMeters, {
     tables: [
       ...new Set([
         _billingCounts,
-        _billingManualEntries,
-        _billingCustomMeters,
+        _billingNotHeld,
         _billingReadings,
         ...BillingAdapter.getContributions().flatMap((a) => a.reads.tables),
       ]),
     ],
     reason: [
-      "each meter's row carries its newest count, entry or live read; custom items are rows of their own",
+      "each meter's row carries its newest count or live read, and whether the user marked it unused",
       ...BillingAdapter.getContributions().map(
         (a) => `${a.service}: ${a.reads.reason}`,
       ),

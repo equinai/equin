@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "answers": [
+    {
+      "key": "table:billing_not_held",
+      "entityType": "table",
+      "entityName": "billing_not_held",
+      "action": "create"
+    }
+  ]
+}

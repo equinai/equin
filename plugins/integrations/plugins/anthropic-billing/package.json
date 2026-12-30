@@ -1,6 +1,6 @@
 {
   "name": "@equin/plugin-integrations-anthropic-billing",
-  "description": "What Anthropic bills that no API equin holds a key for tells it: the Claude Max plan (with its weekly limit) and the Anthropic Console's prepaid credits, declared as manual billing meters the user types on Debug → Subscriptions & quotas.",
+  "description": "What the Claude API costs the Anthropic Console organization, as a live billing meter read from the Admin API's cost report.",
   "private": true,
   "version": "0.0.1"
 }

@@ -27,18 +27,10 @@ import {
  * reading has an edge, the bar filling towards it.
  */
 export function MeterCell({ item }: { item: BillingItem }): ReactElement {
-  if (item.state.kind === "never-entered")
-    return (
-      <Text variant="caption" tone="muted">
-        Not entered yet
-      </Text>
-    );
   if (item.state.kind === "not-held")
     return (
       <Text variant="caption" tone="faint">
-        {item.row.meter.source === "live"
-          ? "You don't use this"
-          : "You don't have this"}
+        You don't use this
       </Text>
     );
   if (item.state.kind === "not-set-up")
@@ -239,9 +231,6 @@ function liveWhen(state: MeterState): string {
       return " · not set up";
     case "not-held":
       return " · not used";
-    // A manual meter's state: never a live one's.
-    case "never-entered":
-      return "";
     default:
       return state satisfies never;
   }
@@ -261,13 +250,7 @@ export function SourceTag({ item }: { item: BillingItem }): ReactElement {
   return (
     <WithTooltip content={SOURCE_HINT[source]}>
       <Stack direction="row" gap="xs" align="center">
-        <StatusDot
-          {...(source === "manual"
-            ? { tone: "neutral", hollow: true }
-            : source === "live"
-              ? { tone: liveTone(item.state) }
-              : { tone: "live" })}
-        />
+        <StatusDot tone={source === "live" ? liveTone(item.state) : "live"} />
         <Text variant="caption" tone="muted">
           {SOURCE_LABEL[source]}
           {source === "live" && liveWhen(item.state)}

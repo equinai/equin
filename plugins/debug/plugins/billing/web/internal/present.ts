@@ -46,13 +46,11 @@ export const KIND_LABEL: Record<MeterKind, string> = {
 export const SOURCE_LABEL: Record<MeterSource, string> = {
   counted: "Counted by equin",
   live: "Live",
-  manual: "Entered by you",
 };
 
 /** Where a meter's value comes from, in words: its own ledger for an adapter meter. */
 export function sourceHint(item: BillingItem): string {
   const decl = item.row.meter;
-  if (decl.source === "manual") return decl.why;
   if (decl.source === "counted" && decl.by === "adapter")
     return `equin counts it itself: ${decl.ledger}.`;
   if (decl.source === "counted" && decl.by === "window")
@@ -64,16 +62,14 @@ export const SOURCE_HINT: Record<MeterSource, string> = {
   counted:
     "equin counts its own calls; the provider has no usage API for this.",
   live: "Read from the provider's own API, on a schedule and on Refresh now.",
-  manual: "The provider has no API for this. Typed in by you.",
 };
 
 /** A status's words and tone: the row's badge, the health row's state. */
 export const STATUS_LABEL: Record<MeterStatus, string> = {
   limit: "At its limit",
   warn: "Near its limit",
-  unconfirmed: "Needs confirming",
+  stale: "Out of date",
   failed: "Read failed",
-  missing: "Not entered yet",
   ok: "Fine",
   "not-set-up": "Not set up",
   pending: "Not read yet",
@@ -83,9 +79,8 @@ export const STATUS_LABEL: Record<MeterStatus, string> = {
 export const STATUS_TONE: Record<MeterStatus, StatusTone> = {
   limit: "failed",
   warn: "attention",
-  unconfirmed: "attention",
+  stale: "attention",
   failed: "attention",
-  missing: "neutral",
   ok: "success",
   "not-set-up": "neutral",
   pending: "faint",
@@ -95,7 +90,7 @@ export const STATUS_TONE: Record<MeterStatus, StatusTone> = {
 /**
  * What one meter needing a look is, as a stable key: its id, its status, and
  * the period that status belongs to — a quota's (or a plan's carried limit's)
- * reset, a lapsed value's lapse, a failed read's reason — so pace wobbling inside one period keeps
+ * reset, when an old reading went out of date, a failed read's reason — so pace wobbling inside one period keeps
  * the same key, and a new period does not.
  */
 export function conditionKey(item: BillingItem): string {
@@ -108,7 +103,7 @@ function epochOf(state: MeterState): string {
   // with every read.
   if (state.kind === "read-failed") return state.reason;
   if (state.kind !== "reading") return "";
-  if (state.unconfirmedSince !== null) return state.unconfirmedSince;
+  if (state.staleSince !== null) return state.staleSince;
   const r = state.reading;
   const quota = r.kind === "plan" ? r.extra : r.kind === "quota" ? r : null;
   return quota?.resetsAt ?? "";
@@ -116,17 +111,15 @@ function epochOf(state: MeterState): string {
 
 /**
  * Whether a status asks for a look: anything but fine, not held, a live
- * meter whose first read is still queued (nothing the user can do yet), one
- * equin is not set up for (a checkout without that key is not in trouble:
- * the meter offers to set it up, or to mark it unused), or a manual value
- * never typed (entering it is optional: the meter offers it, never asks).
+ * meter whose first read is still queued (nothing the user can do yet), or
+ * one equin is not set up for (a checkout without that key is not in trouble:
+ * the meter offers to set it up, or to mark it unused).
  */
 export const needsLook = (status: MeterStatus): boolean =>
   status !== "ok" &&
   status !== "off" &&
   status !== "pending" &&
-  status !== "not-set-up" &&
-  status !== "missing";
+  status !== "not-set-up";
 
 /** Why a live read gave no reading, in words (the read's own detail follows it). */
 export const FAILURE_LABEL: Record<ReadFailure, string> = {
@@ -280,8 +273,8 @@ export function summarize(
     reading.kind === "balance" ? [reading.left] : [],
   );
   const next = plans
-    // A renewal date already passed is stale (the user has not typed the
-    // next one), never the "next" renewal.
+    // A renewal date already passed is from an old read, never the "next"
+    // renewal.
     .filter(
       (p) =>
         p.reading.renewsAt !== null &&
