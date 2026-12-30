@@ -57,6 +57,7 @@ export const serverListEntries: Readonly<
     { node: "ui/plugins/tweakcn", entry: {"account":"public","consoleUrl":"https://tweakcn.com/","cost":{"free":"A public, keyless registry read: no account, nothing billed."},"hosts":["tweakcn.com"],"id":"tweakcn","limits":{"none":"A public registry that publishes no limit, read once per theme a person imports."},"meters":{},"provider":"tweakcn","transport":"http"} },
   ],
   "fork-data-exclusion": [
+    { node: "apps/plugins/chord/plugins/curriculum", entry: {"reason":"Built from the song index, which a worktree loads itself: its own catalog is built for that load.","table":"chord_catalog"} },
     { node: "apps/plugins/chord/plugins/song-index", entry: {"reason":"Song index cache: a worktree loads its own sample from the machine's snapshot file.","table":"chord_sections"} },
     { node: "apps/plugins/chord/plugins/song-index", entry: {"reason":"Song index cache: a worktree loads its own sample from the machine's snapshot file.","table":"chord_loop_windows"} },
     { node: "apps/plugins/chord/plugins/song-index", entry: {"reason":"Describes the song index rows, which are left out with it; no row makes the worktree reload its sample.","table":"chord_index_state"} },

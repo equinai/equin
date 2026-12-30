@@ -49,13 +49,17 @@ server plugins would be the wrong seam):
 ```ts
 countLoopsByNextChord(body)                        → NextChordCount[]   // the same rows as the endpoint
 countLoopsInSet({ unlocked, modes?, shape? })      → number             // windows made only of this set
-countTokenSets({ shape })                          → TokenSetCount[]    // GROUP BY key_mode, chord_tokens: { mode, tokens, windows }
+countTokenSets(exec, { shape })                    → TokenSetCount[]    // GROUP BY key_mode, chord_tokens: { mode, tokens, windows }; a supervised job's child only
 loadIndexStatus()                                  → IndexStatus        // gate your own read on it
-loadReadyIndexIdentity()                           → string | null      // which index is loaded (snapshot|scope|derivation|windows); a memo key
+loadReadyIndexIdentity()                           → string | null      // which load the index comes from (snapshot|scope|derivation|windows|start), unique per load; stamps what is stored from it
+tokenSetsCode                                      → SourceSet          // the code `countTokenSets` reads with: the other stamp
 ```
 
 `countTokenSets` is the whole index folded to what a chord catalog needs (on
-the full index: 83,752 rows over 183,270 windows, ~0.3 s).
+the full index: ~88k rows over ~179k windows). It takes an `ExecContext`: the
+rows are too many to decode on a backend's event loop, so only a supervised
+job's child can call it, and what it builds is stored (the curriculum's
+`chord_catalog`).
 
 Gate an in-process read on `loadIndexStatus()` the way the handlers here do:
 before the index is `ready` the counts are 0, which would read as "nothing
@@ -320,13 +324,13 @@ sample is every song whose slugs hash into bucket 0 of 20, plus
   - Exports (values):
     - `_chordIndexRequest`
     - `_chordIndexState`
-    - `_chordLoopWindows`
     - `answerLoopFind`
     - `countLoopsByNextChord`
     - `countLoopsInSet`
     - `countTokenSets`
     - `loadIndexStatus`
     - `loadReadyIndexIdentity`
+    - `tokenSetsCode`
   - Register: `defineSupervisedJob('chord.song-index.load')`
   - Resources:
     - `chord.index-status` (push)

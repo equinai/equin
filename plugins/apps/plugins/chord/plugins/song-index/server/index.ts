@@ -41,16 +41,15 @@ export {
   countTokenSets,
 } from "./internal/find";
 export { loadIndexStatus, loadReadyIndexIdentity } from "./internal/state";
+// For what is folded from the whole index and stored by its owner: the code its
+// rows were read with.
+export { tokenSetsCode } from "./internal/token-sets";
 // One loop find's answer (`not-ready`, or the random windows), for a server
 // plugin serving its own loop value over chord sets it holds — the curriculum's
 // `chord.curriculum.loops`, over the learner's stored selection.
 export { answerLoopFind } from "./internal/loops-resource";
 // The tables those reads touch, for a reader's declared `reads`.
-export {
-  _chordIndexRequest,
-  _chordIndexState,
-  _chordLoopWindows,
-} from "./internal/tables";
+export { _chordIndexRequest, _chordIndexState } from "./internal/tables";
 
 export default {
   description:
@@ -108,8 +107,8 @@ export default {
         "Left out with the index rows it describes: a restored `ready` over empty tables would never reload. With no state row, the next `ensure` or boot (where the app was opened) reloads the index from the snapshot file.",
     }),
     // A load inserts ~184k windows in batches. No live resource is told of
-    // their writes: `chord.catalog` and `chord.progress` read the windows only
-    // through a memo keyed on the index identity (declared `outsideFeed`), and
+    // their writes: none reads them (`chord.catalog` and `chord.progress`
+    // read the curriculum's stored catalog, which a job builds), and
     // a load's `chord_index_state` writes announce the change.
     ExcludeFromChangeFeed({
       table: _chordSections,
@@ -119,7 +118,7 @@ export default {
     ExcludeFromChangeFeed({
       table: _chordLoopWindows,
       reason:
-        "Bulk-loaded song index cache; live values read it only through a memo keyed on the index identity, whose state row announces a load (chord.loops is fixed per tuple; the counts are plain endpoints).",
+        "Bulk-loaded song index cache; the one live value reading it (chord.loops) is fixed per tuple, the counts are plain endpoints, and the chord catalog is built from it by a job, in a child.",
     }),
   ],
   // Only where the app was opened (the request row exists), and only when the

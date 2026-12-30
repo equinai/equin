@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { type IndexStateView, indexStatus, isIndexCurrent } from "./status";
+import {
+  type IndexStateView,
+  indexIdentity,
+  indexStatus,
+  isIndexCurrent,
+} from "./status";
 
 const TARGET = {
   snapshotName: "sheetsage-a-b-v1",
@@ -18,6 +23,17 @@ function state(overrides: Partial<IndexStateView> = {}): IndexStateView {
     ...overrides,
   };
 }
+
+describe("indexIdentity", () => {
+  it("tells two loads of the same index apart, and one load from itself never", () => {
+    const first = new Date("2026-12-30T22:00:00.000Z");
+    const again = new Date("2026-12-30T22:05:00.000Z");
+    const identity = (startedAt: Date) =>
+      indexIdentity({ ...state(), startedAt });
+    expect(identity(first)).toBe(identity(new Date(first)));
+    expect(identity(again)).not.toBe(identity(first));
+  });
+});
 
 describe("isIndexCurrent", () => {
   it("is current only when ready at the same snapshot, scope and derivation version", () => {

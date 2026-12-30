@@ -74,7 +74,7 @@ chord the catalog does NOT list — decided by the server, from the curriculum's
 answered: the Rare row of "Your chords", and the rare chords' desired share of
 loops. One query walks `chord_answers_answered_at_idx` backwards, skipping the
 listed set (one array param), until it has 20 rows. While the song index is
-not loaded there is no catalog to say what is rare, and the loader **throws**
+not loaded, or its catalog not built, there is none to say what is rare, and the loader **throws**
 rather than guess; the trainer subscribes only once `chord.catalog` is ready.
 
 - **Per chord**: one lateral index scan of `(token, answered_at desc,
@@ -132,11 +132,11 @@ that are real.
 - Server:
   - Contributes: `resource.declare` "chord.progress"
   - Uses:
+    - `apps/chord/curriculum._chordCatalog`
     - `apps/chord/curriculum.isListedChord`
     - `apps/chord/curriculum.loadListedChords`
     - `apps/chord/song-index._chordIndexRequest`
     - `apps/chord/song-index._chordIndexState`
-    - `apps/chord/song-index._chordLoopWindows`
     - `database.db`
     - `database/sql-column.parsedText`
     - `infra/endpoints.implement`

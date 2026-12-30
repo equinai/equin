@@ -1274,31 +1274,43 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
           - `css:no-hand-built-shape:grid` — `plugins/curriculum/web/components/chords.css` (debt)
       - Plugins:
-        - **`curriculum`** — The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live chord.catalog), useCurriculumWrites (chords, blanks, extras; refusals as toasts), and <ChordsSection> — the trainer side panel's collapsible Chords section: Clear / Undo clear, the Blanks and Other-chords-per-loop pills, and every chord of the song index in tracks and sections, each chip cycling off → hear → practise, one chip per section's rare chords, and a footer giving the exact numbers of the chip under the pointer. The Chord trainer's curriculum, server side: the chord_curriculum row (each chord practised, heard or off; how much of a loop is blank; how many other chords a loop may hold), the live chord.curriculum resource and its three writes — chords, blanks, extras —, the live chord.catalog: every chord of the song index in tracks and sections, built once per loaded index, and the live chord.curriculum.loops: the trainer's loop find over the stored selection.
+        - **`curriculum`** — The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live chord.catalog), useCurriculumWrites (chords, blanks, extras; refusals as toasts), and <ChordsSection> — the trainer side panel's collapsible Chords section: Clear / Undo clear, the Blanks and Other-chords-per-loop pills, and every chord of the song index in tracks and sections, each chip cycling off → hear → practise, one chip per section's rare chords, and a footer giving the exact numbers of the chip under the pointer. The Chord trainer's curriculum, server side: the chord_curriculum row (each chord practised, heard or off; how much of a loop is blank; how many other chords a loop may hold), the live chord.curriculum resource and its three writes — chords, blanks, extras —, the live chord.catalog: every chord of the song index in tracks and sections, read from the one chord_catalog row, which the supervised chord.catalog.build job writes once per loaded index and per change of the sorting rules, and the live chord.curriculum.loops: the trainer's loop find over the stored selection.
           - Server:
             - Contributes:
+              - `fork-data-exclusion` "chord_catalog"
+              - `backup-data-exclusion` "chord_catalog"
               - `resource.declare` "chord.catalog"
               - `resource.declare` "chord.curriculum"
               - `resource.declare` "chord.curriculum.loops"
             - Uses:
               - `apps/chord/song-index._chordIndexRequest`
               - `apps/chord/song-index._chordIndexState`
-              - `apps/chord/song-index._chordLoopWindows`
               - `apps/chord/song-index.answerLoopFind`
               - `apps/chord/song-index.countTokenSets`
               - `apps/chord/song-index.loadReadyIndexIdentity`
+              - `apps/chord/song-index.tokenSetsCode`
               - `database.db`
+              - `database/admin.ExcludeFromBackup`
+              - `database/admin.ExcludeFromFork`
               - `database/derived-updated-at.derivedUpdatedAt`
               - `database/derived-updated-at.deriveUpdatedAt`
               - `database/sql-column.parsedJson`
               - `database/sql-column.parsedText`
               - `infra/endpoints.implement`
+              - `infra/jobs/supervised-job.defineSupervisedJob`
+              - `infra/warmup.defineWarmup`
               - `network/live.serveValue`
+              - `packages/source-digest.sourceDigest`
+              - `primitives/log-channels.defineLogSink`
             - DB schema: `plugins/apps/plugins/chord/plugins/curriculum/server/internal/tables.ts`
             - Exports (types): `ListedChordsState`
             - Exports (values):
+              - `_chordCatalog`
               - `isListedChord`
               - `loadListedChords`
+            - Register:
+              - `defineSupervisedJob('chord.catalog.build')`
+              - `defineWarmup('chord.catalog.check')`
             - Resources:
               - `chord.catalog` (push, whole: one loaded song index's catalog, read entire — its distinct chords (1,808 on the full index), built once per index, whole: a subset of Hookpad's key modes — seven at most)
               - `chord.curriculum` (push, whole: the chords the learner turned on — a subset of the catalog's chords)
@@ -1513,11 +1525,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Server:
             - Contributes: `resource.declare` "chord.progress"
             - Uses:
+              - `apps/chord/curriculum._chordCatalog`
               - `apps/chord/curriculum.isListedChord`
               - `apps/chord/curriculum.loadListedChords`
               - `apps/chord/song-index._chordIndexRequest`
               - `apps/chord/song-index._chordIndexState`
-              - `apps/chord/song-index._chordLoopWindows`
               - `database.db`
               - `database/sql-column.parsedText`
               - `infra/endpoints.implement`
@@ -1654,13 +1666,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `_chordIndexRequest`
               - `_chordIndexState`
-              - `_chordLoopWindows`
               - `answerLoopFind`
               - `countLoopsByNextChord`
               - `countLoopsInSet`
               - `countTokenSets`
               - `loadIndexStatus`
               - `loadReadyIndexIdentity`
+              - `tokenSetsCode`
             - Register: `defineSupervisedJob('chord.song-index.load')`
             - Resources:
               - `chord.index-status` (push)
@@ -33480,9 +33492,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `revertLocaleMove`
           - `SettleOnFork`
       - Cross-plugin:
-        - Imported by: 64 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
+        - Imported by: 65 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
           - `debug` ×14
-          - `apps` ×9
+          - `apps` ×10
           - `framework` ×7
           - `infra` ×7
           - `database` ×6
@@ -50274,9 +50286,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `takeRunErrorPath`
               - `writeRunErrorSync`
           - Cross-plugin:
-            - Imported by: 48 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
+            - Imported by: 49 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
               - `framework` ×15
-              - `apps` ×8
+              - `apps` ×9
               - `infra` ×8
               - `build` ×3
               - `conversations` ×3
@@ -52750,8 +52762,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `WarmupHost`
           - `warmupRunOf`
       - Cross-plugin:
-        - Imported by: 45 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
-          - `apps` ×11
+        - Imported by: 46 plugins — full list in [`plugins/infra/plugins/warmup/REFERENCE.md`](../plugins/infra/plugins/warmup/REFERENCE.md)
+          - `apps` ×12
           - `infra` ×7
           - `tasks` ×7
           - `conversations` ×5
@@ -58041,6 +58053,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`source-digest`** — Digest of the code a source set loads: sourceDigest(sets) — sha256 over the static runtime import closure of the modules each set includes (repo files by relative path and bytes, packages by name@version, builtins by name; type-only imports erased), computed once per process, every defined set started at a serving backend's boot. What persisted or inherited state stamps itself with, so a cache built by other code is refused without a version anyone bumps. Central's reach to the source-digest closure walk: closureChangedSince(entries, sinceMs) — whether nothing a closure loads (repo files, package resolution entries) changed since an instant, by inode change time — closureMatches(entries, expected, counterpart), whether another checkout's closure holds exactly that code (stopping at the first file that differs), and sourceDigest(sets), the digest of the code a set loads. The same walk the server barrel serves (shared/), so central reads its code exactly as a backend does: restart-skip's judgement, and central's own code build (build/central-build-id).
       - Cross-plugin:
         - Imported by:
+          - `apps/chord/curriculum`
+          - `apps/chord/song-index`
           - `apps/pages/content-search`
           - `apps/prototypes/files`
           - `build/central-build-id`
@@ -70808,8 +70822,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
-        - Imported by: 99 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
-          - `apps` ×20
+        - Imported by: 100 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
+          - `apps` ×21
           - `debug` ×15
           - `infra` ×14
           - `conversations` ×9

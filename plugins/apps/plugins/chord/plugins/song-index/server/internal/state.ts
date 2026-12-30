@@ -13,7 +13,12 @@ import {
 } from "../../core";
 import { songIndexConfig } from "../../shared/config";
 import { SNAPSHOT_NAME } from "./snapshot";
-import { indexStatus, type IndexStateView, type IndexTarget } from "./status";
+import {
+  indexIdentity,
+  indexStatus,
+  type IndexStateView,
+  type IndexTarget,
+} from "./status";
 import {
   SINGLETON_ROW_ID,
   _chordIndexRequest,
@@ -42,12 +47,14 @@ export function currentIndexTarget(): IndexTarget {
 /**
  * The state row, as the rules read it.
  *
- * Exactly the `IndexStateView` columns, never `select()`: `skipped` is a jsonb
+ * Exactly the `IndexStateView` columns and the load's start, never `select()`: `skipped` is a jsonb
  * list a human opens when a load surprises them, and decoding it on every
  * status read — every `ensure`, every push of the live status — would be work
  * for a value nothing on this path looks at.
  */
-export async function readIndexState(): Promise<IndexStateView | null> {
+export async function readIndexState(): Promise<
+  (IndexStateView & { startedAt: Date }) | null
+> {
   const [row] = await db
     .select({
       snapshotName: _chordIndexState.snapshotName,
@@ -58,6 +65,7 @@ export async function readIndexState(): Promise<IndexStateView | null> {
       total: _chordIndexState.total,
       windows: _chordIndexState.windows,
       error: _chordIndexState.error,
+      startedAt: _chordIndexState.startedAt,
     })
     .from(_chordIndexState)
     .where(eq(_chordIndexState.id, SINGLETON_ROW_ID));
@@ -81,10 +89,9 @@ export async function loadIndexStatus(): Promise<IndexStatus> {
 }
 
 /**
- * Which index is loaded — its snapshot, scope, derivation version and window
- * count, as one string — or null while none is ready (the same rule as
- * `loadIndexStatus`). A reader that builds something from the whole index
- * keys its memo on it: it moves with every load that could change the rows.
+ * Which load the index in the tables comes from (`indexIdentity`, unique per
+ * load), or null while none is ready (the same rule as `loadIndexStatus`). A
+ * reader that builds something from the whole index keys what it stores on it.
  */
 export async function loadReadyIndexIdentity(): Promise<string | null> {
   const [requested, state] = await Promise.all([
@@ -94,12 +101,7 @@ export async function loadReadyIndexIdentity(): Promise<string | null> {
   if (indexStatus(requested, state).kind !== "ready" || state === null) {
     return null;
   }
-  return [
-    state.snapshotName,
-    state.scope,
-    state.derivationVersion,
-    state.windows,
-  ].join("|");
+  return indexIdentity(state);
 }
 
 /** Record that this instance uses the app. Keeps the first request's time. */

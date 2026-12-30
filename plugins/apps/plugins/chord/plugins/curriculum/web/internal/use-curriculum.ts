@@ -31,7 +31,7 @@ export function useCurriculum(): ResourceResult<Selection> {
 
 /**
  * Every chord of the song index, in tracks and sections. `loading` until the
- * first value lands; then `not-ready` until the index is loaded — both are a
+ * first value lands; then `not-ready` until the index is loaded and its catalog built — both are a
  * loading state to render, never an empty catalog.
  */
 export function useCatalog(): ResourceResult<CatalogState> {

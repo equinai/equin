@@ -10,8 +10,8 @@ import {
   findLoopsWhere,
   nextChordsQuery,
   playableVideoWhere,
-  tokenSetsQuery,
 } from "./find";
+import { tokenSetsQuery } from "./token-sets";
 
 const dialect = new PgDialect();
 const I = "0:4-3/0";

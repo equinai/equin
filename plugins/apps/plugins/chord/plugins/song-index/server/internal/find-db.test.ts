@@ -35,13 +35,9 @@ import {
 import { NextChordsBodySchema } from "../../core/endpoints";
 import { FindLoopsSchema } from "../../core/resources";
 import { SkipSummarySchema } from "../../core/skip-tally";
-import {
-  findLoopsWhere,
-  loopsInSetQuery,
-  nextChordsQuery,
-  tokenSetsQuery,
-} from "./find";
+import { findLoopsWhere, loopsInSetQuery, nextChordsQuery } from "./find";
 import { _chordLoopWindows } from "./tables";
+import { tokenSetsQuery } from "./token-sets";
 
 let t: TestDb;
 

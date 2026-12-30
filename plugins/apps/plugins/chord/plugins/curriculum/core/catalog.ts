@@ -25,7 +25,7 @@ import { chordState, type ChordState, type Selection } from "./selection";
 // the order and the grouping come from what real songs use, not from a hand
 // list. Where a chord goes is `catalog-rules.ts`; how often it occurs, and so
 // whether it is listed or folded into its section's rare group, is counted
-// here. Pure: the server builds it once per loaded index and serves it as
+// here. Pure: a job builds it once per loaded index, stored and served as
 // `chord.catalog`.
 
 /** A chord in at least this share of its section's windows is listed (unless its track sets its own `listedShare`). */
@@ -104,7 +104,8 @@ export const CatalogSchema = z.object({
 export type Catalog = z.infer<typeof CatalogSchema>;
 
 /**
- * The catalog as served: `not-ready` until the song index is loaded — never an
+ * The catalog as served: `not-ready` until the song index is loaded and its
+ * catalog built — never an
  * empty catalog, which would read as an index with no chords in it.
  */
 export const CatalogStateSchema = z.discriminatedUnion("kind", [

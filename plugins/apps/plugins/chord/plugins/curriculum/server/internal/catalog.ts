@@ -1,35 +1,35 @@
+import { db } from "@plugins/database/server";
+import type { ChordToken } from "@plugins/apps/plugins/chord/plugins/song-index/core";
+import { loadReadyIndexIdentity } from "@plugins/apps/plugins/chord/plugins/song-index/server";
+import { listedTokens, type Catalog, type CatalogState } from "../../core";
+import { requestCatalogBuild } from "./build-catalog-job";
 import {
-  DEFAULT_LOOP_SHAPE,
-  type ChordToken,
-} from "@plugins/apps/plugins/chord/plugins/song-index/core";
-import {
-  countTokenSets,
-  loadReadyIndexIdentity,
-} from "@plugins/apps/plugins/chord/plugins/song-index/server";
-import {
-  buildCatalog,
-  listedTokens,
-  type Catalog,
-  type CatalogState,
-} from "../../core";
+  catalogCodeDigest,
+  readCatalogStamp,
+  readStoredCatalog,
+  type CatalogStamp,
+} from "./stored-catalog";
 
-// ── The catalog, built once per loaded index ─────────────────────────────────
+// ── Reading the catalog ──────────────────────────────────────────────────────
 //
-// `buildCatalog` folds every window of the index (one `countTokenSets` scan,
-// ~84k rows on the full index) — far too much to redo on every push. The index
-// only changes when a load finishes, so the built catalog is kept for as long
-// as the loaded index is the same one: its snapshot, scope, derivation version
-// and size (`loadReadyIndexIdentity`).
+// A backend never builds it: `chord.catalog.build` does, in a child, and
+// stores it (`build-catalog-job.ts`). Here it is one row, ~75 KB, decoded once
+// per process and per stored build — so a restart costs a few ms, not the
+// whole index. A read that finds no catalog of this index, or one folded by
+// other code, asks for a build; the row it writes pushes the readers.
 
-type Built = { key: string; catalog: Catalog; listed: ReadonlySet<ChordToken> };
+type Held = {
+  stamp: CatalogStamp;
+  catalog: Catalog;
+  listed: ReadonlySet<ChordToken>;
+};
 
-let built: Built | null = null;
-let building: { key: string; promise: Promise<Built> } | null = null;
+let held: Held | null = null;
 
 /**
- * The catalog of the index as it stands: `not-ready` while it is not loaded —
- * answered from the status alone, so the many progress writes of a load cost
- * nothing — and never an empty catalog in its place.
+ * The catalog of the index as it stands: `not-ready` while the index is not
+ * loaded or its catalog not built yet (seconds after a load) — never an empty
+ * catalog in its place.
  */
 export async function loadCatalogState(): Promise<CatalogState> {
   const ready = await readyCatalog();
@@ -38,14 +38,13 @@ export async function loadCatalogState(): Promise<CatalogState> {
     : { kind: "ready", catalog: ready.catalog };
 }
 
-/** The set of chords some track lists, or `not-ready` while the index is not loaded. */
+/** The set of chords some track lists, or `not-ready` while there is no catalog. */
 export type ListedChordsState =
   { kind: "not-ready" } | { kind: "ready"; listed: ReadonlySet<ChordToken> };
 
 /**
  * Every chord some track lists — the complement is what the Rare joker
- * answers. Built once per loaded index (with the catalog), so a read is a
- * cached set; `not-ready` while the index is not loaded, never an empty set.
+ * answers. `not-ready` while there is no catalog, never an empty set.
  */
 export async function loadListedChords(): Promise<ListedChordsState> {
   const ready = await readyCatalog();
@@ -56,47 +55,35 @@ export async function loadListedChords(): Promise<ListedChordsState> {
 
 /**
  * Whether any track lists this chord — when it does not, the Rare joker is its
- * right answer. Throws while the index is not loaded: a round's loop came from
- * the index, so a round being judged means it was ready a moment ago.
+ * right answer. Throws while there is no catalog: a round is dealt from the
+ * catalog, so a round being judged means it was ready a moment ago.
  */
 export async function isListedChord(token: ChordToken): Promise<boolean> {
   const ready = await readyCatalog();
   if (ready === null) {
     throw new Error(
-      `isListedChord(${token}): the song index is not loaded, so no catalog says whether this chord is listed`,
+      `isListedChord(${token}): the song index is not loaded or its catalog not built, so nothing says whether this chord is listed`,
     );
   }
   return ready.listed.has(token);
 }
 
-async function readyCatalog(): Promise<Built | null> {
-  const key = await loadReadyIndexIdentity();
-  if (key === null) {
-    built = null;
-    return null;
+async function readyCatalog(): Promise<Held | null> {
+  const indexKey = await loadReadyIndexIdentity();
+  if (indexKey === null) return null;
+  const stamp = await readCatalogStamp(db, indexKey);
+  if (stamp?.codeDigest !== (await catalogCodeDigest())) {
+    await requestCatalogBuild(indexKey);
   }
-  if (built?.key === key) return built;
-  let flight = building?.key === key ? building : null;
-  if (flight === null) {
-    // One flight per index. Whatever it ends in, it clears itself; only a
-    // success is kept, so a failed build is retried by the next read, and its
-    // failure reaches every reader awaiting it.
-    flight = {
-      key,
-      promise: (async () => {
-        try {
-          const catalog = buildCatalog(
-            await countTokenSets({ shape: DEFAULT_LOOP_SHAPE }),
-          );
-          const result = { key, catalog, listed: listedTokens(catalog) };
-          built = result;
-          return result;
-        } finally {
-          if (building?.key === key) building = null;
-        }
-      })(),
-    };
-    building = flight;
+  if (stamp === null) return null;
+  if (
+    held?.stamp.indexKey === stamp.indexKey &&
+    held.stamp.codeDigest === stamp.codeDigest
+  ) {
+    return held;
   }
-  return flight.promise;
+  const stored = await readStoredCatalog(db, indexKey);
+  if (stored === null) return null;
+  held = { ...stored, listed: listedTokens(stored.catalog) };
+  return held;
 }

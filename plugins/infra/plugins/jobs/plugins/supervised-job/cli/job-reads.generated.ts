@@ -10,6 +10,7 @@
 export const jobReads: Readonly<Record<string, readonly string[]>> = {
   "audio-analysis.beat-features": [],
   "backup.run.supervised": [],
+  "chord.catalog.build": [],
   "chord.song-index.load": [],
   "database.fork": [],
   "deps.install": [],

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { integer, pgTable } from "drizzle-orm/pg-core";
+import { integer, pgTable, text } from "drizzle-orm/pg-core";
 import {
   deriveUpdatedAt,
   derivedUpdatedAt,
@@ -42,4 +42,30 @@ export const _chordCurriculum = deriveUpdatedAt(
     updatedAt: derivedUpdatedAt(),
   }),
   { touchedBy: { chords: true, blanks: true, extras: true, id: false } },
+);
+
+/**
+ * The chord catalog, built from the whole song index by `chord.catalog.build`:
+ * one row, no row until the first build. A cache of the index, so left out of
+ * worktree forks and backups with it; kept in the change feed, which is what
+ * pushes `chord.catalog` when a build lands. No growth bound: it is one row.
+ */
+export const _chordCatalog = deriveUpdatedAt(
+  pgTable("chord_catalog", {
+    /** Always 1: one index per instance, so one catalog. */
+    id: integer("id").primaryKey(),
+    /** The load of the index it was built from (`loadReadyIndexIdentity`). */
+    indexKey: text("index_key").notNull(),
+    /** The digest of the code that built it (`catalogCodeDigest`). */
+    codeDigest: text("code_digest").notNull(),
+    /**
+     * A `Catalog`, as the code stamped above wrote it — so read as unknown and
+     * parsed by `readStoredCatalog`, which tells another code's shape from a bug.
+     */
+    catalog: parsedJson("catalog", z.unknown()).notNull(),
+    updatedAt: derivedUpdatedAt(),
+  }),
+  {
+    touchedBy: { indexKey: true, codeDigest: true, catalog: true, id: false },
+  },
 );

@@ -15,10 +15,8 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "@plugins/database/server";
-import {
-  HookpadModeSchema,
-  type HookpadMode,
-} from "@plugins/integrations/plugins/hooktheory/core";
+import type { ExecContext } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
+import type { HookpadMode } from "@plugins/integrations/plugins/hooktheory/core";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import {
   UNPLAYABLE_STATUSES,
@@ -29,7 +27,6 @@ import {
   ensureVideoStatus,
 } from "@plugins/apps/plugins/chord/plugins/video-availability/server";
 import {
-  ChordTokenSchema,
   DEFAULT_LOOP_SHAPE,
   LoopWindowFieldsSchema,
   NextChordCountSchema,
@@ -47,6 +44,7 @@ import {
   type TokenizedChord,
 } from "../../core";
 import { _chordLoopWindows, _chordSections } from "./tables";
+import { TokenSetCountRowSchema, tokenSetsQuery } from "./token-sets";
 
 // ── The reads over the loop windows ──────────────────────────────────────────
 //
@@ -411,22 +409,6 @@ export async function countLoopsInSet(args: LoopSetCountArgs): Promise<number> {
   return row.windows;
 }
 
-const TokenSetCountRowSchema = z.object({
-  mode: HookpadModeSchema,
-  tokens: z.array(ChordTokenSchema),
-  windows: z.number().int().min(1),
-});
-
-/** The query behind `countTokenSets`, built apart so a database test can run it. */
-export function tokenSetsQuery(args: { shape: LoopShapeId }): SQL {
-  return sql`
-    SELECT ${w.keyMode} AS mode, ${w.chordTokens} AS tokens, count(*)::int AS windows
-    FROM ${w}
-    WHERE ${w.shape} = ${args.shape}
-    GROUP BY 1, 2
-  `;
-}
-
 /**
  * Every distinct (key mode, chord set) of the windows of a shape, with how
  * many windows have it: the whole index folded to what a chord catalog needs
@@ -436,10 +418,16 @@ export function tokenSetsQuery(args: { shape: LoopShapeId }): SQL {
  * Like the other counts it ignores the videos, and it does not check
  * readiness: gate it on `loadIndexStatus()`, since before the load it answers
  * no rows, which would read as an index with no chords.
+ *
+ * **Never on a backend's event loop**, hence the `ExecContext`: decoding and
+ * parsing the rows, then whatever folds them, held main's one thread for 2.2 s
+ * (2026-12-30, every open page waiting). Call it from a supervised job's `run`
+ * body and store what you build, stamped with `tokenSetsCode`.
  */
-export async function countTokenSets(args: {
-  shape: LoopShapeId;
-}): Promise<TokenSetCount[]> {
+export async function countTokenSets(
+  _exec: ExecContext,
+  args: { shape: LoopShapeId },
+): Promise<TokenSetCount[]> {
   return executeRows(db, {
     label: "chord.song-index token sets",
     query: tokenSetsQuery(args),

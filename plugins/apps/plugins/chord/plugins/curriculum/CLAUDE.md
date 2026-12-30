@@ -99,13 +99,23 @@ loadListedChords() → Promise<{ kind: "not-ready" } | { kind: "ready", listed }
 - `chordCurriculum` is a param-less `liveValue` served by `serveValue({
   source: "db" })`: a committed `chord_curriculum` write reaches it through the
   change feed. One object from one row, so no bound to state.
-- `chordCatalog` (`server/internal/catalog.ts`): the loader reads the index's
-  identity (`loadReadyIndexIdentity`, song-index) first — while the index is
-  not ready it answers `not-ready` at once, so a load's many progress writes
-  cost nothing, and never an empty catalog in its place. Once ready it builds
-  the catalog with one `countTokenSets` scan, single-flight and memoized by
-  that identity (snapshot, scope, derivation version, window count). The
-  change feed on `chord_index_state` pushes it when a load finishes.
+- `chordCatalog` (`server/internal/catalog.ts`): **a backend reads the
+  catalog, it never builds it.** `chord.catalog.build`
+  (`build-catalog-job.ts`), a supervised job, runs `countTokenSets` and
+  `buildCatalog` in a child and stores the result in the one `chord_catalog`
+  row, stamped with the index's identity (`loadReadyIndexIdentity`) and the
+  digest of the code that built it (`catalogCodeDigest`: the token-set query
+  and the fold with everything they load — some 230 files, the core barrels'
+  included, so an unrelated change there rebuilds it now and then, in the
+  child). A read that finds no catalog of this index, or one folded by other
+  code, asks for a build; the boot's settled phase asks ahead of it
+  (`chord.catalog.check`).
+  The loader answers `not-ready` while the index is not ready or no row
+  describes it (seconds after a load) — never an empty catalog in its place. A
+  row other code folded is answered, by the previous rules, until its rebuild
+  lands. The change feed on `chord_catalog` pushes it. Before (2026-12-30), the
+  first read after every restart built it in the backend: 2.2 s of main's one
+  thread, every open page waiting.
 - `chordCurriculumLoops` (`server/internal/loops-resource.ts`) is the
   trainer's loop find: the question carries only the find's options and the
   refill's `round` nonce; the loader reads the stored selection (practised,
@@ -114,9 +124,9 @@ loadListedChords() → Promise<{ kind: "not-ready" } | { kind: "ready", listed }
   capped at `LIVE_QUERY_MAX_BYTES` (a large selection used to throw at
   encode, in render). Fixed per tuple; refused `invalid-query` when nothing is
   practised or the focus is not practised (the trainer's copy lagged).
-- `isListedChord` reads the same memo; it throws while the index is not ready
-  (a round being judged came from a ready index). `loadListedChords` hands
-  out the memo's whole listed set (or `not-ready`): progress pools every chord
+- `isListedChord` reads the same stored catalog (decoded once per process); it
+  throws while there is none (a round being judged came from a ready one).
+  `loadListedChords` hands out its whole listed set (or `not-ready`): progress pools every chord
   outside it as Rare.
 
 ## `chord_curriculum`
@@ -130,6 +140,12 @@ seed migration.
 Kept in worktree forks and backups, and in the change feed (which pushes
 `chord.curriculum`): it is the learner's own choice, nothing can rebuild it.
 No growth bound: it is one row.
+
+## `chord_catalog`
+
+One row (`id = 1`): `index_key`, `code_digest`, `catalog jsonb` (~75 KB),
+`updated_at`. A cache of the song index: left out of worktree forks and
+backups, kept in the change feed. Transcript: the `chord-catalog` log channel.
 
 ## web
 
@@ -211,31 +227,43 @@ A round nothing was typed into reads exactly like the next one, so after
 
 ## Plugin reference
 
-- Description: The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live chord.catalog), useCurriculumWrites (chords, blanks, extras; refusals as toasts), and <ChordsSection> — the trainer side panel's collapsible Chords section: Clear / Undo clear, the Blanks and Other-chords-per-loop pills, and every chord of the song index in tracks and sections, each chip cycling off → hear → practise, one chip per section's rare chords, and a footer giving the exact numbers of the chip under the pointer. The Chord trainer's curriculum, server side: the chord_curriculum row (each chord practised, heard or off; how much of a loop is blank; how many other chords a loop may hold), the live chord.curriculum resource and its three writes — chords, blanks, extras —, the live chord.catalog: every chord of the song index in tracks and sections, built once per loaded index, and the live chord.curriculum.loops: the trainer's loop find over the stored selection.
+- Description: The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live chord.catalog), useCurriculumWrites (chords, blanks, extras; refusals as toasts), and <ChordsSection> — the trainer side panel's collapsible Chords section: Clear / Undo clear, the Blanks and Other-chords-per-loop pills, and every chord of the song index in tracks and sections, each chip cycling off → hear → practise, one chip per section's rare chords, and a footer giving the exact numbers of the chip under the pointer. The Chord trainer's curriculum, server side: the chord_curriculum row (each chord practised, heard or off; how much of a loop is blank; how many other chords a loop may hold), the live chord.curriculum resource and its three writes — chords, blanks, extras —, the live chord.catalog: every chord of the song index in tracks and sections, read from the one chord_catalog row, which the supervised chord.catalog.build job writes once per loaded index and per change of the sorting rules, and the live chord.curriculum.loops: the trainer's loop find over the stored selection.
 - Server:
   - Contributes:
+    - `fork-data-exclusion` "chord_catalog"
+    - `backup-data-exclusion` "chord_catalog"
     - `resource.declare` "chord.catalog"
     - `resource.declare` "chord.curriculum"
     - `resource.declare` "chord.curriculum.loops"
   - Uses:
     - `apps/chord/song-index._chordIndexRequest`
     - `apps/chord/song-index._chordIndexState`
-    - `apps/chord/song-index._chordLoopWindows`
     - `apps/chord/song-index.answerLoopFind`
     - `apps/chord/song-index.countTokenSets`
     - `apps/chord/song-index.loadReadyIndexIdentity`
+    - `apps/chord/song-index.tokenSetsCode`
     - `database.db`
+    - `database/admin.ExcludeFromBackup`
+    - `database/admin.ExcludeFromFork`
     - `database/derived-updated-at.derivedUpdatedAt`
     - `database/derived-updated-at.deriveUpdatedAt`
     - `database/sql-column.parsedJson`
     - `database/sql-column.parsedText`
     - `infra/endpoints.implement`
+    - `infra/jobs/supervised-job.defineSupervisedJob`
+    - `infra/warmup.defineWarmup`
     - `network/live.serveValue`
+    - `packages/source-digest.sourceDigest`
+    - `primitives/log-channels.defineLogSink`
   - DB schema: `plugins/apps/plugins/chord/plugins/curriculum/server/internal/tables.ts`
   - Exports (types): `ListedChordsState`
   - Exports (values):
+    - `_chordCatalog`
     - `isListedChord`
     - `loadListedChords`
+  - Register:
+    - `defineSupervisedJob('chord.catalog.build')`
+    - `defineWarmup('chord.catalog.check')`
   - Resources:
     - `chord.catalog` (push, whole: one loaded song index's catalog, read entire — its distinct chords (1,808 on the full index), built once per index, whole: a subset of Hookpad's key modes — seven at most)
     - `chord.curriculum` (push, whole: the chords the learner turned on — a subset of the catalog's chords)

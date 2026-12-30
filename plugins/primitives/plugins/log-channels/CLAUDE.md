@@ -229,8 +229,8 @@ count accumulates across drops.
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
-  - Imported by: 99 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×20
+  - Imported by: 100 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×21
     - `debug` ×15
     - `infra` ×14
     - `conversations` ×9

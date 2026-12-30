@@ -1,6 +1,6 @@
 {
-  "id": "f4d20fdc-fe8f-49d1-87c7-a6104977b1ff",
-  "prevId": "f57db9e1-760a-412b-b54e-976800c933f6",
+  "id": "2ee22f7d-f9e1-4647-a930-5a98f3550b78",
+  "prevId": "f4d20fdc-fe8f-49d1-87c7-a6104977b1ff",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -349,6 +349,50 @@
         },
         "visited_at": {
           "name": "visited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.chord_catalog": {
+      "name": "chord_catalog",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "index_key": {
+          "name": "index_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_digest": {
+          "name": "code_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "catalog": {
+          "name": "catalog",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,

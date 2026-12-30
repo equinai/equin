@@ -18,6 +18,24 @@ export type IndexStateView = IndexTarget & {
   error: string | null;
 };
 
+/**
+ * Which load the rows come from, as one string: what was loaded, and when that
+ * load began. The start makes it unique per load, so reading the same identity
+ * before and after a pass over the rows proves no load touched them in between,
+ * even one that brought the same index back.
+ */
+export function indexIdentity(
+  state: IndexTarget & { windows: number | null; startedAt: Date },
+): string {
+  return [
+    state.snapshotName,
+    state.scope,
+    state.derivationVersion,
+    state.windows,
+    state.startedAt.toISOString(),
+  ].join("|");
+}
+
 /** Whether the index is loaded, at exactly this snapshot, scope and derivation version. */
 export function isIndexCurrent(
   state: IndexStateView | null,

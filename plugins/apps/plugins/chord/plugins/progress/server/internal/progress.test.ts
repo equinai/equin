@@ -49,9 +49,11 @@ const LISTED: ReadonlySet<ChordToken> = new Set([I, IV, V]);
 
 let t: TestDb;
 
+// The first run after a new migration replays the whole chain into a pooled
+// database (reused after that), which bun's 5 s default does not cover.
 beforeAll(async () => {
   t = await createMigratedTestDb({ prefix: "chord_progress_test" });
-});
+}, 60_000);
 
 afterAll(async () => {
   await t?.drop();

@@ -22,9 +22,10 @@ export const chordCurriculum = liveValue("chord.curriculum", {
 
 /**
  * Every chord of the song index, in tracks and sections (`buildCatalog`):
- * `not-ready` until the index is loaded, then the catalog — pushed again when
- * a load finishes. One object, built once per loaded index; its size is the
- * index's distinct chords (1,808 on the full index, about 25 KB with the rare
+ * `not-ready` until the index is loaded and its catalog built, then the
+ * catalog — pushed again when a new one is built. One object, built once per
+ * loaded index; its size is the
+ * index's distinct chords (1,808 on the full index, about 75 KB with the rare
  * groups' members), not anything the learner does.
  */
 export const chordCatalog = liveValue("chord.catalog", {

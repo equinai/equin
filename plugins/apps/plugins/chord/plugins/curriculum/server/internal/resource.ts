@@ -3,12 +3,11 @@ import { serveValue } from "@plugins/network/plugins/live/server";
 import {
   _chordIndexRequest,
   _chordIndexState,
-  _chordLoopWindows,
 } from "@plugins/apps/plugins/chord/plugins/song-index/server";
 import { chordCatalog, chordCurriculum } from "../../core";
 import { loadCatalogState } from "./catalog";
 import { loadSelection } from "./state";
-import { _chordCurriculum } from "./tables";
+import { _chordCatalog, _chordCurriculum } from "./tables";
 
 // What the learner has chosen, pushed again on every change: the change feed
 // carries each committed `chord_curriculum` write here (its declared read), and
@@ -22,23 +21,16 @@ export const chordCurriculumServed = serveValue(chordCurriculum, {
   loader: () => loadSelection(db),
 });
 
-// The catalog of the song index. The loader reads the index's two state rows
-// (`chord_index_state`, `chord_index_request`) every time, so a write to either
-// (declared in `reads`) pushes it when a load moves — `not-ready` straight from the status while it
-// runs, the catalog once it lands. The window rows it is built from are out
-// of the change feed (declared as `outsideFeed`) and read only when the index
-// changed (`catalog.ts`).
+// The catalog of the song index, as its build job stored it (`catalog.ts`): the
+// loader reads the index's two state rows and the stored row, so a write to any
+// of them pushes it — `not-ready` while a load runs, the catalog once the build
+// that follows it lands.
 export const chordCatalogServed = serveValue(chordCatalog, {
   source: "db",
   reads: {
-    tables: [_chordIndexState, _chordIndexRequest],
+    tables: [_chordCatalog, _chordIndexState, _chordIndexRequest],
     reason:
-      "the index's two singleton rows: the catalog answers not-ready or is rebuilt when a load moves",
-    outsideFeed: {
-      tables: [_chordLoopWindows],
-      reason:
-        "bulk-loaded index windows, read only when the index identity changed; a load's state row announces the change",
-    },
+      "three singleton rows: the stored catalog, and the index state that says whether it describes the loaded index",
   },
   loader: () => loadCatalogState(),
 });
