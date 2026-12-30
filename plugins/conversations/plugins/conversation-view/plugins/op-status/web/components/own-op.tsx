@@ -11,8 +11,8 @@ import { TimeBar } from "./time-bar";
 
 /**
  * The panel's head: where the conversation's own op stands and since when, how
- * many activities run and wait on the machine, and — folded — the wait it had
- * and its bar, its usual next steps ahead of it. Open, the op is a row of the list like the
+ * many activities run and wait on the machine, and — folded — its step, the
+ * wait it had and its bar, its usual next steps ahead of it. Open, the op is a row of the list like the
  * others, so the head keeps to its line.
  */
 export function OwnOpHead({
@@ -36,6 +36,14 @@ export function OwnOpHead({
         >
           {own.headline}
         </Text>
+        {!open && own.step !== null && (
+          <Text
+            variant="caption"
+            className={cn("tabular-nums text-muted-foreground", rigidClass())}
+          >
+            {own.step}
+          </Text>
+        )}
         <StateIcon state={own.state} slow={own.slow} />
         <Text
           variant="caption"

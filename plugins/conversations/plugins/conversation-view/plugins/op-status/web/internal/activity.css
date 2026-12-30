@@ -122,11 +122,16 @@
   /* `59m 59s` and its icon fit; an hour takes what it needs. */
   min-width: 3.875rem;
 }
+/* The step labels its bar, just after it. The floor holds "checks 219/242", so
+   the bars keep their place as ops move from step to step. */
+.op-step {
+  min-width: 6rem;
+}
 .op-waited > .op-glass {
   margin-inline-end: 5px;
 }
 /* A phone's row is a title over one line of the rest, which has the room. */
-[data-part~="dv.title-cell-subtitle"] .op-waited {
+[data-part~="dv.title-cell-subtitle"] :is(.op-step, .op-waited) {
   min-width: 0;
 }
 /* The sand runs down, then the glass turns over. */
@@ -223,7 +228,8 @@
 }
 
 /* A narrow panel (a column beside others): the title keeps the room. The bars
-   shorten together, so they still compare; under a phone's width the past
+   shorten together, so they still compare, and the step stays in the tooltip
+   (a phone's row has a line for it); under a phone's width the past
    wait stays in the bar and the tooltip only. */
 .op-list {
   container-type: inline-size;
@@ -231,6 +237,12 @@
 @container (max-width: 34rem) {
   .op-list .op-track {
     width: 3rem;
+  }
+  .op-list .op-step {
+    display: none;
+  }
+  .op-list [data-part~="dv.title-cell-subtitle"] .op-step {
+    display: inline;
   }
 }
 @container (max-width: 26rem) {

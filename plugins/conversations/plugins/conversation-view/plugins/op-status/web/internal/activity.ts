@@ -280,6 +280,23 @@ function countedOf(row: OpRow): string | null {
  */
 const COUNTED_PHASE: ReadonlySet<OpPhaseId> = new Set(["checks", "check"]);
 
+/**
+ * Where an op that runs is, in a word and a count: "checks 29/41", "bundle",
+ * or the count alone for a kind with no phases. `null` for one that waits (its
+ * hourglass says it) and when nothing recorded says.
+ */
+function stepNow({ row, phases, current }: OpReading): string | null {
+  if (row.openWait !== null) return null;
+  const { progress } = row;
+  const count = progress === null ? null : `${progress.done}/${progress.total}`;
+  if (phases === null) return count;
+  if (current === null) return null;
+  const label = current.label.toLowerCase();
+  return count !== null && COUNTED_PHASE.has(current.id)
+    ? `${label} ${count}`
+    : label;
+}
+
 const fileName = (path: string): string =>
   path.slice(path.lastIndexOf("/") + 1);
 
@@ -476,6 +493,7 @@ function opActivity(
   return {
     id: row.opId,
     title: titleOf(row, titleBySlug),
+    step: background ? null : stepNow(op),
     total: times.elapsedMs,
     waited: background ? null : pastWaitOf(op),
     state,
@@ -503,6 +521,7 @@ function jobActivity(job: RunningJob, now: number): ActivityRow | null {
   return {
     id: job.id,
     title,
+    step: null,
     total: elapsed,
     waited: null,
     state: "running",
@@ -544,6 +563,8 @@ export function countStates(
 export interface OwnOp {
   /** Where it stands, in a few words: "3rd in line to land". */
   headline: string;
+  /** Where it is, when it runs and the headline does not say: "checks 29/41". */
+  step: string | null;
   state: ActivityState;
   slow: boolean;
   /** How long it has done what it does now. */
@@ -570,6 +591,7 @@ export function readOwnOp(
   const steps = tooltipSteps(op, ops, usual);
   return {
     headline: headlineOf(op, ops),
+    step: isPreparing(op) ? null : stepNow(op),
     state: stateOf(row),
     slow: op.slowAgainstMs !== null,
     elapsed: inStateMs(op),
@@ -589,7 +611,7 @@ export function readOwnOp(
 }
 
 function headlineOf(op: OpReading, ops: readonly OpRow[]): string {
-  const { row, current } = op;
+  const { row } = op;
   const words = KIND_WORDS[row.kind];
   if (row.kind !== "push")
     return row.openWait === null ? words.doing : words.waiting;
@@ -602,8 +624,12 @@ function headlineOf(op: OpReading, ops: readonly OpRow[]): string {
   }
   if (row.grantedAt !== null) return words.doing;
   if (row.openWait !== null) return words.waiting;
-  return current?.id === "prepare" ? "Preparing to push" : words.doing;
+  return isPreparing(op) ? "Preparing to push" : words.doing;
 }
+
+/** A push not in the queue yet, which its headline tells. */
+const isPreparing = ({ row, current }: OpReading): boolean =>
+  row.kind === "push" && row.grantedAt === null && current?.id === "prepare";
 
 /** When an op should be over; `null` when that cannot be said. */
 function estimateOf(

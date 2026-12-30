@@ -404,6 +404,18 @@ describe("the own op", () => {
     expect(said(build(400), [])).toEqual(["Building", null]);
   });
 
+  test("its step, while it runs and the headline does not say it", () => {
+    const checks = { ...holder, progress: { done: 20, total: 41 } };
+    expect(read(checks, [checks])).toMatchObject({ headline: "Pushing", step: "checks 20/41" }); // prettier-ignore
+    expect(rowsOf([checks])[0]!.step).toBe("checks 20/41");
+    expect(read(preparing, [preparing]).step).toBeNull();
+    expect(rowsOf([preparing])[0]!.step).toBe("prepare");
+    // One that waits, and one with no phase and no count.
+    expect(read(first, [holder, first]).step).toBeNull();
+    expect(only({ opId: "t", kind: "test", slug: "a", waited: 0, ran: 9 }).step).toBeNull(); // prettier-ignore
+    expect(only({ opId: "c", kind: "check", slug: "a", waited: 0, ran: 9, progress: { done: 3, total: 41 } }).step).toBe("3/41"); // prettier-ignore
+  });
+
   test("its past wait is told once it runs, never while it waits", () => {
     const ran = op({ opId: "t", kind: "test", slug: "a", waited: 21, ran: 90 });
     expect(read(ran, [ran])).toMatchObject({ elapsed: 90_000, waited: 21_000 });

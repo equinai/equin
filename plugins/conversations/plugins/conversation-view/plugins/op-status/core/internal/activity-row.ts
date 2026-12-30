@@ -107,6 +107,8 @@ export const activityRow = rowKind("op-status.activity-row", {
     title: textField({ label: "Activity", primary: true }),
     /** Everything since it was asked for, waits included: the bar's length. */
     total: durationField({ label: "Since asked for" }),
+    /** Where one that runs is: "checks 29/41"; `null` when nothing says, or it waits. */
+    step: nullable(textField({ label: "Step" })),
     /** The waits behind one that runs; `null` when it had none, or waits now. */
     waited: nullable(durationField({ label: "Waited" })),
     state: enumTextField(ACTIVITY_STATES, {

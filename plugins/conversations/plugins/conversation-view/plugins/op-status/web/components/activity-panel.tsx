@@ -13,6 +13,7 @@ import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/we
 import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import {
   cn,
+  ControlSizeProvider,
   useScrollFade,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
@@ -104,9 +105,9 @@ function timeInk(row: ActivityRow) {
 
 /**
  * How the list's fields present: one line per activity — its title, its time as
- * a bar on the scale all rows share, the wait it had, whether it runs or waits,
- * and since when — with no column header: each reads by itself. The background
- * shows its title and its time alone.
+ * a bar on the scale all rows share, the step it is in, the wait it had, whether
+ * it runs or waits, and since when — with no column header: each reads by
+ * itself. The background shows its title and its time alone.
  */
 export const activityRowPresentation = FieldPresentation.Register({
   owner: activityRow,
@@ -129,6 +130,22 @@ export const activityRowPresentation = FieldPresentation.Register({
           <WithStepsTooltip {...tooltipOf(row)} onRowFocus>
             <TimeBar {...row.bar} />
           </WithStepsTooltip>
+        ),
+    },
+    step: {
+      header: false,
+      width: "max-content",
+      cell: (step) =>
+        step === null ? null : (
+          // The table's rows are compact; the step reads at the size of the times.
+          <ControlSizeProvider size="sm">
+            <Text
+              variant="caption"
+              className="op-step tabular-nums text-faint-foreground"
+            >
+              {step}
+            </Text>
+          </ControlSizeProvider>
         ),
     },
     waited: {

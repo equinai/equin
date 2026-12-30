@@ -29874,8 +29874,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FieldPresentation.Register` "collection:op-status.activity-row"
               - `ThemeEngine.SubTheme` "Activity panel"
               - `queue-actions` "open-conversation" → `OpenConversationAction`
-            - Uses: 54 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md)
-              - `primitives/css/ui-kit` ×8
+            - Uses: 55 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md)
+              - `primitives/css/ui-kit` ×9
               - `network/live/live-state` ×7
               - `primitives/data-view` ×5
               - `network/live` ×4

@@ -23,10 +23,12 @@ waits). The panel's design is the prototype `proto-1798020343-95lt6f`, option
 
 - **Its head** (`OwnOpHead`, `readOwnOp`): where that op stands ("3rd in line to
   land", "Pushing"), whether it runs or waits and since when, and how many
-  activities run and wait on the machine. Folded, it also tells the wait a
-  running op had (open, its row does) and draws the op's bar, its next steps'
+  activities run and wait on the machine. Folded, it also tells a running op's step
+  and the wait it had (open, its row does), and draws its bar, its next steps'
   usual time faint ahead of it.
-- **A row**: title, bar, the wait it had, running or waiting, and how long.
+- **A row**: title, bar, the step it is in while it runs (`stepNow`: "checks
+  29/41"; a narrow panel leaves it to the tooltip), the wait it had, running or
+  waiting, and how long.
 - **Length is time.** Every bar is on one scale, the longest op's (two minutes
   at least), so a long op looks long. Colour is work, amber work far past its
   usual time, grey a wait (or what a waiting op did before).
@@ -189,8 +191,8 @@ The spawn / control-file / panel helpers both share are `e2e/synthetic.ts`.
     - `FieldPresentation.Register` "collection:op-status.activity-row"
     - `ThemeEngine.SubTheme` "Activity panel"
     - `queue-actions` "open-conversation" → `OpenConversationAction`
-  - Uses: 54 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×8
+  - Uses: 55 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×9
     - `network/live/live-state` ×7
     - `primitives/data-view` ×5
     - `network/live` ×4
