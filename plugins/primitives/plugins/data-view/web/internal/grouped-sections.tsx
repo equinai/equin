@@ -26,7 +26,9 @@ import {
   sectionsHoldingRow,
   listedEntries,
   dataPart,
+  drawnRowsOf,
   type DataViewSection,
+  type DrawnRows,
   type GroupEditConfig,
 } from "@plugins/primitives/plugins/data-view/core";
 import {
@@ -84,7 +86,10 @@ export interface GroupedSectionsProps {
    * `row-actions`; using both would put two competing reveal systems — one CSS
    * group, one JS state — on a single row.
    */
-  headerActions?: (section: DataViewSection<unknown>) => ReactNode;
+  headerActions?: (
+    section: DataViewSection<unknown>,
+    drawn: DrawnRows<unknown>,
+  ) => ReactNode;
   /**
    * What a section's header says about it AT REST (`DataViewProps.
    * sectionSummary`) — information, so never hover-revealed, unlike
@@ -272,7 +277,13 @@ export function GroupedSections({
       actionSlot:
         headerActions === undefined
           ? undefined
-          : { action: headerActions(section) },
+          : {
+              // Collapsed, the section draws none of its rows.
+              action: headerActions(
+                section,
+                drawnRowsOf(collapsed ? [] : section.entries),
+              ),
+            },
       summary: sectionSummary?.(section),
       groupEdit,
       drop: canReseat,

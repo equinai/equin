@@ -127,7 +127,7 @@ function MailThreadPaneView() {
     if (row === null || markedFor.current === row.id) return;
     markedFor.current = row.id;
     if (row.unread)
-      run([row.id], { kind: "read", unread: false }, { toast: false });
+      run({ thread: row }, { kind: "read", unread: false }, { toast: false });
   }, [row, run]);
   // Done, Delete and the rest move the thread away: on to the next thread of
   // the list (the one below, else the one above, as j / k step), or back to
@@ -141,7 +141,7 @@ function MailThreadPaneView() {
   const act = (op: MailThreadOp) => {
     if (row === null) return;
     leave?.();
-    run([row.id], op);
+    run({ thread: row }, op);
   };
   const doneLocked =
     row !== null &&

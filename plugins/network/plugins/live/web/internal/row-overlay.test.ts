@@ -88,37 +88,6 @@ describe("overlayRows", () => {
     expect(overlayRows(storeEntries("t-leave"), rows, keyOf, null)).toBe(rows);
   });
 
-  it("predicts every row a `matching` write holds for, in whichever read holds it, on the row as the server sent it", () => {
-    const h = pushRowPatch("t-match", {
-      matching: (r) =>
-        (r.boxes as string[]).includes("inbox") && r.unread === true,
-      columns: new Set(["boxes"]),
-      apply: (r) => ({
-        ...r,
-        boxes: (r.boxes as string[]).filter((b) => b !== "inbox"),
-      }),
-    });
-    const entries = storeEntries("t-match");
-    // Two reads the writer never held: every matching row leaves each.
-    const one = [row("a", ["inbox"]), row("b", ["inbox"], false)];
-    const other = [row("c", ["inbox"]), row("d", ["work"])];
-    expect(overlayRows(entries, one, keyOf, window).map((r) => r.id)).toEqual([
-      "b",
-    ]);
-    expect(overlayRows(entries, other, keyOf, window).map((r) => r.id)).toEqual(
-      ["d"],
-    );
-    // Acked: a row received after it is the server's, matching or not.
-    h.ack();
-    const later = [row("e", ["inbox"])];
-    expect(overlayRows(storeEntries("t-match"), later, keyOf, window)).toBe(
-      later,
-    );
-    expect(
-      overlayRows(storeEntries("t-match"), one, keyOf, window).map((r) => r.id),
-    ).toEqual(["b"]);
-  });
-
   it("leaves a row out of a window its write moves it out of, and changes it elsewhere", () => {
     const rows = [row("a", ["inbox"]), row("b", ["inbox"])];
     const h = archive("t1", ["a"]);

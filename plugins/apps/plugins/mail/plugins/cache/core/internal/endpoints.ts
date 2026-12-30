@@ -23,26 +23,6 @@ export const applyMailThreadOp = defineEndpoint({
   response: MailOpAppliedSchema,
 });
 
-/**
- * One triage op on a whole fold (a bundle row's Done all, Mark all as
- * read): every processed thread of `fold` in the query `where` reads (a
- * `mail.threads` filter over the provider's columns, canonically encoded —
- * the Inbox), dated at or before `through` (epoch ms: the bundle row's date
- * the user saw, so mail arriving meanwhile is left) — exactly what its row
- * counts. Locked threads keep their Done off (`locked`); the undo of every
- * thread acted on, as one.
- */
-export const applyMailFoldOp = defineEndpoint({
-  route: "POST /api/mail/threads/apply-fold",
-  body: z.object({
-    where: z.string().min(1).optional(),
-    fold: z.string().min(1),
-    through: z.number(),
-    op: MailThreadOpSchema,
-  }),
-  response: MailOpAppliedSchema,
-});
-
 // One label's own name: the tag trees' rule (no "/" — on Gmail's side a "/"
 // in a full name IS the nesting, so a typed "yy/xxx" reaches here split: a
 // move under "yy", then this name), under Gmail's length cap.

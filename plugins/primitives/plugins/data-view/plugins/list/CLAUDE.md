@@ -303,8 +303,8 @@ once its value has no rows: a gathered fold's loaded rows (`foldByValue`), a
 headed fold's own read (`useMembersRead`, held by the list for the open
 value — `MembersReader` — and handed to the row), since Mail draws a Done
 at once and the next head comes with the server's answer, a moment the
-list's read holds no row of the value: the anchor stands for it then. `foldBy.renderActions(group)` is its
-hover cluster (`Row`'s `actions`; a press on one never toggles the row). A
+list's read holds no row of the value: the anchor stands for it then. `foldBy.renderActions(group, drawn)`
+is its hover cluster, `drawn` the members it draws — none closed (`Row`'s `actions`; a press on one never toggles the row). A
 fold row is no row to select, step to (j / k), rank or drop on. **An open
 fold row stays pinned** while its members scroll under it — at the same
 `OPEN_ROW_TOP` as an open detail's row (under its section's header, else the

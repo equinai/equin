@@ -13,6 +13,7 @@ import type {
   DataViewReadFailure,
   DataViewSection,
   DataViewTail,
+  DrawnRows,
 } from "@plugins/primitives/plugins/data-view/core";
 import { ThreadsTail } from "./threads-tail";
 import {
@@ -54,7 +55,7 @@ import {
 import { threadRowParts, threadSelection } from "./thread-members";
 import { SectionDoneAll, useMailActions } from "../internal/actions";
 import { mailThreadsStepper } from "../internal/stepper";
-import { sectionDoneAll } from "../internal/done-all";
+import { doneAllTarget } from "../internal/done-all";
 import { THREADS_VIEW } from "../internal/threads-view";
 import { MAIL_OPEN_ROW, openMailView } from "../internal/open-view";
 import { MAIL_MEASURE, mailToolbar } from "./mail-toolbar";
@@ -247,7 +248,11 @@ export function ThreadsSource({
           onEditValues: (row, next) => {
             const add = next.filter((id) => !row.mailboxes.includes(id));
             const remove = row.mailboxes.filter((id) => !next.includes(id));
-            run([row.id], { kind: "labels", add, remove }, { toast: false });
+            run(
+              { thread: row },
+              { kind: "labels", add, remove },
+              { toast: false },
+            );
           },
         },
         unread: { visible: false },
@@ -334,7 +339,10 @@ export function ThreadsSource({
         }
         return { count: summary.count, more: summary.more };
       },
-      renderActions: (group: DataViewFoldGroup<unknown>) => {
+      renderActions: (
+        group: DataViewFoldGroup<unknown>,
+        drawn: DrawnRows<unknown>,
+      ) => {
         const Actions = bundleOf(props(group, false))?.Actions;
         return (
           <>
@@ -343,6 +351,7 @@ export function ThreadsSource({
             )}
             <BundleActions
               group={group}
+              drawn={drawn as DrawnRows<MailThreadRow>}
               mailboxes={mailboxes}
               openView={openView}
             />
@@ -385,8 +394,11 @@ export function ThreadsSource({
 }
 
 /** Each day's Done all, in its header (what it draws; locked threads kept). */
-function doneAllAction(section: DataViewSection<unknown>): ReactNode {
-  const target = sectionDoneAll(section);
+function doneAllAction(
+  _section: DataViewSection<unknown>,
+  drawn: DrawnRows<unknown>,
+): ReactNode {
+  const target = doneAllTarget(drawn as DrawnRows<MailThreadRow>);
   return target === null ? null : <SectionDoneAll target={target} />;
 }
 

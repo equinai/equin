@@ -52,24 +52,10 @@ import {
   type Filterable,
 } from "@plugins/network/plugins/live/plugins/filter/core";
 
-/**
- * Which rows a write predicts: the ones it names (`ids`), or every row
- * `matching` holds for — a write the server makes on a set it works out
- * itself (a mail bundle's Done all: every thread of the bundle, whichever
- * reads hold them), which no caller can list. `matching` is asked of each
- * row as the server sent it, before any prediction.
- */
-export type RowPatchTarget =
-  | { readonly ids: ReadonlySet<string>; readonly matching?: never }
-  | {
-      readonly matching: (row: Readonly<Record<string, unknown>>) => boolean;
-      readonly ids?: never;
-    };
-
 /** One predicted write on some rows of a collection. */
-export type RowPatch = RowPatchTarget & RowPatchEffect;
-
-interface RowPatchEffect {
+export interface RowPatch {
+  /** The rows it predicts, by id. */
+  readonly ids: ReadonlySet<string>;
   /**
    * The filterable columns it changes: a window's filter is re-decided on
    * these only. Empty for a write that moves no row between windows.
@@ -224,18 +210,11 @@ export function useRowPatches(collectionKey: string): readonly Entry[] {
 export type RowPatchEntries = readonly Entry[];
 
 /** The entries that still apply to this row object, oldest first. */
-function applying(
-  entries: RowPatchEntries,
-  id: string,
-  row: Readonly<Record<string, unknown>>,
-  at: number,
-): Entry[] {
+function applying(entries: RowPatchEntries, id: string, at: number): Entry[] {
   let out: Entry[] | null = null;
   for (const e of entries) {
+    if (!e.patch.ids.has(id)) continue;
     if (e.ackedAt !== null && at > e.ackedAt) continue;
-    const { patch } = e;
-    if (patch.ids === undefined ? !patch.matching(row) : !patch.ids.has(id))
-      continue;
     (out ??= []).push(e);
   }
   return out ?? [];
@@ -306,7 +285,7 @@ export function overlayRows<Row>(
   rows.forEach((row, i) => {
     const record = row as Readonly<Record<string, unknown>>;
     const id = keyOf(row, i);
-    const apply = applying(entries, id, record, stampOf(row, i));
+    const apply = applying(entries, id, stampOf(row, i));
     if (apply.length === 0) {
       out?.push(row);
       return;

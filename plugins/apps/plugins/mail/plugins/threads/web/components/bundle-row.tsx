@@ -19,7 +19,11 @@ import { useLive } from "@plugins/network/plugins/live/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
-import type { DataViewFoldGroup } from "@plugins/primitives/plugins/data-view/core";
+import {
+  narrowDrawnRows,
+  type DataViewFoldGroup,
+  type DrawnRows,
+} from "@plugins/primitives/plugins/data-view/core";
 import type {
   MailFoldSummary,
   MailThreadRow,
@@ -44,7 +48,12 @@ import {
   MAIL_DELIVERIES_VIEW,
   MAIL_TRIPS_VIEW,
 } from "../../core";
-import { useMailActions } from "../internal/actions";
+import {
+  doneAllTooltip,
+  useDoneAll,
+  useMailActions,
+} from "../internal/actions";
+import { doneAllTarget } from "../internal/done-all";
 import type { MailboxesState } from "../internal/mailboxes";
 import { MailRowGrid } from "./thread-row";
 
@@ -176,28 +185,26 @@ export function BundleGlyph({ group }: { group: BundleGroup }): ReactNode {
 /**
  * A bundle row's own actions (its hover cluster, the prototype's): ⋯ —
  * Show as a bundle (a label's), Mark all as read, Open as a view (a label:
- * Open label) — and Done all, with Undo. Both act on the WHOLE bundle as its
- * row counts it: every processed thread of it in the Inbox, up to the row's
- * date as drawn (mail arriving meanwhile is left), whether or not the list
- * has loaded it (`runFold`), each one a read holds drawn at once. Locked threads are never in a bundle.
+ * Open label) — and Done all, with Undo. Done all and Mark all as read act on
+ * the conversations the OPEN bundle draws (`drawn`), and are offered only
+ * then: a closed one shows none, and those behind "Show more" are left.
  */
 export function BundleActions({
   group,
+  drawn,
   mailboxes,
   openView,
 }: {
   group: BundleGroup;
+  drawn: DrawnRows<MailThreadRow>;
   mailboxes: MailboxesState;
   openView: (viewId: string, rowId?: string) => void;
 }): ReactNode {
-  const { runFold } = useMailActions();
-  const { head, summary } = bundleHeadOf(group);
+  const { run } = useMailActions();
+  const doneAll = useDoneAll();
   const value = group.valueKey;
-  const target = {
-    fold: value,
-    through: head.date,
-    count: summary.count,
-  };
+  const target = doneAllTarget(drawn);
+  const unread = narrowDrawnRows(drawn, (t) => t.unread);
   const label = labelOfBundle(value);
   const parcel = isParcelId(value);
   const trip = isTripId(value);
@@ -216,18 +223,17 @@ export function BundleActions({
               <DropdownMenuSeparator />
             </>
           ) : null}
-          <DropdownMenuItem
-            disabled={summary.unread === 0}
-            onClick={() =>
-              runFold(
-                { ...target, count: summary.unread },
-                { kind: "read", unread: false },
-              )
-            }
-          >
-            <Icon icon={readIcon} />
-            Mark all as read
-          </DropdownMenuItem>
+          {drawn.rows.length > 0 ? (
+            <DropdownMenuItem
+              disabled={unread.rows.length === 0}
+              onClick={() =>
+                run({ drawn: unread }, { kind: "read", unread: false })
+              }
+            >
+              <Icon icon={readIcon} />
+              Mark all as read
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             onClick={() =>
               // A trip opens in Trips on itself.
@@ -253,12 +259,14 @@ export function BundleActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <IconButton
-        icon={doneAllIcon}
-        label="Done all"
-        tooltip={`Done all: the ${summary.count} conversation${summary.count === 1 ? "" : "s"} in ${group.label}${summary.more ? " Mail has read so far" : ""}`}
-        onClick={() => runFold(target, { kind: "archive" })}
-      />
+      {target === null ? null : (
+        <IconButton
+          icon={doneAllIcon}
+          label="Done all"
+          tooltip={doneAllTooltip(target)}
+          onClick={() => doneAll(target)}
+        />
+      )}
     </>
   );
 }

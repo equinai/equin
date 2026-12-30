@@ -1,3 +1,4 @@
+import type { DrawnRows } from "./drawn-rows";
 import { type ComponentType, type ReactNode } from "react";
 import type {
   Filter,
@@ -1581,13 +1582,17 @@ export interface DataViewFoldByConfig<TRow> {
   /**
    * The fold row's own actions (Mail's bundle: Done all over its members,
    * its ⋯ menu), drawn in the row's hover cluster like a row's item actions;
-   * `null` for a group with nothing to offer. `group.rows` are the value's
-   * rows the VIEW's read holds — under a headed fold its head alone, even
-   * open (its members are another read's) — so an action on the whole value
-   * is the surface's, by the value (the read's `where` ∧ `by` = the value),
-   * never by these rows.
+   * `null` for a group with nothing to offer. `drawn` are the members the
+   * open row draws under it ({@link DrawnRows}): none while it is closed,
+   * more as "Show more" grows them. An action on the value's rows acts on
+   * `drawn` — never on `group.rows`, the rows the VIEW's read holds (under a
+   * headed fold its head alone), nor on the value by name, whose rows the
+   * user was not all shown.
    */
-  renderActions?: (group: DataViewFoldGroup<TRow>) => ReactNode;
+  renderActions?: (
+    group: DataViewFoldGroup<TRow>,
+    drawn: DrawnRows<TRow>,
+  ) => ReactNode;
   /**
    * The fold row's body in the surface's own row layout — for a surface whose
    * rows draw themselves (`viewOptions.list.renderRow`), so the fold row
@@ -2113,7 +2118,10 @@ export interface DataViewRenderProps<TRow> {
   groupEdit?: GroupEditConfig;
   /** `DataViewProps.headerActions`: a section-scoped affordance in each group
    *  header's hover cluster (`GroupedSectionsProps.headerActions`). */
-  headerActions?: (section: DataViewSection<unknown>) => ReactNode;
+  headerActions?: (
+    section: DataViewSection<unknown>,
+    drawn: DrawnRows<unknown>,
+  ) => ReactNode;
   /** `DataViewProps.sectionSummary`: each group header's trailing cluster at
    *  rest (`GroupedSectionsProps.sectionSummary`). */
   sectionSummary?: (section: DataViewSection<unknown>) => ReactNode;
@@ -3131,11 +3139,15 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    * a "⋯" menu); `null` for a section with nothing to offer. Drawn by the
    * views rendering through `GroupedSections`.
    *
-   * An action acts on what the section draws — its `entries` — and never on
-   * rows not loaded: there is no way to name a section's unloaded rows, so an
-   * action cannot reach a row the user never saw.
+   * An action on the section's rows acts on `drawn`: the rows its open body
+   * draws on their own — none while it is collapsed ({@link DrawnRows}).
+   * `section.entries` are there collapsed or not: read them to describe the
+   * section, never to act on its rows.
    */
-  headerActions?: (section: DataViewSection<unknown>) => ReactNode;
+  headerActions?: (
+    section: DataViewSection<unknown>,
+    drawn: DrawnRows<unknown>,
+  ) => ReactNode;
   /**
    * What each group header says about its section AT REST, trailing its
    * label run (the `+a −d` sums of a section of changed files); `null` for a

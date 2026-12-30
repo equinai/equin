@@ -48,9 +48,8 @@ below (the reader alone, ← back to the list), the stack on a phone.
   `foldSummary` holds the bundle's count, unread count and senders over
   every thread Mail has processed of the Inbox — "+" while the Inbox query's
   coverage does not reach the provider's end. Scrolling processes older mail
-  and the counts grow; a refill never trickles mail into a bundle row (the
-  2026-12-03 report: Going out "2+" refilled one thread per Done all, ~300
-  behind it). Opened, the bundle reads its own threads (`fold = <bundle>`,
+  and the counts grow; a refill never trickles mail into a bundle row's count
+  (the 2026-12-03 report: Going out "2+", ~300 behind it). Opened, the bundle reads its own threads (`fold = <bundle>`,
   paged in the group, "Show more"). A mail is in the Inbox OR its bundle
   (one row set).
   A bundled label is a bundle value (`l:<id>`, the thread's `bundle`), and
@@ -88,11 +87,9 @@ below (the reader alone, ← back to the list), the stack on a phone.
   name and count where a sender is, "N new" and who wrote where a subject
   is, a faint chevron among the marks, its newest mail's time where a time
   is; open, it lifts out of its day's card (DataView's fold lift); hover — ⋯ (Show as a bundle for a label, Mark all
-  as read, Open as a view / Open label) and **Done all** (✓✓): Done on
-  the WHOLE bundle — exactly what its count counts, every processed thread
-  of it up to the row's date as drawn (mail arriving meanwhile is left),
-  loaded or not — through `runFold` (`POST /api/mail/threads/apply-fold`),
-  one toast with Undo. Mark all as read acts on the same threads.
+  as read, Open as a view / Open label) and **Done all** (✓✓). Done all and
+  Mark all as read act on the conversations the OPEN bundle draws, and are
+  offered only while it is open ("A bundle's Done all" below).
 - **Bundle views** (`MAIL_BUNDLE_VIEWS`, `bundle-<id>`): one locked view per
   built-in bundle but Direct — every thread of the bundle, Done included,
   never spam or trash (the bin rule and the bundle, locked; the user's call,
@@ -192,21 +189,21 @@ below (the reader alone, ← back to the list), the stack on a phone.
   server answers, each thread as the cache held it). A failed send raises an
   error toast; nothing reverts silently. Actions take thread ids — the
   selection bar never reads the selected threads' rows.
-- **A day's Done all** (each day section's header, the prototype's ✓✓):
-  `doneAllTarget(drawnThreads(section.entries))` — **only the rows drawn on
-  their own** in the section (its rows and attached rows), **never a bundle
-  row nor anything inside it** (the user's rule: a bundle is cleared by its
-  own Done all). Of those, the threads whose action is Done; locked ones left
-  out (counted in the toast). Never a thread the list has not loaded. Sent
-  as ids through `run` (`POST /api/mail/threads/apply`, 1,000 per call),
-  drawn at once, toast with Undo ("12 marked done · 2 locked kept"). Offered
-  only while that set is not empty.
-- **A bundle's Done all** (its row's ✓✓): the whole bundle, server-side
-  (above). Drawn at once on every row any read holds of it — the bundle's
-  row and, open, all its threads — by the server's rule as a `writeRows`
-  `matching` (in the Inbox, `fold` = the bundle, dated at or before the
-  row's date), never a list of ids: the Inbox read holds only the bundle's
-  head, so a list marked the head first and the rest on the server's answer.
+- **Done all acts on the conversations shown, never on hidden ones** (the
+  user's rule, 2026-12-30, replacing the whole-bundle Done all of 12-04). It
+  is the API's shape: `run(target, op)` takes one thread, the ticked ones, or
+  `DrawnRows` (data-view), the rows a day or a bundle draws, which only
+  DataView makes; no endpoint takes a bundle or a view.
+  `doneAllTarget(drawn)` keeps those whose action is Done, locked ones left
+  out (counted in the toast); `null`: not offered. Sent as ids (`POST
+  /api/mail/threads/apply`, 1,000 per call), drawn at once, toast with Undo.
+  - **A day's** (each day section's header): the rows drawn on their own in
+    it, never a bundle row nor anything inside it; none while the day is
+    collapsed.
+  - **A bundle's** (its row's ✓✓): the threads the open bundle lists, those
+    scrolled off screen included, those behind "Show more" not. Closed, it
+    lists none: no Done all. With more behind them, the next page moves in
+    and the bundle stays open.
 - **Lock** (`mail/pins`, the `locked` column): the hover Lock / Unlock, only
   where the thread's action is Done (the Inbox). A locked thread's Done is
   off — its row's and the reader's Done disabled, `e` and the fact card's

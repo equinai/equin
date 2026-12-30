@@ -1,8 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import type { DataViewRowEntry } from "@plugins/primitives/plugins/data-view/core";
+import {
+  drawnRowsOf,
+  type DataViewRowEntry,
+  type DrawnRows,
+} from "@plugins/primitives/plugins/data-view/core";
 import type { MailThreadRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import { roleMailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core";
-import { doneAllTarget, drawnThreads } from "./done-all";
+import { doneAllTarget } from "./done-all";
 
 const inbox = roleMailboxId("inbox");
 
@@ -23,50 +27,25 @@ const row = (t: MailThreadRow): DataViewRowEntry<unknown> => ({
   key: t.id,
 });
 
-/** A bundle (fold) row over its loaded members, as data-view's fold-by builds it. */
-function bundle(members: MailThreadRow[]): DataViewRowEntry<unknown> {
-  return {
-    row: members[0],
-    key: "fold:bundle:code",
-    children: members.map(row),
-    foldGroup: {
-      fieldId: "bundle",
-      valueKey: "code",
-      label: "Code",
-      count: members.length,
-      more: true,
-      rows: members,
-      head: members[0],
-    },
-  };
-}
+const target = (threads: MailThreadRow[]) =>
+  doneAllTarget(
+    drawnRowsOf(threads.map(row)) as unknown as DrawnRows<MailThreadRow>,
+  );
 
-describe("a day's Done all marks only the rows drawn on their own", () => {
-  it("a day's: its rows and the rows attached beneath them, never a bundle row nor its members", () => {
-    const entries: DataViewRowEntry<unknown>[] = [
-      row(thread("t1")),
-      { ...row(thread("t2")), children: [row(thread("t2a"))] },
-      bundle([thread("b1"), thread("b2")]),
-    ];
-    expect(drawnThreads(entries).map((t) => t.id)).toEqual(["t1", "t2", "t2a"]);
-    expect(doneAllTarget(drawnThreads(entries))?.ids).toEqual([
-      "t1",
-      "t2",
-      "t2a",
-    ]);
-  });
-
+describe("a Done all marks only conversations drawn", () => {
   it("leaves locked threads and threads already out of the Inbox, counting the locked", () => {
-    const target = doneAllTarget([
+    const t = target([
       thread("a"),
       thread("p", { locked: true }),
       thread("done", { mailboxes: [] }),
     ]);
-    expect(target).toEqual({ ids: ["a"], lockedKept: 1 });
+    expect(t?.drawn.rows.map((r) => r.id)).toEqual(["a"]);
+    expect(t?.lockedKept).toBe(1);
   });
 
   it("offers nothing when nothing drawn is in the Inbox and unlocked", () => {
-    expect(doneAllTarget([])).toBeNull();
-    expect(doneAllTarget([thread("p", { locked: true })])).toBeNull();
+    // A closed bundle, a collapsed day: no row is drawn.
+    expect(target([])).toBeNull();
+    expect(target([thread("p", { locked: true })])).toBeNull();
   });
 });

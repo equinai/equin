@@ -1013,12 +1013,12 @@ Drawn by the list through `GroupedSections`:
 - A click still collapses (4px activation); the header's `headerActions` and
   the name field stop the press.
 
-`DataViewProps.headerActions?: (section) => ReactNode` threads a consumer's
+`DataViewProps.headerActions?: (section, drawn) => ReactNode` threads a consumer's
 per-section affordance (a `+`, a `⋯` menu) to `GroupedSections` (list).
 
 ### `headerActions` — one affordance, scoped to one section
 
-`headerActions?: (section) => ReactNode` renders in the header's trailing cluster
+`headerActions?: (section, drawn) => ReactNode` renders in the header's trailing cluster
 (the nested table's `groupFoldAction`); `null` for a section with nothing to
 offer right now.
 
@@ -1031,10 +1031,13 @@ offer right now.
   once nothing is left to mark) never resizes the header and jumps every row
   below it. A view without `headerActions` has no slot: its headers are their
   label line, as before.
-- **It acts on what the section draws** — `section.entries` — never on rows not
-  loaded: nothing names a section's unloaded rows, so an action cannot reach a
-  row the user never saw. An action over "everything in this group" is an
-  action over the entries shown.
+- **It acts on what the section draws** — `drawn`, a `DrawnRows`
+  (`core/internal/drawn-rows.ts`): the rows of its own its open body draws,
+  none while it is collapsed. A bulk action takes `DrawnRows`, never ids or a
+  value's name, so a list of rows made elsewhere is a type error; narrow one
+  with `narrowDrawnRows`. `drawnRowsOf(entries)` makes one: DataView's own
+  renderers only. `section.entries` holds the rows collapsed or not: for
+  describing the section, never for acting on it.
 - No click guard needed (`RowActions` stops propagation).
 - Not `hover-reveal` (that primitive defers to `row-actions` for row-action
   clusters).
@@ -1324,7 +1327,8 @@ fold line.
   takes, list CLAUDE.md "Row members"). Open,
   it stands on its anchor while that read has members — a moment where the
   list's read has no row of the value (its head drawn done at once, the next
-  head still on its way) — and leaves once the read is empty (list
+  head still on its way) — and leaves once the read is empty with nothing
+  more to load (list
   CLAUDE.md, "Fold rows"). Mail's Inbox bundles.
 - **Only a view declaring `foldsBy`** (the list) gets it: elsewhere the host
   drops the rule (its `keep` alone would fold the rest behind a line) and
@@ -1333,8 +1337,9 @@ fold line.
   `renderSummary(group)` — more on the fold row (Mail's peek and senders);
   `openAsView(group)` — the "Open <value> as a view" row at the end of an open
   fold row while `more` (absent: not offered);
-  `renderActions(group)` — the fold row's own hover cluster (Mail's bundle
-  Done all), `null` for a group with nothing to offer; `renderRow(group,
+  `renderActions(group, drawn)` — the fold row's own hover cluster (Mail's
+  bundle Done all), `null` for a group with nothing to offer; `drawn`
+  (`DrawnRows`) are the members it draws, none while closed; `renderRow(group,
   { open })` — the whole body in the surface's own row layout, for a surface
   drawing its rows by `renderRow`, so the fold row lines up with them (Mail's
   bundle row, on the thread row's grid; beside `renderSummary` it throws);
@@ -3905,6 +3910,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewViewOptions`
     - `DataViewViewportSink`
     - `DataViewVisibleRows`
+    - `DrawnRows`
     - `FieldCollectionRowRead`
     - `FieldDef`
     - `FieldGrouping`
@@ -4029,6 +4035,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `dataPart`
     - `defineDataView`
     - `deriveLinkedHover`
+    - `drawnRowsOf`
     - `entryRowKey`
     - `exactCount`
     - `fieldOverrides`
@@ -4047,6 +4054,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `isSectionsToolbar`
     - `listedEntries`
     - `membersRead`
+    - `narrowDrawnRows`
     - `nextDetailEntry`
     - `nextLinkedHover`
     - `optionDescendants`

@@ -614,33 +614,4 @@ describe("mail cache: folds (one head row per bundle, standing for the whole bun
       h.f.calls.slice(calls).filter((c) => c.method === "listMessages"),
     ).toEqual([]);
   });
-
-  test("Done on a fold marks every processed member up to the date drawn, newer mail left", async () => {
-    const h = harness(new Set(), undefined, [], false, true);
-    const all = await h.cache.window(win(inbox, 30));
-    const t24 = all.find((r) => r.id === "t24")!;
-    const done = await h.cache.applyFold(
-      { where: inbox, fold: "code", through: t24.date },
-      { kind: "archive" },
-    );
-    expect(done.locked).toEqual([]);
-    expect(new Set(done.undo.flatMap((u) => u.ids))).toEqual(
-      new Set(CODE.slice(1)),
-    );
-    const left = (await h.cache.window(win(inbox, 30))).map((r) => r.id);
-    expect(left).toContain("t27");
-    expect(left).toContain("t15");
-    for (const id of CODE.slice(1)) expect(left).not.toContain(id);
-  });
-
-  test("a fold's op names the base query only: a residual is refused", async () => {
-    const h = harness(new Set(), undefined, [], false, true);
-    await h.cache.window(win(inbox, 5));
-    await expect(
-      h.cache.applyFold(
-        { where: codeFold, fold: "code", through: new Date() },
-        { kind: "archive" },
-      ),
-    ).rejects.toThrow(/base query/);
-  });
 });

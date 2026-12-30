@@ -1,3 +1,8 @@
+export {
+  drawnRowsOf,
+  narrowDrawnRows,
+  type DrawnRows,
+} from "./internal/drawn-rows";
 export { rowsQueryOf } from "./internal/rows-query";
 export { optionsWindow } from "./internal/options-window";
 export type { FieldOptionsWindow } from "./internal/options-window";

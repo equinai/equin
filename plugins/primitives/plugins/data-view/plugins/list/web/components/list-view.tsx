@@ -564,8 +564,9 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
   const foldMembersSource = props.foldMembers ?? null;
   const [membersRead, setMembersRead] = useState<HeldMembersRead | null>(null);
   // An anchor stands while its value has rows: a headed value's are its own
-  // read's (once that read is empty — every member done — the fold row
-  // leaves); a gathered value's are the loaded ones (`foldByValue`).
+  // read's (once that read is empty with nothing more to load — every member
+  // done — the fold row leaves; empty with more behind it, the loaded ones
+  // were all marked done and the next are on their way); a gathered value's are the loaded ones (`foldByValue`).
   const anchorInEffect =
     foldAnchor !== null &&
     !(
@@ -573,7 +574,8 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
       membersRead !== null &&
       membersRead.key === foldAnchor.value &&
       membersRead.read.status === "ready" &&
-      membersRead.read.data.length === 0
+      membersRead.read.data.length === 0 &&
+      !membersRead.read.canGrow
     )
       ? foldAnchor
       : null;

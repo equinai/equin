@@ -639,11 +639,6 @@ once — the paged window reads (`use-pages.ts`), id sets, row reads and an
 `all` set's reads (drawn inside the selector, before the caller's slice, so a
 sliced read still re-renders only when its slice moves):
 
-- the rows are the ones the write names (`ids`) or every row `matching`
-  holds for (asked of the row as the server sent it) — a write the server
-  makes on a set it works out itself, which no caller can list: Mail's
-  bundle Done all, whose bundle row's read holds only the bundle's head
-  while the open bundle's threads are another read's;
 - each named row as `apply` leaves it (pure — the same reducer the server
   runs, from the consumer's `core/`) — or, when `apply` answers `null`, the
   row taken out of the collection's set on every read (an id read included):

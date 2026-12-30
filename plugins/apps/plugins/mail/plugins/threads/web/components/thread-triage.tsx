@@ -45,7 +45,7 @@ export function MailBulkActions({ inTrash }: { inTrash: boolean }): ReactNode {
   const { selectedIds, clearAll } = useMultiSelect();
   return (
     <BulkThreadActions
-      ids={[...selectedIds]}
+      ticked={selectedIds}
       inTrash={inTrash}
       clear={clearAll}
     />

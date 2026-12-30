@@ -20,15 +20,9 @@ import {
   type MailMark,
 } from "@plugins/apps/plugins/mail/plugins/pins/core";
 import {
-  encodeFilter,
-  matchesFilter,
-} from "@plugins/network/plugins/live/plugins/filter/core";
-import {
-  applyMailFoldOp,
   applyMailOp,
   applyMailThreadOp,
   mailAccountStatus,
-  mailInboxView,
   type MailOpApplied,
   inMailTrash,
   mailOpColumns,
@@ -47,6 +41,7 @@ import {
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { resortMailThread } from "@plugins/apps/plugins/mail/plugins/sorting/core";
 import { useMailLabelSource } from "./label-source";
+import type { DrawnRows } from "@plugins/primitives/plugins/data-view/core";
 import type { DoneAllTarget } from "./done-all";
 
 const labelIcon = symbol("label");
@@ -127,7 +122,7 @@ function sentence(op: MailThreadOp, n: number): string {
 }
 
 /**
- * Triage, as the Mail list and reader call it: `run(ids, op)` draws the op
+ * Triage, as the Mail list and reader call it: `run(target, op)` draws the op
  * at once on every read of `mail.threads` (the row leaves each view it no
  * longer belongs in — `writeRows`, the same reducer the server writes),
  * sends it, and raises a toast with Undo — the inverse ops the server
@@ -135,13 +130,12 @@ function sentence(op: MailThreadOp, n: number): string {
  * nothing reverts silently.
  */
 export function useMailActions(): {
-  run: (ids: readonly string[], op: MailThreadOp, opts?: RunOptions) => void;
-  runFold: (target: FoldTarget, op: MailThreadOp) => void;
+  run: (target: MailOpTarget, op: MailThreadOp, opts?: RunOptions) => void;
   mark: (id: string, mark: MailMark, on: boolean) => void;
 } {
   const fetchEndpoint = useFetchEndpoint();
   const toast = useToast();
-  // One apply takes 1,000 threads at most: more (a whole bundle's Undo) go
+  // One apply takes 1,000 threads at most: more (a list scrolled far) go
   // in batches, answered as one.
   const applyIds = async (
     ids: readonly string[],
@@ -175,49 +169,16 @@ export function useMailActions(): {
       variant: "error",
     });
   const run = (
-    ids: readonly string[],
+    target: MailOpTarget,
     op: MailThreadOp,
     opts: RunOptions = {},
   ) => {
+    const ids = targetIds(target);
     if (ids.length === 0) return;
     const sent = send(ids, op);
     sent.catch(failed);
     if (opts.toast === false) return;
     report(sent, op, ids.length, opts.lockedKept ?? 0);
-  };
-  /**
-   * One op on a whole fold (a bundle row's Done all): the server acts on
-   * every processed thread of it up to `through`, and every row any read
-   * holds of those (the bundle's row, its threads while it is open) is drawn
-   * done at once — by the server's own rule, never a list of the rows a
-   * caller happens to hold (the bundle row's read holds only its head: the
-   * open bundle's threads used to wait for the server's answer).
-   */
-  const runFold = (target: FoldTarget, op: MailThreadOp) => {
-    const through = target.through.getTime();
-    const sent = writeRows(mailThreads, {
-      matching: (row) =>
-        row.fold === target.fold &&
-        row.date.getTime() <= through &&
-        matchesFilter(row, mailInboxView.where, mailThreads.filterable),
-      columns: mailOpColumns(op),
-      apply: (row) => applyMailOp(row, op),
-      send: () =>
-        fetchEndpoint(
-          applyMailFoldOp,
-          {},
-          {
-            body: {
-              where: encodeFilter(mailInboxView.where, mailThreads.filterable)!,
-              fold: target.fold,
-              through,
-              op,
-            },
-          },
-        ),
-    });
-    sent.catch(failed);
-    report(sent, op, target.count, 0);
   };
   /** The op's toast (with Undo), said again once the server names locked threads. */
   const report = (
@@ -276,21 +237,26 @@ export function useMailActions(): {
         fetchEndpoint(setMailPin, {}, { body: { threadId: id, mark, on } }),
     }).catch(failed);
   };
-  return { run, runFold, mark };
+  return { run, mark };
 }
 
 /** Threads one apply call takes at most (`applyMailThreadOp`'s bound). */
 const APPLY_BATCH_MAX = 1_000;
 
 /**
- * A fold's op target (`runFold`): the Inbox's processed threads of `fold`
- * dated at or before `through` (the bundle row's date as drawn), `count` of
- * them as its row says.
+ * What an op acts on: one thread, the threads the user ticked, or the rows a
+ * day or an open bundle draws. There is no arm for "a bundle" or "a view":
+ * nothing here can name a conversation the user was not shown.
  */
-export interface FoldTarget {
-  fold: string;
-  through: Date;
-  count: number;
+export type MailOpTarget =
+  | { readonly thread: Pick<MailThreadRow, "id"> }
+  | { readonly ticked: ReadonlySet<string> }
+  | { readonly drawn: DrawnRows<MailThreadRow> };
+
+function targetIds(target: MailOpTarget): readonly string[] {
+  if ("thread" in target) return [target.thread.id];
+  if ("ticked" in target) return [...target.ticked];
+  return target.drawn.rows.map((t) => t.id);
 }
 
 /** How `run` reports an op. */
@@ -304,8 +270,14 @@ interface RunOptions {
 /** A Done all: its target marked Done, with Undo ("12 marked done · 2 locked kept"). */
 export function useDoneAll(): (target: DoneAllTarget) => void {
   const { run } = useMailActions();
-  return (target) =>
-    run(target.ids, { kind: "archive" }, { lockedKept: target.lockedKept });
+  return ({ drawn, lockedKept }) =>
+    run({ drawn }, { kind: "archive" }, { lockedKept });
+}
+
+/** What a Done all will do, in words: exactly the conversations shown. */
+export function doneAllTooltip({ drawn }: DoneAllTarget): string {
+  const n = drawn.rows.length;
+  return `Done all: the ${n === 1 ? "conversation" : `${n} conversations`} shown`;
 }
 
 /** A day section's Done all (the prototype's, in the section header), with Undo. */
@@ -316,7 +288,11 @@ export function SectionDoneAll({
 }): ReactNode {
   const doneAll = useDoneAll();
   return (
-    <Button variant="ghost" onClick={() => doneAll(target)}>
+    <Button
+      variant="ghost"
+      tooltip={doneAllTooltip(target)}
+      onClick={() => doneAll(target)}
+    >
       <Icon icon={doneAllIcon} />
       Done all
     </Button>
@@ -403,7 +379,7 @@ export function ThreadActions({
   const leave = (op: MailThreadOp) => {
     // Leave first: the reader steps on over the list as it was drawn.
     onLeave?.();
-    run([row.id], op);
+    run({ thread: row }, op);
   };
   const primaryTooltip = locked
     ? `Locked: unlock it to mark it ${primary.label.toLowerCase()}`
@@ -419,7 +395,7 @@ export function ThreadActions({
           onClick={() => mark(row.id, "locked", !locked)}
         />
       ) : null}
-      <LabelPicker ids={[row.id]} selected={row.mailboxes} />
+      <LabelPicker target={{ thread: row }} selected={row.mailboxes} />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={<IconButton icon={moreIcon} label="More actions" />}
@@ -429,7 +405,7 @@ export function ThreadActions({
             <DropdownMenuItem
               onClick={() =>
                 run(
-                  [row.id],
+                  { thread: row },
                   { kind: "read", unread: !row.unread },
                   { toast: false },
                 )
@@ -490,22 +466,22 @@ export function ThreadActions({
 }
 
 /**
- * The selection bar's actions over the checked threads (`ids`): Done, Label,
+ * The selection bar's actions over the checked threads (`ticked`): Done, Label,
  * Mark as read, Delete — Restore in the trash — then the selection cleared.
  */
 export function BulkThreadActions({
-  ids,
+  ticked,
   inTrash,
   clear,
 }: {
-  ids: readonly string[];
+  ticked: ReadonlySet<string>;
   /** The view is the trash: Restore in place of Delete. */
   inTrash: boolean;
   clear: () => void;
 }): ReactNode {
   const { run } = useMailActions();
   const act = (op: MailThreadOp) => {
-    run(ids, op);
+    run({ ticked }, op);
     clear();
   };
   return (
@@ -515,11 +491,11 @@ export function BulkThreadActions({
         label="Done"
         onClick={() => act({ kind: "archive" })}
       />
-      <LabelPicker ids={ids} />
+      <LabelPicker target={{ ticked }} />
       <IconButton
         icon={readIcon}
         label="Mark as read"
-        onClick={() => run(ids, { kind: "read", unread: false })}
+        onClick={() => run({ ticked }, { kind: "read", unread: false })}
       />
       {inTrash ? (
         <IconButton
@@ -550,10 +526,10 @@ export function BulkThreadActions({
  * pick takes it off all again.
  */
 export function LabelPicker({
-  ids,
+  target,
   selected,
 }: {
-  ids: readonly string[];
+  target: Exclude<MailOpTarget, { drawn: unknown }>;
   /**
    * The thread's labels (it is one thread, read live), or absent for a
    * selection, whose labels the picker tracks itself.
@@ -575,7 +551,7 @@ export function LabelPicker({
         if (id === null) return;
         const on = has.includes(id);
         run(
-          ids,
+          target,
           on
             ? { kind: "labels", add: [], remove: [id] }
             : { kind: "labels", add: [id], remove: [] },

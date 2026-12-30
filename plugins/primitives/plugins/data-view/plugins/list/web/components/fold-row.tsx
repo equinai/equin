@@ -24,6 +24,7 @@ import {
 } from "@plugins/primitives/plugins/data-view/web";
 import {
   dataPart,
+  drawnRowsOf,
   foldGroupExpandKey,
   heldRowKeysProps,
   type ListedEntries,
@@ -110,7 +111,6 @@ export function FoldRow({
     );
   }
   const openAsView = foldBy?.openAsView;
-  const actions = foldBy?.renderActions?.(group) ?? null;
   // A stop of the DataView's focus group, like every row: Enter / Space
   // open and close it, the arrows walk on into its members.
   const rowStop = useDataViewRowStop(entry.key, onToggle);
@@ -143,6 +143,11 @@ export function FoldRow({
   // closed too, so a row folding away keeps its body (the fold mounts
   // nothing once closed).
   const opensOnto = foldBy?.renderOpen?.(group);
+  // The members drawn under it: what its actions may act on.
+  const drawn = drawnRowsOf(
+    open && opensOnto?.members !== false ? members : EMPTY_MEMBERS,
+  );
+  const actions = foldBy?.renderActions?.(group, drawn) ?? null;
   const stack = (
     <Stack
       gap="none"

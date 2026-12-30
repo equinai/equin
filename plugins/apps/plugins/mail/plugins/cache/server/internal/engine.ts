@@ -559,9 +559,6 @@ function namesFold(residual: Filter | undefined): boolean {
  */
 const FOLD_SCAN_CHUNK = 500;
 
-/** Threads one `apply` takes at most (`applyMailThreadOp`'s own bound): a fold's op runs in batches of it. */
-const APPLY_BATCH_MAX = 1_000;
-
 /** Every column the cache answers itself: the provider's query columns and the derived ones. */
 const MAIL_THREAD_COLUMNS = { ...MAIL_QUERY_COLUMNS, ...MAIL_DERIVED_COLUMNS };
 
@@ -4928,52 +4925,6 @@ export function createMailCache(deps: MailCacheDeps) {
     });
   }
 
-  /**
-   * One op on a whole fold: every processed member of `fold` in the query
-   * `where` reads (the base query a folded window folds, the Inbox) whose
-   * date is at or before `through` — the head's date the user saw, so mail
-   * arriving meanwhile is left — exactly what that head counts
-   * (`foldsOf`). Through `apply` 1,000 threads at a time (locked ones
-   * kept, answered in `locked`), the undos of every batch as one.
-   */
-  async function applyFold(
-    target: { where: Filter | undefined; fold: string; through: Date },
-    op: MailThreadOp,
-  ): Promise<MailOpApplied> {
-    const a = await account();
-    const mailboxes = await mailboxesOf(a);
-    const split = splitWindowWhere({ limit: 0, where: target.where });
-    if (split.kind === "mixed" || split.residual !== undefined) {
-      throw deps.refuse(
-        "filter-refused",
-        "A fold's op names the base query it folds (the provider's own columns only), not a residual.",
-      );
-    }
-    const compiled = a.definition.compileQuery(split.provider as MailQuery, {
-      mailboxes,
-    });
-    if (compiled.kind === "refused") {
-      const r = compiled.refusal;
-      throw deps.refuse(
-        "filter-refused",
-        `${r.message} (rule: ${r.column} ${r.op}, ${r.reason})`,
-      );
-    }
-    if (compiled.kind === "nothing") return { undo: [], locked: [] };
-    const qr = await queryRow(a, compiled.providerQuery, split.provider);
-    const entry = (await foldsOf(a.id, qr)).byValue.get(target.fold);
-    const ids = (entry?.members ?? [])
-      .filter((m) => m.at.getTime() <= target.through.getTime())
-      .map((m) => m.id);
-    const out: MailOpApplied = { undo: [], locked: [] };
-    for (let i = 0; i < ids.length; i += APPLY_BATCH_MAX) {
-      const r = await apply(ids.slice(i, i + APPLY_BATCH_MAX), op);
-      out.undo.push(...r.undo);
-      out.locked.push(...r.locked);
-    }
-    return out;
-  }
-
   async function applyHeld(
     a: Account,
     ids: readonly string[],
@@ -5561,7 +5512,6 @@ export function createMailCache(deps: MailCacheDeps) {
     accountId: async (): Promise<string> => (await account()).id,
     sender,
     apply,
-    applyFold,
     applyAtProvider,
     restoreThreads,
     createLabel,

@@ -1,18 +1,14 @@
 import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-core/core";
 import { ConfigV2 } from "@plugins/config_v2/server";
 import {
-  applyMailFoldOp,
   applyMailThreadOp,
   createMailLabel,
   deleteMailLabel,
   mailAccountConfig,
   mailCacheConfig,
-  mailThreads,
   updateMailLabel,
 } from "../core";
-import { decodeFilter } from "@plugins/network/plugins/live/plugins/filter/core";
-import { ResourceRefusal } from "@plugins/network/plugins/live/plugins/resource-protocol/core";
-import { HttpError, implement } from "@plugins/infra/plugins/endpoints/server";
+import { implement } from "@plugins/infra/plugins/endpoints/server";
 import { refusedAs400 } from "./internal/label-routes";
 import { cacheTableExclusions } from "./internal/declarations";
 import {
@@ -80,27 +76,6 @@ export default {
     [applyMailThreadOp.route]: implement(applyMailThreadOp, ({ body }) =>
       cache.apply(body.ids, body.op),
     ),
-    [applyMailFoldOp.route]: implement(applyMailFoldOp, async ({ body }) => {
-      try {
-        return await cache.applyFold(
-          {
-            where:
-              body.where === undefined
-                ? undefined
-                : decodeFilter(body.where, mailThreads.filterable),
-            fold: body.fold,
-            through: new Date(body.through),
-          },
-          body.op,
-        );
-      } catch (err) {
-        // A read the provider refuses (not connected, a rule it cannot
-        // run, a residual named): the caller's to fix, said so.
-        if (err instanceof ResourceRefusal)
-          throw new HttpError(400, err.message);
-        throw err;
-      }
-    }),
     [createMailLabel.route]: implement(createMailLabel, ({ body }) =>
       refusedAs400(async () => ({ id: await cache.createLabel(body) })),
     ),

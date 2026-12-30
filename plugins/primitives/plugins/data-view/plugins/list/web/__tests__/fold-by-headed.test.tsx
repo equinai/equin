@@ -34,11 +34,11 @@ type Row = { id: string; bundle: string | null; head: boolean | null };
 let membersOfCode: Row[] = [];
 let membersRead: LiveListResult<unknown> = readOf([]);
 
-function readOf(rows: Row[]): LiveListResult<unknown> {
+function readOf(rows: Row[], canGrow = false): LiveListResult<unknown> {
   return {
     status: "ready",
     data: rows,
-    canGrow: false,
+    canGrow,
     growing: false,
     loadMore: () => {},
     refetch: async () => {},
@@ -124,6 +124,11 @@ function renderList(rows: Row[]): (rows: Row[]) => void {
         count: row.bundle === "code" ? membersOfCode.length : 1,
         more: false,
       }),
+      // What an action on the row is handed: the members it draws.
+      renderActions: (group, drawnMembers) => {
+        handed[group.valueKey] = drawnMembers.rows.map((r) => r.id);
+        return null;
+      },
     },
     foldMembers: MEMBERS_SOURCE,
     // The read's order (by id), as a live source gives it.
@@ -151,10 +156,13 @@ const codeLeaving = () => codeRow()!.closest("[inert]") !== null;
 const before = (x: string, y: string) =>
   drawn().indexOf(x) !== -1 && drawn().indexOf(x) < drawn().indexOf(y);
 
+/** The rows each fold row last handed its actions. */
+const handed: Record<string, string[]> = {};
+
 /** Set the value's read of `code` (a new answer). */
-function readCode(rows: Row[]): void {
+function readCode(rows: Row[], canGrow = false): void {
   membersOfCode = rows;
-  membersRead = readOf(rows);
+  membersRead = readOf(rows, canGrow);
 }
 
 afterEach(() => {
@@ -205,5 +213,28 @@ describe("data-view list: a headed fold's open row", () => {
     rerender([b, d]);
     // It leaves: drawn only while it folds out.
     expect(codeLeaving()).toBe(true);
+  });
+
+  it("hands its actions the members it draws: none closed, its loaded ones open", () => {
+    // More behind them ("Show more"): not drawn, so not handed.
+    readCode([a, c, e], true);
+    renderList([a, b, d]);
+    expect(handed.code).toEqual([]);
+    fireEvent.click(codeRow()!);
+    expect(handed.code).toEqual(["a", "c", "e"]);
+    fireEvent.click(codeRow()!);
+    expect(handed.code).toEqual([]);
+  });
+
+  it("stays open once every loaded member left while more are behind them", () => {
+    readCode([a, c], true);
+    const rerender = renderList([a, b, d]);
+    fireEvent.click(codeRow()!);
+    // Done all on the drawn ones: the next page is on its way.
+    readCode([], true);
+    rerender([b, d]);
+    expect(codeLeaving()).toBe(false);
+    expect(codeRow()!.getAttribute("aria-expanded")).toBe("true");
+    expect(handed.code).toEqual([]);
   });
 });

@@ -10516,7 +10516,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mail.threads:rows` (keyed, point)
             - Routes:
               - `POST /api/mail/threads/apply`
-              - `POST /api/mail/threads/apply-fold`
               - `POST /api/mail/labels`
               - `PATCH /api/mail/labels/:id`
               - `DELETE /api/mail/labels/:id`
@@ -10559,7 +10558,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailThreadRow`
               - `MailThreadsRefusal`
             - Exports (values):
-              - `applyMailFoldOp`
               - `applyMailOp`
               - `applyMailThreadOp`
               - `compareMailThreadPlaces`
@@ -67092,6 +67090,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewViewOptions`
           - `DataViewViewportSink`
           - `DataViewVisibleRows`
+          - `DrawnRows`
           - `FieldCollectionRowRead`
           - `FieldDef`
           - `FieldGrouping`
@@ -67216,6 +67215,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `dataPart`
           - `defineDataView`
           - `deriveLinkedHover`
+          - `drawnRowsOf`
           - `entryRowKey`
           - `exactCount`
           - `fieldOverrides`
@@ -67234,6 +67234,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `isSectionsToolbar`
           - `listedEntries`
           - `membersRead`
+          - `narrowDrawnRows`
           - `nextDetailEntry`
           - `nextLinkedHover`
           - `optionDescendants`

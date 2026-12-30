@@ -192,6 +192,27 @@ describe("GroupedSections — group header", () => {
     );
   });
 
+  it("hands an action the rows its section draws: none while collapsed", () => {
+    const entries = [
+      { key: "a", row: "a" },
+      { key: "b", row: "b" },
+    ];
+    const handed: Record<string, readonly unknown[]> = {};
+    render(
+      <GroupedSections
+        sections={SECTIONS.map((s) => ({ ...s, entries }))}
+        headerActions={(section, drawn) => {
+          handed[section.key!] = drawn.rows;
+          return null;
+        }}
+        collapsedSections={new Set(["working"])}
+      >
+        {(section) => <div>rows of {section.key}</div>}
+      </GroupedSections>,
+    );
+    expect(handed).toEqual({ queue: ["a", "b"], working: [] });
+  });
+
   it("a view without header actions draws no action slot", () => {
     renderSections();
     const header = screen.getByRole("button", { name: "Queue6" });

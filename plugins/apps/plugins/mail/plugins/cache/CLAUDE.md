@@ -512,9 +512,7 @@ message processed once by an AI model").
   answered from candidates; every change re-reads a folded window
   (`touched`), and a fill of a query with a fold table notifies (a head on
   another page counts more). `fold = X` alone (an open bundle) is answered
-  from coverage, never filled. `applyFold({ where, fold, through }, op)`
-  (`POST /api/mail/threads/apply-fold`) runs `apply` over the fold's members
-  dated ≤ `through`, 1,000 at a time, one answer.
+  from coverage, never filled.
 - **The columns** (`core`, `MAIL_DERIVED_COLUMNS`): `bundle`, `needsYou`,
   `sortState`, `kind`, `when` (`mail/sorting`), `locked` and `pinned` (`mail/pins`) — per
   THREAD, null when no deriver answers;
@@ -636,7 +634,7 @@ message processed once by an AI model").
   carries the provider's `mailboxColors` for the picker's palette.
 - **Done all** is an ordinary `apply` of the ids the list has drawn (the
   threads list, `doneAllTarget`): the cache has no op over a range of a
-  view, so nothing can act on mail the user has not seen.
+  view nor over a bundle, so nothing can act on mail the user has not seen.
 - **Undo is per thread, not per message**: it restores the thread's union
   facts on every message (Undo Done puts INBOX on each message of the
   thread, Undo mark-read marks each unread).
@@ -772,7 +770,6 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `mail.threads:rows` (keyed, point)
   - Routes:
     - `POST /api/mail/threads/apply`
-    - `POST /api/mail/threads/apply-fold`
     - `POST /api/mail/labels`
     - `PATCH /api/mail/labels/:id`
     - `DELETE /api/mail/labels/:id`
@@ -815,7 +812,6 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailThreadRow`
     - `MailThreadsRefusal`
   - Exports (values):
-    - `applyMailFoldOp`
     - `applyMailOp`
     - `applyMailThreadOp`
     - `compareMailThreadPlaces`

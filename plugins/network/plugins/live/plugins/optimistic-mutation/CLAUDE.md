@@ -133,9 +133,7 @@ collection read through many filtered windows. `writeRows(collection, { ids,
 columns, apply, send })` (`web/internal/row-write.ts`) is that case: the
 prediction is a row patch every `useLive` read of the collection draws (the
 row changed, or gone from each window its new values no longer match on
-`columns`) — on the rows named by `ids`, or, for a write the server makes on
-a set it works out itself, on every row `matching` holds for (the server's
-own rule, so no caller lists rows it does not hold) —, the send on the collection's send lane, the patch acked when the
+`columns`), the send on the collection's send lane, the patch acked when the
 send resolves (rows received after it are the server's; `writeRows`
 resolves to the send's answer) and dropped — the error rethrown — when it
 rejects. `apply` follows the rule above: the server's
