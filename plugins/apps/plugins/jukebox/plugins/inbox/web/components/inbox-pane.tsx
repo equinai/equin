@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Pane,
   PaneChrome,
@@ -397,13 +397,24 @@ export function FileUnderTagAction({
         });
       }}
       trigger={
-        <ControlSizeProvider size="xs">
-          <Button variant="outline" onClick={(e) => e.stopPropagation()}>
-            <Icon icon={tagIcon} />
-            {hasSuggestion ? "Tag instead…" : "Add a tag…"}
-          </Button>
-        </ControlSizeProvider>
+        <FileUnderTagButton onClick={(e) => e.stopPropagation()}>
+          <Icon icon={tagIcon} />
+          {hasSuggestion ? "Tag instead…" : "Add a tag…"}
+        </FileUnderTagButton>
       }
     />
+  );
+}
+
+/**
+ * The picker's trigger. A component that spreads what it is handed onto the
+ * `Button`: the popover merges its trigger props into the element it is given,
+ * and the density provider around the button renders no DOM node to take them.
+ */
+function FileUnderTagButton(props: ComponentProps<typeof Button>): ReactNode {
+  return (
+    <ControlSizeProvider size="xs">
+      <Button {...props} variant="outline" />
+    </ControlSizeProvider>
   );
 }

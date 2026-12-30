@@ -704,8 +704,8 @@ own `requestfailed` listener calls it too. Diagnosis:
     - `RUN_CUTTING_SLEEP_MS`
     - `sleepThatCutRun`
 - Cross-plugin:
-  - Imported by: 248 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×76
+  - Imported by: 249 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×77
     - `primitives` ×38
     - `conversations` ×30
     - `page` ×27

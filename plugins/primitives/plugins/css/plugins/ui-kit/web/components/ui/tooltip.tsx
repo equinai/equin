@@ -113,7 +113,11 @@ function Tooltip({
 }
 
 function TooltipTrigger({ ref, ...props }: TooltipPrimitive.Trigger.Props) {
-  const triggerRef = usePopupTriggerRef(TooltipAnchorContext, ref);
+  const triggerRef = usePopupTriggerRef(
+    TooltipAnchorContext,
+    ref,
+    props.render,
+  );
   return (
     <TooltipPrimitive.Trigger
       data-slot="tooltip-trigger"

@@ -115,7 +115,7 @@ function DropdownMenuPortal({
 }
 
 function DropdownMenuTrigger({ ref, ...props }: MenuPrimitive.Trigger.Props) {
-  const triggerRef = usePopupTriggerRef(MenuAnchorContext, ref);
+  const triggerRef = usePopupTriggerRef(MenuAnchorContext, ref, props.render);
   return (
     <MenuPrimitive.Trigger
       data-slot="dropdown-menu-trigger"
@@ -513,7 +513,7 @@ function DropdownMenuSubTrigger({
 }: MenuPrimitive.SubmenuTrigger.Props & {
   inset?: boolean;
 }) {
-  const triggerRef = usePopupTriggerRef(MenuAnchorContext, ref);
+  const triggerRef = usePopupTriggerRef(MenuAnchorContext, ref, props.render);
   return (
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"

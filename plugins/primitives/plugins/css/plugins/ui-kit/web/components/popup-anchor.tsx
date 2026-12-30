@@ -93,16 +93,58 @@ export function usePopupAnchorHost({
   );
 }
 
-/** The trigger's half: the ref to hand base-ui, which also feeds the caller's. */
+/** A popup trigger mounted without an element to open its popup from. */
+export class DeadPopupTriggerError extends Error {
+  override readonly name = "DeadPopupTriggerError";
+}
+
+/** What a trigger was given as its `render` element, for the fault's message. */
+function renderRootName(render: unknown): string {
+  if (!React.isValidElement(render)) return "its `render`";
+  const { type } = render;
+  if (typeof type === "string") return `<${type}>`;
+  const name = typeof type === "function" ? type.name : "";
+  return name ? `<${name}>` : "its `render` element";
+}
+
+/**
+ * The trigger's half: the ref to hand base-ui, which also feeds the caller's.
+ *
+ * A trigger's ref, handlers and aria state are all merged onto the ROOT of its
+ * `render` element. A root that takes none of them (a context provider, a
+ * component that does not spread its props) draws a button that never opens
+ * anything, so a trigger that mounts with its ref unattached is reported: an
+ * uncaught `DeadPopupTriggerError`, which does not take the page down. A
+ * trigger must therefore draw its element from its first commit.
+ *
+ * Compensates for: `render` / `trigger` take an opaque `ReactElement`, whose
+ * type cannot say that its root forwards the props cloned onto it.
+ */
 export function usePopupTriggerRef<E extends Element>(
   context: PopupAnchorContext,
   ref: React.Ref<E> | undefined,
+  render: unknown,
 ): React.RefCallback<E> {
   const setTrigger = React.useContext(context)?.setTrigger ?? ignoreTrigger;
+  const attached = React.useRef(false);
+  const renderRef = useLatestRef(render);
+  React.useEffect(() => {
+    if (attached.current) return;
+    reportError(
+      new DeadPopupTriggerError(
+        `A popup trigger never reached a DOM element: ${renderRootName(renderRef.current)} ` +
+          `dropped the props merged onto it (ref, handlers, aria state), so ` +
+          `it opens nothing. Give the trigger an element whose root ` +
+          `spreads its props onto a DOM node; put a context provider outside ` +
+          `the popover, or inside a component that forwards its props.`,
+      ),
+    );
+  }, []);
   return React.useCallback(
     (el: E | null) => {
       // Returning a cleanup, React 19 never calls this with null.
       if (!el) return;
+      attached.current = true;
       // Never withdrawn on unmount: a popup still drawn holds the place it
       // measured there, where no trigger at all would hand the anchor back to
       // base-ui, which measures the detached element.

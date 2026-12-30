@@ -29,9 +29,20 @@ type Scope = TSESLint.Scope.Scope;
  *    "a real host element at the root, spreading `{...rest}`" is its stated
  *    invariant rather than a convention.
  *
- * So the rule flags a `*Provider` root under ANY `render` prop (plus the known
- * render-forwarding wrappers like `InlinePopover`'s `trigger`) — the failure is
- * a property of `render` itself, not of what sits on the other end of it.
+ * So the rule flags a `*Provider` root under ANY `render` prop, and under any
+ * `trigger` prop: every popover wrapper (`InlinePopover`, `TagPickerPopover`,
+ * `ControlPanelPopover`, …) forwards its `trigger` to a `render`. The hosts are
+ * not listed: a list once named `InlinePopover` alone, and the Jukebox Inbox's
+ * dead "Add a tag…" went through `TagPickerPopover`. Only the hosts that place
+ * their trigger as a plain child are named (`PLACES_ITS_TRIGGER`), so a new
+ * wrapper is covered by default.
+ *
+ * Compensates for: `render` / `trigger` take an opaque `ReactElement`, whose
+ * type cannot say that its root forwards the props cloned onto it. This rule
+ * reads names, so it catches a provider written at the call site; any other
+ * root that drops its props is caught at run time (`DeadPopupTriggerError`,
+ * ui-kit's `popup-anchor`).
+ *
  * Detection is purely structural (AST + name-based), like the sibling rules — no
  * type services. The check is ROOT-ONLY: cloneElement merges only onto the
  * render element's root, so a provider nested deeper is harmless and is NOT
@@ -66,13 +77,13 @@ function lastSegment(name: string): string {
 }
 
 /**
- * Known render-forwarding wrappers that splice their `<prop>` value's root onto
- * the underlying trigger — keyed by the element's stringified name, valued by the
- * forwarding prop name. Extend this as new wrappers appear.
+ * Hosts whose `trigger` is drawn as a child of an element of their own, never
+ * cloned: any node is right there, a provider included.
  */
-const RENDER_FORWARDING_WRAPPERS: Record<string, string> = {
-  InlinePopover: "trigger",
-};
+const PLACES_ITS_TRIGGER: ReadonlySet<string> = new Set([
+  "FloatingAction",
+  "ContainerAppearancePopover",
+]);
 
 /**
  * Resolve an identifier to the JSX expression it was declared with, when it is a
@@ -156,8 +167,8 @@ export default createRule({
         "`{{trigger}}` silently drops the props it merges onto its `render` root " +
         "(ref, handlers, aria and data-* state) — a trigger renders but never " +
         "opens; a popup renders unpositioned and undismissable. Hoist the " +
-        "provider OUTSIDE the render element and give `render` a DOM-rooted one " +
-        "(e.g. IconButton, OverlayPanel).",
+        "provider OUTSIDE the render element, or into a component that spreads " +
+        "its props onto a DOM-rooted one (e.g. Button, IconButton, OverlayPanel).",
     },
   },
   defaultOptions: [],
@@ -173,11 +184,12 @@ export default createRule({
 
         // (a) ANY `render` prop — the drop is a property of the composition
         //     seam itself, not of the host on the other end of it, OR
-        // (b) a known render-forwarding wrapper's forwarding prop.
+        // (b) a wrapper's `trigger`, which it forwards to a `render`.
         const isRender = attrName === "render";
-        const isForwardingWrapper =
-          RENDER_FORWARDING_WRAPPERS[elementName] === attrName;
-        if (!isRender && !isForwardingWrapper) return;
+        const isForwardedTrigger =
+          attrName === "trigger" &&
+          !PLACES_ITS_TRIGGER.has(lastSegment(elementName));
+        if (!isRender && !isForwardedTrigger) return;
 
         const value = node.value;
         if (!value || value.type !== "JSXExpressionContainer") return;

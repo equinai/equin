@@ -1,3 +1,4 @@
+import type { HTMLAttributes, RefCallback } from "react";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -5,7 +6,15 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 
 const refreshIcon = symbol("refresh");
 
-export interface SpinnerProps {
+/**
+ * What it is handed beyond its own props lands on the drawn element, so a
+ * tooltip or a popover can take a spinner as its trigger.
+ */
+export interface SpinnerProps extends Omit<
+  HTMLAttributes<Element>,
+  "children"
+> {
+  ref?: RefCallback<Element>;
   spinning?: boolean;
   /**
    * What spins. `glyph` (the default): the refresh icon. `ring`: a thin ring
@@ -21,11 +30,13 @@ export function Spinner({
   spinning = true,
   shape = "glyph",
   className,
+  ...rest
 }: SpinnerProps) {
   if (shape === "ring")
     return (
       <span
         aria-hidden
+        {...rest}
         className={cn(
           "inline-block shrink-0 rounded-full border-2 border-hover-fill border-t-current",
           spinning && "animate-spin",
@@ -35,6 +46,7 @@ export function Spinner({
     );
   return (
     <Icon
+      {...rest}
       icon={refreshIcon}
       className={cn(spinning && "animate-spin", className)}
     />

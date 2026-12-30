@@ -347,6 +347,16 @@ whatever its trigger does; while open, a trigger hidden under `display: none`
 closes it, and one that left the document is filed (`popoverAnchorLostSink`).
 A new popup host wires the same three.
 
+A trigger whose root drops the props merged onto it (a context provider, a
+component that does not spread its props) would draw a button that opens
+nothing. `usePopupTriggerRef` reports one as it mounts, as an uncaught
+`DeadPopupTriggerError` that leaves the page up; a trigger therefore draws its
+element from its first commit. To set a trigger's density, put
+`ControlSizeProvider` inside a component that spreads its props onto the
+`Button`. The lint rule `no-provider-trigger-render` refuses the provider root
+at the call site. `WithTooltip` is not covered: its trigger mounts only once the
+element answers a pointer or a focus, which a root that drops its props never does.
+
 ## A closing popup never takes focus back (patched base-ui)
 
 `patches/@base-ui%2Freact@*.patch` changes one line of base-ui's

@@ -61,6 +61,14 @@ ruleTester.run("no-provider-trigger-render", rule, {
           const x = <InlinePopover trigger={trigger} />;
         `,
       },
+    // A host that draws its `trigger` as a child clones nothing onto it.
+    {
+      code: `const x = <FloatingAction trigger={<ControlSizeProvider><Button /></ControlSizeProvider>} />;`,
+    },
+    // The provider inside a component that forwards its props.
+    {
+      code: `const x = <TagPickerPopover trigger={<FileUnderTagButton>Add a tag…</FileUnderTagButton>} />;`,
+    },
       // A hoisted identifier we cannot resolve (a parameter) is not flagged —
       // the rule follows a declaration, it does not guess.
       {
@@ -83,6 +91,12 @@ ruleTester.run("no-provider-trigger-render", rule, {
         code: `const x = <InlinePopover trigger={<ControlSizeProvider><Button /></ControlSizeProvider>} />;`,
         errors: [{ messageId: "providerAsTriggerRender" }],
       },
+    // Any other wrapper's `trigger`, unnamed by the rule: the Jukebox Inbox's
+    // "Add a tag…", dead because only InlinePopover was listed.
+    {
+      code: `const x = <TagPickerPopover trigger={<ControlSizeProvider size="xs"><Button /></ControlSizeProvider>} />;`,
+      errors: [{ messageId: "providerAsTriggerRender" }],
+    },
       // The widened case: a POPUP's render root. The panel would render with no
       // positioning ref, no dismiss handlers and no data-open state.
       {

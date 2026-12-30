@@ -154,7 +154,11 @@ function Popover({
 }
 
 function PopoverTrigger({ ref, ...props }: PopoverPrimitive.Trigger.Props) {
-  const triggerRef = usePopupTriggerRef(PopoverAnchorContext, ref);
+  const triggerRef = usePopupTriggerRef(
+    PopoverAnchorContext,
+    ref,
+    props.render,
+  );
   return (
     <PopoverPrimitive.Trigger
       data-slot="popover-trigger"

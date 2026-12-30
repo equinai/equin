@@ -113,7 +113,7 @@ function SelectTrigger({
   ref,
   ...props
 }: SelectPrimitive.Trigger.Props & DensityControlled) {
-  const triggerRef = usePopupTriggerRef(SelectAnchorContext, ref);
+  const triggerRef = usePopupTriggerRef(SelectAnchorContext, ref, props.render);
   // The same ambient field bundle as `Input` (`fieldSizeClassFor`): height,
   // inline padding, gap and text follow the control density, so a select sits
   // level with the buttons and inputs in its row. The compact sizes clamp their
