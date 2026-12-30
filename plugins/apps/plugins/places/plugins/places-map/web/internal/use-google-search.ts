@@ -43,6 +43,8 @@ export type GoogleSearchState =
       refetch: () => Promise<void>;
     }
   | { kind: "not-configured" }
+  /** This month's Places limit is reached: Google was not asked, until `resumesAt`. */
+  | { kind: "limit-reached"; resumesAt: string }
   /** Searching Google needs the computer, and this host has none (the demo). */
   | { kind: "unavailable"; message: string }
   | {
@@ -153,6 +155,8 @@ export function useGoogleSearch({
     if (answer === null || bounds === null) return { kind: "loading" };
     if (answer.kind === "maps-not-configured")
       return { kind: "not-configured" };
+    if (answer.kind === "limit-reached")
+      return { kind: "limit-reached", resumesAt: answer.resumesAt };
     return {
       kind: "answer",
       rung: answer.kind,

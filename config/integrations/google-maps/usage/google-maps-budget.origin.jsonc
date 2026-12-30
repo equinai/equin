@@ -1,0 +1,5 @@
+// @hash 3e715f8372d7
+{
+  // What Places name suggestions (Autocomplete) and place lookups (Place Details Pro) may cost together, per month, past Google's free allowance. Once their estimated cost reaches it, they stop until the month resets (Pacific time). 0 stops them at the free allowance.
+  "monthlyOverageEur": 5
+}

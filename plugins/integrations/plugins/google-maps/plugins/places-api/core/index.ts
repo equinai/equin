@@ -8,7 +8,7 @@ export {
   BUSINESS_STATUSES,
   type BusinessStatus,
 } from "./internal/types";
-export { PlacesApiError } from "./internal/errors";
+export { PlacesApiError, PlacesLimitReachedError } from "./internal/errors";
 export {
   PHOTO_NAME_PATTERN,
   OpeningHoursSchema,

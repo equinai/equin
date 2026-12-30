@@ -372,7 +372,9 @@ function CountedHistory({
           <Text variant="caption" tone="faint">
             {decl.onLimit === "block"
               ? "At the limit, calls are refused until it resets."
-              : "Past the limit, calls go through and are paid as overage."}
+              : decl.onLimit === "overage-budget"
+                ? "Past the limit, calls are paid as overage up to the monthly overage budget, then refused until it resets."
+                : "Past the limit, calls go through and are paid as overage."}
           </Text>
         </Section>
       )}

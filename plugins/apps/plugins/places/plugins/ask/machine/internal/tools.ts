@@ -64,8 +64,8 @@ export const searchTextTool = Mcp.tool({
         "Google Maps is not set up in this app (no Places API key): tell the user to set it up in Settings → Accounts.",
       );
     }
-    if (answer.kind === "names") {
-      throw new Error(`[places.ask] asked rung ${rung}, got names`);
+    if (answer.kind === "names" || answer.kind === "limit-reached") {
+      throw new Error(`[places.ask] asked rung ${rung}, got ${answer.kind}`);
     }
     await recordCandidates(conversationId, answer.results);
     return {

@@ -22,7 +22,16 @@ import {
 import type { ServerReport } from "@plugins/framework/plugins/server-core/core";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
-import { day, live, month, quota, rate } from "../../core";
+import {
+  adaptedSpend,
+  day,
+  live,
+  money,
+  month,
+  quota,
+  rate,
+  type Money,
+} from "../../core";
 import {
   CallNotSentError,
   defineExternalService,
@@ -570,6 +579,179 @@ describe("service.fetch", () => {
         freeCalls: { ids: "free" },
       }),
     ).toThrow(/freeCalls are for a service whose client counts/);
+  });
+});
+
+describe("an overage budget", () => {
+  let budget: Money;
+  beforeEach(() => {
+    budget = money(0.05, "EUR");
+  });
+  const LA = month("America/Los_Angeles");
+  const spend = (period = LA) =>
+    adaptedSpend({ label: "Overage", period, ledger: "test", billed: true });
+  /** Two SKUs sharing one budget: €10 and €20 per 1,000 past 5 and 3 free calls. */
+  const maps = (over: { overageBudget?: () => Money } = {}) =>
+    defineExternalService(
+      {
+        id: "maps",
+        provider: "google",
+        account: "cloud",
+        hosts: ["maps.test"],
+        consoleUrl: "https://maps.test/billing",
+        cost: { meters: { overage: spend() } },
+        limits: {
+          meters: {
+            cheap: quota({
+              label: "Cheap",
+              unit: "calls",
+              limit: 5,
+              period: LA,
+              onLimit: "overage-budget",
+              overage: { meter: "overage", perThousand: money(10, "EUR") },
+            }),
+            dear: quota({
+              label: "Dear",
+              unit: "calls",
+              limit: 3,
+              period: LA,
+              onLimit: "overage-budget",
+              overage: { meter: "overage", perThousand: money(20, "EUR") },
+            }),
+          },
+        },
+        overageBudget: () => budget,
+        ...over,
+      },
+      deps(),
+    );
+  const call = (meter: "cheap" | "dear", units = 1) =>
+    maps().fetch(new Request("https://maps.test/x"), {
+      charge: [{ meter, units }],
+    });
+
+  test("free calls cost nothing; past the allowance each adds its price, up to the shared budget, then nothing is sent", async () => {
+    await call("cheap", 5);
+    await call("dear", 3);
+    expect(await counts()).toEqual({
+      "maps.cheap@2026-12": 5,
+      "maps.dear@2026-12": 3,
+    });
+    expect((await call("dear")).ok).toBe(true); // €0.02
+    expect((await call("dear")).ok).toBe(true); // €0.04
+    expect(sent).toHaveLength(4);
+    // €0.06 would pass €0.05: refused, unsent, uncounted.
+    expect(await call("dear")).toEqual({
+      ok: false,
+      refused: "quota",
+      meter: "maps.dear",
+      resetsAt: "2027-01-01T08:00:00.000Z",
+    });
+    // The other SKU's cheaper call still fits, to exactly the budget.
+    expect((await call("cheap")).ok).toBe(true);
+    expect((await call("cheap")).ok).toBe(false);
+    expect(sent).toHaveLength(5);
+    expect(await counts()).toEqual({
+      "maps.cheap@2026-12": 6,
+      "maps.dear@2026-12": 5,
+      "maps.overage@2026-12": 50_000,
+    });
+    const crossings = reports.map((r) => [
+      r.kind,
+      (r.data as { meter: string }).meter,
+      (r.data as { crossing: string }).crossing,
+    ]);
+    expect(crossings).toContainEqual(["billing-quota", "maps.dear", "warn"]);
+    expect(crossings).toContainEqual([
+      "billing-overage",
+      "maps.dear",
+      "overage",
+    ]);
+    expect(crossings).toContainEqual(["billing-quota", "maps.dear", "budget"]);
+    expect(reports.at(-1)!.message).toContain("€0.05");
+  });
+
+  test("a charge spanning the allowance pays only for the units past it", async () => {
+    expect((await call("cheap", 7)).ok).toBe(true);
+    expect((await counts())["maps.overage@2026-12"]).toBe(20_000);
+  });
+
+  test("a budget of 0 blocks at the free allowance; raising it lets calls through", async () => {
+    budget = money(0, "EUR");
+    expect((await call("dear", 3)).ok).toBe(true);
+    expect((await call("dear")).ok).toBe(false);
+    budget = money(1, "EUR");
+    expect((await call("dear")).ok).toBe(true);
+    expect(sent).toHaveLength(2);
+  });
+
+  test("calls racing for the last of the shared budget cannot together pass it", async () => {
+    await call("cheap", 5);
+    await call("dear", 3);
+    const s = maps();
+    const all = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        s.fetch(new Request("https://maps.test/x"), {
+          charge: [{ meter: i % 2 ? "cheap" : "dear", units: 1 }],
+        }),
+      ),
+    );
+    const c = await counts();
+    const spent = c["maps.overage@2026-12"]!;
+    expect(spent).toBeLessThanOrEqual(50_000);
+    expect(all.filter((r) => r.ok)).toHaveLength(sent.length - 2);
+    // What is counted as spent is exactly what the sent calls cost.
+    expect(spent).toBe(
+      (c["maps.cheap@2026-12"]! - 5) * 10_000 +
+        (c["maps.dear@2026-12"]! - 3) * 20_000,
+    );
+  });
+
+  test("the month turns on the meters' own clock, Pacific", async () => {
+    now = new Date("2027-01-01T07:59:00Z"); // still December in Los Angeles
+    budget = money(0, "EUR");
+    await call("dear", 3);
+    expect((await call("dear")).ok).toBe(false);
+    now = new Date("2027-01-01T08:00:00Z");
+    expect((await call("dear")).ok).toBe(true);
+  });
+
+  test("a budget in another currency than the price is refused, never converted", async () => {
+    budget = money(5, "USD");
+    await expect(call("dear", 4)).rejects.toThrow(/never converted/);
+    expect(sent).toHaveLength(0);
+    expect(await counts()).toEqual({});
+  });
+
+  test("declarations are checked where they are written", () => {
+    expect(() => maps({ overageBudget: undefined })).toThrow(/both or neither/);
+    const bad = (meter: string, period = LA) =>
+      defineExternalService(
+        {
+          id: "maps",
+          provider: "google",
+          account: "cloud",
+          hosts: ["maps.test"],
+          consoleUrl: "https://maps.test/billing",
+          cost: { meters: { overage: spend(period) } },
+          limits: {
+            meters: {
+              calls: quota({
+                label: "Calls",
+                unit: "calls",
+                limit: 5,
+                period: LA,
+                onLimit: "overage-budget",
+                overage: { meter, perThousand: money(1, "EUR") },
+              }),
+            },
+          },
+          overageBudget: () => budget,
+        },
+        deps(),
+      );
+    expect(() => bad("nope")).toThrow(/not one of its adaptedSpend/);
+    expect(() => bad("overage", month("UTC"))).toThrow(/same period/);
   });
 });
 

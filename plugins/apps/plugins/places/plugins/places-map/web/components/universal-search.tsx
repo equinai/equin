@@ -387,6 +387,15 @@ function GoogleSection({
       </ControlPanel.Section>
     );
   }
+  if (google.kind === "limit-reached") {
+    return (
+      <ControlPanel.Section label={label}>
+        <Text variant="caption" tone="muted">
+          {`This month's Google limit is reached · searching Google is back ${untilDay(google.resumesAt, fmt)}, or once you raise the overage budget in Settings → Config`}
+        </Text>
+      </ControlPanel.Section>
+    );
+  }
   return (
     <ControlPanel.Section
       label={label}

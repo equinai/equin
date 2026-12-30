@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { UnreachableFailureSchema } from "@plugins/packages/plugins/unreachable/core";
-import { MoneySchema } from "./money";
+import { MoneySchema, type Money } from "./money";
 import { periodKey, PeriodSchema, type Period } from "./period";
 
 // ── Declarations ─────────────────────────────────────────────────────────────
@@ -28,9 +28,34 @@ export type MeterSource = (typeof METER_SOURCES)[number];
  *   sent) until the period starts over.
  * - `allow-overage`: it goes through, and the first unit past the limit files
  *   a critical report — a paid overage the user chose to allow.
+ * - `overage-budget`: past the limit a call is billed, and goes through while
+ *   the month's billed cost stays within a budget the user set
+ *   ({@link QuotaOverageSchema}); the call that would pass it is refused
+ *   (typed, never sent) until the period starts over.
  */
-export const ON_LIMIT = ["block", "allow-overage"] as const;
+export const ON_LIMIT = ["block", "allow-overage", "overage-budget"] as const;
 export type OnLimit = (typeof ON_LIMIT)[number];
+
+/**
+ * What a unit past an `overage-budget` quota costs, and the spend meter of
+ * the same service its cost adds up on. Quotas naming one meter share its
+ * budget. The price is the provider's own, in the currency it bills: never
+ * converted here.
+ */
+export const QuotaOverageSchema = z.object({
+  /** The key of the service's cost meter (`adaptedSpend`) the cost is counted on. */
+  meter: z.string().min(1),
+  perThousand: MoneySchema,
+});
+export type QuotaOverage = z.infer<typeof QuotaOverageSchema>;
+
+/** What `units` past the limit cost, rounded up to the micro (the count errs high). */
+export function overageCost(overage: QuotaOverage, units: number): Money {
+  return {
+    micros: Math.ceil((units * overage.perThousand.micros) / 1000),
+    currency: overage.perThousand.currency,
+  };
+}
 
 /** What a meter is called on the page ("Emails this month"). */
 const LabelSchema = z.string().trim().min(1);
@@ -59,6 +84,8 @@ export const CountedQuotaDeclSchema = z.object({
   period: PeriodSchema,
   onLimit: z.enum(ON_LIMIT),
   warnAt: QuotaWarnAtSchema.optional(),
+  /** Present exactly on an `overage-budget` quota (`quota` takes them together). */
+  overage: QuotaOverageSchema.optional(),
 });
 export type CountedQuotaDecl = z.infer<typeof CountedQuotaDeclSchema>;
 
@@ -176,16 +203,22 @@ export type MeterDecl = z.infer<typeof MeterDeclSchema>;
  * A quota equin counts itself: `limit` `unit`s per `period`. `onLimit` is
  * required — what a call past the limit does. `warnAt` is the line its owner
  * acts at, when it has one (below the limit); else it warns at
- * ⌈`WARN_FRACTION`⌉ of the limit.
+ * ⌈`WARN_FRACTION`⌉ of the limit. An `overage-budget` quota says what a unit
+ * past the limit costs and which spend meter it adds up on; the budget itself
+ * is the service's `overageBudget`, read at each such call.
  */
-export function quota(spec: {
-  label: string;
-  unit: string;
-  limit: number;
-  period: Period;
-  onLimit: OnLimit;
-  warnAt?: QuotaWarnAt;
-}): CountedQuotaDecl {
+export function quota(
+  spec: {
+    label: string;
+    unit: string;
+    limit: number;
+    period: Period;
+    warnAt?: QuotaWarnAt;
+  } & (
+    | { onLimit: Exclude<OnLimit, "overage-budget">; overage?: undefined }
+    | { onLimit: "overage-budget"; overage: QuotaOverage }
+  ),
+): CountedQuotaDecl {
   if (!Number.isSafeInteger(spec.limit) || spec.limit <= 0)
     throw new Error(
       `quota: limit must be a positive whole number of ${spec.unit}, got ${spec.limit}`,
@@ -214,6 +247,9 @@ export function quota(spec: {
     ...(spec.warnAt === undefined
       ? {}
       : { warnAt: QuotaWarnAtSchema.parse(spec.warnAt) }),
+    ...(spec.overage === undefined
+      ? {}
+      : { overage: QuotaOverageSchema.parse(spec.overage) }),
   };
 }
 

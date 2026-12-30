@@ -1,12 +1,14 @@
 import { getPlacesClient } from "@plugins/integrations/plugins/google-maps/machine";
 import {
   PlacesApiError,
+  PlacesLimitReachedError,
   type PlacesClient,
 } from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
 import {
   autocomplete,
   placeDetails,
 } from "@plugins/integrations/plugins/google-maps/plugins/places-api/machine";
+import { serverDateFormatter } from "@plugins/fields/plugins/date/plugins/format/server";
 import { definePlaceProvider } from "@plugins/page/plugins/place/server";
 import {
   PlaceLookupRefusal,
@@ -58,8 +60,16 @@ async function asLookup<T>(
         throw new PlaceLookupRefusal("not-found", err.message);
       }
     }
+    if (err instanceof PlacesLimitReachedError)
+      throw new PlaceLookupRefusal("limit-reached", limitMessage(err.resetsAt));
     throw err;
   }
+}
+
+/** What the block shows: Google was not asked, and when it can be again. */
+function limitMessage(resetsAt: string): string {
+  const day = serverDateFormatter().date(new Date(resetsAt), { year: "never" });
+  return `This month's Google Maps limit is reached. Place lookups are back ${day}, or once you raise the overage budget in Settings → Config.`;
 }
 
 /**

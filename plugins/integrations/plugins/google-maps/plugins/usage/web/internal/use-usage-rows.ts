@@ -1,11 +1,18 @@
 import { useMemo } from "react";
 import { useClockParam, useLive } from "@plugins/network/plugins/live/web";
+import { useConfigResult } from "@plugins/config_v2/web";
 import {
+  combineResources,
   mapResource,
   type ResourceResult,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import type { IntegrationStatus } from "@plugins/auth/web";
-import { MAPS_BILLING_MONTH, mapsMonthUsage } from "../../core";
+import {
+  MAPS_BILLING_MONTH,
+  mapsBudgetConfig,
+  mapsMonthUsage,
+  overageBudgetOf,
+} from "../../core";
 import { usageRows, type UsageRow } from "./usage-rows";
 
 export interface MapsUsageReadout {
@@ -19,23 +26,32 @@ export function useUsageReadout(): ResourceResult<MapsUsageReadout> {
   const usage = useLive(mapsMonthUsage, {
     month: useClockParam(MAPS_BILLING_MONTH),
   });
+  const config = useConfigResult(mapsBudgetConfig);
   return useMemo(
     () =>
-      mapResource(usage, (u) => ({
-        rows: usageRows(u),
-        resetsAt: u.resetsAt,
+      mapResource(combineResources({ usage, config }), (d) => ({
+        rows: usageRows(d.usage, overageBudgetOf(d.config)),
+        resetsAt: d.usage.resetsAt,
       })),
-    [usage],
+    [usage, config],
   );
 }
 
 /**
- * The usage row's Accounts badge: within budget, how many SKUs are billed,
+ * The usage row's Accounts badge: within budget, how many SKUs are stopped, billed,
  * stepped down, or near the allowance — each SKU's meter's warn line and
  * overage.
  */
 export function useUsageStatus(): ResourceResult<IntegrationStatus> {
   return mapResource(useUsageReadout(), ({ rows }) => {
+    const stopped = rows.filter((r) => r.state === "stopped").length;
+    if (stopped > 0) {
+      return {
+        tone: "attention",
+        label: `${stopped} stopped`,
+        summary: "The monthly overage budget is spent until the month resets",
+      };
+    }
     const billed = rows.filter((r) => r.state === "billed").length;
     if (billed > 0) {
       return {

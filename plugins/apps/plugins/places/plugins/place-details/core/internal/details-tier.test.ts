@@ -26,6 +26,7 @@ test("every SKU the ladder asks about has a declared step-down line", () => {
     month: "2026-10",
     resetsAt: "2026-11-01T07:00:00.000Z",
     calls: {},
+    overageMicros: 0,
   };
   const asked: PlacesSku[] = [];
   detailsTier((sku) => {

@@ -1,24 +1,33 @@
 import { and, eq, inArray } from "drizzle-orm";
+import { watchConfig } from "@plugins/config_v2/server";
+import {
+  _billingCounts,
+  defineBillingAdapter,
+} from "@plugins/integrations/plugins/billing/server";
 import { db } from "@plugins/database/server";
-import { _billingCounts } from "@plugins/integrations/plugins/billing/server";
 import { serveValue } from "@plugins/network/plugins/live/server";
 import {
   billingMonth,
   billingMonthOf,
+  mapsBudgetConfig,
   mapsMonthUsage,
+  PLACES_SKU_BUDGETS,
   withinBudget,
   type MapsBudget,
   type MapsMonthUsage,
 } from "../../core";
-import { placesService } from "./billing";
+import { placesOverageBudget, placesService } from "./billing";
 
 /** A Places meter's id prefix in `billing_counts`: `<service>.<sku>`. */
 const METER_PREFIX = `${placesService.id}.`;
 
-/** Every Places meter's id: read by key, on the (meter, period) index. */
-const METER_IDS = Object.keys(placesService.entry.meters).map(
+/** Every billed SKU's meter id: read by key, on the (meter, period) index. */
+const METER_IDS = Object.keys(PLACES_SKU_BUDGETS).map(
   (sku) => `${METER_PREFIX}${sku}`,
 );
+
+/** The shared overage meter's id: its count is the month's cost, in micros. */
+const OVERAGE_METER = `${METER_PREFIX}overage`;
 
 /**
  * One billing month's calls per billed Places SKU (its `YYYY-MM` key): the
@@ -32,7 +41,7 @@ async function loadMonthUsage(month: string): Promise<MapsMonthUsage> {
     .from(_billingCounts)
     .where(
       and(
-        inArray(_billingCounts.meter, METER_IDS),
+        inArray(_billingCounts.meter, [...METER_IDS, OVERAGE_METER]),
         eq(_billingCounts.periodKey, key),
       ),
     );
@@ -40,8 +49,11 @@ async function loadMonthUsage(month: string): Promise<MapsMonthUsage> {
     month: key,
     resetsAt: resetsAt.toISOString(),
     calls: Object.fromEntries(
-      rows.map((r) => [r.meter.slice(METER_PREFIX.length), r.units]),
+      rows
+        .filter((r) => r.meter !== OVERAGE_METER)
+        .map((r) => [r.meter.slice(METER_PREFIX.length), r.units]),
     ),
+    overageMicros: rows.find((r) => r.meter === OVERAGE_METER)?.units ?? 0,
   };
 }
 
@@ -94,3 +106,43 @@ export async function mapsBudgetFor(month: string): Promise<MapsBudget> {
 export async function mapsBudgetNow(): Promise<MapsBudget> {
   return mapsBudgetFor(billingMonth(new Date()).key);
 }
+
+/**
+ * The overage meter as the billing page shows it: this month's cost (micros,
+ * counted by the service's client in the same table) against the setting.
+ */
+export const placesOverageAdapter = defineBillingAdapter(placesService, {
+  reads: {
+    tables: [_billingCounts],
+    reason: "the month's billed Places calls' cost is one row of the table",
+  },
+  watch: (notify) => {
+    // watchConfig calls back at once with the current values: not a change.
+    let initial = true;
+    const watcher = watchConfig(mapsBudgetConfig, () => {
+      if (!initial) notify();
+    });
+    initial = false;
+    return () => watcher.dispose();
+  },
+  read: async () => {
+    const { key } = billingMonth(new Date());
+    const [row] = await db
+      .select({
+        micros: _billingCounts.units,
+        at: _billingCounts.lastCountedAt,
+      })
+      .from(_billingCounts)
+      .where(eq(_billingCounts.countKey, `${OVERAGE_METER}@${key}`));
+    const budget = placesOverageBudget();
+    return {
+      overage: {
+        kind: "spend",
+        periodKey: key,
+        amount: { micros: row?.micros ?? 0, currency: budget.currency },
+        budget,
+        at: row === undefined ? null : row.at.toISOString(),
+      },
+    };
+  },
+});

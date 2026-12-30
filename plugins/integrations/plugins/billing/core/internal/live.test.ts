@@ -152,6 +152,36 @@ describe("adapter meters", () => {
     });
   });
 
+  test("a spend's budget is its edge; an earlier month's reads zero against it", () => {
+    const spendRow = (periodKey: string) =>
+      ({
+        ...row(null),
+        id: "google-maps-places.overage",
+        kind: "spend",
+        meter: adaptedSpend({
+          label: "Overage",
+          period: month("America/Los_Angeles"),
+          ledger: "test",
+          billed: true,
+        }),
+        adapted: {
+          kind: "spend",
+          periodKey,
+          amount: money(4.5, "EUR"),
+          budget: money(5, "EUR"),
+          at: "2026-12-11T10:00:00.000Z",
+        },
+      }) as MeterRow;
+    const s = meterState(spendRow("2026-12"), now);
+    expect(s).toMatchObject({
+      reading: { amount: money(4.5, "EUR"), budget: money(5, "EUR") },
+    });
+    expect(meterStatus(s)).toBe("warn");
+    expect(meterState(spendRow("2026-11"), now)).toMatchObject({
+      reading: { amount: money(0, "EUR"), budget: money(5, "EUR") },
+    });
+  });
+
   test("an adapter meter without its adapter's state is a loud error", () => {
     expect(() => meterState(quotaRow(null), now)).toThrow(
       /without its adapter/,

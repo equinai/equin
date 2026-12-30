@@ -35,9 +35,11 @@ export function pressure(reading: Reading): number | null {
         ? 1 - reading.left.micros / reading.total.micros
         : null;
     case "spend":
-      return reading.budget !== null && reading.budget.micros > 0
-        ? reading.amount.micros / reading.budget.micros
-        : null;
+      if (reading.budget === null) return null;
+      if (reading.budget.micros > 0)
+        return reading.amount.micros / reading.budget.micros;
+      // A budget lowered to 0 after some was spent: spent whole.
+      return reading.amount.micros > 0 ? 1 : null;
     case "plan":
       return reading.extra === null ? null : pressure(reading.extra);
     default:
@@ -107,7 +109,7 @@ function floorLevel(decl: MeterDecl, reading: Reading): MeterLevel {
 /**
  * The lines a counted quota can cross within one period, in count units:
  * `warn` at its warn line ({@link quotaWarnLine}), `limit` once it is all used,
- * `overage` at the first unit past it (reachable only with `allow-overage`).
+ * `overage` at the first unit past it (never reached by a `block` quota).
  */
 export const QUOTA_CROSSINGS = ["warn", "limit", "overage"] as const;
 export type QuotaCrossing = (typeof QUOTA_CROSSINGS)[number];

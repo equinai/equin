@@ -32,7 +32,11 @@ and refusing those too, Cloud spend from BigQuery, Maps JS load counting.
     `warnAt: { units, why }` (below the limit) is the line the quota's owner
     acts at — Places' step-down — so the warning sits where the action does
     and its report says what it means; without it a quota warns at ⌈80%⌉
-    (`quotaWarnLine`, the one reading of it);
+    (`quotaWarnLine`, the one reading of it). `onLimit` is `block`,
+    `allow-overage`, or `overage-budget` with `overage: { meter, perThousand }`:
+    what a unit past the limit costs (the provider's own price, in its
+    currency) and the service's `adaptedSpend` meter it adds up on. Quotas
+    naming one meter share its budget;
   - adapter meters, counted in the owner's own ledger and read by its
     adapter (`by: "adapter"`): `adaptedSpend({ label, period, ledger,
     billed })`, where
@@ -87,7 +91,7 @@ different facts, so `free` can never stand in for `unlimited`:
 
 - `cost`: `{ meters }` — money (`plan`, `balance`, `spend` meters) — or
   `{ uncounted: "<what it costs and where the bill shows>" }` (billed, and
-  no meter counts it yet: Places past its free caps) or `{ free: "<why>" }`.
+  no meter counts it yet) or `{ free: "<why>" }`.
 - `limits`: `{ meters }` — caps (`quota` meters: client-counted, rate,
   adapter or live quotas) — or `{ uncounted: "<the limit, and why no meter
   keeps it>" }` (the provider limits it; its callers do not go through the
@@ -114,7 +118,12 @@ different facts, so `free` can never stand in for `unlimited`:
   one atomic upsert per charged meter and period (`billing_counts`). A
   `block` quota's upsert adds nothing when the sum would pass its limit, and
   the call answers `{ ok: false, refused: "quota", meter, resetsAt }` — nothing
-  sent, no charge counted. `allow-overage` always counts. Charges are
+  sent, no charge counted. `allow-overage` always counts. `overage-budget`
+  counts too, and in the same transaction adds the cost of the units past the
+  limit (micros) to the overage meter's own `billing_counts` row, refused the
+  same way when the sum would pass the service's `overageBudget()` (a setting,
+  read at each billed call; 0 blocks at the limit). Today: Places Autocomplete
+  and Place Details Pro. Charges are
   counted in meter-id order, so two call sites charging the same meters in
   different orders cannot deadlock.
 - A paid service whose meters are all read some other way (live, adapter)
@@ -219,7 +228,7 @@ from the build's list entries, for checks that run with no server
 `BillingAdapter(defineBillingAdapter(service, { reads, watch?, read }))`, from
 the plugin owning the ledger: `read` answers EVERY adapter meter of the
 service (typed against its adapter meter ids) as an `AdaptedState` — a quota's
-`{ periodKey, used, limit, at }` or a spend's `{ periodKey, amount, at }` —
+`{ periodKey, used, limit, at }` or a spend's `{ periodKey, amount, budget?, at }` —
 each checked against its meter's kind. `reads` (tables or views) join
 `billing.meters`' declared reads, so every write to the ledger recomputes it;
 `watch` notifies it on a change no table carries (a config its limits come
@@ -412,8 +421,10 @@ keeps any repeat on one row.
   `warnAt`, its `why` in the headline, else ⌈80%⌉ of the limit) or the
   limit. A refused call files the limit line too, on the same fingerprint —
   so a multi-unit charge refused before the count reached the limit is
-  reported, and later refusals count on that row.
-- `billing-overage` (error): the first unit past an `allow-overage` limit.
+  reported, and later refusals count on that row. A call refused by its
+  quota's overage budget files a `budget` line instead: one row per period.
+- `billing-overage` (error): the first unit past an `allow-overage` or
+  `overage-budget` limit.
 
 Known gap: the count commits before its report is emitted (a held,
 asynchronous sink). A process dying between the two loses that crossing's
@@ -581,6 +592,7 @@ report for the period; the next crossing line, or a refusal, still files.
     - `PlanCycle`
     - `PlanReading`
     - `QuotaCrossing`
+    - `QuotaOverage`
     - `QuotaReading`
     - `QuotaWarnAt`
     - `RateMeterDecl`
@@ -639,6 +651,7 @@ report for the period; the next crossing line, or a refusal, still files.
     - `month`
     - `NO_PERIOD`
     - `ON_LIMIT`
+    - `overageCost`
     - `paceAtReset`
     - `periodKey`
     - `periodResetsAt`
@@ -650,6 +663,7 @@ report for the period; the next crossing line, or a refusal, still files.
     - `quota`
     - `QUOTA_CROSSINGS`
     - `quotaCrossings`
+    - `QuotaOverageSchema`
     - `QuotaReadingSchema`
     - `QuotaWarnAtSchema`
     - `quotaWarnLine`

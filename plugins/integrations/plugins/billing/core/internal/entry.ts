@@ -477,6 +477,24 @@ export function serviceEntryOf(
       : "uncounted" in spec.limits
         ? { uncounted: why("limits", spec.limits.uncounted) }
         : { meters: answer("limits", spec.limits.meters, LIMIT_KINDS) };
+  for (const [key, m] of Object.entries(meters)) {
+    if (m.source !== "counted" || m.by !== "client" || m.overage === undefined)
+      continue;
+    const spend = meters[m.overage.meter];
+    if (
+      spend === undefined ||
+      spend.source !== "counted" ||
+      spend.by !== "adapter" ||
+      spend.kind !== "spend"
+    )
+      throw new Error(
+        `[billing] ${spec.id}: quota "${key}" counts its overage on "${m.overage.meter}", which is not one of its adaptedSpend cost meters`,
+      );
+    if (JSON.stringify(spend.period) !== JSON.stringify(m.period))
+      throw new Error(
+        `[billing] ${spec.id}: quota "${key}" and its overage meter "${m.overage.meter}" must have the same period`,
+      );
+  }
   const freeCalls =
     spec.freeCalls === undefined
       ? undefined

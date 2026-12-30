@@ -1,8 +1,12 @@
 import { PLACES_SKUS } from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
-import { quotaWarnLine } from "@plugins/integrations/plugins/billing/core";
+import {
+  quotaWarnLine,
+  type Money,
+} from "@plugins/integrations/plugins/billing/core";
 import {
   isFreePlacesSku,
   monthCalls,
+  overageStopped,
   PLACES_SKU_BUDGETS,
   type BilledPlacesSku,
   type MapsMonthUsage,
@@ -15,9 +19,16 @@ import {
  * `near` from 80% of the allowance for a SKU nothing steps down from, and
  * `billed` once a call went past Google's free allowance (the meter's
  * overage; the billing page reads `limit` already AT the allowance, the
- * last free call).
+ * last free call), and `stopped` once the monthly overage budget has no room
+ * for one more (refused until the month resets).
  */
-export const USAGE_STATES = ["ok", "near", "stepped-down", "billed"] as const;
+export const USAGE_STATES = [
+  "ok",
+  "near",
+  "stepped-down",
+  "billed",
+  "stopped",
+] as const;
 export type UsageState = (typeof USAGE_STATES)[number];
 
 /** One SKU's month, as the usage readout lists it. */
@@ -38,7 +49,7 @@ export interface UsageRow {
  * Every billed SKU, in SKU order. Google's IDs-only SKUs are free calls,
  * never counted, so they have no row.
  */
-export function usageRows(usage: MapsMonthUsage): UsageRow[] {
+export function usageRows(usage: MapsMonthUsage, budget: Money): UsageRow[] {
   const rows: UsageRow[] = [];
   for (const sku of PLACES_SKUS) {
     if (isFreePlacesSku(sku)) continue;
@@ -58,8 +69,9 @@ export function usageRows(usage: MapsMonthUsage): UsageRow[] {
       calls,
       stepDownAt: b.stepDownAt,
       allowance: b.allowance,
-      state:
-        calls > b.allowance
+      state: overageStopped(usage, sku, budget)
+        ? "stopped"
+        : calls > b.allowance
           ? "billed"
           : calls < warnAt
             ? "ok"

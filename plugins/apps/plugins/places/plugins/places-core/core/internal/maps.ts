@@ -16,6 +16,16 @@ export const MapsNotConfiguredSchema = z.object({
   kind: z.literal("maps-not-configured"),
 });
 
+/**
+ * Google's Places calls are refused until `resumesAt`: the month's free
+ * allowance and the user's overage budget are both spent. An outcome, so the
+ * UI says so rather than showing nothing found.
+ */
+export const PlacesLimitReachedSchema = z.object({
+  kind: z.literal("limit-reached"),
+  resumesAt: z.string().datetime(),
+});
+
 const CornerSchema = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
@@ -71,6 +81,8 @@ const ResultsSchema = cappedList(PlaceCandidateSchema, {
  *   position, no rating; `resumesAt` is when the rich detail comes back.
  * - `names` — both are spent: autocomplete names only (no position, so no
  *   pin), until `resumesAt`.
+ * - `limit-reached` — even the names are spent, the overage budget included:
+ *   Google was not asked, until `resumesAt`.
  *
  * Which rung answered is part of the answer, so the UI says so rather than
  * showing less without a word.
@@ -89,6 +101,7 @@ export const PlaceSearchResultSchema = z.discriminatedUnion("kind", [
     }),
     resumesAt: z.string().datetime(),
   }),
+  PlacesLimitReachedSchema,
   MapsNotConfiguredSchema,
 ]);
 export type PlaceSearchResult = z.infer<typeof PlaceSearchResultSchema>;

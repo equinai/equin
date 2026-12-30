@@ -21,6 +21,7 @@ import {
   type LimitMeters,
   type MeteredEntry,
   type MetersOf,
+  type Money,
   type RuntimeHosts,
   type ServiceEntry,
   type ServiceSpec,
@@ -64,7 +65,8 @@ export interface Charge<Id extends string> {
 
 /**
  * What a metered call answered: the provider's response, or a refusal before
- * anything was sent — a blocking quota spent until `resetsAt`.
+ * anything was sent — a blocking quota, or a quota's overage budget, spent
+ * until `resetsAt`.
  */
 export type MeteredFetchResult =
   | { ok: true; response: Response }
@@ -182,12 +184,17 @@ const defaultDeps = (): MeteringDeps => ({
  * owning plugin also lists `ExternalService(handle)` in its server
  * contributions — the catalogue.
  *
+ * A service with an `overage-budget` quota also gives `overageBudget`: the
+ * most its billed calls may cost per period, read at each billed call (a
+ * setting the user edits).
+ *
  * `deps` is for tests (a throwaway database, a fake network, a catalogue).
  */
 export function defineExternalService<
   const S extends ServiceSpec & {
     cost: Cost<CostMeters>;
     limits: Limits<LimitMeters>;
+    overageBudget?: () => Money;
   },
 >(
   spec: S,
@@ -263,6 +270,15 @@ export function defineExternalService<
   // The overloads of the client's fetch are told apart by the declared meter
   // types (ExternalServiceClient); the runtime follows the same rule.
   type Client = ExternalServiceClient<C, L, F, H>;
+  const overageBudget = spec.overageBudget ?? null;
+  const budgeted = Object.values(meters).some(
+    (m) =>
+      m.source === "counted" && m.by === "client" && m.overage !== undefined,
+  );
+  if (budgeted !== (overageBudget !== null))
+    throw new Error(
+      `[billing] ${entry.id}: overageBudget goes with an "overage-budget" quota — declare both or neither`,
+    );
   const freeCalls = entry.freeCalls ?? {};
   if (!counted && entry.freeCalls !== undefined)
     throw new Error(
@@ -324,9 +340,17 @@ export function defineExternalService<
           throw new Error(
             `[billing] ${entry.id}: meter "${c.meter}" is ${decl.source === "counted" ? `counted by its ${decl.by}` : decl.source}, not counted by this client — a call cannot charge it`,
           );
-        return { meter: `${entry.id}.${c.meter}`, decl, units: c.units };
+        return {
+          meter: `${entry.id}.${c.meter}`,
+          decl,
+          units: c.units,
+          overageMeter:
+            decl.overage === undefined
+              ? null
+              : `${entry.id}.${decl.overage.meter}`,
+        };
       });
-      const outcome = await chargeMeters(d.db, charges, now);
+      const outcome = await chargeMeters(d.db, charges, now, overageBudget);
       if (!outcome.ok) {
         d.report(refusalReport(entry, outcome.refused));
         return {

@@ -46,7 +46,8 @@ export function usePlaceTags(): ResourceResult<PlaceTag[]> {
  * to a save from a `names` answer). `null` reads nothing — pass it while the
  * debounced query is too short. The answer is a discriminated
  * `PlaceSearchResult` naming its rung of the downgrade ladder;
- * `maps-not-configured` renders `MapsAccessAction`.
+ * `maps-not-configured` renders `MapsAccessAction`, `limit-reached` says when
+ * Google can be asked again.
  */
 export function usePlaceSearch(query: PlaceSearchQuery | null) {
   return useLive(placeSearch, query);
@@ -54,7 +55,8 @@ export function usePlaceSearch(query: PlaceSearchQuery | null) {
 
 /**
  * Save a picked Google place. Branch on the result's `kind`: `saved`,
- * `already-saved` (nothing changed), or `maps-not-configured`.
+ * `already-saved` (nothing changed), `limit-reached` (nothing asked until its
+ * `resumesAt`), or `maps-not-configured`.
  */
 export function useSavePlace() {
   return useEndpointMutation(savePlace);

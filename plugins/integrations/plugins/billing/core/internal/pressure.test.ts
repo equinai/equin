@@ -62,6 +62,17 @@ describe("pressure / meterLevel", () => {
     expect(meterLevel(plain, b)).toBe("warn");
   });
 
+  test("a budget lowered to 0 is spent whole once anything was spent", () => {
+    const zero = (spent: number) =>
+      pressure({
+        kind: "spend",
+        amount: money(spent, "EUR"),
+        budget: money(0, "EUR"),
+      });
+    expect(zero(2)).toBe(1);
+    expect(zero(0)).toBeNull();
+  });
+
   test("a spend with no budget and a plan with no limit have no edge", () => {
     expect(
       pressure({ kind: "spend", amount: money(5, "USD"), budget: null }),

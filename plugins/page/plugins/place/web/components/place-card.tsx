@@ -76,7 +76,7 @@ export function PlaceCard({ data, refresh, onReplace }: PlaceCardProps) {
             tooltip={
               refresh.error === null
                 ? undefined
-                : `Couldn't refresh: ${refresh.error}. Try again.`
+                : `Refresh again. Last time: ${refresh.error}`
             }
             disabled={refresh.refreshing}
             onClick={refresh.refresh}
@@ -106,15 +106,16 @@ export function PlaceCard({ data, refresh, onReplace }: PlaceCardProps) {
               className={cn(rigidClass(), "size-3 text-muted-foreground")}
             />
           ) : null}
-          {refresh.error !== null ? (
-            <Text variant="caption" tone="destructive" className={rigidClass()}>
-              Couldn't refresh ·&nbsp;
-            </Text>
-          ) : null}
           <Text variant="caption" tone="muted">
             {details}
           </Text>
         </Line>
+        {/* The reason in full, on its own lines: it may say when a refresh works again. */}
+        {refresh.error !== null ? (
+          <Text variant="caption" tone="destructive">
+            Couldn't refresh: {refresh.error}
+          </Text>
+        ) : null}
       </Stack>
     </Row>
   );

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { money } from "@plugins/integrations/plugins/billing/core";
 import { usageRows } from "./usage-rows";
 
 const usage = {
@@ -10,10 +11,11 @@ const usage = {
     "place-photo": 1001,
     "place-details-pro": 4000,
   },
+  overageMicros: 0,
 };
 
 test("each billed SKU's state against its declared lines; the free IDs-only SKUs have no row", () => {
-  const rows = usageRows(usage);
+  const rows = usageRows(usage, money(5, "EUR"));
   const bySku = new Map(rows.map((r) => [r.sku, r]));
   // At its step-down line (950 of 1,000): callers step down, the meter warns.
   expect(bySku.get("text-search-enterprise")?.state).toBe("stepped-down");
@@ -30,4 +32,19 @@ test("each billed SKU's state against its declared lines; the free IDs-only SKUs
   expect(skus).not.toContain("place-details-ids");
   expect(skus).not.toContain("text-search-ids");
   expect(bySku.get("autocomplete")?.label).toBe("Places Autocomplete");
+});
+
+test("a SKU at its allowance reads stopped once the shared budget has no room for one more call", () => {
+  const stateOf = (calls: number, overageMicros: number, eur: number) =>
+    usageRows(
+      { ...usage, calls: { "place-details-pro": calls }, overageMicros },
+      money(eur, "EUR"),
+    ).find((r) => r.sku === "place-details-pro")?.state;
+  expect(stateOf(5000, 0, 5)).toBe("near");
+  expect(stateOf(5001, 15_480, 5)).toBe("billed");
+  // €4.99 spent: a €0.0155 call no longer fits in €5.
+  expect(stateOf(5322, 4_990_000, 5)).toBe("stopped");
+  // A budget of 0 stops at the allowance, not before.
+  expect(stateOf(4999, 0, 0)).toBe("near");
+  expect(stateOf(5000, 0, 0)).toBe("stopped");
 });

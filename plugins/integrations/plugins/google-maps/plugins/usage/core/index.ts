@@ -9,6 +9,7 @@ export {
   mapsMonthUsage,
   withinBudget,
   monthCalls,
+  overageStopped,
   PLACES_SKU_BUDGETS,
   FREE_PLACES_SKUS,
   isFreePlacesSku,
@@ -18,4 +19,9 @@ export {
   type MapsMonthUsage,
   type PlacesSkuBudget,
 } from "./usage";
+export {
+  DEFAULT_OVERAGE_BUDGET_EUR,
+  mapsBudgetConfig,
+  overageBudgetOf,
+} from "./config";
 export { budgetRung, type BudgetStep } from "./budget-rung";

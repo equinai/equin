@@ -2,7 +2,7 @@ import { z } from "zod";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { SavedSymbolNameSchema } from "@plugins/ui/plugins/icons/plugins/saved-names/core";
 import { PlaceSchema } from "./schema";
-import { MapsNotConfiguredSchema } from "./maps";
+import { MapsNotConfiguredSchema, PlacesLimitReachedSchema } from "./maps";
 
 // Place CRUD and the icon re-pick. Every read is live (`./resources.ts`): the
 // `places.places.all` / `places.tags.all` collections, which every write
@@ -25,6 +25,8 @@ export const SavePlaceResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("saved"), place: PlaceSchema }),
   /** This Google place was saved before; nothing changed. */
   z.object({ kind: z.literal("already-saved"), place: PlaceSchema }),
+  /** Google was not asked, nothing saved: this month's Places limit is reached. */
+  PlacesLimitReachedSchema,
   MapsNotConfiguredSchema,
 ]);
 export type SavePlaceResult = z.infer<typeof SavePlaceResultSchema>;

@@ -22,6 +22,7 @@ import {
 import { listTags } from "../../server/internal/tags-repo";
 import { placeIconJob } from "../../server/internal/place-icon";
 import { searchBias } from "./search-bias";
+import { withinLimit } from "./within-limit";
 
 // The Google half of Places: search and save call the Places API with the
 // computer's Places key (auth/central), so only the desktop serves them.
@@ -42,12 +43,11 @@ export async function searchPlaces({
   if (!maps.ok) return { kind: "maps-not-configured" };
   const resumesAt = billingMonthOf(month).resetsAt.toISOString();
   if (rung === "names") {
+    const names = await withinLimit(autocomplete(maps.client, q, session));
+    if (!names.ok) return { kind: "limit-reached", resumesAt: names.resumesAt };
     return {
       kind: "names",
-      suggestions: (await autocomplete(maps.client, q, session)).slice(
-        0,
-        PLACES_SEARCH_MAX_SUGGESTIONS,
-      ),
+      suggestions: names.value.slice(0, PLACES_SEARCH_MAX_SUGGESTIONS),
       resumesAt,
     };
   }
@@ -76,7 +76,12 @@ export async function savePlace({
 
   const maps = await getPlacesClient();
   if (!maps.ok) return { kind: "maps-not-configured" };
-  const snapshot = await placeDetails(maps.client, googlePlaceId, session);
+  const details = await withinLimit(
+    placeDetails(maps.client, googlePlaceId, session),
+  );
+  if (!details.ok)
+    return { kind: "limit-reached", resumesAt: details.resumesAt };
+  const snapshot = details.value;
 
   const tags = await listTags();
   const autoTags = autoTagsFor(snapshot.types ?? [], tags);

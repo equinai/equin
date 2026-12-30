@@ -24075,8 +24075,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 128 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×128
+    - Slot contributors: 129 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×129
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -24358,7 +24358,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withValueAtMergePath`
       - `withValueRestoredAtMergePath`
   - Cross-plugin:
-    - Imported by: 193 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+    - Imported by: 194 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
       - `apps` ×57
       - `conversations` ×20
       - `debug` ×18
@@ -24372,6 +24372,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives` ×4
       - `build` ×3
       - `fields` ×2
+      - `integrations` ×2
       - `media` ×2
       - `plugin-meta` ×2
       - `shell` ×2
@@ -24380,7 +24381,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `code-explorer`
       - `companions/browser-extension/recorder`
       - `hints/ask`
-      - `integrations/gmail`
       - `map/google`
       - `music/background`
       - `network/live/live-state-snapshot`
@@ -39620,7 +39620,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `formatterFor`
               - `prefsOf`
           - Cross-plugin:
-            - Imported by: 72 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
+            - Imported by: 73 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
               - `apps` ×29
               - `debug` ×9
               - `conversations` ×7
@@ -39629,13 +39629,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks` ×3
               - `database` ×2
               - `fields` ×2
+              - `page` ×2
               - `auth/privileged-access`
               - `backup`
               - `build`
               - `code-explorer/commit-detail`
               - `companions/browser-extension/jukebox`
               - `integrations/google-maps/usage`
-              - `page/inline-date`
               - `review`
               - `shell/health-report`
               - `stats/responsiveness`
@@ -40089,6 +40089,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/queue-health`
               - `debug/sentinel`
               - `infra/jobs`
+              - `integrations/google-maps/usage`
               - `map/google`
               - `media/image-gen/images`
               - `primitives/usage-rank`
@@ -53232,6 +53233,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PlanCycle`
           - `PlanReading`
           - `QuotaCrossing`
+          - `QuotaOverage`
           - `QuotaReading`
           - `QuotaWarnAt`
           - `RateMeterDecl`
@@ -53290,6 +53292,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `month`
           - `NO_PERIOD`
           - `ON_LIMIT`
+          - `overageCost`
           - `paceAtReset`
           - `periodKey`
           - `periodResetsAt`
@@ -53301,6 +53304,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `quota`
           - `QUOTA_CROSSINGS`
           - `quotaCrossings`
+          - `QuotaOverageSchema`
           - `QuotaReadingSchema`
           - `QuotaWarnAtSchema`
           - `quotaWarnLine`
@@ -53972,6 +53976,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PlaceRichDetailsSchema`
               - `PLACES_SKUS`
               - `PlacesApiError`
+              - `PlacesLimitReachedError`
               - `PlaceSnapshotSchema`
               - `PlaceSuggestionSchema`
               - `RICH_DETAILS_MASKS`
@@ -54002,14 +54007,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `placePhotoNames`
               - `placeRichDetails`
               - `searchText`
-        - **`usage`** — Reads this month's live Places counts against each SKU's declared step-down line (useMapsBudget). Contributes the Google Maps 'Usage this month' row of Settings → Accounts: every billed Places SKU's calls against its step-down line and Google's free allowance, live, with the month's reset. Declares the Places API as the billing external service google-maps-places — one counted quota per billed SKU (its calls this Pacific-time month against Google's free allowance, allow-overage, warning at the SKU's declared step-down line) and Google's IDs-only SKUs as free calls — and owns its only client: sendPlacesRequest(request, sku), the send every server-side PlacesClient carries, charges the SKU's meter in billing_counts before the call is sent (or sends an IDs-only call as a free call). Serves this month's counts live (google-maps.usage, read from billing_counts), which a caller holds against each SKU's declared step-down line (PLACES_SKU_BUDGETS: Google's free allowance minus a margin — the same count its meter warns at) to step down to a cheaper call before it is billed; mapsBudgetNow is the same check read on the server (for a caller with no live value, an agent's tool).
+        - **`usage`** — Reads this month's live Places counts against each SKU's declared step-down line (useMapsBudget). Contributes the Google Maps 'Usage this month' row of Settings → Accounts: every billed Places SKU's calls against its step-down line and Google's free allowance, live, with the month's reset. Registers the monthly overage budget setting (Settings → Config). Declares the Places API as the billing external service google-maps-places — one counted quota per billed SKU (its calls this Pacific-time month against Google's free allowance, allow-overage, warning at the SKU's declared step-down line) and Google's IDs-only SKUs as free calls — and owns its only client: sendPlacesRequest(request, sku), the send every server-side PlacesClient carries, charges the SKU's meter in billing_counts before the call is sent (or sends an IDs-only call as a free call). Autocomplete and Place Details Pro, with nothing cheaper to step down to, are billed past the allowance up to a monthly overage budget the user sets (google-maps-budget config, shared, at Google's euro list prices, counted on the overage meter), then refused unsent with a PlacesLimitReachedError. Serves this month's counts live (google-maps.usage, read from billing_counts), which a caller holds against each SKU's declared step-down line (PLACES_SKU_BUDGETS: Google's free allowance minus a margin — the same count its meter warns at) to step down to a cheaper call before it is billed; mapsBudgetNow is the same check read on the server (for a caller with no live value, an agent's tool).
           - Web:
-            - Contributes: `Auth.Integration` "Usage this month"
+            - Contributes:
+              - `ConfigV2.WebRegister` "google-maps-budget"
+              - `Auth.Integration` "Usage this month"
             - Uses:
               - `auth.Auth`
+              - `config_v2.ConfigV2`
+              - `config_v2.useConfigResult`
               - `fields/date/format.useDateFormatter`
               - `network/live.useClockParam`
               - `network/live.useLive`
+              - `network/live/live-state.combineResources`
               - `network/live/live-state.foldResource`
               - `network/live/live-state.mapResource`
               - `network/live/live-state.ResourceResult`
@@ -54025,9 +54035,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `resource.declare` "google-maps.usage"
               - `external-services` "google-maps-places"
+              - `billing-adapters` "google-maps-places"
+              - `ConfigV2.Register` "google-maps-budget"
             - Uses:
+              - `config_v2.ConfigV2`
+              - `config_v2.getConfig`
+              - `config_v2.watchConfig`
               - `database.db`
               - `integrations/billing._billingCounts`
+              - `integrations/billing.BillingAdapter`
+              - `integrations/billing.defineBillingAdapter`
               - `integrations/billing.defineExternalService`
               - `integrations/billing.ExternalService`
               - `network/live.serveValue`
@@ -54039,6 +54056,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Resources: `google-maps.usage` (push, whole: one entry per Places SKU called this month — the closed PLACES_SKUS set)
           - Core:
             - Uses:
+              - `config_v2.defineConfig`
+              - `fields/float/config.floatField`
+              - `integrations/billing.money`
+              - `integrations/billing.Money`
+              - `integrations/billing.overageCost`
               - `network/live.clockParam`
               - `network/live.liveValue`
               - `packages/list-bound.wholeRecord`
@@ -54056,12 +54078,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `billingMonth`
               - `billingMonthOf`
               - `budgetRung`
+              - `DEFAULT_OVERAGE_BUDGET_EUR`
               - `FREE_PLACES_SKUS`
               - `isFreePlacesSku`
               - `MAPS_BILLING_MONTH`
+              - `mapsBudgetConfig`
               - `mapsMonthUsage`
               - `MapsMonthUsageSchema`
               - `monthCalls`
+              - `overageBudgetOf`
+              - `overageStopped`
               - `PLACES_SKU_BUDGETS`
               - `withinBudget`
           - Cross-plugin:

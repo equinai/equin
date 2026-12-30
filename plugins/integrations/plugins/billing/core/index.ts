@@ -68,7 +68,10 @@ export {
   type Reading,
   type ReadResult,
   type SpendReading,
+  QuotaOverageSchema,
+  overageCost,
   QuotaWarnAtSchema,
+  type QuotaOverage,
   type QuotaWarnAt,
 } from "./internal/meters";
 export { createRateWindow, type RateWindow } from "./internal/rate-window";

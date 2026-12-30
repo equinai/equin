@@ -8,6 +8,7 @@ import {
 import { getPlacesClient } from "@plugins/integrations/plugins/google-maps/machine";
 import {
   PlacesApiError,
+  PlacesLimitReachedError,
   type PlaceSnapshot,
 } from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
 import { placeDetails } from "@plugins/integrations/plugins/google-maps/plugins/places-api/machine";
@@ -42,6 +43,10 @@ const log = Log.channel("places-refresh");
  * Any other refusal (`PlacesApiError`) is skipped, keeps its old `fetchedAt`
  * (so next month asks again) and fails the run once the batch is done — loud,
  * without one bad id starving the rest of the batch.
+ *
+ * Once this month's Places limit is reached (`PlacesLimitReachedError`: the
+ * free allowance and the overage budget spent) the run stops and fails: every
+ * further call would be refused too. The places left stay due.
  */
 export const refreshPlacesJob = defineJob({
   name: "places.refresh-details",
@@ -54,7 +59,10 @@ export const refreshPlacesJob = defineJob({
   input: z.object({}),
   event: z.never(),
   dedup: "singleton",
-  schedule: { cron: "0 4 1 * *" }, // monthly, the 1st at 04:00 UTC; main only
+  // Monthly, the 1st at 09:00 UTC; main only. Google's month turns at midnight
+  // Pacific (07:00 or 08:00 UTC): earlier, the run would draw on the month
+  // that is ending, and be refused when that one's limit is reached.
+  schedule: { cron: "0 9 1 * *" },
   async run() {
     // Custom places have no Google id: nothing to re-fetch.
     const rows = await db
@@ -89,11 +97,18 @@ export const refreshPlacesJob = defineJob({
     const failed: string[] = [];
     let closed = 0;
     let lost = 0;
-    for (const place of stale) {
+    for (const [done, place] of stale.entries()) {
       let snapshot: PlaceSnapshot;
       try {
         snapshot = await placeDetails(maps.client, place.googlePlaceId);
       } catch (err) {
+        if (err instanceof PlacesLimitReachedError)
+          // Every further call would be refused too, and a retry before the
+          // month resets cannot succeed: what is left stays due.
+          throw new NonRetryableError(
+            `stopped after ${done} of ${stale.length} place(s), the rest stay due: ${err.message}${failed.length === 0 ? "" : `. Before that Google refused ${failed.length}: ${failed.join("; ")}`}`,
+            { cause: err },
+          );
         if (!(err instanceof PlacesApiError)) throw err;
         if (isPlaceIdObsolete(err)) {
           lost += 1;

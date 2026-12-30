@@ -27,12 +27,14 @@ const STATE_LABEL: Record<UsageState, string> = {
   near: "Near allowance",
   "stepped-down": "Stepped down",
   billed: "Billed",
+  stopped: "Stopped",
 };
 const STATE_VARIANT = {
   ok: "success",
   near: "attention",
   "stepped-down": "attention",
   billed: "failed",
+  stopped: "failed",
 } as const satisfies Record<UsageState, string>;
 
 const FIELDS: FieldDef<UsageRow>[] = [
@@ -108,7 +110,7 @@ export function UsageReadout(): ReactElement {
       <Text variant="caption" tone="muted">
         {resets === null
           ? "Places calls this month against Google's free allowance."
-          : `Places calls this month against Google's free allowance · resets ${fmt.date(new Date(resets), { year: "never" })} (Pacific time). Near the allowance its callers step down to a cheaper call instead of being billed.`}
+          : `Places calls this month against Google's free allowance · resets ${fmt.date(new Date(resets), { year: "never" })} (Pacific time). Near the allowance calls step down to a cheaper one; Autocomplete and Place Details Pro have none, so they are billed up to the overage budget (Settings → Config), then stop.`}
       </Text>
       <DataView<UsageRow>
         rows={rows}
@@ -138,7 +140,7 @@ function UsageMeter({ row }: { row: UsageRow }): ReactElement {
             : "Calls this month, of the step-down line"
         }
         tone={
-          row.state === "billed"
+          row.state === "billed" || row.state === "stopped"
             ? "destructive"
             : row.state === "ok"
               ? "default"

@@ -2,6 +2,11 @@ import { z } from "zod";
 import { liveValue } from "@plugins/network/plugins/live/core";
 import { wholeRecord } from "@plugins/packages/plugins/list-bound/core";
 import type { PlacesSku } from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
+import {
+  money,
+  overageCost,
+  type Money,
+} from "@plugins/integrations/plugins/billing/core";
 import { MAPS_BILLING_MONTH } from "./billing-month";
 
 /**
@@ -18,6 +23,8 @@ export const MapsMonthUsageSchema = z.object({
     reason:
       "one entry per Places SKU called this month — the closed PLACES_SKUS set",
   }),
+  /** What the month's calls past the allowance cost so far, in EUR micros (the overage meter). */
+  overageMicros: z.number().int().nonnegative(),
 });
 export type MapsMonthUsage = z.infer<typeof MapsMonthUsageSchema>;
 
@@ -65,7 +72,23 @@ export interface PlacesSkuBudget {
    * to answer for it.
    */
   stepDownAt: number | null;
+  /**
+   * What 1,000 calls past the allowance cost, for a SKU with nothing cheaper
+   * to step down to: its billed calls go on until their cost reaches the
+   * monthly overage budget (`mapsBudgetConfig`), one budget for all of them,
+   * and are then refused. `null`: not under that budget.
+   */
+  overagePerThousand: Money | null;
 }
+
+// Google's own euro list prices (https://cloud.google.com/skus?currency=EUR,
+// SKUs 4EF4-B17C-B31A and 4ED6-464A-2AFC), read 2026-12-30: the first tier
+// past the free allowance, the dearest, so an estimate never errs low on
+// volume. Google re-derives its euro prices from dollars each month, so the
+// bill can differ by the exchange rate's drift; re-read them with the
+// allowances.
+const AUTOCOMPLETE_PER_THOUSAND = money(2.5768565, "EUR");
+const DETAILS_PRO_PER_THOUSAND = money(15.47935, "EUR");
 
 /**
  * Every billed SKU's month. A `Record` over every billed SKU, so a SKU added
@@ -79,57 +102,66 @@ export interface PlacesSkuBudget {
 export const PLACES_SKU_BUDGETS: Record<BilledPlacesSku, PlacesSkuBudget> = {
   autocomplete: {
     label: "Places Autocomplete",
-    pays: "The Places search's name suggestions — where it steps down to once Text Search is spent; nothing below it.",
+    pays: "The Places search's name suggestions — where it steps down to once Text Search is spent; nothing below it, so past the overage budget it stops.",
     allowance: 10_000,
     stepDownAt: null,
+    overagePerThousand: AUTOCOMPLETE_PER_THOUSAND,
   },
   "place-details-essentials": {
     label: "Place Details Essentials",
     pays: "No caller asks for it today.",
     allowance: 10_000,
     stepDownAt: null,
+    overagePerThousand: null,
   },
   "place-details-pro": {
     label: "Place Details Pro",
-    pays: "Saving a place, the monthly refresh, the page place block.",
+    pays: "Saving a place, the monthly refresh, the page place block; past the overage budget they stop.",
     allowance: 5_000,
     stepDownAt: null,
+    overagePerThousand: DETAILS_PRO_PER_THOUSAND,
   },
   "place-details-enterprise": {
     label: "Place Details Enterprise",
     pays: "A place card's rating, hours, price, phone and website; past it the card shows photos and its stored facts.",
     allowance: 1_000,
     stepDownAt: 950,
+    overagePerThousand: null,
   },
   "place-details-enterprise-atmosphere": {
     label: "Place Details Enterprise + Atmosphere",
     pays: "A place card's rich details with Google's summary; past it the card drops the summary.",
     allowance: 1_000,
     stepDownAt: 950,
+    overagePerThousand: null,
   },
   "text-search-pro": {
     label: "Text Search Pro",
     pays: "The Places search without ratings, and the Mapstr import.",
     allowance: 5_000,
     stepDownAt: 4_800,
+    overagePerThousand: null,
   },
   "text-search-enterprise": {
     label: "Text Search Enterprise",
     pays: "The Places search with ratings, prices and opening hours; past it the search drops them.",
     allowance: 1_000,
     stepDownAt: 950,
+    overagePerThousand: null,
   },
   "text-search-enterprise-atmosphere": {
     label: "Text Search Enterprise + Atmosphere",
     pays: "No caller asks for it today.",
     allowance: 1_000,
     stepDownAt: null,
+    overagePerThousand: null,
   },
   "place-photo": {
     label: "Place Photos",
     pays: "Card photos, new gallery thumbnails and new search-result photo strips (up to three per place, each fetched once); past it no new photo is fetched.",
     allowance: 1_000,
     stepDownAt: 950,
+    overagePerThousand: null,
   },
 };
 
@@ -139,6 +171,26 @@ export interface MapsBudget {
   withinBudget: (sku: PlacesSku) => boolean;
   /** When the month — and every count — starts over (ISO). */
   resetsAt: string;
+}
+
+/**
+ * Whether one more call of `sku` would be refused: its free allowance is used
+ * and its price no longer fits in what is left of `budget`. The client's own
+ * rule (billing's `chargeMeters`), for a readout to say calls have stopped.
+ */
+export function overageStopped(
+  usage: MapsMonthUsage,
+  sku: BilledPlacesSku,
+  budget: Money,
+): boolean {
+  const { allowance, overagePerThousand } = PLACES_SKU_BUDGETS[sku];
+  if (overagePerThousand === null || monthCalls(usage, sku) < allowance)
+    return false;
+  const next = overageCost(
+    { meter: "overage", perThousand: overagePerThousand },
+    1,
+  );
+  return usage.overageMicros + next.micros > budget.micros;
 }
 
 /** The month's count of `sku`. */

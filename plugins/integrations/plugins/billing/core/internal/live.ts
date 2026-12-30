@@ -65,6 +65,8 @@ export const AdaptedStateSchema = z.discriminatedUnion("kind", [
     kind: z.literal("spend"),
     periodKey: z.string(),
     amount: MoneySchema,
+    /** What the owner caps it at (a budget the user set); absent: no cap. */
+    budget: MoneySchema.optional(),
     at: Instant.nullable(),
   }),
 ]);
@@ -294,7 +296,7 @@ function unleveledState(row: MeterRow, now: Date): Unleveled {
           amount: current
             ? a.amount
             : { micros: 0, currency: a.amount.currency },
-          budget: null,
+          budget: a.budget ?? null,
         },
         at,
         staleSince: null,

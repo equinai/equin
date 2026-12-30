@@ -132,6 +132,7 @@ is correct here — do not "fix" it later.
     - `PlaceRichDetailsSchema`
     - `PLACES_SKUS`
     - `PlacesApiError`
+    - `PlacesLimitReachedError`
     - `PlaceSnapshotSchema`
     - `PlaceSuggestionSchema`
     - `RICH_DETAILS_MASKS`

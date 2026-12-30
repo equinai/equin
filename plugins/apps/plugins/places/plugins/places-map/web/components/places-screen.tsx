@@ -31,6 +31,8 @@ import { type LatLng, type MapPin } from "@plugins/map/core";
 import { deriveLinkedHover } from "@plugins/primitives/plugins/data-view/core";
 import { useLinkedHover } from "@plugins/primitives/plugins/data-view/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
+import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
+import { untilDay } from "../internal/until-day";
 import {
   placeFlags,
   placeName,
@@ -293,6 +295,7 @@ function PlacesSurface({
   const [tagsFor, setTagsFor] = useState<string | null>(null);
   if (tagsFor !== null && tagsFor !== selectedId) setTagsFor(null);
   const toast = useToast();
+  const dates = useDateFormatter();
   // A Google place not saved yet, in the detail card (exclusive with the
   // selection: opening one closes the other).
   const [detail, setDetail] = useState<GoogleDetail | null>(null);
@@ -921,7 +924,8 @@ function PlacesSurface({
   /**
    * Save a Google hit, without a word: resolves the saved place — `fresh`
    * when this save made it, else it was yours already — or null when Maps is
-   * not set up, or saving is not available here.
+   * not set up, the month's Google limit is reached, or saving is not
+   * available here.
    */
   const savePlaceOf = async (hit: GoogleHit): Promise<SavedHit | null> => {
     // Saving from Google needs the computer: a host without one says so.
@@ -945,6 +949,15 @@ function PlacesSurface({
       setSaveNotConfigured(true);
       return null;
     }
+    if (result.kind === "limit-reached") {
+      toast({
+        type: "places-save-limit",
+        title: `${hit.name} was not saved`,
+        description: `This month's Google limit is reached · saving is back ${untilDay(result.resumesAt, dates)}, or once you raise the overage budget in Settings → Config`,
+        category: "other",
+      });
+      return null;
+    }
     if (hit.result === undefined) setSession(crypto.randomUUID());
     if (result.kind === "already-saved") {
       return { place: result.place, fresh: false };
@@ -952,7 +965,7 @@ function PlacesSurface({
     return { place: result.place, fresh: true };
   };
 
-  /** Save a Google hit; resolves the saved place (an earlier save too), or null when Maps is not set up. */
+  /** Save a Google hit; resolves the saved place (an earlier save too), or null when nothing could be (said on screen). */
   const saveHit = async (hit: GoogleHit): Promise<Place | null> => {
     const saved = await savePlaceOf(hit);
     if (saved === null) return null;
@@ -1016,7 +1029,7 @@ function PlacesSurface({
     const made: Place[] = [];
     for (const item of items) {
       const saved = await savePlaceOf(pageItemHit(item));
-      // Maps is not set up: the rest would fail the same way.
+      // Not set up, or the month's limit is reached: the rest would fail the same way.
       if (saved === null) break;
       if (saved.fresh) made.push(saved.place);
     }

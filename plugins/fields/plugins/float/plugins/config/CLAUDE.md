@@ -54,6 +54,7 @@ capabilities from `number` via the identity `extends` chain.
     - `debug/queue-health`
     - `debug/sentinel`
     - `infra/jobs`
+    - `integrations/google-maps/usage`
     - `map/google`
     - `media/image-gen/images`
     - `primitives/usage-rank`

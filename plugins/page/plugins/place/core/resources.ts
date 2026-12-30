@@ -11,15 +11,18 @@ import { PlaceSnapshotSchema, PlaceSuggestionSchema } from "./schemas";
  * - `unknown-provider` — no provider is registered under `providerId`;
  * - `not-configured` — the provider is not set up yet (no credential): the
  *   search box shows the message beside the provider's own `AccessAction`;
- * - `not-found` — the provider does not know this `placeId` (resolve).
+ * - `not-found` — the provider does not know this `placeId` (resolve);
+ * - `limit-reached` — the user's own spending limit for the provider is
+ *   reached: nothing was asked, and the message says when it comes back.
  *
- * A provider refusing requests for now (a quota or rate limit) is a failure,
+ * A provider refusing requests for now (its own quota or rate limit) is a failure,
  * not a refusal: it passes, so the read's error offers Retry.
  */
 export const PLACE_LOOKUP_REFUSALS = [
   "unknown-provider",
   "not-configured",
   "not-found",
+  "limit-reached",
 ] as const;
 export type PlaceLookupRefusalCode = (typeof PLACE_LOOKUP_REFUSALS)[number];
 

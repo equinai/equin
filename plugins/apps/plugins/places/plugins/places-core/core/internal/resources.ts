@@ -106,7 +106,8 @@ export const placeTagTree = defineTagTree({
  * question (`q`, the map box it is biased to, the round's session) is one
  * tuple. On-demand — an answer is a Google call nothing pushes a change to.
  * The answer names the rung of the downgrade ladder that gave it
- * (`PlaceSearchResult`); `maps-not-configured` renders `MapsAccessAction`.
+ * (`PlaceSearchResult`), or that the month's limit is reached;
+ * `maps-not-configured` renders `MapsAccessAction`.
  */
 export const placeSearch = liveValue("places.search", {
   schema: PlaceSearchResultSchema,

@@ -1,8 +1,18 @@
-import { month, quota } from "@plugins/integrations/plugins/billing/core";
+import {
+  adaptedSpend,
+  month,
+  quota,
+} from "@plugins/integrations/plugins/billing/core";
 import { defineExternalService } from "@plugins/integrations/plugins/billing/server";
-import type { PlacesSku } from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
+import { getConfig } from "@plugins/config_v2/server";
+import {
+  PlacesLimitReachedError,
+  type PlacesSku,
+} from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
 import {
   isFreePlacesSku,
+  mapsBudgetConfig,
+  overageBudgetOf,
   PLACES_SKU_BUDGETS,
   type BilledPlacesSku,
 } from "../../core";
@@ -19,6 +29,9 @@ const PLACES_MONTH = month("America/Los_Angeles");
  * to look before it is billed. `allow-overage`: past the allowance a call
  * is billed, not refused (a caller that does not step down, or calls made
  * with the key outside equin); the first billed call files `billing-overage`.
+ * A SKU with nothing cheaper to step down to (`overagePerThousand`) is
+ * `overage-budget` instead: its billed calls' cost is counted on the shared
+ * `overage` meter, and the call that would pass the user's budget is refused.
  */
 const skuQuota = (sku: BilledPlacesSku) => {
   const b = PLACES_SKU_BUDGETS[sku];
@@ -27,7 +40,12 @@ const skuQuota = (sku: BilledPlacesSku) => {
     unit: "calls",
     limit: b.allowance,
     period: PLACES_MONTH,
-    onLimit: "allow-overage",
+    ...(b.overagePerThousand === null
+      ? { onLimit: "allow-overage" as const }
+      : {
+          onLimit: "overage-budget" as const,
+          overage: { meter: "overage", perThousand: b.overagePerThousand },
+        }),
     ...(b.stepDownAt === null
       ? {}
       : {
@@ -38,6 +56,10 @@ const skuQuota = (sku: BilledPlacesSku) => {
         }),
   });
 };
+
+/** The most the billed calls may cost this month: the setting, as it is now. */
+export const placesOverageBudget = () =>
+  overageBudgetOf(getConfig(mapsBudgetConfig));
 
 /** Why Google's IDs-only SKUs are free calls, not meters. */
 const IDS_ONLY_FREE =
@@ -57,9 +79,17 @@ export const placesService = defineExternalService({
   hosts: ["places.googleapis.com"],
   consoleUrl: "https://console.cloud.google.com/google/maps-apis/metrics",
   cost: {
-    uncounted:
-      "Billed per call past each SKU's free monthly allowance (its limits), to the Cloud billing account: equin's callers step down at a SKU's declared step-down line under the allowance where they have one (budgetRung; the meter warns there, else at 80%), and billing-overage files at the first billed call. No meter here prices that spend; it draws on the Developer Program credit (which no meter reads), and Cloud spend from the BigQuery export is phase 3.",
+    meters: {
+      overage: adaptedSpend({
+        label: "Google Places overage",
+        period: PLACES_MONTH,
+        ledger:
+          "the Autocomplete and Place Details Pro calls past Google's free allowance, at Google's euro list price — an estimate, not the bill. Their budget is a setting (Settings → Config, google-maps-budget): once it is spent they are refused until the month resets. The other Places calls step down to a cheaper one before they are billed, so they are not priced here",
+        billed: true,
+      }),
+    },
   },
+  overageBudget: placesOverageBudget,
   limits: {
     meters: {
       autocomplete: skuQuota("autocomplete"),
@@ -98,10 +128,8 @@ export async function sendPlacesRequest(
         charge: [{ meter: sku, units: 1 }],
       });
   if (result.ok) return result.response;
-  // Every Places meter is allow-overage: nothing refuses a call. A refusal
-  // here is a declaration changed under this code — loud, never a provider
-  // answer a caller might wait out and retry. Nothing was sent.
-  throw new Error(
-    `[google-maps] ${result.meter} is spent until ${result.resetsAt ?? "never"}: billing refused the call, nothing was sent`,
-  );
+  // Only an overage-budget SKU refuses, and its month always resets.
+  if (result.resetsAt === null)
+    throw new Error(`[google-maps] ${result.meter} is spent and never resets`);
+  throw new PlacesLimitReachedError(sku, result.resetsAt);
 }

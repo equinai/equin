@@ -468,7 +468,8 @@ search field, controlled (`search={{ query, onQueryChange, suggestions }}`):
   go) and toasts "Saved X · Tagged …" with Undo (deletes it) — no selection, no
   camera move; a hit already saved shows **✓ Saved**, which opens it. The
   answer names the rung of the downgrade ladder (`places-core`'s
-  `searchRung`): `basic` / `names` say so in the section ("Ratings paused until
+  `searchRung`; `limit-reached` once even names are past the overage budget,
+  said in place of results): `basic` / `names` say so in the section ("Ratings paused until
   Nov 1 …"); a `names` hit has no rating, no position (no pin), and its save
   carries the round's session. `maps-not-configured` (search or save) renders
   `MapsAccessAction`.
