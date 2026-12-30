@@ -9,9 +9,9 @@ import {
   type OpInFlightSpec,
 } from "../../web/internal/op-in-flight";
 
-// The prototype's scenes (proto-1797892842-vh43nt, `board.js`: BUSY, BG, CALM),
-// as the ops and jobs that make them, at one fixed instant. The words, order
-// and segments are the panel's own.
+// The prototype's scenes (proto-1798020343-95lt6f: BUSY, SMALL and
+// their background), as the ops and jobs that make them, at one fixed instant.
+// The words, order and bars are the panel's own.
 
 export const SCENE_NOW = Date.parse("2026-12-22T10:00:00.000Z");
 
@@ -182,6 +182,17 @@ export const TOLD: Scene = {
 
 /** A push far past its usual checks: only one can hold the queue. */
 export const TOLD_SLOW: Scene = { ops: [HOLDER], jobs: [], ownOpId };
+
+/** Two short runs of this conversation, and little else. */
+export const SMALL: Scene = {
+  ops: [
+    op(SELF_SLUG, { kind: "e2e", waited: 0, ran: 8 }),
+    // prettier-ignore
+    opInFlight(SCENE_NOW, { opId: "op-mine-test", slug: SELF_SLUG, kind: "test", waited: 0, ran: 7, progress: { done: 0, total: 1 } }),
+  ],
+  jobs: [job("Remove old agent checkouts", "Removing", 11)],
+  ownOpId,
+};
 
 /** Nothing else runs, and this push is landing. */
 export const CALM: Scene = {

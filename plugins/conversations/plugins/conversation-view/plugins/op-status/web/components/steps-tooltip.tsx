@@ -16,13 +16,21 @@ import {
   TooltipTrigger,
   useControlFocusOpen,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { formatElapsed } from "@plugins/primitives/plugins/relative-time/web";
 import type { Step } from "../../core";
 import { opStatusTheme } from "../internal/theme";
-import { SegmentBar } from "./segments";
+import { formatSpan } from "../internal/format-span";
+import { ToneMark } from "./time-bar";
 
 /** Under a second is not worth a line of its own. */
 const ASLEEP_SHOWN_FROM_MS = 1_000;
+
+/** What a tooltip tells of an activity. */
+interface ToldSteps {
+  steps: readonly Step[];
+  /** When it should be over; `null` when not known. */
+  estimate: string | null;
+  asleepMs: number;
+}
 
 /** A name and its time, at the two ends of a line. */
 function Ends({
@@ -49,8 +57,8 @@ function Ends({
 /** What it took; `~` what it usually takes, for one not reached. */
 function timeOf({ when, ms, skipped, usualMs }: Step): string | null {
   if (when === "upcoming")
-    return usualMs === null ? null : `~${formatElapsed(usualMs)}`;
-  return skipped ? "none" : formatElapsed(ms ?? 0);
+    return usualMs === null ? null : `~${formatSpan(usualMs)}`;
+  return skipped ? "none" : formatSpan(ms ?? 0);
 }
 
 const LINE_INK: Record<Step["when"], string> = {
@@ -60,15 +68,14 @@ const LINE_INK: Record<Step["when"], string> = {
 };
 
 function StepLine({ step }: { step: Step }) {
-  const { label, segment, when, usualMs, detail } = step;
+  const { label, tone, when, usualMs, detail } = step;
   const current = when === "current";
-  const late = segment.tone === "slow" ? cn("op-late") : undefined;
+  const late = tone === "slow" ? cn("op-late") : undefined;
   const usually =
-    current && usualMs !== null ? `usually ${formatElapsed(usualMs)}` : null;
+    current && usualMs !== null ? `usually ${formatSpan(usualMs)}` : null;
   return (
     <Stack as="span" direction="row" gap="sm" className="op-tip-step">
-      {/* Where it is, not how far: the count is in words beside it. */}
-      <SegmentBar segment={{ ...segment, share: null }} />
+      <ToneMark tone={tone} />
       <Fill as="span">
         <Text variant="caption" as="div" className={LINE_INK[when]}>
           <span
@@ -90,31 +97,33 @@ function StepLine({ step }: { step: Step }) {
 }
 
 /**
- * Where an activity is and whether it is slow: its segments stood upright, a
- * line each, the current one saying more (prototype proto-1797980465-x6ld9u,
- * direction `steps`). It wears the panel's sub-theme, which popups leave, so
+ * Where an activity is and whether it is slow: its steps, a line each, the
+ * current one saying more, then when it should be over (prototype
+ * proto-1797980465-x6ld9u, direction `steps`). It wears the panel's sub-theme, which popups leave, so
  * its inks are the rows'.
  */
-export function StepsCard({
-  steps,
-  asleepMs,
-}: {
-  steps: readonly Step[];
-  asleepMs: number;
-}) {
+export function StepsCard({ steps, estimate, asleepMs }: ToldSteps) {
   return (
     <Theme name={subThemeScope(opStatusTheme)} surface="none">
       <Stack gap="xs" className="op-tip">
         {steps.map((step) => (
           <StepLine key={step.id} step={step} />
         ))}
+        {estimate !== null && (
+          <>
+            <Separator />
+            <Text variant="caption" as="div" className="text-muted-foreground">
+              {estimate}
+            </Text>
+          </>
+        )}
         {asleepMs >= ASLEEP_SHOWN_FROM_MS && (
           <>
             <Separator />
             <Text variant="caption" as="div" className="text-muted-foreground">
               <Ends
                 start="Machine asleep, not counted"
-                end={formatElapsed(asleepMs)}
+                end={formatSpan(asleepMs)}
               />
             </Text>
           </>
@@ -124,16 +133,13 @@ export function StepsCard({
   );
 }
 
-/** Puts a row's steps on one of its cells, above it. */
+/** Puts an activity's steps on a part of what draws it, above it. */
 export function WithStepsTooltip({
-  steps,
-  asleepMs,
   onRowFocus = false,
   children,
-}: {
-  steps: readonly Step[];
-  asleepMs: number;
-  /** Also shown while the row has the keyboard focus. */
+  ...told
+}: ToldSteps & {
+  /** Also shown while the row (or the head) has the keyboard focus. */
   onRowFocus?: boolean;
   children: ReactElement;
 }) {
@@ -142,7 +148,7 @@ export function WithStepsTooltip({
     <Tooltip {...root}>
       <TooltipTrigger render={children} {...trigger} />
       <TooltipCardContent side="top" align="center">
-        <StepsCard steps={steps} asleepMs={asleepMs} />
+        <StepsCard {...told} />
       </TooltipCardContent>
     </Tooltip>
   );

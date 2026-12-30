@@ -148,7 +148,7 @@ async function hoverRow(page: Page, opId: string): Promise<boolean> {
   const panel = await page.locator(BANNER).first().boundingBox();
   if (panel === null) return false;
   const mark = await page
-    .locator(`${rowOf(opId)} .op-segments`)
+    .locator(`${rowOf(opId)} .op-track`)
     .first()
     .boundingBox({ timeout: 1_000 })
     .catch((err: unknown) => {

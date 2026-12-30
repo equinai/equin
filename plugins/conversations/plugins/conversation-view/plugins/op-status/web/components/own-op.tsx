@@ -1,95 +1,70 @@
+import { CollapsibleChevron } from "@plugins/primitives/plugins/collapsible/web";
+import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { formatElapsed } from "@plugins/primitives/plugins/relative-time/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
-import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
-import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import type { Step } from "../../core";
+import type { ActivityState } from "../../core";
 import type { OwnOp } from "../internal/activity";
-import { SegmentBar } from "./segments";
-
-/** The step's time: what it took, or what it usually takes when not reached. */
-function timeOf(step: Step): string | null {
-  if (step.ms !== null) return formatElapsed(step.ms);
-  return step.when !== "upcoming" || step.usualMs === null
-    ? null
-    : `~${formatElapsed(step.usualMs)}`;
-}
-
-const NAME_TONE: Record<Step["when"], string> = {
-  past: "text-muted-foreground",
-  current: "font-medium text-foreground",
-  upcoming: "text-faint-foreground",
-};
-
-/** The own op's phases, each under its segment — what the panel shows folded. */
-function Steps({ steps }: { steps: readonly Step[] }) {
-  return (
-    <span className="op-steps">
-      {steps.map((step) => {
-        const time = timeOf(step);
-        return (
-          <span key={step.id} className="op-step">
-            <SegmentBar segment={step.segment} />
-            <Text
-              variant="caption"
-              className={cn("op-step-label", NAME_TONE[step.when])}
-            >
-              <span>{step.label}</span>
-              {time !== null && (
-                <span
-                  className={cn(
-                    "tabular-nums",
-                    step.when !== "current" && "text-faint-foreground",
-                  )}
-                >
-                  {time}
-                </span>
-              )}
-            </Text>
-          </span>
-        );
-      })}
-    </span>
-  );
-}
+import { formatSpan } from "../internal/format-span";
+import { StateIcon } from "./state-icon";
+import { WithStepsTooltip } from "./steps-tooltip";
+import { TimeBar } from "./time-bar";
 
 /**
- * The panel's head: where the conversation's own op stands and what to expect.
- * Folded, its phases under that and how many other activities there are; open,
- * the op is a row of the list like the others, so the head keeps to its line.
+ * The panel's head: where the conversation's own op stands and since when, how
+ * many activities run and wait on the machine, and — folded — the op's bar, its
+ * usual next steps ahead of it. Open, the op is a row of the list like the
+ * others, so the head keeps to its line.
  */
 export function OwnOpHead({
   own,
-  others,
+  counts,
   open,
+  controls,
 }: {
   own: OwnOp;
-  others: number;
+  counts: Record<ActivityState, number>;
   open: boolean;
+  /** Leave room before the chevron for the list's options trigger. */
+  controls: boolean;
 }) {
   return (
     <span className="op-own">
-      <Stack direction="row" gap="sm" align="baseline" as="span">
-        <Text variant="body" className={cn("font-semibold", rigidClass())}>
+      <span className="op-own-line" data-controls={controls ? "" : undefined}>
+        <Text
+          variant="label"
+          className={cn("font-semibold text-strong-foreground", rigidClass())}
+        >
           {own.headline}
         </Text>
-        <Fill as="span" className="truncate">
-          <Text variant="label" tone="muted" className="font-normal">
-            {own.detail}
-          </Text>
-        </Fill>
-        {!open && others > 0 && (
-          <Text
-            variant="label"
-            tone="muted"
-            className={cn("font-normal", rigidClass())}
-          >
-            {others} other{others === 1 ? "" : "s"}
-          </Text>
-        )}
-      </Stack>
-      {!open && <Steps steps={own.steps} />}
+        <StateIcon state={own.state} slow={own.slow} />
+        <Text
+          variant="caption"
+          className={cn(
+            "op-own-time tabular-nums",
+            own.slow ? "op-late" : "text-muted-foreground",
+          )}
+        >
+          {formatSpan(own.elapsed)}
+        </Text>
+        <Text variant="caption" className="op-own-counts text-muted-foreground">
+          {counts.running > 0 && <span>{counts.running} running</span>}
+          {counts.waiting > 0 && <span>{counts.waiting} waiting</span>}
+        </Text>
+        <CollapsibleChevron
+          open={open}
+          className="size-3.5 text-faint-foreground"
+        />
+      </span>
+      {!open && (
+        <WithStepsTooltip
+          steps={own.steps}
+          estimate={own.estimate}
+          asleepMs={own.asleep}
+          onRowFocus
+        >
+          <TimeBar pieces={own.bar} share={1} />
+        </WithStepsTooltip>
+      )}
     </span>
   );
 }

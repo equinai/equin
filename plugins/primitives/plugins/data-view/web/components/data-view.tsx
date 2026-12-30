@@ -119,6 +119,7 @@ function DataViewWithTypes<TRow>(props: {
     undefined,
     undefined,
     props.props.schemaKey,
+    props.props.collapsedByDefault,
   );
   return <DataViewHost props={props.props} viewModel={viewModel} />;
 }

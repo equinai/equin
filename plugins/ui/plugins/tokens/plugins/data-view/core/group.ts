@@ -993,6 +993,9 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     default: "calc(var(--radius) * 0.8)",
     label: "Soft row radius",
   },
+  // The room ahead of a row's first cell, in a table whose group headers sit
+  // in the margin of their first row (an icon) instead of on a line.
+  softGroupMargin: { default: "2rem", label: "Soft group margin" },
   softColGap: { default: "var(--space-md)", label: "Soft column gap" },
   softRowHoverFill: {
     default: "color-mix(in oklab, var(--accent) 50%, transparent)",

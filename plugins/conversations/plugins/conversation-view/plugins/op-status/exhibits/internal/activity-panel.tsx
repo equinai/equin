@@ -16,6 +16,7 @@ import {
   SCENE_TITLES,
   SCENE_USUAL,
   SELF_SLUG,
+  SMALL,
   TOLD,
   TOLD_SLOW,
   type Scene,
@@ -58,6 +59,7 @@ export const Busy = () => <ScenePanel scene={BUSY} defaultExpanded />;
 export const Sections = () => (
   <ScenePanel scene={ALL_SECTIONS} defaultExpanded />
 );
+export const Small = () => <ScenePanel scene={SMALL} defaultExpanded />;
 export const Crowded = () => <ScenePanel scene={CROWDED} defaultExpanded />;
 export const Collapsed = () => <ScenePanel scene={BUSY} />;
 export const Calm = () => <ScenePanel scene={CALM} defaultExpanded />;
@@ -86,7 +88,11 @@ export const Tooltips = () => (
           surface="tooltip-card"
           scroll={false}
         >
-          <StepsCard steps={row.steps} asleepMs={row.slow ? SLEPT_MS : 0} />
+          <StepsCard
+            steps={row.steps}
+            estimate={row.estimate}
+            asleepMs={row.slow ? SLEPT_MS : 0}
+          />
         </OverlayPanel>
       )),
     )}

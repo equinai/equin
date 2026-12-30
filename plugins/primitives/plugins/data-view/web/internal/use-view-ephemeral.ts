@@ -44,8 +44,11 @@ const QUERY_SUFFIX = ":view-query";
 
 /** The durable half — device-local, survives a browser restart. */
 export interface LocalViewState {
-  /** Collapsed group-by section keys (absence = expanded). */
+  /** The group-by section keys the user collapsed. */
   collapsedSections: string[];
+  /** The ones they opened: what a section collapsed by default
+   *  (`collapsedByDefault`) needs to stay open. */
+  openedSections: string[];
   /**
    * The whole VIEW folded to its header — a view rendered as one section of a
    * `{ kind: "sections" }` surface. A view-level flag, deliberately not a key in
@@ -68,6 +71,7 @@ const NO_QUERY_MAP: QueryMap = {};
 
 const EMPTY_LOCAL: LocalViewState = {
   collapsedSections: [],
+  openedSections: [],
   collapsed: false,
 };
 
@@ -79,6 +83,7 @@ const EMPTY_LOCAL: LocalViewState = {
 
 const localViewStateSchema = z.object({
   collapsedSections: z.array(z.string()).default([]),
+  openedSections: z.array(z.string()).default([]),
   collapsed: z.boolean().default(false),
 });
 const localMapSchema = z.record(z.string(), localViewStateSchema);
@@ -108,7 +113,8 @@ const viewStates = defineStore({
   schema: localMapSchema,
   // The schema that also held each view's row expand map (now kept view
   // state, `viewExpanded`): its collapse flags are read on, the map dropped.
-  migrate: { z4zqaajjfa: (old) => old },
+  // Then the one before a section could be collapsed by default: nothing opened.
+  migrate: { z4zqaajjfa: (old) => old, "1wt0ywbwd3z": (old) => old },
   legacy: {
     match: (key) => key.endsWith(STATE_SUFFIX),
     adopt: adoptSuffixed(STATE_SUFFIX),
@@ -177,7 +183,7 @@ export interface EphemeralViewState {
   setSearchScope: (viewId: string, scope: SearchScope) => void;
   /** Apply a whole expand/collapse batch in ONE write. */
   setExpanded: (viewId: string, changes: readonly ExpandChange[]) => void;
-  /** Collapse/expand a group-by section (device-local; absence = expanded). */
+  /** Collapse/expand a group-by section (device-local). */
   setSectionCollapsed: (
     viewId: string,
     key: string,
@@ -280,10 +286,15 @@ export function useViewEphemeral(storageKey: string): EphemeralViewState {
   const setSectionCollapsed = useCallback(
     (viewId: string, key: string, collapsed: boolean) => {
       writeLocal(viewId, (prev) => {
-        const set = new Set(prev.collapsedSections);
-        if (collapsed) set.add(key);
-        else set.delete(key);
-        return { ...prev, collapsedSections: [...set] };
+        const closed = new Set(prev.collapsedSections);
+        const opened = new Set(prev.openedSections);
+        (collapsed ? closed : opened).add(key);
+        (collapsed ? opened : closed).delete(key);
+        return {
+          ...prev,
+          collapsedSections: [...closed],
+          openedSections: [...opened],
+        };
       });
     },
     [writeLocal],

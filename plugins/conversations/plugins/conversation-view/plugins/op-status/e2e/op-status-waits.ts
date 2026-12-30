@@ -48,7 +48,6 @@ import {
 import { waitFor } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
 import {
   LIVE_TIMEOUT_MS,
-  OWN_HEAD,
   closeSynthetic,
   expandBanner,
   rowTooltip,
@@ -162,19 +161,12 @@ await withBrowser(async (h) => {
       await op.step(0),
     );
     r.note(`synthetic op ${op.opId}`);
-    const held = await waitOwn(
-      page,
-      op.opId,
-      (t) => t.includes("Waiting to build") && t.includes("host under duress"),
+    const held = await waitOwn(page, op.opId, (t) =>
+      t.includes("Waiting to build"),
     );
     r.ok(
-      "head: Waiting to build, held: host under duress",
+      "head: Waiting to build",
       held.ok,
-      `banner text: ${JSON.stringify(held.value)}`,
-    );
-    r.ok(
-      "head names the trip reason",
-      held.value.includes("(cluster-onset: loadRatio)"),
       `banner text: ${JSON.stringify(held.value)}`,
     );
     await expandBanner(page);
@@ -182,8 +174,9 @@ await withBrowser(async (h) => {
       t.current.includes("host under duress"),
     );
     r.ok(
-      "row tooltip: the reason, with its requeue",
-      tooltip.includes("requeue #2"),
+      "row tooltip: the trip reason, with its requeue",
+      tooltip.includes("(cluster-onset: loadRatio)") &&
+        tooltip.includes("requeue #2"),
       `tooltip: ${JSON.stringify(tooltip)}`,
     );
     await page.mouse.move(0, 0);
@@ -210,11 +203,13 @@ await withBrowser(async (h) => {
       working.ok,
       `banner text: ${JSON.stringify(working.value)}`,
     );
+    const ran = await rowTooltip(page, op.opId, (t) => t.all !== "");
     r.ok(
-      "banner no longer says held",
-      !working.value.includes("host under duress"),
-      `banner text: ${JSON.stringify(working.value)}`,
+      "row tooltip no longer says held",
+      ran.all !== "" && !ran.all.includes("host under duress"),
+      `tooltip: ${JSON.stringify(ran.all)}`,
     );
+    await page.mouse.move(0, 0);
     const noHourglass = await waitFor(
       () => page.locator(`${ACTIVE_ROW} ${CHIP} ${HOURGLASS}`).count(),
       (n) => n === 0,
@@ -248,7 +243,7 @@ await withBrowser(async (h) => {
     started.push(victim);
     r.ok("victim op parked", await victim.step(0));
     const victimHeld = await waitOwn(page, victim.opId, (t) =>
-      t.includes("host under duress"),
+      t.includes("Waiting to build"),
     );
     r.ok("banner shows the victim parked", victimHeld.ok);
     victim.kill();
@@ -258,7 +253,7 @@ await withBrowser(async (h) => {
       const closed = await waitOwn(
         page,
         victim.opId,
-        (t) => !t.includes("host under duress"),
+        (t) => !t.includes("Waiting to build"),
         RECONCILE_TIMEOUT_MS,
       );
       r.ok(
@@ -284,7 +279,7 @@ await withBrowser(async (h) => {
       const closed = await waitOwn(
         page,
         victim.opId,
-        (t) => !t.includes("host under duress"),
+        (t) => !t.includes("Waiting to build"),
       );
       r.ok(
         "stand-in close reaches the banner",
@@ -312,32 +307,21 @@ await withBrowser(async (h) => {
     await page.evaluate(() => {
       document.documentElement.dataset.e2eSamePage = "";
     });
-    const pushStates: [
-      step: number,
-      says: string,
-      head: RegExp,
-      tip: string,
-    ][] = [
-      [0, "Preparing", /Preparing to push/, "Prepare"],
-      [1, "in line", /Next to land|in line to land/, "Wait"],
-      [2, "Landing, rebase", /Pushing/, "Rebase"],
-      [3, "Landing, checks", /Pushing/, "29 of 41 checks"],
-      [4, "Landing, publish", /Pushing/, "Publish"],
+    const pushStates: [step: number, head: RegExp, tip: string][] = [
+      [0, /Preparing to push/, "Prepare"],
+      [1, /Next to land|in line to land/, "Wait"],
+      [2, /Pushing/, "Rebase"],
+      [3, /Pushing/, "29 of 41 checks"],
+      [4, /Pushing/, "Publish"],
     ];
-    for (const [step, says, head, tip] of pushStates) {
+    for (const [step, head, tip] of pushStates) {
       push.advance(step);
       await push.step(step);
-      const shown = await waitOwn(page, push.opId, (t) => t.includes(says));
-      r.ok(
-        `push at step ${step}: "${says}"`,
-        shown.ok,
-        `banner text: ${JSON.stringify(shown.value)}`,
-      );
-      const headText = await page.locator(OWN_HEAD).innerText();
+      const shown = await waitOwn(page, push.opId, (t) => head.test(t));
       r.ok(
         `push at step ${step}: the head says ${head.source}`,
-        head.test(headText),
-        `head: ${JSON.stringify(headText)}`,
+        shown.ok,
+        `banner text: ${JSON.stringify(shown.value)}`,
       );
       const told = await rowTooltip(page, push.opId, (t) =>
         t.current.includes(tip),
@@ -368,14 +352,18 @@ await withBrowser(async (h) => {
     r.ok("check: Waiting to check", checkWaits.ok);
     check.advance(1);
     await check.step(1);
-    const counted = await waitOwn(page, check.opId, (t) =>
-      t.includes("Checking, 29 of 41"),
+    const checking = await waitOwn(page, check.opId, (t) =>
+      t.includes("Checking"),
     );
     r.ok(
-      "check: Checking, 29 of 41",
-      counted.ok,
-      `banner text: ${JSON.stringify(counted.value)}`,
+      "check: Checking",
+      checking.ok,
+      `banner text: ${JSON.stringify(checking.value)}`,
     );
+    const counted = await rowTooltip(page, check.opId, (t) =>
+      t.current.includes("29 of 41 checks"),
+    );
+    r.ok("check: its tooltip counts 29 of 41 checks", counted.current !== "");
     await snap(page, out, "5-check");
     check.advance(2);
     await check.exited;

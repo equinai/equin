@@ -1113,6 +1113,13 @@ today).
 Pinned by `web/internal/use-data-view-sections.test.ts` and
 `web/__tests__/grouped-sections.test.tsx` ("nested sections").
 
+## Sections collapsed by default (`collapsedByDefault`)
+
+`DataViewProps.collapsedByDefault: readonly string[]` names section keys that
+start as their header alone. The reader's own fold is stored either way
+(`collapsedSections` / `openedSections`, device-local), so a section they opened
+stays open.
+
 ## Aggregating sections (`aggregate`)
 
 `aggregate?: DataViewAggregateConfig<TRow>` collapses rows sharing a key into one

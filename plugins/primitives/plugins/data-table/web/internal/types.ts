@@ -112,6 +112,16 @@ export interface DataTableGroup<TRow> {
    * must come earlier in `groups`. A nested group's header pins below its whole parent chain.
    */
   parentKey?: string;
+  /**
+   * Where the header draws. `"band"` (default): a full-span line of its own,
+   * pinned while the group's rows scroll. `"margin"` (`soft` only): in the
+   * leading margin of the group's first row, taking no line — for a header
+   * that is one small mark (the group's icon). The table opens that margin
+   * (`softGroupMargin`) ahead of EVERY row as soon as one group asks for it,
+   * so titles stay aligned; it does not pin. A group with no row to sit
+   * beside (collapsed, empty) needs `"band"`.
+   */
+  headerPlacement?: "band" | "margin";
 }
 
 /**

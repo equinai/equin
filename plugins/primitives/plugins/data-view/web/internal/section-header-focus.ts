@@ -11,6 +11,11 @@ import { useState, type RefCallback } from "react";
 export interface SectionHeaderFocus {
   ref(key: string): RefCallback<RowFocus>;
   focus(key: string): () => void;
+  /**
+   * The header of `key` is about to be replaced by another element (it moves
+   * between a band and the margin): the next one to attach takes focus.
+   */
+  follow(key: string): void;
 }
 
 export function useSectionHeaderFocus(): SectionHeaderFocus {
@@ -22,6 +27,7 @@ function createSectionHeaderFocus(): SectionHeaderFocus {
   const held = new Map<string, RowFocus>();
   const refs = new Map<string, RefCallback<RowFocus>>();
   const focuses = new Map<string, () => void>();
+  let following: string | null = null;
   return {
     ref(key) {
       let ref = refs.get(key);
@@ -29,6 +35,10 @@ function createSectionHeaderFocus(): SectionHeaderFocus {
         ref = (handle) => {
           if (handle === null) return;
           held.set(key, handle);
+          if (following === key) {
+            following = null;
+            handle.focus({ reveal: false });
+          }
           return () => {
             if (held.get(key) === handle) held.delete(key);
           };
@@ -44,6 +54,9 @@ function createSectionHeaderFocus(): SectionHeaderFocus {
         focuses.set(key, focus);
       }
       return focus;
+    },
+    follow(key) {
+      following = key;
     },
   };
 }

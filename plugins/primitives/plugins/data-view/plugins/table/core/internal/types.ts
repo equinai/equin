@@ -36,6 +36,16 @@ export interface TableViewOptions<TRow = unknown> {
    */
   presentation?: "grid" | "outline" | "soft";
   /**
+   * How a group is headed. `"band"` (default): its label and count on a line
+   * above its rows. `"margin"`: its icon alone, in the margin of its first
+   * row — no line, the label in the icon's tooltip, a click still folds the
+   * group. For short groups whose icon says what they are. A group whose
+   * section has no icon (`DataViewSection.identity.icon`: the grouped field's
+   * option icon), a collapsed one and a nested one keep the band. Flat `soft`
+   * table only; not on a phone, whose rows are stacked.
+   */
+  groupHeader?: "band" | "margin";
+  /**
    * Where a row's hover-revealed `itemActions` draw: `"track"` (default) — a
    * trailing column of their own, held open at rest; `"overlay"` — over the
    * row's trailing edge, no column held. Flat table only (an outline always

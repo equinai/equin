@@ -94,6 +94,42 @@ beforeEach(() => {
   };
 });
 
+describe("useDataViewModel — collapsedByDefault", () => {
+  const BY_DEFAULT = ["background"];
+  const renderCollapsed = () =>
+    renderHook(() => {
+      const model = useDataViewModel(
+        STORAGE_KEY,
+        [],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        BY_DEFAULT,
+      );
+      if (!model.ready) throw new Error("fake core is always ready");
+      return model;
+    });
+  const collapsed = (r: ReturnType<typeof renderCollapsed>) => [
+    ...r.result.current.collapsedSectionsFor("a"),
+  ];
+
+  it("starts collapsed, and stays as the user leaves it", () => {
+    const first = renderCollapsed();
+    expect(collapsed(first)).toEqual(["background"]);
+    act(() => first.result.current.setSectionCollapsed("a", "background", false)); // prettier-ignore
+    expect(collapsed(first)).toEqual([]);
+    first.unmount();
+
+    const again = renderCollapsed();
+    expect(collapsed(again)).toEqual([]);
+    act(() => again.result.current.setSectionCollapsed("a", "background", true)); // prettier-ignore
+    expect(collapsed(again)).toEqual(["background"]);
+  });
+});
+
 describe("useDataViewModel — getter identity", () => {
   it("returns the same objects across a rerender", () => {
     const { result, rerender } = renderModel();

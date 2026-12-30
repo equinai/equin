@@ -1,0 +1,58 @@
+{
+  "proto": "proto-1798020343-95lt6f",
+  "decisions": [],
+  "parts": [
+    {
+      "label": "folded head bar",
+      "mock": ".head .bar",
+      "app": ".op-own .op-bar",
+      "props": [
+        "height"
+      ],
+      "scene": "folded",
+      "note": "the folded head's bar: the own op's time"
+    },
+    {
+      "label": "head",
+      "mock": ".head",
+      "app": ".op-own",
+      "props": [
+        "height",
+        "padding-left"
+      ],
+      "scene": "busy"
+    },
+    {
+      "label": "row bar",
+      "mock": ".row .bar",
+      "app": ".op-list .op-bar",
+      "props": [
+        "height",
+        "x"
+      ],
+      "scene": "busy"
+    },
+    {
+      "label": "state icon",
+      "mock": ".row .state:not(.over)",
+      "app": ".op-list .op-ring",
+      "props": [
+        "width",
+        "height"
+      ],
+      "scene": "busy"
+    }
+  ],
+  "appSetup": [
+    {
+      "scene": "busy-background",
+      "click": ".op-list button.region-line[data-part~='dv.group-header']",
+      "note": "opens equin's own background work, as the mock's scene does"
+    },
+    {
+      "scene": "folded",
+      "click": ".op-own",
+      "note": "folds the list by its head"
+    }
+  ]
+}

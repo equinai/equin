@@ -61,6 +61,13 @@ and each group header is data-view's shared `DataViewGroupHeader`. An outline
 (nested) body sits in data-view's `FieldPresentationProvider`. See
 `data-view/CLAUDE.md` ("Table view options").
 
+**Group headers in the margin.** `viewOptions.table.groupHeader: "margin"` (flat
+`soft`) draws a group as its section icon alone (`MarginGroupHeader`), beside its
+first row: label in the tooltip, click folds. A group without an icon, a nested
+or a collapsed one keeps `DataViewGroupHeader`'s band, and so does every group on
+a phone. Folding swaps one for the other, and focus follows
+(`SectionHeaderFocus.follow`).
+
 **Paged.** A flat paged read's placeholders are drawn by the body around the
 whole table (`data-view/CLAUDE.md`, "Paging"), so the ungrouped table honours
 the paged-view contract with nothing of its own — pinned by
@@ -220,13 +227,14 @@ see `data-view/CLAUDE.md` ("The text edge") and `data-table/CLAUDE.md`.
 - Description: Table view for data-view: maps the typed field schema to data-table columns with host-controlled sort, and nests its rows (a tree is a table with no columns) when the source has a hierarchy.
 - Web:
   - Contributes: `DataViewSlots.View` "Table" → `TableView`
-  - Uses: 99 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 102 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×48
     - `primitives/tree` ×19
     - `primitives/data-table` ×7
     - `primitives/latest-ref` ×4
     - `primitives/css/text` ×3
     - `primitives/rank-reorder` ×3
+    - `primitives/css/ui-kit` ×2
     - `network/live.LiveRowScope`
     - `primitives/css/badge.Badge`
     - `primitives/css/center.Center`
@@ -236,10 +244,11 @@ see `data-view/CLAUDE.md` ("The text edge") and `data-table/CLAUDE.md`.
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/ui-kit.cn`
     - `primitives/css/yield.yieldClass`
     - `primitives/dom/focus-group.useJoinedRef`
     - `primitives/dom/input-mode.useIsPhone`
+    - `primitives/dom/scroll-reveal.focusElement`
+    - `primitives/icon-button.IconButton`
     - `ui/icons.Icon`
     - `ui/tokens/density.treeIndentVar`
   - Exports (types): `TableViewOptions`

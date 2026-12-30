@@ -60,6 +60,16 @@ header row) and the actions track's empty span. Group headers then pin at
 when ungrouped or when the first column is itself labelled. A column whose
 `header` is absent or `""` is unlabelled: its header cell is empty.
 
+## Group headers: a band or a mark in the margin
+
+`DataTableGroup.headerPlacement` (default `"band"`: the pinned full-span line).
+`"margin"` (`soft` only) places the header in the leading margin of the group's
+first row: a zero-height line, not in the sticky stack, whose header is one
+minimum row height tall. As soon as one group asks for it, every row pays
+`softGroupMargin` ahead of its first cell, so titles stay aligned. A collapsed or
+empty group has no row to stand beside: give it a band. Pinned by
+`web/__tests__/margin-groups.test.tsx`.
+
 ## Per-row actions
 
 `DataTableProps.rowActions?(row, index)` renders trailing per-row actions. The
@@ -431,7 +441,7 @@ step renders, to check a caller.
 
 - Description: Sortable/filterable flex-layout data table primitive.
 - Web:
-  - Uses: 56 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 57 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×13
     - `primitives/dom/focus-group` ×5
     - `primitives/multi-select` ×5
@@ -445,6 +455,7 @@ step renders, to check a caller.
     - `primitives/row-actions` ×2
     - `primitives/virtual-rows` ×2
     - `primitives/css/center.Center`
+    - `primitives/css/coords.Placed`
     - `primitives/css/scroll.useScrollsSideways`
     - `primitives/css/spacing.Stack`
     - `primitives/css/z-layers.zLayerClass`
@@ -466,8 +477,8 @@ step renders, to check a caller.
     - `DATA_TABLE_VIRTUALIZE_THRESHOLD`
     - `DataTable`
 - Cross-plugin:
-  - Uses tokens: 50 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×25
+  - Uses tokens: 51 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×26
     - `ui/tokens/color-palette` ×9
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/density` ×6

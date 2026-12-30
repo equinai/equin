@@ -55,8 +55,8 @@ const USAGE = "op-sleep.ts --conv <conversationId> [--out <prefix>]";
 // A contended host: first paint has been seen past 60 s.
 const NAV_TIMEOUT_MS = 180_000;
 const ASLEEP_MS = 2 * 60 * 60_000;
-// formatElapsed (banner) and formatDuration (op detail) of ASLEEP_MS.
-const ASLEEP_CLOCK = "2:00:00";
+// The panel's own spelling (banner) and formatDuration (op detail) of ASLEEP_MS.
+const ASLEEP_CLOCK = "2h 00m 00s";
 const ASLEEP_DURATION = "2h 0m";
 // The op was up ~10 min around its nap; a phase anywhere near 2 h means the nap
 // was counted in it.
@@ -64,11 +64,11 @@ const MAX_AWAKE_S = 15 * 60;
 
 const ACTIVE_ROW =
   'button[aria-current="true"]:has([data-ui-owner^="ConversationItem@"])';
-/** `m:ss` / `h:mm:ss` (formatElapsed) → seconds; NaN when it is not a clock. */
+/** `45s` / `7m 13s` / `1h 05m 09s` → seconds; NaN when it is not one. */
 function clockSeconds(clock: string): number {
-  const parts = clock.split(":").map(Number);
-  if (parts.length < 2 || parts.some((n) => !Number.isFinite(n))) return NaN;
-  return parts.reduce((acc, n) => acc * 60 + n, 0);
+  const m = /^(?:(\d+)h )?(?:(\d+)m )?(\d+)s$/.exec(clock);
+  if (m === null) return NaN;
+  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3]);
 }
 
 await withBrowser(async (h) => {
@@ -113,7 +113,7 @@ await withBrowser(async (h) => {
     );
     // Each line is a name and its time, `~` before a usual one.
     const spent = [
-      ...tooltip.matchAll(/([A-Z][A-Za-z, ]+)\s+(\d+(?::\d\d)+)/g),
+      ...tooltip.matchAll(/([A-Z][A-Za-z, ]+)\s+((?:\d+h )?(?:\d+m )?\d+s)/g),
     ].map((m) => ({ label: m[1]!, clock: m[2]! }));
     r.ok(
       `tooltip: Asleep ${ASLEEP_CLOCK}`,

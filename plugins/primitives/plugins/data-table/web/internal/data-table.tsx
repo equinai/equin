@@ -61,6 +61,7 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { DATA_VIEW_PICKS } from "@plugins/ui/plugins/tokens/plugins/data-view/core";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
+import { Placed } from "@plugins/primitives/plugins/css/plugins/coords/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
   MultiSelectWithBar,
@@ -904,6 +905,14 @@ export function DataTable<TRow>({
     : undefined;
   const template = templateTracks.join(" ");
 
+  const groupMargin = groups?.some(inMargin) ?? false;
+  if (groupMargin && !soft)
+    // No flaw: a group's placement and the table's presentation are two props
+    // of one call, and only a soft row has a leading padding to open.
+    throw new Error(
+      'DataTable: a group header in the margin needs presentation="soft"',
+    );
+
   // Shared row renderer so the plain branch and the windowed branch render
   // identical rows. The optional `measure` ref is supplied only by the
   // virtualized branch (the window finds a row by its key). Routed
@@ -954,6 +963,7 @@ export function DataTable<TRow>({
         frozen={frozenCount}
         metaColumns={outlineHeader}
         clusterOverlays={clusterOverlays}
+        groupMargin={groupMargin}
         parts={parts}
       />
     );
@@ -1138,7 +1148,9 @@ export function DataTable<TRow>({
               // Every header drawn — a group folding away (a collapsed
               // parent's sub-group) included, until its fold ends.
               keys={fold.items.flatMap((line) =>
-                line.kind === "header" ? [line.group.key] : [],
+                line.kind === "header" && !inMargin(line.group)
+                  ? [line.group.key]
+                  : [],
               )}
               base={groupHeaderTop}
             >
@@ -1349,6 +1361,7 @@ function DataTableRowImpl<TRow>({
   frozen,
   metaColumns,
   clusterOverlays,
+  groupMargin,
   parts,
 }: {
   row: TRow;
@@ -1387,6 +1400,8 @@ function DataTableRowImpl<TRow>({
   /** The revealed cluster overlays the row's trailing edge (an outline off
    *  touch) instead of sitting in the reserved track. */
   clusterOverlays: boolean;
+  /** Open the margin group headers sit in ahead of the first cell. */
+  groupMargin: boolean;
   parts: DataTableParts | undefined;
 }): ReactNode {
   const decoration = useRowDecoration(row, key);
@@ -1480,7 +1495,11 @@ function DataTableRowImpl<TRow>({
               ...decorationStyle,
             }
           : soft
-            ? { ...SOFT_ROW_SCOPE, ...decorationStyle }
+            ? {
+                ...SOFT_ROW_SCOPE,
+                ...(groupMargin ? GROUP_MARGIN_ROW : undefined),
+                ...decorationStyle,
+              }
             : decorationStyle
       }
       onClick={
@@ -2038,6 +2057,15 @@ interface FirstGroupLabels {
 /** The `groupGap` token as the margin above a non-first group's band. */
 const GROUP_GAP_STYLE: CSSProperties = { marginTop: "var(--group-gap)" };
 
+/** The room ahead of a soft row's first cell that margin group headers sit
+ *  in, over the row's own leading padding. */
+const GROUP_MARGIN = "var(--soft-group-margin)";
+const GROUP_MARGIN_ROW: CSSProperties = { paddingInlineStart: GROUP_MARGIN };
+
+function inMargin<TRow>(group: DataTableGroup<TRow>): boolean {
+  return group.headerPlacement === "margin";
+}
+
 /**
  * A group's full-span header line. In `first-group` mode (`labels`) the FIRST
  * group's band becomes a subgrid row carrying the column labels; otherwise
@@ -2055,6 +2083,28 @@ function renderGroupHeader<TRow>(
   gap: boolean,
 ): ReactNode {
   const { group } = line;
+  if (inMargin(group))
+    return (
+      <div
+        key={line.key}
+        {...foldProps}
+        // No height of its own: its header stands beside the first row, which
+        // is one minimum row height tall at least.
+        // eslint-disable-next-line layout/no-adhoc-layout -- zero-height full-span line spanning the subgrid table's column tracks; its header is placed over the first row's margin
+        className="relative col-span-full"
+        style={gap ? GROUP_GAP_STYLE : undefined}
+      >
+        <Placed
+          x={{ start: 0, size: GROUP_MARGIN }}
+          y={{ start: 0, size: "var(--soft-row-h)" }}
+          layer="raised"
+        >
+          <Center axis="both" className="h-full">
+            {group.header(trigger)}
+          </Center>
+        </Placed>
+      </div>
+    );
   return labels ? (
     <StickyStackItem
       key={line.key}

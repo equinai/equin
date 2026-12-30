@@ -288,7 +288,6 @@ export const ICON_MANIFEST: {
     "notifications-active",
     "notifications-off",
     "numbers",
-    "open-in-browser",
     "open-in-full",
     "open-in-new",
     "open-with",

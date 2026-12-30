@@ -23,7 +23,6 @@ import {
   type ItemActionProps,
 } from "@plugins/primitives/plugins/data-view/web";
 import type {
-  DataViewSection,
   HostedToolbar,
   HostedToolbarParts,
 } from "@plugins/primitives/plugins/data-view/core";
@@ -31,23 +30,29 @@ import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import type { Activation } from "@plugins/primitives/plugins/link-gesture/core";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
-import { formatElapsed } from "@plugins/primitives/plugins/relative-time/web";
 import { conversationPane } from "@plugins/conversations/plugins/conversation-view/web";
 import { FieldPresentation } from "@plugins/network/plugins/live/web";
 import { navIcons } from "@plugins/ui/plugins/icons/core";
 import type { OpRow } from "@plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/core";
-import { activityRow, type ActivityRow } from "../../core";
+import {
+  activityRow,
+  type ActivityGroup,
+  type ActivityRow,
+  type ActivityState,
+} from "../../core";
 import {
   activityRows,
-  othersCount,
+  countStates,
   readOwnOp,
   type ActivityInput,
   type OwnOp,
 } from "../internal/activity";
 import { opStatusTheme } from "../internal/theme";
 import { OwnOpHead } from "./own-op";
-import { Segments } from "./segments";
+import { formatSpan } from "../internal/format-span";
+import { StateIcon, WaitedIcon } from "./state-icon";
 import { WithStepsTooltip } from "./steps-tooltip";
+import { TimeBar } from "./time-bar";
 
 // Marker scraped by codegen (data-views.generated.ts). Must live in web/**.
 const ACTIVITY_VIEW = defineDataView("conversations.op-status.queue");
@@ -74,71 +79,87 @@ export function OpenConversationAction({ row }: ItemActionProps<ActivityRow>) {
 
 // ── cells ───────────────────────────────────────────────────────────────────
 
+const isBackground = (row: ActivityRow) => row.section === "background";
+
+const tooltipOf = (row: ActivityRow) => ({
+  steps: row.steps,
+  estimate: row.estimate,
+  asleepMs: row.asleep,
+});
+
+/** What a row's words are written in: the own op's stand out, a waiting one's recede. */
+function titleInk(row: ActivityRow) {
+  if (row.isSelf) return "font-medium text-strong-foreground";
+  return row.state === "waiting" || isBackground(row)
+    ? "text-faint-foreground"
+    : "text-foreground";
+}
+
+function timeInk(row: ActivityRow) {
+  if (row.slow) return "op-late";
+  return (row.state === "waiting" && !row.isSelf) || isBackground(row)
+    ? "text-faint-foreground"
+    : "text-muted-foreground";
+}
+
 /**
- * How the list's fields present: one 32px line per activity — its title, its
- * progress mark, a few words of status, its time — with no column header: each
- * reads by itself.
+ * How the list's fields present: one line per activity — its title, its time as
+ * a bar on the scale all rows share, the wait it had, whether it runs or waits,
+ * and since when — with no column header: each reads by itself. The background
+ * shows its title and its time alone.
  */
 export const activityRowPresentation = FieldPresentation.Register({
   owner: activityRow,
   fields: {
     title: {
       header: false,
-      // A narrow pane takes the room from the status first.
       width: "minmax(6rem,1fr)",
       cell: (title, row) => (
-        <WithStepsTooltip steps={row.steps} asleepMs={row.asleep}>
-          <span
-            className={
-              row.isSelf
-                ? "font-medium text-foreground"
-                : "text-muted-foreground"
-            }
-          >
-            {title}
-          </span>
+        <WithStepsTooltip {...tooltipOf(row)}>
+          <span className={titleInk(row)}>{title}</span>
         </WithStepsTooltip>
       ),
+    },
+    total: {
+      header: false,
+      width: "max-content",
+      cell: (_total, row) =>
+        row.bar === null ? null : (
+          // The one the keyboard opens: a row has a single tooltip up at a time.
+          <WithStepsTooltip {...tooltipOf(row)} onRowFocus>
+            <TimeBar {...row.bar} />
+          </WithStepsTooltip>
+        ),
+    },
+    waited: {
+      header: false,
+      width: "max-content",
+      align: "end",
+      cell: (waited) =>
+        waited === null ? null : (
+          <span className="op-waited tabular-nums text-faint-foreground">
+            <WaitedIcon />
+            {formatSpan(waited)}
+          </span>
+        ),
     },
     state: {
       header: false,
       width: "max-content",
-      cell: (_state, row) => (
-        // The one the keyboard opens: a row has a single tooltip up at a time.
-        <WithStepsTooltip steps={row.steps} asleepMs={row.asleep} onRowFocus>
-          <Segments segments={row.segments} />
-        </WithStepsTooltip>
-      ),
-    },
-    status: {
-      header: false,
-      width: "minmax(3.5rem,8rem)",
-      cell: (status, row) => (
-        <span
-          className={
-            row.slow
-              ? "op-late"
-              : row.state === "waiting"
-                ? "text-faint-foreground"
-                : "text-muted-foreground"
-          }
-        >
-          {status}
-        </span>
-      ),
+      cell: (state, row) =>
+        isBackground(row) ? null : <StateIcon state={state} slow={row.slow} />,
     },
     elapsed: {
       header: false,
-      // `59:59` fits the floor; an hour takes what it needs.
-      width: "minmax(2.75rem,max-content)",
+      width: "minmax(3.375rem,max-content)",
       align: "end",
-      cell: (elapsed) => (
-        <span className="tabular-nums text-faint-foreground">
-          {formatElapsed(elapsed)}
+      cell: (elapsed, row) => (
+        <span className={cn("tabular-nums", timeInk(row))}>
+          {formatSpan(elapsed)}
         </span>
       ),
     },
-    // Drawn as the heading bands, never as a column.
+    // Drawn as the groups' marks, never as a column.
     section: { visible: false, groupable: true },
   },
 });
@@ -148,14 +169,8 @@ const activityOverrides = fieldOverrides(activityRow, {
   section: { filterable: true },
 });
 
-/** Who runs the background group: the one group no agent asked for. */
-function sectionNote(section: DataViewSection<unknown>) {
-  return section.key === "background" ? (
-    <Text variant="caption" className="text-faint-foreground">
-      run by equin itself, not by an agent
-    </Text>
-  ) : null;
-}
+/** One line until asked for: nobody waits for what equin runs by itself. */
+const COLLAPSED_GROUPS = ["background"] as const satisfies ActivityGroup[];
 
 // ── the card ────────────────────────────────────────────────────────────────
 
@@ -167,7 +182,7 @@ function sectionNote(section: DataViewSection<unknown>) {
  */
 interface PanelHead {
   own: OwnOp;
-  others: number;
+  counts: Record<ActivityState, number>;
   notice: ReactNode;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
@@ -194,22 +209,22 @@ function ListScroll({ children }: { children: ReactNode }) {
       ref={measureRef}
       onScroll={onScroll}
       data-fade-bottom={bottom ? "" : undefined}
-      className="max-h-[50dvh] scroll-edge-fade"
+      className="max-h-[50dvh] border-t border-border/50 scroll-edge-fade"
     >
-      {children}
+      <div className="op-list">{children}</div>
     </Scroll>
   );
 }
 
 /**
  * The panel's card — the DataView's hosted frame. Its head is the
- * conversation's own op and folds the list: folded, it shows the op's steps
- * and how many others there are; open, the op is a row like the others, and the
+ * conversation's own op and folds the list: folded, it shows the op's bar;
+ * open, the op is a row like the others, and the
  * head carries the list's one options trigger (search, filter, sort), so the
  * controls cost no line of their own.
  */
 function ActivityCard({ options, body }: HostedToolbarParts) {
-  const { own, others, notice, expanded, onExpandedChange } = usePanelHead();
+  const { own, counts, notice, expanded, onExpandedChange } = usePanelHead();
   const { open, triggerProps, contentProps } = useCollapsible({
     open: expanded,
     onOpenChange: onExpandedChange,
@@ -218,16 +233,23 @@ function ActivityCard({ options, body }: HostedToolbarParts) {
     <Part.Card layout="fill">
       <Line className="text-foreground hover:bg-soft-row-hover-fill">
         <button {...triggerProps} className={cn(fillClasses("x"), "text-left")}>
-          <OwnOpHead own={own} others={others} open={open} />
+          <OwnOpHead
+            own={own}
+            counts={counts}
+            open={open}
+            controls={open && options !== null}
+          />
         </button>
-        {notice}
         {/* The list's options trigger is the list's own: it comes and goes
             with the list, on the same fold. */}
         {options !== null && (
-          <FoldMotion open={open} className={rigidClass()}>
-            <span className="op-own-controls">{options}</span>
-          </FoldMotion>
+          <span className="op-own-controls">
+            <FoldMotion open={open} className={rigidClass()}>
+              {options}
+            </FoldMotion>
+          </span>
         )}
+        {notice}
       </Line>
       <FoldMotion {...contentProps}>
         <ListScroll>{body}</ListScroll>
@@ -278,12 +300,12 @@ export function ActivityPanel({
   const head = useMemo<PanelHead>(
     () => ({
       own,
-      others: othersCount(rows, ownOp.opId),
+      counts: countStates(rows),
       notice,
       expanded,
       onExpandedChange,
     }),
-    [own, rows, ownOp.opId, notice, expanded, onExpandedChange],
+    [own, rows, notice, expanded, onExpandedChange],
   );
   return (
     <Theme name={subThemeScope(opStatusTheme)} surface="none">
@@ -301,7 +323,7 @@ export function ActivityPanel({
           searchPlaceholder="Search activity"
           searchAccessor={(r) => r.title}
           itemActions={OpQueueItemActions}
-          sectionSummary={sectionNote}
+          collapsedByDefault={COLLAPSED_GROUPS}
           rowActivation={(r) =>
             r.opId === null ? undefined : openOp?.(r.opId)
           }
@@ -309,6 +331,7 @@ export function ActivityPanel({
             table: {
               presentation: "soft",
               header: false,
+              groupHeader: "margin",
               rowActionsPlacement: "overlay",
             },
           }}

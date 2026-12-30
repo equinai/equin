@@ -27,14 +27,16 @@ import {
   ACTIVITY_GROUPS,
   type ActivityGroup,
   type ActivityRow,
-  type Segment,
+  type ActivityState,
+  type BarPiece,
   type Step,
+  type TimeTone,
 } from "../../core";
 import { opSlugOf, timesOf } from "./op-lines";
 
-// The panel's pure half: which group an activity sits in, in what order, the
-// words it reads in, the segments of its progress mark, when it is slow, and
-// what the conversation's own op says at the top. Everything here is a function
+// The panel's pure half: which group an activity sits in, in what order, what
+// it is called, its bar and its times, when it is slow, and what the
+// conversation's own op says at the top. Everything here is a function
 // of the live rows and a clock.
 
 /** The clocks everything is measured at. */
@@ -53,12 +55,15 @@ const SLOW_FACTOR = 3;
 /** Under a second is not worth a line of its own. */
 const WORTH_SAYING_MS = 1_000;
 
+/** What a full bar stands for at least: short work must look short. */
+const SCALE_FLOOR_MS = 120_000;
+
 /** Who runs what no agent asked for. */
 const BACKGROUND_DETAIL = "Run by equin, not by an agent";
 
 /**
  * How each kind of op reads here: `noun` names one whose conversation is not
- * known ("Build in att-…"), `doing` / `waiting` are its status and its headline,
+ * known ("Build in att-…"), `doing` / `waiting` are its headline,
  * `unit` what its count counts.
  */
 const KIND_WORDS: Record<
@@ -91,7 +96,7 @@ const KIND_WORDS: Record<
   },
   e2e: {
     noun: "Browser run",
-    doing: "Browser",
+    doing: "Browser run",
     waiting: "Waiting to run",
     unit: "steps",
   },
@@ -178,67 +183,57 @@ export function slowAgainst(
     : null;
 }
 
-const segment = (
-  tone: Segment["tone"],
-  share: number | null = null,
-): Segment => ({ tone, share });
-
-function phaseSegment(phase: OpPhase, slow: boolean): Segment {
+/** The tone of a phase's own time. */
+function phaseTone(phase: OpPhase, slow: boolean): TimeTone {
   switch (phase.state) {
     case "done":
     case "skipped":
-      return segment("done");
+      return "done";
     case "waiting":
-      return segment("waiting");
+      return "waiting";
     case "running":
-      return segment(slow && phase.current ? "slow" : "running");
+      return slow && phase.current ? "slow" : "running";
     case "upcoming":
-      return segment("upcoming");
+      return "upcoming";
   }
 }
 
-/** The one segment of an op without phases: hollow in a wait, its done share, or running. */
-function runSegment(row: OpRow): Segment {
-  if (row.openWait !== null) return segment("waiting");
-  return segment("running", shareOf(row));
-}
+const stateOf = (row: OpRow): ActivityState =>
+  row.openWait === null ? "running" : "waiting";
 
-const shareOf = ({ progress }: OpRow): number | null =>
-  progress === null || progress.total <= 0
-    ? null
-    : Math.min(1, progress.done / progress.total);
+/** How long an op has done what it does now: all its work, or all its waits. */
+const inStateMs = ({ row, times }: OpReading): number =>
+  stateOf(row) === "running" ? times.workingMs : times.waitingMs;
 
-function segmentsOf(op: OpReading): Segment[] {
-  return op.phases === null
-    ? [runSegment(op.row)]
-    : op.phases.map((p) => phaseSegment(p, op.slowAgainstMs !== null));
+/**
+ * An op's time as it went: the work before its line, its waits, the work since.
+ * One that waits has no work since, so all of it is before.
+ */
+function barOf(op: OpReading): BarPiece[] {
+  const { row, times, phases, slowAgainstMs } = op;
+  const { workingMs, waitingMs } = times;
+  const runs = stateOf(row) === "running";
+  const tone: TimeTone = !runs
+    ? "done"
+    : slowAgainstMs === null
+      ? "running"
+      : "slow";
+  const line = phases?.findIndex((p) => p.id === "wait") ?? -1;
+  const before = !runs
+    ? workingMs
+    : (phases ?? [])
+        .slice(0, Math.max(0, line))
+        .reduce((sum, p) => sum + p.ownMs, 0);
+  const first = waitingMs > 0 ? Math.min(before, workingMs) : 0;
+  return [
+    { tone, ms: first },
+    { tone: "waiting" as const, ms: waitingMs },
+    { tone, ms: workingMs - first },
+  ].filter((p) => p.ms > 0);
 }
 
 const countOf = ({ progress }: OpRow): string | null =>
   progress === null ? null : `${progress.done} of ${progress.total}`;
-
-/** The few words of a row's status column. */
-function statusOf(op: OpReading, ops: readonly OpRow[]): string {
-  const { row, current } = op;
-  const words = KIND_WORDS[row.kind];
-  if (row.openWait !== null) {
-    if (row.kind !== "push") return words.waiting;
-    const ahead =
-      row.openWait.kind === "push-mutex" ? waitersAhead(row, ops) : null;
-    return ahead === null
-      ? "Waiting for a slot"
-      : `${ordinal(ahead + 1)} in line`;
-  }
-  if (row.kind === "push") {
-    if (current?.id === "prepare") return "Preparing";
-    if (row.grantedAt === null) return words.doing;
-    return current === null
-      ? "Landing"
-      : `Landing, ${current.label.toLowerCase()}`;
-  }
-  const detail = current?.label.toLowerCase() ?? countOf(row);
-  return detail === null ? words.doing : `${words.doing}, ${detail}`;
-}
 
 /** The wait an op is parked in, as a sentence with its place in that line. */
 function waitSentence(row: OpRow, ops: readonly OpRow[]): string | null {
@@ -365,7 +360,7 @@ const KIND_GROUP: Record<OpKind, Exclude<ActivityGroup, "background">> = {
   build: "build",
   check: "check",
   test: "test",
-  e2e: "test",
+  e2e: "browser",
   script: "other",
   project: "other",
   upgrade: "other",
@@ -388,41 +383,27 @@ const groupOf = (row: OpRow): ActivityGroup =>
 const isShown = (op: OpReading): boolean =>
   op.row.kind !== "script" || op.times.elapsedMs >= SCRIPT_SHOWN_AFTER_MS;
 
-/** What an activity is ordered by: its rank in its group, then the oldest. */
+/** What an activity is ordered by: its rank in its group, then its time. */
 interface Placed {
   rank: number;
-  since: number;
   /** Set for a push parked in the queue: the queue's own order decides. */
   queued: OpRow | null;
   row: ActivityRow;
 }
 
 /**
- * An op's place in its group.
- *
- * - The push queue is a line: the push that holds it, those waiting in it in
- *   the order it serves them (`compareInLine`: a sidequest push lets the
- *   main-track ones by), then those that have not reached it.
- * - The work, in each of its groups: what runs, then what waits.
- * - The background: oldest first.
+ * An op's place in its group: what runs, then what waits, each the longest
+ * first. The push that holds the queue stands above the others, and those
+ * waiting in it keep the order it serves them (`compareInLine`: a sidequest
+ * push lets the main-track ones by).
  */
 function placeOf({ row }: OpReading): Omit<Placed, "row"> {
-  const asked = { since: row.requestedAt.getTime(), queued: null };
-  switch (groupOf(row)) {
-    case "push":
-      if (row.grantedAt !== null)
-        return { rank: 0, since: row.grantedAt.getTime(), queued: null };
-      return row.openWait?.kind === "push-mutex"
-        ? { ...asked, rank: 1, queued: row }
-        : { ...asked, rank: 2 };
-    case "build":
-    case "check":
-    case "test":
-    case "other":
-      return { ...asked, rank: row.openWait === null ? 0 : 1 };
-    case "background":
-      return { ...asked, rank: 0 };
-  }
+  if (row.kind === "push" && row.grantedAt !== null)
+    return { rank: 0, queued: null };
+  if (stateOf(row) === "running") return { rank: 1, queued: null };
+  return row.openWait?.kind === "push-mutex"
+    ? { rank: 2, queued: row }
+    : { rank: 3, queued: null };
 }
 
 function comparePlaced(a: Placed, b: Placed): number {
@@ -433,7 +414,7 @@ function comparePlaced(a: Placed, b: Placed): number {
     (a.queued !== null && b.queued !== null
       ? compareInLine(a.queued, b.queued)
       : 0) ||
-    a.since - b.since
+    b.row.elapsed - a.row.elapsed
   );
 }
 
@@ -446,19 +427,27 @@ export function activityRows({
   selfSlug,
   clocks,
 }: ActivityInput): ActivityRow[] {
+  const shown = ops.map((row) => readOp(row, usual, clocks)).filter(isShown);
+  // One scale for every bar, so their lengths compare.
+  const scaleMs = Math.max(
+    SCALE_FLOOR_MS,
+    ...shown.flatMap((op) => (isBackground(op.row) ? [] : op.times.elapsedMs)),
+  );
   const placed: Placed[] = [
-    ...ops
-      .map((row) => readOp(row, usual, clocks))
-      .filter(isShown)
-      .map((op) => ({
-        ...placeOf(op),
-        row: opActivity(op, ops, usual, titleBySlug, selfSlug),
-      })),
+    ...shown.map((op) => ({
+      ...placeOf(op),
+      row: opActivity(op, {
+        ops,
+        usual,
+        titleBySlug,
+        selfSlug,
+        clocks,
+        scaleMs,
+      }),
+    })),
     ...(jobs ?? []).flatMap((job) => {
       const row = jobActivity(job, clocks.now);
-      return row === null
-        ? []
-        : [{ rank: 0, since: job.startedAt.getTime(), queued: null, row }];
+      return row === null ? [] : [{ rank: 1, queued: null, row }];
     }),
   ];
   return placed.sort(comparePlaced).map((p) => p.row);
@@ -466,24 +455,37 @@ export function activityRows({
 
 function opActivity(
   op: OpReading,
-  ops: readonly OpRow[],
-  usual: UsualDurations | null,
-  titleBySlug: Readonly<Record<string, string>>,
-  selfSlug: string,
+  {
+    ops,
+    usual,
+    titleBySlug,
+    selfSlug,
+    clocks,
+    scaleMs,
+  }: Omit<ActivityInput, "jobs"> & { scaleMs: number },
 ): ActivityRow {
-  const { row } = op;
+  const { row, times } = op;
+  const background = isBackground(row);
+  const state = stateOf(row);
   return {
     id: row.opId,
     title: titleOf(row, titleBySlug),
-    state: row.openWait === null ? "running" : "waiting",
-    status: statusOf(op, ops),
-    elapsed: op.times.elapsedMs,
+    total: times.elapsedMs,
+    waited:
+      state === "running" && !background && times.waitingMs >= WORTH_SAYING_MS
+        ? times.waitingMs
+        : null,
+    state,
+    elapsed: background ? times.elapsedMs : inStateMs(op),
     section: groupOf(row),
-    segments: segmentsOf(op),
+    bar: background
+      ? null
+      : { pieces: barOf(op), share: times.elapsedMs / scaleMs },
     slow: op.slowAgainstMs !== null,
     isSelf: opSlugOf(row) === selfSlug,
     steps: tooltipSteps(op, ops, usual),
-    asleep: op.times.asleepMs,
+    estimate: estimateOf(op, ops, usual, clocks),
+    asleep: times.asleepMs,
     opId: row.opId,
     conversationId: row.conversationId,
   };
@@ -498,18 +500,19 @@ function jobActivity(job: RunningJob, now: number): ActivityRow | null {
   return {
     id: job.id,
     title,
+    total: elapsed,
+    waited: null,
     state: "running",
-    status: doing,
     elapsed,
     section: "background",
-    segments: [segment("running")],
+    bar: null,
     slow: false,
     isSelf: false,
     steps: [
       {
         id: "run",
         label: doing,
-        segment: segment("running"),
+        tone: "running",
         when: "current",
         ms: elapsed,
         skipped: false,
@@ -517,19 +520,20 @@ function jobActivity(job: RunningJob, now: number): ActivityRow | null {
         detail: BACKGROUND_DETAIL,
       },
     ],
+    estimate: null,
     asleep: 0,
     opId: null,
     conversationId: null,
   };
 }
 
-/** How many of the listed activities are other people's work: not this op, not the background. */
-export function othersCount(
+/** How many activities run and how many wait, the background left out. */
+export function countStates(
   rows: readonly ActivityRow[],
-  ownOpId: string,
-): number {
-  return rows.filter((r) => r.section !== "background" && r.id !== ownOpId)
-    .length;
+): Record<ActivityState, number> {
+  const counts = { running: 0, waiting: 0 };
+  for (const r of rows) if (r.section !== "background") counts[r.state]++;
+  return counts;
 }
 
 // ── the conversation's own op ───────────────────────────────────────────────
@@ -537,10 +541,15 @@ export function othersCount(
 export interface OwnOp {
   /** Where it stands, in a few words: "3rd in line to land". */
   headline: string;
-  /** What to expect, or how far it got; `null` when that cannot be said. */
-  detail: string | null;
-  /** Its steps, shown while the list is folded. */
+  state: ActivityState;
+  slow: boolean;
+  /** How long it has done what it does now. */
+  elapsed: number;
+  /** Its time so far, then what its next steps usually take: the folded bar. */
+  bar: BarPiece[];
   steps: Step[];
+  estimate: string | null;
+  asleep: number;
 }
 
 /** What the panel says at the top about the conversation's own op. */
@@ -553,10 +562,23 @@ export function readOwnOp(
   }: { ops: readonly OpRow[]; usual: UsualDurations | null; clocks: Clocks },
 ): OwnOp {
   const op = readOp(row, usual, clocks);
+  const steps = tooltipSteps(op, ops, usual);
   return {
     headline: headlineOf(op, ops),
-    detail: detailOf(op, ops, usual, clocks),
-    steps: stepsOf(op, ops, usual),
+    state: stateOf(row),
+    slow: op.slowAgainstMs !== null,
+    elapsed: inStateMs(op),
+    bar: [
+      ...barOf(op),
+      ...steps.flatMap(({ when, usualMs }) =>
+        when === "upcoming" && usualMs !== null
+          ? [{ tone: "upcoming" as const, ms: usualMs }]
+          : [],
+      ),
+    ],
+    steps,
+    estimate: estimateOf(op, ops, usual, clocks),
+    asleep: op.times.asleepMs,
   };
 }
 
@@ -577,7 +599,8 @@ function headlineOf(op: OpReading, ops: readonly OpRow[]): string {
   return current?.id === "prepare" ? "Preparing to push" : words.doing;
 }
 
-function detailOf(
+/** When an op should be over; `null` when that cannot be said. */
+function estimateOf(
   op: OpReading,
   ops: readonly OpRow[],
   usual: UsualDurations | null,
@@ -586,19 +609,7 @@ function detailOf(
   const { row } = op;
   if (row.openWait?.kind === "push-mutex")
     return queuedLanding(row, ops, usual, clocks);
-  if (row.openWait !== null) {
-    // Queued for a slot: its place. Anything else it waits for is told: a host
-    // under duress lets nobody through, and a push's place would read as its
-    // place to land.
-    const ahead =
-      row.openWait.kind === "host-grant" && row.kind !== "push"
-        ? waitersAhead(row, ops)
-        : null;
-    return ahead === null
-      ? WAIT_KINDS[row.openWait.kind].sentence(row.openWait.reason)
-      : `${ordinal(ahead + 1)} in line`;
-  }
-  if (op.slowAgainstMs !== null) return "longer than usual";
+  if (row.openWait !== null || op.slowAgainstMs !== null) return null;
   if (row.kind === "push") {
     const left = landingLeftMs(op, usual);
     return left === null ? null : `${about(left)} left`;
@@ -608,7 +619,7 @@ function detailOf(
     const left = total === null ? 0 : total - op.times.elapsedMs;
     return left > 0 ? `${about(left)} left` : null;
   }
-  return countOf(row);
+  return null;
 }
 
 // ── when a push lands ───────────────────────────────────────────────────────
@@ -679,11 +690,11 @@ function queuedLanding(
     : `${about(left + queued)} left`;
 }
 
-/** "about 4 min", or "under a minute". */
+/** "About 4 min", or "Under a minute". */
 function about(ms: number): string {
   return ms < 60_000
-    ? "under a minute"
-    : `about ${Math.round(ms / 60_000)} min`;
+    ? "Under a minute"
+    : `About ${Math.round(ms / 60_000)} min`;
 }
 
 // ── its steps ───────────────────────────────────────────────────────────────
@@ -703,7 +714,7 @@ function stepsOf(
       {
         id: "wait",
         label: "Wait",
-        segment: segment(waiting ? "waiting" : "done"),
+        tone: waiting ? "waiting" : "done",
         when: waiting ? "current" : "past",
         ms: told(times.waitingMs),
         skipped: false,
@@ -713,7 +724,7 @@ function stepsOf(
       {
         id: "run",
         label: "Run",
-        segment: waiting ? segment("upcoming") : runSegment(row),
+        tone: waiting ? "upcoming" : "running",
         when: waiting ? "upcoming" : "current",
         ms: told(times.workingMs),
         skipped: false,
@@ -732,7 +743,7 @@ function stepsOf(
     return {
       id: p.id,
       label: p.label,
-      segment: phaseSegment(p, slowAgainstMs !== null),
+      tone: phaseTone(p, slowAgainstMs !== null),
       when: p.current ? "current" : upcoming ? "upcoming" : "past",
       ms: told(p.elapsedMs),
       skipped: p.state === "skipped",

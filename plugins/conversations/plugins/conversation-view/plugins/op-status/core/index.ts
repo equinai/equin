@@ -1,8 +1,13 @@
-export { ACTIVITY_GROUPS, activityRow } from "./internal/activity-row";
+export {
+  ACTIVITY_GROUPS,
+  activityRow,
+  GROUP_ICONS,
+} from "./internal/activity-row";
 export type {
   ActivityGroup,
   ActivityRow,
   ActivityState,
-  Segment,
+  BarPiece,
   Step,
+  TimeTone,
 } from "./internal/activity-row";

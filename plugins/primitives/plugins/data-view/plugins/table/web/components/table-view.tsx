@@ -59,6 +59,7 @@ import {
   StackedTitleCell,
   type StackedTitle,
 } from "../internal/title-cell";
+import { MarginGroupHeader } from "../internal/margin-group-header";
 import { NestedTableView } from "./nested-table-view";
 import {
   useLatestSelector,
@@ -486,6 +487,11 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
   // DATA_TABLE_VIRTUALIZE_THRESHOLD (every section's body, then): a
   // windowed table pins its content-sized columns, so they hold their width.
   const windows = windowsSurface(sections, DATA_TABLE_VIRTUALIZE_THRESHOLD);
+  // A phone's row is a stack of lines, with no margin to spare.
+  const marginHeaders =
+    options.groupHeader === "margin" &&
+    options.presentation === "soft" &&
+    !phoneMeta;
   const ungrouped = sections.length === 1 && sections[0]!.key === null;
 
   const renderTable = (activeId: string | null): ReactNode =>
@@ -520,9 +526,25 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
             const key = section.key!;
             const collapsed = props.collapsedSections?.has(key) ?? false;
             const holdsSelection = collapsed && holdingSelection.has(key);
+            const icon = section.identity?.icon;
+            const name = section.label;
+            const toggle = () => {
+              // Folding swaps a margin icon for a band and back: focus goes
+              // with the header, onto whichever stands there next.
+              if (marginHeaders) headerFocus.follow(key);
+              setSectionCollapsed?.(key, !collapsed);
+            };
+            const inMargin =
+              marginHeaders &&
+              icon !== undefined &&
+              typeof name === "string" &&
+              !collapsed &&
+              section.entries.length > 0 &&
+              section.nesting === undefined;
             return {
               key,
               collapsed,
+              headerPlacement: inMargin ? "margin" : "band",
               focusHeader: headerFocus.focus(key),
               rows: section.entries.map((e) => e.row),
               // Past the stack's cap a nested header pins below its parents.
@@ -539,7 +561,16 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
               // so every group-header style reads identically here.
               // A nested section's header steps in by its depth. The band
               // around it already paid the inset, so no guides (they start at it).
-              header: (trigger) => (
+              header: (trigger) =>
+                inMargin ? (
+                  <MarginGroupHeader
+                    icon={icon}
+                    label={name}
+                    trigger={trigger}
+                    onToggle={toggle}
+                    focusRef={headerFocus.ref(key)}
+                  />
+                ) : (
                 <NestedSectionIndent
                   depth={section.nesting?.depth ?? 0}
                   guides={false}
@@ -548,7 +579,7 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
                     section={section}
                     fold={{
                       ...trigger,
-                      onClick: () => setSectionCollapsed?.(key, !collapsed),
+                        onClick: toggle,
                     }}
                     summary={sectionSummary?.(section)}
                     focusRef={headerFocus.ref(key)}

@@ -3845,7 +3845,8 @@
 @property --kp-hue { syntax: "*"; inherits: false; }
 @property --mmd-col-min { syntax: "*"; inherits: false; }
 @property --mmd-n { syntax: "*"; inherits: false; }
-@property --op-share { syntax: "*"; inherits: false; }
+@property --op-length { syntax: "*"; inherits: false; }
+@property --op-weight { syntax: "*"; inherits: false; }
 @property --ov-ring { syntax: "*"; inherits: false; }
 @property --ps-page-head { syntax: "*"; inherits: false; }
 @property --ps-span { syntax: "*"; inherits: false; }

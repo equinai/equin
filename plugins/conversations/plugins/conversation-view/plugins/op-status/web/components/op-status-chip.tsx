@@ -10,30 +10,25 @@ import type { OpKind } from "@plugins/infra/plugins/worktree/core";
 import type { OpRow } from "@plugins/debug/plugins/profiling/plugins/op-log/plugins/op-store/core";
 import { linePosition } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import { useOpsInFlight, useWorktreeOp } from "../internal/use-worktree-op";
+import { GROUP_ICONS } from "../../core";
 import { stateLine } from "../internal/op-lines";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 
-const buildIcon = symbol("build");
-const checklistIcon = symbol("checklist");
 const hourglassEmptyIcon = symbol("hourglass-empty");
-const openInBrowserIcon = symbol("open-in-browser");
-const scienceIcon = symbol("science");
-const terminalIcon = symbol("terminal");
 const upgradeIcon = symbol("upgrade");
-const uploadIcon = symbol("upload");
 
-// One icon per kind. Icons are React components, so they cannot live beside the
+// One icon per kind, its group's in the activity panel. Icons are React components, so they cannot live beside the
 // kind's label in `OP_KINDS` (a web-safe core barrel with no react); the
 // `Record<OpKind, …>` is what keeps this map complete — a kind declared there
 // and not here is a type error, not a blank row.
 const OP_ICON: Record<OpKind, IconRef> = {
-  build: buildIcon,
-  push: uploadIcon,
-  check: scienceIcon,
-  test: checklistIcon,
-  e2e: openInBrowserIcon,
-  script: terminalIcon,
-  project: terminalIcon,
+  build: GROUP_ICONS.build,
+  push: GROUP_ICONS.push,
+  check: GROUP_ICONS.check,
+  test: GROUP_ICONS.test,
+  e2e: GROUP_ICONS.browser,
+  script: GROUP_ICONS.other,
+  project: GROUP_ICONS.other,
   upgrade: upgradeIcon,
 };
 

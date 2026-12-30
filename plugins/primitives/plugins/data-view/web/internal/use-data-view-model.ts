@@ -392,9 +392,20 @@ function deriveSection(
   };
 }
 
-function deriveCollapsedSet(keys: readonly string[]): ReadonlySet<string> {
-  return new Set(keys);
+/** The collapsed sections: the user's, and those collapsed by default that
+ *  they have not opened. */
+function deriveCollapsedSet(
+  collapsed: readonly string[],
+  opened: readonly string[],
+  byDefault: readonly string[],
+): ReadonlySet<string> {
+  return new Set([
+    ...collapsed,
+    ...byDefault.filter((key) => !opened.includes(key)),
+  ]);
 }
+
+const NONE: readonly string[] = [];
 
 /**
  * data-view's host model. Wraps view-core's generic `useViewModel` and layers the
@@ -429,6 +440,7 @@ export function useDataViewModel(
   rememberView?: boolean,
   boundViewParam?: PaneViewParam,
   schemaKey?: string,
+  collapsedByDefault: readonly string[] = NONE,
 ): ViewModel {
   // The active view lives in the enclosing pane's URL, under this surface's
   // own key (`;view.<storageKey>`) — so any number of DataViews in one pane
@@ -618,8 +630,11 @@ export function useDataViewModel(
   );
   const collapsedSectionsFor = useViewGetter(
     useCallback(
-      (id: string) => [ephemeral.localFor(id).collapsedSections] as const,
-      [ephemeral],
+      (id: string) => {
+        const { collapsedSections, openedSections } = ephemeral.localFor(id);
+        return [collapsedSections, openedSections, collapsedByDefault] as const;
+      },
+      [ephemeral, collapsedByDefault],
     ),
     deriveCollapsedSet,
   );

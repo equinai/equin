@@ -29817,7 +29817,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConversationNoteSchema`
               - `deleteNote`
               - `upsertNote`
-        - **`op-status`** — The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, its phases, when it lands), expandable into a table (DataView) of everything running on the machine in groups — the push queue, the builds, the checks, the tests, the rest, and equin's own background work — each row with its phases as segments, a few words of status and its time, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
+        - **`op-status`** — The activity panel above the prompt input, while the conversation has an op in flight: where that op stands (its place in the push queue, since when, its time as a bar), expandable into a table (DataView) of everything running on the machine grouped by type — pushes, builds, checks, tests, browser runs, the rest, and equin's own background work on one line — each row with its time as a bar on one shared scale, the wait it had, a moving mark for running or waiting, and how long, opening its op detail pane or its conversation. Also a sidebar row chip flagging the same op (hourglass while parked in a wait).
           - Web:
             - Slots: `queue-actions`
             - Slot contributors: `queue-actions` ← `conversations.conversation-view.op-status`
@@ -29827,13 +29827,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FieldPresentation.Register` "collection:op-status.activity-row"
               - `ThemeEngine.SubTheme` "Activity panel"
               - `queue-actions` "open-conversation" → `OpenConversationAction`
-            - Uses: 52 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md)
+            - Uses: 54 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/op-status/REFERENCE.md)
               - `primitives/css/ui-kit` ×8
               - `network/live/live-state` ×7
               - `primitives/data-view` ×5
               - `network/live` ×4
+              - `primitives/collapsible` ×3
               - `conversations/conversation-view` ×2
-              - `primitives/collapsible` ×2
               - `primitives/css/fill` ×2
               - `primitives/kept-state` ×2
               - `primitives/relative-time` ×2
@@ -29847,6 +29847,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/script-var.defineScriptVar`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/spinner.Spinner`
               - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
               - `primitives/css/theme-boundary.Theme`
@@ -29866,28 +29867,34 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.ClientFieldsOwnerRow`
               - `network/live.rowKind`
               - `packages/list-bound.wholeList`
+              - `ui/icons.IconRef`
+              - `ui/icons.symbol`
             - Exports (types):
               - `ActivityGroup`
               - `ActivityRow`
               - `ActivityState`
-              - `Segment`
+              - `BarPiece`
               - `Step`
+              - `TimeTone`
             - Exports (values):
               - `ACTIVITY_GROUPS`
               - `activityRow`
+              - `GROUP_ICONS`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/color-palette --border`
               - `ui/tokens/color-palette --card`
               - `ui/tokens/color-palette --faint-foreground`
               - `ui/tokens/color-palette --foreground`
               - `ui/tokens/color-palette --info`
               - `ui/tokens/color-palette --muted-foreground`
+              - `ui/tokens/color-palette --strong-foreground`
               - `ui/tokens/color-palette --warning`
               - `ui/tokens/data-view --soft-row-hover-fill`
               - `ui/tokens/density --op-status-icon`
               - `ui/tokens/shape --radius-card`
+              - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-weight-medium`
-              - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --font-weight-semibold`
           - Exemptions:
             - Exempts itself from: `surface-parts:no-spacing-in-feature-css` — `web/internal/activity.css` (local-part)
@@ -64702,9 +64709,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `placedClasses`
               - `placedStyle`
           - Cross-plugin:
-            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/css/plugins/coords/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/coords/REFERENCE.md)
+            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/css/plugins/coords/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/coords/REFERENCE.md)
               - `apps` ×23
-              - `primitives` ×14
+              - `primitives` ×15
               - `debug` ×3
               - `page` ×3
               - `hints` ×2
@@ -65651,12 +65658,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `SpinnerProps`
             - Exports (values): `Spinner`
           - Cross-plugin:
-            - Imported by: 21 plugins — full list in [`plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md)
+            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md)
               - `apps` ×10
               - `primitives` ×3
               - `companions` ×2
+              - `conversations` ×2
               - `build`
-              - `conversations/agent-thread`
               - `debug/worktree-cleanup`
               - `hints/ask`
               - `infra/claude-cli/sign-in`
@@ -66588,7 +66595,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/notifications`
     - **`data-table`** — Sortable/filterable flex-layout data table primitive.
       - Web:
-        - Uses: 56 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+        - Uses: 57 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
           - `primitives/css/ui-kit` ×13
           - `primitives/dom/focus-group` ×5
           - `primitives/multi-select` ×5
@@ -66602,6 +66609,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/row-actions` ×2
           - `primitives/virtual-rows` ×2
           - `primitives/css/center.Center`
+          - `primitives/css/coords.Placed`
           - `primitives/css/scroll.useScrollsSideways`
           - `primitives/css/spacing.Stack`
           - `primitives/css/z-layers.zLayerClass`
@@ -66623,8 +66631,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DATA_TABLE_VIRTUALIZE_THRESHOLD`
           - `DataTable`
       - Cross-plugin:
-        - Uses tokens: 50 vars — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
-          - `ui/tokens/data-view` ×25
+        - Uses tokens: 51 vars — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+          - `ui/tokens/data-view` ×26
           - `ui/tokens/color-palette` ×9
           - `ui/tokens/type-scale` ×7
           - `ui/tokens/density` ×6
@@ -67753,13 +67761,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`table`** — Table view for data-view: maps the typed field schema to data-table columns with host-controlled sort, and nests its rows (a tree is a table with no columns) when the source has a hierarchy.
           - Web:
             - Contributes: `DataViewSlots.View` "Table" → `TableView`
-            - Uses: 99 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md)
+            - Uses: 102 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md)
               - `primitives/data-view` ×48
               - `primitives/tree` ×19
               - `primitives/data-table` ×7
               - `primitives/latest-ref` ×4
               - `primitives/css/text` ×3
               - `primitives/rank-reorder` ×3
+              - `primitives/css/ui-kit` ×2
               - `network/live.LiveRowScope`
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
@@ -67769,10 +67778,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/spacing.Stack`
-              - `primitives/css/ui-kit.cn`
               - `primitives/css/yield.yieldClass`
               - `primitives/dom/focus-group.useJoinedRef`
               - `primitives/dom/input-mode.useIsPhone`
+              - `primitives/dom/scroll-reveal.focusElement`
+              - `primitives/icon-button.IconButton`
               - `ui/icons.Icon`
               - `ui/tokens/density.treeIndentVar`
             - Exports (types): `TableViewOptions`
@@ -69059,9 +69069,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `revealElement`
               - `useRevealOnActive`
           - Cross-plugin:
-            - Imported by: 69 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
+            - Imported by: 70 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
               - `apps` ×30
-              - `primitives` ×19
+              - `primitives` ×20
               - `page` ×7
               - `conversations` ×4
               - `apps-core` ×2
@@ -70164,9 +70174,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --primary-action-size`
           - `ui/tokens/shadow --shadow-primary-action`
           - `ui/tokens/shape --spacing`
-        - Imported by: 172 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
+        - Imported by: 173 plugins — full list in [`plugins/primitives/plugins/icon-button/REFERENCE.md`](../plugins/primitives/plugins/icon-button/REFERENCE.md)
           - `apps` ×61
-          - `primitives` ×27
+          - `primitives` ×28
           - `conversations` ×22
           - `tasks` ×12
           - `debug` ×7
@@ -84828,11 +84838,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/picker`
               - `upstream`
               - `wish/github-issue`
-            - Imported by: 24 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+            - Imported by: 25 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
               - `apps` ×17
               - `primitives` ×2
               - `apps-core/chrome-theme`
               - `companions/panel`
+              - `conversations/conversation-view/op-status`
               - `hints`
               - `media/player`
               - `ui/tokens/density/customizer`

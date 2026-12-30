@@ -93,7 +93,7 @@ async function check(
   };
 
   await open("sections");
-  const marks = page.locator(".op-segments");
+  const marks = page.locator(".op-track");
   const n = await marks.count();
   // The last row whole in the list before any scroll, whatever the scene holds.
   const panel = await page.locator(".part-card:has(.op-own)").boundingBox();

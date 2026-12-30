@@ -9,6 +9,7 @@ import {
   type DataViewRenderProps,
   type FieldDef,
 } from "@plugins/primitives/plugins/data-view/web";
+import { symbol } from "@plugins/ui/plugins/icons/core";
 import { TableView } from "../components/table-view";
 import type { TableViewOptions } from "../../core";
 
@@ -174,6 +175,46 @@ describe("data-view table: columnHeader", () => {
     expect(
       container.querySelector('[data-slot="data-table-first-group-header"]'),
     ).toBeNull();
+  });
+});
+
+describe('data-view table: groupHeader "margin"', () => {
+  const [section, ...others] = FIELDS;
+  const fields = [
+    {
+      ...section!,
+      // "Queue" has no icon: it has nothing to show in a margin.
+      options: [
+        { value: "Build", label: "Builds", icon: symbol("deployed-code") },
+        { value: "Queue", label: "Queue" },
+      ],
+    },
+    ...others,
+  ] as FieldDef<Row>[];
+  const soft = { presentation: "soft", groupHeader: "margin" } as const;
+
+  it("draws a group with an icon as that icon, and folds it from there", () => {
+    const setSectionCollapsed = vi.fn();
+    const { getByRole, queryByText, getByText } = renderTable({
+      fields,
+      options: soft,
+      setSectionCollapsed,
+    });
+    const mark = getByRole("button", { name: "Builds" });
+    expect(mark.getAttribute("aria-expanded")).toBe("true");
+    expect(queryByText("Builds")).toBeNull();
+    expect(getByText("Queue")).toBeTruthy();
+    fireEvent.click(mark);
+    expect(setSectionCollapsed).toHaveBeenCalledWith("Build", true);
+  });
+
+  it("gives a collapsed group its band back", () => {
+    const { getByText } = renderTable({
+      fields,
+      options: soft,
+      collapsedSections: new Set(["Build"]),
+    });
+    expect(getByText("Builds")).toBeTruthy();
   });
 });
 

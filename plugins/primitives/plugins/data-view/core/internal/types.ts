@@ -3158,6 +3158,13 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    */
   sectionSummary?: (section: DataViewSection<unknown>) => ReactNode;
   /**
+   * The keys of the group-by sections that start collapsed, for a group the
+   * reader seldom needs (equin's own background work): its header alone shows
+   * until they open it, and it then stays as they left it, like any other
+   * section. Pass a referentially stable array.
+   */
+  collapsedByDefault?: readonly string[];
+  /**
    * One line under the rows, once the view is drawn — what the list says
    * about its own coverage (Mail's Upcoming: "Older mail isn't sorted yet").
    * On the text edge, after the drawn view (its empty state included) and the

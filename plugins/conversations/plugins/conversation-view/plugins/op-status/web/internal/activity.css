@@ -1,125 +1,249 @@
-/* The activity panel's own marks: the progress segments, and the head that
-   tells the own op with its steps. Every colour is the app theme's, or a share
-   of its text colour: the segments' three greys are steps of one ink. */
+/* The activity panel's own marks: the time bars, the hourglass, and the head
+   that tells the own op. Every colour is the app theme's, or a share of its
+   text colour: the bars' two greys are steps of one ink. */
 
-.op-segments,
-.op-steps,
+.op-track,
 .op-tip {
-  /* Not reached, behind it, and the outline of one that waits. */
-  --op-off: color-mix(in oklab, var(--foreground) 14%, transparent);
-  --op-done: color-mix(in oklab, var(--foreground) 42%, transparent);
-  --op-hold: color-mix(in oklab, var(--foreground) 75%, transparent);
+  /* Not reached, and past or waited. */
+  --op-off: color-mix(in oklab, var(--foreground) 13%, transparent);
+  --op-past: color-mix(in oklab, var(--foreground) 38%, transparent);
 }
 
-/* Late, as a text and as a segment: the theme's warning, which is picked as a
-   fill, drawn toward its text colour so that small words read in it. */
+/* Late, as a text and as a bar: the theme's warning. On a light card it is
+   drawn toward the text colour, so that small words read in it. */
 .op-late,
-.op-segment[data-tone="slow"] {
-  --op-late: color-mix(in oklab, var(--warning) 75%, var(--foreground));
+.op-piece[data-tone="slow"] {
+  --op-late: light-dark(
+    color-mix(in oklab, var(--warning) 70%, var(--foreground)),
+    var(--warning)
+  );
 }
 .op-late {
   color: var(--op-late);
 }
 
-/* ── Segments: one per phase, or one for the whole run ─────────────────── */
+/* ── Bars: length is time ──────────────────────────────────────────────── */
 
-/* The mark is a thin line; its box is a line tall, so it is easy to hover.
-   Its width is the column's. */
-.op-segments {
+/* The bar is a thin line; its track is a line tall, so it is easy to hover. */
+.op-track {
   /* Inline: on a phone it leads a line of text. */
   display: inline-flex;
   vertical-align: middle;
   align-items: center;
-  gap: 3px;
-  width: 5.75rem;
+  width: 6rem;
   height: 1rem;
 }
-.op-segment {
-  display: block;
-  flex: 1 1 0;
-  min-width: 0;
+.op-bar {
+  display: flex;
+  gap: 2px;
+  width: var(--op-length, 100%);
   height: 4px;
-  border-radius: 2px;
+}
+.op-piece {
+  display: block;
+  flex: var(--op-weight, 1) 1 0;
+  min-width: 2px;
+  border-radius: 1px;
   background: var(--op-off);
 }
-.op-segment[data-tone="done"] {
-  background: var(--op-done);
+.op-piece:first-child {
+  border-start-start-radius: 2px;
+  border-end-start-radius: 2px;
 }
-/* Hollow: it stands in a line, nothing moves. */
-.op-segment[data-tone="waiting"] {
-  background: none;
-  border: 1px solid var(--op-hold);
+.op-piece:last-child {
+  border-start-end-radius: 2px;
+  border-end-end-radius: 2px;
 }
-.op-segment[data-tone="running"] {
+.op-piece:is([data-tone="done"], [data-tone="waiting"]) {
+  background: var(--op-past);
+}
+.op-piece[data-tone="running"] {
   background: var(--info);
-  animation: op-segment-breathe 2.4s ease-in-out infinite;
 }
-.op-segment[data-tone="slow"] {
+.op-piece[data-tone="slow"] {
   background: var(--op-late);
-  animation: op-segment-breathe 2.4s ease-in-out infinite;
 }
-/* Counted: filled up to the share done. It moves by itself, so it is still. */
-.op-segment[data-counted] {
-  background: linear-gradient(
-    90deg,
-    var(--info) var(--op-share, 0%),
-    var(--op-off) var(--op-share, 0%)
-  );
-  animation: none;
+
+/* ── A tooltip: its steps, one line each ───────────────────────────────── */
+
+.op-tip-step > .op-piece {
+  flex: none;
+  width: 3px;
+  border-radius: 2px;
 }
-@keyframes op-segment-breathe {
-  50% {
-    opacity: 0.6;
+
+/* ── Running or waiting ────────────────────────────────────────────────── */
+
+/* An icon as a letter: the empty character gives it the baseline of the text it
+   stands in, centred on it, so it lines up with the digits beside it in a table
+   cell, a phone's line and a flex row alike. */
+.op-ring,
+.op-glass {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 14px;
+  height: 14px;
+  line-height: 1;
+}
+.op-ring::before,
+.op-glass::before {
+  content: "\200b";
+}
+.op-glass {
+  position: relative;
+  color: var(--faint-foreground);
+}
+.op-glass > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.op-sand-top {
+  transform-origin: 50% 47.5%;
+}
+.op-sand-low {
+  transform-origin: 50% 81.25%;
+  transform: scaleY(0.35);
+}
+/* A wait that is over: smaller, still, all its sand below. */
+.op-glass[data-over] {
+  width: 12px;
+  height: 12px;
+  color: inherit;
+}
+.op-glass[data-over] > .op-sand-low {
+  transform: none;
+}
+.op-waited {
+  display: inline-block;
+  text-align: end;
+  /* `59m 59s` and its icon fit; an hour takes what it needs. */
+  min-width: 3.875rem;
+}
+.op-waited > .op-glass {
+  margin-inline-end: 5px;
+}
+/* A phone's row is a title over one line of the rest, which has the room. */
+[data-part~="dv.title-cell-subtitle"] .op-waited {
+  min-width: 0;
+}
+/* The sand runs down, then the glass turns over. */
+@media (prefers-reduced-motion: no-preference) {
+  .op-glass:not([data-over]) {
+    animation: op-glass-turn 3.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+  }
+  .op-glass:not([data-over]) > .op-sand-top {
+    animation: op-sand-drain 3.6s linear infinite;
+  }
+  .op-glass:not([data-over]) > .op-sand-low {
+    animation: op-sand-fill 3.6s linear infinite;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .op-segment[data-tone] {
+  .op-ring > * {
     animation: none;
   }
 }
-
-/* ── A row's tooltip: its segments stood upright, one line each ────────── */
-
-.op-tip-step > .op-segment {
-  flex: none;
-  width: 3px;
-  height: auto;
+@keyframes op-glass-turn {
+  0%,
+  78% {
+    transform: rotate(0);
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+@keyframes op-sand-drain {
+  0% {
+    transform: scale(1);
+  }
+  74%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes op-sand-fill {
+  0% {
+    transform: scaleY(0);
+  }
+  74%,
+  100% {
+    transform: scaleY(1);
+  }
 }
 
 /* ── The own op's head (local part `OwnOpHead`) ────────────────────────── */
 
 .op-own {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  container-type: inline-size;
-  padding: 14px 16px;
-}
-.op-own-controls {
   display: block;
-  padding-inline-end: 8px;
+  container-type: inline-size;
+  padding: 9px 14px;
 }
-.op-steps {
+.op-own-line {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 2px 8px;
 }
-.op-step {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 7px;
+.op-own-time {
+  flex: 1;
   min-width: 0;
 }
-.op-step > .op-segment {
-  flex: none;
-}
-.op-step-label {
+.op-own-counts {
   display: flex;
-  gap: 0 6px;
+  flex: none;
+  gap: 12px;
 }
-/* Too narrow for a name and its time side by side. */
-@container (max-width: 32rem) {
-  .op-step-label {
-    flex-direction: column;
+/* The bar itself sits 9px under the line; its track reaches around it. */
+.op-own > .op-track {
+  display: flex;
+  width: 100%;
+  margin-block: 3px -6px;
+}
+/* The list's options trigger stands in the head's own line, just before the
+   chevron, which leaves it the room: it takes no width of its own. */
+.op-own-controls {
+  position: relative;
+  flex: none;
+  width: 0;
+}
+.op-own-controls > * {
+  position: absolute;
+  inset-inline-end: 34px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.op-own-line[data-controls] > :last-child {
+  margin-inline-start: 28px;
+}
+
+/* A narrow panel (a column beside others): the title keeps the room. The bars
+   shorten together, so they still compare; under a phone's width the past
+   wait stays in the bar and the tooltip only. */
+.op-list {
+  container-type: inline-size;
+}
+@container (max-width: 34rem) {
+  .op-list .op-track {
+    width: 3rem;
+  }
+}
+@container (max-width: 26rem) {
+  .op-list .op-waited {
+    display: none;
+  }
+  .op-list [data-part~="dv.title-cell-subtitle"] .op-waited {
+    display: inline-block;
+  }
+}
+/* A phone: the counts go under the headline. */
+@container (max-width: 34rem) {
+  .op-own-line {
+    flex-wrap: wrap;
+  }
+  .op-own-counts {
+    order: 1;
+    width: 100%;
   }
 }
