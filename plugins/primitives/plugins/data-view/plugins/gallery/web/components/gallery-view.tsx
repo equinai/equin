@@ -38,6 +38,8 @@ import {
   CardMeta,
   CardTokens,
   CoverFrame,
+  DrawnAt,
+  DrawnPlaces,
   GroupedSections,
   SectionBody,
   cardFieldsOf,
@@ -130,6 +132,8 @@ interface GalleryCell {
   row: unknown;
   /** The card's own key (a placement's, under a multi-valued group-by). */
   key: string;
+  /** The section it is drawn in. */
+  section: string | null;
   /** The record's key (`entryRowKey`): selection, `hasChildren`, its reads. */
   rowKey: string;
   aggregateCount?: number;
@@ -329,14 +333,16 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
   // Each card reads whether IT is hovered (`HoveredCell`): a hover re-renders
   // the card it enters and the one it leaves, never the grid.
   const renderCell = (cell: GalleryCell): ReactNode => (
-    <HoveredCell hover={hover} id={cell.rowKey}>
-      {(hovered) => (
-        // The card's reads follow it onto and off the screen (`LiveRowScope`).
-        <LiveRowScope rowKey={cell.rowKey}>
-          {renderCard(cell, hovered)}
-        </LiveRowScope>
-      )}
-    </HoveredCell>
+    <DrawnAt rowKey={cell.key} section={cell.section}>
+      <HoveredCell hover={hover} id={cell.rowKey}>
+        {(hovered) => (
+          // The card's reads follow it onto and off the screen (`LiveRowScope`).
+          <LiveRowScope rowKey={cell.rowKey}>
+            {renderCard(cell, hovered)}
+          </LiveRowScope>
+        )}
+      </HoveredCell>
+    </DrawnAt>
   );
   const renderCard = (
     { row, key, rowKey, aggregateCount, open }: GalleryCell,
@@ -556,36 +562,36 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
         : [c.key],
     );
     return (
-    <SectionBody
-      section={section}
-      foldLines={props.foldLines}
-      // `galleryBodyPadY` (default the `sm` rhythm). A grid's cards sit in the
-      // band itself, so its top is at least the cover's hover lift: a lifted
-      // cover never slides under the sticky header above. A strip pays the
-      // lift inside its own scroller.
-      className={strip ? "py-gallery-body" : "py-gallery-grid-body"}
-    >
-      {/* A section whose cards are all folded draws no grid — its header and
+      <SectionBody
+        section={section}
+        foldLines={props.foldLines}
+        // `galleryBodyPadY` (default the `sm` rhythm). A grid's cards sit in the
+        // band itself, so its top is at least the cover's hover lift: a lifted
+        // cover never slides under the sticky header above. A strip pays the
+        // lift inside its own scroller.
+        className={strip ? "py-gallery-body" : "py-gallery-grid-body"}
+      >
+        {/* A section whose cards are all folded draws no grid — its header and
           fold line say everything. */}
-      {cells.length === 0 ? null : strip ? (
+        {cells.length === 0 ? null : strip ? (
           <GalleryStrip
             cells={cells}
             stopKeys={stopKeys}
             renderCell={renderCell}
           />
-      ) : (
-        <GalleryGrid
-          section={section}
+        ) : (
+          <GalleryGrid
+            section={section}
             stopKeys={stopKeys}
-          placeholders={props.placeholders}
-          cells={cells}
-          cardMin={gridMin}
-          renderCell={renderCell}
-          windowed={windowed}
+            placeholders={props.placeholders}
+            cells={cells}
+            cardMin={gridMin}
+            renderCell={renderCell}
+            windowed={windowed}
             revealKey={revealKey}
-        />
-      )}
-    </SectionBody>
+          />
+        )}
+      </SectionBody>
     );
   };
 
@@ -593,6 +599,7 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     section.entries.map((e) => ({
       row: e.row,
       key: e.key,
+      section: section.key,
       rowKey: entryRowKey(e),
       aggregateCount: e.aggregateCount,
       open: detailOpen(e.key),
@@ -613,7 +620,9 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
       }
     >
       <div ref={root} className="contents">
-        {node}
+        <DrawnPlaces sections={sections} collapsed={props.collapsedSections}>
+          {node}
+        </DrawnPlaces>
       </div>
     </FocusGroup>
   );
@@ -817,23 +826,23 @@ function GalleryGrid({
                 )}
               </div>
             ) : (
-            // Each windowed line is its own one-row grid, so the row gap is
-            // the line's bottom padding (`pb-gallery`, the same token).
-            <Grid
-              cols={columns}
-              gap="none"
-              className="gap-x-gallery pb-gallery"
-            >
-              {line.cells.map((cell, i) =>
-                cell === null ? (
-                  <div key={`::pad:${i}`} aria-hidden data-grid-pad="" />
-                ) : (
-                  <div key={cell.key} className="contents">
-                    {renderCell(cell)}
-                  </div>
-                ),
-              )}
-            </Grid>
+              // Each windowed line is its own one-row grid, so the row gap is
+              // the line's bottom padding (`pb-gallery`, the same token).
+              <Grid
+                cols={columns}
+                gap="none"
+                className="gap-x-gallery pb-gallery"
+              >
+                {line.cells.map((cell, i) =>
+                  cell === null ? (
+                    <div key={`::pad:${i}`} aria-hidden data-grid-pad="" />
+                  ) : (
+                    <div key={cell.key} className="contents">
+                      {renderCell(cell)}
+                    </div>
+                  ),
+                )}
+              </Grid>
             )
           }
         </VirtualRows>

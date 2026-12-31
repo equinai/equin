@@ -213,6 +213,7 @@ export {
   IDENTITY_GROUPING_SET,
 } from "./internal/identity-grouping";
 export { useGroupingClock } from "./internal/use-grouping-clock";
+export { DrawnAt, DrawnPlaces } from "./internal/drawn-at";
 export { GroupedSections } from "./internal/grouped-sections";
 export {
   useSectionHeaderFocus,

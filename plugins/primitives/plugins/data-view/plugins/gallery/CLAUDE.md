@@ -307,8 +307,8 @@ taking `{song, onOpen}` never trips it.
 - Description: Gallery view child for the data-view primitive: a responsive grid of cover cards — the cover is the card, its fields three fixed lines under it, its actions on the cover.
 - Web:
   - Contributes: `DataViewSlots.View` "Gallery" → `GalleryView`
-  - Uses: 64 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×32
+  - Uses: 66 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/data-view` ×34
     - `primitives/css/text` ×3
     - `primitives/css/grid` ×2
     - `primitives/css/spacing` ×2

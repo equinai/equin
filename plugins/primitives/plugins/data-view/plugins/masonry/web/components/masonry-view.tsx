@@ -43,6 +43,8 @@ import {
 import {
   CardMeta,
   CoverFrame,
+  DrawnAt,
+  DrawnPlaces,
   GroupedSections,
   SectionBody,
   cardFieldsOf,
@@ -349,19 +351,21 @@ export function MasonryView(props: DataViewRenderProps<unknown>): ReactNode {
       }
     >
       <div ref={rootRef}>
-        {sections.length === 1 && sections[0]!.key === null ? (
-          renderSection(sections[0]!)
-        ) : (
-          <GroupedSections
-            sections={sections}
-            collapsedSections={props.collapsedSections}
-            selectedRowId={props.selectedRowId}
-            setSectionCollapsed={props.setSectionCollapsed}
-            sectionSummary={props.sectionSummary}
-          >
-            {(section) => renderSection(section)}
-          </GroupedSections>
-        )}
+        <DrawnPlaces sections={sections} collapsed={props.collapsedSections}>
+          {sections.length === 1 && sections[0]!.key === null ? (
+            renderSection(sections[0]!)
+          ) : (
+            <GroupedSections
+              sections={sections}
+              collapsedSections={props.collapsedSections}
+              selectedRowId={props.selectedRowId}
+              setSectionCollapsed={props.setSectionCollapsed}
+              sectionSummary={props.sectionSummary}
+            >
+              {(section) => renderSection(section)}
+            </GroupedSections>
+          )}
+        </DrawnPlaces>
       </div>
     </FocusGroup>
   );
@@ -508,17 +512,18 @@ function MasonryBand({
       const cell = cells[i]!;
       const span = tileSpan(layout, i);
       tiles.push(
-        <MasonryCellView
-          key={cell.key}
-          ctx={ctx}
-          cell={cell}
-          left={span.left}
-          top={layout.top[i]!}
-          width={span.width}
-          height={layout.height[i]!}
-          stage={stage}
-          selected={cell.rowKey === selectedRowId}
-        />,
+        <DrawnAt key={cell.key} rowKey={cell.key} section={section.key}>
+          <MasonryCellView
+            ctx={ctx}
+            cell={cell}
+            left={span.left}
+            top={layout.top[i]!}
+            width={span.width}
+            height={layout.height[i]!}
+            stage={stage}
+            selected={cell.rowKey === selectedRowId}
+          />
+        </DrawnAt>,
       );
     };
     const drawn = new Set<number>();

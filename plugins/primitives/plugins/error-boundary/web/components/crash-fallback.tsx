@@ -22,6 +22,10 @@ export function CrashFallback({
   const [uiContext, setUiContext] = useState<UiContextMeta | null>(null);
   const rootRef = useRef<HTMLElement>(null);
 
+  // The boundary builds its `report` in render, so a crashed boundary anything
+  // re-renders hands over a new object each time: what is emitted once is the
+  // crash itself, told apart by what it says.
+  const { error, componentStack, slot, label } = report;
   const tag = [report.slot, report.label].filter(Boolean).join(" / ");
 
   useEffect(() => {
@@ -39,7 +43,13 @@ export function CrashFallback({
         ? collectLineageMeta(rootRef.current, tag || "Plugin")
         : null;
       if (!cancelled) setUiContext(lineage);
-      const result = boundaryReportSink.emit({ ...report, uiContext: lineage });
+      const result = boundaryReportSink.emit({
+        error,
+        componentStack,
+        slot,
+        label,
+        uiContext: lineage,
+      });
       if (result && typeof (result as Promise<unknown>).then === "function") {
         // eslint-disable-next-line promise-safety/no-bare-catch
         (result as Promise<unknown>)
@@ -58,7 +68,7 @@ export function CrashFallback({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [report, tag]);
+  }, [error, componentStack, slot, label, tag]);
 
   // Actions get the same enriched report the sink did, so a fix-agent prompt
   // built client-side carries the lineage without reading back the persisted row.

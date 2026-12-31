@@ -10,15 +10,19 @@
  *    working, `resuming` done a few minutes ago, `supervisor` waiting and
  *    `supervised` waiting on a task `supervisor`'s task manages (drawn
  *    beneath it);
- * 2. replays main's 2026-12-17 22:49 fork with the Queue's head on screen:
+ * 2. replays main's 2026-12-30 22:43 crash in a hidden tab: the Queue section
+ *    folds shut with animation frames held (a hidden tab runs none, so the
+ *    fold never ends and its last rows stay drawn), then the supervisor
+ *    starts working — its group moves to Working, drawn there alone;
+ * 3. replays main's 2026-12-17 22:49 fork with the Queue's head on screen:
  *    a second conversation of `supervisor`'s task, starting, newest — the
  *    group moves to Working under the new conversation's key while its old
  *    row folds out of the Queue;
- * 3. replays main's 2026-12-15 22:02 sequence with Done's head on screen:
+ * 4. replays main's 2026-12-15 22:02 sequence with Done's head on screen:
  *    `closing` closes into Done, `resuming` resumes, then closes again —
  *    each move's two reads land apart, so a row leaves one section a commit
  *    before it reaches the other;
- * 4. samples every 50 ms whether the sidebar draws any focus key twice and
+ * 5. samples every 50 ms whether the sidebar draws any focus key twice and
  *    whether it fell to its crash fallback, catches the focus-group assert
  *    itself from the console, and checks each row really moved.
  *
@@ -155,26 +159,78 @@ async function sectionOf(page: Page, key: string): Promise<string | null> {
   );
 }
 
-/** Wheel the sidebar until Done's header sits in its upper half; whether
+/** Press the Queue section's header (from the page: a held animation frame
+ *  would hang Playwright's own click). */
+async function pressQueueHeader(page: Page): Promise<void> {
+  await page.evaluate((sidebar) => {
+    const header = [
+      ...(document
+        .querySelector(sidebar)
+        ?.querySelectorAll<HTMLElement>('[data-part="dv.group-header"]') ?? []),
+    ].find((el) => el.innerText.trim().startsWith("Queue"));
+    const trigger = header?.matches("[aria-expanded]")
+      ? header
+      : header?.querySelector<HTMLElement>("[aria-expanded]");
+    if (!trigger) throw new Error("no Queue header to press");
+    trigger.click();
+  }, SIDEBAR);
+}
+
+/** Hold the page's animation frames, as a hidden tab does; `false` lets them
+ *  run again, those asked for meanwhile (and not cancelled) included. */
+async function holdFrames(page: Page, hold: boolean): Promise<void> {
+  await page.evaluate((hold) => {
+    const w = window as typeof window & { releaseFrames?: () => void };
+    if (!hold) return w.releaseFrames!();
+    const { requestAnimationFrame: raf, cancelAnimationFrame: caf } = w;
+    const held = new Map<number, FrameRequestCallback>();
+    // A frame asked for while held, let run since: its owner still cancels it
+    // by the id it was given.
+    const released = new Map<number, number>();
+    let last = 0;
+    w.requestAnimationFrame = (cb) => {
+      held.set(--last, cb);
+      return last;
+    };
+    w.cancelAnimationFrame = (id) => {
+      if (!held.delete(id)) caf.call(w, released.get(id) ?? id);
+    };
+    w.releaseFrames = () => {
+      w.requestAnimationFrame = raf;
+      for (const [id, cb] of held) released.set(id, raf.call(w, cb));
+      held.clear();
+    };
+  }, hold);
+}
+
+/** How many times the sidebar draws a row. */
+async function drawnTimes(page: Page, key: string): Promise<number> {
+  return page.locator(`${SIDEBAR} [data-focus-key="${key}"]`).count();
+}
+
+/** Wheel the sidebar until a section's header sits in its upper half; whether
  *  it got there. */
-async function wheelToDone(page: Page): Promise<boolean> {
+async function wheelTo(page: Page, section: string): Promise<boolean> {
   for (let i = 0; i < 60; i++) {
-    const at = await page.evaluate((sidebar) => {
-      const root = document.querySelector<HTMLElement>(sidebar);
-      const h = [
-        ...(root?.querySelectorAll<HTMLElement>(
-          '[data-part="dv.group-header"]',
-        ) ?? []),
-      ].find((el) => el.innerText.trim().startsWith("Done"));
-      if (root === null) return null;
-      const box = root.getBoundingClientRect();
-      return {
-        x: box.left + box.width / 2,
-        y: box.top + box.height / 2,
-        top: h?.getBoundingClientRect().top ?? null,
-        mid: box.top + box.height / 2,
-      };
-    }, SIDEBAR);
+    const at = await page.evaluate(
+      ({ sidebar, section }) => {
+        const root = document.querySelector<HTMLElement>(sidebar);
+        const h = [
+          ...(root?.querySelectorAll<HTMLElement>(
+            '[data-part="dv.group-header"]',
+          ) ?? []),
+        ].find((el) => el.innerText.trim().startsWith(section));
+        if (root === null) return null;
+        const box = root.getBoundingClientRect();
+        return {
+          x: box.left + box.width / 2,
+          y: box.top + box.height / 2,
+          top: h?.getBoundingClientRect().top ?? null,
+          mid: box.top + box.height / 2,
+        };
+      },
+      { sidebar: SIDEBAR, section },
+    );
     if (at === null) return false;
     if (at.top !== null && at.top <= at.mid) return true;
     await page.mouse.move(at.x, at.y);
@@ -240,12 +296,7 @@ try {
     // Main's 2026-12-17 22:49 fork: the supervisor's group (in the Queue,
     // its supervised row attached beneath it) gains a starting conversation,
     // newest — the group moves to Working, drawn under the fork's key.
-    await page.evaluate((sidebar) => {
-      const h = document
-        .querySelector(sidebar)
-        ?.querySelector<HTMLElement>('[data-part="dv.group-header"]');
-      h?.scrollIntoView({ block: "start" });
-    }, SIDEBAR);
+    r.ok("the Queue section is on screen", await wheelTo(page, "Queue"));
     await page.waitForTimeout(1000);
     r.ok(
       `the supervisor is in the Queue (${(await sectionOf(page, supervisor.convId)) ?? "not drawn"})`,
@@ -255,6 +306,44 @@ try {
       "the supervised row is drawn beneath the supervisor",
       (await sectionOf(page, supervised.convId)) === "Queue",
     );
+    {
+      const before = errors.length;
+      const setStatus = (status: "working" | "waiting") =>
+        db.query(
+          `UPDATE conversations SET status = $2, status_since = now() WHERE id = $1`,
+          [supervisor.convId, status],
+        );
+      await holdFrames(page, true);
+      await pressQueueHeader(page);
+      await page.waitForTimeout(500);
+      // The fold is held in flight (else the step passes vacuously).
+      const folding = await drawnTimes(page, supervisor.convId);
+      r.ok(
+        `the shut section still draws the supervisor (${folding})`,
+        folding === 1,
+      );
+      await setStatus("working");
+      await sample(3000);
+      if (errors.length > before) errorsAt.push("hidden tab");
+      const section = await sectionOf(page, supervisor.convId);
+      r.ok(
+        `after "hidden tab" the supervisor is in Working (${section ?? "not drawn"})`,
+        section === "Working",
+      );
+      for (const s of [supervisor, supervised]) {
+        const times = await drawnTimes(page, s.convId);
+        r.ok(`"${s.title}" is drawn once (${times})`, times === 1);
+      }
+      await snap(page, OUT, "hidden-tab");
+      await holdFrames(page, false);
+      await setStatus("waiting");
+      await pressQueueHeader(page);
+      await sample(1500);
+      r.ok(
+        "the supervisor is back in the Queue",
+        (await sectionOf(page, supervisor.convId)) === "Queue",
+      );
+    }
     {
       const before = errors.length;
       await db.query(
@@ -284,7 +373,7 @@ try {
     // leaves from there (rows off screen are not drawn at all).
     // Wheeled there as a reader does: the sidebar is the scroll owner's,
     // which undoes a script's own scroll (scrollIntoView) as nobody's write.
-    const doneShown = await wheelToDone(page);
+    const doneShown = await wheelTo(page, "Done");
     r.ok("the Done section is on screen", doneShown);
     await page.waitForTimeout(1500);
     await snap(page, OUT, "before");

@@ -102,6 +102,15 @@ export type { DataViewMembersRead } from "./internal/members-read";
 export { applySectionMove, applySectionMoves } from "./internal/section-move";
 export { listedEntries } from "./internal/listed-entries";
 export {
+  drawnPlace,
+  drawnPlacesOf,
+  movedPlaces,
+} from "./internal/drawn-places";
+export type {
+  DrawnPlaceMap,
+  DrawnPlacesOptions,
+} from "./internal/drawn-places";
+export {
   entryRowKey,
   placedEntryKey,
   placementKey,

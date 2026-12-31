@@ -117,8 +117,8 @@ through the real body, `web/__tests__/paged-conformance.test.tsx` (data-view's
 - Description: Icons view child for the data-view primitive: a centred launcher grid of fixed-size tiles (the row's leading avatar filling a squircle) with the name underneath, drag-to-reorder in manual order.
 - Web:
   - Contributes: `DataViewSlots.View` "Icons" → `IconsView`
-  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×23
+  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/data-view` ×25
     - `primitives/avatar` ×2
     - `primitives/css/ui-kit` ×2
     - `primitives/dom/focus-group` ×2

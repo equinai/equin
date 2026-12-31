@@ -65,4 +65,28 @@ describe("CrashFallback lineage", () => {
     // overlay `kind`, which is what keeps that string earning its place.
     expect(uiContext.element).toBe("X");
   });
+
+  // A crashed list whose owner re-renders on live data filed its one crash
+  // over a hundred times (report-1797369717-ocsq8d).
+  it("reports one crash once, however often the boundary re-renders", async () => {
+    console.error = () => {};
+    const reports: BoundaryErrorReport[] = [];
+    boundaryReportSink.register((r) => {
+      reports.push(r);
+    });
+    const crashed = () => (
+      <PluginProvider plugins={[]}>
+        <PluginErrorBoundary slot="X">
+          <Boom />
+        </PluginErrorBoundary>
+      </PluginProvider>
+    );
+    const { rerender } = render(crashed());
+    await waitFor(() => expect(reports.length).toBe(1));
+    for (let i = 0; i < 3; i++) {
+      rerender(crashed());
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(reports.length).toBe(1);
+  });
 });

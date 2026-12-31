@@ -56,6 +56,8 @@ import {
   revealsSelection,
   useSelectionReveal,
   FieldPresentationProvider,
+  DrawnAt,
+  DrawnPlaces,
   GroupedSections,
   PrimaryOverThumbnail,
   SectionBody,
@@ -1468,6 +1470,33 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
       reveal,
       rowKey: (row) => rowKeyOf(row, 0),
     });
+  // What is beneath an entry and whether it is open onto it, for its place
+  // (`DrawnPlaces`): nothing for a fold row open onto the surface's own body.
+  const drawnBeneath = (entry: DataViewRowEntry<unknown>) => {
+    const { foldGroup } = entry;
+    const entries =
+      foldGroup &&
+      foldOpen(entry) &&
+      foldBy?.renderOpen?.(foldGroup)?.members === false
+        ? NO_ENTRIES
+        : (entryMembersOf(entry) ?? entry.children ?? NO_ENTRIES);
+    const open = foldGroup
+      ? foldOpen(entry)
+      : openMembersOf !== undefined || childrenOpen(entry);
+    return { entries, open };
+  };
+  // An entry at its one place (`DrawnPlaces`, around the body): a copy of it a
+  // fold still holds from where it was draws nothing.
+  const drawnAt = (
+    entry: DataViewRowEntry<unknown>,
+    group: string | null,
+    under: string | null,
+    node: ReactNode,
+  ): ReactNode => (
+    <DrawnAt key={entry.key} rowKey={entry.key} section={group} under={under}>
+      {node}
+    </DrawnAt>
+  );
   const renderEntry = (
     entry: DataViewRowEntry<unknown>,
     group: string | null,
@@ -1505,7 +1534,9 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
           framed={frame === "section"}
           query={foldQuery}
           listed={listed}
-          renderMember={(member) => renderEntry(member, group, true)}
+          renderMember={(member) =>
+            drawnAt(member, group, entry.key, renderEntry(member, group, true))
+          }
           membersRead={
             open && membersRead?.key === foldGroup.valueKey
               ? membersRead.read
@@ -1546,7 +1577,14 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
         <FoldMotion open={open}>
           <Inset l="lg">
             <Stack gap="none">
-              {entry.children.map((child) => renderEntry(child, group, true))}
+              {entry.children.map((child) =>
+                drawnAt(
+                  child,
+                  group,
+                  entry.key,
+                  renderEntry(child, group, true),
+                ),
+              )}
             </Stack>
           </Inset>
         </FoldMotion>
@@ -1616,23 +1654,28 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
               size={rowSize}
               query={foldQuery}
               listed={listed}
-              renderMember={(member) => (
-                <ListEntry
-                  config={memberRow}
-                  row={member.row}
-                  rowKey={member.key}
-                  recordKey={member.key}
-                  aggregateCount={undefined}
-                  selected={member.key === props.selectedRowId}
-                  hasChildren={false}
-                  open={false}
-                  childCount={0}
-                  childrenOpen={false}
-                  attached
-                  rank={null}
-                  group={group}
-                />
-              )}
+              renderMember={(member) =>
+                drawnAt(
+                  member,
+                  group,
+                  entry.key,
+                  <ListEntry
+                    config={memberRow}
+                    row={member.row}
+                    rowKey={member.key}
+                    recordKey={member.key}
+                    aggregateCount={undefined}
+                    selected={member.key === props.selectedRowId}
+                    hasChildren={false}
+                    open={false}
+                    childCount={0}
+                    childrenOpen={false}
+                    attached
+                    rank={null}
+                    group={group}
+                  />,
+                )
+              }
             />
           </RowReadsFor>
         </PinnedFold>
@@ -1824,7 +1867,14 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
               unlisted={listed.held}
               focusKeys={focusKeysOf}
             >
-              {(entry, index, drawn) => framedEntry(entry, group, index, drawn)}
+              {(entry, index, drawn) =>
+                drawnAt(
+                  entry,
+                  group,
+                  null,
+                  framedEntry(entry, group, index, drawn),
+                )
+              }
             </VirtualRows>
           ) : (
             // A section's rows below the windowing threshold: a plain
@@ -1840,7 +1890,12 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
               gap="none"
             >
               {(entry, { index, drawn }) =>
-                framedEntry(entry, group, index, drawn)
+                drawnAt(
+                  entry,
+                  group,
+                  null,
+                  framedEntry(entry, group, index, drawn),
+                )
               }
             </RowFoldColumn>
           )}
@@ -1868,35 +1923,45 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
             },
           });
     // Ungrouped: the single implicit section renders headerless.
-    return shown.length === 1 && shown[0]!.key === null ? (
-      renderSection(shown[0]!, activeId, listed)
-    ) : (
-      // Grouped: the shared pinned/stacking group-header chrome. GroupedSections
-      // pays the owed inset too, so header and body sit on one text edge.
-      <GroupedSections
+    const body =
+      shown.length === 1 && shown[0]!.key === null ? (
+        renderSection(shown[0]!, activeId, listed)
+      ) : (
+        // Grouped: the shared pinned/stacking group-header chrome. GroupedSections
+        // pays the owed inset too, so header and body sit on one text edge.
+        <GroupedSections
+          sections={shown}
+          collapsedSections={props.collapsedSections}
+          selectedRowId={props.selectedRowId}
+          setSectionCollapsed={props.setSectionCollapsed}
+          headerActions={props.headerActions}
+          sectionSummary={props.sectionSummary}
+          groupEdit={groupEdit}
+          // A section that only leaves (a day's Done all) folds out like a
+          // leaving row — on the rows' own query. Not while a drag lays the
+          // sections out: a preview reshaping them is no departure.
+          query={activeId === null && preview === null ? foldQuery : undefined}
+          // The section the dragged row is laid out in (after the preview):
+          // its body is lifted over the pinned headers for the drag.
+          draggedSection={
+            activeId === null
+              ? null
+              : (shown.find((section) =>
+                  section.entries.some((entry) => entry.key === activeId),
+                )?.key ?? null)
+          }
+        >
+          {(section) => renderSection(section, activeId, listed)}
+        </GroupedSections>
+      );
+    return (
+      <DrawnPlaces
         sections={shown}
-        collapsedSections={props.collapsedSections}
-        selectedRowId={props.selectedRowId}
-        setSectionCollapsed={props.setSectionCollapsed}
-        headerActions={props.headerActions}
-        sectionSummary={props.sectionSummary}
-        groupEdit={groupEdit}
-        // A section that only leaves (a day's Done all) folds out like a
-        // leaving row — on the rows' own query. Not while a drag lays the
-        // sections out: a preview reshaping them is no departure.
-        query={activeId === null && preview === null ? foldQuery : undefined}
-        // The section the dragged row is laid out in (after the preview):
-        // its body is lifted over the pinned headers for the drag.
-        draggedSection={
-          activeId === null
-            ? null
-            : (shown.find((section) =>
-                section.entries.some((entry) => entry.key === activeId),
-              )?.key ?? null)
-        }
+        collapsed={props.collapsedSections}
+        beneath={drawnBeneath}
       >
-        {(section) => renderSection(section, activeId, listed)}
-      </GroupedSections>
+        {body}
+      </DrawnPlaces>
     );
   };
 

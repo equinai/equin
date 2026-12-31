@@ -32,6 +32,8 @@ import {
 import type { Rank } from "@plugins/primitives/plugins/rank/core";
 import {
   FieldCell,
+  DrawnAt,
+  DrawnPlaces,
   GroupedSections,
   SectionBody,
   leadingSlot,
@@ -517,11 +519,16 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
       </LiveRowScope>
     );
     const rank = manualOrder?.getRank(entry.row);
-    if (rank == null) return <div key={entry.key}>{tile}</div>;
     return (
-      <ManualOrderTile key={entry.key} id={entry.key} rank={rank} group={group}>
-        {tile}
-      </ManualOrderTile>
+      <DrawnAt key={entry.key} rowKey={entry.key} section={group}>
+        {rank == null ? (
+          <div>{tile}</div>
+        ) : (
+          <ManualOrderTile id={entry.key} rank={rank} group={group}>
+            {tile}
+          </ManualOrderTile>
+        )}
+      </DrawnAt>
     );
   };
 
@@ -597,7 +604,11 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
           : placedEntryKey(sections, props.selectedRowId)
       }
     >
-      <div className="@container/icons">{renderBody(activeId)}</div>
+      <div className="@container/icons">
+        <DrawnPlaces sections={sections} collapsed={props.collapsedSections}>
+          {renderBody(activeId)}
+        </DrawnPlaces>
+      </div>
     </FocusGroup>
   );
 

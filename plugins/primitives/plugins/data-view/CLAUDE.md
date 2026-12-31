@@ -947,6 +947,27 @@ key crashed the Queue four ways (report-1797369717-ocsq8d), the last a
 group's representative changing: its old row folded out of the Queue still
 drawing its attached rows while the group's new row drew them in Working.
 
+**A row is drawn at ONE place (`DrawnPlaces` / `DrawnAt`, web).** `listedEntries`
+rules only copies held as data. A fold away (`FoldMotion`: a section shut, a
+row's attached rows shut) holds *rendered elements*, for as long as it runs —
+in a hidden tab, for ever, no animation frame running — so a row that moved
+meanwhile was drawn in both places and crashed the Queue a fifth way. So a view
+wraps its body in `<DrawnPlaces sections>` and everything a row draws in
+`<DrawnAt rowKey section under>` (`section`: its section's key; `under`: the
+entry it is drawn beneath): the view's current sections give each key one place, published by
+context (which reaches elements no prop does), and a copy standing anywhere
+else draws nothing from the same commit. A key no longer listed keeps its last
+place, so it still folds out there. A key the sources list at two places is
+at the first that draws it (`collapsed` and `beneath` say which do: a shut
+section or a closed entry lists rows without drawing them), and two places
+both drawing it for 5 s are reported (`DoubledRowError`, naming both; a row
+moving between two live reads is in both only for a moment); the same key
+twice at ONE place is not told apart and still hits the focus group's assert.
+List, gallery, icons and masonry do this; a new view drawing its rows under
+`GroupedSections` must too (`DrawnAt` outside `DrawnPlaces` throws, but nothing
+catches a view that uses neither). `listed.held` stays what decides which rows
+and sections fold.
+
 **Stacking.** Headers pin on `raised`; each section body is `isolate` (a row's
 own raised chrome never paints over a pinned header). So a dragged row would be
 sealed in its body: a view with manual order passes `draggedSection` — the
@@ -3743,7 +3764,9 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `defineItemActions`
     - `denseMediaRowExampleScope`
     - `denseMediaRowExampleTheme`
+    - `DrawnAt`
     - `drawnFields`
+    - `DrawnPlaces`
     - `drawnSubtitleTerms`
     - `DROP_RING`
     - `DROP_TARGET_RING`
@@ -3921,6 +3944,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewViewOptions`
     - `DataViewViewportSink`
     - `DataViewVisibleRows`
+    - `DrawnPlaceMap`
+    - `DrawnPlacesOptions`
     - `DrawnRows`
     - `FieldCollectionRowRead`
     - `FieldDef`
@@ -4046,6 +4071,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `dataPart`
     - `defineDataView`
     - `deriveLinkedHover`
+    - `drawnPlace`
+    - `drawnPlacesOf`
     - `drawnRowsOf`
     - `entryRowKey`
     - `exactCount`
@@ -4065,6 +4092,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `isSectionsToolbar`
     - `listedEntries`
     - `membersRead`
+    - `movedPlaces`
     - `narrowDrawnRows`
     - `nextDetailEntry`
     - `nextLinkedHover`

@@ -67012,7 +67012,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `defineItemActions`
           - `denseMediaRowExampleScope`
           - `denseMediaRowExampleTheme`
+          - `DrawnAt`
           - `drawnFields`
+          - `DrawnPlaces`
           - `drawnSubtitleTerms`
           - `DROP_RING`
           - `DROP_TARGET_RING`
@@ -67190,6 +67192,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewViewOptions`
           - `DataViewViewportSink`
           - `DataViewVisibleRows`
+          - `DrawnPlaceMap`
+          - `DrawnPlacesOptions`
           - `DrawnRows`
           - `FieldCollectionRowRead`
           - `FieldDef`
@@ -67315,6 +67319,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `dataPart`
           - `defineDataView`
           - `deriveLinkedHover`
+          - `drawnPlace`
+          - `drawnPlacesOf`
           - `drawnRowsOf`
           - `entryRowKey`
           - `exactCount`
@@ -67334,6 +67340,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `isSectionsToolbar`
           - `listedEntries`
           - `membersRead`
+          - `movedPlaces`
           - `narrowDrawnRows`
           - `nextDetailEntry`
           - `nextLinkedHover`
@@ -67563,8 +67570,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`gallery`** — Gallery view child for the data-view primitive: a responsive grid of cover cards — the cover is the card, its fields three fixed lines under it, its actions on the cover.
           - Web:
             - Contributes: `DataViewSlots.View` "Gallery" → `GalleryView`
-            - Uses: 64 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
-              - `primitives/data-view` ×32
+            - Uses: 66 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
+              - `primitives/data-view` ×34
               - `primitives/css/text` ×3
               - `primitives/css/grid` ×2
               - `primitives/css/spacing` ×2
@@ -67605,8 +67612,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`icons`** — Icons view child for the data-view primitive: a centred launcher grid of fixed-size tiles (the row's leading avatar filling a squircle) with the name underneath, drag-to-reorder in manual order.
           - Web:
             - Contributes: `DataViewSlots.View` "Icons" → `IconsView`
-            - Uses: 43 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/icons/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/icons/REFERENCE.md)
-              - `primitives/data-view` ×23
+            - Uses: 45 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/icons/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/icons/REFERENCE.md)
+              - `primitives/data-view` ×25
               - `primitives/avatar` ×2
               - `primitives/css/ui-kit` ×2
               - `primitives/dom/focus-group` ×2
@@ -67645,8 +67652,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`list`** — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item. A row may open in place onto its members (`members`, `listMembers`): rows of another collection read live while it is open, drawn as entries of the list with their own fields (a rowRead one read for the open row's members) — selectable, stepped through, the row holding the selected member opened (`selectedOwner`) — as an open fold row draws its own, a headed fold's members (its value's own read) selectable and stepped through the same way.
           - Web:
             - Contributes: `DataViewSlots.View` "List" → `ListView`
-            - Uses: 125 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
-              - `primitives/data-view` ×62
+            - Uses: 127 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+              - `primitives/data-view` ×64
               - `primitives/rank-reorder` ×9
               - `primitives/multi-select` ×7
               - `primitives/dom/focus-group` ×5
@@ -67753,8 +67760,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `DataViewSlots.View` "Masonry" → `MasonryView`
               - `DataViewSlots.Setting` "data-view.masonry-zoom" → `ZoomSetting`
-            - Uses: 63 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/masonry/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/masonry/REFERENCE.md)
-              - `primitives/data-view` ×32
+            - Uses: 65 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/masonry/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/masonry/REFERENCE.md)
+              - `primitives/data-view` ×34
               - `primitives/dom/auto-scroll` ×4
               - `primitives/dom/focus-group` ×3
               - `primitives/dom/element-size` ×2
