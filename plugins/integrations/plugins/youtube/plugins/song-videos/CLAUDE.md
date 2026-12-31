@@ -50,8 +50,8 @@ Tests: `core/internal/*.test.ts` (the ranking on a real results page included),
 - Description: Which YouTube videos are this song? The SongVideos.Source contribution (a source's find(query, exec) → answered videos | unavailable) and findSongVideos(query, exec): every source asked at once, their answers merged per video, the ones oEmbed says will not play in an embed dropped (and untitled ones named from oEmbed), the rest ranked towards the studio recording. Names no source.
 - Server:
   - Uses:
-    - `integrations/youtube.checkOembed`
-    - `integrations/youtube.OembedCheck`
+    - `integrations/youtube/oembed.checkOembed`
+    - `integrations/youtube/oembed.OembedCheck`
   - Exports (types):
     - `FindOptions`
     - `SongVideoSource`

@@ -20,9 +20,12 @@ export const externalHosts: readonly {
   { host: "fonts.gstatic.com", service: "google-fonts", plugin: "map.google", reason: "The Maps JavaScript API's Roboto, from Google Fonts." },
   { host: "fonts.gstatic.com", service: "google-fonts", plugin: "ui.tokens.font-family.google-fonts", reason: "The fonts a selected theme asks for (the loader's stylesheet and font files)." },
   { host: "gleitz.github.io", service: "gm-soundfont", plugin: "apps.sonata.audio.soundfont", reason: "The General MIDI instruments' samples (the gm-soundfont asset mirror's remote)." },
+  { host: "i.ytimg.com", service: "youtube-embed", plugin: "integrations.youtube", reason: "YouTube's embedded player and its videos' thumbnails." },
   { host: "maps.googleapis.com", service: "google-maps-js", plugin: "map.google", reason: "Google's Maps JavaScript API: its script, tiles and map styles." },
   { host: "maps.gstatic.com", service: "google-maps-js", plugin: "map.google", reason: "Google's Maps JavaScript API: its script, tiles and map styles." },
   { host: "mapsresources-pa.googleapis.com", service: "google-maps-js", plugin: "map.google", reason: "Google's Maps JavaScript API: its script, tiles and map styles." },
   { host: "smpldsnds.github.io", service: "splendid-grand-piano", plugin: "apps.sonata.audio.piano", reason: "The grand piano's samples (the splendid-grand-piano asset mirror's remote)." },
   { host: "unpkg.com", service: "unpkg", plugin: "apps.prototypes.canvas", reason: "A prototype's frame: the template's React, ReactDOM and Babel." },
+  { host: "www.youtube.com", service: "youtube-embed", plugin: "integrations.youtube", reason: "YouTube's embedded player and its videos' thumbnails." },
+  { host: "www.youtube.com", service: "youtube", plugin: "integrations.youtube.oembed", reason: "Asking YouTube whether a video plays in an embed, and what it is called." },
 ];

@@ -328,6 +328,8 @@ reaching the server, detach on unmount).
     - `ExternalHosts.Declare` ← `apps.prototypes.canvas`
     - `ExternalHosts.Declare` ← `apps.sonata.audio.piano`
     - `ExternalHosts.Declare` ← `apps.sonata.audio.soundfont`
+    - `ExternalHosts.Declare` ← `integrations.youtube`
+    - `ExternalHosts.Declare` ← `integrations.youtube.oembed`
     - `ExternalHosts.Declare` ← `map.google`
     - `ExternalHosts.Declare` ← `ui.tokens.font-family.google-fonts`
   - Uses:
@@ -407,6 +409,8 @@ reaching the server, detach on unmount).
     - `framework/browser-server/host-storage`
     - `integrations/google-maps/browser-config`
     - `integrations/google-maps/page-config`
+    - `integrations/youtube`
+    - `integrations/youtube/oembed`
     - `map/google`
     - `reports/crash`
     - `ui/tokens/font-family/google-fonts`

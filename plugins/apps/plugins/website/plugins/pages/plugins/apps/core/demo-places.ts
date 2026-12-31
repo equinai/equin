@@ -63,4 +63,6 @@ export const APP_DEMO_PLACES: Readonly<Record<string, AppDemoPlace>> = {
   // Demo's decks: Toki Pona a few rounds in, Portuguese for the Lisbon trip,
   // World flags (a real flag per country).
   flashcards: { home: "/flashcards", shot: "/flashcards" },
+  // Listen, Jukebox's home: the genres' stations and the first shelf.
+  jukebox: { home: "/jukebox", shot: "/jukebox" },
 };

@@ -1951,7 +1951,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database/sql-projection.parsed`
               - `infra/endpoints.HttpError`
               - `infra/endpoints.implement`
-              - `integrations/youtube.checkOembed`
+              - `integrations/youtube/oembed.checkOembed`
               - `network/live/change-feed.ExcludeFromChangeFeed`
               - `primitives/log-channels.defineLogSink`
             - DB schema:
@@ -9611,6 +9611,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `library-core`
               - `player`
               - `youtube-list`
+        - **`fixtures`** — Jukebox fixtures, server half: writeJukeboxFixture writes a JukeboxFixture through the app's real write paths — the songs through importSongs (tag paths and artists found or created), each video's length through the length job's write, the plays through the listens log — so YouTube is asked nothing. Derives nothing else.
+          - Server:
+            - Uses:
+              - `apps/jukebox/library-core._jukeboxSongs`
+              - `apps/jukebox/library-core.importSongs`
+              - `apps/jukebox/library-core.insertListens`
+              - `apps/jukebox/library-core.jukeboxTagTreeServed`
+              - `apps/jukebox/library-core.recordVideoLengths`
+              - `database.db`
+            - Exports (values): `writeJukeboxFixture`
+          - Core:
+            - Exports (types):
+              - `JukeboxFixture`
+              - `JukeboxSongFixture`
+              - `JukeboxTagPath`
         - **`inbox`** — The Jukebox's Inbox — the sidebar's Inbox entry (its count) and its pane: the songs not filed yet, newest first, as a DataView (sorted; searched from the app's top search), each row filed in one press under its suggested known artist (the artist it was saved with, or one whose name is in its title) or under a tag picked from the tag tree (it then leads the song's tags); File all N known artists files every suggested song at once (server side, the whole inbox); Listen through plays the inbox; a box on top adds a song by pasting its link (titled from the link — a YouTube video's own title —, into the inbox; a link already saved says so). The player bar's title opens the Inbox for a song not filed yet (JukeboxPlayerSlots.SongPlace).
           - Web:
             - Slots:
@@ -9787,7 +9802,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database` ×2
               - `infra/endpoints` ×2
               - `infra/entities` ×2
-              - `integrations/youtube` ×2
+              - `integrations/youtube/oembed` ×2
               - `network/live` ×2
               - `database/derived-tables.DerivedTable`
               - `database/sql-column.parsedText`
@@ -9804,8 +9819,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types):
               - `ImportSongsResult`
               - `RecordedLength`
+              - `SongListen`
             - Exports (values):
+              - `_jukeboxSongs`
               - `importSongs`
+              - `insertListens`
               - `jukeboxTagTreeServed`
               - `jukeboxVideoLinked`
               - `recordVideoLengths`
@@ -9984,6 +10002,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/jukebox/explore`
               - `apps/jukebox/find-video`
+              - `apps/jukebox/fixtures`
               - `apps/jukebox/inbox`
               - `apps/jukebox/library`
               - `apps/jukebox/listen`
@@ -18836,7 +18855,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (values): `renderSiteSnapshot`
         - **`demos`** — The website's live demos, one plugin each: a demo owns its story and its data (pages, prototypes, agent runs) and writes them into its own browser host through each app's fixture writer.
           - Plugins:
-            - **`workspace`** — The workspace demo — the website's live demo of the Agent Manager, Pages, Prototypes, Sonata, Keyboard Party, Isle, Places, Files, Mail and Image Studio on Demo's own equin (core: workspaceDemo — the app, the route /c/conv-1760000000-demo02 and its browser host: real server code in a Web Worker on PGlite, starting from a build-time snapshot of the demo's own data written through each app's fixture writer — agents at work on Demo's wishes, one waiting for review after adding a practice timer to Sonata, pages showing every block type, prototypes and songs, every id carrying `demo`) and its exhibit, the app rendered in-process on that host.
+            - **`workspace`** — The workspace demo — the website's live demo of the Agent Manager, Pages, Prototypes, Sonata, Keyboard Party, Isle, Places, Files, Mail, Image Studio, Flashcards and Jukebox on Demo's own equin (core: workspaceDemo — the app, the route /c/conv-1760000000-demo02 and its browser host: real server code in a Web Worker on PGlite, starting from a build-time snapshot of the demo's own data written through each app's fixture writer — agents at work on Demo's wishes, one waiting for review after adding a practice timer to Sonata, pages showing every block type, prototypes and songs, every id carrying `demo`) and its exhibit, the app rendered in-process on that host.
               - Cross-plugin:
                 - Uses tokens: `ui/tokens/shadow --shadow`
                 - Imported by:
@@ -18887,6 +18906,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `DEMO_AGENTS`
                       - `DEMO_BEFORE_AFTERS`
                       - `DEMO_IMAGES`
+                      - `DEMO_JUKEBOX`
                       - `DEMO_MAIL`
                       - `DEMO_PAGE_IDS`
                       - `DEMO_PLACES`
@@ -33368,8 +33388,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `readDatabaseConfigSync`
       - `sortsByCodePoint`
   - Cross-plugin:
-    - Imported by: 249 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×78
+    - Imported by: 250 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×79
       - `tasks` ×27
       - `conversations` ×24
       - `infra` ×19
@@ -41719,6 +41739,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ExternalHosts.Declare` ← `apps.prototypes.canvas`
           - `ExternalHosts.Declare` ← `apps.sonata.audio.piano`
           - `ExternalHosts.Declare` ← `apps.sonata.audio.soundfont`
+          - `ExternalHosts.Declare` ← `integrations.youtube`
+          - `ExternalHosts.Declare` ← `integrations.youtube.oembed`
           - `ExternalHosts.Declare` ← `map.google`
           - `ExternalHosts.Declare` ← `ui.tokens.font-family.google-fonts`
         - Uses:
@@ -41798,6 +41820,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/browser-server/host-storage`
           - `integrations/google-maps/browser-config`
           - `integrations/google-maps/page-config`
+          - `integrations/youtube`
+          - `integrations/youtube/oembed`
           - `map/google`
           - `reports/crash`
           - `ui/tokens/font-family/google-fonts`
@@ -45319,9 +45343,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenPageCanFetch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 136 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+        - Imported by: 137 plugins — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
           - `primitives` ×32
-          - `apps` ×24
+          - `apps` ×25
           - `ui` ×11
           - `reports` ×10
           - `apps-core` ×7
@@ -53400,10 +53424,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `totalsByCurrency`
           - `WARN_FRACTION`
       - Cross-plugin:
-        - Imported by: 46 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
+        - Imported by: 47 plugins — full list in [`plugins/integrations/plugins/billing/REFERENCE.md`](../plugins/integrations/plugins/billing/REFERENCE.md)
           - `apps` ×12
+          - `integrations` ×10
           - `infra` ×9
-          - `integrations` ×9
           - `media` ×5
           - `auth` ×3
           - `ui` ×3
@@ -54305,34 +54329,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values): `sendEmail`
       - Cross-plugin:
         - Imported by: `apps/deploy/site-messages/intake`
-    - **`youtube`** — Embedded YouTube player the app controls: loadYouTubeIframeApi (the IFrame API, loaded once), <YouTubePlayer controller videoId loop | playlist autoplay audio onReady onPlaying onError onStateChange/> (one video on an optional loop, or a playlist — a video's Mix via youtubeMixList — whose entry playing the state follows: videoId, title, channel, playlist ids and index) bound to a useYouTubePlayer() controller (without controls the iframe takes no pointer and its thumbnail covers it until it first plays, so none of YouTube's chrome shows, and a click opens the video on youtube.com at the playhead) (play, pause, isPlaying, isAdvancing, playRange for one pass then back to the loop, seek — re-cueing a video that has not started rather than starting it — getCurrentTime, getDuration, getPlaybackRate, setPlaybackRate resolving to the rate the video took, next / previous / playAt in a playlist), useYouTubePlayerState, useYouTubePlayhead (one read per animation frame while playing), and createMediaClock (a smoothed, slewed reading of the playhead for something slaved to it). Loops without polling: one timer to the loop's end, reset on every state change. Server-side YouTube: checkOembed(videoId) asks oEmbed whether a video plays in an embed (status code mapped by the core's statusFromOembedCode, plus the title and channel of a 200), and searchYouTube(query, exec) lists YouTube's results for a query (id, title, channel, duration, views, verified, art track) through yt-dlp's flat search, and readVideoLengths(ids, exec) how long up to 50 videos are (a flat search for each id, its own page for the few the search does not list; nothing downloaded or played; an unavailable video or a live stream answered as none, with YouTube's reason), and readPlaylist(listId, exec) a playlist's or an album's videos in its order (its own page read flat: id, title, channel, length; up to 500; a list that is gone or private answered as unavailable), from the on-demand `youtube-audio` dependency this plugin owns.
-      - Server:
-        - Contributes: `external-services` "youtube"
-        - Uses: `integrations/billing.defineExternalService`
-        - Exports (types):
-          - `OembedCheck`
-          - `OembedMeta`
-          - `PlaylistItem`
-          - `PlaylistOptions`
-          - `PlaylistRead`
-          - `SearchOptions`
-          - `VideoLength`
-          - `VideoLengthsOptions`
-          - `YouTubeSearchResult`
-        - Exports (values):
-          - `checkOembed`
-          - `PLAYLIST_MAX_ITEMS`
-          - `PlaylistItemSchema`
-          - `PlaylistReadSchema`
-          - `readPlaylist`
-          - `readPlaylistWith`
-          - `readVideoLengths`
-          - `readVideoLengthsWith`
-          - `searchYouTube`
-          - `searchYouTubeWith`
-          - `VIDEO_LENGTHS_MAX_IDS`
+    - **`youtube`** — Embedded YouTube player the app controls: loadYouTubeIframeApi (the IFrame API, loaded once), <YouTubePlayer controller videoId loop | playlist autoplay audio onReady onPlaying onError onStateChange/> (one video on an optional loop, or a playlist — a video's Mix via youtubeMixList — whose entry playing the state follows: videoId, title, channel, playlist ids and index) bound to a useYouTubePlayer() controller (without controls the iframe takes no pointer and its thumbnail covers it until it first plays, so none of YouTube's chrome shows, and a click opens the video on youtube.com at the playhead) (play, pause, isPlaying, isAdvancing, playRange for one pass then back to the loop, seek — re-cueing a video that has not started rather than starting it — getCurrentTime, getDuration, getPlaybackRate, setPlaybackRate resolving to the rate the video took, next / previous / playAt in a playlist), useYouTubePlayerState, useYouTubePlayhead (one read per animation frame while playing), and createMediaClock (a smoothed, slewed reading of the playhead for something slaved to it). Loops without polling: one timer to the loop's end, reset on every state change. Server-side YouTube: searchYouTube(query, exec) lists YouTube's results for a query (id, title, channel, duration, views, verified, art track) through yt-dlp's flat search, readVideoLengths(ids, exec) how long up to 50 videos are (a flat search for each id, its own page for the few the search does not list; nothing downloaded or played; an unavailable video or a live stream answered as none, with YouTube's reason), and readPlaylist(listId, exec) a playlist's or an album's videos in its order (its own page read flat: id, title, channel, length; up to 500; a list that is gone or private answered as unavailable), from the on-demand `youtube-audio` dependency this plugin owns.
       - Web:
+        - Contributes: `ExternalHosts.Declare` "youtube-embed"
         - Uses:
+          - `framework/browser-server.ExternalHosts`
           - `primitives/css/center.Center`
           - `primitives/css/layer.Layer`
           - `primitives/css/layer.layerClasses`
@@ -54368,7 +54369,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `YouTubePlayer`
           - `YouTubePlayerNotReadyError`
       - Core:
-        - Uses: `packages/floor-compat.canParseUrl`
+        - Uses:
+          - `integrations/billing.declareBrowserService`
+          - `packages/floor-compat.canParseUrl`
         - Exports (types):
           - `CodeVerdict`
           - `EmbedStatus`
@@ -54379,6 +54382,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `statusFromOembedCode`
           - `statusFromPlayerCode`
           - `VideoIdSchema`
+          - `youtubeEmbedService`
           - `youtubeListId`
           - `youtubeMixList`
           - `youtubeThumbnailUrl`
@@ -54399,6 +54403,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/chord/trainer`
           - `apps/chord/video-availability`
           - `apps/jukebox/find-video`
+          - `apps/jukebox/fixtures`
           - `apps/jukebox/library`
           - `apps/jukebox/library-core`
           - `apps/jukebox/listen`
@@ -54411,10 +54416,31 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/audio-analysis`
           - `integrations/hooktheory`
           - `integrations/youtube/audio-fetch`
+          - `integrations/youtube/oembed`
           - `integrations/youtube/song-videos`
           - `integrations/youtube/song-videos/youtube-search`
       - Exemptions:
         - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - Server:
+        - Exports (types):
+          - `PlaylistItem`
+          - `PlaylistOptions`
+          - `PlaylistRead`
+          - `SearchOptions`
+          - `VideoLength`
+          - `VideoLengthsOptions`
+          - `YouTubeSearchResult`
+        - Exports (values):
+          - `PLAYLIST_MAX_ITEMS`
+          - `PlaylistItemSchema`
+          - `PlaylistReadSchema`
+          - `readPlaylist`
+          - `readPlaylistWith`
+          - `readVideoLengths`
+          - `readVideoLengthsWith`
+          - `searchYouTube`
+          - `searchYouTubeWith`
+          - `VIDEO_LENGTHS_MAX_IDS`
       - Plugins:
         - **`audio-fetch`** — YouTube audio download: fetchYouTubeAudio(videoId, exec) returns one video's best audio stream as served (webm/opus or m4a, no ffmpeg), downloaded by yt-dlp — JavaScript challenges solved on bun — from the on-demand `youtube-audio` Python dependency into a host-wide cache under a per-video host flock; a hit is a file read. A video YouTube will not serve throws YouTubeAudioUnavailableError (non-retryable); a stream YouTube refuses (HTTP 403, intermittent) is re-extracted with a freshly signed URL and retried up to 3 times; still refused, or another download error of the video, throws YouTubeAudioDownloadError — isYouTubeAudioError answers 'the video's failure, not the machine's' for both. A bot check, rate limit or unreachable YouTube throws YouTubeAccessError (retryable, the machine's failure). Failures come back from the Python module as a classified document, never a traceback. The daily youtube-audio.sweep keeps the cache within 30 days unused and 2 GB.
           - Server:
@@ -54441,11 +54467,31 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `YouTubeAccessError` — This machine cannot get audio from YouTube right now, whatever the video: a bot check or rate limit on its IP (`blocked`), or YouTube cannot be reached (`network`).
               - `YouTubeAudioDownloadError` — This video's download failed in a way that may clear later: YouTube still refused its audio stream (HTTP 403) after re-extracting it, or another download error on this video (a broken format).
               - `YouTubeAudioUnavailableError` — YouTube will not serve this video to anyone: unavailable, private, removed, age-gated.
+        - **`oembed`** — YouTube's oEmbed endpoint, web half: declares the host a browser host asks it at, from the visitor's browser. YouTube's oEmbed endpoint, server half: checkOembed(videoId) asks whether a video plays in an embed (status code mapped by youtube's statusFromOembedCode, plus the title and channel of a 200). Portable — no yt-dlp in its closure — so a browser host asks it too; lists the endpoint (youtube, free) and the embedded player the page loads (youtube-embed, free) in the external-service catalogue.
+          - Web:
+            - Contributes: `ExternalHosts.Declare` "youtube"
+            - Uses: `framework/browser-server.ExternalHosts`
+          - Server:
+            - Contributes:
+              - `external-services` "youtube"
+              - `external-services` "youtube-embed"
+            - Uses:
+              - `integrations/billing.defineExternalService`
+              - `integrations/billing.ExternalService`
+            - Exports (types):
+              - `OembedCheck`
+              - `OembedMeta`
+            - Exports (values): `checkOembed`
+          - Cross-plugin:
+            - Imported by:
+              - `apps/chord/video-availability`
+              - `apps/jukebox/library-core`
+              - `integrations/youtube/song-videos`
         - **`song-videos`** — Which YouTube videos are this song? The SongVideos.Source contribution (a source's find(query, exec) → answered videos | unavailable) and findSongVideos(query, exec): every source asked at once, their answers merged per video, the ones oEmbed says will not play in an embed dropped (and untitled ones named from oEmbed), the rest ranked towards the studio recording. Names no source.
           - Server:
             - Uses:
-              - `integrations/youtube.checkOembed`
-              - `integrations/youtube.OembedCheck`
+              - `integrations/youtube/oembed.checkOembed`
+              - `integrations/youtube/oembed.OembedCheck`
             - Exports (types):
               - `FindOptions`
               - `SongVideoSource`
@@ -57160,9 +57206,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 129 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 130 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×32
-          - `apps` ×25
+          - `apps` ×26
           - `framework` ×16
           - `debug` ×15
           - `conversations` ×7

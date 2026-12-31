@@ -10,7 +10,7 @@ import {
 import { PAGE_ID } from "./page";
 import { usePlayback, usePlaybackWrites } from "./playback";
 import { JUKEBOX_MUSIC_SOURCE } from "./source";
-import { peekController } from "./store";
+import { usePagePlayer } from "./store";
 
 /**
  * Everything that moves the Jukebox's playback — what the library starts
@@ -75,6 +75,7 @@ export function useJukeboxTransport(
   opts: { readonly shown: boolean } = { shown: false },
 ): JukeboxTransport {
   const music = useMusicSource(JUKEBOX_MUSIC_SOURCE, opts);
+  const pagePlayer = usePagePlayer();
   const writes = usePlaybackWrites();
   const read = usePlayback();
   const playback = read.status === "ready" ? read.data : null;
@@ -146,7 +147,7 @@ export function useJukeboxTransport(
       if (queue.mix !== null) {
         // The Mix's picks are its player's — the page playing it moves them;
         // before its playlist has loaded there is nothing to move to yet.
-        const controller = peekController();
+        const controller = pagePlayer.controller();
         const at = controller?.getSnapshot();
         if (at !== undefined && at.kind !== "loading" && at.playlist !== null) {
           controller?.next();
@@ -168,7 +169,7 @@ export function useJukeboxTransport(
     },
     previous: async () => {
       const { queue } = loaded();
-      const controller = peekController();
+      const controller = pagePlayer.controller();
       if (queue.mix !== null && controller !== null) {
         const pick = controller.getSnapshot();
         const at =
@@ -188,7 +189,7 @@ export function useJukeboxTransport(
       if (!soundsElsewhere()) music.play();
     },
     playMixAt: (index) => {
-      const controller = peekController();
+      const controller = pagePlayer.controller();
       if (controller === null)
         throw new Error("jukebox: no player for the Mix on this page");
       controller.playAt(index);

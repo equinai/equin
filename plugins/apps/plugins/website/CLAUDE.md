@@ -19,7 +19,7 @@ the claim, show what it looks like, and then get out of the way:
   `WebsiteChrome`; Download opts out with `pageEnd={false}`).
 - [`demos`](plugins/demos/CLAUDE.md) — the live demos, one plugin each, each owning
   its data and writing it into its own browser host through the apps' fixture
-  writers (`demos/workspace`: the Agent Manager, Pages, Prototypes, Sonata, Keyboard Party, Isle, Places, Files, Mail, Image Studio and Flashcards on Demo's own equin).
+  writers (`demos/workspace`: the Agent Manager, Pages, Prototypes, Sonata, Keyboard Party, Isle, Places, Files, Mail, Image Studio, Flashcards and Jukebox on Demo's own equin).
 - [`live-demo`](plugins/live-demo/CLAUDE.md) — the live demo's runtime: its
   server kept for the visit by a `Website.Resident`, drawn in the homepage's
   frame or alone on the demo page (`/about/demo`).

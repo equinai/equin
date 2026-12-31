@@ -64,6 +64,8 @@ export {
   videosWithoutLength,
   type RecordedLength,
 } from "./internal/lengths";
+export { _jukeboxSongs } from "./internal/tables";
+export { insertListens, type SongListen } from "./internal/listens";
 export { jukeboxVideoLinked } from "./internal/tables-video-linked-event";
 export { jukeboxTagTreeServed } from "./internal/tag-tree";
 

@@ -10,10 +10,8 @@
 import { ensureDepViaCli } from "@plugins/infra/plugins/deps/deps";
 import type { ExecContext } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
 import { ytDlpDep } from "@plugins/integrations/plugins/youtube/deps";
-import {
-  checkOembed,
-  searchYouTubeWith,
-} from "@plugins/integrations/plugins/youtube/server";
+import { checkOembed } from "@plugins/integrations/plugins/youtube/plugins/oembed/server";
+import { searchYouTubeWith } from "@plugins/integrations/plugins/youtube/server";
 import { findSongVideosWith } from "../server/internal/find";
 
 const [artist, title] = process.argv.slice(2);

@@ -9,7 +9,7 @@ import {
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { canMoveStage, parkingElement, placeStage } from "../internal/store";
+import { canMoveStage, usePagePlayer } from "../internal/store";
 
 /**
  * The player bar's picture, 16:9: the song's thumbnail, and — on the page
@@ -77,11 +77,12 @@ export function VideoSlot({
 
 function StageViewport(): ReactNode {
   const ref = useRef<HTMLElement>(null);
+  const player = usePagePlayer();
   useLayoutEffect(() => {
     const el = ref.current;
     if (el === null) throw new Error("VideoSlot: element missing");
-    placeStage(el);
-    return () => placeStage(parkingElement());
-  }, []);
+    player.placeStage(el);
+    return () => player.placeStage(player.parking());
+  }, [player]);
   return <Layer ref={ref} />;
 }

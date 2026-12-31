@@ -43,7 +43,7 @@
     - `database` ×2
     - `infra/endpoints` ×2
     - `infra/entities` ×2
-    - `integrations/youtube` ×2
+    - `integrations/youtube/oembed` ×2
     - `network/live` ×2
     - `database/derived-tables.DerivedTable`
     - `database/sql-column.parsedText`
@@ -60,8 +60,11 @@
   - Exports (types):
     - `ImportSongsResult`
     - `RecordedLength`
+    - `SongListen`
   - Exports (values):
+    - `_jukeboxSongs`
     - `importSongs`
+    - `insertListens`
     - `jukeboxTagTreeServed`
     - `jukeboxVideoLinked`
     - `recordVideoLengths`
@@ -240,6 +243,7 @@
   - Imported by:
     - `apps/jukebox/explore`
     - `apps/jukebox/find-video`
+    - `apps/jukebox/fixtures`
     - `apps/jukebox/inbox`
     - `apps/jukebox/library`
     - `apps/jukebox/listen`

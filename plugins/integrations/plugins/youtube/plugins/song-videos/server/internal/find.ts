@@ -4,7 +4,7 @@ import type { EmbedStatus } from "@plugins/integrations/plugins/youtube/core";
 import {
   checkOembed,
   type OembedCheck,
-} from "@plugins/integrations/plugins/youtube/server";
+} from "@plugins/integrations/plugins/youtube/plugins/oembed/server";
 import {
   mergeSourceAnswers,
   rankCandidates,

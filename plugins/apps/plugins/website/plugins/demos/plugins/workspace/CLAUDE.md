@@ -1,7 +1,7 @@
 # workspace
 
 The workspace demo — the website's live demo: the Agent Manager, Pages,
-Prototypes, Sonata, Keyboard Party, Isle, Places, Files, Mail, Image Studio and Flashcards on Demo's own equin, the story being what equin is for:
+Prototypes, Sonata, Keyboard Party, Isle, Places, Files, Mail, Image Studio, Flashcards and Jukebox on Demo's own equin, the story being what equin is for:
 a person shaping their apps with agents. Its
 scenario is `workspaceDemo` (`core`) — the app, the
 route it opens at (`/c/conv-1760000000-demo02`) and its browser host
@@ -102,7 +102,11 @@ never name it. Rendered by `<DemoScope scenario><AppEmbed app route/></DemoScope
   continent picked, shown the flag and recalling the country and capital —
   its flags flag-icons' 4×3 SVGs (MIT, `lipis/flag-icons`), vendored with
   their licence in `data/flashcards/flags/` (`<iso code>.svg`); the two
-  written in `story`'s `core/internal/flashcards.ts`). How each app's data is written is that
+  written in `story`'s `core/internal/flashcards.ts`), and Demo's Jukebox
+  (`story`'s `core/internal/jukebox.ts`, `DEMO_JUKEBOX`, a Jukebox fixture:
+  well-known songs on YouTube saved over the years — piano, jazz, the fado,
+  chanson and city pop of Demo's trips —, a few waiting in the Inbox; never a
+  real user's library). How each app's data is written is that
   app's fixture writer: `apps/pages/fixtures`' `writePageTree`,
   `apps/prototypes/fixtures`' `writePrototypeFixture`,
   `apps/sonata/fixtures`' `writeSongFixtures` and `apps/places/fixtures`'
@@ -117,7 +121,9 @@ never name it. Rendered by `<DemoScope scenario><AppEmbed app route/></DemoScope
   the time-shifted provider rows; the boot test asserts it is empty after the
   seed), and `apps/flashcards/fixtures`' `writeFlashcardsFixture` (each deck
   through the decks' import path, derived pictures the fixture's; its rounds
-  through the round endpoints on the seed's `host`).
+  through the round endpoints on the seed's `host`), and
+  `apps/jukebox/fixtures`' `writeJukeboxFixture` (through the import, the
+  videos' lengths and past plays given).
   Design:
   `research/2026-10-28-global-per-app-demo-seeds-v2.md`.
 - **Two sessions show their change as a before / after pair.** The recipes
@@ -163,7 +169,7 @@ never name it. Rendered by `<DemoScope scenario><AppEmbed app route/></DemoScope
   transcripts: the recipes transcript records the image tool's answers) →
   settle → the transcripts → the prototypes fixture → settle → the songs → settle →
   Places → settle → the home folder → settle → the mailbox → settle → the
-  decks and their rounds → settle → Demo's app order (Mail
+  decks and their rounds → settle → the Jukebox library → settle → Demo's app order (Mail
   right after Pages: the committed `apps-core/app` arrangement with Mail moved,
   written as Demo's own through `setConfigByPath` — the demo's only, the
   committed order stays everyone's). (Sonata's MIDI starters are not the demo's: the MIDI source seeds
@@ -250,7 +256,12 @@ never name it. Rendered by `<DemoScope scenario><AppEmbed app route/></DemoScope
   revealed card shows sitelen pona only) and Ask and "10 more", which call
   Claude (`needsMachine`: drawn disabled, saying why;
   `research/2026-12-11-apps-website-flashcards-in-demo.md`;
-  `landing/screenshot`'s `flashcards-in-demo.ts`).
+  `landing/screenshot`'s `flashcards-in-demo.ts`). Jukebox
+  (`apps.jukebox.**`, whole) plays through YouTube's embedded player in the
+  visitor's page; adding a song by its link asks oEmbed from the worker
+  (`integrations/youtube/oembed`, portable); searching YouTube for a removed
+  video's replacement runs yt-dlp and says it needs the computer
+  (`landing/screenshot`'s `jukebox-in-demo.ts`).
   The third-party
   hosts the demo may reach are the scoped plugins' `ExternalHosts.Declare`s
   (`externalHosts`, exported from `core`), which `apps/demo`'s e2e hold every
@@ -353,7 +364,7 @@ data and seed; no app folder changes:
 
 ## Plugin reference
 
-- Description: The workspace demo — the website's live demo of the Agent Manager, Pages, Prototypes, Sonata, Keyboard Party, Isle, Places, Files, Mail and Image Studio on Demo's own equin (core: workspaceDemo — the app, the route /c/conv-1760000000-demo02 and its browser host: real server code in a Web Worker on PGlite, starting from a build-time snapshot of the demo's own data written through each app's fixture writer — agents at work on Demo's wishes, one waiting for review after adding a practice timer to Sonata, pages showing every block type, prototypes and songs, every id carrying `demo`) and its exhibit, the app rendered in-process on that host.
+- Description: The workspace demo — the website's live demo of the Agent Manager, Pages, Prototypes, Sonata, Keyboard Party, Isle, Places, Files, Mail, Image Studio, Flashcards and Jukebox on Demo's own equin (core: workspaceDemo — the app, the route /c/conv-1760000000-demo02 and its browser host: real server code in a Web Worker on PGlite, starting from a build-time snapshot of the demo's own data written through each app's fixture writer — agents at work on Demo's wishes, one waiting for review after adding a practice timer to Sonata, pages showing every block type, prototypes and songs, every id carrying `demo`) and its exhibit, the app rendered in-process on that host.
 - Cross-plugin:
   - Uses tokens: `ui/tokens/shadow --shadow`
   - Imported by:

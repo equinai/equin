@@ -37,6 +37,7 @@ import { writeSongFixtures } from "@plugins/apps/plugins/sonata/plugins/fixtures
 import { writePlacesFixture } from "@plugins/apps/plugins/places/plugins/fixtures/server";
 import { writeMailFixture } from "@plugins/apps/plugins/mail/plugins/fixtures/server";
 import { writeFlashcardsFixture } from "@plugins/apps/plugins/flashcards/plugins/fixtures/server";
+import { writeJukeboxFixture } from "@plugins/apps/plugins/jukebox/plugins/fixtures/server";
 import { writeImageGenFixture } from "@plugins/media/plugins/image-gen/plugins/fixtures/server";
 import { writeBrowserHomeFiles } from "@plugins/infra/plugins/paths/plugins/data-files/plugins/memory/server";
 import { systemOrigin } from "@plugins/infra/plugins/request-origin/core";
@@ -62,6 +63,7 @@ import {
   DEMO_PAGE_IDS,
   demoPages,
   DEMO_IMAGES,
+  DEMO_JUKEBOX,
   demoFlashcards,
   DEMO_MAIL,
   DEMO_PLACES,
@@ -146,7 +148,10 @@ import {
  *    Pona's cards in sitelen pona only: no sitelen sitelen pictures, which
  *    this host has no renderer for), then a few rounds played through the round endpoints on the
  *    seed's `host` — so Home shows progress;
- * 13. Demo's app order: Mail right after Pages ({@link arrangeDemoApps}).
+ * 13. Demo's Jukebox (`../core`'s `DEMO_JUKEBOX`), through Jukebox's fixture
+ *    writer (`writeJukeboxFixture`): the songs through the import, their
+ *    videos' lengths and past plays given (nothing is asked of YouTube);
+ * 14. Demo's app order: Mail right after Pages ({@link arrangeDemoApps}).
  */
 /** The seed's input: the demo's `data/` folder, split by what each writer takes. */
 export interface DemoSeedData {
@@ -313,6 +318,8 @@ export async function seed(
   await settleJobQueue();
   await writeFlashcardsFixture(demoFlashcards(data.flashcards), host);
   await settleJobQueue();
+  await writeJukeboxFixture(DEMO_JUKEBOX);
+  await settleJobQueue();
   await arrangeDemoApps();
 }
 
@@ -324,7 +331,7 @@ const DEMO_APP_MOVES = [
 ] as const;
 
 /**
- * 13. Demo's app order: the committed arrangement with Mail right after
+ * 14. Demo's app order: the committed arrangement with Mail right after
  * Pages — Agent Manager, Pages, Mail first — written as Demo's own
  * (`setConfigByPath`, the user layer the Config pane's reorder field writes),
  * so the launcher, the Apps gallery and the rail all list it so. Only the

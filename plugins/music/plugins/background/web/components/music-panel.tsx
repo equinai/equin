@@ -1,3 +1,4 @@
+import { usePluginScopeId } from "@plugins/framework/plugins/web-sdk/core";
 import { useConfigResult, useSetConfig } from "@plugins/config_v2/web";
 import { useAppLinkProps } from "@plugins/apps-core/plugins/tabs/web";
 import { AppIconTile } from "@plugins/apps-core/plugins/app-icon/web";
@@ -19,7 +20,7 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 import { withActiveRoutePrefix } from "@plugins/primitives/plugins/pane/plugins/route-prefix/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { backgroundMusicConfig } from "../../shared/config";
-import { nowPlaying, type NowPlaying } from "../../shared/protocol";
+import { isSource, nowPlaying, type NowPlaying } from "../../shared/protocol";
 import { BackgroundMusic, type BackgroundMusicSource } from "../slots";
 import {
   command,
@@ -55,12 +56,13 @@ function control(now: NowPlaying, cmd: "pause" | "stop") {
  * Play what is paused — on this page, the one the user pressed Play in. Music
  * another tab holds paused moves here (as the source's own "Play here" does:
  * the Jukebox picks up where that tab is), unless this page cannot play it (a
- * source with no music here — a Sonata song only that tab adopted): then that
- * tab resumes it.
+ * source with no music here — a Sonata song only that tab adopted, or music of another scope: the demo's
+ * Jukebox): then that tab resumes it.
  */
-function resume(now: NowPlaying, playableHere: boolean) {
+function resume(now: NowPlaying, playableHere: boolean, scope: string | null) {
   if (now.where === "here") dispatch({ kind: "resume" });
-  else if (playableHere) dispatch({ kind: "play", sourceId: now.sourceId });
+  else if (playableHere && now.scope === scope)
+    dispatch({ kind: "play", scope, sourceId: now.sourceId });
   else command(now.pageId, "resume");
 }
 
@@ -76,6 +78,7 @@ function skip(now: NowPlaying, direction: "previous" | "next") {
  * across apps.
  */
 export function MusicPanel({ onLeave }: { onLeave: () => void }) {
+  const scope = usePluginScopeId();
   const { state, labels } = useMusicSnapshot();
   const sources = BackgroundMusic.Source.useContributions();
   const now = nowPlaying(state);
@@ -105,7 +108,8 @@ export function MusicPanel({ onLeave }: { onLeave: () => void }) {
               key={s.id}
               source={s}
               playing={
-                state.current?.sourceId === s.id && state.current.playing
+                isSource(state.current, { scope, sourceId: s.id }) &&
+                (state.current?.playing ?? false)
               }
             />
           ))}
@@ -132,6 +136,7 @@ function NowPlayingCard({
   href: string;
   onLeave: () => void;
 }) {
+  const scope = usePluginScopeId();
   const appLinkProps = useAppLinkProps();
   const volume = useVolume();
   // Keyed by source at the call site, so this hook stays one per mount.
@@ -191,7 +196,9 @@ function NowPlayingCard({
           icon={now.playing ? pauseIcon : playIcon}
           label={now.playing ? "Pause" : "Play"}
           onClick={() =>
-            now.playing ? control(now, "pause") : resume(now, playableHere)
+            now.playing
+              ? control(now, "pause")
+              : resume(now, playableHere, scope)
           }
         />
         {skips ? (
@@ -261,6 +268,7 @@ function AvailableSourceRow({
   source: BackgroundMusicSource;
   playing: boolean;
 }) {
+  const scope = usePluginScopeId();
   const useTitle = source.useTitle;
   const title = useTitle();
   return (
@@ -276,7 +284,9 @@ function AvailableSourceRow({
       trailing={playing ? <Equalizer on /> : source.app.name}
       onSelect={() =>
         dispatch(
-          playing ? { kind: "pause" } : { kind: "play", sourceId: source.id },
+          playing
+            ? { kind: "pause" }
+            : { kind: "play", scope, sourceId: source.id },
         )
       }
     >

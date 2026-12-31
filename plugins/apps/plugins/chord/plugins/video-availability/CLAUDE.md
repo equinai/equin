@@ -131,7 +131,7 @@ are real.
     - `database/sql-projection.parsed`
     - `infra/endpoints.HttpError`
     - `infra/endpoints.implement`
-    - `integrations/youtube.checkOembed`
+    - `integrations/youtube/oembed.checkOembed`
     - `network/live/change-feed.ExcludeFromChangeFeed`
     - `primitives/log-channels.defineLogSink`
   - DB schema:

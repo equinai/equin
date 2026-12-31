@@ -5,6 +5,7 @@ import {
 } from "@plugins/apps-core/plugins/app-manifest/core";
 import { assetPath } from "@plugins/infra/plugins/endpoints/core";
 import { useMediaSession } from "@plugins/media/plugins/media-session/web";
+import { sourceKey } from "../../shared/protocol";
 import type { BackgroundMusicSource } from "../slots";
 import { dispatch, useMusicSnapshot } from "../internal/store";
 
@@ -14,14 +15,17 @@ import { dispatch, useMusicSnapshot } from "../internal/store";
  * / stop driving the service as the music button does.
  */
 export function ServiceMediaSession({
+  scope,
   source,
   playing,
 }: {
+  scope: string | null;
   source: BackgroundMusicSource;
   playing: boolean;
 }): ReactNode {
   const { labels } = useMusicSnapshot();
-  const title = labels.get(source.id)?.title ?? "";
+  const title =
+    labels.get(sourceKey({ scope, sourceId: source.id }))?.title ?? "";
   useMediaSession({
     title: title === "" ? source.kind : title,
     artist: source.app.name,

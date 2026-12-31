@@ -1,4 +1,4 @@
-// @hash e22f38258e96
+// @hash 91715202b3c7
 {
   "manifests": [
     {
@@ -266,6 +266,7 @@
         "!media.image-gen.providers.fake.**",
         "!media.image-gen.providers.runware.**",
         "apps.flashcards.**",
+        "apps.jukebox.**",
         "!companions.menu-bar.**",
         "companions.menu-bar.app-window",
         "!conversations.companion-status.**",

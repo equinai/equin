@@ -4,10 +4,13 @@ import { webLocks } from "@plugins/primitives/plugins/dom/plugins/web-locks/core
 import type { BackgroundMusicTrackSkip } from "../slots";
 import {
   INITIAL_MUSIC_STATE,
+  isSource,
   nowPlaying,
+  sourceKey,
   startedPlaying,
   step,
   type MusicEvent,
+  type MusicSourceRef,
   type MusicState,
   type NowPlaying,
 } from "../../shared/protocol";
@@ -33,6 +36,8 @@ const pageId = crypto.randomUUID();
 
 const nowSchema = z
   .object({
+    // A tab on a build from before scopes says nothing: the page's own music.
+    scope: z.string().nullable().default(null),
     sourceId: z.string(),
     title: z.string(),
     href: z.string(),
@@ -60,9 +65,9 @@ type Message = z.infer<typeof messageSchema>;
 
 export interface MusicSnapshot {
   readonly state: MusicState;
-  /** The panel is open: every source's player mounts, idle, to be ready. */
-  readonly warm: boolean;
-  /** Per source, what plays now (its title, its page), as its probe last read it. */
+  /** The scope whose panel is open: each of its sources' players mounts, idle, to be ready. */
+  readonly warm: { readonly scope: string | null } | null;
+  /** Per source (`sourceKey`), what plays now (its title, its page), as its probe last read it. */
   readonly labels: ReadonlyMap<string, SourceLabel>;
 }
 
@@ -75,14 +80,15 @@ export interface SourceLabel {
 // eslint-disable-next-line scoped-store/no-module-mutable-store -- intentionally page-global: ONE background music per page, shared by every surface and window of it (the service's whole point), as one immutable snapshot
 let snap: MusicSnapshot = {
   state: INITIAL_MUSIC_STATE,
-  warm: false,
+  warm: null,
   labels: new Map(),
 };
-let acrossApps = false;
+/** Each scope's own across-apps setting, as its root last read it. */
+const acrossApps = new Map<string | null, boolean>();
 let channel: BroadcastChannel | null = null;
 let lastSent: string | null = null;
 /** The current source's track skip, registered by the root while it is current. */
-let trackSkip: { sourceId: string; skip: BackgroundMusicTrackSkip } | null =
+let trackSkip: { ref: MusicSourceRef; skip: BackgroundMusicTrackSkip } | null =
   null;
 const watched = new Set<string>();
 const listeners = new Set<() => void>();
@@ -97,13 +103,15 @@ function post(message: Message) {
 
 function announceState() {
   const { current } = snap.state;
+  const label = current ? snap.labels.get(sourceKey(current)) : undefined;
   const now = current
     ? {
+        scope: current.scope,
         sourceId: current.sourceId,
-        title: snap.labels.get(current.sourceId)?.title ?? "",
-        href: snap.labels.get(current.sourceId)?.href ?? "",
+        title: label?.title ?? "",
+        href: label?.href ?? "",
         playing: current.playing,
-        skips: trackSkip?.sourceId === current.sourceId,
+        skips: isSource(trackSkip?.ref, current),
       }
     : null;
   const json = JSON.stringify(now);
@@ -157,7 +165,7 @@ function onMessage(raw: unknown) {
   }
 }
 
-/** Joins the browser's other pages. Once per page, from the service's root. */
+/** Joins the browser's other pages. Once per page, from the elected root. */
 export function connectPages(): () => void {
   if (channel) throw new Error("background music: connected twice");
   // Held for the page's life: released only by the page going away. Without
@@ -187,17 +195,21 @@ export function connectPages(): () => void {
  */
 export type DispatchedEvent =
   | Exclude<MusicEvent, { kind: "shown" | "adopt" }>
-  | { kind: "shown"; sourceId: string; delta: 1 | -1; closesApp: boolean }
-  | { kind: "adopt"; sourceId: string; closesApp: boolean };
+  | ({ kind: "shown"; delta: 1 | -1; closesApp: boolean } & MusicSourceRef)
+  | ({ kind: "adopt"; closesApp: boolean } & MusicSourceRef);
+
+function keptAcrossApps({ scope }: MusicSourceRef): boolean {
+  return acrossApps.get(scope) ?? false;
+}
 
 export function dispatch(event: DispatchedEvent) {
   let e: MusicEvent;
   if (event.kind === "shown") {
     const { closesApp, ...rest } = event;
-    e = { ...rest, acrossApps: acrossApps && !closesApp };
+    e = { ...rest, acrossApps: keptAcrossApps(event) && !closesApp };
   } else if (event.kind === "adopt") {
     const { closesApp, ...rest } = event;
-    e = { ...rest, acrossApps: acrossApps && !closesApp };
+    e = { ...rest, acrossApps: keptAcrossApps(event) && !closesApp };
   } else {
     e = event;
   }
@@ -224,7 +236,7 @@ export function command(to: string, cmd: MusicCommand) {
  * pages to show them.
  */
 export function setTrackSkip(
-  next: { sourceId: string; skip: BackgroundMusicTrackSkip } | null,
+  next: { ref: MusicSourceRef; skip: BackgroundMusicTrackSkip } | null,
 ) {
   trackSkip = next;
   announceState();
@@ -233,7 +245,11 @@ export function setTrackSkip(
 /** Moves the current source to its track before or its next one. */
 export function skipTrack(direction: "previous" | "next") {
   const current = snap.state.current;
-  if (current === null || trackSkip?.sourceId !== current.sourceId) {
+  if (
+    current === null ||
+    trackSkip === null ||
+    !isSource(trackSkip.ref, current)
+  ) {
     throw new Error(
       `background music: ${direction} asked with no track skip for what plays`,
     );
@@ -241,20 +257,20 @@ export function skipTrack(direction: "previous" | "next") {
   trackSkip.skip[direction]();
 }
 
-export function setAcrossApps(next: boolean) {
-  acrossApps = next;
+export function setAcrossApps(scope: string | null, next: boolean) {
+  acrossApps.set(scope, next);
 }
 
-export function setLabel(sourceId: string, label: SourceLabel) {
-  const prev = snap.labels.get(sourceId);
+export function setLabel(ref: MusicSourceRef, label: SourceLabel) {
+  const key = sourceKey(ref);
+  const prev = snap.labels.get(key);
   if (prev?.title === label.title && prev.href === label.href) return;
-  snap = { ...snap, labels: new Map(snap.labels).set(sourceId, label) };
+  snap = { ...snap, labels: new Map(snap.labels).set(key, label) };
   announceState();
   emit();
 }
 
-export function setWarm(warm: boolean) {
-  if (snap.warm === warm) return;
+export function setWarm(warm: MusicSnapshot["warm"]) {
   snap = { ...snap, warm };
   emit();
 }
@@ -292,7 +308,7 @@ export function labelOf(
 ): SourceLabel | undefined {
   return now.where === "remote"
     ? { title: now.title, href: now.href }
-    : labels.get(now.sourceId);
+    : labels.get(sourceKey(now));
 }
 
 export function peekState(): MusicState {

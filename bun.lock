@@ -970,6 +970,10 @@
       "name": "@equin/plugin-apps-jukebox-find-video",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/jukebox/plugins/fixtures": {
+      "name": "@equin/plugin-apps-jukebox-fixtures",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/jukebox/plugins/inbox": {
       "name": "@equin/plugin-apps-jukebox-inbox",
       "version": "0.0.1",
@@ -5952,6 +5956,10 @@
       "name": "@equin/plugin-integrations-youtube-audio-fetch",
       "version": "0.0.1",
     },
+    "plugins/integrations/plugins/youtube/plugins/oembed": {
+      "name": "@equin/plugin-integrations-youtube-oembed",
+      "version": "0.0.1",
+    },
     "plugins/integrations/plugins/youtube/plugins/song-videos": {
       "name": "@equin/plugin-integrations-youtube-song-videos",
       "version": "0.0.1",
@@ -9928,6 +9936,8 @@
 
     "@equin/plugin-apps-jukebox-find-video": ["@equin/plugin-apps-jukebox-find-video@workspace:plugins/apps/plugins/jukebox/plugins/find-video"],
 
+    "@equin/plugin-apps-jukebox-fixtures": ["@equin/plugin-apps-jukebox-fixtures@workspace:plugins/apps/plugins/jukebox/plugins/fixtures"],
+
     "@equin/plugin-apps-jukebox-inbox": ["@equin/plugin-apps-jukebox-inbox@workspace:plugins/apps/plugins/jukebox/plugins/inbox"],
 
     "@equin/plugin-apps-jukebox-library": ["@equin/plugin-apps-jukebox-library@workspace:plugins/apps/plugins/jukebox/plugins/library"],
@@ -12319,6 +12329,8 @@
     "@equin/plugin-integrations-youtube": ["@equin/plugin-integrations-youtube@workspace:plugins/integrations/plugins/youtube"],
 
     "@equin/plugin-integrations-youtube-audio-fetch": ["@equin/plugin-integrations-youtube-audio-fetch@workspace:plugins/integrations/plugins/youtube/plugins/audio-fetch"],
+
+    "@equin/plugin-integrations-youtube-oembed": ["@equin/plugin-integrations-youtube-oembed@workspace:plugins/integrations/plugins/youtube/plugins/oembed"],
 
     "@equin/plugin-integrations-youtube-song-videos": ["@equin/plugin-integrations-youtube-song-videos@workspace:plugins/integrations/plugins/youtube/plugins/song-videos"],
 

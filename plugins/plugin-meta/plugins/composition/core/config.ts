@@ -754,6 +754,12 @@ export const compositionsConfig = defineConfig({
               // real flag). Rounds play in the worker; Ask and "10 more"
               // call Claude, so they need the computer and say so.
               "apps.flashcards.**",
+              // Jukebox, on Demo's own library: songs play through YouTube's
+              // embedded player in the visitor's page, and adding one by its
+              // link asks oEmbed from the worker. Searching YouTube for a
+              // removed video's replacement runs yt-dlp, so it needs the
+              // computer and says so.
+              "apps.jukebox.**",
               // The OS menu-bar panel and its sections: a page the native
               // helper opens on the computer, meaningless in a demo.
               "!companions.menu-bar.**",

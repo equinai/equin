@@ -1,7 +1,12 @@
 import { useEffect } from "react";
+import { usePluginScopeId } from "@plugins/framework/plugins/web-sdk/core";
 import { useSurfaceShowsAppsSideBySide } from "@plugins/apps-core/plugins/tabs/web";
 import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
-import { busyElsewhere } from "../../shared/protocol";
+import {
+  busyElsewhere,
+  isSource,
+  type MusicSourceRef,
+} from "../../shared/protocol";
 import { dispatch, peekState, useMusicSnapshot } from "./store";
 
 export interface MusicSourceHandle {
@@ -49,44 +54,45 @@ export function useMusicSource(
   opts: { readonly shown: boolean },
 ): MusicSourceHandle {
   const { state } = useMusicSnapshot();
+  // The source of the scope this renders in: the demo's Jukebox is not the page's.
+  const scope = usePluginScopeId();
   const { shown } = opts;
   // Leaving closes the app when the mode the view last rendered in shows apps
   // side by side (a desktop window closing).
   const sideBySide = useSurfaceShowsAppsSideBySide();
-  const leave = useEventCallback((id: string) =>
-    dispatch({ kind: "shown", sourceId: id, delta: -1, closesApp: sideBySide }),
+  const leave = useEventCallback((ref: MusicSourceRef) =>
+    dispatch({ kind: "shown", ...ref, delta: -1, closesApp: sideBySide }),
   );
   useEffect(() => {
     if (!shown) return;
-    dispatch({ kind: "shown", sourceId, delta: 1, closesApp: false });
-    return () => leave(sourceId);
-  }, [sourceId, shown, leave]);
-  const isCurrent = state.current?.sourceId === sourceId;
+    const ref = { scope, sourceId };
+    dispatch({ kind: "shown", ...ref, delta: 1, closesApp: false });
+    return () => leave(ref);
+  }, [scope, sourceId, shown, leave]);
+  const source: MusicSourceRef = { scope, sourceId };
+  const isCurrent = isSource(state.current, source);
   return {
     isCurrent,
     playing: isCurrent && (state.current?.playing ?? false),
-    play: () => dispatch({ kind: "play", sourceId }),
+    play: () => dispatch({ kind: "play", ...source }),
     playUnlessBusy: () => {
-      if (!busyElsewhere(peekState(), sourceId)) {
-        dispatch({ kind: "play", sourceId });
+      if (!busyElsewhere(peekState(), source)) {
+        dispatch({ kind: "play", ...source });
       }
     },
     pause: () => {
-      if (peekState().current?.sourceId === sourceId)
-        dispatch({ kind: "pause" });
+      if (isSource(peekState().current, source)) dispatch({ kind: "pause" });
     },
     resume: () => {
-      if (peekState().current?.sourceId === sourceId)
-        dispatch({ kind: "resume" });
+      if (isSource(peekState().current, source)) dispatch({ kind: "resume" });
     },
     adopt: () => {
-      dispatch({ kind: "adopt", sourceId, closesApp: sideBySide });
+      dispatch({ kind: "adopt", ...source, closesApp: sideBySide });
       const now = peekState().current;
-      return now?.sourceId === sourceId && now.playing;
+      return isSource(now, source) && (now?.playing ?? false);
     },
     release: () => {
-      if (peekState().current?.sourceId === sourceId)
-        dispatch({ kind: "stop" });
+      if (isSource(peekState().current, source)) dispatch({ kind: "stop" });
     },
   };
 }

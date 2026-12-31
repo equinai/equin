@@ -175,6 +175,17 @@ export const APPS: readonly CatalogEntry[] = [
     description: "Flashcards with spaced repetition.",
   },
   {
+    id: "jukebox",
+    appId: "jukebox",
+    color: "red",
+    name: "Jukebox",
+    category: "leisure",
+    icon: symbol("library-music"),
+    summary: "Your songs, by tag and by artist",
+    description:
+      "A music library for songs you find on YouTube, sorted by a tree of tags.",
+  },
+  {
     id: "party",
     appId: "keyboard-party",
     color: "fuchsia",

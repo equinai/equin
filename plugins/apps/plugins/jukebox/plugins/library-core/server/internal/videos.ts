@@ -5,7 +5,7 @@ import { db, type DbExecutor } from "@plugins/database/server";
 import {
   checkOembed,
   type OembedMeta,
-} from "@plugins/integrations/plugins/youtube/server";
+} from "@plugins/integrations/plugins/youtube/plugins/oembed/server";
 import {
   statusFromPlayerCode,
   type EmbedStatus,

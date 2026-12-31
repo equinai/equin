@@ -1,5 +1,5 @@
 import { HttpError } from "@plugins/infra/plugins/endpoints/server";
-import { checkOembed } from "@plugins/integrations/plugins/youtube/server";
+import { checkOembed } from "@plugins/integrations/plugins/youtube/plugins/oembed/server";
 import { parseUrl } from "@plugins/packages/plugins/floor-compat/core";
 import { songSourceOf } from "../../core";
 

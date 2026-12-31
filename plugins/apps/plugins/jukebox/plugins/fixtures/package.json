@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-jukebox-fixtures",
+  "description": "Jukebox fixtures: a typed library (JukeboxFixture — songs with their videos, tags and listens) and its writer through the app's real write paths, for demos and tests.",
+  "private": true,
+  "version": "0.0.1"
+}

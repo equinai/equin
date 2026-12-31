@@ -683,10 +683,10 @@ report for the period; the next crossing line, or a refusal, still files.
     - `totalsByCurrency`
     - `WARN_FRACTION`
 - Cross-plugin:
-  - Imported by: 46 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 47 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×12
+    - `integrations` ×10
     - `infra` ×9
-    - `integrations` ×9
     - `media` ×5
     - `auth` ×3
     - `ui` ×3

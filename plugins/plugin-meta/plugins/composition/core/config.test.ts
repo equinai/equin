@@ -332,6 +332,8 @@ test("the demo profile is the agent manager and Pages minus machine-only surface
   // Flashcards, whole: Toki Pona's renderer and Ask / "10 more" are
   // machine/ halves, which a browser host never boots.
   expect(demo.entryPoints).toContain("apps.flashcards.**");
+  // Jukebox, whole: its yt-dlp halves (lengths, Find video) are machine/.
+  expect(demo.entryPoints).toContain("apps.jukebox.**");
   // A browser host's scope: its closure follows no `machine/` import.
   expect(demo.hosts).toEqual(["browser"]);
   expect(demo.entryPoints).toContain(

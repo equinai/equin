@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePluginScopeId } from "@plugins/framework/plugins/web-sdk/core";
 import { ControlPanelPopover } from "@plugins/primitives/plugins/css/plugins/control-panel/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -17,15 +18,16 @@ const musicIcon = symbol("music-note");
  * is mounted idle so a click on a source only resumes audio.
  */
 export function MusicButton() {
+  const scope = usePluginScopeId();
   const [open, setOpen] = useState(false);
   // Only an open panel says so: a second button mounting closed (on a phone,
   // the ⋯ menu's entry joining while the panel is open from More's row as
   // the music starts) must not cool the one that is open.
   useEffect(() => {
     if (!open) return;
-    setWarm(true);
-    return () => setWarm(false);
-  }, [open]);
+    setWarm({ scope });
+    return () => setWarm(null);
+  }, [open, scope]);
   const { state, labels } = useMusicSnapshot();
   const sources = BackgroundMusic.Source.useContributions();
   const now = nowPlaying(state);

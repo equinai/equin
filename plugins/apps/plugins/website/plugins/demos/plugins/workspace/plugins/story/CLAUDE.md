@@ -42,6 +42,7 @@
     - `DEMO_AGENTS`
     - `DEMO_BEFORE_AFTERS`
     - `DEMO_IMAGES`
+    - `DEMO_JUKEBOX`
     - `DEMO_MAIL`
     - `DEMO_PAGE_IDS`
     - `DEMO_PLACES`

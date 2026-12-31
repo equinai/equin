@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-integrations-youtube-oembed",
+  "description": "YouTube's oEmbed endpoint: whether a video plays in an embed, its title and its channel. Portable: no yt-dlp, so a browser host asks it too.",
+  "private": true,
+  "version": "0.0.1"
+}

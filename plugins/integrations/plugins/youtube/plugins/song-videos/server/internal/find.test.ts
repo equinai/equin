@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ExecContext } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
-import type { OembedCheck } from "@plugins/integrations/plugins/youtube/server";
+import type { OembedCheck } from "@plugins/integrations/plugins/youtube/plugins/oembed/server";
 import { statusFromOembedCode } from "@plugins/integrations/plugins/youtube/core";
 import type { SourceAnswer } from "../../core";
 import { findSongVideosWith, SongVideoSourcesFailedError } from "./find";

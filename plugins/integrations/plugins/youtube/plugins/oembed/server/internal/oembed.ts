@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { statusFromOembedCode, type CodeVerdict } from "../../core";
+import {
+  statusFromOembedCode,
+  type CodeVerdict,
+} from "@plugins/integrations/plugins/youtube/core";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
 import { youtubeService } from "./service";
 

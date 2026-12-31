@@ -10,6 +10,7 @@ import { flashcardsApp } from "@plugins/apps/plugins/flashcards/plugins/shell/co
 import { imageStudioApp } from "@plugins/apps/plugins/image-studio/plugins/shell/core";
 import { fileExplorerApp } from "@plugins/apps/plugins/file-explorer/plugins/shell/core";
 import { isleApp } from "@plugins/apps/plugins/isle/plugins/shell/core";
+import { jukeboxApp } from "@plugins/apps/plugins/jukebox/plugins/shell/core";
 import { keyboardPartyApp } from "@plugins/apps/plugins/keyboard-party/plugins/shell/core";
 import { mailApp } from "@plugins/apps/plugins/mail/plugins/shell/core";
 import { pagesApp } from "@plugins/apps/plugins/pages/plugins/shell/core";
@@ -39,6 +40,7 @@ const SHELL_PLUGIN: Readonly<Record<string, string>> = {
   flashcards: "apps.flashcards.shell",
   "image-studio": "apps.image-studio.shell",
   isle: "apps.isle.shell",
+  jukebox: "apps.jukebox.shell",
   "keyboard-party": "apps.keyboard-party.shell",
   mail: "apps.mail.shell",
   pages: "apps.pages.shell",
@@ -68,6 +70,7 @@ const DEFINITIONS: readonly AppRef[] = [
   flashcardsApp,
   imageStudioApp,
   isleApp,
+  jukeboxApp,
   keyboardPartyApp,
   mailApp,
   pagesApp,

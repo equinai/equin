@@ -14,12 +14,14 @@ const run = (events: MusicEvent[], from: MusicState = INITIAL_MUSIC_STATE) =>
 
 const show = (sourceId: string): MusicEvent => ({
   kind: "shown",
+  scope: null,
   sourceId,
   delta: 1,
   acrossApps: false,
 });
 const hide = (sourceId: string, acrossApps = false): MusicEvent => ({
   kind: "shown",
+  scope: null,
   sourceId,
   delta: -1,
   acrossApps,
@@ -29,26 +31,30 @@ describe("leaving the app", () => {
   test("pauses its music when music is not kept across apps", () => {
     const s = run([
       show("isle"),
-      { kind: "play", sourceId: "isle" },
+      { kind: "play", scope: null, sourceId: "isle" },
       hide("isle"),
     ]);
-    expect(s.current).toEqual({ sourceId: "isle", playing: false });
+    expect(s.current).toEqual({
+      scope: null,
+      sourceId: "isle",
+      playing: false,
+    });
   });
 
   test("keeps it playing when music is kept across apps", () => {
     const s = run([
       show("isle"),
-      { kind: "play", sourceId: "isle" },
+      { kind: "play", scope: null, sourceId: "isle" },
       hide("isle", true),
     ]);
-    expect(s.current).toEqual({ sourceId: "isle", playing: true });
+    expect(s.current).toEqual({ scope: null, sourceId: "isle", playing: true });
   });
 
   test("does nothing while another view of it is still on screen (desktop windows)", () => {
     const s = run([
       show("isle"),
       show("isle"),
-      { kind: "play", sourceId: "isle" },
+      { kind: "play", scope: null, sourceId: "isle" },
       hide("isle"),
     ]);
     expect(s.current?.playing).toBe(true);
@@ -58,7 +64,7 @@ describe("leaving the app", () => {
     const s = run([
       show("isle"),
       show("other"),
-      { kind: "play", sourceId: "isle" },
+      { kind: "play", scope: null, sourceId: "isle" },
       hide("other"),
     ]);
     expect(s.current?.playing).toBe(true);
@@ -73,7 +79,7 @@ describe("foreground music", () => {
   test("pauses background music nobody sees", () => {
     const s = run([
       show("isle"),
-      { kind: "play", sourceId: "isle" },
+      { kind: "play", scope: null, sourceId: "isle" },
       hide("isle", true),
       { kind: "foreground" },
     ]);
@@ -83,7 +89,7 @@ describe("foreground music", () => {
   test("mixes with music whose view is on screen", () => {
     const s = run([
       show("isle"),
-      { kind: "play", sourceId: "isle" },
+      { kind: "play", scope: null, sourceId: "isle" },
       { kind: "foreground" },
     ]);
     expect(s.current?.playing).toBe(true);
@@ -94,7 +100,7 @@ describe("other pages", () => {
   test("a claim from another page pauses this one", () => {
     const s = run([
       show("isle"),
-      { kind: "play", sourceId: "isle" },
+      { kind: "play", scope: null, sourceId: "isle" },
       { kind: "remote-claim" },
     ]);
     expect(s.current?.playing).toBe(false);
@@ -105,6 +111,7 @@ describe("other pages", () => {
       kind: "remote-state",
       pageId: "p2",
       now: {
+        scope: null,
         sourceId: "isle",
         title: "Lo-fi",
         href: "/isle",
@@ -115,15 +122,17 @@ describe("other pages", () => {
     expect(nowPlaying(run([remote]))).toEqual({
       where: "remote",
       pageId: "p2",
+      scope: null,
       sourceId: "isle",
       title: "Lo-fi",
       href: "/isle",
       playing: true,
       skips: false,
     });
-    const here = run([remote, { kind: "play", sourceId: "isle" }]);
+    const here = run([remote, { kind: "play", scope: null, sourceId: "isle" }]);
     expect(nowPlaying(here)).toEqual({
       where: "here",
+      scope: null,
       sourceId: "isle",
       playing: true,
     });
@@ -135,6 +144,7 @@ describe("other pages", () => {
         kind: "remote-state",
         pageId: "p2",
         now: {
+          scope: null,
           sourceId: "isle",
           title: "Lo-fi",
           href: "/isle",
@@ -154,6 +164,7 @@ describe("other pages", () => {
         kind: "remote-state",
         pageId: "p2",
         now: {
+          scope: null,
           sourceId: "isle",
           title: "Lo-fi",
           href: "/isle",
@@ -162,13 +173,15 @@ describe("other pages", () => {
         },
       },
     ]);
-    expect(busyElsewhere(s, "isle")).toBe(true);
-    expect(busyElsewhere(INITIAL_MUSIC_STATE, "isle")).toBe(false);
+    expect(busyElsewhere(s, { scope: null, sourceId: "isle" })).toBe(true);
+    expect(
+      busyElsewhere(INITIAL_MUSIC_STATE, { scope: null, sourceId: "isle" }),
+    ).toBe(false);
   });
 });
 
 test("startedPlaying: a new play or a resume is a claim, a pause is not", () => {
-  const a = run([{ kind: "play", sourceId: "isle" }]);
+  const a = run([{ kind: "play", scope: null, sourceId: "isle" }]);
   expect(startedPlaying(INITIAL_MUSIC_STATE, a)).toBe(true);
   const b = step(a, { kind: "pause" });
   expect(startedPlaying(a, b)).toBe(false);
@@ -177,20 +190,26 @@ test("startedPlaying: a new play or a resume is a claim, a pause is not", () => 
 
 describe("music adopted from an app's view", () => {
   test("becomes what plays, replacing the current music, when kept across apps", () => {
-    const prev = run([{ kind: "play", sourceId: "isle" }]);
+    const prev = run([{ kind: "play", scope: null, sourceId: "isle" }]);
     const s = step(prev, {
       kind: "adopt",
+      scope: null,
       sourceId: "sonata",
       acrossApps: true,
     });
-    expect(s.current).toEqual({ sourceId: "sonata", playing: true });
+    expect(s.current).toEqual({
+      scope: null,
+      sourceId: "sonata",
+      playing: true,
+    });
     expect(startedPlaying(prev, s)).toBe(true);
   });
 
   test("ends with its view when not kept across apps", () => {
-    const prev = run([{ kind: "play", sourceId: "isle" }]);
+    const prev = run([{ kind: "play", scope: null, sourceId: "isle" }]);
     const s = step(prev, {
       kind: "adopt",
+      scope: null,
       sourceId: "sonata",
       acrossApps: false,
     });
@@ -199,9 +218,43 @@ describe("music adopted from an app's view", () => {
 
   test("pauses when another browser tab starts music", () => {
     const s = run([
-      { kind: "adopt", sourceId: "sonata", acrossApps: true },
+      { kind: "adopt", scope: null, sourceId: "sonata", acrossApps: true },
       { kind: "remote-claim" },
     ]);
-    expect(s.current).toEqual({ sourceId: "sonata", playing: false });
+    expect(s.current).toEqual({
+      scope: null,
+      sourceId: "sonata",
+      playing: false,
+    });
+  });
+});
+
+describe("the same app in the page and in a scope of it (the live demo)", () => {
+  const page = { scope: null, sourceId: "jukebox" };
+  const demo = { scope: "demo", sourceId: "jukebox" };
+
+  test("the one asked for is the one that plays, taking over the other", () => {
+    const before = run([{ kind: "play", ...page }]);
+    const after = step(before, { kind: "play", ...demo });
+    expect(after.current).toEqual({ ...demo, playing: true });
+    expect(startedPlaying(before, after)).toBe(true);
+    expect(busyElsewhere(after, page)).toBe(true);
+    expect(busyElsewhere(after, demo)).toBe(false);
+  });
+
+  test("a view of one leaving does not pause the other", () => {
+    const s = run([
+      { kind: "shown", ...page, delta: 1, acrossApps: false },
+      { kind: "shown", ...demo, delta: 1, acrossApps: false },
+      { kind: "play", ...demo },
+      { kind: "shown", ...page, delta: -1, acrossApps: false },
+    ]);
+    expect(s.current).toEqual({ ...demo, playing: true });
+  });
+
+  test("a scope going away ends its own music only", () => {
+    const s = run([{ kind: "play", ...demo }]);
+    expect(step(s, { kind: "scope-gone", scope: null })).toBe(s);
+    expect(step(s, { kind: "scope-gone", scope: "demo" }).current).toBeNull();
   });
 });

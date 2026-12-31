@@ -89,6 +89,8 @@ import {
   _flashcardsDecks,
   _flashcardsNodes,
 } from "@plugins/apps/plugins/flashcards/plugins/decks/server";
+import { searchSongVideos } from "@plugins/apps/plugins/jukebox/plugins/find-video/core";
+import { _jukeboxSongs } from "@plugins/apps/plugins/jukebox/plugins/library-core/server";
 import { _flashcardsMemory } from "@plugins/apps/plugins/flashcards/plugins/memory/server";
 import { pruneChangelog } from "@plugins/network/plugins/live/plugins/live-state-snapshot/server/testing";
 import {
@@ -105,6 +107,7 @@ import {
   DEMO_PAGE_IDS,
   DEMO_BEFORE_AFTERS,
   DEMO_IMAGES,
+  DEMO_JUKEBOX,
   DEMO_MAIL,
   DEMO_PLACES,
   DEMO_RECIPES_BEFORE_AFTER,
@@ -1673,5 +1676,28 @@ describe.if(IN_CHILD)("the demo's browser host", () => {
         body: await res.text(),
       }).toMatchObject({ deck: deck.name, status: 204 });
     }
+  });
+
+  // ── Jukebox: Demo's library, written through the fixture writer ──────────
+  test("Demo's songs are saved: filed with their artist, or waiting in the Inbox", async () => {
+    const songs = await db.select().from(_jukeboxSongs);
+    expect(songs.map((s) => s.title).sort()).toEqual(
+      DEMO_JUKEBOX.songs.map((s) => s.title).sort(),
+    );
+    const inbox = songs.filter((s) => s.inbox);
+    expect(inbox.length).toBe(DEMO_JUKEBOX.songs.filter((s) => s.inbox).length);
+    for (const song of songs) {
+      expect(song.source).toBe("youtube");
+      if (song.inbox) continue;
+      expect(song.artistId).not.toBeNull();
+      expect(song.tags.length).toBeGreaterThan(0);
+    }
+  });
+
+  test("searching YouTube for a removed song's video needs the computer: refused here", async () => {
+    expect(searchSongVideos.needsMachine).toBeDefined();
+    const res = await request("POST", "/api/jukebox/video-search", {});
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ reason: "unsupported" });
   });
 });

@@ -185,7 +185,8 @@ calls the controller makes; `@types/youtube` is not a dependency.
 
 - **Embeddability** (`core`): `EmbedStatus` (`ok | gone | not-embeddable`),
   `statusFromOembedCode` and `statusFromPlayerCode` (an IFrame `onError` code)
-  map a code to one, or `undecided`. `checkOembed(videoId)` (server) asks
+  map a code to one, or `undecided`. `checkOembed(videoId)` (the
+  portable [`oembed`](plugins/oembed/CLAUDE.md) sub-plugin's server) asks
   oEmbed — never the watch page, which draws a captcha after ~100 — with a 2 s
   timeout; no answer is `unreachable`, a 200 also names the video. The chord
   trainer keeps its own ledger of these answers (`apps/chord/video-availability`).
@@ -224,34 +225,11 @@ calls the controller makes; `@types/youtube` is not a dependency.
 
 ## Plugin reference
 
-- Description: Embedded YouTube player the app controls: loadYouTubeIframeApi (the IFrame API, loaded once), <YouTubePlayer controller videoId loop | playlist autoplay audio onReady onPlaying onError onStateChange/> (one video on an optional loop, or a playlist — a video's Mix via youtubeMixList — whose entry playing the state follows: videoId, title, channel, playlist ids and index) bound to a useYouTubePlayer() controller (without controls the iframe takes no pointer and its thumbnail covers it until it first plays, so none of YouTube's chrome shows, and a click opens the video on youtube.com at the playhead) (play, pause, isPlaying, isAdvancing, playRange for one pass then back to the loop, seek — re-cueing a video that has not started rather than starting it — getCurrentTime, getDuration, getPlaybackRate, setPlaybackRate resolving to the rate the video took, next / previous / playAt in a playlist), useYouTubePlayerState, useYouTubePlayhead (one read per animation frame while playing), and createMediaClock (a smoothed, slewed reading of the playhead for something slaved to it). Loops without polling: one timer to the loop's end, reset on every state change. Server-side YouTube: checkOembed(videoId) asks oEmbed whether a video plays in an embed (status code mapped by the core's statusFromOembedCode, plus the title and channel of a 200), and searchYouTube(query, exec) lists YouTube's results for a query (id, title, channel, duration, views, verified, art track) through yt-dlp's flat search, and readVideoLengths(ids, exec) how long up to 50 videos are (a flat search for each id, its own page for the few the search does not list; nothing downloaded or played; an unavailable video or a live stream answered as none, with YouTube's reason), and readPlaylist(listId, exec) a playlist's or an album's videos in its order (its own page read flat: id, title, channel, length; up to 500; a list that is gone or private answered as unavailable), from the on-demand `youtube-audio` dependency this plugin owns.
-- Server:
-  - Contributes: `external-services` "youtube"
-  - Uses: `integrations/billing.defineExternalService`
-  - Exports (types):
-    - `OembedCheck`
-    - `OembedMeta`
-    - `PlaylistItem`
-    - `PlaylistOptions`
-    - `PlaylistRead`
-    - `SearchOptions`
-    - `VideoLength`
-    - `VideoLengthsOptions`
-    - `YouTubeSearchResult`
-  - Exports (values):
-    - `checkOembed`
-    - `PLAYLIST_MAX_ITEMS`
-    - `PlaylistItemSchema`
-    - `PlaylistReadSchema`
-    - `readPlaylist`
-    - `readPlaylistWith`
-    - `readVideoLengths`
-    - `readVideoLengthsWith`
-    - `searchYouTube`
-    - `searchYouTubeWith`
-    - `VIDEO_LENGTHS_MAX_IDS`
+- Description: Embedded YouTube player the app controls: loadYouTubeIframeApi (the IFrame API, loaded once), <YouTubePlayer controller videoId loop | playlist autoplay audio onReady onPlaying onError onStateChange/> (one video on an optional loop, or a playlist — a video's Mix via youtubeMixList — whose entry playing the state follows: videoId, title, channel, playlist ids and index) bound to a useYouTubePlayer() controller (without controls the iframe takes no pointer and its thumbnail covers it until it first plays, so none of YouTube's chrome shows, and a click opens the video on youtube.com at the playhead) (play, pause, isPlaying, isAdvancing, playRange for one pass then back to the loop, seek — re-cueing a video that has not started rather than starting it — getCurrentTime, getDuration, getPlaybackRate, setPlaybackRate resolving to the rate the video took, next / previous / playAt in a playlist), useYouTubePlayerState, useYouTubePlayhead (one read per animation frame while playing), and createMediaClock (a smoothed, slewed reading of the playhead for something slaved to it). Loops without polling: one timer to the loop's end, reset on every state change. Server-side YouTube: searchYouTube(query, exec) lists YouTube's results for a query (id, title, channel, duration, views, verified, art track) through yt-dlp's flat search, readVideoLengths(ids, exec) how long up to 50 videos are (a flat search for each id, its own page for the few the search does not list; nothing downloaded or played; an unavailable video or a live stream answered as none, with YouTube's reason), and readPlaylist(listId, exec) a playlist's or an album's videos in its order (its own page read flat: id, title, channel, length; up to 500; a list that is gone or private answered as unavailable), from the on-demand `youtube-audio` dependency this plugin owns.
 - Web:
+  - Contributes: `ExternalHosts.Declare` "youtube-embed"
   - Uses:
+    - `framework/browser-server.ExternalHosts`
     - `primitives/css/center.Center`
     - `primitives/css/layer.Layer`
     - `primitives/css/layer.layerClasses`
@@ -287,7 +265,9 @@ calls the controller makes; `@types/youtube` is not a dependency.
     - `YouTubePlayer`
     - `YouTubePlayerNotReadyError`
 - Core:
-  - Uses: `packages/floor-compat.canParseUrl`
+  - Uses:
+    - `integrations/billing.declareBrowserService`
+    - `packages/floor-compat.canParseUrl`
   - Exports (types):
     - `CodeVerdict`
     - `EmbedStatus`
@@ -298,6 +278,7 @@ calls the controller makes; `@types/youtube` is not a dependency.
     - `statusFromOembedCode`
     - `statusFromPlayerCode`
     - `VideoIdSchema`
+    - `youtubeEmbedService`
     - `youtubeListId`
     - `youtubeMixList`
     - `youtubeThumbnailUrl`
@@ -318,6 +299,7 @@ calls the controller makes; `@types/youtube` is not a dependency.
     - `apps/chord/trainer`
     - `apps/chord/video-availability`
     - `apps/jukebox/find-video`
+    - `apps/jukebox/fixtures`
     - `apps/jukebox/library`
     - `apps/jukebox/library-core`
     - `apps/jukebox/listen`
@@ -330,12 +312,34 @@ calls the controller makes; `@types/youtube` is not a dependency.
     - `infra/audio-analysis`
     - `integrations/hooktheory`
     - `integrations/youtube/audio-fetch`
+    - `integrations/youtube/oembed`
     - `integrations/youtube/song-videos`
     - `integrations/youtube/song-videos/youtube-search`
 - Exemptions:
   - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+- Server:
+  - Exports (types):
+    - `PlaylistItem`
+    - `PlaylistOptions`
+    - `PlaylistRead`
+    - `SearchOptions`
+    - `VideoLength`
+    - `VideoLengthsOptions`
+    - `YouTubeSearchResult`
+  - Exports (values):
+    - `PLAYLIST_MAX_ITEMS`
+    - `PlaylistItemSchema`
+    - `PlaylistReadSchema`
+    - `readPlaylist`
+    - `readPlaylistWith`
+    - `readVideoLengths`
+    - `readVideoLengthsWith`
+    - `searchYouTube`
+    - `searchYouTubeWith`
+    - `VIDEO_LENGTHS_MAX_IDS`
 - Sub-plugins:
   - **`audio-fetch`** [test helpers] [exempt] — YouTube audio download: fetchYouTubeAudio(videoId, exec) returns one video's best audio stream as served (webm/opus or m4a, no ffmpeg), downloaded by yt-dlp — JavaScript challenges solved on bun…
+  - **`oembed`** — YouTube's oEmbed endpoint, web half: declares the host a browser host asks it at, from the visitor's browser. YouTube's oEmbed endpoint, server half: checkOembed(videoId) asks whether a video plays…
   - **`song-videos`** [1 sub-plugin] — Which YouTube videos are this song? The SongVideos.Source contribution (a source's find(query, exec) → answered videos | unavailable) and findSongVideos(query, exec): every source asked at once…
 
 <!-- AUTOGENERATED:END -->

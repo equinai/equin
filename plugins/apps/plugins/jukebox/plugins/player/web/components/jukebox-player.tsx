@@ -48,12 +48,7 @@ import {
   usePlayback,
   usePlaybackWrites,
 } from "../internal/playback";
-import {
-  parkingElement,
-  placeStage,
-  setController,
-  stageElement,
-} from "../internal/store";
+import { usePagePlayer } from "../internal/store";
 import { useJukeboxTransport } from "../internal/transport";
 
 /**
@@ -102,6 +97,7 @@ export function JukeboxPlayer({
   // The music button's volume, as YouTube's 0–100 level.
   const audio = { volume: Math.round(gain * 100), muted: false };
   const controller = useYouTubePlayer();
+  const pagePlayer = usePagePlayer();
   const playback = foldResource(usePlayback(), {
     loading: () => null,
     error: (error) => {
@@ -118,19 +114,19 @@ export function JukeboxPlayer({
   const playingRef = useLatestRef(playing);
 
   useEffect(() => {
-    setController(controller);
-    return () => setController(null);
-  }, [controller]);
+    pagePlayer.setController(controller);
+    return () => pagePlayer.setController(null);
+  }, [pagePlayer, controller]);
 
   // The parking spot, on <body> while a player exists. Runs after a video
   // card's own layout effect (a parent's runs last), so a card mounted in the
   // same commit already holds the stage.
   useLayoutEffect(() => {
-    const parking = parkingElement();
+    const parking = pagePlayer.parking();
     document.body.appendChild(parking);
-    if (!stageElement().isConnected) placeStage(parking);
+    if (!pagePlayer.stage().isConnected) pagePlayer.placeStage(parking);
     return () => parking.remove();
-  }, []);
+  }, [pagePlayer]);
 
   const queue = playback?.queue ?? null;
   const entry = queue === null ? null : currentOfWindow(queue);
@@ -438,7 +434,7 @@ export function JukeboxPlayer({
         onError={onError}
       />
     ),
-    stageElement(),
+    pagePlayer.stage(),
   );
 }
 
