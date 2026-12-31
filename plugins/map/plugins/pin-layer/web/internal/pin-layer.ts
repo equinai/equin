@@ -42,21 +42,52 @@ export interface SceneItem {
   lifted: boolean;
 }
 
+interface SurfacePoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * Four places, no three on a line (in Mercator either): where a projection
+ * puts them fixes where it puts everything else, pan, zoom, heading and tilt
+ * included.
+ */
+const REFERENCES: readonly LatLng[] = [
+  { lat: 0, lng: 0 },
+  { lat: 0, lng: 60 },
+  { lat: 50, lng: 10 },
+  { lat: -40, lng: 45 },
+];
+
+/** Where the map stands, as the projection itself answers it. */
+function viewOf(project: LayerFrame["project"]): readonly SurfacePoint[] {
+  return REFERENCES.map(project);
+}
+
+function sameView(
+  a: readonly SurfacePoint[],
+  b: readonly SurfacePoint[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every((p, i) => p.x === b[i]?.x && p.y === b[i]?.y)
+  );
+}
+
 /** What one frame needs from the renderer hosting the layer. */
 export interface LayerFrame {
   /** The surface's size, CSS px. */
   width: number;
   height: number;
   dpr: number;
-  /** A point on the surface, CSS px from its top-left. */
-  project: (position: LatLng) => { x: number; y: number };
   /**
-   * What `project` depends on, as a key: two frames with the same camera
-   * place every position at the same point. A frame with the camera, size,
-   * ratio, text style and scene of the last one drawn is that frame again —
-   * nothing is drawn — and positions are projected once per camera.
+   * A point on the surface, CSS px from its top-left — the only thing a
+   * renderer says about where its map stands. Whether the map moved since the
+   * last frame is read from its answers (`viewOf`), never told beside it: a
+   * second description of the camera can disagree with the one drawn (Google's
+   * `getCenter()` is already the destination while a thrown map still glides).
    */
-  camera: string;
+  project: (position: LatLng) => SurfacePoint;
   tiles: MapTileScheme;
   text: MapTextStyle;
 }
@@ -98,18 +129,18 @@ export class PinLayer {
   /** What the last frame drawn was drawn from (`render` skips its repeat). */
   private drawn: {
     scene: readonly SceneItem[];
-    camera: string;
+    view: readonly SurfacePoint[];
     width: number;
     height: number;
     dpr: number;
     tiles: MapTileScheme;
     text: MapTextStyle;
   } | null = null;
-  /** Each position's point under one camera. */
+  /** Each position's point under one view. */
   private projected: {
-    camera: string;
-    at: Map<LatLng, { x: number; y: number }>;
-  } = { camera: "", at: new Map() };
+    view: readonly SurfacePoint[];
+    at: Map<LatLng, SurfacePoint>;
+  } = { view: [], at: new Map() };
   /** `onScreen()`'s answer for the frame it was worked out for. */
   private listed: {
     of: readonly Placed[];
@@ -148,11 +179,12 @@ export class PinLayer {
 
   render(frame: LayerFrame): void {
     const { width, height, dpr } = frame;
+    const view = viewOf(frame.project);
     const drawn = this.drawn;
     if (
       drawn !== null &&
       drawn.scene === this.scene &&
-      drawn.camera === frame.camera &&
+      sameView(drawn.view, view) &&
       drawn.width === width &&
       drawn.height === height &&
       drawn.dpr === dpr &&
@@ -167,8 +199,8 @@ export class PinLayer {
     // Recorded once the frame is drawn (below): a frame that throws midway
     // is drawn again — and throws again — on its next ask.
     this.drawn = null;
-    if (this.projected.camera !== frame.camera)
-      this.projected = { camera: frame.camera, at: new Map() };
+    if (!sameView(this.projected.view, view))
+      this.projected = { view, at: new Map() };
     const projected = this.projected.at;
     this.painter.begin(width, height, dpr);
     const placed: Placed[] = [];
@@ -250,7 +282,7 @@ export class PinLayer {
     this.placed = placed;
     this.drawn = {
       scene: this.scene,
-      camera: frame.camera,
+      view,
       width,
       height,
       dpr,

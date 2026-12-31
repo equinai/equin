@@ -60,9 +60,12 @@ The only map-vendor code in the repo. Everything else draws maps through
 - **Pins: one canvas** (`components/pin-canvas.tsx`). A single `OverlayView`
   holds a viewport-sized `<canvas data-map-pin-canvas>` in the `overlayLayer`
   pane and repaints it through `map/pin-layer`'s `PinLayer` on every `draw()`
-  (each frame of a zoom) and each `bounds_changed` (a drag, coalesced to one
+  (each frame of a zoom, and of the glide after a drag is let go) and each
+  `bounds_changed` (a drag, coalesced to one
   frame): the canvas sits at the container's top-left in div pixels, each pin
-  is projected with `fromLatLngToContainerPixel`. The plan (`planPins`: spots,
+  is projected with the overlay's own `fromLatLngToDivPixel`. Never place or
+  key anything drawn on `map.getCenter()`: from the release on it is where the
+  glide will END (`e2e/drag-inertia.ts`). The plan (`planPins`: spots,
   clusters, stacking) is recomputed in world pixels at the **plan zoom**
   (`usePlanZoom`: the zoom rounded to a whole level), so a vector map's
   fractional zoom re-plans once per level crossed, never per frame or pan; marks are cached per (pin, scale). **Lifting**: a `pointermove` on the

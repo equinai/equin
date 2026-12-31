@@ -20,15 +20,15 @@ function counting(): { painter: PinPainter; begins: () => number } {
 
 const text: MapTextStyle = { font: "12px a", countFont: "11px a" };
 
-function frame(camera: string): LayerFrame {
+/** A map panned `dx` px. */
+function frame(dx: number): LayerFrame {
   return {
     width: 100,
     height: 80,
     dpr: 2,
     tiles: "light" as LayerFrame["tiles"],
     text,
-    camera,
-    project: () => ({ x: 0, y: 0 }),
+    project: ({ lat, lng }) => ({ x: lng + dx, y: -lat }),
   };
 }
 
@@ -41,15 +41,15 @@ test("a frame drawn again with nothing changed draws nothing", () => {
       throw err;
     },
   );
-  layer.render(frame("c1"));
-  layer.render(frame("c1"));
+  layer.render(frame(0));
+  layer.render(frame(0));
   expect(begins()).toBe(1);
-  // Another camera, another frame.
-  layer.render(frame("c2"));
+  // The projection answers differently (a pan, a frame of a glide): drawn.
+  layer.render(frame(1));
   expect(begins()).toBe(2);
   // A new scene (even an equal one) is drawn.
   layer.setScene([], 2);
-  layer.render(frame("c2"));
+  layer.render(frame(1));
   expect(begins()).toBe(3);
 });
 
@@ -82,9 +82,10 @@ test("a frame that throws midway is drawn again on its next ask", () => {
   (layer as unknown as { scene: unknown }).scene = [item];
   let fail = true;
   const throwing: LayerFrame = {
-    ...frame("c1"),
-    project: () => {
-      if (fail) throw new Error("cannot place");
+    ...frame(0),
+    // The item's own position fails, once the frame has begun.
+    project: (position) => {
+      if (fail && position === item.position) throw new Error("cannot place");
       return { x: 0, y: 0 };
     },
   };

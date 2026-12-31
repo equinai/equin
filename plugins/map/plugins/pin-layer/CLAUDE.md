@@ -29,11 +29,15 @@ into the DOM itself. Plan and measurements:
 
 - `new PinLayer(painter, invalidate, fail)`; `setScene(items, dpr)` with
   `SceneItem { id, position, mark, z, texts, name?, lifted }`; `render(frame)` with
-  `LayerFrame { width, height, dpr, project, camera, tiles, text }`.
-- **A frame is drawn once.** `camera` keys what `project` depends on: a
-  position is projected once per camera (a pin keeps its position object
+  `LayerFrame { width, height, dpr, project, tiles, text }`.
+- **A frame is drawn once.** `project` is the only word on where the map
+  stands: the layer asks it for four fixed places and compares the answers
+  with the last frame's, so there is no camera key to keep in step (Google's
+  `getCenter()` jumps to the destination while a thrown map still glides, and
+  a key built on it froze the pins mid-glide). A
+  position is projected once per view (a pin keeps its position object
   across scenes, so a hover's new scene projects nothing again), and a frame
-  whose camera, size, ratio, tiles, text style and scene equal the last one
+  whose view, size, ratio, tiles, text style and scene equal the last one
   drawn draws nothing — a renderer redrawing every overlay because one was
   added (Google, when a hovered pin is lifted into the DOM) costs nothing.
   `onScreen()` lists the last frame's items with `reachable` (a press at the

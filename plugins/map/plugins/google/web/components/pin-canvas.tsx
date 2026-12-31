@@ -544,16 +544,6 @@ function createCanvasOverlay(
       width,
       height,
       dpr: window.devicePixelRatio,
-      // Everything a container pixel depends on: the camera and the box.
-      camera: [
-        center.lat(),
-        center.lng(),
-        map.getZoom(),
-        map.getHeading() ?? 0,
-        map.getTilt() ?? 0,
-        width,
-        height,
-      ].join(","),
       tiles: GOOGLE_TILES,
       text,
       // Div pixels less the origin: the container pixel, without the
