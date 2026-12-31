@@ -117,6 +117,19 @@ describe("installPressedWatch", () => {
     expect(f.frames.at(-1)!.scrollTop).toBeCloseTo(280);
   });
 
+  it("files a move whose press wrote the URL (a filter kept in the address)", () => {
+    const { row, layout } = fakeLayout();
+    const before = location.href;
+    press(row);
+    release();
+    history.replaceState(null, "", "#filter");
+    layout.scrollTop = 100;
+    frames(1500);
+    history.replaceState(null, "", before);
+    expect(faults).toHaveLength(1);
+    expect(faults[0]!.peak.by).toBeCloseTo(200);
+  });
+
   it("files nothing for a row sliding down with the content's end", () => {
     // A tool card collapsed near the transcript's end
     // (report-1797678793-b5q5ul): what left below the pressed header took

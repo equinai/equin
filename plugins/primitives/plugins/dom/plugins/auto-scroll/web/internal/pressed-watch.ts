@@ -245,7 +245,6 @@ function startWatch(
   // painted after the press, and nothing here reads layout outside
   // `measure`.
   const t0 = performance.now();
-  const href = location.href;
   const x0 = e.clientX;
   const y0 = e.clientY;
   let setup: PressSetup | null = null;
@@ -393,9 +392,11 @@ function startWatch(
     }
     const s = setup;
     if (s === null) throw new Error("PressedWatch: a frame before its setup");
-    // A navigation, a resize or a zoom moves content for reasons of its own.
+    // A resize or a zoom moves content for reasons of its own. The URL
+    // changing does not: a filter or a view is part of the address, and a
+    // press that wrote one moved Places' tag tree by up to 340 px, unfiled
+    // (task-1798712642-6o9lxj). A navigation that scrolls announces itself.
     if (
-      location.href !== href ||
       Math.abs(seen.width - s.width) >= 0.5 ||
       Math.abs(seen.pageHeight - s.pageHeight) >= 0.5 ||
       seen.dpr !== s.dpr
@@ -450,7 +451,7 @@ function startWatch(
  *
  * Not a fault, so never judged: the reader scrolling (wheel, touch, a scroll
  * key, find), a drag, the element leaving or going inert, a navigation (a
- * link pressed, the URL changing, `announceNavigation` on the scroller or one around it), the
+ * link pressed, `announceNavigation` on the scroller or one around it), the
  * scroller's width, the page's height in view (a phone's keyboard) or the
  * zoom changing, a follower at its end (or one around it), and a press
  * on a clipped element that ends fully in view (the browser revealing what

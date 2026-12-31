@@ -112,6 +112,50 @@ describe("Scroll's default keep", () => {
     expect(fresh.scrollTop).toBe(0);
   });
 
+  it("a scroller that stays mounted keeps the reader's offset when its place shows something else and back (a filter in the address)", async () => {
+    const sized = (el: HTMLElement | null) => {
+      if (!el) return;
+      Object.defineProperty(el, "scrollHeight", {
+        configurable: true,
+        value: 2000,
+      });
+      Object.defineProperty(el, "clientHeight", {
+        configurable: true,
+        value: 400,
+      });
+    };
+    const at = (scope: string) => (
+      <KeptPlace scope={scope}>
+        <Scroll keep={site("a.tsx#Tree#0")} ref={sized} />
+      </KeptPlace>
+    );
+    const view = render(at("no-filter"));
+    const scroller = () =>
+      view.container.querySelector<HTMLElement>("[data-scroller]")!;
+    const scrollTo = (top: number) => {
+      scroller().dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+      scroller().scrollTop = top;
+      scroller().dispatchEvent(new Event("scroll"));
+    };
+    scrollTo(600);
+    // A tag picked: another address, the same scroller. Then the reader scrolls.
+    view.rerender(at("tag"));
+    await Promise.resolve();
+    expect(scroller().scrollTop).toBe(600);
+    scrollTo(100);
+    // Unpicked: the first address again, which has an entry (600).
+    view.rerender(at("no-filter"));
+    await Promise.resolve();
+    expect(scroller().scrollTop).toBe(100);
+    // And a return to the place opens where the reader was, not at 600.
+    view.unmount();
+    const back = render(at("no-filter"));
+    await Promise.resolve();
+    expect(
+      back.container.querySelector<HTMLElement>("[data-scroller]")!.scrollTop,
+    ).toBe(100);
+  });
+
   it("a closed place takes its scrollers' offsets with it (forgetKeepScope), the close's own unmount included", async () => {
     const sized = (el: HTMLElement | null) => {
       if (!el) return;

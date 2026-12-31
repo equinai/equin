@@ -83,7 +83,7 @@ export interface KeptScrollOwner {
  * stable across a reload, and `slot` is its entry of view state
  * (`undefined` / `null`: nothing is kept). The offset is saved as the
  * reader scrolls (trailing debounce), when the scroller unmounts and when
- * the page hides. Whenever it mounts with an entry under its key, this keep
+ * the page hides. When it opens with an entry under its key, this keep
  * hands the saved offset to the owner (`restore`, its offset mode — held as
  * content arrives, the browser's anchoring off, until the reader takes over)
  * and only saves. The owner attaches first (`OwnedScrollRoom` attaches it in
@@ -92,6 +92,16 @@ export interface KeptScrollOwner {
  * (the unowned keep that wrote the offset itself went at stage 3,
  * task-1797538775-gp8lt5). A restore is a compensation, not a navigation: it
  * announces nothing.
+ *
+ * **Restored as the scroller opens, never after.** The key says what the
+ * place shows, and it changes under a scroller that stays mounted: a filter
+ * or a view is part of a pane's address. The reader is in that scroller, its
+ * content is still there, and its position is the owner's; so a key change
+ * only moves where the offset is saved (`openedRef`). Until 2026-12-31 it
+ * restored the new key's entry: in Places, a tag picked, the tree scrolled
+ * and the tag unpicked put back the offset the tree had at the pick
+ * (task-1798712642-6o9lxj). A surface whose new address is other content
+ * mounts another scroller for it (`key`), which opens, and restores.
  *
  * On a stick-to-bottom follower's scroller (`useStickyScroll`, always owned:
  * it is the owner's end mode) the follower decides. One that persists keeps
@@ -120,6 +130,13 @@ export function useScrollAcrossReload(
   const [turn, setTurn] = useState(0);
   // How the keeping stops at once when another carrier comes.
   const yieldKeyRef = useRef<(() => void) | null>(null);
+  // The scroller this keep opened, and the key it was last kept under: under
+  // another key it is the same scroller, still open. Null while it is
+  // opening: not kept yet, or its restore still held (the page is loading,
+  // and its address may settle meanwhile).
+  const openedRef = useRef<{ owner: KeptScrollOwner; key: string } | null>(
+    null,
+  );
 
   useLayoutEffect(() => {
     if (!el || key === undefined || slot === null || instances === "one")
@@ -157,7 +174,10 @@ export function useScrollAcrossReload(
     // (StrictMode, a `turn`) is still itself.
     const before = instances === "many" ? succession?.get(key) : undefined;
     if (before !== undefined && before.deref() !== el) slot.clear();
-    const saved = slot.read();
+    const opened = openedRef.current;
+    const rekeyed =
+      opened !== null && opened.owner === owner && opened.key !== key;
+    const saved = rekeyed ? null : slot.read();
     // The follower on this scroller, once it marked it (see watchFollower).
     let follower: FollowerMark | null = null;
     let target = saved !== null && saved.top > 0 ? saved.top : null;
@@ -181,6 +201,7 @@ export function useScrollAcrossReload(
       if (top > 0) slot.write({ top });
       else slot.clear();
     };
+    openedRef.current = target === null ? { owner, key } : null;
     let saveTimer: ReturnType<typeof setTimeout> | null = null;
     const flush = () => {
       if (saveTimer !== null) clearTimeout(saveTimer);
@@ -205,6 +226,7 @@ export function useScrollAcrossReload(
     const stopRestoring = () => {
       if (target === null) return;
       target = null;
+      openedRef.current = { owner, key };
       releaseOwned();
     };
     // The owner holds the offset as content arrives, with the browser's
@@ -229,6 +251,8 @@ export function useScrollAcrossReload(
       window.removeEventListener("pagehide", flush);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
+    // What the reader sees now is this key's offset, whatever it held.
+    if (rekeyed) flush();
     // A reload unmounts nothing: the page hiding is the last chance to save.
     window.addEventListener("pagehide", flush);
     // Standing down: this keep no longer owns the scroller's offset, and
@@ -266,6 +290,7 @@ export function useScrollAcrossReload(
       const restoring = target !== null;
       if (!detached) flush();
       detach();
+      if (restoring) openedRef.current = null;
       if (instances === "many" && !restoring)
         succession?.set(key, new WeakRef(el));
     };

@@ -872,6 +872,20 @@ kept nothing across a reload from e146f4b832 until this
 moves nothing does not end the hold: only what changes the owner's position
 does.
 
+**Restored as the scroller opens, never after.** What the place shows is in
+the key, and it changes under a scroller that stays mounted: a DataView's
+view and unsaved filter are in the pane's address. The reader is in that
+scroller, so a key change only moves where its offset is saved; nothing is
+written. Until 2026-12-31 the new key's entry was restored: a tag picked in
+Places, the tree scrolled, the tag unpicked, and the tree went back to its
+offset at the pick, up to 340 px away (task-1798712642-6o9lxj). It was
+restored only in another document until cc8fd5ef1b4 (2026-12-20). A
+surface whose new address is other content mounts another scroller for it
+(`key`, as Files' listing does). While a restore is still held the scroller
+is still opening: an address settling during the load restores its entry.
+Pinned by css/scroll's `web/__tests__/default-keep.test.tsx` and, in the real
+app, `apps/places/places-map/e2e/tag-unpick-keeps-place.ts`.
+
 **Restored whenever there is an entry.** A scroller that mounts with an entry
 under its key restores it, whoever wrote the entry and when: after a reload,
 when an unloaded tab is shown again, and when a pane that unmounted is
@@ -889,7 +903,7 @@ tells a return from a fresh visit is the key alone:
   where it was left in that tab however it is reached (a link, the launcher);
 - a rewrite in place (`useSetParams`, an `inPlace` open) keeps the uuid and
   changes the address, which is in the key: each address has its own entry,
-  and going back to one in the same instance restores it;
+  for a scroller that opens there; one that stays mounted keeps its offset;
 - a "back" that opens its parent as a NEW instance has a fresh uuid, so the
   top: the fix is in how it navigates (go back to the instance), never here.
 
@@ -998,8 +1012,8 @@ agent drives (plan: `research/2026-12-15-global-single-scroll-owner.md`).
 - **Not judged**: reader input (`reader-input`: gesture, key, find — a new
   press starts the next watch), a drag (> `DRAG_PX` while down, `dragstart`), the
   element leaving (disconnected, no box, `inert` under a modal), a navigation
-  (a link pressed, the URL changing, `announceNavigation` on the scroller or
-  one around it),
+  (a link pressed, `announceNavigation` on the scroller or one around it; not
+  the URL changing, which a filter or a view does too),
   the scroller's width, the page's height in view (a phone's keyboard, so a
   press that opens it is never judged) or
   the zoom changing, a follower at its end (the scroller's own or one
