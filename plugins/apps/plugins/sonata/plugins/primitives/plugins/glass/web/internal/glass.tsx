@@ -15,9 +15,17 @@ export type GlassShape = "pill" | "panel";
  */
 export type GlassTint = "bar" | "deep";
 
+/**
+ * How far it lifts off what is under it: `high` — the long shadow cast on the
+ * dark notes; `low` — a short, faint one that stays at the glass's own edge,
+ * for glass over white paper, which the long one would grey.
+ */
+export type GlassLift = "high" | "low";
+
 export interface GlassProps {
   shape?: GlassShape;
   tint?: GlassTint;
+  lift?: GlassLift;
   className?: string;
   style?: CSSProperties;
   ref?: Ref<HTMLDivElement>;
@@ -35,6 +43,7 @@ export interface GlassProps {
 export function Glass({
   shape = "pill",
   tint = "bar",
+  lift = "high",
   className,
   style,
   ref,
@@ -45,6 +54,7 @@ export function Glass({
       ref={ref}
       data-shape={shape}
       data-tint={tint}
+      data-lift={lift}
       className={cn("sonata-glass", className)}
       style={style}
     >

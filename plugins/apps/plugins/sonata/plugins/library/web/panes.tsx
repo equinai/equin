@@ -35,6 +35,7 @@ import {
   PlayerDisplay,
   PlayerDisplayBinding,
   PlayerTransport,
+  usePlayerView,
 } from "@plugins/apps/plugins/sonata/plugins/player/web";
 import { sonataApp } from "@plugins/apps/plugins/sonata/plugins/shell/core";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
@@ -694,6 +695,8 @@ function ImmersivePlayer({ title }: { title?: ReactNode } = {}) {
   // starts under it, so its first row is never drawn beneath the glass.
   const [capsuleRef, capsuleHeight] = useElementSize((s) => s.height);
   const top = CAPSULE_TOP + capsuleHeight;
+  const { displayId, displays } = usePlayerView();
+  const onPaper = displays.find((d) => d.id === displayId)?.ground === "paper";
   return (
     <Clip className="relative isolate h-full bg-background text-foreground">
       {/* The whole window: a display that bleeds (the piano roll) runs its
@@ -727,7 +730,7 @@ function ImmersivePlayer({ title }: { title?: ReactNode } = {}) {
         layer="float"
         ref={capsuleRef}
       >
-        <Glass tint="deep">
+        <Glass tint="deep" lift={onPaper ? "low" : "high"}>
           <PlayerTransport variant="capsule" />
         </Glass>
       </Placed>

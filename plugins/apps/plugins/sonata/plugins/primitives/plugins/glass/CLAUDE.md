@@ -4,10 +4,11 @@
 
 ## Plugin reference
 
-- Description: The player's one floating surface: <Glass> — a barely translucent, blurred panel with a top sheen and a hairline edge that the toolbar pill, the progression capsule and the section rail all float on over the notes (menus stay the theme's solid popover). A shape (pill / panel) and a tint (the bars' or the progression capsule's deeper glass).
+- Description: The player's one floating surface: <Glass> — a barely translucent, blurred panel with a top sheen and a hairline edge that the toolbar pill, the progression capsule and the section rail all float on over the notes (menus stay the theme's solid popover). A shape (pill / panel) and a tint (the bars' or the progression capsule's deeper glass) and a lift (the long shadow, or a short one over white paper).
 - Web:
   - Uses: `primitives/css/ui-kit.cn`
   - Exports (types):
+    - `GlassLift`
     - `GlassProps`
     - `GlassShape`
     - `GlassTint`

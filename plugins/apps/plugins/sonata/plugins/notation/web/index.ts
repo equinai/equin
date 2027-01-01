@@ -54,6 +54,7 @@ export default {
       label: "Notation",
       icon: sonataIcons.icon("notation"),
       capabilities: [],
+      ground: "paper",
       offeredFor: ({ notation }) =>
         notation.kind === "printed"
           ? "yes"

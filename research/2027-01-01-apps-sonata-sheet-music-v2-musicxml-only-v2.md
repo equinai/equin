@@ -169,7 +169,9 @@ the way (`notation/symbols`, "Explain signs and words").
 look of the panel are Sonata's, as planned. Left on the sheet itself: the paper
 is 24 px narrower beside Sonata's panel, so lines break elsewhere; a page is
 shorter by the height of the player bar; the title is what the song's own file
-says, with no subtitle; the player bar's shadow falls on the top of the paper.
+says, with no subtitle; the scroll bar is the app's own. The user chose to keep
+these (dec-1798838102-6a4ovv). Over the sheet the player bar casts only a short
+shadow, which leaves the paper white.
 
 **Speed**, La Campanella, 1440 px wide, headless Chromium on a loaded machine
 (the prototype blocked its page for up to 4.6 s on opening):

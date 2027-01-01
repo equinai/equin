@@ -9,9 +9,10 @@
   -webkit-backdrop-filter: blur(16px) saturate(1.9);
   backdrop-filter: blur(16px) saturate(1.9);
   border: 1px solid var(--border);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12);
   box-shadow:
     0 16px 44px rgb(0 0 0 / 0.42),
-    inset 0 1px 0 rgb(255 255 255 / 0.12);
+    var(--glass-highlight);
   pointer-events: auto;
 }
 .sonata-glass[data-shape="pill"] {
@@ -25,7 +26,14 @@
   background: rgb(20 20 30 / 0.56);
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
   backdrop-filter: blur(22px) saturate(1.4);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
   box-shadow:
     0 18px 50px rgb(0 0 0 / 0.45),
-    inset 0 1px 0 rgb(255 255 255 / 0.06);
+    var(--glass-highlight);
+}
+/* Over white paper: the shadow ends a few px from the glass. */
+.sonata-glass[data-lift="low"] {
+  box-shadow:
+    0 1px 6px -1px rgb(0 0 0 / 0.35),
+    var(--glass-highlight);
 }

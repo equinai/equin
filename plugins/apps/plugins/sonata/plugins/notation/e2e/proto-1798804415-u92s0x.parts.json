@@ -681,8 +681,31 @@
     },
     {
       "on": "pair",
+      "kind": "user-decided",
+      "reason": "the user keeps the paper 24 px narrower, beside Sonata's own panel; a long sheet's height follows, as its lines break elsewhere",
+      "area": "page",
+      "parts": [
+        "div.page"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 1032 → 1008, height 7473.3 → 8456.5",
+        "width 1032 → 1008, height 1568.2 → 1771.5",
+        "width 1032 → 1008, height 1903.2 → 2142.2",
+        "width 1032 → 1008, height 2606 → 2927.8",
+        "width 1032 → 1008, height 1291.2 → 1428.2",
+        "width 1032 → 1008, height 4311.4 → 4541.3",
+        "width 1032 → 1008, height 6249.4 → 6581.3",
+        "width 1032 → 1008, height 14017.6 → 14434",
+        "width 1032 → 1008, height 21563.7 → 22269.1",
+        "width 1032 → 1008, height 7801.6 → 7996"
+      ],
+      "decision": "dec-1798838102-6a4ovv"
+    },
+    {
+      "on": "pair",
       "kind": "open",
-      "reason": "the user's to settle, recommended to keep: the paper is 24 px narrower beside Sonata's panel and its inner margins differ, so lines break elsewhere and their heights follow; printed titles use the one weight of Edwin there is",
+      "reason": "the user's to settle, recommended to keep: the sheet's inner margins and the heights of its lines differ; printed titles use the one weight of Edwin there is",
       "area": "page",
       "parts": [
         "div.sys",
@@ -707,16 +730,6 @@
         "down 0 → 465.1",
         "icon #6f7c8f → #ffffff",
         "icon #6f7c8f → #0d0c0f",
-        "width 1032 → 1008, height 7473.3 → 8456.5",
-        "width 1032 → 1008, height 1568.2 → 1771.5",
-        "width 1032 → 1008, height 1903.2 → 2142.2",
-        "width 1032 → 1008, height 2606 → 2927.8",
-        "width 1032 → 1008, height 1291.2 → 1428.2",
-        "width 1032 → 1008, height 4311.4 → 4541.3",
-        "width 1032 → 1008, height 6249.4 → 6581.3",
-        "width 1032 → 1008, height 14017.6 → 14434",
-        "width 1032 → 1008, height 21563.7 → 22269.1",
-        "width 1032 → 1008, height 7801.6 → 7996",
         "height 250.7 → 243.1",
         "content inset top 0 → 17.6",
         "width 1032 → 964.4",
@@ -737,14 +750,26 @@
     },
     {
       "on": "pair",
+      "kind": "user-decided",
+      "reason": "the user keeps the paper 24 px narrower, beside Sonata's own panel: the keyboard under each line follows its width",
+      "parts": [
+        "svg.kb (svg)"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 944 → 920"
+      ],
+      "decision": "dec-1798838102-6a4ovv"
+    },
+    {
+      "on": "pair",
       "kind": "open",
-      "reason": "the user's to settle, recommended to keep: the paper is 24 px narrower beside Sonata's panel and its inner margins differ, so lines break elsewhere and their heights follow; printed titles use the one weight of Edwin there is",
+      "reason": "the user's to settle, recommended to keep: the sheet's inner margins and the heights of its lines differ; printed titles use the one weight of Edwin there is",
       "parts": [
         "svg.staff.ink (svg)",
         "div.sys",
         "div.head",
-        "Claude Debussy",
-        "svg.kb (svg)"
+        "Claude Debussy"
       ],
       "aspect": [
         "colour",
@@ -765,24 +790,32 @@
         "width 1280 → 1236, height 276.7 → 278.1",
         "down 34.7 → 12.2",
         "width 1280 → 1236",
-        "width 944 → 920",
         "weight 500 → 400, line height 17.55 → 20.25",
         "content inset left 558.7 → 548"
       ]
     },
     {
       "on": "pair",
-      "kind": "open",
-      "reason": "the user's to settle, recommended to keep: a page is shorter by the height of Sonata's floating player bar, and its margins are drawn by the lines",
+      "kind": "user-decided",
+      "reason": "the user keeps the shorter page: Sonata's floating player bar takes that room",
       "parts": [
         "div.page.full"
       ],
-      "aspect": [
-        "size",
-        "spacing"
-      ],
+      "aspect": "size",
       "against": [
-        "height 820 → 758",
+        "height 820 → 758"
+      ],
+      "decision": "dec-1798838102-6a4ovv"
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: a page's margins are drawn by its lines",
+      "parts": [
+        "div.page.full"
+      ],
+      "aspect": "spacing",
+      "against": [
         "padding top 22 → 0, bottom 26 → 0",
         "across 80 → 44"
       ]
@@ -1087,27 +1120,39 @@
     },
     {
       "on": "pair",
+      "kind": "user-decided",
+      "reason": "the user keeps the sheet without a subtitle: the song files contain none; the matcher pairs the mock's with the title",
+      "area": "page",
+      "parts": [
+        "WoO 59",
+        "Op. 9 No. 2"
+      ],
+      "aspect": "label",
+      "against": [
+        "\"WoO 59\" → \"Für Elise in A Minor\"",
+        "\"Op. 9 No. 2\" → \"Nocturne Op.9 No.2\""
+      ],
+      "decision": "dec-1798838102-6a4ovv"
+    },
+    {
+      "on": "pair",
       "kind": "open",
-      "reason": "the user's to settle, recommended to keep: title and composer are what the song's own file says; the mock types its own, with a catalogue number the files lack",
+      "reason": "the user's to settle, recommended to keep: title and composer are what the song's own file says; the mock types its own",
       "area": "page",
       "parts": [
         "Für Elise",
-        "WoO 59",
-        "Op. 9 No. 2",
         "Frédéric Chopin"
       ],
       "aspect": "label",
       "against": [
         "\"Für Elise\" → \"Für Elise in A Minor\"",
-        "\"WoO 59\" → \"Für Elise in A Minor\"",
-        "\"Op. 9 No. 2\" → \"Nocturne Op.9 No.2\"",
         "\"Frédéric Chopin\" → \"Fredrik Chopin\""
       ]
     },
     {
       "on": "pair",
       "kind": "open",
-      "reason": "the user's to settle, recommended to keep: a page is shorter by the height of Sonata's floating player bar, and its margins are drawn by the lines",
+      "reason": "the user's to settle, recommended to keep: a page's margins are drawn by its lines",
       "area": "floating panel",
       "parts": [
         "div.page.full"
@@ -1790,14 +1835,16 @@
     {
       "on": "token-group",
       "group": "scrollbar",
-      "kind": "open",
-      "reason": "the user's to settle, recommended to keep: Sonata's theme leaves the scroll bar at the app's default in every one of its panes; the mock has the browser's"
+      "kind": "user-decided",
+      "reason": "the user keeps the app's own scroll bar: it matches the rest of the app",
+      "decision": "dec-1798838102-6a4ovv"
     },
     {
       "on": "mock",
       "mock": ".head p",
-      "kind": "open",
-      "reason": "the user's to settle, recommended to keep: the mock types a subtitle under each title, which the songs' files do not have"
+      "kind": "user-decided",
+      "reason": "the user keeps the sheet without a subtitle: the song files contain none",
+      "decision": "dec-1798838102-6a4ovv"
     }
   ]
 }

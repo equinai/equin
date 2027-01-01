@@ -54,6 +54,10 @@ export const SonataPlayer = {
        *  `cover`), reading `useDisplayCover` to keep its content beside it.
        *  Without it the display is laid out beside the cover. */
       bleed?: boolean;
+      /** What the display is drawn on, for a host choosing how its floating
+       *  chrome lifts off it: absent, the player's own dark ground; `paper`, a
+       *  white sheet, which a deep shadow would grey. */
+      ground?: "paper";
       /** Whether the display can show `song`; absent, it shows any. A song it
        *  does not show has no button for it in the picker, and a pick of it
        *  (a link's, or one kept from the last song) shows the default lens. */
