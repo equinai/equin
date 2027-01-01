@@ -240,7 +240,18 @@ export async function readInboxRows(
   return rows.map((r) => toRow(deploymentId, r));
 }
 
-/** A deployment's messages grouped by one field: count desc, then value. */
+/** A grouping's order: by count — no field of a message is a number to total. */
+function groupOrderSql(q: GroupQuery): SQL {
+  const [measure, direction] = q.order;
+  if (measure !== "count") {
+    throw new Error(
+      `deploy-site-messages.inbox: a grouping is ordered by count, not ${measure}`,
+    );
+  }
+  return direction === "desc" ? desc(count()) : asc(count());
+}
+
+/** A deployment's messages grouped by one field: by count, then value. */
 export function readInboxGroups(
   tx: Reader,
   deploymentId: string,
@@ -260,7 +271,7 @@ export function readInboxGroups(
       .from(siteMessages)
       .where(whereSql(deploymentId, q.where))
       .groupBy(createdAtMs)
-      .orderBy(desc(count()), sql`1 NULLS LAST`)
+      .orderBy(groupOrderSql(q), sql`1 NULLS LAST`)
       .limit(q.limit);
   }
   const target = groupTarget(deploymentId, q.groupBy);
@@ -269,7 +280,7 @@ export function readInboxGroups(
     .from(siteMessages)
     .where(whereSql(deploymentId, q.where))
     .groupBy(target)
-    .orderBy(desc(count()), sql`1 NULLS LAST`)
+    .orderBy(groupOrderSql(q), sql`1 NULLS LAST`)
     .limit(q.limit);
 }
 

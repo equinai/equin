@@ -486,6 +486,7 @@ describe("groups codec", () => {
     expect(groups.decode(params)).toEqual({
       groupBy: "enabled",
       limit: 50,
+      order: ["count", "desc"],
       where: { column: "status", op: "ne", operand: "idle" },
     });
   });
@@ -504,10 +505,39 @@ describe("groups codec", () => {
     expect(() =>
       groups.encode({
         groupBy: "status",
-        // @ts-expect-error — a grouping has a fixed order
+        // @ts-expect-error — a grouping is ordered by its own numbers
         orderBy: [["name", "asc"]],
       }),
-    ).toThrow(/fixed order/);
+    ).toThrow(/ordered by one of its own numbers/);
+  });
+
+  it("a total and an order: canonical, and the default order spells nothing", () => {
+    const bare = groups.encode({ groupBy: "status" });
+    expect(
+      groups.encode({ groupBy: "status", orderBy: [["count", "desc"]] }),
+    ).toEqual(bare);
+    const least = groups.encode({
+      groupBy: "status",
+      orderBy: [["count", "asc"]],
+    });
+    expect(least).toEqual({ ...bare, order: '[["count","asc"]]' });
+    expect(groups.decode(least).order).toEqual(["count", "asc"]);
+    expect(groups.decode(bare).order).toEqual(["count", "desc"]);
+    // Ordered by a total that is not named, or totalling a text column.
+    expect(() =>
+      groups.encode({ groupBy: "status", orderBy: [["sum", "desc"]] }),
+    ).toThrow(/must name the column it totals/);
+    expect(() => groups.encode({ groupBy: "status", sum: "status" })).toThrow(
+      /not a filterable number column/,
+    );
+    for (const params of [
+      { ...bare, sum: "status" },
+      { ...bare, order: '[["count","desc"]]' },
+      { ...bare, order: '[["sum","desc"]]' },
+      { ...bare, order: "count" },
+    ]) {
+      expect(() => groups.decode(params)).toThrow(/decodeGroups|sum|ordered/);
+    }
   });
 
   it("decode rejects undeclared columns, bad limits, unknown params and non-canonical spellings", () => {
@@ -527,7 +557,7 @@ describe("groups codec", () => {
         limit: "50",
         order: '[["name","asc"]]',
       }),
-    ).toThrow(/unknown param "order"/);
+    ).toThrow(/ordered by one of its own numbers/);
     expect(() =>
       groups.decode({ groupBy: "status", limit: "50", where: '{"and":[]}' }),
     ).toThrow(/absent filter/);

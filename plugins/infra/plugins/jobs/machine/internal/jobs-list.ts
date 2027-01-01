@@ -211,6 +211,8 @@ function untilSql(cut: LiveCutKey, desc: boolean): SQL {
 const GroupRowSchema = z.object({
   value: z.union([z.string(), z.number(), z.null()]),
   count: z.number(),
+  /** Selected exactly when the grouping totals a column. */
+  sum: z.number().optional(),
 });
 
 /** Each groupable field of `jobs`, as the SQL over `r` reads it. */
@@ -253,14 +255,22 @@ export function graphileJobReads(
     },
     async groups(q: JobsGroupQuery) {
       const target = GROUP_TARGETS[q.groupBy];
+      const [measure, direction] = q.order;
+      const total =
+        q.sum === undefined
+          ? sql``
+          : sql`, coalesce(sum(${FILTER_TARGETS[q.sum]}), 0)::float8 AS sum`;
+      const by = sql.raw(
+        `${measure === "sum" ? "3" : "count(*)"} ${direction === "desc" ? "DESC" : "ASC"}`,
+      );
       return executeRows(db, {
         label: "jobs.groups",
         row: GroupRowSchema,
-        query: sql`SELECT ${target} AS value, count(*)::int AS count
+        query: sql`SELECT ${target} AS value, count(*)::int AS count${total}
           FROM ${jobsRelation}
           WHERE ${whereSql(q.where)}
           GROUP BY 1
-          ORDER BY count(*) DESC, 1 NULLS LAST
+          ORDER BY ${by}, 1 NULLS LAST
           LIMIT ${q.limit}`,
       });
     },

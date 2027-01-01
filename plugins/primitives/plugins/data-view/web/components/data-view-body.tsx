@@ -90,6 +90,13 @@ import { useGroupingRegistry } from "../grouping-slot";
 import { useLiveSource, type SourceView } from "../internal/live-source";
 import { groupDirection } from "../internal/group-direction";
 import {
+  groupSortChoices,
+  groupSortSupport,
+  resolveGroupSort,
+  type GroupSortView,
+} from "../internal/group-sort";
+import { useResolveDirectionLabels } from "../internal/use-direction-labels";
+import {
   unavailableRules,
   UnavailableFilterRuleError,
 } from "../internal/live-filter";
@@ -111,6 +118,7 @@ import { useGroupingClock } from "../internal/use-grouping-clock";
 import { bodyRowMatcher, useRowFilter } from "../internal/use-row-filter";
 import { searchesSomething, useRowMatcher } from "../internal/use-flat-rows";
 import { useFieldIdentities } from "../internal/use-field-identities";
+import { resolveFieldKind } from "@plugins/fields/core";
 import {
   isGroupableField,
   isMultiValuedGroup,
@@ -957,14 +965,101 @@ function DataViewBodyInner<TRow>(
   // The user's date formatter, for the bucket labels a date grouping writes.
   const format = useDateFormatter();
   const collapsedSections = viewModel.collapsedSectionsFor(activeViewId);
+  // Which orders the groups can take ("Sort groups"), and the one in effect.
+  // Resolved once: the setting, the live read and every view follow this one
+  // answer, so an order the rows cannot give (a field gone, a count over a
+  // loaded prefix) is dropped everywhere at once, never applied half-right.
+  const groupRule = activeState.groupBy;
+  const groupRuleField =
+    groupRule === undefined
+      ? undefined
+      : (fields as FieldDef<unknown>[]).find((f) => f.id === groupRule.fieldId);
+  const foldsByField = activeState.fold?.by !== undefined;
+  const rowsWhole = liveSource == null && heldPaging === undefined;
+  const directionLabelsOf = useResolveDirectionLabels();
+  // Which end of a bucket's ordinal the sections read from: the direction of the
+  // view's own sort ON THE GROUPED FIELD, so "Upcoming" (startsAt asc) reads
+  // Today → Tomorrow → Later, and "All" (startsAt desc) reads newest first.
+  //
+  // It reads `activeState.sort` and NOT `effectiveState.sort`, which a
+  // live source zeroes out (the SQL already sorted) — the views can
+  // therefore no longer see the direction themselves, which is exactly why this
+  // is computed here and threaded down.
+  //
+  // With no sort of its own, a live view is in its collection's default order
+  // (`live-source.tsx`), so the grouped field's direction there is the one
+  // its rows arrive in — a mail list (date desc) reads Today first.
+  const ownGroupOrder: "asc" | "desc" =
+    groupRule === undefined
+      ? "asc"
+      : groupDirection(
+          // A fixed-order source reads in its default order whatever is saved.
+          liveSource?.fixedOrder != null ? [] : activeState.sort,
+          { fieldId: groupRule.fieldId },
+          liveSource === undefined
+            ? undefined
+            : {
+                orderBy: liveSource.collection.window.window.defaultOrderBy,
+                column: groupRuleField?.column?.name ?? groupRule.fieldId,
+              },
+        );
+  const groupSort = useMemo((): GroupSortView | null => {
+    if (groupRule === undefined || groupRuleField === undefined) return null;
+    const grouping = groupingRegistry.resolve(
+      groupRuleField.type ?? "text",
+      groupRule.groupingId,
+    );
+    const choices = groupSortChoices({
+      field: groupRuleField,
+      grouping,
+      fields: fields as FieldDef<unknown>[],
+      support: groupSortSupport({
+        plan: livePlan as LiveFieldPlan<unknown> | null,
+        field: groupRuleField,
+        grouping,
+        rowsWhole,
+        foldsByField,
+      }),
+      ownDirection: ownGroupOrder,
+      kindOf: (f) => resolveFieldKind(f.type ?? "text", fieldIdentities),
+      directionLabelsOf,
+    });
+    return choices === null ? null : resolveGroupSort(groupRule.sort, choices);
+  }, [
+    groupRule,
+    groupRuleField,
+    groupingRegistry,
+    fields,
+    livePlan,
+    rowsWhole,
+    foldsByField,
+    ownGroupOrder,
+    fieldIdentities,
+    directionLabelsOf,
+  ]);
+  // The end the sections read their own order from: the one picked for the
+  // groups, else the view's.
+  const groupOrder =
+    groupSort?.active.key === "field" ? groupSort.direction : ownGroupOrder;
+  // The view's state with the group order in effect: what is read and drawn.
+  const appliedState = useMemo((): ViewState => {
+    if (groupRule === undefined) return activeState;
+    const sort = groupSort?.active.rule(groupSort.direction);
+    if (sort === undefined && groupRule.sort === undefined) return activeState;
+    const { sort: _stored, ...own } = groupRule;
+    return {
+      ...activeState,
+      groupBy: sort === undefined ? own : { ...own, sort },
+    };
+  }, [activeState, groupRule, groupSort]);
   // A fixed-order source reads in its collection's default order whatever
   // sort a view was saved with.
   const liveState = useMemo(
     () =>
-      liveSource?.fixedOrder != null && activeState.sort.length > 0
-        ? { ...activeState, sort: [] }
-        : activeState,
-    [liveSource, activeState],
+      liveSource?.fixedOrder != null && appliedState.sort.length > 0
+        ? { ...appliedState, sort: [] }
+        : appliedState,
+    [liveSource, appliedState],
   );
   // A headed fold: the live read folds (`FoldByHeadRule`) unless it searches.
   const foldHeadBy = headedFold?.by;
@@ -1012,7 +1107,7 @@ function DataViewBodyInner<TRow>(
     collection: liveSource?.collection ?? null,
     plan: livePlan,
     fields,
-    state: activeState,
+    state: appliedState,
     resolveOperatorSet,
     resolveGrouping: groupingRegistry.resolve,
     now,
@@ -1180,35 +1275,6 @@ function DataViewBodyInner<TRow>(
   const activeSupportsGroupBy =
     activeInstance.viewType.supportsGroupBy !== false;
 
-  // Which end of a bucket's ordinal the sections read from: the direction of the
-  // view's own sort ON THE GROUPED FIELD, so "Upcoming" (startsAt asc) reads
-  // Today → Tomorrow → Later, and "All" (startsAt desc) reads newest first, with
-  // no second config axis.
-  //
-  // It reads `activeState.sort` and NOT `effectiveState.sort`, which a
-  // live source zeroes out (the SQL already sorted) — the views can
-  // therefore no longer see the direction themselves, which is exactly why this
-  // is computed here and threaded down.
-  //
-  // With no sort of its own, a live view is in its collection's default order
-  // (`live-source.tsx`), so the grouped field's direction there is the one
-  // its rows arrive in — a mail list (date desc) reads Today first.
-  const groupedFieldId = activeState.groupBy?.fieldId;
-  const groupOrder: "asc" | "desc" =
-    groupedFieldId === undefined
-      ? "asc"
-      : groupDirection(
-          liveState.sort,
-          groupedFieldId,
-          liveSource === undefined
-            ? undefined
-            : {
-                orderBy: liveSource.collection.window.window.defaultOrderBy,
-                column:
-                  fields.find((f) => f.id === groupedFieldId)?.column?.name ??
-                  groupedFieldId,
-              },
-        );
   // The `Grouping` registry read, likewise once per surface: the toolbar's
   // group-by control asks "which fields can group?" through it (the settings
   // contribution's `isApplicable` is a pure function and cannot read a slot).
@@ -1443,7 +1509,7 @@ function DataViewBodyInner<TRow>(
   // search is typed, absent in a view without fold lines), not the stored one.
   const readFields = fieldsReadByView(
     fields as FieldDef<unknown>[],
-    activeState,
+    appliedState,
     fold,
   );
   // In memory, a row whose value of such a field is read on its own and not
@@ -1482,9 +1548,9 @@ function DataViewBodyInner<TRow>(
   const effectiveState = useMemo<ViewState>(
     () =>
       serverOrdered
-        ? { ...activeState, sort: [], filter: null, query: "", fold }
-        : { ...activeState, fold },
-    [serverOrdered, activeState, fold],
+        ? { ...appliedState, sort: [], filter: null, query: "", fold }
+        : { ...appliedState, fold },
+    [serverOrdered, appliedState, fold],
   );
   // What renders in place of the view, if anything: server error > failed
   // read > failed field > loading > pending field > the view (see
@@ -1550,6 +1616,10 @@ function DataViewBodyInner<TRow>(
     readiness,
     rowOrder: rowOrderState,
     readFields,
+    orderedByOptionsOf:
+      activeSupportsGroupBy && groupRuleField?.optionOrder === "manual"
+        ? groupRuleField
+        : null,
     unavailable,
     deferredComplete,
   });
@@ -2240,6 +2310,7 @@ function DataViewBodyInner<TRow>(
           activeSlots: activeInstance.viewType.slots,
           groupableField,
           offersGrouping,
+          groupSort,
           activeSupportsSort,
           activeSupportsManualOrder,
           manualOrderOverridden,
@@ -2252,7 +2323,7 @@ function DataViewBodyInner<TRow>(
             (readiness === undefined || readiness.status === "ready")
               ? effectiveRows
               : null,
-          rowsWhole: props.source == null && heldPaging === undefined,
+          rowsWhole,
           rowsPending: notKnown.length > 0,
           expandAll,
           promotedSettings,

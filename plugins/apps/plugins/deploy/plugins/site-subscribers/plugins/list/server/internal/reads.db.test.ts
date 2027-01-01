@@ -177,6 +177,7 @@ describe("the subscribers window", () => {
     expect(
       await readListGroups(t.db, DEPLOYMENT, {
         groupBy: "status",
+        order: ["count", "desc"],
         limit: 10,
         where: where(),
       }),
@@ -188,6 +189,7 @@ describe("the subscribers window", () => {
     expect(
       await readListGroups(t.db, DEPLOYMENT, {
         groupBy: "spamReason",
+        order: ["count", "desc"],
         limit: 10,
         where: where(),
       }),
@@ -198,6 +200,7 @@ describe("the subscribers window", () => {
     expect(
       await readListGroups(t.db, DEPLOYMENT, {
         groupBy: "createdAt",
+        order: ["count", "desc"],
         limit: 1,
         where: where(),
       }),

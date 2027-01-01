@@ -507,7 +507,7 @@ export type ServeExternalWindowOptions<
     q: LiveDecodedQuery<S>,
     read: LiveSourceRead,
   ) => Answer<readonly Row[]>;
-  /** The values `q.groupBy` takes over the rows matching `q.where`, with counts — count descending, then value; at most `q.limit`. Absent: `:groups` is not served. */
+  /** The values `q.groupBy` takes over the rows matching `q.where`, with counts (and each group's total of `q.sum`, when it names a column) — ordered by `q.order`, then value; at most `q.limit`. Absent: `:groups` is not served. */
   groups?: (
     q: LiveDecodedGroupQuery<keyof F & string>,
     read: LiveSourceRead,
@@ -1674,8 +1674,9 @@ export function compileExternalCollection(
 
 /**
  * A grouping's answer, checked: at most `q.limit` groups, each a value the
- * row field can hold (NULL its own group) and a positive count, count
- * descending — the order a table's grouping has.
+ * row field can hold (NULL its own group) and a positive count, a finite
+ * total exactly when the query sums a column, in the query's order — the
+ * order a table's grouping has.
  */
 function checkedGroups(
   fail: (message: string) => never,
@@ -1692,17 +1693,29 @@ function checkedGroups(
   }
   const field = collection.row.shape[q.groupBy] as
     { safeParse(v: unknown): ZodSafeParse } | undefined;
-  let previous = Number.POSITIVE_INFINITY;
+  const [measure, direction] = q.order;
+  let previous: number | null = null;
   return groups.map((g, i) => {
     if (!Number.isSafeInteger(g.count) || g.count <= 0) {
       fail(
         `groups(q) group ${i}: count ${JSON.stringify(g.count)} is not a positive count.`,
       );
     }
-    if (g.count > previous) {
-      fail(`groups(q) is not ordered count descending (group ${i}).`);
+    if ((q.sum !== undefined) !== Number.isFinite(g.sum)) {
+      fail(
+        `groups(q) group ${i}: sum ${JSON.stringify(g.sum)} ${q.sum === undefined ? "for a query that sums nothing" : `is not a total of "${q.sum}"`}.`,
+      );
     }
-    previous = g.count;
+    const at = measure === "sum" ? g.sum! : g.count;
+    if (
+      previous !== null &&
+      (direction === "desc" ? at > previous : at < previous)
+    ) {
+      fail(
+        `groups(q) is not ordered by ${measure} ${direction === "desc" ? "descending" : "ascending"} (group ${i}).`,
+      );
+    }
+    previous = at;
     if (g.value !== null && field !== undefined) {
       const parsed = field.safeParse(g.value);
       if (!parsed.success) {
@@ -1711,7 +1724,11 @@ function checkedGroups(
         );
       }
     }
-    return { value: g.value, count: g.count };
+    return {
+      value: g.value,
+      count: g.count,
+      ...(g.sum === undefined ? {} : { sum: g.sum }),
+    };
   });
 }
 

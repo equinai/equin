@@ -80,6 +80,7 @@ export type {
   GroupingPlanContext,
   GroupBucket,
   GroupByRule,
+  GroupSort,
 } from "../core";
 export { DataViewSlots } from "./slots";
 export {

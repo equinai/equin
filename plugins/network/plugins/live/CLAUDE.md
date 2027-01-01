@@ -529,10 +529,16 @@ state or limit change.
   options — `LiveListReadOptions` vs `LivePagesOptions` — pick the result).
   On any other read (id, ids, grouping, count) it throws; `include:
   "ancestors"` takes it. Test: `web/__tests__/use-live-reset-key.test.tsx`.
-- **Grouping** `{ groupBy, where?, limit? }` → `LiveListResult<{ value: V |
-  null; count }>`. `groupBy` is a filterable `text` / `number` / `boolean`
-  column. Ordered count desc then value; NULL is its own group (`{ isEmpty:
-  true }`). `orderBy` is a tsc error. Default limit 50, max `LIST_MAX`; the one
+- **Grouping** `{ groupBy, where?, sum?, orderBy?, limit? }` →
+  `LiveListResult<{ value: V | null; count; sum? }>`. `groupBy` is a
+  filterable `text` / `number` / `boolean` column; NULL is its own group
+  (`{ isEmpty: true }`). `sum` names a filterable `number` column each group
+  totals (NULLs as 0; `sum` is on the group exactly when asked for).
+  `orderBy` is one of the group's own numbers, `[["count" | "sum", "asc" |
+  "desc"]]` (default count desc; the value breaks ties, NULL last) — so
+  `limit` keeps the first groups in that order; a column there is a tsc
+  error. An external collection's `groups(q)` answers `q.order` / `q.sum`
+  itself, and is checked against them. Default limit 50, max `LIST_MAX`; the one
   read whose `loadMore()` reloads one tuple at a larger limit. To keep every
   chip visible while one is picked, leave the grouped column out of `where`.
 - **Total** `{ count: true, where? }` → `ResourceResult<number>`; `null` reads
@@ -1834,7 +1840,8 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
 - Window: `{ limit; where?; order?; after?; until? }` — `where` the filter's
   `encodeFilter`, `order` canonical JSON, cuts verbatim `$key`s; each present
   only when non-default (default window stays `{ limit: "100" }`).
-- Groups: `{ groupBy; limit; where? }`.
+- Groups: `{ groupBy; limit; where?; sum?; order? }` (`order` canonical JSON,
+  absent for count desc).
 - `all`: `{}` (any param is `contract-mismatch`); scoped: exactly the `by`
   fields.
 - Typed-query value (and a paged value's meta): `{ q }`. Paged value: `{ q;
@@ -2098,6 +2105,8 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `LiveGroupableColumn`
     - `LiveGroupableDomain`
     - `LiveGroupCodec`
+    - `LiveGroupMeasure`
+    - `LiveGroupOrder`
     - `LiveGroupParams`
     - `LiveGroupQuery`
     - `LiveGroupsDescriptor`

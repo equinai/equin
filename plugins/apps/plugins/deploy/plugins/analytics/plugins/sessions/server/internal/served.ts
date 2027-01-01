@@ -191,7 +191,7 @@ export const deploymentSessionsServed = serveCollection(deploymentSessions, {
     return rows.flat();
   },
   groups: async (q) => {
-    const { groupBy } = q;
+    const { groupBy, sum } = q;
     if (groupBy === "deploymentId")
       throw new Error(
         "deploy-analytics.sessions: grouping by site has no meaning — every read is one site's",
@@ -202,6 +202,9 @@ export const deploymentSessionsServed = serveCollection(deploymentSessions, {
         where,
         filterable: VISIT_FILTERABLE,
         groupBy,
+        // The scope is text, so the codec takes no total of it.
+        ...(sum === undefined || sum === "deploymentId" ? {} : { sum }),
+        order: q.order,
         limit: q.limit,
       }),
     );

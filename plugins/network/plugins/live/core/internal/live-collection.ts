@@ -166,7 +166,8 @@ export interface LiveGroupCodec<F> {
     query: LiveGroupQuery<
       LiveQueryFilterable<F, Cols>,
       LiveQueryGroupable<F, Cols>,
-      LiveQueryWhere<F, Cols>
+      LiveQueryWhere<F, Cols>,
+      LiveQueryGroupable<F, Cols>
     > & { readonly columns?: Cols },
   ) => LiveGroupParams;
   /**
@@ -1771,6 +1772,8 @@ function fullCollection<Row, F, S extends string>(
       z.object({
         value: z.union([z.string(), z.number(), z.boolean()]).nullable(),
         count: z.number().int().nonnegative(),
+        // Present exactly when the query totals a column.
+        sum: z.number().optional(),
       }),
     ),
     groups: groupCodec,

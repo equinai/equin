@@ -93,6 +93,7 @@ function spec(
         groupBy: p.order ?? "label",
         arms: new Set(p.kinds ? p.kinds.split(",") : ["a", "b"]),
         whereOf: () => undefined,
+        order: ["count", "desc"],
         limit: 5,
         check: () => {},
         now: null,

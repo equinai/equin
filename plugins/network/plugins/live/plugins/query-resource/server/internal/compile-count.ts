@@ -59,6 +59,8 @@ export function compileCountQuery<P extends ResourceParams>(
       query: (params) => ({
         column: sql`NULL`,
         where: spec.query(params).where,
+        // One group: no order to speak of.
+        order: ["count", "desc"],
         limit: 1,
         check: () => {},
       }),

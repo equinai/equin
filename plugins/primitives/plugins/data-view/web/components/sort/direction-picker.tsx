@@ -22,6 +22,8 @@ const arrowUpwardIcon = symbol("arrow-upward");
 export function DirectionPicker(props: {
   value: "asc" | "desc";
   labels: { asc: string; desc: string };
+  /** What the trigger is called; default: the sort's direction. */
+  label?: string;
   onChange: (direction: "asc" | "desc") => void;
 }): ReactNode {
   const asc = props.value === "asc";
@@ -32,7 +34,7 @@ export function DirectionPicker(props: {
       <DropdownMenuTrigger
         render={
           <ControlPanel.Field
-            aria-label="Sort direction"
+            aria-label={props.label ?? "Sort direction"}
             icon={
               asc ? (
                 <Icon icon={arrowUpwardIcon} />

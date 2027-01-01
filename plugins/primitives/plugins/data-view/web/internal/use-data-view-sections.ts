@@ -33,6 +33,7 @@ import { useFlatRows } from "./use-flat-rows";
 import { useReportSectionTally } from "./section-tally";
 import { makeSortComparator } from "./sort-rows";
 import { foldSections, makeFoldKeep } from "./fold-sections";
+import { sortSections } from "./sort-sections";
 import {
   foldByValue,
   foldGroupingOf,
@@ -1123,11 +1124,18 @@ export function useDataViewSections<TRow>(
     if (manualRank) sections = orderSectionsByRank(sections, manualRank);
     // Collapse aggregate groups within each (already-ordered) section.
     if (aggregate) sections = aggregateSections(sections, aggregate);
-    // Hang the attached rows under their parent's (ordered, aggregated) entry,
-    // before the fold, so a fold keeps a parent whose child is selected.
     // A row placed in several sections counts once (the tally, a parent's
     // roll-up): counted here, before a fold takes entries out.
     const placedRows = countPlacedRows(sections);
+    // The groups' chosen order, over what each group now holds.
+    sections = sortSections(sections, groupBy?.sort, {
+      fields,
+      placed: placedRows,
+      sectioning,
+      rowsComplete,
+    });
+    // Hang the attached rows under their parent's (ordered, aggregated) entry,
+    // before the fold, so a fold keeps a parent whose child is selected.
     if (attach && resolved) {
       sections = hangAttached(sections, resolved, {
         attach,

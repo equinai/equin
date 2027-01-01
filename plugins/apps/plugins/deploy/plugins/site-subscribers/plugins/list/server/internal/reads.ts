@@ -232,7 +232,18 @@ export async function readListRows(
   return rows.map((r) => toRow(deploymentId, r));
 }
 
-/** A deployment's subscribers grouped by one field: count desc, then value. */
+/** A grouping's order: by count — no field of a subscriber is a number to total. */
+function groupOrderSql(q: GroupQuery): SQL {
+  const [measure, direction] = q.order;
+  if (measure !== "count") {
+    throw new Error(
+      `deploy-site-subscribers.list: a grouping is ordered by count, not ${measure}`,
+    );
+  }
+  return direction === "desc" ? desc(count()) : asc(count());
+}
+
+/** A deployment's subscribers grouped by one field: by count, then value. */
 export function readListGroups(
   tx: Reader,
   deploymentId: string,
@@ -249,7 +260,7 @@ export function readListGroups(
     .from(siteSubscribers)
     .where(whereSql(deploymentId, q.where))
     .groupBy(target)
-    .orderBy(desc(count()), sql`1 NULLS LAST`)
+    .orderBy(groupOrderSql(q), sql`1 NULLS LAST`)
     .limit(q.limit);
 }
 

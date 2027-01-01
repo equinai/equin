@@ -86,6 +86,8 @@ export const enumGroupings: FieldGrouping[] = [
     id: "value",
     label: "Value",
     oneBucketPerValue: true,
+    // The options' order, declared by the code unless the user arranges them.
+    ownOrder: (field) => field.optionOrder ?? "declared",
     plan: planEnumBuckets,
   },
 ];

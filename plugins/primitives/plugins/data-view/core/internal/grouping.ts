@@ -1,4 +1,4 @@
-import type { FieldDef, FieldValue } from "./types";
+import type { FieldDef, FieldValue, SortRule } from "./types";
 import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/core";
 import type { IconRef } from "@plugins/ui/plugins/icons/core";
 import type { ColorTokenRef } from "@plugins/ui/plugins/tokens/plugins/color-ref/core";
@@ -27,6 +27,24 @@ export interface FieldGrouping {
    * not a function SQL can order by, so it never declares this.
    */
   readonly oneBucketPerValue?: true;
+  /**
+   * What this grouping's own section order (`GroupBucket.order`) says about
+   * the grouped field — asked of the field, since its declarations can decide.
+   * It is what the "Sort groups" setting calls that order, and which other
+   * orders it offers beside it:
+   *
+   * - `manual` — the order the user arranged (a tag tree, a field with
+   *   `optionOrder: "manual"`): it has one reading, no direction;
+   * - `declared` — an order the code declares (an enum's options, a
+   *   `valueOrder`);
+   * - `value` — the values as they compare (text alphabetically, numbers,
+   *   No before Yes);
+   * - `time` — chronological: the only order a date grouping has, so no other
+   *   is ever offered and a stored one is ignored.
+   */
+  readonly ownOrder: (
+    field: FieldDef<unknown>,
+  ) => "manual" | "declared" | "value" | "time";
   /**
    * Each bucket is a contiguous interval of the field's value order, and a
    * bucket's `order` ascends with the value (a date by day, week, month, year
@@ -184,7 +202,33 @@ export interface FieldGroupingSet {
 export interface GroupByRule {
   readonly fieldId: string;
   readonly groupingId: string;
+  /** How the groups are ordered; absent = the grouping's own order. */
+  readonly sort?: GroupSort;
 }
+
+/**
+ * The order of a view's groups ("Sort groups"), over the vocabulary a row
+ * sort has (a field, a direction). The "None" group stays last in every one,
+ * and groups that tie keep the grouping's own order.
+ *
+ * - `field` — the grouping's own order read from a chosen end. Stored only
+ *   for the end the view would not read it from by itself (`groupDirection`):
+ *   the own order, as it comes, is an absent `sort`.
+ * - `label` — alphabetically, by what the group headers say.
+ * - `count` — by the number of items a group holds.
+ * - `total` — by the sum of the numeric field `fieldId` over a group's items
+ *   (a missing value adds 0).
+ */
+export type GroupSort =
+  | {
+      readonly by: "field" | "label" | "count";
+      readonly direction: SortRule["direction"];
+    }
+  | {
+      readonly by: "total";
+      readonly fieldId: string;
+      readonly direction: SortRule["direction"];
+    };
 
 /**
  * **The single definition of `FieldValue` ordering.** null/undefined last;

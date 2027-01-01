@@ -752,6 +752,8 @@ interface FieldGrouping {
   label: string;
   oneBucketPerValue?: true; // identity / enum: sections can follow row order
   monotone?: (field: FieldDef<unknown>) => boolean; // buckets are contiguous spans of the value order (dates)
+  // What its own section order IS — what "Sort groups" calls it, and offers.
+  ownOrder: (field: FieldDef<unknown>) => "manual" | "declared" | "value" | "time";
   plan: (
     ctx: GroupingPlanContext,
   ) => (value: FieldValue, row?: GroupingRow) => GroupBucket | null;
@@ -782,6 +784,7 @@ interface GroupBucket {
 interface GroupByRule {
   fieldId: string;
   groupingId: string;
+  sort?: GroupSort; // absent: the grouping's own order ("Sort groups")
 }
 ```
 
@@ -895,7 +898,54 @@ the row lands where the server would put it.
 `GroupByControl`: the field radio band, then — when the field's type offers >1
 grouping — a second `ControlPanel.Section` labelled by the contribution's `label`.
 `controller.setField` resolves the granularity (keep if offered, else the type's
-first), so a persisted `groupingId` is always valid.
+first), so a persisted `groupingId` is always valid. Then "Sort groups".
+
+### Sort groups (`GroupByRule.sort`)
+
+The order of a view's GROUPS, saved with its grouping; `sort` orders the rows
+inside them. Absent, the groups stand in the grouping's own order.
+
+```ts
+type GroupSort =
+  | { by: "field" | "label" | "count"; direction: "asc" | "desc" }
+  | { by: "total"; fieldId: string; direction: "asc" | "desc" };
+```
+
+- **What is offered is derived** (`groupSortChoices`,
+  `web/internal/group-sort.ts`), in this order: the grouping's own order
+  (`FieldGrouping.ownOrder`: `manual` → "Manual"; `declared` / `value` →
+  "<Field> order", or "Alphabetical" for a plain text), Alphabetical (unless
+  the own order is it, or the field is no text), Number of items, then "Total
+  <field>" per field that adds up. `time` offers nothing: a date's groups
+  are chronological.
+- **`FieldDef.total: true`** — adding the field's values up means something
+  (plays, a song's length; not a rating, a year or a longest time). Never
+  assumed from the type.
+- "Manual" has no direction, unless the view's row sort on the field turns the
+  groups: then it reads "Your order" / "Reversed", so it can be turned back.
+- **`FieldDef.optionOrder: "manual"`** — its options come in an order a person
+  arranged (a tag tree, the Queue's sections): its groups follow it, and it
+  reads "Manual". While such a field's `optionsResult` loads, the body is
+  loading, never in an order that then jumps.
+- **Only an order right for every group is offered** (`groupSortSupport`). By
+  number needs all rows, or a live source listing its groups; not over rows a
+  consumer pages itself, nor in a view folding by a field. A total over a live
+  source needs a filterable number column (never a clock field). Sections
+  following the read's order (a custom column's) offer only its own, turned,
+  and only when that is the column's order, not an option list's. A stored order the view cannot
+  answer reads as the own one.
+- **One comparator** (`compareGroups`, `web/internal/sort-sections.ts`):
+  siblings only (a nested group moves with its subtree, by its rolled-up
+  numbers over distinct rows), ties in the own order, "None" always last.
+- **Live**: the groups read asks the server for that order (`orderBy` /
+  `sum`), so the groups listed are the first in it however many there are.
+  Changing it re-reads the groups alone: `resetKey` does not name it, so every
+  section keeps its rows and its read. The answer drawn stays in the order it
+  was asked for until the next one lands.
+- **`by: "field"` turns the own order** and wins over the view's row sort on
+  the grouped field, which turns it otherwise (`groupDirection`).
+- Dragging whole sections (`groupEdit`) is off under any chosen order: the
+  drop writes the own order, which would not show.
 
 ## Grouped sections: one pipeline, one chrome
 
@@ -3243,7 +3293,7 @@ const fields = [
     `SourceView kind: "sectioned"`.
     - One `useLive(c, { groupBy, … })` lists sections with exact live counts
       (`serverSections`, `web/internal/live-sections.tsx`; ordered by bucket
-      ordinal, NULL/blank merged into "None").
+      ordinal or the view's `GroupByRule.sort`, NULL/blank merged into "None").
     - Each section's rows are a `SectionRead` over `where ∧ eq(col, value)`, read
       only while **active** (expanded and its footer in view).
     - Readers are sibling components (no body remount).
@@ -3683,6 +3733,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `GroupedSectionsProps`
     - `GroupingPlanContext`
     - `GroupingRegistry`
+    - `GroupSort`
     - `HierarchyConfig`
     - `HierarchyTree`
     - `HierarchyTreeOptions`
@@ -3983,6 +4034,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `GroupEditConfig`
     - `GroupingPlanContext`
     - `GroupingRow`
+    - `GroupSort`
     - `HierarchyConfig`
     - `HostedToolbar`
     - `HostedToolbarForms`

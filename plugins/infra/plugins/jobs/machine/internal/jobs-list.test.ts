@@ -195,8 +195,21 @@ describe("filters, groupings and counts", () => {
     const ref = answerJobsInMemory(all);
     for (const groupBy of ["state", "jobName", "hold", "attempts"] as const) {
       for (const w of [undefined, decodedWhere]) {
-        const q = { groupBy, limit: 50, where: w };
-        expect(await reads.groups(q)).toEqual(ref.groups(q));
+        for (const order of [
+          ["count", "desc"],
+          ["count", "asc"],
+          ["sum", "desc"],
+          ["sum", "asc"],
+        ] as const) {
+          const q = {
+            groupBy,
+            limit: 50,
+            where: w,
+            order,
+            ...(order[0] === "sum" ? { sum: "attempts" as const } : {}),
+          };
+          expect(await reads.groups(q)).toEqual(ref.groups(q));
+        }
       }
     }
     expect(await reads.count({ where: decodedWhere })).toBe(

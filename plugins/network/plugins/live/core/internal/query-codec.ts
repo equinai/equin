@@ -14,6 +14,8 @@ import {
   type LiveDecodedGroupQuery,
   type LiveDecodedQuery,
   type LiveGroupableDomain,
+  type LiveGroupMeasure,
+  type LiveGroupOrder,
   type LiveGroupParams,
   type LiveOrderBy,
   type LiveWindowBounds,
@@ -79,6 +81,8 @@ type AnyWindowQuery = {
 /** A grouping query with its column vocabulary erased — the codec validates it at runtime. */
 type AnyGroupQuery = {
   groupBy: string;
+  sum?: string;
+  orderBy?: LiveGroupOrder;
   where?: object;
   limit?: number;
   columns?: readonly LiveColumnsDeclaration[];
@@ -146,7 +150,20 @@ const PARAM_KEYS = new Set([
   "now",
   "scope",
 ]);
-const GROUP_PARAM_KEYS = new Set(["groupBy", "limit", "where", "now"]);
+const GROUP_PARAM_KEYS = new Set([
+  "groupBy",
+  "limit",
+  "where",
+  "now",
+  "sum",
+  "order",
+]);
+const GROUP_MEASURES: ReadonlySet<unknown> = new Set<LiveGroupMeasure>([
+  "count",
+  "sum",
+]);
+/** The order of a grouping naming none: the largest groups first. */
+const DEFAULT_GROUP_ORDER: LiveGroupOrder[0] = ["count", "desc"];
 const COUNT_PARAM_KEYS = new Set(["where", "now"]);
 const NOW_RE = /^[1-9][0-9]*$/;
 
@@ -674,33 +691,83 @@ export function createLiveQueryCodec<C extends string, S extends string>(
     }
     return column as C;
   };
+  const checkSum = (
+    column: string | undefined,
+    decl: Declaration,
+    onFail: (message: string) => never = fail,
+  ): C | undefined => {
+    if (column === undefined) return undefined;
+    if (
+      !Object.hasOwn(decl.filterable, column) ||
+      Object.hasOwn(spec.clock, column) ||
+      decl.filterable[column]!.domain !== "number"
+    ) {
+      onFail(
+        `sum ${JSON.stringify(column)} is not a filterable number column — only one can be totalled per group`,
+      );
+    }
+    return column as C;
+  };
+  /** A grouping's `orderBy`, as an untyped caller or the wire may spell it. */
+  const checkGroupOrder = (
+    orderBy: unknown,
+    sum: C | undefined,
+    onFail: (message: string) => never = fail,
+  ): LiveGroupOrder[0] => {
+    if (orderBy === undefined) return DEFAULT_GROUP_ORDER;
+    const rule: unknown =
+      Array.isArray(orderBy) && orderBy.length === 1 ? orderBy[0] : undefined;
+    if (
+      !Array.isArray(rule) ||
+      rule.length !== 2 ||
+      !GROUP_MEASURES.has(rule[0]) ||
+      (rule[1] !== "asc" && rule[1] !== "desc")
+    ) {
+      onFail(
+        `a grouping is ordered by one of its own numbers — [["count" | "sum", "asc" | "desc"]], got ${JSON.stringify(orderBy)}`,
+      );
+    }
+    const [measure, direction] = rule as unknown as LiveGroupOrder[0];
+    if (measure === "sum" && sum === undefined) {
+      onFail(
+        `a grouping ordered by "sum" must name the column it totals (sum)`,
+      );
+    }
+    return [measure, direction];
+  };
   const groupParams = (
     groupBy: C,
     limit: number,
     where: string | undefined,
     now: string | undefined,
+    sum: C | undefined,
+    order: LiveGroupOrder[0],
   ): LiveGroupParams => {
     const params: LiveGroupParams = { groupBy, limit: String(limit) };
     if (where !== undefined) params.where = where;
     if (now !== undefined) params.now = now;
+    if (sum !== undefined) params.sum = sum;
+    if (
+      order[0] !== DEFAULT_GROUP_ORDER[0] ||
+      order[1] !== DEFAULT_GROUP_ORDER[1]
+    )
+      params.order = JSON.stringify([order]);
     return params;
   };
 
   const encodeGroups = (query: AnyGroupQuery): LiveGroupParams => {
-    // Typed out (`orderBy?: never`), but an untyped caller must not have its
-    // order silently ignored.
-    if ((query as { orderBy?: unknown }).orderBy !== undefined) {
-      fail(
-        "a grouping query has a fixed order (count desc, then value) — it takes no orderBy",
-      );
-    }
     const decl = declarationOf(query.columns);
     refuseScoped(decl, toFilter(query.where), "a grouping", query.groupBy);
+    if (query.sum !== undefined)
+      refuseScoped(decl, undefined, "a grouping's sum", query.sum);
+    const sum = checkSum(query.sum, decl);
     return groupParams(
       checkGroupBy(query.groupBy, decl),
       checkGroupLimit(query.limit ?? LIVE_GROUP_DEFAULT_LIMIT),
       encodeWhere(query.where, decl),
       nowParam(clockNames(toFilter(query.where), undefined), query.now, fail),
+      sum,
+      checkGroupOrder(query.orderBy, sum),
     );
   };
 
@@ -713,7 +780,7 @@ export function createLiveQueryCodec<C extends string, S extends string>(
       if (!GROUP_PARAM_KEYS.has(k))
         reject(`decodeGroups: unknown param "${k}"`);
     }
-    const { groupBy, limit, where, now } = params;
+    const { groupBy, limit, where, now, sum, order } = params;
     if (limit === undefined || !/^[1-9][0-9]*$/.test(limit)) {
       reject(
         `decodeGroups: params.limit must be a canonical positive-integer string, got ${JSON.stringify(limit)}`,
@@ -721,13 +788,30 @@ export function createLiveQueryCodec<C extends string, S extends string>(
     }
     const filter = decodeWhere(where, decl);
     const pinned = decodeNow(now, clockNames(filter, undefined));
+    let orderBy: unknown;
+    try {
+      orderBy = order === undefined ? undefined : JSON.parse(order);
+    } catch (err) {
+      if (!(err instanceof SyntaxError)) throw err;
+      reject(`decodeGroups: params.order is not JSON: ${order}`);
+    }
+    const summed = checkSum(sum, decl, reject);
     const decoded: LiveDecodedGroupQuery<C> = {
       groupBy: checkGroupBy(groupBy, decl, reject),
       limit: checkGroupLimit(Number(limit), reject),
       where: filter,
       ...(pinned !== undefined ? { now: pinned } : {}),
+      ...(summed !== undefined ? { sum: summed } : {}),
+      order: checkGroupOrder(orderBy, summed, reject),
     };
-    const canonical = groupParams(decoded.groupBy, decoded.limit, where, now);
+    const canonical = groupParams(
+      decoded.groupBy,
+      decoded.limit,
+      where,
+      now,
+      decoded.sum,
+      decoded.order,
+    );
     if (!sameParams(canonical, params)) {
       reject(
         `decodeGroups: params are not canonical — got ${JSON.stringify(params)}, ` +

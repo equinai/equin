@@ -438,16 +438,18 @@ describe("useLive — groupBy", () => {
     expect(grown.canGrow).toBe(false); // 3 < 52: every group is loaded
   });
 
-  it("rejects an orderBy and a non-filterable column at the type level", () => {
+  it("rejects an orderBy over a column and a non-filterable column at the type level", () => {
     const c = collection();
     const live = createLiveStateHarness();
     const ordered = { groupBy: "on", orderBy: [["n", "asc"]] } as const;
     const unfilterable = { groupBy: "n" } as const;
-    // @ts-expect-error — a grouping has a fixed order
+    // @ts-expect-error — a grouping is ordered by its own numbers
     const useOrdered = () => useLive(c, ordered);
     // @ts-expect-error — `n` is sortable but not filterable
     const useUnfilterable = () => useLive(c, unfilterable);
-    expect(() => mount(live, useOrdered)).toThrow(/fixed order/);
+    expect(() => mount(live, useOrdered)).toThrow(
+      /ordered by one of its own numbers/,
+    );
     expect(() => mount(live, useUnfilterable)).toThrow(
       /not a filterable column/,
     );

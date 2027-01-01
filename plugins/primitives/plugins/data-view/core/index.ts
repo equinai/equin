@@ -150,6 +150,7 @@ export type {
   GroupBucket,
   GroupBucketAncestor,
   GroupByRule,
+  GroupSort,
 } from "./internal/grouping";
 
 export type {

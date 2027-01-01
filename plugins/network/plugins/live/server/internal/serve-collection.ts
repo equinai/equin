@@ -1230,6 +1230,8 @@ export function compileCollection<
         ];
         return {
           column: bound.get(q.groupBy)!,
+          ...(q.sum === undefined ? {} : { sum: bound.get(q.sum)! }),
+          order: q.order,
           where: allOf(conjuncts),
           conjuncts,
           limit: q.limit,

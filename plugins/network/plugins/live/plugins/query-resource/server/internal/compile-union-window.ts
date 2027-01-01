@@ -37,7 +37,9 @@ import { routedReads, type TupleReads } from "./arm-plan";
 import { armKeySql } from "./arm-key-sql";
 import {
   planGroupArm,
+  sumSql,
   type CompiledGroups,
+  type GroupsOrder,
   type GroupArmPlan,
 } from "./compile-groups";
 import { compileJoins, type JoinPlan, type ReadColumn } from "./joins";
@@ -189,6 +191,10 @@ export interface UnionCuts {
 export interface UnionGroupsQuery {
   /** The grouped column (an outer column or the discriminator). */
   groupBy: string;
+  /** The number column each group totals; absent: none. */
+  sum?: string;
+  /** What the groups are ordered by, the value breaking ties. */
+  order: GroupsOrder;
   /** The arms the grouping's `where` can match (the rest pruned). */
   arms: ReadonlySet<string>;
   /** The grouping's `where` in one arm. */
@@ -541,6 +547,8 @@ export function compileUnionCollection<
         return {
           column: valueOf(colOf(q.groupBy)),
           where: allOf([a.where, q.whereOf(a.kind)]),
+          ...(q.sum === undefined ? {} : { sum: valueOf(colOf(q.sum)) }),
+          order: q.order,
           limit: q.limit,
           check: q.check,
         };
@@ -1004,7 +1012,9 @@ export function compileUnionCollection<
       const selects = surviving.map((arm) => {
         const t = arm.groups.tuple(params);
         const parts: SQL[] = [
-          sql`SELECT ${arm.valueOf(col)} AS "value", count(*)::integer AS "count"`,
+          sql`SELECT ${arm.valueOf(col)} AS "value", count(*)::integer AS "count"${
+            t.q.sum === undefined ? sql`` : sql`, ${sumSql(t.q.sum)} AS "sum"`
+          }`,
           sql`FROM ${fromSql(arm.base, arm.plan, t.included, `union arm "${arm.kind}"`)}`,
         ];
         if (t.q.where) parts.push(sql`WHERE ${t.q.where}`);
@@ -1016,10 +1026,19 @@ export function compileUnionCollection<
         col === KIND || reader === undefined
           ? nullable(String)
           : nullable(decoderOfRead(reader.valueOf(col)));
-      const query = sql`SELECT g."value" AS "value", sum(g."count")::integer AS "count" FROM (${sql.join(selects, sql` UNION ALL `)}) AS g GROUP BY g."value" ORDER BY 2 DESC, 1 ASC NULLS LAST LIMIT ${q.limit}`;
+      const [measure, direction] = q.order;
+      const total = q.sum === undefined ? sql`` : sql`, sum(g."sum") AS "sum"`;
+      const by = sql.raw(
+        `${measure === "sum" ? 3 : 2} ${direction === "desc" ? "DESC" : "ASC"}`,
+      );
+      const query = sql`SELECT g."value" AS "value", sum(g."count")::integer AS "count"${total} FROM (${sql.join(selects, sql` UNION ALL `)}) AS g GROUP BY g."value" ORDER BY ${by}, 1 ASC NULLS LAST LIMIT ${q.limit}`;
       const out = await executeRows(db, {
         query: pinClock(query, q.now, `${spec.key}:groups`),
-        row: decodedRow({ value: decoder, count: Number }),
+        row: decodedRow({
+          value: decoder,
+          count: Number,
+          ...(q.sum === undefined ? {} : { sum: Number }),
+        }),
         label: `${spec.key}:groups`,
       });
       for (const r of out) if (r.value !== null) q.check(r.value);

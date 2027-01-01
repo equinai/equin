@@ -12,6 +12,7 @@ import type {
   LiveCollection,
   LiveColumnsDeclaration,
   LiveGroup,
+  LiveGroupOrder,
   LiveOrderBy,
 } from "@plugins/network/plugins/live/core";
 import { useLive } from "@plugins/network/plugins/live/web";
@@ -22,6 +23,7 @@ import type {
   FieldDef,
   FieldGrouping,
   FieldValue,
+  GroupSort,
   LiveDataSource,
 } from "../../core";
 import type { LiveGroupColumn } from "./live-fields";
@@ -30,6 +32,7 @@ import { NO_PLACEHOLDERS } from "./pages-paging";
 import { useLivePagesPaging } from "./use-live-pages-paging";
 import { bucketIdentity } from "./bucket-identity";
 import { NULL_GROUP_KEY, nullGroupLabel } from "./use-data-view-sections";
+import { compareGroups } from "./sort-sections";
 
 // A live source grouped by a groupable column, server-sectioned
 // (research/2026-10-08-primitives-data-view-live-server-sections.md): ONE
@@ -64,8 +67,9 @@ export type GroupsResult = ResourceResult<readonly LiveGroup<unknown>[]>;
  * The server's groups as the sections a view lists, in the order an in-memory
  * DataView would show them: each group's bucket from the field type's own
  * grouping (key, label and ordinal identical to grouping the rows in memory),
- * ordered by the ordinal read from `direction`'s end — never the server's
- * count order — and the one "None" last. A NULL group, and for a text column a
+ * ordered by the ordinal read from `direction`'s end — or by the view's chosen
+ * group order (`sort`), ties in that own order — never the server's count
+ * order as it comes, and the one "None" last. A NULL group, and for a text column a
  * blank one, IS "None" (the filter language's `isEmpty`, which is also what
  * that section's own read selects), so a blank value never gets a section
  * that duplicates None's rows.
@@ -83,9 +87,11 @@ export function serverSections(
     now: number;
     format: DateFormatter;
     direction: "asc" | "desc";
+    /** The chosen group order these groups were read for (`GroupByRule.sort`). */
+    sort?: GroupSort;
   },
 ): ServerSection[] {
-  const { field, grouping, column, now, format, direction } = ctx;
+  const { field, grouping, column, now, format, direction, sort } = ctx;
   const isNone = (value: unknown) =>
     value === null ||
     filterDomains[column.domain].isEmpty(value as string | number | boolean);
@@ -94,7 +100,7 @@ export function serverSections(
     .map((g) => g.value as FieldValue);
   const bucketOf = grouping.plan({ now, format, values, field });
   let noneCount = 0;
-  const sections: (ServerSection & { seq: number })[] = [];
+  const sections: (ServerSection & { seq: number; total: number })[] = [];
   const seen = new Set<string>();
   groups.forEach((group, seq) => {
     if (isNone(group.value)) {
@@ -128,11 +134,15 @@ export function serverSections(
       count: group.count,
       value,
       seq,
+      total: totalOf(group, sort),
     });
   });
   const dir = direction === "desc" ? -1 : 1;
   sections.sort((a, b) => (a.order - b.order) * dir || a.seq - b.seq);
-  const ordered: ServerSection[] = sections.map(({ seq: _seq, ...s }) => s);
+  if (sort !== undefined) sections.sort(compareGroups(sort));
+  const ordered: ServerSection[] = sections.map(
+    ({ seq: _seq, total: _total, ...s }) => s,
+  );
   if (noneCount > 0) {
     ordered.push({
       key: NULL_GROUP_KEY,
@@ -143,6 +153,42 @@ export function serverSections(
     });
   }
   return ordered;
+}
+
+/** A group's total, which a read ordered by one always asked for. */
+function totalOf(
+  group: LiveGroup<unknown>,
+  sort: GroupSort | undefined,
+): number {
+  if (sort?.by !== "total") return 0;
+  if (group.sum === undefined) {
+    throw new Error(
+      `[data-view] the groups are ordered by the total of "${sort.fieldId}", but were read without it.`,
+    );
+  }
+  return group.sum;
+}
+
+/**
+ * How the groups are asked for a chosen order. The sections' own order (and
+ * the alphabetical one) is worked out here, over every group, so the server
+ * keeps the biggest ones when there are more than it lists; an order by a
+ * number is the server's too, so the ones it keeps are the first in it.
+ */
+export function groupsQueryOf(
+  sort: GroupSort | undefined,
+  totalColumn: string | null,
+): { sum?: string; orderBy?: LiveGroupOrder } {
+  if (sort?.by === "count") return { orderBy: [["count", sort.direction]] };
+  if (sort?.by === "total") {
+    if (totalColumn === null) {
+      throw new Error(
+        `[data-view] no column of this live source totals "${sort.fieldId}".`,
+      );
+    }
+    return { sum: totalColumn, orderBy: [["sum", sort.direction]] };
+  }
+  return {};
 }
 
 /**
@@ -175,16 +221,19 @@ export function GroupsRead(props: {
   source: LiveDataSource<unknown>;
   column: string;
   where: Filter | undefined;
-  /** The exposed column sets the grouped column and `where` name (by wire name). */
+  /** What an order by number asks of the read (`groupsQueryOf`). */
+  ordering: { sum?: string; orderBy?: LiveGroupOrder };
+  /** The exposed column sets the grouped and totalled columns and `where` name (by wire name). */
   columns: readonly LiveColumnsDeclaration[];
   readKey: string;
   onResult: (readKey: string, result: GroupsResult) => void;
 }): ReactNode {
-  const { source, column, where, columns, readKey, onResult } = props;
+  const { source, column, where, ordering, columns, readKey, onResult } = props;
   const collection = source.collection as unknown as GroupsCollection;
   const read = useLive(collection, {
     groupBy: column,
     ...(where === undefined ? {} : { where }),
+    ...ordering,
     limit: collection.groups.groups.maxLimit,
     ...(columns.length > 0 ? { columns } : {}),
   });

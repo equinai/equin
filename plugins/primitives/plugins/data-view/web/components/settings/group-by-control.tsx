@@ -2,6 +2,9 @@ import { Fragment, type ReactNode } from "react";
 import { ControlPanel } from "@plugins/primitives/plugins/css/plugins/control-panel/web";
 import { useGroupByController } from "../../internal/use-group-by-controller";
 import { FieldSections } from "../../internal/field-sections";
+import type { GroupSort } from "../../../core";
+import type { GroupSortChoice } from "../../internal/group-sort";
+import { DirectionPicker } from "../sort/direction-picker";
 import {
   useDataViewControls,
   type DataViewControlsContextValue,
@@ -112,6 +115,60 @@ export function GroupByControl(): ReactNode {
           ))}
         </ControlPanel.Section>
       ) : null}
+      <GroupSortSection />
     </Fragment>
+  );
+}
+
+/**
+ * "Sort groups": the orders the active view's groups can take
+ * (`DataViewControlsContextValue.groupSort`, resolved by the host), and the
+ * direction of the one in effect. Not drawn where there is nothing to choose:
+ * ungrouped, a date's chronological groups, a single order with one reading.
+ */
+function GroupSortSection(): ReactNode {
+  const { activeState, activeViewId, viewModel, groupSort } =
+    useDataViewControls();
+  const rule = activeState.groupBy;
+  if (rule === undefined || groupSort === null) return null;
+  const { choices, active, direction } = groupSort;
+  if (choices.length === 1 && active.directions === null) return null;
+
+  const write = (choice: GroupSortChoice, next: GroupSort["direction"]) => {
+    const sort = choice.rule(next);
+    const { sort: _previous, ...own } = rule;
+    viewModel.setGroupBy(
+      activeViewId,
+      sort === undefined ? own : { ...own, sort },
+    );
+  };
+
+  return (
+    <ControlPanel.Section label="Sort groups">
+      {choices.map((choice) => (
+        <ControlPanel.Row
+          key={choice.key}
+          select="radio"
+          checked={choice.key === active.key}
+          onSelect={() => write(choice, choice.initial)}
+        >
+          {choice.label}
+        </ControlPanel.Row>
+      ))}
+      {active.directions === null ? null : (
+        <ControlPanel.Setting
+          label="Direction"
+          fit="field"
+          control={
+            <DirectionPicker
+              label="Group order direction"
+              value={direction}
+              labels={active.directions}
+              onChange={(next) => write(active, next)}
+            />
+          }
+        />
+      )}
+    </ControlPanel.Section>
   );
 }

@@ -16,6 +16,7 @@ import { intField } from "@plugins/fields/plugins/int/plugins/config/core";
 import { entityRef } from "@plugins/infra/plugins/entities/core";
 import { defineExtensionShape } from "@plugins/infra/plugins/entity-extensions/core";
 import {
+  clockField,
   exposedColumns,
   liveCollection,
   scopedLiveColumns,
@@ -240,6 +241,52 @@ describe("resolveLiveFields", () => {
         "host",
       ),
     ).toThrow(/filters over number.*declared text/);
+  });
+
+  test("a clock field is no group column: the grouping read lists and totals none", () => {
+    const runs = liveCollection("test.data-view.clock-groups", {
+      fields: {
+        kind: textField({ label: "Kind" }),
+        plays: intField({ label: "Plays" }),
+        startedAt: dateField({ label: "Started" }),
+        finishedAt: dateField({ label: "Finished" }),
+        took: clockField.elapsed(intField({ label: "Took" }), {
+          from: "startedAt",
+          until: "finishedAt",
+          quantumMs: 60_000,
+        }),
+      },
+      carry: { fields: { id: textField() } },
+      id: "id",
+      default: { orderBy: [["startedAt", "desc"]], limit: 10 },
+      sortable: ["startedAt"],
+      maxLimit: 30,
+    });
+    const plan = resolveLiveFields(
+      ["kind", "plays", "took"].map((id) => ({
+        id,
+        label: id,
+        type: id === "kind" ? "text" : "number",
+        value: () => null,
+      })) as FieldDef<unknown>[],
+      liveDataSource(runs, {
+        surface: "test.clock" as DataViewId,
+        searchable: ["kind"],
+        unscoped: { reason: "a test collection" },
+      }) as never,
+      resolveOperatorSet,
+      "host",
+    );
+    expect([...plan.groupColumns.keys()]).toEqual(["kind", "plays"]);
+    // What the control offers and what the read accepts are one answer.
+    const by = (sum: string) =>
+      runs.groups.groups.encode({
+        groupBy: "kind",
+        sum: sum as "plays",
+        orderBy: [["sum", "desc"]],
+      });
+    expect(by("plays")).toMatchObject({ sum: "plays" });
+    expect(() => by("took")).toThrow(/not a filterable number column/);
   });
 
   test("a column ref is minted only for a declared column", () => {

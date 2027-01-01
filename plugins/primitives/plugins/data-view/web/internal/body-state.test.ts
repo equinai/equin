@@ -34,6 +34,29 @@ describe("resolveBodyState", () => {
     expect(state.error.refetch).toBe(refetch);
   });
 
+  test("groups following a field's options wait for them, and fail with them", () => {
+    const over = (optionsResult: FieldDef<unknown>["optionsResult"]) =>
+      resolveBodyState({
+        readFields: [],
+        unavailable: NONE,
+        deferredComplete: true,
+        server: null,
+        readiness: { status: "ready" },
+        orderedByOptionsOf: {
+          id: "genre",
+          label: "Genre",
+          optionsResult,
+        } as FieldDef<unknown>,
+      });
+    expect(over({ status: "loading" }).kind).toBe("loading");
+    expect(over({ status: "ready", options: [] }).kind).toBe("view");
+    expect(over({ status: "error", error: failure, refetch })).toMatchObject({
+      kind: "field-error",
+      field: "Genre",
+      error: failure,
+    });
+  });
+
   test("a known wait rides the loading state — from a live source or a readiness", () => {
     const waiting = { on: "Waiting on Gmail's per-minute quota", since: 1 };
     const base = { readFields: [], unavailable: NONE, deferredComplete: true };

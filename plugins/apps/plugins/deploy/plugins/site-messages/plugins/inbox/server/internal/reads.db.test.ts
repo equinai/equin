@@ -162,6 +162,7 @@ describe("the inbox window", () => {
     expect(
       await readInboxGroups(t.db, DEPLOYMENT, {
         groupBy: "verdict",
+        order: ["count", "desc"],
         limit: 10,
         where: where(),
       }),
@@ -172,6 +173,7 @@ describe("the inbox window", () => {
     expect(
       await readInboxGroups(t.db, DEPLOYMENT, {
         groupBy: "createdAt",
+        order: ["count", "desc"],
         limit: 1,
         where: where(),
       }),

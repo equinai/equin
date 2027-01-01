@@ -341,6 +341,7 @@ describe("planFoldBuckets", () => {
       id: "value",
       label: "Value",
       oneBucketPerValue: true,
+      ownOrder: () => "value",
       plan: () => (value) => ({
         key: String(value),
         label: `#${String(value)}`,

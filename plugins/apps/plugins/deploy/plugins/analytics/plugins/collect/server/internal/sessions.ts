@@ -8,6 +8,7 @@ import type {
   Filter,
   FilterColumn,
 } from "@plugins/network/plugins/live/plugins/filter/core";
+import type { LiveGroupOrder } from "@plugins/network/plugins/live/core";
 import { filterSql } from "@plugins/network/plugins/live/plugins/filter/server";
 import type { AnalyticsReadDb } from "./collect";
 import {
@@ -236,32 +237,45 @@ export async function readVisitsById(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The values `groupBy` takes over the visits matching `where`, with counts: count descending, then value (NULL last); at most `limit`. */
+/** The values `groupBy` takes over the visits matching `where`, with counts (and each one's total of the number column `sum`): by `order`, then value (NULL last); at most `limit`. */
 export async function readVisitGroups<F extends VisitFilterable>(
   dbx: VisitReads,
   q: {
     where: Filter | undefined;
     filterable: F;
     groupBy: keyof F & VisitFilterColumn;
+    sum?: keyof F & VisitFilterColumn;
+    order: LiveGroupOrder[0];
     limit: number;
   },
-): Promise<{ value: string | number | boolean | null; count: number }[]> {
+): Promise<
+  { value: string | number | boolean | null; count: number; sum?: number }[]
+> {
   // A number column groups as float8 (pg hands a bigint back as text);
   // every other one as it is — text, boolean, NULL — never coerced.
   const target = NUMBER_COLUMNS.has(q.groupBy)
     ? sql`(${VISIT_FILTER_TARGETS[q.groupBy]})::float8`
     : VISIT_FILTER_TARGETS[q.groupBy];
+  const [measure, direction] = q.order;
+  const total =
+    q.sum === undefined
+      ? sql``
+      : sql`, coalesce(sum(${VISIT_FILTER_TARGETS[q.sum]}), 0)::float8 AS sum`;
+  const by = sql.raw(
+    `${measure === "sum" ? "3" : "count(*)"} ${direction === "desc" ? "DESC" : "ASC"}`,
+  );
   return executeRows(dbx, {
     label: "analytics.visitGroups",
     row: z.object({
       value: z.union([z.null(), z.boolean(), z.string(), z.number()]),
       count: z.coerce.number().int(),
+      sum: z.number().optional(),
     }),
-    query: sql`SELECT ${target} AS value, count(*)::int AS count
+    query: sql`SELECT ${target} AS value, count(*)::int AS count${total}
       FROM analytics_visits v
       WHERE ${visitFilterSql(q.where, q.filterable)}
       GROUP BY 1
-      ORDER BY count(*) DESC, 1 NULLS LAST
+      ORDER BY ${by}, 1 NULLS LAST
       LIMIT ${q.limit}`,
   });
 }

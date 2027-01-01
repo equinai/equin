@@ -11,6 +11,7 @@ import type {
 } from "../../../core";
 import type { ReadyViewModel } from "../../internal/use-data-view-model";
 import type { FilterController } from "../../internal/use-filter-controller";
+import type { GroupSortView } from "../../internal/group-sort";
 import type { SortController } from "../../internal/use-sort-controller";
 
 /**
@@ -102,6 +103,13 @@ export interface DataViewControlsContextValue {
     field: FieldDef<unknown>,
     grouping: FieldGrouping,
   ) => boolean;
+  /**
+   * The orders the active view's groups can take and the one in effect
+   * ("Sort groups"); `null` while ungrouped, and where there is nothing to
+   * choose (a date's groups are chronological). Resolved by the host, which
+   * reads and draws the groups by the same answer.
+   */
+  groupSort: GroupSortView | null;
   /** Whether the active view honors `ViewState.sort` (false → no Sort control). */
   activeSupportsSort: boolean;
   /** Whether the active view can render a flat rank-ordered, draggable body. */
@@ -186,6 +194,7 @@ export function DataViewControlsProvider({
   activeSlots,
   groupableField,
   offersGrouping,
+  groupSort,
   activeSupportsSort,
   activeSupportsManualOrder,
   manualOrderOverridden,
@@ -213,6 +222,7 @@ export function DataViewControlsProvider({
       activeSlots,
       groupableField,
       offersGrouping,
+      groupSort,
       activeSupportsSort,
       activeSupportsManualOrder,
       manualOrderOverridden,
@@ -239,6 +249,7 @@ export function DataViewControlsProvider({
       activeSlots,
       groupableField,
       offersGrouping,
+      groupSort,
       activeSupportsSort,
       activeSupportsManualOrder,
       manualOrderOverridden,

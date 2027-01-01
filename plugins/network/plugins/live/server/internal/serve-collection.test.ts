@@ -514,6 +514,56 @@ describe("serveCollection — :groups", () => {
     expect(four).toHaveLength(4);
   });
 
+  test("the smallest first: `limit` keeps the first groups in the asked order", async () => {
+    const c = collection();
+    await seed();
+    expect(
+      await loader(c)({
+        groupBy: "kind",
+        orderBy: [["count", "asc"]],
+        limit: 4,
+      }),
+    ).toEqual([
+      { value: "Alpha", count: 1 },
+      { value: "zeta", count: 1 },
+      { value: null, count: 1 },
+      { value: "alert", count: 2 },
+    ]);
+  });
+
+  test("a number column's total per group, which can order them", async () => {
+    const c = liveCollection(`test.live.sum-${seq++}`, {
+      fields: { ...SRC_LISTED, n: intField({ label: "N" }) },
+      carry: { fields: { id: textField(), name: textField() } },
+      id: "id",
+      sortable: ["name"],
+      default: { orderBy: [["name", "asc"]], limit: 2 },
+      maxLimit: 50,
+    });
+    await seed();
+    const specs = compileCollection(c, {
+      from: srcT,
+      db: db as unknown as QueryDb,
+    });
+    const read = (direction: "asc" | "desc", limit = 50) =>
+      specs.groups.loader(
+        c.groups.groups.encode({
+          groupBy: "kind",
+          sum: "n",
+          orderBy: [["sum", direction]],
+          limit,
+        }),
+      );
+    const alert = { value: "alert", count: 2, sum: 9 };
+    const alpha = { value: "Alpha", count: 1, sum: 8 };
+    const zeta = { value: "zeta", count: 1, sum: 7 };
+    // Equal totals: the value, NULL last.
+    const build = { value: "build", count: 3, sum: 6 };
+    const none = { value: null, count: 1, sum: 6 };
+    expect(await read("desc")).toEqual([alert, alpha, zeta, build, none]);
+    expect(await read("asc", 3)).toEqual([build, none, zeta]);
+  });
+
   test("the base where applies to every grouping", async () => {
     const c = collection();
     await seed();

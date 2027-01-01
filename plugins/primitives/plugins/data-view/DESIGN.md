@@ -311,6 +311,20 @@ Rejected: a `usePanelStack` push for granularity (the `add-sort-affordance.tsx`
 precedent). The choice is small and closed, and seeing the granularity next to
 the field is the point, so it uses two bands.
 
+### Sort groups
+
+- **In the grouping rule, not a rule of `ViewState.sort`.** A sort rule orders
+  rows and names a field; "number of items" is no field, and a sort on the
+  grouped field already turned its sections. Kept with `groupBy`, an order
+  leaves with the grouping it orders.
+- **Offered where right, not everywhere.** Over a loaded prefix the counts are
+  only what happens to be loaded: every page would move groups the reader has
+  passed. So it is withheld there rather than approximated.
+- **Totals are declared (`total: true`), not every number**: "Total rating" and
+  "Total year" mean nothing, and the list cannot tell.
+- **The own order stores nothing**, so a view that chose nothing keeps
+  following it when the user rearranges their tags.
+
 ## Grouped sections: one pipeline, one chrome
 
 - **Why the chrome is shared, not per view.** Per-view JSX drifts: a view child

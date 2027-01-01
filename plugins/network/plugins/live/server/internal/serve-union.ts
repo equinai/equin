@@ -815,6 +815,8 @@ export function compileUnion<
         const schema = groupSchema(q.groupBy);
         return {
           groupBy: q.groupBy,
+          ...(q.sum === undefined ? {} : { sum: q.sum }),
+          order: q.order,
           arms: prune(q.where),
           whereOf: (kind) => whereIn(q.where, kind),
           limit: q.limit,

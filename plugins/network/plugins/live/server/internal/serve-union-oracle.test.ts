@@ -354,6 +354,16 @@ const TUPLES: Array<{ key: string; params: ResourceParams }> = [
     params: runs.rows.point.encode(["a:a1", "b:b1", "a:x:y", "q:1"]),
   },
   { key: runs.groups.key, params: g.encode({ groupBy: "kind" }) },
+  // An arm's column totalled: b, which has none, totals 0.
+  {
+    key: runs.groups.key,
+    params: g.encode({
+      groupBy: "kind",
+      sum: "a.code",
+      orderBy: [["sum", "asc"]],
+      columns: [aColumns],
+    } as never),
+  },
 ];
 
 const views = new Map<string, { view: ClientView; from: number }>();

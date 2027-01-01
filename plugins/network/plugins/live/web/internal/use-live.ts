@@ -272,8 +272,8 @@ function groupShape<Row, F, S extends string>(
   query: LiveGroupQuery<F>,
 ): GroupShape {
   const codec = collection.groups.groups;
-  // The WHOLE query goes to the codec (limit replaced), so a stray `orderBy`
-  // from an untyped caller throws there instead of being dropped here.
+  // The WHOLE query goes to the codec (limit replaced): its `sum` and
+  // `orderBy` are part of what is read, checked there.
   const encode = (limit: number) => codec.encode({ ...query, limit });
   return {
     descriptor: collection.groups as AnyDescriptor,
@@ -546,7 +546,7 @@ type CollectionForms<
   | (LiveIdsQuery & OnlyKind<"ids"> & NoInclude)
   | (D extends { window: object }
       ? | (LiveQuery<F, NoInfer<S>, W> & OnlyKind<"none"> & IncludeFor<D>)
-        | (LiveGroupQuery<F, G & GC, W> & OnlyKind<"groupBy">)
+        | (LiveGroupQuery<F, G & GC, W, GC> & OnlyKind<"groupBy">)
         | (D extends { count: object }
             ? LiveCountQuery<F, W> & OnlyKind<"count">
             : never)
@@ -689,7 +689,7 @@ type PagedArgs<QIn, Args extends unknown[]> = unknown extends QIn
  * {@link COLLECTION_KIND_KEYS} order — the runtime dispatch's own list.
  *
  * - `useLive(c, { where, orderBy, limit })` — a window (see `useLive(c)`).
- * - `useLive(c, { groupBy, where?, limit? })` — the values a text / number /
+ * - `useLive(c, { groupBy, where?, sum?, orderBy?, limit? })` — the values a text / number /
  *   boolean filterable column takes (with counts), ordered by count desc then
  *   value; each value typed as the row field. The same list result as a
  *   window, but one tuple whose limit grows: `loadMore()` reloads the

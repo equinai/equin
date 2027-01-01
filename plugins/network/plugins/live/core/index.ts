@@ -211,6 +211,8 @@ export type {
   LiveGroup,
   LiveGroupableColumn,
   LiveGroupableDomain,
+  LiveGroupMeasure,
+  LiveGroupOrder,
   LiveGroupParams,
   LiveGroupQuery,
   LiveGroupValue,

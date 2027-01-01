@@ -94,17 +94,25 @@ export function answerJobsInMemory(all: readonly JobRow[]) {
       return all.filter((row) => asked.has(row.id));
     },
     groups(q: JobsGroupQuery): LiveGroup<FilterScalar>[] {
-      const counts = new Map<FilterScalar | null, number>();
+      const { sum } = q;
+      const [measure, direction] = q.order;
+      const dir = direction === "desc" ? -1 : 1;
+      const groups = new Map<
+        FilterScalar | null,
+        LiveGroup<FilterScalar> & { sum: number }
+      >();
       for (const row of matching(q.where)) {
         const value = row[q.groupBy] as FilterScalar | null;
-        counts.set(value, (counts.get(value) ?? 0) + 1);
+        const group = groups.get(value) ?? { value, count: 0, sum: 0 };
+        group.count += 1;
+        if (sum !== undefined) group.sum += (row[sum] as number | null) ?? 0;
+        groups.set(value, group);
       }
-      // Count descending, then the value (NULL last) — a table's grouping order.
-      return [...counts]
-        .map(([value, count]) => ({ value, count }))
+      // The query's order, then the value (NULL last) — a table's grouping order.
+      return [...groups.values()]
         .sort(
           (a, b) =>
-            b.count - a.count ||
+            (a[measure] - b[measure]) * dir ||
             (a.value === null
               ? b.value === null
                 ? 0
@@ -113,7 +121,10 @@ export function answerJobsInMemory(all: readonly JobRow[]) {
                 ? -1
                 : compareScalars(a.value, b.value)),
         )
-        .slice(0, q.limit);
+        .slice(0, q.limit)
+        .map(({ sum: total, ...group }) =>
+          sum === undefined ? group : { ...group, sum: total },
+        );
     },
     count(q: JobsCountQuery): number {
       return matching(q.where).length;

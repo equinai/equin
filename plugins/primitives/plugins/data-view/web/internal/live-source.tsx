@@ -43,6 +43,7 @@ import type {
   DataViewPaging,
   FieldDef,
   FieldGrouping,
+  GroupSort,
   LiveDataSource,
   SearchScope,
   ViewState,
@@ -56,6 +57,7 @@ import {
   type ResolveOperatorSet,
 } from "./live-fields";
 import {
+  groupsQueryOf,
   GroupsRead,
   SectionRead,
   sectionFirstPageRows,
@@ -304,6 +306,8 @@ export function useLiveSource<TRow>(args: {
         orderBy: LiveOrderBy<string>;
         /** The contributed-column handles the query names — the codec validates against them. */
         columns: readonly LiveColumnsDeclaration[];
+        /** The same for the groups read of a sectioned view. */
+        groupsColumns: readonly LiveColumnsDeclaration[];
         /** The collection's filterable columns plus the contributed ones named. */
         declared: Filterable;
         grouped: LoweredGrouping<TRow>;
@@ -381,25 +385,32 @@ export function useLiveSource<TRow>(args: {
         groupField.type ?? "text",
         state.groupBy.groupingId,
       );
-      const dir = groupDirection(state.sort, groupField.id, {
+      const dir = groupDirection(state.sort, state.groupBy, {
         orderBy: collection.window.window.defaultOrderBy,
         column: columnOf(groupField.id),
       });
       const lowering = liveGroupLowering(plan, groupField, grouping);
       switch (lowering.kind) {
-        case "sections":
+        case "sections": {
+          const sort = state.groupBy.sort;
           grouped = {
             kind: "sections",
             column: lowering.column,
             field: groupField,
             grouping,
             direction: dir,
+            ...(sort === undefined ? {} : { sort }),
+            total:
+              sort?.by === "total"
+                ? (plan.groupColumns.get(sort.fieldId) ?? null)
+                : null,
           };
           break;
+        }
         case "prefix":
-          if (order[0]?.[0] !== lowering.column) {
-            order = [[lowering.column, dir], ...order];
-          }
+          // First, and read from the groups' end (the duplicate is dropped
+          // below): every row of a section holds the one value.
+          order = [[lowering.column, dir], ...order];
           grouped = { kind: "rows", sectionOrder: "appearance" };
           break;
         case "buckets":
@@ -496,6 +507,12 @@ export function useLiveSource<TRow>(args: {
       // A sectioned view's section reads name the grouped column too.
       if (grouped.kind === "sections") named.add(grouped.column.name);
       const columns = namedColumnSets(plan.handles, named).sets;
+      // The groups read names the totalled column too — never the section
+      // reads, which an order of the groups must not start over.
+      const groupsColumns =
+        grouped.kind === "sections" && grouped.total !== null
+          ? namedColumnSets(plan.handles, [...named, grouped.total.name]).sets
+          : columns;
       // What the query minus search names: what a total would read.
       const totalSets = namedColumnSets(
         plan.handles,
@@ -523,6 +540,7 @@ export function useLiveSource<TRow>(args: {
         foldMembers,
         orderBy: order,
         columns,
+        groupsColumns,
         declared,
         grouped,
         totalWhere:
@@ -816,8 +834,12 @@ interface SectionsGrouping<TRow> {
   column: LiveGroupColumn;
   field: FieldDef<TRow>;
   grouping: FieldGrouping;
-  /** The view's sort direction on the grouped field — which end the sections read from. */
+  /** Which end the sections read their own order from (`groupDirection`). */
   direction: "asc" | "desc";
+  /** The chosen order of the groups (`GroupByRule.sort`), when there is one. */
+  sort?: GroupSort;
+  /** The column an order by total sums, else `null`. */
+  total: LiveGroupColumn | null;
 }
 
 /** The lowering a sectioned view reads with. */
@@ -825,6 +847,7 @@ interface SectionedLowering<TRow> {
   where: Filter | undefined;
   orderBy: LiveOrderBy<string> | undefined;
   columns: readonly LiveColumnsDeclaration[];
+  groupsColumns: readonly LiveColumnsDeclaration[];
   declared: Filterable;
   resetKey: string;
   grouped: SectionsGrouping<TRow>;
@@ -838,7 +861,10 @@ interface SectionedLowering<TRow> {
  * components (`readers`) reporting up here:
  *
  * - the groups read's latest ready answer is kept while a SEARCH-only change
- *   re-reads it (same `resetKey`), so typing never flashes the skeleton;
+ *   re-reads it (same `resetKey`), so typing never flashes the skeleton — and
+ *   while another order of the groups does: `resetKey` does not say it, so the
+ *   sections, their rows and their reads all stay, and only the groups are
+ *   asked again (by number) and moved;
  * - a section is ACTIVE once its footer asked for its first page (it was
  *   expanded and came into view) and while it is not collapsed — the latch
  *   resets when the query does (`resetKey`). An inactive section reads
@@ -860,7 +886,9 @@ function useSectionedReads<TRow>(args: {
   const format = useDateFormatter();
   const resetKey = lowering?.resetKey ?? null;
   // What the groups read is OF — the column and the whole `where`, search
-  // included — and the query (minus search) it belongs to. A report under
+  // included —, the query (minus search) it belongs to, and the order it was
+  // asked for: an answer is drawn in ITS order, never in one it cannot say
+  // (a total it did not read). A report under
   // another key is a previous read's.
   const groupsKey =
     lowering === null
@@ -869,24 +897,29 @@ function useSectionedReads<TRow>(args: {
           lowering.grouped.column.name,
           lowering.where ?? null,
           lowering.resetKey,
-        ]);
+          lowering.grouped.sort ?? null,
+        ] satisfies GroupsKey);
 
   const [groups, setGroups] = useState<{
     key: string | null;
     result: GroupsResult | null;
     /** The last ready answer, and the query (minus search) it answered. */
-    lastReady: { resetKey: string; result: GroupsReady } | null;
+    lastReady: {
+      resetKey: string;
+      sort: GroupSort | null;
+      result: GroupsReady;
+    } | null;
   }>({ key: null, result: null, lastReady: null });
   const onGroups = useCallback(
     (key: string, result: GroupsResult) =>
       setGroups((prev) => {
-        const reset = (JSON.parse(key) as [string, unknown, string])[2];
+        const [, , reset, sort] = JSON.parse(key) as GroupsKey;
         return {
           key,
           result,
           lastReady:
             result.status === "ready"
-              ? { resetKey: reset, result }
+              ? { resetKey: reset, sort, result }
               : prev.lastReady,
         };
       }),
@@ -964,12 +997,13 @@ function useSectionedReads<TRow>(args: {
   const current = groups.key === groupsKey ? groups.result : null;
   const lastReady =
     groups.lastReady !== null && groups.lastReady.resetKey === resetKey
-      ? groups.lastReady.result
+      ? groups.lastReady
       : null;
-  const shown: GroupsResult | null =
-    current !== null && current.status !== "loading"
-      ? current
-      : (lastReady ?? current);
+  const showsCurrent =
+    lastReady === null || (current !== null && current.status !== "loading");
+  const shown: GroupsResult | null = showsCurrent ? current : lastReady.result;
+  const shownSort =
+    (showsCurrent ? lowering?.grouped.sort : lastReady.sort) ?? undefined;
 
   const declared = useMemo(() => {
     if (lowering === null || shown?.status !== "ready") return null;
@@ -980,8 +1014,9 @@ function useSectionedReads<TRow>(args: {
       now,
       format,
       direction: lowering.grouped.direction,
+      ...(shownSort === undefined ? {} : { sort: shownSort }),
     });
-  }, [lowering, shown, now, format]);
+  }, [lowering, shown, shownSort, now, format]);
 
   // Each declared section's query (stable per section while the query is).
   const queries = useMemo(() => {
@@ -1052,13 +1087,14 @@ function useSectionedReads<TRow>(args: {
     shown?.status === "ready" &&
     source !== undefined &&
     shown.data.length >= source.collection.groups.groups.maxLimit;
+  const truncatedHint = groupsTruncatedHint(shownSort);
   const groupsPaging = useMemo(
     (): DataViewPaging<TRow> => ({
       ...(NOT_PAGING as DataViewPaging<TRow>),
       complete: !full,
-      truncated: full ? { hint: GROUPS_TRUNCATED_HINT } : false,
+      truncated: full ? { hint: truncatedHint } : false,
     }),
-    [full],
+    [full, truncatedHint],
   );
 
   const loading = shown === null || shown.status === "loading";
@@ -1074,7 +1110,11 @@ function useSectionedReads<TRow>(args: {
             source={source as LiveDataSource<unknown>}
             column={lowering.grouped.column.name}
             where={lowering.where}
-            columns={lowering.columns}
+            ordering={groupsQueryOf(
+              lowering.grouped.sort,
+              lowering.grouped.total?.name ?? null,
+            )}
+            columns={lowering.groupsColumns}
             readKey={groupsKey}
             onResult={onGroups}
           />
@@ -1193,8 +1233,24 @@ function unreadPaging(activate: () => void): DataViewPaging<unknown> {
   };
 }
 
-const GROUPS_TRUNCATED_HINT =
-  "the smallest groups are not listed; narrow the filter to see them";
+/** What a groups read is keyed by (JSON): see `groupsKey`. */
+type GroupsKey = [
+  column: string,
+  where: Filter | null,
+  resetKey: string,
+  sort: GroupSort | null,
+];
+
+/** Which groups a full groups read leaves out: the last in the order asked. */
+function groupsTruncatedHint(sort: GroupSort | undefined): string {
+  const missing =
+    sort?.by === "total"
+      ? `the groups with the ${sort.direction === "desc" ? "smallest" : "largest"} totals`
+      : sort?.by === "count" && sort.direction === "asc"
+        ? "the largest groups"
+        : "the smallest groups";
+  return `${missing} are not listed; narrow the filter to see them`;
+}
 const NO_KEYS: ReadonlySet<string> = new Set();
 
 /** A read with nothing settled yet: no page to ask for, and not complete. */

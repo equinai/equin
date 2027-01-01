@@ -140,11 +140,17 @@ export function useGroupByController<TRow>(
             `[data-view] field type "${field.type ?? "text"}" offers zero groupings`,
           );
         }
-        setGroupBy({ fieldId, groupingId: next.id });
+        // An order of the groups is a choice about THIS field's groups: it
+        // goes with the field, and stays while the field does.
+        setGroupBy(
+          fieldId === groupBy?.fieldId
+            ? { ...groupBy, groupingId: next.id }
+            : { fieldId, groupingId: next.id },
+        );
       },
       setGrouping: (nextGroupingId: string) => {
         if (!groupBy) return;
-        setGroupBy({ fieldId: groupBy.fieldId, groupingId: nextGroupingId });
+        setGroupBy({ ...groupBy, groupingId: nextGroupingId });
       },
     }),
     [

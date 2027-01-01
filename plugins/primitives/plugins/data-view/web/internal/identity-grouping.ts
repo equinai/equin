@@ -1,5 +1,10 @@
 import { compareValues, valuePosition } from "../../core";
-import type { FieldGrouping, FieldGroupingSet } from "../../core";
+import type {
+  FieldDef,
+  FieldGrouping,
+  FieldGroupingSet,
+  FieldOption,
+} from "../../core";
 
 /**
  * The built-in grouping every field falls back to: one section per distinct
@@ -21,17 +26,29 @@ import type { FieldGrouping, FieldGroupingSet } from "../../core";
  *
  * An ordinal field (`valueOrder`) orders its sections by each value's declared
  * position instead (`valuePosition` — the sort's own reading), the values it
- * does not list after every listed one, in `compareValues` order.
+ * does not list after every listed one, in `compareValues` order. So does a
+ * field whose options the user arranged (`optionOrder: "manual"`), by each
+ * value's place among them.
  */
 export const IDENTITY_GROUPING: FieldGrouping = {
   id: "value",
   label: "Value",
   // One section per distinct value.
   oneBucketPerValue: true,
+  ownOrder: (field) =>
+    field.valueOrder !== undefined
+      ? "declared"
+      : (field.optionOrder ?? "value"),
   plan: ({ values, field }) => {
-    const declared =
-      field.valueOrder === undefined ? null : valuePosition(field.valueOrder);
-    const listed = field.valueOrder?.length ?? 0;
+    // A value the field names an option for reads as that option (its
+    // label, glyph and colour) — a text column whose values a list presents
+    // (Mail's Bundle: `promotional` reads "Promotional" with its icon).
+    const options = knownOptions(field);
+    const ranked =
+      field.valueOrder ??
+      (field.optionOrder === "manual" ? options.map((o) => o.value) : null);
+    const declared = ranked === null ? null : valuePosition(ranked);
+    const listed = ranked?.length ?? 0;
     const orderByKey = new Map<string, number>();
     [...values].sort(compareValues).forEach((value, index) => {
       const key = String(value);
@@ -39,15 +56,7 @@ export const IDENTITY_GROUPING: FieldGrouping = {
         orderByKey.set(key, declared?.(value) ?? listed + index);
       }
     });
-    // A value the field names an option for reads as that option (its
-    // label, glyph and colour) — a text column whose values a list presents
-    // (Mail's Bundle: `promotional` reads "Promotional" with its icon).
-    const options =
-      field.options ??
-      (field.optionsResult?.status === "ready"
-        ? field.optionsResult.options
-        : undefined);
-    const byValue = new Map((options ?? []).map((o) => [o.value, o]));
+    const byValue = new Map(options.map((o) => [o.value, o]));
     return (value) => {
       const key = String(value);
       const option = byValue.get(key);
@@ -65,6 +74,14 @@ export const IDENTITY_GROUPING: FieldGrouping = {
     };
   },
 };
+
+/** The field's options as far as they are known: declared, or read and ready. */
+export function knownOptions(field: FieldDef<unknown>): readonly FieldOption[] {
+  if (field.options !== undefined) return field.options;
+  return field.optionsResult?.status === "ready"
+    ? field.optionsResult.options
+    : [];
+}
 
 /** The set a field type falls back to when it declares no groupings. */
 export const IDENTITY_GROUPING_SET: FieldGroupingSet = {

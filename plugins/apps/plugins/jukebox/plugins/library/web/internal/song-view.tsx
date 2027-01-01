@@ -28,7 +28,10 @@ import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { youtubeThumbnailUrl } from "@plugins/integrations/plugins/youtube/core";
-import { useCombinedResources } from "@plugins/network/plugins/live/plugins/live-state/web";
+import {
+  useCombinedResources,
+  type ResourceResult,
+} from "@plugins/network/plugins/live/plugins/live-state/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import {
   isDeadVideo,
@@ -294,15 +297,20 @@ function songTone(song: JukeboxSong) {
     : ("default" as const);
 }
 
-/** A read's answer as a field's option set: the read itself until it is ready. */
+/**
+ * A read's answer as a field's option set: its data, or the last one held
+ * across a failed re-read (the songs are laid out by it, and must not give way
+ * to an error while it is known); the read itself while nothing is known.
+ */
 function fieldOptionsOf<T>(
-  read:
-    | Exclude<FieldOptionsResult, { status: "ready" }>
-    | { status: "ready"; data: T },
+  read: ResourceResult<T>,
   toOptions: (data: T) => readonly FieldOption[],
 ): FieldOptionsResult {
-  return read.status === "ready"
-    ? { status: "ready", options: toOptions(read.data) }
+  if (read.status === "ready") {
+    return { status: "ready", options: toOptions(read.data) };
+  }
+  return read.status === "error" && read.stale !== undefined
+    ? { status: "ready", options: toOptions(read.stale) }
     : read;
 }
 
@@ -366,13 +374,20 @@ function useSongFieldOverrides() {
   return useMemo(
     () =>
       fieldOverrides(jukeboxSongs, {
-        artist: { optionsResult: artistOptions },
-        genre: { optionsResult: genreOptions },
+        // The saved views group by both: offered, so a view can come back to it.
+        artist: { optionsResult: artistOptions, groupable: true },
+        // Grouped by genre, the groups follow the user's own tag order.
+        genre: {
+          optionsResult: genreOptions,
+          optionOrder: "manual",
+          groupable: true,
+        },
         // A library's saved date: "Oct 2025".
         addedAt: { cell: (song) => <SavedMonth at={song.addedAt} /> },
         // A row's listens in words: "3 plays", "played 2d ago" — beside the
         // date saved, a bare number and a second relative date read as noise.
         playCount: {
+          total: true,
           cell: (song) =>
             song.playCount === null || song.playCount === 0 ? null : (
               <Text variant="caption" tone="faint">
@@ -382,6 +397,7 @@ function useSongFieldOverrides() {
         },
         // A song's length as a clock (3:07), as YouTube and players write it.
         length: {
+          total: true,
           cell: (song) =>
             song.length === null ? null : (
               <Text variant="caption" tone="faint" className="tabular-nums">

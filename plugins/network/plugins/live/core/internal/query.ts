@@ -223,9 +223,10 @@ export type LiveQueryGroupable<F, C> =
 
 /**
  * A grouping query: the values the filterable column `G` takes across the
- * collection's rows matching `where`, one `{ value, count }` per value. The
- * order is fixed — count descending, then value (code-point order) — so there
- * is no `orderBy`. `limit` bounds how many groups come back (default
+ * collection's rows matching `where`, one `{ value, count }` per value — and
+ * the total of a number column beside it when it asks for one (`sum`). The
+ * largest groups come first unless `orderBy` says otherwise, the value
+ * (code-point order, NULL last) breaking ties. `limit` bounds how many groups come back (default
  * {@link LIVE_GROUP_DEFAULT_LIMIT}, max the filter language's `LIST_MAX`: a
  * picked set of groups must still fit one `in` filter).
  *
@@ -236,10 +237,22 @@ export interface LiveGroupQuery<
   F,
   G extends string = LiveGroupableColumn<F>,
   W = LiveWhere<F>,
+  C extends string = LiveGroupableColumn<F>,
 > {
   groupBy: G;
   where?: W;
   limit?: number;
+  /**
+   * A NUMBER column to total in each group (`LiveGroup.sum`, NULLs counting
+   * as 0) — any column `groupBy` could name whose domain is `number`.
+   */
+  sum?: C;
+  /**
+   * Which of a group's own numbers orders the groups — so `limit` keeps the
+   * first ones in THAT order. Absent: `[["count", "desc"]]`. `"sum"` only
+   * beside `sum`.
+   */
+  orderBy?: LiveGroupOrder;
   /**
    * The column sets (an exposure's `exposedColumns`) its `groupBy` / `where`
    * name by wire name — what the codec validates those names against. Not
@@ -254,11 +267,18 @@ export interface LiveGroupQuery<
    * mistakes).
    */
   now?: number;
-  orderBy?: never;
   id?: never;
   ids?: never;
   per?: never;
 }
+
+/** The numbers a group carries, which a grouping can be ordered by. */
+export type LiveGroupMeasure = "count" | "sum";
+
+/** A grouping's order: one measure, spelled as a window's `orderBy` is. */
+export type LiveGroupOrder = readonly [
+  readonly [LiveGroupMeasure, LiveSortDirection],
+];
 
 /**
  * A total: how many of the collection's rows match `where` — one number,
@@ -357,6 +377,8 @@ export type LiveScopedAllQuery<B extends string> = [B] extends [never]
 export interface LiveGroup<V> {
   value: V | null;
   count: number;
+  /** The group's total of the query's `sum` column — present exactly when it names one. */
+  sum?: number;
 }
 
 /**
@@ -426,13 +448,17 @@ export interface LiveWindowBounds {
 
 /**
  * The groups resource's wire params: `groupBy` and `limit` always, `where` as
- * the window's canonical filter encoding, present only when not the absent filter.
+ * the window's canonical filter encoding, present only when not the absent
+ * filter; `sum` only when a column is totalled, `order` (JSON, as a window's)
+ * only when not the default one.
  */
 export type LiveGroupParams = {
   groupBy: string;
   limit: string;
   where?: string;
   now?: string;
+  sum?: string;
+  order?: string;
 };
 
 /**
@@ -473,6 +499,10 @@ export interface LiveDecodedQuery<S extends string> {
 export interface LiveDecodedGroupQuery<C extends string> {
   groupBy: C;
   limit: number;
+  /** The number column each group totals; absent when none is asked for. */
+  sum?: C;
+  /** What the groups are ordered by (the value breaking ties, NULL last). */
+  order: LiveGroupOrder[0];
   /** The canonical filter (validated by the strict decode); `undefined` when unfiltered. */
   where: Filter | undefined;
   /** The pinned clock, exactly when `where` reads a clock field. */

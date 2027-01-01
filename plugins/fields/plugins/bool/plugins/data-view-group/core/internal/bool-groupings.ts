@@ -38,6 +38,7 @@ export const boolGroupings: FieldGrouping[] = [
     id: "value",
     label: "Value",
     oneBucketPerValue: true,
+    ownOrder: () => "value",
     plan: ({ field }) => bucketBool(field),
   },
 ];

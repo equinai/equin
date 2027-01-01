@@ -195,3 +195,41 @@ describe("useDataViewModel — schemaKey", () => {
     expect(result.current.stateFor("a").properties).toEqual([{ id: "x" }]);
   });
 });
+
+describe("useDataViewModel — the groups' order (`groupBy.sort`)", () => {
+  const by = { fieldId: "tag", groupingId: "value" };
+  const read = (sort: unknown) => {
+    initialViews = { a: { type: "list", groupBy: { ...by, sort } } };
+    const { result, unmount } = renderModel(undefined);
+    const { groupBy } = result.current.stateFor("a");
+    unmount();
+    return groupBy;
+  };
+
+  it("is saved with the view and read back", () => {
+    const { result } = renderModel(undefined);
+    const rule = {
+      ...by,
+      sort: { by: "total", fieldId: "plays", direction: "desc" },
+    } as const;
+    act(() => result.current.setGroupBy("a", rule));
+    expect(latestViews.a).toMatchObject({ groupBy: rule });
+    expect(result.current.stateFor("a").groupBy).toEqual(rule);
+  });
+
+  it("an ill-formed one is no order: the grouping stands", () => {
+    expect(read({ by: "count", direction: "asc" })).toEqual({
+      ...by,
+      sort: { by: "count", direction: "asc" },
+    });
+    for (const bad of [
+      undefined,
+      "count",
+      { by: "count" },
+      { by: "size", direction: "asc" },
+      { by: "total", direction: "asc" },
+    ]) {
+      expect(read(bad)).toEqual(by);
+    }
+  });
+});

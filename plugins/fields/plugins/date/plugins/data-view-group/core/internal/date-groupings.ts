@@ -289,14 +289,46 @@ function instantsOnly(field: FieldDef<unknown>): boolean {
   return field.allDayFlag === undefined;
 }
 
+const chronological = (): "time" => "time";
+
 export const dateGroupings: FieldGrouping[] = [
   // Every one is `monotone`: each bucket is one contiguous span of time and
   // its ordinal grows with it (a fixed granularity's is the span's start;
   // Smart's ladder is ordered past → future, each rung a span the rung before
   // it ends at), so a read paged by the date column fills them in turn.
-  { id: "smart", label: "Smart", monotone: instantsOnly, plan: planSmart },
-  { id: "day", label: "Day", monotone: instantsOnly, plan: planDay },
-  { id: "week", label: "Week", monotone: instantsOnly, plan: planWeek },
-  { id: "month", label: "Month", monotone: instantsOnly, plan: planMonth },
-  { id: "year", label: "Year", monotone: instantsOnly, plan: planYear },
+  {
+    id: "smart",
+    label: "Smart",
+    monotone: instantsOnly,
+    ownOrder: chronological,
+    plan: planSmart,
+  },
+  {
+    id: "day",
+    label: "Day",
+    monotone: instantsOnly,
+    ownOrder: chronological,
+    plan: planDay,
+  },
+  {
+    id: "week",
+    label: "Week",
+    monotone: instantsOnly,
+    ownOrder: chronological,
+    plan: planWeek,
+  },
+  {
+    id: "month",
+    label: "Month",
+    monotone: instantsOnly,
+    ownOrder: chronological,
+    plan: planMonth,
+  },
+  {
+    id: "year",
+    label: "Year",
+    monotone: instantsOnly,
+    ownOrder: chronological,
+    plan: planYear,
+  },
 ];

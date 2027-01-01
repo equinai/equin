@@ -335,6 +335,7 @@ function overridesOf(pageOptions: PageOptions) {
     // Searched, never shown, filtered or grouped by hand.
     search: { visible: false, filterable: false, groupable: false },
     pages: pageOptions,
+    durationMs: { total: true },
   });
 }
 

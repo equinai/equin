@@ -858,6 +858,19 @@ interface FieldDefBase<TRow> {
    */
   valueOrder?: readonly string[];
   /**
+   * The field's options are listed in the order the USER arranged them (a
+   * tag tree's roots): grouped by the field, the groups follow it, a value no
+   * option names after them. Absent = options say how values present, never
+   * where they stand (a text field's groups are then in value order).
+   */
+  optionOrder?: "manual";
+  /**
+   * The field's number adds up: a group's total of it says something (plays,
+   * a song's length — never a year, a rating or a longest time), so a grouped
+   * view can order its groups by it.
+   */
+  total?: true;
+  /**
    * The text field sorts as people read it (`LiveField.textOrder`, from
    * `textField({ textOrder: "reading" })`): a sort compares each value's
    * reading-order key (network/live/filter's `readingKey`) by code point —
@@ -1300,7 +1313,7 @@ export interface DataViewSection<TRow> {
    *  no group-by is active. */
   key: string | null;
   /** Header label; absent for the implicit (`key === null`) section. */
-  label?: ReactNode;
+  label?: string;
   /** Entry count (post-aggregation, pre-fold) — one per row the user sees, so an
    *  aggregate counts once whatever its `aggregateCount`. The header's number stays
    *  the section's TOTAL while some of its rows are folded. A lower bound when
@@ -2087,7 +2100,10 @@ export interface DataViewRenderProps<TRow> {
    * from the view's own sort direction on the grouped field ("asc" when it has
    * none). The host computes it from `activeState.sort` rather than the view's
    * `state.sort`, which a server-ordered source zeroes out — so a
-   * server-sorted grouped view still reads the right way round.
+   * server-sorted grouped view still reads the right way round. A direction
+   * the user picked for the groups' own order (`GroupByRule.sort` by `field`)
+   * wins; any other group order is applied to the sections after this one
+   * (`sortSections`), which then breaks its ties.
    */
   groupOrder: "asc" | "desc";
   /**
@@ -2627,6 +2643,8 @@ export type FieldOverride<TRow> = Partial<
     | "align"
     | "visible"
     | "groupable"
+    | "optionOrder"
+    | "total"
     | "sortable"
     | "filterable"
     | "primary"

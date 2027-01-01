@@ -275,9 +275,23 @@ function readGroupBy(view: VariantValue | undefined): GroupByRule | undefined {
         typeof groupingId === "string" && groupingId.length > 0
           ? groupingId
           : IDENTITY_GROUPING.id,
+      ...readGroupSort((raw as { sort?: unknown }).sort),
     };
   }
   return undefined;
+}
+
+/** The rule's `sort`, spread: a well-formed one, or nothing (own order). */
+function readGroupSort(raw: unknown): Pick<GroupByRule, "sort"> {
+  if (raw === null || typeof raw !== "object") return {};
+  const { by, direction, fieldId } = raw as Record<string, unknown>;
+  if (direction !== "asc" && direction !== "desc") return {};
+  if (by === "field" || by === "label" || by === "count") {
+    return { sort: { by, direction } };
+  }
+  return by === "total" && typeof fieldId === "string" && fieldId.length > 0
+    ? { sort: { by, fieldId, direction } }
+    : {};
 }
 
 /**

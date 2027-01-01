@@ -1243,6 +1243,7 @@ describe("sessions", () => {
       where: ofDay,
       filterable: FILTERABLE,
       groupBy: "channel",
+      order: ["count", "desc"],
       limit: 10,
     });
     const all = await ask({});
@@ -1257,6 +1258,30 @@ describe("sessions", () => {
     );
   });
 
+  test("groupings total a number column and order by it, either way", async () => {
+    const all = await ask({});
+    const hits = new Map<string, number>();
+    for (const s of all)
+      hits.set(s.channel, (hits.get(s.channel) ?? 0) + s.pageviews);
+    for (const direction of ["asc", "desc"] as const) {
+      const groups = await readVisitGroups(t.db, {
+        where: ofDay,
+        filterable: FILTERABLE,
+        groupBy: "channel",
+        sum: "pageviews",
+        order: ["sum", direction],
+        limit: 10,
+      });
+      expect(groups.map((g) => [g.value, g.sum])).toEqual(
+        groups.map((g) => [g.value, hits.get(String(g.value))]),
+      );
+      const sums = groups.map((g) => g.sum!);
+      expect(sums).toEqual(
+        [...sums].sort((a, b) => (direction === "asc" ? a - b : b - a)),
+      );
+    }
+  });
+
   test("groupings keep NULL, booleans and numbers as they are", async () => {
     const all = await ask({});
     const by = (groupBy: "returning" | "country" | "pageviews") =>
@@ -1268,6 +1293,7 @@ describe("sessions", () => {
           country: liveText(),
         },
         groupBy,
+        order: ["count", "desc"],
         limit: 10,
       });
     const returning = await by("returning");
@@ -2205,7 +2231,12 @@ describe("mirror parity: the copy answers every report as the source does", () =
         const n = await both((dbx) => countVisits(dbx, q));
         expect(n.mirror).toEqual(n.source);
         const g = await both((dbx) =>
-          readVisitGroups(dbx, { ...q, groupBy: "channel", limit: 10 }),
+          readVisitGroups(dbx, {
+            ...q,
+            groupBy: "channel",
+            order: ["count", "desc"],
+            limit: 10,
+          }),
         );
         expect(g.mirror).toEqual(g.source);
       }

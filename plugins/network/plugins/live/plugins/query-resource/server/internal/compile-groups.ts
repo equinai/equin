@@ -38,6 +38,9 @@ import type { QueryDb, QueryStep, RoutedSource } from "./spec";
 //   SELECT col AS value, count(*) AS count FROM <table> WHERE <where>
 //   GROUP BY col ORDER BY count(*) DESC, col ASC NULLS LAST LIMIT n
 //
+// — plus `sum(other)` when the tuple totals a column, and that total or the
+// count, either way, leading the order when it says so.
+//
 // ROUTED like the window and point siblings it serves beside, through the
 // non-keyed `reach` arm: one `full` route on the base table and one per
 // declared join (`./routes`, `./joins`), so a write to a table a grouping reads
@@ -84,12 +87,24 @@ export interface GroupsQuery {
   conjuncts?: readonly SQL[];
   /** At most this many groups. */
   limit: number;
+  /** The number column each group totals (`sum`, NULLs as 0); absent: none. */
+  sum?: PgColumn | SQL;
+  /** What the groups are ordered by, the value breaking ties. */
+  order: GroupsOrder;
   /**
    * Called with every non-NULL group value; throws on a value the caller's row
    * type cannot hold (a stored value outside the schema), so it fails loudly
    * instead of reaching the wire.
    */
   check: (value: unknown) => void;
+}
+
+/** A group's measure and the way it is read — `"sum"` only with a `sum` column. */
+export type GroupsOrder = readonly ["count" | "sum", "asc" | "desc"];
+
+/** `sum(column)` as a number: NULLs, and a group of only NULLs, are 0. */
+export function sumSql(column: PgColumn | SQL): SQL<number> {
+  return sql`coalesce(sum(${column}), 0)::float8`.mapWith(Number);
 }
 
 export interface GroupsQuerySpec<P extends ResourceParams> {
@@ -102,7 +117,7 @@ export interface GroupsQuerySpec<P extends ResourceParams> {
   /** The host's identity column — what a `keyed-side` join matches. */
   hostPk?: PgColumn;
   /**
-   * Every column a grouping's `column` / `where` may read — rendered columns,
+   * Every column a grouping's `column` / `sum` / `where` may read — rendered columns,
    * or fragments standing for them (a static predicate) — the universe its
    * routes' `columns` are cut from; a tuple reading outside it throws. Absent,
    * every column of every relation is a route column.
@@ -251,7 +266,7 @@ export function planGroupArm<
   // enforce, and what they hang off.
   const tuple = (params: P): GroupTuple => {
     const q = spec.query(params);
-    const read = joins.columnsIn([q.column, q.where]);
+    const read = joins.columnsIn([q.column, q.sum, q.where]);
     if (!open) {
       for (const [relation, column] of read) {
         if (!columnsOf(relation).includes(column)) {
@@ -321,17 +336,26 @@ export function planGroupArm<
   // expression with bound parameters (an exposed field's `COALESCE(col, $n)`)
   // would render a new `$n` per copy, which Postgres reads as a different
   // expression from the one selected.
+  // A total is named the same way (`3`).
   const query = ({ q, included }: GroupTuple): QueryStep<Row> => {
+    const [measure, direction] = q.order;
     let step: QueryStep<Row> = joins.apply(
       db
-        .select<Row>({ value: q.column, count: count().as("count") })
+        .select<Row>({
+          value: q.column,
+          count: count().as("count"),
+          ...(q.sum === undefined ? {} : { sum: sumSql(q.sum).as("sum") }),
+        })
         .from(base.table),
       included,
     );
     if (q.where) step = step.where(q.where);
     return step
       .groupBy(sql`1`)
-      .orderBy(sql`count(*) DESC`, sql`1 ASC NULLS LAST`)
+      .orderBy(
+        sql`${measure === "sum" ? sql`3` : sql`count(*)`} ${sql.raw(direction === "desc" ? "DESC" : "ASC")}`,
+        sql`1 ASC NULLS LAST`,
+      )
       .limit(q.limit);
   };
 

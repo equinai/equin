@@ -94,6 +94,7 @@ const rowKey = (t: Task) => t.id;
 const optionOrderGrouping: FieldGrouping = {
   id: "value",
   label: "Value",
+  ownOrder: () => "value",
   plan: ({ field, values }) => {
     const options = field.options ?? [];
     const known = new Map(options.map((o, i) => [o.value, i]));
@@ -278,6 +279,7 @@ describe("partitionIntoSections", () => {
     const spy: FieldGrouping = {
       id: "spy",
       label: "Spy",
+      ownOrder: () => "value",
       plan: (ctx) => {
         seen.push([...ctx.values]);
         return (value) => ({
@@ -308,6 +310,7 @@ describe("partitionIntoSections", () => {
     const parseable: FieldGrouping = {
       id: "parse",
       label: "Parse",
+      ownOrder: () => "value",
       plan: () => (value) =>
         String(value).startsWith("ok")
           ? { key: String(value), label: String(value), order: 0 }
@@ -338,6 +341,7 @@ describe("partitionIntoSections", () => {
     const never: FieldGrouping = {
       id: "never",
       label: "Never",
+      ownOrder: () => "value",
       plan: () => () => null,
     };
     const sections = partitionIntoSections(
@@ -355,6 +359,7 @@ describe("partitionIntoSections", () => {
     const infinite: FieldGrouping = {
       id: "infinite",
       label: "Infinite",
+      ownOrder: () => "value",
       plan: () => (value) => ({
         key: String(value),
         label: String(value),
@@ -377,6 +382,7 @@ describe("partitionIntoSections", () => {
     const clockGrouping: FieldGrouping = {
       id: "clock",
       label: "Clock",
+      ownOrder: () => "value",
       plan: (ctx) => {
         seenNow = ctx.now;
         return () => ({ key: "k", label: "k", order: 0 });
@@ -986,6 +992,7 @@ describe("partitionIntoSections — a paged read ordered by the grouped column",
     id: "day",
     label: "Day",
     monotone: () => true,
+    ownOrder: () => "value",
     plan: () => (value) => ({
       key: `day:${String(value)}`,
       label: `Day ${String(value)}`,
@@ -1250,6 +1257,7 @@ const swatchOf = (key: string) => (key === "app" ? { swatch: "#7c5cff" } : {});
 const forestGrouping: FieldGrouping = {
   id: "tree",
   label: "Nested",
+  ownOrder: () => "value",
   plan: ({ field }) => {
     const options = field.options ?? [];
     const index = new Map(options.map((o, i) => [o.value, i]));
@@ -1387,6 +1395,7 @@ describe("partitionIntoSections — nested buckets", () => {
     const flaky: FieldGrouping = {
       id: "flaky",
       label: "Flaky",
+      ownOrder: () => "value",
       plan: () => (value) =>
         value === "x"
           ? {
@@ -1565,6 +1574,7 @@ describe("a section's identity (its value's glyph and colour)", () => {
   const identityGrouping: FieldGrouping = {
     id: "value",
     label: "Value",
+    ownOrder: () => "value",
     plan: () => (value) => {
       const key = String(value);
       return key === "doing"
@@ -1659,6 +1669,7 @@ describe("a grouping that reads a companion field on the row", () => {
   const byFlag: FieldGrouping = {
     id: "flag",
     label: "Flag",
+    ownOrder: () => "value",
     plan:
       ({ field }) =>
       (_value, row) => {

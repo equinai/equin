@@ -1428,7 +1428,10 @@ function ListViewBody(props: DataViewRenderProps<unknown>): ReactNode {
     (key: string, dest: { targetKey: string; zone: "before" | "after" }) =>
       groupEdit?.onMove(key, dest),
   );
-  const hasGroupEdit = groupEdit != null;
+  // Dragging a section writes the groups' own order: in another one
+  // (alphabetical, by number) the drop would not show, so nothing drags.
+  const groupsSorted = props.state.groupBy?.sort !== undefined;
+  const hasGroupEdit = groupEdit != null && !groupsSorted;
   const sortableGroups = useMemo<RankSortableGroups | undefined>(
     () =>
       hasGroupEdit

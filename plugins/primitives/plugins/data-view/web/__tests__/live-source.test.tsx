@@ -160,11 +160,13 @@ const PER_VALUE: FieldGrouping = {
   id: "value",
   label: "Value",
   oneBucketPerValue: true,
+  ownOrder: () => "value",
   plan: () => (v) => ({ key: String(v), label: String(v), order: 0 }),
 };
 const BY_DAY: FieldGrouping = {
   id: "day",
   label: "Day",
+  ownOrder: () => "value",
   plan: () => (v) => ({ key: String(v), label: String(v), order: 0 }),
 };
 const resolveGrouping = (_type: string, groupingId: string) =>
@@ -1038,6 +1040,73 @@ describe("useLiveSource — server sections", () => {
     expect(sections.every((s) => s.rows.length === 0)).toBe(true);
     expect(sections.every((s) => s.paging.canGrow)).toBe(true);
     expect(tuples(client, c)).toEqual([]);
+  });
+
+  it("another order of the groups asks the groups alone again: the sections, their rows and their reads stay", async () => {
+    const c = threads();
+    const live = createLiveStateHarness();
+    const client = live.queryClient;
+    const byCount: ViewState = {
+      ...byUnread,
+      groupBy: {
+        ...byUnread.groupBy!,
+        sort: { by: "count", direction: "asc" },
+      },
+    };
+    const own = [
+      { value: true, count: 3 },
+      { value: false, count: 2 },
+      { value: null, count: 1 },
+    ];
+    act(() => {
+      client.setQueryData(groupsKey(c, "unread"), own);
+    });
+    const m = mountSectioned(live, c, { state: byUnread });
+    await waitFor(() => expect(m.view().sections).toHaveLength(3));
+    act(() => m.view().sections[0]!.paging.loadMore());
+    const trueKey = sectionKey(c, clause("unread", "eq", true));
+    await waitFor(() => expect(observers(client, trueKey)).toBe(1));
+    act(() => {
+      client.setQueryData(trueKey, wire([7, 8]));
+    });
+    await waitFor(() => expect(m.view().sections[0]!.rows).toHaveLength(2));
+
+    m.rerender(byCount, NO_COLLAPSED);
+    // The order is the server's to answer — a group past the read's limit
+    // cannot be ranked here.
+    const ordered = queryKeyFor(
+      `${c.key}:groups`,
+      c.groups.groups.encode({
+        groupBy: "unread",
+        orderBy: [["count", "asc"]],
+        limit: c.groups.groups.maxLimit,
+      }),
+    );
+    await waitFor(() => expect(observers(client, ordered)).toBeGreaterThan(0));
+    // Meanwhile: the sections as they were, no skeleton, the read held.
+    expect(m.view().loading).toBe(false);
+    expect(m.view().sections.map((s) => s.label)).toEqual([
+      "true",
+      "false",
+      "None",
+    ]);
+    expect(m.view().sections[0]!.rows).toHaveLength(2);
+    expect(observers(client, trueKey)).toBe(1);
+
+    act(() => {
+      client.setQueryData(ordered, [own[2], own[1], own[0]]);
+    });
+    await waitFor(() =>
+      expect(m.view().sections.map((s) => s.label)).toEqual([
+        "false",
+        "true",
+        "None",
+      ]),
+    );
+    expect(m.view().sections[1]!.rows.map((r) => r.id)).toEqual(["t7", "t8"]);
+    expect(observers(client, trueKey)).toBe(1);
+    // No other section was read for it.
+    expect(tuples(client, c)).toHaveLength(1);
   });
 
   it("a section reads its value only once its footer asks; collapsing it unsubscribes", async () => {

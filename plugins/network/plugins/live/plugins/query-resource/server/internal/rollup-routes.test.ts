@@ -752,6 +752,7 @@ describe("C9 / D24 — an `all`-only join outside the `all` compiler is refused 
           query: () => ({
             column: attempts.taskId,
             where: undefined,
+            order: ["count", "desc"],
             limit: 10,
             check: () => {},
           }),
@@ -808,6 +809,7 @@ describe("C9 / D24 — an `all`-only join outside the `all` compiler is refused 
         query: () => ({
           column: attempts.id,
           where: undefined,
+          order: ["count", "desc"],
           limit: 1,
           check: () => {},
         }),

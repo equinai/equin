@@ -212,6 +212,7 @@ describe("multi-valued group-by: nested sections count distinct rows", () => {
   const forest: FieldGrouping = {
     id: "value",
     label: "Nested",
+    ownOrder: () => "value",
     plan: () => (value) => {
       const key = String(value);
       return key === "a"

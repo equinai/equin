@@ -84,6 +84,12 @@ export function resolveBodyState(input: {
   readiness: ResourceReadiness | undefined;
   rowOrder?: RowOrderState;
   readFields: readonly FieldDef<unknown>[];
+  /**
+   * The grouped field while its groups follow the order of its options
+   * (`FieldDef.optionOrder`): options still being read, or failed, are an
+   * order not known yet — never the alphabetical one, which would then jump.
+   */
+  orderedByOptionsOf?: FieldDef<unknown> | null;
   unavailable: {
     filter: readonly UnavailableRule[];
     fold: readonly UnavailableRule[];
@@ -97,9 +103,11 @@ export function resolveBodyState(input: {
     readiness,
     rowOrder,
     readFields,
+    orderedByOptionsOf,
     unavailable,
     deferredComplete,
   } = input;
+  const groupOptions = orderedByOptionsOf?.optionsResult;
   const rowOrderPending = rowOrder?.state === "pending";
   // The rule error the in-memory evaluation found (the filter first: it is
   // the one hiding rows), or `pending` while the deferred tier may still
@@ -131,8 +139,17 @@ export function resolveBodyState(input: {
             ? { refetch: failedField.readError.refetch }
             : {}),
         }
-      : null;
-  const fieldPending = readFields.some((f) => f.pending === true);
+      : groupOptions?.status === "error"
+        ? {
+            kind: "field-error",
+            field: orderedByOptionsOf!.label,
+            error: groupOptions.error,
+            refetch: groupOptions.refetch,
+          }
+        : null;
+  const fieldPending =
+    readFields.some((f) => f.pending === true) ||
+    groupOptions?.status === "loading";
   if (server) {
     if (
       server.error instanceof UnavailableFilterRuleError ||
@@ -192,7 +209,13 @@ export function fieldsReadByView<TRow>(
   fold: FoldRule | undefined,
 ): FieldDef<TRow>[] {
   const ids = new Set<string>();
-  if (state.groupBy) ids.add(state.groupBy.fieldId);
+  if (state.groupBy) {
+    ids.add(state.groupBy.fieldId);
+    // Groups ordered by a total are laid out by the totalled field too.
+    if (state.groupBy.sort?.by === "total") {
+      ids.add(state.groupBy.sort.fieldId);
+    }
+  }
   for (const rule of state.sort) ids.add(rule.fieldId);
   const walk = (node: FilterNode | null | undefined): void => {
     if (!node) return;

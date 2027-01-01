@@ -57,6 +57,8 @@ export function queueSectionField(
     value: (r) => r.section,
     groupable: true,
     filterable: false,
+    // The user arranges their sections (drag a header).
+    optionOrder: "manual",
     options: [
       { value: "pinned", label: "Pinned" },
       ...sections.map((s) => ({

@@ -55973,6 +55973,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `LiveGroupableColumn`
           - `LiveGroupableDomain`
           - `LiveGroupCodec`
+          - `LiveGroupMeasure`
+          - `LiveGroupOrder`
           - `LiveGroupParams`
           - `LiveGroupQuery`
           - `LiveGroupsDescriptor`
@@ -67018,6 +67020,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GroupedSectionsProps`
           - `GroupingPlanContext`
           - `GroupingRegistry`
+          - `GroupSort`
           - `HierarchyConfig`
           - `HierarchyTree`
           - `HierarchyTreeOptions`
@@ -67318,6 +67321,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GroupEditConfig`
           - `GroupingPlanContext`
           - `GroupingRow`
+          - `GroupSort`
           - `HierarchyConfig`
           - `HostedToolbar`
           - `HostedToolbarForms`

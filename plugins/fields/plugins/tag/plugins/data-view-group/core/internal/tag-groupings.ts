@@ -100,6 +100,8 @@ export const tagGroupings: FieldGrouping[] = [
     id: "tree",
     label: "Nested",
     oneBucketPerValue: true,
+    // The tree is the user's: options in tree order.
+    ownOrder: () => "manual",
     plan: planTagBuckets,
   },
 ];

@@ -339,6 +339,7 @@ describe("data-view list cross-section drag", () => {
 
 /** A host holding the rename state the way a consumer does. */
 function EditableList(props_: {
+  state?: DataViewRenderProps<Row>["state"];
   onRename: GroupEditConfig["onRename"];
   onMove: GroupEditConfig["onMove"];
 }): ReactNode {
@@ -350,7 +351,15 @@ function EditableList(props_: {
     renaming,
     setRenaming,
   };
-  return <ListView {...props({ manualOrder: manualOrder(), groupEdit })} />;
+  return (
+    <ListView
+      {...props({
+        manualOrder: manualOrder(),
+        groupEdit,
+        ...(props_.state === undefined ? {} : { state: props_.state }),
+      })}
+    />
+  );
 }
 
 describe("data-view list editable section headers", () => {
@@ -392,6 +401,30 @@ describe("data-view list editable section headers", () => {
     drag(getByText("B"), 105, [200]);
     drop(200);
     expect(onMove).toHaveBeenCalledWith("B", { targetKey: "C", zone: "after" });
+  });
+
+  it("drags no section while the groups are in another order, and still renames", () => {
+    // The drop writes the user's own order, which alphabetical does not show.
+    const onMove = vi.fn();
+    const { getByText, getByLabelText } = mount(
+      <EditableList
+        state={{
+          ...props({}).state,
+          groupBy: {
+            fieldId: "section",
+            groupingId: "value",
+            sort: { by: "label", direction: "asc" },
+          },
+        }}
+        onRename={vi.fn()}
+        onMove={onMove}
+      />,
+    );
+    drag(getByText("B"), 105, [200]);
+    drop(200);
+    expect(onMove).not.toHaveBeenCalled();
+    fireEvent.doubleClick(getByText("C"));
+    expect(getByLabelText("Section name")).toBeTruthy();
   });
 
   it("still slides rows under editable headers: the dragged row follows the pointer", () => {

@@ -221,6 +221,12 @@ export function resolveLiveFields<TRow>(
     string,
     FilterColumn | undefined
   >;
+  // Computed against `now` on every read: no grouping lists or totals one.
+  const clockColumns = new Set(
+    Object.values(source.collection.fields)
+      .filter((f) => f.clock !== null)
+      .map((f) => f.key),
+  );
   const scopeColumns: ReadonlySet<string> =
     source.scope.kind === "where"
       ? filterColumns(source.scope.filter)
@@ -257,6 +263,7 @@ export function resolveLiveFields<TRow>(
       field.value !== undefined &&
       groupDomain !== null &&
       GROUPABLE_DOMAINS.has(groupDomain) &&
+      !(column.handle === undefined && clockColumns.has(column.name)) &&
       readsSections
     ) {
       groupColumns.set(field.id, {

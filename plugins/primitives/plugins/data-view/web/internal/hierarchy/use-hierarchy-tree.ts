@@ -28,6 +28,7 @@ import {
   isMultiValuedGroup,
   partitionIntoSections,
 } from "../use-data-view-sections";
+import { sortSections } from "../sort-sections";
 import {
   isAliasNodeId,
   projectRows,
@@ -204,9 +205,10 @@ export function useHierarchyTree(args: {
             total: rowsComplete.total,
             order: rowsComplete.order,
           };
-    const sections = partitionIntoSections(
+    const projectedFields = fieldsForProjected(fields);
+    const partitioned = partitionIntoSections(
       projectedRoots(sortedProjected),
-      fieldsForProjected(fields),
+      projectedFields,
       groupBy,
       (p) => p.id,
       // Flat: the rows already nest by their own hierarchy, so a forest-shaped
@@ -221,6 +223,12 @@ export function useHierarchyTree(args: {
         rowsComplete: projectedComplete,
       },
     );
+    const sections = sortSections(partitioned, groupBy.sort, {
+      fields: projectedFields,
+      placed: null,
+      sectioning: projectedSectioning,
+      rowsComplete: projectedComplete,
+    });
     const buckets = bucketRowsByRootSection(sortedProjected, sections);
     return {
       sections,

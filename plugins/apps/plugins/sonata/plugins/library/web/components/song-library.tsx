@@ -123,6 +123,7 @@ export function SongLibrary() {
         // The cell reads in the foreground ink (the length is the row's one
         // value worth reading at a glance); the card token stays quiet.
         duration: {
+          total: true,
           icon: durationIcon,
           cell: (s) => (
             <span className="text-foreground">

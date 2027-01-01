@@ -41,6 +41,33 @@ describe("IDENTITY_GROUPING", () => {
     ).toEqual(["low", "mid", "high", "aaa", "zzz"]);
   });
 
+  test("options a person arranged (`optionOrder`) order them, unlisted values last", () => {
+    const options = [
+      { value: "rock", label: "Rock" },
+      { value: "ambient", label: "Ambient" },
+    ];
+    const arranged = { options, optionOrder: "manual" } as const;
+    expect(
+      sectionKeys(["zydeco", "ambient", "blues", "rock"], arranged),
+    ).toEqual(["rock", "ambient", "blues", "zydeco"]);
+    // Read options say it too, and without the word they say nothing.
+    expect(
+      sectionKeys(["ambient", "rock"], {
+        optionOrder: "manual",
+        optionsResult: { status: "ready", options },
+      }),
+    ).toEqual(["rock", "ambient"]);
+    expect(sectionKeys(["rock", "ambient"], { options })).toEqual([
+      "ambient",
+      "rock",
+    ]);
+    const field = { id: "f", label: "F", options };
+    expect(
+      IDENTITY_GROUPING.ownOrder({ ...field, optionOrder: "manual" }),
+    ).toBe("manual");
+    expect(IDENTITY_GROUPING.ownOrder(field)).toBe("value");
+  });
+
   test("a section takes its option's picture (an artist's avatar)", () => {
     const bucket = IDENTITY_GROUPING.plan({
       now: 0,
