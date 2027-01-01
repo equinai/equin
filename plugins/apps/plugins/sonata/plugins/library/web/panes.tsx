@@ -486,38 +486,37 @@ function SonataPlayerSurface(): ReactElement {
     return <LinkPreviewSurface songId={songId} params={params} bar={bar} />;
   }
 
-  if (!hydrated) {
-    if (!deferredComplete)
-      return (
-        <PlayerMessage standIn>
-          <Loading />
-        </PlayerMessage>
-      );
-    return (
-      <SongHydrator songId={songId}>
-        {(hydration) => (
-          <SongLoader
-            songId={songId}
-            bar={bar}
-            hydration={hydration}
-            placedForRef={placedForRef}
-          />
-        )}
-      </SongHydrator>
-    );
-  }
   return (
     // The display lens lives in the URL's `;lens`: the binding wraps the whole
     // surface, so the header's picker and the body's display both read and
-    // write it. A pick rewrites the address in place (no remount); the default
-    // lens drops the key so the bare song URL stays the canonical one.
+    // write it, and the picker names the address's lens while the song loads.
+    // A pick rewrites the address in place (no remount); the default lens drops
+    // the key so the bare song URL stays the canonical one.
     <PlayerDisplayBinding
       displayId={params.lens ?? null}
+      loading={!hydrated}
       onDisplayChange={(lens) =>
         setParams({ ...params, songId, lens: lens ?? undefined })
       }
     >
-      <ImmersivePlayer />
+      {hydrated ? (
+        <ImmersivePlayer />
+      ) : deferredComplete ? (
+        <SongHydrator songId={songId}>
+          {(hydration) => (
+            <SongLoader
+              songId={songId}
+              bar={bar}
+              hydration={hydration}
+              placedForRef={placedForRef}
+            />
+          )}
+        </SongHydrator>
+      ) : (
+        <PlayerMessage standIn>
+          <Loading />
+        </PlayerMessage>
+      )}
     </PlayerDisplayBinding>
   );
 }
@@ -554,51 +553,50 @@ function LinkPreviewSurface({
     // create it.
     throw new Error("Sonata: previewing a link that names no song to create");
   }
-  if (loaded === null || !sameIdentity(loaded.identity, identity)) {
-    if (!deferredComplete)
-      return (
-        <PlayerMessage standIn>
-          <Loading />
-        </PlayerMessage>
-      );
-    return (
-      <LinkPreviewReader key={creator.part.key} creator={creator}>
-        {(preview) => (
-          <LinkPreviewLoader
-            identity={identity}
-            params={params}
-            creator={creator}
-            preview={preview}
-            bar={bar}
-          />
-        )}
-      </LinkPreviewReader>
-    );
-  }
+  const hydrated = loaded !== null && sameIdentity(loaded.identity, identity);
   return (
     <PlayerDisplayBinding
       displayId={params.lens ?? null}
+      loading={!hydrated}
       onDisplayChange={(lens) =>
         setParams({ ...params, lens: lens ?? undefined })
       }
     >
-      <ImmersivePlayer
-        title={
-          <Line className={cn("gap-sm px-2xs", yieldClass("x"))}>
-            <Text variant="subheading" className="font-bold">
-              {identity.name}
-            </Text>
-            <Badge
-              variant="attention"
-              shape="pill"
-              tooltip="This shared song is not in your library: what you change here is lost when you leave. Add it to keep it."
-            >
-              Not saved
-            </Badge>
-            <AddToLibraryButton songId={id} params={params} />
-          </Line>
-        }
-      />
+      {hydrated ? (
+        <ImmersivePlayer
+          title={
+            <Line className={cn("gap-sm px-2xs", yieldClass("x"))}>
+              <Text variant="subheading" className="font-bold">
+                {identity.name}
+              </Text>
+              <Badge
+                variant="attention"
+                shape="pill"
+                tooltip="This shared song is not in your library: what you change here is lost when you leave. Add it to keep it."
+              >
+                Not saved
+              </Badge>
+              <AddToLibraryButton songId={id} params={params} />
+            </Line>
+          }
+        />
+      ) : deferredComplete ? (
+        <LinkPreviewReader key={creator.part.key} creator={creator}>
+          {(preview) => (
+            <LinkPreviewLoader
+              identity={identity}
+              params={params}
+              creator={creator}
+              preview={preview}
+              bar={bar}
+            />
+          )}
+        </LinkPreviewReader>
+      ) : (
+        <PlayerMessage standIn>
+          <Loading />
+        </PlayerMessage>
+      )}
     </PlayerDisplayBinding>
   );
 }

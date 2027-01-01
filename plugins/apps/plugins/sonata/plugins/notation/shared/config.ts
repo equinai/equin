@@ -1,58 +1,55 @@
 import { defineConfig } from "@plugins/config_v2/core";
 import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
+import { dynamicFlagsField } from "@plugins/fields/plugins/dynamic-flags/plugins/config/core";
 import { enumField } from "@plugins/fields/plugins/enum/plugins/config/core";
 import { intField } from "@plugins/fields/plugins/int/plugins/config/core";
 
+/** How the sheet is laid out: one long sheet, or pages that turn. */
+export type SheetLayout = "scroll" | "pages";
+
+/** The range of the note size, in percent. */
+export const NOTE_SIZE = { min: 70, max: 180, step: 10, default: 110 } as const;
+
 /**
- * Notation display options.
- *
- *  - `staffLayout` — how tracks map onto staves: `auto` (grand staff for a
- *    single track, one staff/grand-staff per track for many), `grand` (merge
- *    all tracks onto a treble/bass grand staff), or `perTrack` (one bracketed
- *    staff or grand staff per track).
- *  - `separateVoices` — partition each staff into independent voices with
- *    opposed stems (SATB-style); a held note under a moving line stays put
- *    instead of being re-struck. Off reproduces the v1 single-voice-per-staff
- *    look.
- *  - `splitPitch` — the MIDI pitch at/above which a note is engraved on the
- *    treble staff of a grand staff; below it goes to the bass staff. Default 60
- *    (middle C).
- *  - `showChordSymbols` — print each measure's chord symbol above the top staff
- *    (from the score's `chord` annotations), so the staff reads as a lead sheet.
+ * How the sheet music is shown, for every song. Kept per user, like the other
+ * lenses' display options.
  */
 export const notationConfig = defineConfig({
   fields: {
-    staffLayout: enumField({
-      label: "Staff layout",
-      description:
-        "How tracks map onto staves: auto, a merged grand staff, or one staff per track.",
+    layout: enumField({
+      label: "Layout",
+      description: "One long sheet that scrolls, or pages that turn.",
       options: [
-        { value: "auto", label: "Auto" },
-        { value: "grand", label: "Grand staff" },
-        { value: "perTrack", label: "Per track" },
+        { value: "scroll", label: "Scroll" },
+        { value: "pages", label: "Pages" },
       ],
-      default: "auto",
+      default: "scroll",
     }),
-    separateVoices: boolField({
-      label: "Separate voices",
-      description:
-        "Split each staff into independent voices (stems up/down); held notes stay put.",
+    noteSize: intField({
+      label: "Note size",
+      description: "Size of the printed music, in percent.",
+      ...NOTE_SIZE,
+    }),
+    aidsOn: boolField({
+      label: "Learning aids",
+      description: "Show the learning aids that are switched on.",
       default: true,
     }),
-    showChordSymbols: boolField({
-      label: "Chord symbols",
+    // The options are the `SonataSheet.Aid` contributions, each with its default.
+    aids: dynamicFlagsField({
+      label: "Learning aids shown",
       description:
-        "Print chord symbols above the staff when the score has them.",
-      default: true,
+        "What helps on the sheet while playing, reading and hovering.",
     }),
-    splitPitch: intField({
-      label: "Treble / bass split",
-      description:
-        "MIDI pitch at or above which notes go to the treble staff (60 = middle C).",
-      default: 60,
-      min: 21,
-      max: 108,
-      step: 1,
-    }),
+  },
+  // What the sheet drawn from a song's notes needed; the printed sheet is the
+  // document's own.
+  retiredFields: {
+    staffLayout: { reason: "The sheet has the staves its document prints." },
+    splitPitch: { reason: "The document says which staff a note is on." },
+    separateVoices: { reason: "The document writes its own voices." },
+    showChordSymbols: {
+      reason: "The printed sheet has the chord symbols its document prints.",
+    },
   },
 });

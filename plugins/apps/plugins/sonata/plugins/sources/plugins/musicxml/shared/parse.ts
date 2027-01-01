@@ -1266,6 +1266,8 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
     composer,
     notation: {
       xml,
+      title: title || null,
+      composer,
       passes: order.map((measure, k) => ({
         measure,
         startBeat: instanceStart[k]!,

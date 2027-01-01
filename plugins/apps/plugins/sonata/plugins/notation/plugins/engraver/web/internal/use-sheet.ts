@@ -1,31 +1,36 @@
 import { useEffect, useState } from "react";
 import type { PrintedScore } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import type { Sheet } from "../../core";
-import { SheetEngraver, type EngraveAnswer } from "./sheet-engraver";
+import {
+  SheetEngraver,
+  type EngraveAnswer,
+  type SheetRequest,
+} from "./sheet-engraver";
 
-export type SheetState =
+export type SheetState<R extends SheetRequest = SheetRequest> =
   /** No sheet of this score yet. */
   | { kind: "engraving" }
   | { kind: "failed"; error: Error; retry: () => void }
   /**
-   * `current` is false while the score is broken anew to another width: the
-   * sheet stays up meanwhile, `sheet.width` saying which it was made for.
+   * `request` is the one `sheet` was made for. `current` is false while a newer
+   * one is being engraved: the sheet stays up meanwhile.
    */
-  | { kind: "ready"; sheet: Sheet; current: boolean };
+  | { kind: "ready"; sheet: Sheet; request: R; current: boolean };
 
 /**
- * `printed`, engraved in lines `width` sheet units wide, in a web worker.
- * `width` is `null` until it is known. A newer score or width replaces the one
- * being engraved, and a sheet is never shown for another score than its own.
+ * `printed`, engraved as `request` says, in a web worker. `request` is compared
+ * by identity; what else the caller puts in it comes back with its sheet. While
+ * it is `null` nothing is asked for and no sheet is kept. A newer score or request replaces the one being
+ * engraved, and a sheet is never shown for another score than its own.
  */
-export function useSheet(
+export function useSheet<R extends SheetRequest>(
   printed: PrintedScore,
-  width: number | null,
-): SheetState {
+  request: R | null,
+): SheetState<R> {
   const [engraver] = useState(() => new SheetEngraver());
   const [last, setLast] = useState<{
     printed: PrintedScore;
-    width: number;
+    request: R;
     answer: EngraveAnswer;
   } | null>(null);
 
@@ -33,11 +38,17 @@ export function useSheet(
 
   useEffect(() => () => engraver.dispose(), [engraver]);
   useEffect(() => {
-    if (width === null) return;
-    engraver.engrave(printed, width, (answer) =>
-      setLast({ printed, width, answer }),
-    );
-  }, [engraver, printed, width, attempt]);
+    if (request === null) return;
+    let wanted = true;
+    engraver.engrave(printed, request, (answer) => {
+      if (wanted) setLast({ printed, request, answer });
+    });
+    return () => {
+      wanted = false;
+    };
+  }, [engraver, printed, request, attempt]);
+  // The next sheet may leave out what this one shows.
+  if (request === null && last !== null) setLast(null);
 
   if (last === null || last.printed !== printed) return { kind: "engraving" };
   if (!last.answer.ok) {
@@ -53,6 +64,7 @@ export function useSheet(
   return {
     kind: "ready",
     sheet: last.answer.sheet,
-    current: last.width === width,
+    request: last.request,
+    current: last.request === request,
   };
 }

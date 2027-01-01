@@ -5,6 +5,7 @@ import {
   PluginProvider,
   type LoadedPlugin,
 } from "@plugins/framework/plugins/web-sdk/core";
+import { SongDocumentProvider } from "@plugins/apps/plugins/sonata/plugins/document/web";
 import { SonataPlayer } from "../slots";
 import { ShownEffects } from "../scope";
 import { PlayerViewProvider, useMarkPlayerShown, usePlayerView } from "../view";
@@ -56,13 +57,15 @@ function setup() {
     const [n, set] = useState(0);
     setDisplays = set;
     return (
-      <PlayerViewProvider>
-        {Array.from({ length: n }, (_, i) => (
-          <Display key={i} />
-        ))}
-        <ShownProbe />
-        <ShownEffects />
-      </PlayerViewProvider>
+      <SongDocumentProvider>
+        <PlayerViewProvider>
+          {Array.from({ length: n }, (_, i) => (
+            <Display key={i} />
+          ))}
+          <ShownProbe />
+          <ShownEffects />
+        </PlayerViewProvider>
+      </SongDocumentProvider>
     );
   }
   render(

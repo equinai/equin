@@ -1,45 +1,89 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { ConfigV2 } from "@plugins/config_v2/web";
+import { DynamicFlags } from "@plugins/fields/plugins/dynamic-flags/plugins/config/web";
 import { SonataPlayer } from "@plugins/apps/plugins/sonata/plugins/player/web";
+import { sonataIcons } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/icons/core";
 import { Sonata } from "@plugins/apps/plugins/sonata/plugins/shell/web";
 import { lazyComponent } from "@plugins/primitives/plugins/lazy-component/web";
 import { notationConfig } from "../shared/config";
-import { sonataIcons } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/icons/core";
+import { bandPicture, followPicture } from "./components/aid-pictures";
+import { SheetBand } from "./components/sheet-band";
+import {
+  SheetAidsSwitch,
+  SheetDisplaySection,
+  useSheetShown,
+} from "./components/sheet-display-section";
+import { NOTATION_DISPLAY } from "./display-id";
+import { SonataSheet } from "./slots";
+import { useSheetAidOptions } from "./use-sheet-aids";
+
+export type { SheetLayout } from "../shared/config";
+export type { SheetMoment } from "./internal/moments";
+export { useLineMoment, type SheetLine } from "./sheet-line";
+export {
+  SonataSheet,
+  type SheetAidContribution,
+  type SheetAidGroup,
+  type SheetLayerProps,
+} from "./slots";
 
 export default {
   description:
-    "Sonata Display: standard staff notation. Engraves the score as a grand staff (treble + bass) with clefs, key/time signatures, barlines, accidentals and rests, following playback with a moving playhead, active-note highlight and auto-scroll. A reading view (no time-axis / pitch-plane capabilities); click a note to seek.",
+    "Sonata Display: the song's printed sheet music, engraved from its MusicXML (notation/engraver) — one long sheet or pages that turn, following playback through repeats and loops, a click seeks. Offered only for a song with printed notation. Owns the Sheet display section of the song panel and the SonataSheet.Aid slot, which learning aids plug into: a switch, a picture, and the layers they draw on each line (useLineMoment gives what is being played there). Its own aids: the band on the notes to play, and following.",
   contributions: [
-    // `match` is the dispatch key the player selects on (`key: activeDisplayId`);
-    // it equals `id` so the picker's id and the dispatch key stay in lockstep.
-    // No capabilities: a reading view publishes no pixel geometry, so the
-    // capability-filtered overlays / pitch-axis correctly don't mount here.
     SonataPlayer.Display({
-      match: "notation",
-      id: "notation",
+      match: NOTATION_DISPLAY,
+      id: NOTATION_DISPLAY,
       label: "Notation",
       icon: sonataIcons.icon("notation"),
       capabilities: [],
-      // Lazy-loaded so VexFlow (the heavy engraving library reached through
-      // `./components/notation` → `./components/engrave`) is code-split off the
-      // eager plugin-boot wave and only downloaded when the notation display is
-      // first mounted. Its own Suspense boundary shows a spinner meanwhile.
+      offeredFor: ({ notation }) =>
+        notation.kind === "printed"
+          ? "yes"
+          : notation.kind === "none"
+            ? "no"
+            : "unknown",
       component: lazyComponent(() =>
         import("./components/notation").then((m) => ({ default: m.Notation })),
       ),
     }),
     ConfigV2.WebRegister({ descriptor: notationConfig }),
-    // Surface the notation prefs in the player's view-options chip.
+    DynamicFlags.Options({
+      field: notationConfig.fields.aids,
+      useOptions: useSheetAidOptions,
+    }),
     Sonata.ViewOption({
       id: "notation",
-      displays: ["notation"],
+      displays: [NOTATION_DISPLAY],
       config: notationConfig,
-      fields: [
-        "staffLayout",
-        "showChordSymbols",
-        "separateVoices",
-        "splitPitch",
-      ],
+      fields: ["layout", "noteSize"],
+    }),
+    Sonata.Section({
+      id: "sheet-display",
+      label: "Sheet display",
+      icon: sonataIcons.icon("sheet"),
+      area: "player",
+      component: SheetDisplaySection,
+      actions: SheetAidsSwitch,
+      useAvailable: useSheetShown,
+    }),
+    SonataSheet.Aid({
+      id: "band",
+      label: "Band on the notes to play",
+      group: "playing",
+      picture: bandPicture,
+      defaultOn: true,
+      over: SheetBand,
+      lightsNotes: true,
+    }),
+    SonataSheet.Aid({
+      id: "follow",
+      label: { scroll: "Scroll to the next line", pages: "Turn the page" },
+      group: "playing",
+      picture: followPicture,
+      defaultOn: true,
+      follows: true,
     }),
   ],
+  slots: { ...SonataSheet },
 } satisfies PluginDefinition;

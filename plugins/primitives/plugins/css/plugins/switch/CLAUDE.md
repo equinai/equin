@@ -62,6 +62,7 @@ padding on the track that a flex direction could reinterpret.
     - `apps/deploy/deploy-requests`
     - `apps/events/sources`
     - `apps/prototypes/canvas`
+    - `apps/sonata/notation`
     - `apps/sonata/recording`
     - `apps/sonata/rich/chord-mode`
     - `apps/sonata/rich/rhythm-controls`

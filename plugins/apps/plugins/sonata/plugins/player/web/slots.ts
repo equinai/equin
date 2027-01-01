@@ -9,7 +9,14 @@ import type {
   Capability,
   Score,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
+import type { SongDocumentValue } from "@plugins/apps/plugins/sonata/plugins/document/web";
 import { NoDisplay } from "./components/no-display";
+
+/**
+ * Whether a display can show a song. `unknown`: the song is still loading — a
+ * pick of the display is kept, and no button appears for it yet.
+ */
+export type DisplayOffer = "yes" | "no" | "unknown";
 
 /**
  * What a player shows: the lenses over the session's score and the strip
@@ -47,6 +54,10 @@ export const SonataPlayer = {
        *  `cover`), reading `useDisplayCover` to keep its content beside it.
        *  Without it the display is laid out beside the cover. */
       bleed?: boolean;
+      /** Whether the display can show `song`; absent, it shows any. A song it
+       *  does not show has no button for it in the picker, and a pick of it
+       *  (a link's, or one kept from the last song) shows the default lens. */
+      offeredFor?: (song: SongDocumentValue) => DisplayOffer;
     }
   >({
     key: (props) => props.activeDisplayId,

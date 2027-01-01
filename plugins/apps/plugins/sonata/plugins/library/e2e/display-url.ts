@@ -7,6 +7,8 @@
 // Usage:
 //   ./equin run plugins/apps/plugins/sonata/plugins/library/e2e/display-url.ts \
 //     --song <songId> [--url http://<worktree>.localhost:<port>] [--headed]
+//
+// --song: a song made from a MusicXML file, since only those have the sheet.
 
 import {
   arg,
@@ -23,13 +25,14 @@ export const e2e = {
   writes: false,
   run: {
     manual: ["arguments"],
-    why: "Needs --song.",
+    why: "Needs --song, one made from a MusicXML file.",
   },
 } satisfies E2eScript;
 
 const OUT = "/tmp/sonata-display-url";
 const songId = arg("song");
-if (!songId) throw new Error("--song <songId> is required");
+if (!songId)
+  throw new Error("--song <songId> is required, a song made from MusicXML");
 
 await withBrowser(async (h) => {
   const { page } = await h.session({
@@ -48,7 +51,7 @@ await withBrowser(async (h) => {
   await page.goto(pathUrl(`/sonata/song/${songId}`));
   await lens("Notation").waitFor({ timeout: 20_000 });
   await page.waitForTimeout(1000);
-  const defaultLens = (await pressed("Piano Roll")) ? "Piano Roll" : null;
+  const defaultLens = (await pressed("Piano roll")) ? "Piano roll" : null;
   r.ok("opens bare, on the default lens", !path().includes(";lens="));
 
   await lens("Notation").click();

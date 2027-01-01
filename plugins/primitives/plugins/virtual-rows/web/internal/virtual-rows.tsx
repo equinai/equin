@@ -285,7 +285,7 @@ export const unboundedWindowReportSink = defineReportSink<UnboundedWindowFault>(
  * than a screen beyond what a screen-high viewport plus the overscan draws on
  * both sides. Both, so a list whose rows all fit in a tall box draws nothing
  * wasted and passes, and a bounded window with a large caller overscan
- * (Sonata's notation: 4 systems) never trips on its viewport. Pinned
+ * (a score's systems, 4 of them) never trips on its viewport. Pinned
  * (`keepMounted`) rows sit anywhere and are left out. `null` when bounded.
  */
 export function unboundedOverdraw({

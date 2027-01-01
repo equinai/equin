@@ -24,6 +24,7 @@ their raw names.
 - Web:
   - Slots: `DynamicFlags.Options`
   - Slot contributors:
+    - `DynamicFlags.Options` ← `apps.sonata.notation`
     - `DynamicFlags.Options` ← `conversations.model-provider`
     - `DynamicFlags.Options` ← `fields.dynamic-flags.config`
   - Contributes:
@@ -54,7 +55,9 @@ their raw names.
     - `flagValue`
     - `useDynamicFlagsSampleOptions`
 - Cross-plugin:
-  - Imported by: `conversations/model-provider`
+  - Imported by:
+    - `apps/sonata/notation`
+    - `conversations/model-provider`
 - Exemptions:
   - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/dynamic-flags-control.tsx` (debt)
 

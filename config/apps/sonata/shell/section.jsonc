@@ -1,4 +1,4 @@
-// @hash 52c52a6d526a
+// @hash 557ba9b65914
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -8,13 +8,16 @@
 //   Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
 {
   // Hide: { "item": "<key>", "hidden": true }. Gap: { "type": "spacer", "id": "<unique-id>" }.
-  // The dividers group the section rail: the song's sources, its tracks, its
-  // harmony as it plays, its accompaniment and feel, its key.
+  // The dividers group the section rail: the song's sources, how its
+  // sheet music is shown, its tracks, its harmony as it plays, its
+  // accompaniment and feel, its key.
   "items": [
     "apps.sonata.transcription:transcription",
     "apps.sonata.sources.chord-grid:chord-grid-editor",
     "apps.sonata.sources.ultimate-guitar:ultimate-guitar-editor",
     "apps.sonata.sources.ultimate-guitar.alignment:ug-alignment-recording",
+    { "type": "divider", "id": "divider-sheet" },
+    "apps.sonata.notation:sheet-display",
     { "type": "divider", "id": "divider-tracks" },
     "apps.sonata.track-mixer:track-mixer",
     { "type": "divider", "id": "divider-harmony" },

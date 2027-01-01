@@ -44,7 +44,7 @@ describe("unboundedOverdraw", () => {
   });
 
   it("passes a scroller no taller than the screen, whatever its overscan", () => {
-    // Sonata's notation: a 4-system overscan of 400 px systems.
+    // A sheet of music: a 4-system overscan of 400 px systems.
     expect(
       unboundedOverdraw({
         viewportHeight: 800,

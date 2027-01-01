@@ -159,8 +159,7 @@
     span, taken by the scroller, then each clipping ancestor outward, then
     the document, each within its range — only boxes the user can scroll
     (`overflow-y` auto / scroll), never a `hidden` one the user could not
-    scroll back. `revealKey` and Sonata's notation
-    use it.
+    scroll back. `revealKey` uses it.
   - **What an unbounded scroller still costs**: its list scrolls through a
     box above it, and a row first drawn above the reader jolts it by its
     estimate's error (no scroller compensates). What moves the scroller

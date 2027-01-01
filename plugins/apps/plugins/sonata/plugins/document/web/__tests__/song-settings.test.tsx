@@ -598,6 +598,8 @@ describe("the composed document: a song's content only ever renders with its own
 describe("the document's printed notation", () => {
   const notation: SourceNotation = {
     xml: "<score/>",
+    title: null,
+    composer: null,
     passes: [{ measure: 0, startBeat: 0 }],
     staffTracks: ["t"],
   };
@@ -630,6 +632,19 @@ describe("the document's printed notation", () => {
   it("is none, not loading, for a source without notation", () => {
     const { doc, load } = renderDocument(shellPlugin([fixtureSource]));
     act(() => load(A, { fixture: 60 }));
+    expect(doc().notation).toEqual({ kind: "none" });
+  });
+
+  it("is known to be none before the song's settings are", () => {
+    const transposes = fixtureServer<number>();
+    const { doc, load } = renderDocument(
+      shellPlugin([
+        fixtureSource,
+        register(transposeSetting, observerOf(transposeSetting, transposes)),
+      ]),
+    );
+    act(() => load(A, { fixture: 60 }));
+    expect(doc().content.kind).toBe("pending");
     expect(doc().notation).toEqual({ kind: "none" });
   });
 

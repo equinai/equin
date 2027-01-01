@@ -117,7 +117,7 @@ function engrave(xml: string, transpose = 0, width = 20_000): Sheet {
 
 function link(
   xml: string,
-  printed: Omit<PrintedScore, "xml" | "transpose">,
+  printed: Pick<PrintedScore, "passes" | "staffTracks">,
   notes: Score["notes"],
 ): { sheet: Sheet; link: ScoreLink } {
   const sheet = engrave(xml);
@@ -125,7 +125,7 @@ function link(
     sheet,
     link: linkScore(
       sheet.content,
-      { ...printed, xml, transpose: 0 },
+      { ...printed, xml, title: null, composer: null, transpose: 0 },
       { notes },
     ),
   };
@@ -441,6 +441,8 @@ describe("pitch and place", () => {
       const sheet = engrave(scale, transpose);
       const printed = {
         xml: scale,
+        title: null,
+        composer: null,
         transpose,
         passes: passes([0, 0]),
         staffTracks: ["P1"],
@@ -620,6 +622,134 @@ describe("the systems", () => {
     const markup = sheet.systems[0]!.markup;
     expect(markup).not.toContain("Piano");
     expect(markup).toContain("&lt;b&gt; &amp; c");
+  });
+});
+
+describe("staves left out", () => {
+  const show = (xml: string, hidden: number[]): Sheet => {
+    run(engraver.open(xml, 0));
+    return run(engraver.engrave(20_000, hidden));
+  };
+  const played = (sheet: Sheet) => placed(sheet).map((n) => n.note.midi);
+  const slur = (type: string) => ({
+    notations: `<slur type="${type}" number="1"/>`,
+  });
+  const tempo = `<direction placement="above"><direction-type><words>Lento</words></direction-type><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>50</per-minute></metronome></direction-type><staff>1</staff></direction>`;
+  // A right hand, and a left hand whose third and fourth notes climb to the
+  // upper staff.
+  const crossing = document([
+    TWO_STAVES +
+      tempo +
+      note("G5", 8, slur("start")) +
+      note("A5", 8, slur("stop")) +
+      back(16) +
+      note("C3", 4, { staff: 2, voice: 5 }) +
+      note("G3", 4, { staff: 2, voice: 5 }) +
+      note("E4", 4, { staff: 1, voice: 5 }) +
+      note("G4", 4, { staff: 1, voice: 5 }),
+    note("G5", 16) + back(16) + note("C3", 16, { staff: 2, voice: 5 }),
+  ]);
+
+  test("the staff that stays keeps its number, its notes and their place in time", () => {
+    const both = show(crossing, []);
+    const lower = run(engraver.engrave(20_000, [1]));
+    const system = lower.systems[0]!;
+    expect(system.staves.map((s) => s.staff)).toEqual([2]);
+    expect(system.height).toBeLessThan(both.systems[0]!.height);
+    expect(played(lower)).toEqual([48, 55, 48]);
+    expect(lower.content).toBe(both.content);
+    expect(system.bars).toHaveLength(2);
+    expect(system.markup).toContain("Lento");
+    expect(system.markup).not.toMatch(/class="slur/);
+  });
+
+  test("a note printed on the staff that stays stays, whatever voice it is of", () => {
+    const upper = show(crossing, [2]);
+    expect(upper.systems[0]!.staves.map((s) => s.staff)).toEqual([1]);
+    expect(played(upper).sort()).toEqual([64, 67, 79, 79, 81]);
+    const x = (midi: number) =>
+      placed(upper).find((n) => n.note.midi === midi)!.x;
+    // Beat 3: the climbing voice's first upper note, under the right hand's second.
+    expect(Math.abs(x(64) - x(81))).toBeLessThan(200);
+    expect(x(67)).toBeGreaterThan(x(64));
+    expect(upper.systems[0]!.markup).toMatch(/class="slur/);
+  });
+
+  test("a chord across both staves keeps the half that is shown", () => {
+    const xml = document([
+      TWO_STAVES +
+        note("G5", 16) +
+        back(16) +
+        note("C3", 16, { staff: 2, voice: 5 }) +
+        note("E4", 16, { staff: 1, voice: 5, lead: "<chord/>" }),
+    ]);
+    expect(played(show(xml, [1]))).toEqual([48]);
+    expect(played(show(xml, [2])).sort()).toEqual([64, 79]);
+  });
+
+  test("beams, tuplets and grace notes of a hidden staff leave nothing behind", () => {
+    const beam = (type: string) => `<beam number="1">${type}</beam>`;
+    const eighth = (name: string, type: string, staff: number) =>
+      note(name, 2, { staff, voice: 5 }).replace(
+        "<notations>",
+        `${beam(type)}<notations>`,
+      );
+    // Three quarters in the time of two.
+    const triplet = (step: string, type: string) =>
+      `<note><pitch><step>${step}</step><octave>${type === "start" ? 4 : 3}</octave></pitch><duration>8</duration><voice>5</voice><type>quarter</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><staff>${type === "start" ? 1 : 2}</staff><notations>${type === "" ? "" : `<tuplet type="${type}" number="1"/>`}</notations></note>`;
+    const xml = document([
+      TWO_STAVES +
+        note("G5", 16) +
+        back(16) +
+        note("A3", 0, { lead: "<grace/>", staff: 2, voice: 5 }) +
+        eighth("E4", "begin", 1) +
+        eighth("C3", "end", 2) +
+        eighth("D3", "begin", 2) +
+        eighth("E3", "end", 2) +
+        note("G3", 8, { staff: 2, voice: 5 }),
+      // Divided by 12 here, so a third of a half note is a whole number.
+      `<attributes><divisions>12</divisions></attributes>${note("G5", 16).replace("<duration>16<", "<duration>48<")}${back(48)}${triplet("F", "start")}${triplet("E", "")}${triplet("D", "stop")}<note><rest/><duration>24</duration><voice>5</voice><type>half</type><staff>2</staff></note>`,
+    ]);
+    const upper = show(xml, [2]);
+    expect(played(upper).sort()).toEqual([64, 65, 79, 79]);
+    expect(upper.systems[0]!.markup).not.toMatch(/class="(rest|graceGrp)/);
+  });
+
+  test("the chord symbols over a hidden staff go over the one that stays, once", () => {
+    const chord = (step: string, staff: number) =>
+      `<harmony><root><root-step>${step}</root-step></root><kind>major</kind><staff>${staff}</staff></harmony>`;
+    const xml = document([
+      TWO_STAVES +
+        chord("C", 1) +
+        note("G5", 8) +
+        chord("D", 1) +
+        note("A5", 8) +
+        back(16) +
+        chord("C", 2) +
+        note("C3", 16, { staff: 2, voice: 5 }),
+    ]);
+    const harms = (sheet: Sheet) =>
+      sheet.systems[0]!.markup.match(/class="harm/g)?.length ?? 0;
+    expect(harms(show(xml, []))).toBe(3);
+    expect(harms(show(xml, [1]))).toBe(2);
+    expect(harms(show(xml, [2]))).toBe(2);
+  });
+
+  test("showing them again is the sheet there was", () => {
+    const before = show(crossing, []);
+    run(engraver.engrave(20_000, [2]));
+    const after = run(engraver.engrave(20_000));
+    expect(played(after)).toEqual(played(before));
+    expect(after.systems[0]!.height).toBe(before.systems[0]!.height);
+  });
+
+  test("two parts: hiding one keeps the other's staves", () => {
+    const part = (id: string, body: string) =>
+      `<part id="${id}"><measure number="1">${body}</measure></part>`;
+    const xml = `<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>A</part-name></score-part><score-part id="P2"><part-name>B</part-name></score-part></part-list>${part("P1", ONE_STAFF + note("G5", 16))}${part("P2", TWO_STAVES + note("E4", 16) + back(16) + note("C3", 16, { staff: 2, voice: 5 }))}</score-partwise>`;
+    const sheet = show(xml, [1, 3]);
+    expect(sheet.systems[0]!.staves.map((s) => s.staff)).toEqual([2]);
+    expect(played(sheet)).toEqual([64]);
   });
 });
 

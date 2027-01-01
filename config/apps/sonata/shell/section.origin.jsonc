@@ -1,4 +1,4 @@
-// @hash 52c52a6d526a
+// @hash 557ba9b65914
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -7,6 +7,7 @@
   // Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
+    "apps.sonata.notation:sheet-display",
     "apps.sonata.rich.accompaniment:accompaniment",
     "apps.sonata.rich.chord-list:chord-list",
     "apps.sonata.rich.chord-progression:chord-progression",

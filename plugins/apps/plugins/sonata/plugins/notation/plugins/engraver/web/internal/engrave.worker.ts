@@ -90,7 +90,7 @@ async function answer(request: Request): Promise<void> {
     if (wanted !== request) return;
   }
   const sheet = await runUntil(
-    e.engrave(request.width),
+    e.engrave(request.width, request.hiddenStaves),
     () => wanted !== request,
   );
   if (sheet === null) return;

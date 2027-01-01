@@ -66,7 +66,7 @@ const stepY = (s: Staff, d: number) =>
  * bar lines between them.
  *
  * Schematic, not engraved: onsets are evenly spaced, there are no clefs, rests
- * or beams. A real engraving (VexFlow) needs a DOM, and a cover is a string
+ * or beams. A real engraving (Verovio) takes seconds, and a cover is a string
  * rendered on the server — what has to be true is that the notes are the
  * song's. Deterministic; an empty score draws the empty grand staff.
  */

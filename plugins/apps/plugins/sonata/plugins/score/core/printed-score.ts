@@ -16,6 +16,9 @@ export interface PrintedPass {
 export interface SourceNotation {
   /** The document: uncompressed MusicXML. */
   xml: string;
+  /** What the document calls itself, for the head of the sheet. */
+  title: string | null;
+  composer: string | null;
   /** The played order, by ascending `startBeat`. */
   passes: readonly PrintedPass[];
   /**

@@ -19,7 +19,7 @@ them without a `shell → library` import that would cycle with the existing
   display lens (`…;lens=notation`, absent for the default lens) — the surface
   wraps itself in the player's `PlayerDisplayBinding`, so the toolbar's display
   switcher writes it in place and a reload, bookmark or shared link reopens the
-  same lens. Carries the optimistic title in `input`; its `resolve` hook
+  same lens (named in the header while the song loads, too). Carries the optimistic title in `input`; its `resolve` hook
   (`useSonataPlayerResolve`) gates on the song existing, and the surface
   hydrates every `Library.Source`'s raw for the song and loads it
   (`useLoadDocument({ kind: "library", songId }, rawMap)`) — so direct nav /
@@ -357,7 +357,7 @@ the title — a chord-grid save endpoint physically cannot carry one.
     - `Pane.Register` "sonata-library"
     - `Pane.Register` "sonata-player"
     - `Pane.Register` "sonata-song-peek"
-  - Uses: 110 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 109 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×16
     - `apps/sonata/document` ×7
     - `network/live` ×7
@@ -365,7 +365,7 @@ the title — a chord-grid save endpoint physically cannot carry one.
     - `primitives/data-view` ×7
     - `apps/sonata/shell` ×6
     - `network/live/live-state` ×6
-    - `apps/sonata/player` ×5
+    - `apps/sonata/player` ×4
     - `infra/endpoints` ×3
     - `primitives/kept-state` ×3
     - `apps/sonata/view-options` ×2

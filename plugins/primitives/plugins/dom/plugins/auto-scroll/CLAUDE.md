@@ -1149,9 +1149,9 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
     - `useUnownedScroller`
     - `watchScrollOwner`
 - Cross-plugin:
-  - Imported by: 39 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 40 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×17
-    - `apps` ×9
+    - `apps` ×10
     - `conversations` ×6
     - `layouts/miller`
     - `media/player`

@@ -214,6 +214,7 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"apps.sonata.library.song-actions","plugin":"apps.sonata.library","key":"song-actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"apps.sonata.library.song-link","plugin":"apps.sonata.library","key":"song-link","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"apps.sonata.library.source","plugin":"apps.sonata.library","key":"source","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
+  {"id":"apps.sonata.notation.aid","plugin":"apps.sonata.notation","key":"aid","meta":{"kind":"render","reorderable":true,"layoutNodes":false},"inMain":true},
   {"id":"apps.sonata.piano-roll.fx","plugin":"apps.sonata.piano-roll","key":"fx","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"apps.sonata.player.display","plugin":"apps.sonata.player","key":"display","meta":{"kind":"dispatch","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"apps.sonata.player.effect","plugin":"apps.sonata.player","key":"effect","meta":{"kind":"mount","reorderable":false,"layoutNodes":false},"inMain":true},

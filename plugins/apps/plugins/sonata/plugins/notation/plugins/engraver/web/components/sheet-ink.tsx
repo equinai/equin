@@ -16,17 +16,20 @@ export function SheetGlyphs({ sheet }: { sheet: Sheet }) {
 }
 
 /**
- * One line of music, in the text colour, `scale` px to a sheet unit. `under`
+ * One line of music, in the text colour, `scale` px to a sheet unit, with
+ * `gutter` units of room before it (its x runs from -gutter). `under`
  * and `over` draw in the same sheet units, behind and in front of the ink.
  */
 export function SheetInk({
   system,
   scale,
+  gutter = 0,
   under,
   over,
 }: {
   system: SheetSystem;
   scale: number;
+  gutter?: number;
   under?: ReactNode;
   over?: ReactNode;
 }) {
@@ -34,9 +37,9 @@ export function SheetInk({
   return (
     <svg
       className="sonata-sheet-ink"
-      width={system.width * scale}
+      width={(gutter + system.width) * scale}
       height={system.height * scale}
-      viewBox={`0 ${system.top} ${system.width} ${system.height}`}
+      viewBox={`${-gutter} ${system.top} ${gutter + system.width} ${system.height}`}
     >
       {under}
       <g dangerouslySetInnerHTML={{ __html: system.markup }} />

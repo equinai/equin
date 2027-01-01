@@ -15,7 +15,6 @@ export default [
       "plugins/library/web/components/song-title-field.tsx",
       "plugins/library/web/panes.tsx",
       "plugins/mini-player/web/components/mini-player.tsx",
-      "plugins/notation/web/components/notation.tsx",
       "plugins/player/web/components/parts.tsx",
       "plugins/primitives/plugins/jog-wheel/web/internal/jog-wheel.tsx",
       "plugins/primitives/plugins/toolbar-control/web/internal/toolbar-control.tsx",

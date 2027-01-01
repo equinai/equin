@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 import type { PrintedScore } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -17,7 +17,11 @@ function Engraved({
   lines: number;
 }): ReactElement {
   const [ref, width] = useElementSize((s) => s.width);
-  const state = useSheet(printed, width > 0 ? width / SCALE : null);
+  const request = useMemo(
+    () => (width > 0 ? { width: width / SCALE, hiddenStaves: [] } : null),
+    [width],
+  );
+  const state = useSheet(printed, request);
   return (
     <div
       ref={ref}
@@ -59,7 +63,14 @@ export default function Exhibit(): ReactElement {
           if (file === undefined) return;
           void file.text().then((xml) => {
             setLines(3);
-            setPrinted({ xml, transpose: 0, passes: [], staffTracks: [] });
+            setPrinted({
+              xml,
+              title: null,
+              composer: null,
+              transpose: 0,
+              passes: [],
+              staffTracks: [],
+            });
           });
         }}
       />

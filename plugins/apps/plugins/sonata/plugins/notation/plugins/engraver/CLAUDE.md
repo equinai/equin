@@ -4,7 +4,7 @@ A song's `PrintedScore` (`score/core`: the MusicXML document, the transpose, the
 played order of its bars) engraved by **Verovio** into a typed `Sheet`.
 
 ```
-useSheet(printed, width) ─► SheetEngraver (page) ─► engrave.worker.ts ─► Engraver (engrave.ts)
+useSheet(printed, request) ─► SheetEngraver (page) ─► engrave.worker.ts ─► Engraver (engrave.ts)
    MusicXML ─Verovio─► MEI ─► read-mei.ts (bars, notes) ─► clean-mei.ts ─Verovio─► SVG ─► read-svg.ts (systems)
 ```
 
@@ -38,6 +38,10 @@ useSheet(printed, width) ─► SheetEngraver (page) ─► engrave.worker.ts �
 - **Pitch comes from the MEI.** Asking the toolkit per note costs 3 ms each.
 - **MEI's `cue` only means small.** La Campanella's 388 small notes all play; a
   `<cue/>` does not. `linkScore` tells them apart by whether the Score has one.
+- **A hidden staff is taken out of the MEI** (`hide-staves.ts`), not hidden in
+  the drawing: the lines close up. The staves kept keep their numbers, notes of
+  their voices printed on a hidden staff become silence, and notes a hidden
+  staff's voice prints on them stay, in a voice of their own.
 - **The ink's height is computed** (`ink-extent.ts`), since a worker has no
   `getBBox()`. `e2e/engrave-in-page.ts` compares it with the browser's.
 - A multi-measure rest is one printed bar for several (`SheetBar.span`).
@@ -62,11 +66,15 @@ bounds how long the page is blocked. By eye: the exhibit `sonata-engraver/file`.
 
 ## Plugin reference
 
-- Description: Sheet music engraving for Sonata: useSheet(printed, width) engraves a song's PrintedScore (MusicXML) with Verovio in a web worker and answers a typed Sheet — systems with their staves, clefs, keys, bars and placed notes, and the SVG markup SheetInk draws. core holds the model, reading a staff at a point (staffSpot) and linkScore, which joins every printed note to the Score note it is on each pass.
+- Description: Sheet music engraving for Sonata: useSheet(printed, request) engraves a song's PrintedScore (MusicXML) with Verovio in a web worker, at the request's line width and without its hidden staves, and answers a typed Sheet — systems with their staves, clefs, keys, bars and placed notes, and the SVG markup SheetInk draws. core holds the model, reading a staff at a point (staffSpot) and linkScore, which joins every printed note to the Score note it is on each pass.
+- Cross-plugin:
+  - Imported by: `apps/sonata/notation`
 - Exemptions:
   - Exempts itself from: `endpoints/no-raw-web-fetch` — `web/internal/engrave.worker.ts` (sanctioned)
 - Web:
-  - Exports (types): `SheetState`
+  - Exports (types):
+    - `SheetRequest`
+    - `SheetState`
   - Exports (values):
     - `SheetGlyphs`
     - `SheetInk`

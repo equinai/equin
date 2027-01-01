@@ -2,11 +2,10 @@ import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-c
 import { ConfigV2 } from "@plugins/config_v2/server";
 import { notationConfig } from "../shared/config";
 
-// Server runtime exists solely to register the notation's config descriptor —
-// config_v2 reads back undefined unless the descriptor is registered on BOTH
-// web (WebRegister) and server (Register).
+// The server runtime only registers the sheet's config descriptor: config_v2
+// reads a descriptor registered on both sides.
 export default {
   description:
-    "Server registration of the notation config (chord-symbol toggle + treble/bass split pitch).",
+    "Server registration of the sheet music's config: layout, note size, and which learning aids are on.",
   contributions: [ConfigV2.Register({ descriptor: notationConfig })],
 } satisfies ServerPluginDefinition;

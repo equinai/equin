@@ -11,17 +11,14 @@ import {
   ViewOptionsPanel,
 } from "@plugins/apps/plugins/sonata/plugins/view-options/web";
 import { usePaneStore } from "@plugins/primitives/plugins/pane/web";
-import {
-  SonataPlayer,
-  usePlayerView,
-} from "@plugins/apps/plugins/sonata/plugins/player/web";
+import { usePlayerView } from "@plugins/apps/plugins/sonata/plugins/player/web";
 
 /**
  * The player header's own controls: the way back (the header band's own
  * identity, beside the title) and the display switcher (a
  * `sonataPlayerPane.Actions` contribution, in the toolbar pill). Each is a
  * self-contained, zero-prop component that reads the display state from
- * `usePlayerView()` and the display registry from `SonataPlayer.Display`.
+ * `usePlayerView()`.
  */
 
 const arrowBackIcon = symbol("arrow-back");
@@ -41,7 +38,8 @@ export function BackToLibrary() {
 }
 
 /**
- * Display switcher: one button per `SonataPlayer.Display` contribution. The
+ * Display switcher: one button per `SonataPlayer.Display` the song can be
+ * shown in (`PlayerView.displays`). The
  * lens on screen is a filled chip naming itself, with a chevron: clicking it
  * opens that lens's View options (`ViewOptionsPanel` — its config fields and
  * view sections). Every other lens is an icon (its label as tooltip and
@@ -52,8 +50,7 @@ export function BackToLibrary() {
  * toolbar pill.
  */
 export function DisplayPicker() {
-  const { displayId, setDisplay } = usePlayerView();
-  const displays = SonataPlayer.Display.useContributions();
+  const { displayId, displays, setDisplay } = usePlayerView();
   if (displays.length === 0) {
     return (
       <Text variant="caption" tone="muted">

@@ -141,6 +141,16 @@ export function removeNode(node: XmlNode): void {
   node.parent = null;
 }
 
+/** Put `nodes` where `node` is. */
+export function replaceNode(node: XmlNode, nodes: readonly XmlNode[]): void {
+  const parent = node.parent;
+  if (parent === null)
+    throw new Error("[engraver] replacing a node that is not in a document");
+  parent.children.splice(parent.children.indexOf(node), 1, ...nodes);
+  for (const n of nodes) n.parent = parent;
+  node.parent = null;
+}
+
 /** Put each node where the other one is. */
 export function swapNodes(a: XmlNode, b: XmlNode): void {
   const pa = a.parent;

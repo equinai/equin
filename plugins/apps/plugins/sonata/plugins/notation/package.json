@@ -1,8 +1,5 @@
 {
   "name": "@equin/plugin-apps-sonata-notation",
   "private": true,
-  "version": "0.0.1",
-  "dependencies": {
-    "vexflow": "^5.12.0"
-  }
+  "version": "0.0.1"
 }

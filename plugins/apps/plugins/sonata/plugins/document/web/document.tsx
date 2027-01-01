@@ -65,7 +65,8 @@ export type DocumentContent =
 
 /**
  * The song as printed notation. `none` is an answer, not a wait: no source
- * holds notation for the notes the song plays (MIDI, a chord grid, a tab).
+ * holds notation for the notes the song plays (MIDI, a chord grid, a tab). It
+ * is known as soon as the song's content is, before its settings are.
  * `loading` and `failed` follow `content`: no song yet, or its transpose not
  * read yet.
  */
@@ -231,24 +232,25 @@ function ComposedDocument({ children }: { children: ReactNode }) {
   // other setting re-engraves the sheet.
   const transpose =
     settings.kind === "settled" ? settings.value.transposeSemitones : null;
-  const printed = useMemo<PrintedScore | null>(() => {
-    const source = songNotation(compiled);
-    return source === null || transpose === null
-      ? null
-      : { ...source, transpose };
-  }, [compiled, transpose]);
+  const source = useMemo(() => songNotation(compiled), [compiled]);
+  const printed = useMemo<PrintedScore | null>(
+    () =>
+      source === null || transpose === null ? null : { ...source, transpose },
+    [source, transpose],
+  );
   const notation = useMemo<DocumentNotation>(() => {
     if (identity === null) return { kind: "loading" };
-    if (!hasContent) return { kind: "none" };
-    if (settings.kind === "pending") return { kind: "loading" };
+    if (source === null) return { kind: "none" };
     if (settings.kind === "failed") {
       return {
         kind: "failed",
         failure: { error: settings.error, refetch: settings.refetch },
       };
     }
-    return printed === null ? { kind: "none" } : { kind: "printed", printed };
-  }, [identity, hasContent, settings, printed]);
+    return printed === null
+      ? { kind: "loading" }
+      : { kind: "printed", printed };
+  }, [identity, source, settings, printed]);
 
   // `content` layers the pure VIEW transforms on top of `contentScore`. Every
   // step here PRESERVES the playable timeline (note onsets, durations, tempo

@@ -26,7 +26,7 @@ Song covers drawn from the REAL song (plan:
   look switch; covers wear `SONATA_DEFAULT_LOOK` (lane, rules, track colours).
   The keyboard strip's ivory/ebony/seam are the keyboard primitive's
   `immersive` skin flattened (that palette is web-internal CSS today).
-- **The staff cover is schematic**, because VexFlow needs a DOM. Notes are the
+- **The staff cover is schematic**, because engraving takes seconds. Notes are the
   song's own (diatonic step under the song key's spelling, ≤ 12 heads per
   staff, ≤ 2 ledger lines — a further note is drawn an octave closer); spacing
   is even, no clefs, rests or beams. Its palette is fixed here.

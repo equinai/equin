@@ -1,12 +1,12 @@
-// @hash 3c9945b094e4
+// @hash 3ea30105d044
 {
-  // How tracks map onto staves: auto, a merged grand staff, or one staff per track.
-  // Allowed values: "auto", "grand", "perTrack"
-  "staffLayout": "auto",
-  // Split each staff into independent voices (stems up/down); held notes stay put.
-  "separateVoices": true,
-  // Print chord symbols above the staff when the score has them.
-  "showChordSymbols": true,
-  // MIDI pitch at or above which notes go to the treble staff (60 = middle C).
-  "splitPitch": 60
+  // One long sheet that scrolls, or pages that turn.
+  // Allowed values: "scroll", "pages"
+  "layout": "scroll",
+  // Size of the printed music, in percent.
+  "noteSize": 110,
+  // Show the learning aids that are switched on.
+  "aidsOn": true,
+  // What helps on the sheet while playing, reading and hovering.
+  "aids": {}
 }

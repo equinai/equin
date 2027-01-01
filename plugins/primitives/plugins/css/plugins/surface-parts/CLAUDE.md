@@ -570,7 +570,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/places` (0 debt)
     - `apps/plugin-studio` (6 debt)
     - `apps/prototypes` (8 debt)
-    - `apps/sonata` (35 debt)
+    - `apps/sonata` (34 debt)
     - `apps/website` (1 debt)
     - `auth` (3 debt)
     - `backup` (1 debt)

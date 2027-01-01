@@ -1,0 +1,166 @@
+/* The sheet of paper, as proto-1798804415-u92s0x draws it. Always black ink on
+   white, whatever the theme: it is print. */
+.sonata-sheet-stage {
+  scrollbar-gutter: stable both-edges;
+}
+.sonata-sheet-paper {
+  position: relative;
+  margin-inline: auto;
+  border-radius: 3px;
+  background: #fff;
+  color: #0d0c0f;
+  box-shadow:
+    0 1px 2px #0006,
+    0 12px 40px #0007;
+}
+.sonata-sheet-paper .mNum {
+  color: #7b7780;
+}
+.sonata-sheet-paper .notehead use {
+  transition: fill 0.15s;
+}
+.sonata-sheet-scroll {
+  margin-top: 4px;
+  padding: 34px 0 46px;
+}
+
+.sonata-sheet-head {
+  display: flex;
+  align-items: baseline;
+  position: relative;
+  box-sizing: border-box;
+  padding-inline: 44px;
+  font-family: Edwin, serif;
+  justify-content: center;
+}
+.sonata-sheet-title {
+  overflow: hidden;
+  max-width: 64%;
+  font-size: 27px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sonata-sheet-composer {
+  position: absolute;
+  right: 44px;
+  bottom: 10px;
+  overflow: hidden;
+  max-width: 18%;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sonata-sheet-head[data-narrow] {
+  flex-direction: column;
+  align-items: center;
+  justify-content: start;
+}
+.sonata-sheet-head[data-narrow] > * {
+  position: static;
+  max-width: 100%;
+}
+.sonata-sheet-head[data-narrow] .sonata-sheet-title {
+  font-size: 20px;
+}
+
+.sonata-sheet-line {
+  cursor: pointer;
+  user-select: none;
+}
+.sonata-sheet-line svg {
+  display: block;
+}
+
+/* Pages lie on each other; the next one comes down over the open one. */
+.sonata-sheet-pages {
+  position: relative;
+  margin: 4px auto 0;
+}
+.sonata-sheet-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.sonata-sheet-page[data-page="leaving"] {
+  z-index: 0;
+}
+.sonata-sheet-page[data-page="open"] {
+  z-index: 1;
+}
+.sonata-sheet-page[data-page="next"] {
+  z-index: 2;
+}
+.sonata-sheet-page[data-turning] {
+  transition: clip-path 0.55s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.sonata-sheet-fold {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 3;
+  height: 26px;
+  border-top: 1px solid #0002;
+  background: linear-gradient(#0000002e, #0000);
+  opacity: 0;
+  pointer-events: none;
+}
+.sonata-sheet-fold[data-turning] {
+  opacity: 1;
+  transition:
+    top 0.55s cubic-bezier(0.6, 0, 0.2, 1),
+    opacity 0.3s;
+}
+.sonata-sheet-folio {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 8px;
+  color: #7b7780;
+  font:
+    12px Edwin,
+    serif;
+  text-align: center;
+}
+
+.sonata-sheet-band {
+  fill: #ffb020;
+  mix-blend-mode: multiply;
+  opacity: 0.42;
+  transition:
+    x 0.13s ease-out,
+    width 0.13s ease-out;
+}
+
+.sonata-sheet-aid-picture {
+  flex: none;
+  overflow: hidden;
+  width: 42px;
+  height: 32px;
+  border-radius: 7px;
+  background: #fff;
+  color: #0d0c0f;
+  opacity: 0.5;
+  filter: saturate(0.3);
+  transition:
+    opacity 0.2s,
+    filter 0.2s;
+}
+.sonata-sheet-aid-picture[data-on] {
+  opacity: 1;
+  filter: none;
+}
+/* As tall as the picture beside it. */
+.sonata-sheet-aid-name {
+  min-height: 32px;
+}
+.sonata-sheet-aids[data-off] {
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sonata-sheet-page[data-turning],
+  .sonata-sheet-fold[data-turning],
+  .sonata-sheet-band,
+  .sonata-sheet-paper .notehead use {
+    transition: none;
+  }
+}

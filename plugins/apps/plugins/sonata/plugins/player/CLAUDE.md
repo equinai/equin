@@ -39,6 +39,12 @@ and the piano roll's spread (`spread`, `spreadMin`, `spreadMax`, `setSpread`,
 `shown` — whether any `PlayerDisplay` of this player is mounted — and `drawn`
 — whether a mounted display has drawn.
 
+A display that cannot show every song says so with `offeredFor(song)` (`yes`,
+`no`, or `unknown` while the song loads): the printed sheet music. `displays` is
+what a picker lists. A pick the song cannot be shown in — kept from the last
+song, or a link's — shows the default lens and comes back with the next song
+that has it; while the song loads the pick stands, so the lens never jumps.
+
 ## Playback that outlives its view (`instance`)
 
 The scope has two halves: the **playback** (cursor > document > session with
@@ -118,9 +124,9 @@ the scope, so the player cannot import the shell).
     - `SonataPlayer.Transport` ← `apps.sonata.progress.scrubber`
     - `SonataPlayer.Transport` ← `apps.sonata.transport-bar`
     - `SonataPlayer.Effect` ← `apps.sonata.controls`
-  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/sonata/session` ×7
-    - `apps/sonata/document` ×5
+    - `apps/sonata/document` ×6
     - `primitives/scope/context-relay` ×4
     - `primitives/slot-render` ×3
     - `music/background` ×2

@@ -8,7 +8,11 @@ import {
   type ReactNode,
 } from "react";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
-import { SonataPlayer } from "./slots";
+import {
+  useSongDocument,
+  type SongDocumentValue,
+} from "@plugins/apps/plugins/sonata/plugins/document/web";
+import { SonataPlayer, type DisplayOffer } from "./slots";
 
 /**
  * Vertical-zoom ("spread") clamp for the piano roll — how tall the falling
@@ -31,6 +35,12 @@ export interface PlayerView {
    * value, so none of them ever filters on "no pick yet".
    */
   displayId: string | null;
+  /**
+   * The lenses the loaded song can be shown in, in the slot's order: what a
+   * picker lists. While a song loads, one that cannot tell yet is listed only
+   * when it is on screen.
+   */
+  displays: readonly DisplayItem[];
   /** Pick the display lens (`null` returns to the default). */
   setDisplay: (id: string | null) => void;
   /**
@@ -73,6 +83,10 @@ export interface PlayerView {
   drawn: boolean;
 }
 
+type DisplayItem = ReturnType<
+  typeof SonataPlayer.Display.useContributions
+>[number];
+
 const PlayerViewContext = createContext<PlayerView | null>(null);
 
 /** Read the player's view state. Throws outside a player scope. */
@@ -94,28 +108,64 @@ const DisplayPickContext = createContext<{
   setPicked: (id: string | null) => void;
 } | null>(null);
 
-type DisplayItem = ReturnType<
-  typeof SonataPlayer.Display.useContributions
->[number];
-
-/** The default-flagged display, else the first; `null` when none is contributed. */
-function defaultDisplayId(displays: readonly DisplayItem[]): string | null {
-  return (displays.find((d) => d.default) ?? displays[0])?.id ?? null;
+/** What the loaded song can be shown in, and the lens a pick shows. */
+interface ResolvedDisplays {
+  displayId: string | null;
+  /** The lens shown with no pick. */
+  defaultId: string | null;
+  displays: readonly DisplayItem[];
 }
 
 /**
- * The lens a pick shows: the pick when a display by that id is contributed,
- * else the default. A pick is not always trustworthy — a URL can name a
- * display that was removed, or whose plugin has not loaded yet — and either
- * way the player shows a lens rather than nothing (and shows the named one the
- * moment it arrives, since this is derived in render).
+ * The lens a pick shows: the pick when a display by that id is contributed and
+ * shows this song, else the default. A pick is not always trustworthy — a URL
+ * can name a display that was removed, one whose plugin has not loaded yet, or
+ * one this song cannot be shown in — and either way the player shows a lens
+ * rather than nothing (and shows the named one the moment it can, since this is
+ * derived in render). While the song loads (`song` is `null`, or cannot tell
+ * yet) the pick stands: the lens does not change under a song that turns out to
+ * have it.
  */
-function resolveDisplayId(
-  displays: readonly DisplayItem[],
+export function resolveDisplays(
+  all: readonly DisplayItem[],
   picked: string | null,
-): string | null {
-  if (picked !== null && displays.some((d) => d.id === picked)) return picked;
-  return defaultDisplayId(displays);
+  song: SongDocumentValue | null,
+): ResolvedDisplays {
+  const offerOf = (d: DisplayItem): DisplayOffer => {
+    if (d.offeredFor === undefined) return "yes";
+    return song === null ? "unknown" : d.offeredFor(song);
+  };
+  const offers = all.map((d) => ({ display: d, offer: offerOf(d) }));
+  const sure = offers.filter((o) => o.offer === "yes").map((o) => o.display);
+  const defaultId = (sure.find((d) => d.default) ?? sure[0])?.id ?? null;
+  const displayId = offers.some(
+    (o) => o.display.id === picked && o.offer !== "no",
+  )
+    ? picked
+    : defaultId;
+  return {
+    displayId,
+    defaultId,
+    displays: offers
+      .filter(
+        (o) =>
+          o.offer === "yes" ||
+          (o.offer === "unknown" && o.display.id === displayId),
+      )
+      .map((o) => o.display),
+  };
+}
+
+/** {@link resolveDisplays} over the contributed displays and the loaded song,
+ *  or none while the song to show is still `loading`. */
+function useResolvedDisplays(
+  picked: string | null,
+  loading: boolean,
+): ResolvedDisplays {
+  const all = SonataPlayer.Display.useContributions();
+  const loaded = useSongDocument();
+  const song = loading ? null : loaded;
+  return useMemo(() => resolveDisplays(all, picked, song), [all, picked, song]);
 }
 
 /**
@@ -129,13 +179,18 @@ function resolveDisplayId(
  * the next one opens. A pick writes BOTH: the player's (for that carry-over)
  * and the host's, through `onDisplayChange` — handed `null` for the default
  * lens, so a host's address stays bare in the default case.
+ *
+ * `loading`: the song the host shows is not the loaded document yet (the one
+ * loaded may be another song's), so what it can be shown in is not known.
  */
 export function PlayerDisplayBinding({
   displayId: boundId,
+  loading,
   onDisplayChange,
   children,
 }: {
   displayId: string | null;
+  loading: boolean;
   onDisplayChange: (id: string | null) => void;
   children: ReactNode;
 }) {
@@ -147,9 +202,11 @@ export function PlayerDisplayBinding({
     );
   }
   const { picked, setPicked } = pick;
-  const displays = SonataPlayer.Display.useContributions();
-  const displayId = resolveDisplayId(displays, boundId ?? picked);
-  const fallbackId = defaultDisplayId(displays);
+  const {
+    displayId,
+    displays,
+    defaultId: fallbackId,
+  } = useResolvedDisplays(boundId ?? picked, loading);
   const onChangeRef = useLatestRef(onDisplayChange);
 
   const setDisplay = useCallback(
@@ -161,8 +218,8 @@ export function PlayerDisplayBinding({
   );
 
   const value = useMemo<PlayerView>(
-    () => ({ ...outer, displayId, setDisplay }),
-    [outer, displayId, setDisplay],
+    () => ({ ...outer, displayId, displays, setDisplay }),
+    [outer, displayId, displays, setDisplay],
   );
   return (
     <PlayerViewContext.Provider value={value}>
@@ -209,12 +266,11 @@ export function useMarkDisplayDrawn(drawn: boolean): void {
 }
 
 export function PlayerViewProvider({ children }: { children: ReactNode }) {
-  const displays = SonataPlayer.Display.useContributions();
   // The user's explicit pick (null = "no pick yet, fall back to the default").
   // The effective lens is derived in render, not mirrored into state, so there
   // is never a frame where no lens is selected.
   const [pickedDisplayId, setPickedDisplayId] = useState<string | null>(null);
-  const displayId = resolveDisplayId(displays, pickedDisplayId);
+  const { displayId, displays } = useResolvedDisplays(pickedDisplayId, false);
 
   // Seeded from pianoRollConfig.spread by the display on load; the 1 here is a
   // pre-seed placeholder for the brief first frame.
@@ -270,6 +326,7 @@ export function PlayerViewProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PlayerView>(
     () => ({
       displayId,
+      displays,
       setDisplay: setPickedDisplayId,
       spread: effectiveSpread,
       spreadMin,
@@ -281,6 +338,7 @@ export function PlayerViewProvider({ children }: { children: ReactNode }) {
     }),
     [
       displayId,
+      displays,
       effectiveSpread,
       spreadMin,
       setSpread,

@@ -16,7 +16,13 @@ export type ToWorker =
   /** The score the next requests are for, in place of the one before. */
   | { type: "score"; score: number; xml: string; transpose: number }
   /** Break that score to a width, dropping any request not answered yet. */
-  | { type: "engrave"; request: number; score: number; width: number };
+  | {
+      type: "engrave";
+      request: number;
+      score: number;
+      width: number;
+      hiddenStaves: readonly number[];
+    };
 
 /** Worker → page: a request's answer. A dropped request has none. */
 export type FromWorker =

@@ -3,6 +3,17 @@ import type { Sheet } from "../../core";
 import type { FromWorker, ToWorker } from "./protocol";
 import { engravingFontUrls } from "./sheet-fonts";
 
+/** How a score is to be engraved. */
+export interface SheetRequest {
+  /** The line width, in sheet units. */
+  readonly width: number;
+  /**
+   * The staves to leave out (`SheetNote.staff` numbers), not all of them. The
+   * others keep their numbers, and `SheetContent` still lists every note.
+   */
+  readonly hiddenStaves: readonly number[];
+}
+
 export type EngraveAnswer =
   { ok: true; sheet: Sheet } | { ok: false; error: Error };
 
@@ -74,10 +85,10 @@ export class SheetEngraver {
     this.sent = null;
   }
 
-  /** Engrave `printed` in lines `width` sheet units wide. */
+  /** Engrave `printed` as `wanted` says. */
   engrave(
     printed: PrintedScore,
-    width: number,
+    wanted: SheetRequest,
     onAnswer: (answer: EngraveAnswer) => void,
   ): void {
     if (this.sent !== printed) {
@@ -91,7 +102,13 @@ export class SheetEngraver {
     }
     const request = ++this.requests;
     this.pending = { request, onAnswer };
-    this.post({ type: "engrave", request, score: this.scores, width });
+    this.post({
+      type: "engrave",
+      request,
+      score: this.scores,
+      width: wanted.width,
+      hiddenStaves: wanted.hiddenStaves,
+    });
   }
 
   /** Stop the worker and drop what it was doing. A later request restarts it. */

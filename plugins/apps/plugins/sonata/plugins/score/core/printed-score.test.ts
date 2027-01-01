@@ -4,6 +4,8 @@ import { songNotation, type CompiledSource } from "./printed-score";
 
 const notation = {
   xml: "<score/>",
+  title: null,
+  composer: null,
   passes: [{ measure: 0, startBeat: 0 }],
   staffTracks: ["P1"],
 };

@@ -4,6 +4,7 @@ import createVerovioModule from "verovio/wasm";
 import type { Sheet, SheetContent, SheetSystem } from "../../core";
 import { cleanMei } from "./clean-mei";
 import lelandMetadata from "./fonts/leland-metadata.json";
+import { hideStaves } from "./hide-staves";
 import { idOf, readContent } from "./read-mei";
 import { GlyphSheet, readPage, type ScoreIndex } from "./read-svg";
 import { prepareXml } from "./prepare-xml";
@@ -50,8 +51,16 @@ const [MIN_WIDTH, MAX_WIDTH] = [100, 100_000];
 
 type Toolkit = InstanceType<typeof VerovioToolkit>;
 
+/** The open score: what it prints, and the MEI its sheets are drawn from. */
+interface OpenScore {
+  index: ScoreIndex;
+  mei: string;
+  /** The staves Verovio holds it without, `null` when it does not hold it. */
+  hidden: string | null;
+}
+
 export class Engraver {
-  private score: ScoreIndex | null = null;
+  private score: OpenScore | null = null;
   private sheets = 0;
 
   private constructor(
@@ -118,17 +127,38 @@ export class Engraver {
     };
     yield;
     cleanMei(mei);
-    this.load(writeXml(mei), "the prepared score");
-    this.score = index;
+    this.score = { index, mei: writeXml(mei), hidden: null };
+  }
+
+  /** Have Verovio hold the open score without the staves numbered `hidden`. */
+  private show(score: OpenScore, hidden: readonly number[]): void {
+    const key = [...hidden].sort((a, b) => a - b).join(" ");
+    if (score.hidden === key) return;
+    score.hidden = null;
+    let source = score.mei;
+    if (hidden.length > 0) {
+      const mei = parseXml(source);
+      hideStaves(mei, hidden);
+      source = writeXml(mei);
+    }
+    this.toolkit.setOptions({ breaks: "none" });
+    this.load(source, "the prepared score");
+    score.hidden = key;
   }
 
   /**
-   * Break the open score into systems `width` sheet units wide. Yields between
-   * its steps; the last value is the sheet.
+   * Break the open score into systems `width` sheet units wide, the staves
+   * numbered `hidden` left out. Yields between its steps; the last value is the
+   * sheet.
    */
-  *engrave(width: number): Generator<void, Sheet> {
+  *engrave(
+    width: number,
+    hidden: readonly number[] = [],
+  ): Generator<void, Sheet> {
     const { toolkit, score } = this;
     if (score === null) throw new Error("[engraver] no score is open");
+    this.show(score, hidden);
+    yield;
     toolkit.setOptions({
       breaks: "auto",
       pageWidth: Math.min(
@@ -143,15 +173,20 @@ export class Engraver {
     for (let page = 1; page <= toolkit.getPageCount(); page++) {
       const svg = toolkit.renderToSVG(page);
       yield;
-      systems.push(...readPage(svg, score, glyphs));
+      systems.push(...readPage(svg, score.index, glyphs));
       yield;
     }
-    return { content: score.content, glyphs: glyphs.markup(), systems, width };
+    return {
+      content: score.index.content,
+      glyphs: glyphs.markup(),
+      systems,
+      width,
+    };
   }
 
   /** What the open score prints. */
   get content(): SheetContent {
     if (this.score === null) throw new Error("[engraver] no score is open");
-    return this.score.content;
+    return this.score.index.content;
   }
 }
