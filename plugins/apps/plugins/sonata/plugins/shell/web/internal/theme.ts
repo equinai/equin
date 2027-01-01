@@ -99,10 +99,14 @@ const chordPalette = chordPaletteGroup.fragment(
   }),
 );
 
-/** Manrope for every surface, JetBrains Mono for the chord-grid source. */
+/**
+ * Manrope for every surface, JetBrains Mono for the chord-grid source. Manrope
+ * has no ♯ or ♭: the system face draws them, as plain `sans-serif` may answer
+ * with a full-width glyph ("E ♭").
+ */
 const fontFamily = fontFamilyGroup.fragment(
   both({
-    fontSans: "'Manrope', sans-serif",
+    fontSans: "'Manrope', system-ui, sans-serif",
     fontMono: "'JetBrains Mono', monospace",
     letterSpacing: "0em",
     fontSmoothing: "antialiased",

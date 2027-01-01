@@ -66,7 +66,11 @@ await withBrowser(async (h) => {
   const tint = page.locator('[data-sheet-line="0"] [data-sheet-tint]').first();
   for (const layout of ["Scroll", "Pages"] as const) {
     await openSheet(page, song, layout);
-    // Away from the band, whose notes are coloured only while they sound.
+    // Either of them colours the notes being played, those at the start too.
+    await setAids(page, {
+      "Band on the notes to play": false,
+      "Keyboard under each line": false,
+    });
     await page.mouse.move(5, 5);
     r.ok(`${layout}: no mark at first`, (await marked()).heads === 0);
     await setAids(page, {

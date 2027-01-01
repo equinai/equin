@@ -68,6 +68,11 @@ await withBrowser(async (h) => {
 
   for (const layout of ["Scroll", "Pages"] as const) {
     await openSheet(page, song, layout);
+    // Either of them colours the notes being played, those at the start too.
+    await setAids(page, {
+      "Band on the notes to play": false,
+      "Keyboard under each line": false,
+    });
     const notes = await noteBoxes(page, 0);
     const line = (await page
       .locator('[data-sheet-line="0"] .sonata-sheet-line')

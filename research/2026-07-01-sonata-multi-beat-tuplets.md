@@ -1,5 +1,8 @@
 # Sonata notation — multi-beat tuplets & 5/7/12 ratios
 
+> Superseded by [`2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md`](2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md):
+> the lens described here and VexFlow are gone.
+
 ## Context
 
 The notation lens engraves eighth-triplets (3) and sixteenth-sextuplets (6), but

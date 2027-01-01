@@ -168,6 +168,7 @@ function AidRow({
               />
             )}
             <Switch
+              data-sheet-aid={aid.id}
               checked={on}
               onCheckedChange={(next) =>
                 setConfig("aids", { ...aids, ...switchAid(all, aid.id, next) })

@@ -1,5 +1,8 @@
 # Sonata notation lens — virtualize systems + cross-system ties
 
+> Superseded by [`2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md`](2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md):
+> the lens described here and VexFlow are gone.
+
 ## Context
 
 The Sonata **notation** (sheet-music) Display lens engraves the whole score into

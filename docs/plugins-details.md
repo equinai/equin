@@ -14565,6 +14565,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/prototypes/gallery`
           - `apps/prototypes/state`
           - `apps/prototypes/thumbnails`
+          - `apps/sonata/notation`
           - `apps/website/promo-film/seed`
           - `backup/sources/prototypes`
           - `primitives/embed/frame`

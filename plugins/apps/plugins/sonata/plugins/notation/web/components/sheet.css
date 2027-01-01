@@ -31,41 +31,50 @@
   padding: 34px 0 46px;
 }
 
+/* The title in the middle, the composer in what is left beside it: a long title
+   leaves at least 18% of the width. */
 .sonata-sheet-head {
   display: flex;
-  align-items: baseline;
+  align-items: end;
   position: relative;
   box-sizing: border-box;
-  padding-inline: 44px;
+  padding: 0 44px 10px;
   font-family: Edwin, serif;
-  justify-content: center;
+}
+.sonata-sheet-head:not([data-narrow])::before,
+.sonata-sheet-head:not([data-narrow]):not(:has(> .sonata-sheet-composer))::after {
+  content: "";
+  flex: 1 1 0;
+  min-width: 18%;
 }
 .sonata-sheet-title {
   overflow: hidden;
-  max-width: 64%;
   font-size: 27px;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .sonata-sheet-composer {
-  position: absolute;
-  right: 44px;
-  bottom: 10px;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 18%;
   overflow: hidden;
-  max-width: 18%;
+  padding-left: 12px;
   font-size: 13.5px;
+  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .sonata-sheet-head[data-narrow] {
   flex-direction: column;
   align-items: center;
-  justify-content: start;
+  padding-bottom: 0;
 }
 .sonata-sheet-head[data-narrow] > * {
-  position: static;
+  flex: none;
+  min-width: 0;
   max-width: 100%;
+  padding-left: 0;
 }
 .sonata-sheet-head[data-narrow] .sonata-sheet-title {
   font-size: 20px;

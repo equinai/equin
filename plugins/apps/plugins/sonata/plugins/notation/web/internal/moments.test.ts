@@ -169,13 +169,35 @@ describe("finding a moment", () => {
     expect(momentNear(moments, 7, 1000, 0)).toBeNull();
   });
 
-  test("a strike sounds from its start to just before its end", () => {
-    const [moment] = sheetMoments(
-      sheetOf([["a", 1000, 300]]),
-      linkOf(strike("a", 1, 2)),
-      [],
+  const sounding = (...strikes: PrintedStrike[]) => {
+    const at = soundingIndex(
+      sheetMoments(
+        sheetOf([
+          ["a", 1000, 300],
+          ["b", 2000, 300],
+        ]),
+        linkOf(...strikes),
+        [],
+      ),
     );
-    const at = soundingIndex([moment!]);
-    expect([0.9, 1, 1.9, 2].map((b) => at(b).length)).toEqual([0, 1, 1, 0]);
+    return (beat: number) => at(beat).map((s) => s.note.id);
+  };
+
+  test("a strike sounds from its start to just before its end", () => {
+    const at = sounding(strike("a", 0, 1), strike("b", 2, 3));
+    expect([0, 0.9, 1, 1.9, 2, 2.9, 3].map(at)).toEqual([
+      ["a"],
+      ["a"],
+      [],
+      [],
+      ["b"],
+      ["b"],
+      [],
+    ]);
+  });
+
+  test("the lead-in already shows what the piece begins with", () => {
+    const at = sounding(strike("a", 0, 1), strike("b", 2, 3));
+    expect(at(-4)).toEqual(["a"]);
   });
 });

@@ -114,6 +114,7 @@ whose app surface still stands).
     - `apps/prototypes/gallery`
     - `apps/prototypes/state`
     - `apps/prototypes/thumbnails`
+    - `apps/sonata/notation`
     - `apps/website/promo-film/seed`
     - `backup/sources/prototypes`
     - `primitives/embed/frame`

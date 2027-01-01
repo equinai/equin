@@ -158,3 +158,43 @@ page, pointing at the first plan.
   all aids on, on a loaded machine. Only nearby systems should be drawn.
 - **Download size:** the Verovio script is about 8 MB before compression. It is
   fetched once, on first use of the sheet.
+
+## As built
+
+All four parts have landed, and the symbol explanations the user asked for on
+the way (`notation/symbols`, "Explain signs and words").
+
+**Against the prototype.** All 16 states are measured by `compare-diff.ts` with
+`notation/e2e/proto-1798804415-u92s0x.parts.json`. Header, transport and the
+look of the panel are Sonata's, as planned. Left on the sheet itself: the paper
+is 24 px narrower beside Sonata's panel, so lines break elsewhere; a page is
+shorter by the height of the player bar; the title is what the song's own file
+says, with no subtitle; the player bar's shadow falls on the top of the paper.
+
+**Speed**, La Campanella, 1440 px wide, headless Chromium on a loaded machine
+(the prototype blocked its page for up to 4.6 s on opening):
+
+| | Scroll | Pages |
+|---|---|---|
+| Opening from the piano roll | 1.4 s, no task over 50 ms | 1.3 s, no task over 50 ms |
+| Opening from a link | longest task 136 ms | longest task 131 ms |
+| Resizing | 0.64 s, no task over 50 ms | 0.62 s, no task over 50 ms |
+| Page thread while playing, no aid | 138 ms per second | 95 ms per second |
+| Page thread while playing, every aid | 174 ms per second | 138 ms per second |
+
+Runs differ with the machine's load: the slowest opening seen took 2.9 s, and
+the longest task in any run was 166 ms, on opening.
+
+The remaining cost of playing is the browser's own layering, there with no aid
+too. That browser draws in software, so frames a second on a real screen are not
+known.
+
+**Songs.** The library's three MusicXML songs and seven of the prototype's
+pieces, in Scroll and Pages, at 1440 and 390 px: no line wider than its paper,
+no page overfull. On a phone a line holds about one bar, and a long tempo word
+over it is cut at the edge of the paper.
+
+**Differs from the plan above.** A song with no title in its file has none on
+the paper. Notes are linked wrong for ties written without their printed tie,
+for voices without a number, and for a transposing instrument that changes on
+the way; tablature is printed but not linked.

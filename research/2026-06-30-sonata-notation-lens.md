@@ -1,5 +1,8 @@
 # Sonata: standard sheet-music notation lens
 
+> Superseded by [`2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md`](2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md):
+> the lens described here and VexFlow are gone.
+
 ## Context
 
 Sonata today offers two `Sonata.Display` lenses: a Synthesia-style **piano-roll**

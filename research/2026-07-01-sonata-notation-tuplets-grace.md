@@ -1,5 +1,8 @@
 # Sonata notation lens — tuplet, grace-note & sub-16th support
 
+> Superseded by [`2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md`](2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md):
+> the lens described here and VexFlow are gone.
+
 Follow-up to `research/2026-06-30-sonata-notation-lens.md`. Removes the standing
 caveat: *"1/16 quantization. Tuplets (triplets), grace notes and sub-sixteenth
 ornaments are approximated or dropped."*

@@ -1,0 +1,1803 @@
+{
+  "proto": "proto-1798804415-u92s0x",
+  "seeds": [
+    {
+      "module": "plugins/apps/plugins/sonata/plugins/notation/e2e/compare-songs-seed.ts",
+      "note": "each scene shows one of the prototype's pieces"
+    }
+  ],
+  "appSetup": [
+    {
+      "scene": "start",
+      "goto": "/sonata/song/song-1798804415-elise;lens=notation"
+    },
+    {
+      "scene": "playing",
+      "goto": "/sonata/song/song-1798804415-elise;lens=notation"
+    },
+    {
+      "scene": "playing",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "playing",
+      "click": "[data-sheet-aid=\"side-piano\"]"
+    },
+    {
+      "scene": "playing",
+      "click": "[data-sheet-line=\"0\"] g.measure:nth-child(5 of g.measure) g.staff:nth-child(1 of g.staff) g.layer:nth-child(1 of g.layer) g.note:not(g.layer :is(g.note, :has(g.note)) ~ *, g.layer :is(g.note, :has(g.note)) ~ * *) g.notehead use",
+      "note": "bar 5"
+    },
+    {
+      "scene": "falling",
+      "goto": "/sonata/song/song-1798804415-clair;lens=notation"
+    },
+    {
+      "scene": "falling",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "falling",
+      "click": "[data-sheet-aid=\"falling-notes\"]"
+    },
+    {
+      "scene": "falling",
+      "click": "[data-sheet-aid=\"side-piano\"]"
+    },
+    {
+      "scene": "falling",
+      "click": "[data-sheet-line=\"3\"] g.measure:nth-child(1 of g.measure) g.staff:nth-child(1 of g.staff) g.layer:nth-child(1 of g.layer) g.note:not(g.layer :is(g.note, :has(g.note)) ~ *, g.layer :is(g.note, :has(g.note)) ~ * *) g.notehead use",
+      "note": "the 15th bar's line is drawn once the one above is read"
+    },
+    {
+      "scene": "falling",
+      "click": "[data-sheet-line=\"4\"] g.measure:nth-child(1 of g.measure) g.staff:nth-child(1 of g.staff) g.layer:nth-child(1 of g.layer) g.note:not(g.layer :is(g.note, :has(g.note)) ~ *, g.layer :is(g.note, :has(g.note)) ~ * *) g.notehead use",
+      "note": "bar 15"
+    },
+    {
+      "scene": "pages",
+      "goto": "/sonata/song/song-1798804415-nocturne;lens=notation"
+    },
+    {
+      "scene": "pages",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "pages",
+      "click": "[data-sheet-aid=\"side-piano\"]"
+    },
+    {
+      "scene": "pages",
+      "click": "[aria-label=\"Layout\"] > :nth-child(2)"
+    },
+    {
+      "scene": "pages",
+      "click": "[aria-label=\"Next page\"]",
+      "note": "the second page"
+    },
+    {
+      "scene": "pages",
+      "click": "[data-page=\"open\"] [data-sheet-line=\"1\"] g.measure:nth-child(1 of g.measure) g.staff:nth-child(1 of g.staff) g.layer:nth-child(1 of g.layer) g.note:not(g.layer :is(g.note, :has(g.note)) ~ *, g.layer :is(g.note, :has(g.note)) ~ * *) g.notehead use",
+      "note": "bar 3"
+    },
+    {
+      "scene": "page-turn",
+      "goto": "/sonata/song/song-1798804415-minuet;lens=notation"
+    },
+    {
+      "scene": "page-turn",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "page-turn",
+      "click": "[data-sheet-aid=\"side-piano\"]"
+    },
+    {
+      "scene": "page-turn",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "page-turn",
+      "click": "[data-sheet-aid=\"hover-name\"]"
+    },
+    {
+      "scene": "page-turn",
+      "click": "[data-sheet-aid=\"hover-together\"]"
+    },
+    {
+      "scene": "page-turn",
+      "click": "[data-sheet-aid=\"hover-signature\"]"
+    },
+    {
+      "scene": "page-turn",
+      "click": "[aria-label=\"Layout\"] > :nth-child(2)"
+    },
+    {
+      "scene": "page-turn",
+      "click": "[data-page=\"open\"] [data-sheet-line=\"1\"] g.measure:nth-child(1 of g.measure) g.staff:nth-child(1 of g.staff) g.layer:nth-child(1 of g.layer) g.note:not(g.layer :is(g.note, :has(g.note)) ~ *, g.layer :is(g.note, :has(g.note)) ~ * *) g.notehead use",
+      "note": "the last line of the page"
+    },
+    {
+      "scene": "side-piano",
+      "goto": "/sonata/song/song-1798804415-minuet;lens=notation"
+    },
+    {
+      "scene": "side-piano",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "side-piano",
+      "click": "[data-sheet-aid=\"keyboard\"]"
+    },
+    {
+      "scene": "side-piano",
+      "click": "[data-sheet-line=\"0\"] g.measure:nth-child(3 of g.measure) g.staff:nth-child(1 of g.staff) g.layer:nth-child(1 of g.layer) g.note:not(g.layer :is(g.note, :has(g.note)) ~ *, g.layer :is(g.note, :has(g.note)) ~ * *) g.notehead use",
+      "note": "bar 3"
+    },
+    {
+      "scene": "eyes-ahead",
+      "goto": "/sonata/song/song-1798804415-elise;lens=notation"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": "[data-sheet-aid=\"keyboard\"]"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": "[data-sheet-aid=\"side-piano\"]"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": "[data-sheet-aid=\"eyes-ahead\"]"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": "[data-sheet-aid=\"hover-name\"]"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": "[data-sheet-aid=\"hover-together\"]"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": "[data-sheet-aid=\"hover-signature\"]"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": ".sonata-eyes-ahead-readers button:nth-of-type(2)",
+      "note": "Pro: 4 notes"
+    },
+    {
+      "scene": "eyes-ahead",
+      "click": "[data-sheet-line=\"1\"] g.measure:nth-child(6 of g.measure) g.staff:nth-child(1 of g.staff) g.layer:nth-child(1 of g.layer) g.note:not(g.layer :is(g.note, :has(g.note)) ~ *, g.layer :is(g.note, :has(g.note)) ~ * *) g.notehead use",
+      "note": "bar 12"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "goto": "/sonata/song/song-1798804415-elise;lens=notation"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[data-sheet-aid=\"keyboard\"]"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[data-sheet-aid=\"side-piano\"]"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[data-sheet-aid=\"eyes-ahead\"]"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[data-sheet-aid=\"hover-name\"]"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[data-sheet-aid=\"hover-together\"]"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[data-sheet-aid=\"hover-signature\"]"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[aria-label=\"Hide by\"] > :nth-child(2)",
+      "note": "Whole bar"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[aria-label=\"Leave\"] > :nth-child(3)",
+      "note": "Card"
+    },
+    {
+      "scene": "eyes-ahead-card",
+      "click": "[data-sheet-line=\"1\"] g.measure:nth-child(6 of g.measure) g.staff:nth-child(1 of g.staff) g.layer:nth-child(1 of g.layer) g.note:not(g.layer :is(g.note, :has(g.note)) ~ *, g.layer :is(g.note, :has(g.note)) ~ * *) g.notehead use",
+      "note": "bar 12"
+    },
+    {
+      "scene": "black-keys",
+      "goto": "/sonata/song/song-1798804415-clair;lens=notation"
+    },
+    {
+      "scene": "black-keys",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "black-keys",
+      "click": "[data-sheet-aid=\"keyboard\"]"
+    },
+    {
+      "scene": "black-keys",
+      "click": "[data-sheet-aid=\"band\"]"
+    },
+    {
+      "scene": "black-keys",
+      "click": "[data-sheet-aid=\"follow\"]"
+    },
+    {
+      "scene": "black-keys",
+      "click": "[data-sheet-aid=\"black-keys\"]"
+    },
+    {
+      "scene": "black-keys",
+      "click": "[data-sheet-aid=\"signature-tint\"]"
+    },
+    {
+      "scene": "hover-note",
+      "goto": "/sonata/song/song-1798804415-minuet;lens=notation"
+    },
+    {
+      "scene": "hover-note",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "hover-note",
+      "click": "[data-sheet-aid=\"band\"]"
+    },
+    {
+      "scene": "hover-note",
+      "click": "[data-sheet-aid=\"follow\"]"
+    },
+    {
+      "scene": "hover-note",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "hover-note",
+      "click": "[data-sheet-line=\"0\"] g.measure:nth-child(1 of g.measure) g.staff:nth-child(1 of g.staff) g.layer:nth-child(1 of g.layer) g.note:not(g.layer :is(g.note, :has(g.note)) ~ *, g.layer :is(g.note, :has(g.note)) ~ * *) g.notehead use",
+      "note": "points at the note"
+    },
+    {
+      "scene": "hover-line",
+      "goto": "/sonata/song/song-1798804415-minuet;lens=notation"
+    },
+    {
+      "scene": "hover-line",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "hover-line",
+      "click": "[data-sheet-aid=\"band\"]"
+    },
+    {
+      "scene": "hover-line",
+      "click": "[data-sheet-aid=\"follow\"]"
+    },
+    {
+      "scene": "hover-line",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "hover-line",
+      "click": "[data-sheet-line=\"0\"] g.staff:nth-child(1 of g.staff) g.clef use",
+      "note": "points at a line of the staff, by the clef"
+    },
+    {
+      "scene": "hover-chord",
+      "goto": "/sonata/song/song-1798804415-gymnopedie;lens=notation"
+    },
+    {
+      "scene": "hover-chord",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "hover-chord",
+      "click": "[data-sheet-aid=\"band\"]"
+    },
+    {
+      "scene": "hover-chord",
+      "click": "[data-sheet-aid=\"follow\"]"
+    },
+    {
+      "scene": "hover-chord",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "hover-chord",
+      "click": "[data-sheet-line=\"0\"]",
+      "note": "points at the chord in the middle of the line"
+    },
+    {
+      "scene": "hover-key",
+      "goto": "/sonata/song/song-1798804415-nocturne;lens=notation"
+    },
+    {
+      "scene": "hover-key",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "hover-key",
+      "click": "[data-sheet-aid=\"band\"]"
+    },
+    {
+      "scene": "hover-key",
+      "click": "[data-sheet-aid=\"follow\"]"
+    },
+    {
+      "scene": "hover-key",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "hover-key",
+      "click": "[data-sheet-line=\"0\"] g.staff:nth-child(1 of g.staff) g.keySig > :first-child use",
+      "note": "points at the key signature"
+    },
+    {
+      "scene": "sampler",
+      "goto": "/sonata/song/song-1798804415-sampler;lens=notation"
+    },
+    {
+      "scene": "sampler",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "sampler",
+      "click": "[data-sheet-aid=\"keyboard\"]"
+    },
+    {
+      "scene": "sampler",
+      "click": "[data-sheet-aid=\"band\"]"
+    },
+    {
+      "scene": "sampler",
+      "click": "[data-sheet-aid=\"follow\"]"
+    },
+    {
+      "scene": "sampler",
+      "click": "[data-sheet-aid=\"side-piano\"]"
+    },
+    {
+      "scene": "sampler",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "sampler",
+      "click": "[data-sheet-aid=\"hover-name\"]"
+    },
+    {
+      "scene": "sampler",
+      "click": "[data-sheet-aid=\"hover-together\"]"
+    },
+    {
+      "scene": "sampler",
+      "click": "[data-sheet-aid=\"hover-signature\"]"
+    },
+    {
+      "scene": "campanella",
+      "goto": "/sonata/song/song-1798804415-campanella;lens=notation"
+    },
+    {
+      "scene": "campanella",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "campanella",
+      "click": "[data-sheet-aid=\"keyboard\"]"
+    },
+    {
+      "scene": "campanella",
+      "click": "[data-sheet-aid=\"band\"]"
+    },
+    {
+      "scene": "campanella",
+      "click": "[data-sheet-aid=\"follow\"]"
+    },
+    {
+      "scene": "campanella",
+      "click": "[data-sheet-aid=\"side-piano\"]"
+    },
+    {
+      "scene": "campanella",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "campanella",
+      "click": "[data-sheet-aid=\"hover-name\"]"
+    },
+    {
+      "scene": "campanella",
+      "click": "[data-sheet-aid=\"hover-together\"]"
+    },
+    {
+      "scene": "campanella",
+      "click": "[data-sheet-aid=\"hover-signature\"]"
+    },
+    {
+      "scene": "plain",
+      "goto": "/sonata/song/song-1798804415-clair;lens=notation"
+    },
+    {
+      "scene": "plain",
+      "click": "section button[aria-expanded=\"false\"]:has(svg[data-icon=\"sheet\"])",
+      "note": "opens the Sheet display section"
+    },
+    {
+      "scene": "plain",
+      "click": "[data-sheet-aid=\"keyboard\"]"
+    },
+    {
+      "scene": "plain",
+      "click": "[data-sheet-aid=\"band\"]"
+    },
+    {
+      "scene": "plain",
+      "click": "[data-sheet-aid=\"follow\"]"
+    },
+    {
+      "scene": "plain",
+      "click": "[data-sheet-aid=\"side-piano\"]"
+    },
+    {
+      "scene": "plain",
+      "click": "[data-sheet-aid=\"explain-symbols\"]"
+    },
+    {
+      "scene": "plain",
+      "click": "[data-sheet-aid=\"hover-name\"]"
+    },
+    {
+      "scene": "plain",
+      "click": "[data-sheet-aid=\"hover-together\"]"
+    },
+    {
+      "scene": "plain",
+      "click": "[data-sheet-aid=\"hover-signature\"]"
+    },
+    {
+      "scene": "plain",
+      "click": "[aria-label=\"Layout\"] > :nth-child(2)"
+    },
+    {
+      "scene": "plain",
+      "click": "button[aria-label=\"Collapse to the rail\"]",
+      "note": "closes the panel"
+    }
+  ],
+  "parts": [
+    {
+      "mock": ".page",
+      "app": ".sonata-sheet-paper",
+      "label": "paper",
+      "props": [
+        "background-color",
+        "color",
+        "box-shadow",
+        "border-radius"
+      ]
+    },
+    {
+      "mock": ".sys > svg.staff",
+      "app": ".sonata-sheet-ink",
+      "label": "line of music",
+      "props": [
+        "height"
+      ]
+    },
+    {
+      "mock": ".kb",
+      "app": "[data-sheet-keyboard]",
+      "label": "keyboard under a line",
+      "scene": "playing",
+      "props": [
+        "height"
+      ]
+    },
+    {
+      "mock": ".head h1",
+      "app": ".sonata-sheet-title",
+      "label": "title",
+      "scene": "start",
+      "props": [
+        "font-family",
+        "color"
+      ]
+    },
+    {
+      "mock": ".head .by",
+      "app": ".sonata-sheet-composer",
+      "label": "composer",
+      "scene": "start",
+      "props": [
+        "font-family",
+        "color"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "on": "mock",
+      "mock": "header",
+      "kind": "user-decided",
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      },
+      "reason": "the plan (research/2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md) keeps Sonata's own player header, transport, tempo and sound: the mock's top bar stands in for them, and its Scroll / Pages and note size are in the View popover and the Song panel"
+    },
+    {
+      "on": "mock",
+      "mock": "aside",
+      "kind": "user-decided",
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      },
+      "reason": "the plan (research/2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md) keeps Sonata's own Song panel: the mock's aside stands in for it, and the Sheet display section is drawn with its parts"
+    },
+    {
+      "on": "app",
+      "app": ".sonata-glass",
+      "kind": "user-decided",
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      },
+      "reason": "the plan (research/2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md) keeps Sonata's own player header, transport and Song panel"
+    },
+    {
+      "on": "app",
+      "app": "[aria-label=\"All apps\"]",
+      "kind": "user-decided",
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      },
+      "reason": "the plan (research/2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md) keeps Sonata's own player header"
+    },
+    {
+      "on": "app",
+      "app": "[aria-label=\"Back to Library\"]",
+      "kind": "user-decided",
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      },
+      "reason": "the plan (research/2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md) keeps Sonata's own player header"
+    },
+    {
+      "on": "app",
+      "app": "[aria-label=\"Song title\"]",
+      "kind": "user-decided",
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      },
+      "reason": "the plan (research/2027-01-01-apps-sonata-sheet-music-v2-musicxml-only-v2.md) keeps Sonata's own song title field"
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "section.sec.open"
+      ],
+      "aspect": [
+        "shape",
+        "colour",
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "fill #ffffff/0.02 → #0d0d13",
+        "width 370 → 1440, height 738.8 → 900",
+        "width 370 → 1440, height 778.8 → 900",
+        "width 370 → 1440, height 889.4 → 900",
+        "content inset top 14.5 → 20.5",
+        "border 1 → none"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "parts": [
+        "Song"
+      ],
+      "aspect": [
+        "shape",
+        "size"
+      ],
+      "against": [
+        "width 372 → 1440, height 824 → 900",
+        "fill none → #0a0a0a",
+        "border 1 → none",
+        "radius 18 → 0"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: the matcher pairs the mock's whole stage with the player's background: no difference to see",
+      "parts": [
+        "div.nopanel.paging"
+      ],
+      "aspect": [
+        "shape",
+        "size"
+      ],
+      "against": [
+        "no box → a box (fill #0d0d13)"
+      ]
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: the paper is 24 px narrower beside Sonata's panel and its inner margins differ, so lines break elsewhere and their heights follow; printed titles use the one weight of Edwin there is",
+      "area": "page",
+      "parts": [
+        "div.sys",
+        "svg.staff.ink (svg)",
+        "div.page",
+        "div.head",
+        "Claude Debussy",
+        "Franz Liszt",
+        "Ludwig van Beethoven",
+        "WoO 59",
+        "Op. 9 No. 2",
+        "Frédéric Chopin",
+        "Notation sampler"
+      ],
+      "aspect": [
+        "colour",
+        "size",
+        "spacing",
+        "type"
+      ],
+      "against": [
+        "down 0 → 465.1",
+        "icon #6f7c8f → #ffffff",
+        "icon #6f7c8f → #0d0c0f",
+        "width 1032 → 1008, height 7473.3 → 8456.5",
+        "width 1032 → 1008, height 1568.2 → 1771.5",
+        "width 1032 → 1008, height 1903.2 → 2142.2",
+        "width 1032 → 1008, height 2606 → 2927.8",
+        "width 1032 → 1008, height 1291.2 → 1428.2",
+        "width 1032 → 1008, height 4311.4 → 4541.3",
+        "width 1032 → 1008, height 6249.4 → 6581.3",
+        "width 1032 → 1008, height 14017.6 → 14434",
+        "width 1032 → 1008, height 21563.7 → 22269.1",
+        "width 1032 → 1008, height 7801.6 → 7996",
+        "height 250.7 → 243.1",
+        "content inset top 0 → 17.6",
+        "width 1032 → 964.4",
+        "down 34.7 → 12.2",
+        "content inset top 34 → 51.6",
+        "height 214.6 → 216",
+        "content inset left 457.8 → 368.3",
+        "height 192.6 → 193.7",
+        "size 13 → 27, weight 500 → 400, line height 16.9 → 32.4",
+        "content inset left 434.7 → 412",
+        "height 238.5 → 239.7",
+        "weight 500 → 400, line height 17.55 → 20.25",
+        "content inset left 412.5 → 403.1",
+        "content inset left 382.5 → 374.4",
+        "across 408.2 → 396.2",
+        "height 250.7 → 240.2"
+      ]
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: the paper is 24 px narrower beside Sonata's panel and its inner margins differ, so lines break elsewhere and their heights follow; printed titles use the one weight of Edwin there is",
+      "parts": [
+        "svg.staff.ink (svg)",
+        "div.sys",
+        "div.head",
+        "Claude Debussy",
+        "svg.kb (svg)"
+      ],
+      "aspect": [
+        "colour",
+        "size",
+        "spacing",
+        "type"
+      ],
+      "against": [
+        "icon #6f7c8f → #0d0c0f",
+        "down 74.5 → 10.3",
+        "down 182.8 → 126.4",
+        "down 96.4 → 65.7",
+        "content inset top 0 → 17.6",
+        "width 1032 → 964.4, height 192.6 → 185.9",
+        "width 1032 → 964.2, height 238.5 → 239.7",
+        "width 1032 → 964.2",
+        "width 1032 → 964.3, height 192.6 → 193.7",
+        "width 1280 → 1236, height 276.7 → 278.1",
+        "down 34.7 → 12.2",
+        "width 1280 → 1236",
+        "width 944 → 920",
+        "weight 500 → 400, line height 17.55 → 20.25",
+        "content inset left 558.7 → 548"
+      ]
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: a page is shorter by the height of Sonata's floating player bar, and its margins are drawn by the lines",
+      "parts": [
+        "div.page.full"
+      ],
+      "aspect": [
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "height 820 → 758",
+        "padding top 22 → 0, bottom 26 → 0",
+        "across 80 → 44"
+      ]
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "label",
+        "div.seg"
+      ],
+      "aspect": [
+        "shape",
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "no box → a box (border 1)",
+        "down 10 → 0",
+        "content inset top 7 → 14",
+        "width 129.2 → 380, height 28 → 45",
+        "fill #000000/0.25 → none",
+        "order moved in section.sec.open",
+        "content inset left 8 → 16",
+        "padding top 2 → 0, right 2 → 0, bottom 2 → 0, left 2 → 0",
+        "border none → 1",
+        "radius 14 → 0"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "label",
+        "Transcription",
+        "Band on the notes to play",
+        "Tint the key signature’s li…",
+        "Show notes played together",
+        "Key signature’s notes",
+        "Scroll to the next line",
+        "div.sub",
+        "Mark black keys",
+        "Turn the page",
+        "input.sw",
+        "Eyes ahead",
+        "svg.i (svg)",
+        "svg.pic (svg)",
+        "Name notes, lines and spaces",
+        "Piano beside the staff",
+        "Keyboard under each line",
+        "Falling notes"
+      ],
+      "aspect": [
+        "shape",
+        "colour",
+        "size",
+        "spacing",
+        "type"
+      ],
+      "against": [
+        "content inset top 7 → 0",
+        "a box (border 1) → no box",
+        "content inset top 14 → 0",
+        "content inset left 8 → 0",
+        "down 14.5 → 48",
+        "gap 12 → 8",
+        "content inset left 18 → 0",
+        "down 29.1 → 18",
+        "content inset top 13.5 → 8",
+        "down 0 → 4",
+        "across 12 → 119.5",
+        "no box → a box (fill #ffffff)",
+        "height 16 → 32",
+        "icon #12a150 → #000000",
+        "icon #b7b3c0 → #000000",
+        "text #dcd9e3 → #f1efea",
+        "down 14.5 → 12",
+        "weight 500 → 400, line height 16.9 → 18",
+        "across 260 → 278",
+        "a box (fill #3a3843) → no box",
+        "a box (fill #f2efe8) → no box",
+        "width 32 → 28, height 19 → 16",
+        "height 19 → 16",
+        "across 12 → 8",
+        "down 6.5 → 8"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Chord list",
+        "Circle of fifths",
+        "Tracks",
+        "Accompaniment",
+        "Progression",
+        "Current chord Inversions",
+        "Current key Auto-detect"
+      ],
+      "aspect": [
+        "shape",
+        "colour",
+        "size",
+        "spacing",
+        "type"
+      ],
+      "against": [
+        "width 370 → 333.1, height 45 → 18",
+        "width 370 → 305.1, height 45 → 18",
+        "width 370 → 296.1, height 45 → 18",
+        "height 45 → 18",
+        "content inset top 14 → 1.5",
+        "a box (border 1) → no box",
+        "text #b7b3c0 → #f1efea/0.6",
+        "content inset left 18 → 0",
+        "line height 16.9 → 18"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "div.seg"
+      ],
+      "aspect": [
+        "shape",
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "width 129.2 → 380, height 28 → 51",
+        "width 157.8 → 380, height 32 → 51",
+        "padding top 2 → 8, right 2 → 4, bottom 2 → 8, left 2 → 16",
+        "down 16.5 → 27",
+        "gap 0 → 8",
+        "radius 16 → 0"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Note size",
+        "While playing",
+        "Reading",
+        "On hover",
+        "div.aid.on"
+      ],
+      "aspect": [
+        "colour",
+        "spacing",
+        "type"
+      ],
+      "against": [
+        "down 8 → 85",
+        "text #9a96a3 → #f1efea/0.6",
+        "down 14.6 → 10",
+        "down 14.6 → 18",
+        "weight 600 → 400, case none → uppercase",
+        "text #dcd9e3 → #f1efea",
+        "weight 500 → 400, line height 16.9 → 18"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Hide by",
+        "div.sub",
+        "Notes hidden ahead",
+        "Hidden before you play",
+        "Amateur",
+        "4 notes",
+        "2 notes",
+        "Expert",
+        "Pro",
+        "Card",
+        "Ghost"
+      ],
+      "aspect": [
+        "shape",
+        "colour",
+        "size",
+        "spacing",
+        "type"
+      ],
+      "against": [
+        "order moved in div.sub",
+        "content inset top 26.6 → 0",
+        "content inset left 62 → 0",
+        "gap 9 → 4",
+        "a box (fill #ffffff) → no box",
+        "width 280 → 289.5, height 18 → 16",
+        "text #9a96a3 → #f1efea/0.6",
+        "weight 700 → 400",
+        "weight 500 → 400",
+        "across 71 → 81.3",
+        "across 32.3 → 40.1",
+        "across 0 → 4",
+        "across 49.8 → 54.5",
+        "text #ffffff → #f1efea"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "top strip",
+      "parts": [
+        "div.pill",
+        "header",
+        "span.rule"
+      ],
+      "aspect": [
+        "shape",
+        "colour",
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "fill #1b1a22 → #161620/0.5",
+        "across 658.5 → 550.4",
+        "shadow none → drawn",
+        "width 459.7 → 473.6, height 44 → 40",
+        "padding top 0 → 2, right 6 → 2, bottom 0 → 2, left 6 → 2",
+        "content inset top 6 → 3",
+        "gap 16 → 8",
+        "content inset left 14 → 12",
+        "border none → 1",
+        "across 10 → 8",
+        "fill #ffffff/0.08 → none",
+        "radius 22 → 20"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Layout",
+        "Current chord Inversions",
+        "Current key Auto-detect",
+        "Keyboard under each line",
+        "All 88"
+      ],
+      "aspect": "label",
+      "against": [
+        "\"Layout\" → \"Ludwig van Beethoven(1770–1827)\"",
+        "\"Layout\" → \"Claude Debussy(1862 – 1918)\"",
+        "\"Layout\" → \"Fredrik Chopin\"",
+        "\"Layout\" → \"Franz Liszt\"",
+        "\"Current chord Inversions\" → \"Current chord\"",
+        "\"Current key Auto-detect\" → \"Current key\"",
+        "\"Keyboard under each line\" → no words",
+        "\"All 88\" → no words (named only by its label \"Collapse to the rail\")"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: title and composer are what the song's own file says; the mock types its own, with a catalogue number the files lack",
+      "area": "page",
+      "parts": [
+        "Für Elise",
+        "WoO 59",
+        "Op. 9 No. 2",
+        "Frédéric Chopin"
+      ],
+      "aspect": "label",
+      "against": [
+        "\"Für Elise\" → \"Für Elise in A Minor\"",
+        "\"WoO 59\" → \"Für Elise in A Minor\"",
+        "\"Op. 9 No. 2\" → \"Nocturne Op.9 No.2\"",
+        "\"Frédéric Chopin\" → \"Fredrik Chopin\""
+      ]
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: a page is shorter by the height of Sonata's floating player bar, and its margins are drawn by the lines",
+      "area": "floating panel",
+      "parts": [
+        "div.page.full"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "content inset left 0 → 12",
+        "content inset top 22 → 26"
+      ]
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Song",
+        "All 88"
+      ],
+      "aspect": [
+        "shape",
+        "colour",
+        "size"
+      ],
+      "against": [
+        "width 370 → 37.8, height 53 → 24",
+        "a box (border 1) → no box",
+        "height 24 → 34",
+        "text #eceaf0 → #f1efea"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Whole bar",
+        "Pages",
+        "Ghost",
+        "Scroll",
+        "All 88",
+        "Staff",
+        "Note",
+        "Card",
+        "This piece"
+      ],
+      "aspect": [
+        "shape",
+        "colour",
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "no box → a box (fill #0d0d13, border 1, radius 14)",
+        "width 75.7 → 52.5",
+        "text #9a96a3 → #f1efea/0.6",
+        "width 78 → 55.1",
+        "padding top 0 → 2, bottom 0 → 2",
+        "width 49.1 → 51.7, height 24 → 28",
+        "width 52.8 → 54.8, height 24 → 28",
+        "width 45.4 → 47.9, height 24 → 28",
+        "border none → 1",
+        "across 133.8 → 139",
+        "radius 12 → 14"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "parts": [
+        "Layout"
+      ],
+      "aspect": [
+        "colour",
+        "spacing"
+      ],
+      "against": [
+        "order moved in section.sec.open",
+        "text #dcd9e3 → #f1efea/0.6"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: title and composer are what the song's own file says; the mock types its own, with a catalogue number the files lack",
+      "parts": [
+        "Claude Debussy(1862 – 1918)"
+      ],
+      "aspect": [
+        "colour",
+        "spacing"
+      ],
+      "against": [
+        "down 13.5 → 25",
+        "text #dad7e0 → #f1efea/0.6",
+        "across 69 → 2"
+      ]
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "top strip",
+      "parts": [
+        "Clair de lune"
+      ],
+      "aspect": "label",
+      "against": [
+        "\"Clair de lune\" → no words (named only by its label \"Back to Library\")"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: title and composer are what the song's own file says; the mock types its own, with a catalogue number the files lack",
+      "area": "top strip",
+      "parts": [
+        "Claude Debussy(1862 – 1918)"
+      ],
+      "aspect": "label",
+      "against": [
+        "no words → \"Claude Debussy(1862 – 1918)\""
+      ]
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "This piece",
+        "Whole bar",
+        "Pages",
+        "Scroll",
+        "Staff",
+        "Note",
+        "Card"
+      ],
+      "aspect": "colour",
+      "against": [
+        "fill #3a3844 → #8fb8ff"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "top strip",
+      "parts": [
+        "Layout"
+      ],
+      "aspect": [
+        "shape",
+        "spacing"
+      ],
+      "against": [
+        "a box (fill #000000/0.25, radius 16) → no box",
+        "gap 0 → 2",
+        "content inset left 13 → 8.5"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Keyboard under each line",
+        "svg.i (svg)",
+        "svg (svg)",
+        "svg.pic (svg)"
+      ],
+      "aspect": "icon",
+      "against": [
+        "none → /",
+        "(svg) → swap-vert",
+        "(svg) → arrow-back",
+        "(svg) → grid-view",
+        "(svg) → metronome",
+        "(svg) → play-arrow",
+        "(svg) → tune",
+        "(svg) → progression",
+        "(svg) → sheet",
+        "(svg) → chord",
+        "(svg) → piano",
+        "(svg) → graphic-eq",
+        "(svg) → key",
+        "(svg) → harmony",
+        "(svg) → info",
+        "(svg) → speed"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Play"
+      ],
+      "aspect": [
+        "shape",
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "width 34 → 48, height 34 → 48",
+        "a box (fill #f2efe8, radius 17) → no box",
+        "content inset left 9 → 16",
+        "content inset top 9 → 16"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "parts": [
+        "Smaller notes"
+      ],
+      "aspect": [
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "height 32 → 34",
+        "content inset left 7 → 8.5",
+        "content inset top 7 → 8.5"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "This piece",
+        "Whole bar",
+        "Pages",
+        "Scroll",
+        "Staff",
+        "Note",
+        "Card"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #ffffff → #090909"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "span.zv"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 11 → 239.1"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "This piece",
+        "Whole bar",
+        "Pages",
+        "Ghost",
+        "Scroll",
+        "All 88",
+        "Note",
+        "Staff",
+        "Card"
+      ],
+      "aspect": "type",
+      "against": [
+        "weight 600 → 500"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "parts": [
+        "Layout",
+        "Keyboard under each line",
+        "Auto-detect",
+        "Inversions"
+      ],
+      "aspect": "type",
+      "against": [
+        "size 13 → 11.5, weight 500 → 400",
+        "size 13 → 11.5, weight 500 → 700",
+        "size 13 → 11.5"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: title and composer are what the song's own file says; the mock types its own, with a catalogue number the files lack",
+      "parts": [
+        "Claude Debussy(1862 – 1918)"
+      ],
+      "aspect": "type",
+      "against": [
+        "size 13 → 11.5, weight 500 → 400"
+      ]
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "svg.pic (svg)",
+        "svg.i (svg)"
+      ],
+      "aspect": [
+        "shape",
+        "colour",
+        "size"
+      ],
+      "against": [
+        "height 32 → 14.9",
+        "a box (fill #ffffff) → no box",
+        "icon #12a150 → #f1efea/0.6",
+        "icon #b7b3c0 → #f1efea/0.6",
+        "width 16 → 14.9, height 16 → 14.9"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "top strip",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": "icon",
+      "against": [
+        "(svg) → piano",
+        "(svg) → swap-vert",
+        "(svg) → grid-view",
+        "(svg) → keyboard-arrow-down"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "This piece",
+        "Whole bar",
+        "Note"
+      ],
+      "aspect": "size",
+      "against": [
+        "height 24 → 28"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Learning aids"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "down 6.5 → 0"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "top strip",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": [
+        "colour",
+        "spacing"
+      ],
+      "against": [
+        "across 60.7 → 101.1",
+        "icon #ffffff → #0d0d13",
+        "down 0 → 1.5"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Auto-detect"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #9a96a3 → #f1efea/0.6"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Inversions"
+      ],
+      "aspect": "colour",
+      "against": [
+        "text #9a96a3 → #f1efea/0.6"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": [
+        "colour",
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "down 0 → 9",
+        "icon #9a96a3 → #f1efea",
+        "icon #b7b3c0 → #f1efea",
+        "icon #cfccd6 → #f1efea",
+        "height 16 → 14",
+        "icon #ffffff → #f1efea"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "top strip",
+      "parts": [
+        "Back to songs"
+      ],
+      "aspect": [
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "width 32 → 34, height 32 → 34",
+        "down 6 → 3"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "top strip",
+      "parts": [
+        "Clair de lune"
+      ],
+      "aspect": [
+        "size",
+        "spacing"
+      ],
+      "against": [
+        "down 6.3 → 3",
+        "height 31.5 → 34"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 15 → 17, height 15 → 17"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": [
+        "colour",
+        "spacing"
+      ],
+      "against": [
+        "icon #ffffff → #f1efea/0.6",
+        "down 0 → 1.5"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": "spacing",
+      "against": [
+        "across 11 → 16.5"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "span.zv"
+      ],
+      "aspect": [
+        "colour",
+        "type"
+      ],
+      "against": [
+        "weight 600 → 700",
+        "text #ffffff → #f1efea"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "page",
+      "parts": [
+        "Song"
+      ],
+      "aspect": "type",
+      "against": [
+        "size 16 → 15, weight 600 → 700, line height 20.8 → 24"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "reason": "the plan keeps Sonata's own header, transport and panel chrome: these are its bar's and its panel's parts (rows, switches, segmented controls), or the matcher pairing one of them by position",
+      "area": "top strip",
+      "parts": [
+        "svg.i (svg)"
+      ],
+      "aspect": "size",
+      "against": [
+        "width 18 → 20, height 18 → 20"
+      ],
+      "said": {
+        "conversation": "conv-1798804387-tmm4a4",
+        "words": "Approve the plan and start"
+      }
+    },
+    {
+      "on": "token-group",
+      "group": "scrollbar",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: Sonata's theme leaves the scroll bar at the app's default in every one of its panes; the mock has the browser's"
+    },
+    {
+      "on": "mock",
+      "mock": ".head p",
+      "kind": "open",
+      "reason": "the user's to settle, recommended to keep: the mock types a subtitle under each title, which the songs' files do not have"
+    }
+  ]
+}

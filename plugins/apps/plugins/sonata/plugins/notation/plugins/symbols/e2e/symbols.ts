@@ -123,6 +123,11 @@ await withBrowser(async (h) => {
 
   for (const layout of ["Scroll", "Pages"] as const) {
     await openSheet(page, song, layout);
+    // Either of them colours the notes being played, those at the start too.
+    await setAids(page, {
+      "Band on the notes to play": false,
+      "Keyboard under each line": false,
+    });
     const sheet = page.locator('[data-sheet-line="0"] .engraved').first();
     const boxOf = async (css: string) =>
       (await sheet.locator(css).first().boundingBox())!;
