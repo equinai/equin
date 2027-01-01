@@ -153,7 +153,7 @@ describe("data-view nested table: indent guides", () => {
       "button[aria-label='Collapse']",
     )!;
     expect(chevron.className).toContain("w-tree-chevron");
-    expect(chevron.className).toContain("opacity-40");
+    expect(chevron.className).toContain("opacity-tree-chevron");
     const leaf = rowOf(getByText, "deep.ts");
     expect(leaf.querySelector("button[aria-label='Expand']")).toBeNull();
     expect(leaf.querySelector("button[aria-label='Collapse']")).toBeNull();
