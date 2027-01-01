@@ -1,16 +1,23 @@
 import { expect, test } from "bun:test";
-import type { AuthScopeRequirement } from "../slots";
-import { declaredRequirements } from "./declared-requirements";
+import { defineOAuthPermission } from "@plugins/auth/core";
+import type { AuthPermissionContribution } from "../slots";
+import { declaredRequirements } from "./declared-permissions";
 
-const always: AuthScopeRequirement = {
-  providerId: "google",
-  scopes: ["a"],
-  reason: "Always",
+const always: AuthPermissionContribution = {
+  permission: defineOAuthPermission({
+    providerId: "google",
+    scopes: ["a"],
+    feature: "Always",
+    whenMissing: "attention",
+  }),
 };
-const gated: AuthScopeRequirement = {
-  providerId: "google",
-  scopes: ["b"],
-  reason: "Gated",
+const gated: AuthPermissionContribution = {
+  permission: defineOAuthPermission({
+    providerId: "google",
+    scopes: ["b"],
+    feature: "Gated",
+    whenMissing: "attention",
+  }),
   useEnabled: () => ({
     status: "ready",
     data: true,
@@ -50,7 +57,13 @@ test("a gated requirement is pending until its probe answers, never an empty lis
 });
 
 test("a failed read is an error naming the requirement, even beside one still pending", () => {
-  const other: AuthScopeRequirement = { ...gated, reason: "Other" };
+  const other: AuthPermissionContribution = {
+    ...gated,
+    permission: defineOAuthPermission({
+      ...gated.permission,
+      feature: "Other",
+    }),
+  };
   expect(
     declaredRequirements(
       [other, gated],

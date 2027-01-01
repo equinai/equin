@@ -2,8 +2,10 @@
 
 The health report's **Accounts** row. A connected oauth2 account's gap for main is **declared ∪ asked**, deduplicated:
 
-- **Declared at push** — every enabled `Auth.ScopeRequirement` (`useDeclaredScopeRequirements()` from `auth/web`), diffed against the grant. A feature's need shows the build it lands in, named by its `reason` ("Google doesn't grant: Contact photos as sender pictures in Mail").
-- **Asked at runtime** — central's `ungranted.main`: what main's token requests asked for and did not get. The net for a consumer that never declared; named by scope label, and only for scopes no declared requirement covers.
+- **Declared at push** — every enabled `Auth.Permission` (`useDeclaredPermissions()` from `auth/web`), diffed against the grant. A feature's need shows the build it lands in, named by its `feature` ("Google doesn't grant: Contact photos as sender pictures in Mail").
+- **Asked at runtime** — central's `ungranted.main`: what main's token requests asked for and did not get. The net for what no enabled permission covers; named by scope label.
+
+A permission with `whenMissing: "info"` is not part of that gap: alone, it makes the row `info` (a grey line with a Grant access button in its detail, the merged dot left green: `marks: []`); beside a real gap it is only named in the detail.
 
 Plus `ungranted.checkouts` (the read-only forms agent worktrees are narrowed to), a refused last refresh, and **APIs found off** (`servicesDisabled`: a provider API turned off where the account's credentials live — a setup, not a grant, so it gets no Reconnect but a **Turn on <API>** console link and **Check again**, which re-runs the consumer that found it off; auth CLAUDE.md, "An API turned off is a setup"). While either the accounts or the declared set is not known, the row is `unknown` — never `ok`. The remedy is one `ConnectButton` per account (a connect asks for every held scope plus what is missing). Pure logic in `web/internal/gaps.ts` (`gaps.test.ts`); the pane's `ScopeGrantNotice` reads the same declared set.
 
@@ -11,14 +13,15 @@ Plus `ungranted.checkouts` (the read-only forms agent worktrees are narrowed to)
 
 ## Plugin reference
 
-- Description: The health report's Accounts row: attention while a connected account does not grant what main's features need — declared at push (every enabled Auth.ScopeRequirement, named by its reason) ∪ asked at runtime as a net (central's `ungranted.main`, named by scope) — or the read-only access agent worktrees are narrowed to, or refused its last refresh, with a Reconnect per account; unknown, never ok, until the declared set is known. Generic over every provider.
+- Description: The health report's Accounts row: attention while a connected account does not grant what main's features need — declared at push (every enabled Auth.Permission, named by its feature) ∪ asked at runtime as a net (central's `ungranted.main`, named by scope) — or the read-only access agent worktrees are narrowed to, or refused its last refresh, with a Reconnect per account; unknown, never ok, until the declared set is known. Generic over every provider.
 - Web:
   - Contributes: `HealthReport.Row` "Accounts" → `AccountsGapDetail`
   - Uses:
     - `auth.Auth`
     - `auth.ConnectButton`
+    - `auth.GrantAccessButton`
     - `auth.useAuthState`
-    - `auth.useDeclaredScopeRequirements`
+    - `auth.useDeclaredPermissions`
     - `infra/endpoints.useFetchEndpoint`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`

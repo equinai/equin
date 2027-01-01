@@ -8,6 +8,7 @@ import {
   type ResourceResult,
   type ResourceUnavailable,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
+import { cloudSpendPermission } from "./permission";
 
 /** The Accounts row's badge: it tells the access only — nothing here has read the export. */
 function statusOf(access: BigQueryAccess): IntegrationStatus {
@@ -18,5 +19,5 @@ function statusOf(access: BigQueryAccess): IntegrationStatus {
 
 export function useCloudSpendStatus():
   ResourceResult<IntegrationStatus> | ResourceUnavailable {
-  return mapResource(useBigQueryAccess(), statusOf);
+  return mapResource(useBigQueryAccess(cloudSpendPermission), statusOf);
 }

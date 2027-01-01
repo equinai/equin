@@ -35,6 +35,7 @@ import {
 } from "@plugins/integrations/plugins/google-calendar/web";
 import {
   addMailFactToCalendar,
+  addToCalendarPermission,
   calendarEntryOf,
   deliveryStepsOf,
   dayText,
@@ -123,7 +124,7 @@ function CalendarButton({
   place: FactCardPlace | undefined;
 }): ReactNode {
   const entry = calendarEntryOf(fact);
-  const access = useCalendarAccess();
+  const access = useCalendarAccess(addToCalendarPermission);
   if (entry === null) return null;
   if (place === undefined)
     return <PrefilledCalendarButton entry={entry} label={label} rfc={null} />;
@@ -230,7 +231,11 @@ function PlacedCalendarButton({
     <>
       <PrefilledCalendarButton entry={entry} label={label} rfc={rfc} />
       {access === "missing" ? (
-        <CalendarGrantButton label="Add in one click" variant="outline" />
+        <CalendarGrantButton
+          permission={addToCalendarPermission}
+          label="Add in one click"
+          variant="outline"
+        />
       ) : null}
     </>
   );

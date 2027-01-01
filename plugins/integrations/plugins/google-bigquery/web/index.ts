@@ -8,5 +8,5 @@ export { BigQueryGrantButton } from "./internal/bigquery-grant-button";
 
 export default {
   description:
-    "The read-only BigQuery scope on the shared Google connection, web half: useBigQueryAccess() (granted / missing / disconnected, as a read) and BigQueryGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope.",
+    "The read-only BigQuery scope on the shared Google connection, web half: useBigQueryAccess(permission) (granted / missing / disconnected, as a read) and BigQueryGrantButton (the scope-grant popup), both for the caller's own OAuth permission.",
 } satisfies PluginDefinition;

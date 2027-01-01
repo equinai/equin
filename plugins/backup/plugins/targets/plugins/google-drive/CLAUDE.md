@@ -33,7 +33,7 @@ network failure(s)`).
 - Web:
   - Contributes:
     - `ConfigV2.WebRegister` "config"
-    - `Auth.ScopeRequirement` "Back up to Google Drive"
+    - `Auth.Permission` "Back up to Google Drive"
   - Uses:
     - `auth.Auth`
     - `config_v2.ConfigV2`

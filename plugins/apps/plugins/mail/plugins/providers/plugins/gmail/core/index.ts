@@ -12,3 +12,4 @@ export {
   gmailThreadUrl,
   threadOfGmail,
 } from "./internal/thread-id";
+export { gmailPushPermission } from "./internal/push-permission";

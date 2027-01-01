@@ -1,5 +1,5 @@
 import { getTokenFromCentral } from "@plugins/auth/server";
-import { GMAIL_SCOPES, type GmailTokenResult } from "../../core";
+import { gmailPermission, type GmailTokenResult } from "../../core";
 
 /** Obtain a Gmail-scoped Google access token via the shared auth/central
  *  secrets store. The mail app calls this instead of touching auth directly.
@@ -14,8 +14,7 @@ export async function getGmailToken(
   } = {},
 ): Promise<GmailTokenResult> {
   const res = await getTokenFromCentral({
-    providerId: "google",
-    scopes: [...GMAIL_SCOPES],
+    permission: gmailPermission,
     refused: opts.refused,
     write: opts.write,
   });

@@ -12,7 +12,7 @@ export {
   wantMailAvatars,
 } from "./internal/avatars";
 export type { MailAvatar, MailAvatarSource } from "./internal/avatars";
-export { CONTACTS_SCOPES } from "./internal/scopes";
+export { contactPhotosPermission } from "./internal/permission";
 export { avatarColor, initials, nameWords } from "./internal/initials";
 export {
   MAIL_CONTACTS_MAX,

@@ -21,3 +21,4 @@ export {
   addMailFactToCalendar,
   removeMailFactFromCalendar,
 } from "./internal/endpoints";
+export { addToCalendarPermission } from "./internal/permission";

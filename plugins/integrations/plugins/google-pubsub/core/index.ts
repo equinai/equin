@@ -1,4 +1,4 @@
-export { PUBSUB_SCOPES } from "./internal/scopes";
+export { PUBSUB_SCOPES, type PubSubScope } from "./internal/scopes";
 export {
   PubSubApiError,
   PubSubResponseShapeError,

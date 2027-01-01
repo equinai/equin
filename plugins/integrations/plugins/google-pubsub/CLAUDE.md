@@ -12,7 +12,7 @@ it knows nothing about who calls or why. First consumer: Gmail push
   classified `UnreachableError` when Google was never reached — offline —
   else null), `PubSubResponseShapeError`.
 - **`server`** —
-  - `getPubSubToken({ refused? })` — a pubsub-scoped token through
+  - `getPubSubToken(permission, { refused? })` — a pubsub-scoped token through
     auth/central (`needsConsent` when the scope is not granted).
   - `createPubSubClient({ accessToken, fetch? })` — one HTTP request per
     call, sent through auth/google's `google-apis` service client (so a
@@ -31,7 +31,7 @@ it knows nothing about who calls or why. First consumer: Gmail push
     its method, and `client.test.ts` pins the table against the discovery
     entries. A wrong verb is no Pub/Sub error: Google answers an HTML 404
     page, which a refusal summarizes by its title.
-- **`web`** — `usePubSubAccess()` (granted / missing / disconnected, a read)
+- **`web`** — `usePubSubAccess(permission)` (granted / missing / disconnected, a read)
   and `PubSubGrantButton` (the scope-grant popup), so a consumer never
   imports auth.
 
@@ -46,7 +46,7 @@ notification within one round trip — the same latency, a plain `fetch`.
 
 ## Plugin reference
 
-- Description: The Pub/Sub scope on the shared Google connection, web half: usePubSubAccess() (granted / missing / disconnected, as a read) and PubSubGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope. Stateless Google Cloud Pub/Sub REST client: createPubSubClient({ accessToken }) — ensureTopic, grantOnTopic (an IAM binding, read-modify-write under the etag), ensureSubscription (a pull subscription, optionally expiring when idle), deleteSubscription, a held pull and acknowledge, every answer zod-parsed and a refusal a PubSubApiError (status, reason, the activation link when the project has the API off); getPubSubToken brokers the pubsub scope on the shared Google connection.
+- Description: The Pub/Sub scope on the shared Google connection, web half: usePubSubAccess(permission) (granted / missing / disconnected, as a read) and PubSubGrantButton (the scope-grant popup), both for the caller's own OAuth permission. Stateless Google Cloud Pub/Sub REST client: createPubSubClient({ accessToken }) — ensureTopic, grantOnTopic (an IAM binding, read-modify-write under the etag), ensureSubscription (a pull subscription, optionally expiring when idle), deleteSubscription, a held pull and acknowledge, every answer zod-parsed and a refusal a PubSubApiError (status, reason, the activation link when the project has the API off); getPubSubToken brokers the pubsub scope on the shared Google connection.
 - Web:
   - Uses:
     - `auth.GrantAccessButton`
@@ -77,6 +77,7 @@ notification within one round trip — the same latency, a plain `fetch`.
     - `topicName`
 - Core:
   - Uses: `packages/unreachable.UnreachableError`
+  - Exports (types): `PubSubScope`
   - Exports (values):
     - `PUBSUB_SCOPES`
     - `PubSubApiError`

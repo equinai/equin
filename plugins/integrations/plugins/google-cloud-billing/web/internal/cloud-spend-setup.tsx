@@ -18,10 +18,11 @@ import {
   StepNote,
   Steps,
 } from "@plugins/primitives/plugins/setup-steps/web";
+import { cloudSpendPermission } from "./permission";
 
 /** Google Cloud spend, in the Accounts pane: the read-only grant, then the billing export only the user can turn on. */
 export function CloudSpendSetup(): ReactElement {
-  const access = useBigQueryAccess();
+  const access = useBigQueryAccess(cloudSpendPermission);
   // Only a read that can fail can be retried (an unavailable one never errors).
   const refetch =
     access.status === "unavailable" ? async () => {} : access.refetch;
@@ -63,7 +64,7 @@ function SetupSteps({ access }: { access: BigQueryAccess }): ReactElement {
             </StepNote>
           ) : (
             <Stack direction="row" gap="sm">
-              <BigQueryGrantButton />
+              <BigQueryGrantButton permission={cloudSpendPermission} />
             </Stack>
           )}
           <StepNote>

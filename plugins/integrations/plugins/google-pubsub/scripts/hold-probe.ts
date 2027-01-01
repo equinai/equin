@@ -11,6 +11,8 @@
 // relies on (a pull held until a message is published). Never acks, so a
 // consumer still receives everything after the ack deadline.
 
+import { defineOAuthPermission } from "@plugins/auth/core";
+import { PUBSUB_SCOPES } from "../core";
 import { getPubSubToken } from "../server";
 import { createPubSubClient } from "../server";
 
@@ -19,13 +21,19 @@ function flag(name: string): string | undefined {
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
-const t = await getPubSubToken();
+const permission = defineOAuthPermission({
+  providerId: "google",
+  scopes: PUBSUB_SCOPES,
+  feature: "Pub/Sub held-pull probe",
+  whenMissing: "info",
+});
+const t = await getPubSubToken(permission);
 console.log(
   t.ok ? "pubsub scope: granted" : `pubsub scope: no token — ${t.message}`,
 );
 const client = createPubSubClient({
   accessToken: async (o) => {
-    const r = await getPubSubToken({ refused: o?.refused });
+    const r = await getPubSubToken(permission, { refused: o?.refused });
     if (!r.ok) throw new Error(r.message);
     return r.accessToken;
   },

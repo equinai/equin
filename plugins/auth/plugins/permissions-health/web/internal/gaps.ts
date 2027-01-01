@@ -11,17 +11,15 @@ import {
   scopeLabel,
   type AuthStateValue,
   type DisabledService,
+  type OAuthPermission,
 } from "@plugins/auth/core";
 import type {
-  AuthScopeRequirement,
-  DeclaredScopeRequirements,
+  AuthPermissionContribution,
+  DeclaredPermissions,
 } from "@plugins/auth/web";
 
-/** What gaps are computed from: a requirement's provider, scopes and feature. */
-export type DeclaredRequirement = Pick<
-  AuthScopeRequirement,
-  "providerId" | "scopes" | "reason"
->;
+/** What gaps are computed from: each enabled contribution's permission. */
+export type DeclaredPermission = Pick<AuthPermissionContribution, "permission">;
 
 /** One account that needs the user: what it lacks, or what is off where its credentials live. */
 export interface AccountGap {
@@ -35,8 +33,10 @@ export interface AccountGap {
    * central for at runtime (`ungranted.main`, the net for an undeclared one).
    */
   main: string[];
-  /** The features (each declared requirement's `reason`) the grant lacks scopes for. */
+  /** The features (each `attention` permission's `feature`) the grant lacks scopes for. */
   features: string[];
+  /** The `info` permissions the grant lacks: shown, never a reason to reconnect. */
+  optional: OAuthPermission[];
   /** Missing scopes no declared requirement names — asked at runtime only. */
   askedOnly: string[];
   /** Read-only scopes agent worktrees are narrowed to that the grant lacks. */
@@ -54,10 +54,15 @@ export function needsReconnect(gap: AccountGap): boolean {
   return gap.needsReconsent || gap.main.length > 0 || gap.checkouts.length > 0;
 }
 
-/** Every account that needs reconnecting, in provider order. */
+/** Whether the account needs the user at all, rather than only lacking an optional permission. */
+function needsAttention(gap: AccountGap): boolean {
+  return needsReconnect(gap) || gap.servicesDisabled.length > 0;
+}
+
+/** Every account that lacks something, in provider order. */
 export function accountGaps(
   state: AuthStateValue,
-  declared: readonly DeclaredRequirement[],
+  declared: readonly DeclaredPermission[],
   nameOf: (providerId: string) => string,
 ): AccountGap[] {
   const gaps: AccountGap[] = [];
@@ -69,15 +74,24 @@ export function accountGaps(
     const judged = account.connected && account.kind === "oauth2";
     const features: string[] = [];
     const declaredMissing: string[] = [];
+    const optional: OAuthPermission[] = [];
     if (judged)
-      for (const r of declared) {
-        if (r.providerId !== providerId) continue;
-        const missing = missingScopes(r.scopes, account.scopes);
+      for (const { permission } of declared) {
+        if (permission.providerId !== providerId) continue;
+        const missing = missingScopes(permission.scopes, account.scopes);
         if (missing.length === 0) continue;
-        if (!features.includes(r.reason)) features.push(r.reason);
+        if (permission.whenMissing === "info") {
+          optional.push(permission);
+          continue;
+        }
+        if (!features.includes(permission.feature))
+          features.push(permission.feature);
         declaredMissing.push(...missing);
       }
-    const declaredSet = new Set(declaredMissing);
+    const declaredSet = new Set([
+      ...declaredMissing,
+      ...optional.flatMap((p) => p.scopes),
+    ]);
     const askedOnly = (account.ungranted?.main ?? []).filter(
       (s) => !declaredSet.has(s),
     );
@@ -88,7 +102,8 @@ export function accountGaps(
       !needsReconsent &&
       main.length === 0 &&
       checkouts.length === 0 &&
-      servicesDisabled.length === 0
+      servicesDisabled.length === 0 &&
+      optional.length === 0
     )
       continue;
     gaps.push({
@@ -97,6 +112,7 @@ export function accountGaps(
       needsReconsent,
       main,
       features,
+      optional,
       askedOnly: [...new Set(askedOnly)],
       checkouts,
       servicesDisabled,
@@ -111,7 +127,7 @@ function labels(scopes: readonly string[]): string {
 
 /**
  * What one account's gap means, in a sentence — naming each feature by its
- * declared `reason`, and by scope only what was asked without being declared.
+ * declared name, and by scope only what was asked without being declared.
  * Null when it needs no reconnect (only a setup: {@link serviceSentence}).
  */
 export function gapSentence(gap: AccountGap): string | null {
@@ -126,6 +142,12 @@ export function gapSentence(gap: AccountGap): string | null {
       `agent worktrees get read-only access through ${labels(gap.checkouts)}, which it does not grant yet`,
     );
   return `${gap.name} ${parts.join("; ")}. Reconnect to grant it.`;
+}
+
+/** The optional features an account does not grant, in a sentence; null when there is none. */
+export function optionalSentence(gap: AccountGap): string | null {
+  if (gap.optional.length === 0) return null;
+  return `${gap.name} doesn't grant, optional: ${gap.optional.map((p) => p.feature).join(", ")}.`;
 }
 
 /** What one API found off means, and what the user does about it. */
@@ -150,12 +172,12 @@ function gapTitle(gap: AccountGap): string {
  * The Accounts row: `attention` while any account needs reconnecting or has
  * an API found off (one named, or how many), `ok` when every connected
  * account grants what main's features declare and ask and none has an API
- * found off; `unknown` until both the accounts and the
+ * found off, `info` when only optional permissions are missing; `unknown` until both the accounts and the
  * declared set are known; absent where there are no accounts (no computer).
  */
 export function accountsHealth(
   read: ResourceResult<AuthStateValue> | ResourceUnavailable,
-  declared: DeclaredScopeRequirements,
+  declared: DeclaredPermissions,
   nameOf: (providerId: string) => string,
 ): HealthStatus {
   if (read.status === "unavailable") return { state: "absent" };
@@ -171,7 +193,19 @@ export function accountsHealth(
       state: "unknown",
       summary: `Couldn't read whether "${declared.reason}" is on`,
     };
-  const gaps = accountGaps(read.data, declared.requirements, nameOf);
+  const all = accountGaps(read.data, declared.requirements, nameOf);
+  const gaps = all.filter(needsAttention);
+  if (gaps.length === 0 && all.length > 0)
+    return {
+      state: "info",
+      // Listed, never colouring the dot: a feature the user may never want.
+      marks: [],
+      title: "Optional access not granted",
+      summary: all
+        .map(optionalSentence)
+        .filter((line) => line !== null)
+        .join(" "),
+    };
   if (gaps.length === 0)
     return {
       state: "ok",

@@ -17,6 +17,7 @@ import {
 } from "@plugins/integrations/plugins/google-calendar/server";
 import { GoogleCalendarApiError } from "@plugins/integrations/plugins/google-calendar/core";
 import {
+  addToCalendarPermission,
   calendarEntryOf,
   calendarInsertOf,
   gmailMessageLink,
@@ -26,7 +27,10 @@ import {
 function calendarClient(write: string): CalendarClient {
   return createCalendarClient({
     accessToken: async (o) => {
-      const t = await getCalendarToken({ refused: o?.refused, write });
+      const t = await getCalendarToken(addToCalendarPermission, {
+        refused: o?.refused,
+        write,
+      });
       if (!t.ok) throw new HttpError(t.needsConsent ? 403 : 502, t.message);
       return t.accessToken;
     },

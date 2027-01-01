@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { defineOAuthPermission } from "@plugins/auth/core";
 import type { AuthAccountState, AuthStateValue } from "@plugins/auth/core";
 import {
   accountGaps,
@@ -18,9 +19,21 @@ const NONE = { state: "known" as const, requirements: [] };
 const CONTACTS = "https://www.googleapis.com/auth/contacts.readonly";
 const OTHER = "https://www.googleapis.com/auth/contacts.other.readonly";
 const contactPhotos = {
-  providerId: "google",
-  scopes: [CONTACTS, OTHER],
-  reason: "Contact photos as sender pictures in Mail",
+  permission: defineOAuthPermission({
+    providerId: "google",
+    scopes: [CONTACTS, OTHER],
+    feature: "Contact photos as sender pictures in Mail",
+    whenMissing: "attention",
+  }),
+};
+const BIGQUERY = "https://www.googleapis.com/auth/bigquery.readonly";
+const cloudSpend = {
+  permission: defineOAuthPermission({
+    providerId: "google",
+    scopes: [BIGQUERY],
+    feature: "Read your Google Cloud billing export",
+    whenMissing: "info",
+  }),
 };
 const ready = (providers: AuthStateValue["providers"]) => ({
   status: "ready" as const,
@@ -255,5 +268,47 @@ test("an API found off beside a missing scope needs both", () => {
   expect(status).toMatchObject({
     state: "attention",
     title: "Google needs reconnecting and setup",
+  });
+});
+
+test("a missing optional permission is shown in grey, never a reconnect — asked for at runtime or not", () => {
+  const google = {
+    ...connected,
+    scopes: [CONTACTS, OTHER],
+    ungranted: { main: [BIGQUERY], checkouts: [] },
+  };
+  const [gap] = accountGaps(
+    { providers: { google } },
+    [contactPhotos, cloudSpend],
+    nameOf,
+  );
+  expect(needsReconnect(gap!)).toBe(false);
+  expect(
+    accountsHealth(
+      ready({ google }),
+      { state: "known", requirements: [contactPhotos, cloudSpend] },
+      nameOf,
+    ),
+  ).toEqual({
+    state: "info",
+    marks: [],
+    title: "Optional access not granted",
+    summary:
+      "Google doesn't grant, optional: Read your Google Cloud billing export.",
+  });
+});
+
+test("an optional permission never hides one that needs attention", () => {
+  const status = accountsHealth(
+    ready({
+      google: { ...connected, ungranted: { main: [], checkouts: [] } },
+    }),
+    { state: "known", requirements: [cloudSpend, contactPhotos] },
+    nameOf,
+  );
+  expect(status).toMatchObject({
+    state: "attention",
+    summary:
+      "Google doesn't grant: Contact photos as sender pictures in Mail. Reconnect to grant it.",
   });
 });

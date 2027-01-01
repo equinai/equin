@@ -153,7 +153,7 @@ compiler — a real follow-up, and a bigger change than it looks.
     - `BackupRunDetail.Section` "Sources" → `BackupSourcesSection`
     - `BackupRunDetail.Section` "Targets" → `BackupTargetsSection`
   - Uses:
-    - `auth.GrantAccessButton`
+    - `auth.ConnectButton`
     - `backup.BackupRunDetail`
     - `backup.backupRunPane`
     - `network/live.FieldPresentation`

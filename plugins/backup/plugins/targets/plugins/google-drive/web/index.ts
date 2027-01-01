@@ -3,16 +3,14 @@ import { ConfigV2 } from "@plugins/config_v2/web";
 import { Auth } from "@plugins/auth/web";
 import { useDriveBackupEnabled } from "./internal/use-drive-backup-enabled";
 import { googleDriveBackupConfig } from "../shared/config";
-import { GOOGLE_DRIVE_SCOPES } from "../shared/scopes";
+import { driveBackupPermission } from "../shared/permission";
 
 export default {
   description: "Config UI for Google Drive backup target.",
   contributions: [
     ConfigV2.WebRegister({ descriptor: googleDriveBackupConfig }),
-    Auth.ScopeRequirement({
-      providerId: "google",
-      scopes: [...GOOGLE_DRIVE_SCOPES],
-      reason: "Back up to Google Drive",
+    Auth.Permission({
+      permission: driveBackupPermission,
       useEnabled: useDriveBackupEnabled,
     }),
   ],

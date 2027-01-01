@@ -10,8 +10,10 @@ import { useTransport } from "@plugins/primitives/plugins/networking/web";
 
 export interface ConnectButtonProps {
   providerId: string;
-  scopes?: string[];
+  /** Scopes to ask for beside the held ones, when they come as data (what central found missing, what a past run lacked). A feature's own: `GrantAccessButton`. */
+  scopes?: readonly string[];
   label?: string;
+  variant?: "default" | "outline";
   onConnected?: (identity: { email?: string; accountId: string }) => void;
 }
 
@@ -19,6 +21,7 @@ export function ConnectButton({
   providerId,
   scopes,
   label = "Connect",
+  variant = "default",
   onConnected,
 }: ConnectButtonProps) {
   const toast = useToast();
@@ -26,6 +29,7 @@ export function ConnectButton({
   const [busy, setBusy] = useState(false);
   return (
     <Button
+      variant={variant}
       loading={busy}
       onClick={async () => {
         setBusy(true);
@@ -33,7 +37,7 @@ export function ConnectButton({
           const result = await startConnectFlow(transport, {
             providerId,
             worktree: currentWorktreeName(),
-            scopes,
+            scopes: scopes && [...scopes],
           });
           const warning = notGrantedWarning(result);
           if (result.ok && result.identity) onConnected?.(result.identity);

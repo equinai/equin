@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { AuthScopeRequirement } from "../slots";
+import type { AuthPermissionContribution } from "../slots";
 
 /**
  * What one probe says about its requirement: on, off, not known yet (its
@@ -11,23 +11,23 @@ export type RequirementEnabled =
 
 /** One probe's publication: which requirement, and what it said. */
 export interface RequirementPublication {
-  requirement: AuthScopeRequirement;
+  requirement: AuthPermissionContribution;
   enabled: RequirementEnabled;
 }
 
 /**
  * The enabled scope requirements, as a state: `pending` until every gated
  * requirement's probe has answered — never an empty list that later grows —
- * `failed` when one could not be read, naming it by its `reason`, else
+ * `failed` when one could not be read, naming its feature, else
  * `known`. Not a `ResourceResult`: it folds the answers of many probe
  * components (each requirement's hook runs in its own), so there is no one
  * read to derive it from with `mapResource` / `combineResources`, and no
  * `refetch` to carry.
  */
-export type DeclaredScopeRequirements =
+export type DeclaredPermissions =
   | { state: "pending" }
   | { state: "failed"; reason: string; message: string }
-  | { state: "known"; requirements: readonly AuthScopeRequirement[] };
+  | { state: "known"; requirements: readonly AuthPermissionContribution[] };
 
 /**
  * Which contributions are on, from the probes' publications. A requirement
@@ -38,10 +38,10 @@ export type DeclaredScopeRequirements =
  * over another requirement still pending: it will not resolve by waiting.
  */
 export function declaredRequirements(
-  contributions: readonly AuthScopeRequirement[],
+  contributions: readonly AuthPermissionContribution[],
   publications: readonly RequirementPublication[],
-): DeclaredScopeRequirements {
-  const requirements: AuthScopeRequirement[] = [];
+): DeclaredPermissions {
+  const requirements: AuthPermissionContribution[] = [];
   let pending = false;
   for (const requirement of contributions) {
     if (!requirement.useEnabled) {
@@ -59,7 +59,7 @@ export function declaredRequirements(
       if (failure !== null)
         return {
           state: "failed",
-          reason: requirement.reason,
+          reason: requirement.permission.feature,
           message: failure,
         };
       pending = true;
@@ -99,10 +99,10 @@ export function createPublicationStore() {
   return {
     /** Publish one probe's answer; answers the disposer that withdraws it. */
     publish(
-      requirement: AuthScopeRequirement,
+      requirement: AuthPermissionContribution,
       enabled: RequirementEnabled,
     ): () => void {
-      const token = Symbol("scope-requirement-probe");
+      const token = Symbol("permission-probe");
       entries.set(token, { requirement, enabled });
       commit();
       return () => {

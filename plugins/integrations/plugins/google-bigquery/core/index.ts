@@ -1,1 +1,1 @@
-export { BIGQUERY_SCOPES } from "./internal/scopes";
+export { BIGQUERY_SCOPES, type BigQueryScope } from "./internal/scopes";

@@ -43,7 +43,7 @@ What it reports, and the usual rewrite:
   `framework/hook-value`), a hook called in a lambda, or conditionally. The
   conditional case is a real bug (it found one in `auth`'s
   `ScopeGrantNotice`, a hook after an early return that `rules-of-hooks`
-  missed through `Auth.ScopeRequirement.useContributions()`).
+  missed through `Auth.Permission.useContributions()`).
 - **`Suppression`** — an `eslint-disable` of `react-hooks/exhaustive-deps` or
   `react-hooks/rules-of-hooks` makes the compiler skip the function holding
   it. **A block `/* eslint-disable … */` skips every function in the file,

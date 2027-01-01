@@ -5,13 +5,13 @@ import {
   type ResourceResult,
   type ResourceUnavailable,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
-import { Auth, type AuthScopeRequirement } from "../slots";
+import { Auth, type AuthPermissionContribution } from "../slots";
 import {
   declaredRequirements,
   requirementPublications,
-  type DeclaredScopeRequirements,
+  type DeclaredPermissions,
   type RequirementEnabled,
-} from "../internal/declared-requirements";
+} from "../internal/declared-permissions";
 
 /** A requirement's `useEnabled` read, as what its probe publishes. */
 function enabledOf(
@@ -35,7 +35,7 @@ function RequirementProbe({
   requirement,
   useEnabled,
 }: {
-  requirement: AuthScopeRequirement;
+  requirement: AuthPermissionContribution;
   useEnabled: Hook<() => ResourceResult<boolean> | ResourceUnavailable>;
 }): ReactNode {
   // Keyed by value (small plain data): a read building an equal answer each
@@ -54,15 +54,15 @@ function RequirementProbe({
 
 /**
  * Mounted at `Core.Root` (each plugin scope): one probe per gated
- * `Auth.ScopeRequirement`, each publishing whether its feature is on into the
- * page's publication store, read by `useDeclaredScopeRequirements`. A
+ * `Auth.Permission`, each publishing whether its feature is on into the
+ * page's publication store, read by `useDeclaredPermissions`. A
  * requirement added later (a deferred plugin tier) adds a probe.
  *
  * Like the health report's own probes they hold no page (live-state's
  * `OnScreenScope`): their readers draw their own not-known-yet state.
  */
-export function ScopeRequirementProbes(): ReactNode {
-  const requirements = Auth.ScopeRequirement.useContributions();
+export function PermissionProbes(): ReactNode {
+  const requirements = Auth.Permission.useContributions();
   return (
     <OnScreenScope onScreen={false}>
       {requirements.map((r, i) =>
@@ -79,12 +79,12 @@ export function ScopeRequirementProbes(): ReactNode {
 }
 
 /**
- * Every enabled `Auth.ScopeRequirement` (declared at push, whatever has run
+ * Every enabled `Auth.Permission` (declared at push, whatever has run
  * yet), `pending` until each gated one's probe has answered, or `failed`
  * naming the requirement whose read failed.
  */
-export function useDeclaredScopeRequirements(): DeclaredScopeRequirements {
-  const contributions = Auth.ScopeRequirement.useContributions();
+export function useDeclaredPermissions(): DeclaredPermissions {
+  const contributions = Auth.Permission.useContributions();
   const publications = requirementPublications.usePublications();
   return declaredRequirements(contributions, publications);
 }

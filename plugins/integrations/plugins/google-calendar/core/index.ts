@@ -10,5 +10,5 @@ export type {
   GoogleCalendarInsertSpan,
   GoogleCalendarSource,
 } from "./internal/event-body";
-export { CALENDAR_SCOPES } from "./internal/scopes";
+export { CALENDAR_SCOPES, type CalendarScope } from "./internal/scopes";
 export { GoogleCalendarApiError } from "./internal/errors";

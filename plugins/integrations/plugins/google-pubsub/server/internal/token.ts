@@ -1,5 +1,6 @@
 import { getTokenFromCentral } from "@plugins/auth/server";
-import { PUBSUB_SCOPES } from "../../core";
+import type { OAuthPermission } from "@plugins/auth/core";
+import type { PubSubScope } from "../../core";
 
 /** A pubsub-scoped Google token, or why there is none. */
 export type PubSubTokenResult =
@@ -8,16 +9,16 @@ export type PubSubTokenResult =
 
 /**
  * A pubsub-scoped token on the shared Google connection, via auth/central —
- * so a consumer never names the scope nor imports auth. `refused` is the
+ * for the caller's feature. `refused` is the
  * token Pub/Sub just answered 401 to (refreshed if still the stored one).
  * AuthCentralOfflineError propagates.
  */
 export async function getPubSubToken(
+  permission: OAuthPermission<PubSubScope>,
   opts: { refused?: string } = {},
 ): Promise<PubSubTokenResult> {
   const res = await getTokenFromCentral({
-    providerId: "google",
-    scopes: [...PUBSUB_SCOPES],
+    permission,
     refused: opts.refused,
   });
   if (res.ok) return { ok: true, accessToken: res.accessToken };

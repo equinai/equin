@@ -36,6 +36,7 @@ import {
 import {
   disableGmailPush,
   enableGmailPush,
+  gmailPushPermission,
   gmailPushStatus,
   type GmailPushSetupResult,
   type GmailPushStatus,
@@ -82,7 +83,9 @@ class PubSubNotGrantedError extends Error {
 function pubsub(): PubSubClient {
   return createPubSubClient({
     accessToken: async (o) => {
-      const t = await getPubSubToken({ refused: o?.refused });
+      const t = await getPubSubToken(gmailPushPermission, {
+        refused: o?.refused,
+      });
       if (!t.ok) throw new PubSubNotGrantedError(t.message, t.needsConsent);
       return t.accessToken;
     },

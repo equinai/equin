@@ -20,15 +20,16 @@ at once through the Calendar API when the user granted the
   does not know, so it has no spelling). `source { title, url }` is drawn by
   Calendar on the web as a link row ("<title> / View source", seen by the
   creator only; an `http://…localhost` URL is accepted — tried 2026-12-11).
-- `server`: `getCalendarToken({ refused, write })` brokers the scope (no
+- `server`: `getCalendarToken(permission, { refused, write })` brokers the scope (no
   read-only form: an agent's checkout needs the user's write window);
   `createCalendarClient({ accessToken })` — `insertEvent` on the primary
   calendar and `deleteEvent` (Undo; an event already gone is done), one
   request each, a 401 sent once more with a refreshed token, a refusal a
   `GoogleCalendarApiError` (the activation link when the project has the
   Calendar API off).
-- `web`: `useCalendarAccess()` (granted / missing / disconnected) and
-  `CalendarGrantButton` (the grant popup), so a consumer never names the scope.
+- `web`: `useCalendarAccess(permission)` (granted / missing / disconnected) and
+  `CalendarGrantButton` (the grant popup), both for the
+  caller's own permission (`defineOAuthPermission` over `CALENDAR_SCOPES`).
 - Used by Mail's fact cards (`apps/mail/facts`: one click when granted, the
   link otherwise) and the .ics Event card (`primitives/file-viewer/calendar`,
   the link).
@@ -37,7 +38,7 @@ at once through the Calendar API when the user granted the
 
 ## Plugin reference
 
-- Description: The calendar scope on the shared Google connection, web half: useCalendarAccess() (granted / missing / disconnected, as a read) and CalendarGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope. Google Calendar API client over the user's own Google connection: createCalendarClient({ accessToken }) — insertEvent (on the primary calendar, with its source link) and deleteEvent, a refusal a GoogleCalendarApiError (with the activation link when the project has the Calendar API off); getCalendarToken brokers the calendar.events.owned scope.
+- Description: The calendar scope on the shared Google connection, web half: useCalendarAccess(permission) (granted / missing / disconnected, as a read) and CalendarGrantButton (the scope-grant popup), both for the caller's own OAuth permission. Google Calendar API client over the user's own Google connection: createCalendarClient({ accessToken }) — insertEvent (on the primary calendar, with its source link) and deleteEvent, a refusal a GoogleCalendarApiError (with the activation link when the project has the Calendar API off); getCalendarToken brokers the calendar.events.owned scope.
 - Web:
   - Uses:
     - `auth.GrantAccessButton`
@@ -65,6 +66,7 @@ at once through the Calendar API when the user granted the
     - `primitives/file-viewer/calendar`
 - Core:
   - Exports (types):
+    - `CalendarScope`
     - `GoogleCalendarDay`
     - `GoogleCalendarEvent`
     - `GoogleCalendarInsert`

@@ -261,7 +261,7 @@ what moved). Design §5, task 8.
 - Web:
   - Contributes:
     - `MailProviderUi.Connect` "gmail" → `GmailConnect`
-    - `Auth.ScopeRequirement` "Gmail instant updates (Pub/Sub push)"
+    - `Auth.Permission` "Gmail instant updates (Pub/Sub push)"
     - `Auth.Integration` "Gmail instant updates"
   - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/live-state` ×5
@@ -313,7 +313,9 @@ what moved). Design §5, task 8.
   - Uses:
     - `apps/mail/provider.ThreadId`
     - `apps/mail/provider.threadIdKind`
+    - `auth.defineOAuthPermission`
     - `infra/endpoints.defineEndpoint`
+    - `integrations/google-pubsub.PUBSUB_SCOPES`
     - `network/live.liveValue`
     - `packages/unreachable.UnreachableFailureSchema`
   - Exports (types):
@@ -323,6 +325,7 @@ what moved). Design §5, task 8.
     - `disableGmailPush`
     - `enableGmailPush`
     - `GCP_PROJECT_ID`
+    - `gmailPushPermission`
     - `gmailPushStatus`
     - `GmailPushStatusSchema`
     - `gmailThreadOf`

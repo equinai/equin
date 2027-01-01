@@ -1,4 +1,6 @@
 export { defineAuthProvider, isDefinedAuthProvider } from "./internal/lib";
+export { defineOAuthPermission } from "./internal/permission";
+export type { OAuthPermission, WhenMissing } from "./internal/permission";
 export { missingScopes } from "./internal/scope-coverage";
 export { oauthRedirectUri } from "./internal/redirect-uri";
 export {

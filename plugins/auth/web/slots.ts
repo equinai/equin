@@ -1,3 +1,4 @@
+import type { OAuthPermission } from "@plugins/auth/core";
 import type { IconRef } from "@plugins/ui/plugins/icons/core";
 import { defineSlot } from "@plugins/framework/plugins/web-sdk/core";
 import type { Hook } from "@plugins/framework/plugins/hook-value/core";
@@ -111,22 +112,20 @@ export interface AuthIntegrationContribution {
 }
 
 /**
- * A feature's declared need for OAuth scopes. Declared, so it reaches the user
- * the build it lands in: the Accounts pane offers to grant it and the health
- * report's Accounts row names the feature (`reason`) while the connected
- * account lacks it — before the feature ever asks central for a token.
+ * A feature's OAuth permission, contributed by the plugin that defines it, so
+ * it reaches the user the build it lands in: the Accounts pane offers to grant
+ * it and the health report's Accounts row names the feature while the
+ * connected account lacks it — before the feature ever asks central for a
+ * token.
  */
-export interface AuthScopeRequirement {
-  providerId: string;
-  scopes: string[];
-  /** The feature, in words ("Contact photos as sender pictures in Mail"): what a gap is named by. */
-  reason: string;
+export interface AuthPermissionContribution {
+  permission: OAuthPermission;
   /**
    * Whether the feature is on, as a read — not known yet is `loading`, never
    * a guessed `false` that later flips (the Accounts row stays unknown until
    * every requirement has answered). `unavailable` reads as off. Omitted:
    * always on. Called by one always-mounted probe per contribution
-   * (`ScopeRequirementProbes`), so presence may vary per contribution.
+   * (`PermissionProbes`), so presence may vary per contribution.
    */
   useEnabled?: Hook<() => ResourceResult<boolean> | ResourceUnavailable>;
 }
@@ -149,12 +148,12 @@ export const Auth = {
   }),
   /**
    * Consumer plugins declare the OAuth scopes they need from a provider here
-   * (see `AuthScopeRequirement`). Read through `useDeclaredScopeRequirements`
+   * (see `AuthPermissionContribution`). Read through `useDeclaredPermissions`
    * — the enabled set, not known until every probe has answered — by the
    * Accounts pane (a "Grant access" per missing requirement) and the health
    * report's Accounts row.
    */
-  ScopeRequirement: defineSlot<AuthScopeRequirement>({
-    docLabel: (r) => r.reason,
+  Permission: defineSlot<AuthPermissionContribution>({
+    docLabel: (r) => r.permission.feature,
   }),
 };

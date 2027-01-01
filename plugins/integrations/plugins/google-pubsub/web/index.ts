@@ -8,5 +8,5 @@ export { PubSubGrantButton } from "./internal/pubsub-grant-button";
 
 export default {
   description:
-    "The Pub/Sub scope on the shared Google connection, web half: usePubSubAccess() (granted / missing / disconnected, as a read) and PubSubGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope.",
+    "The Pub/Sub scope on the shared Google connection, web half: usePubSubAccess(permission) (granted / missing / disconnected, as a read) and PubSubGrantButton (the scope-grant popup), both for the caller's own OAuth permission.",
 } satisfies PluginDefinition;

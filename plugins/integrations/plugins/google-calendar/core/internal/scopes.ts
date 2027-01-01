@@ -6,3 +6,5 @@
 export const CALENDAR_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events.owned",
 ] as const;
+
+export type CalendarScope = (typeof CALENDAR_SCOPES)[number];

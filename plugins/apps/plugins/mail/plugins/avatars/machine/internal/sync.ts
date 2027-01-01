@@ -7,7 +7,7 @@ import {
 import { googleApisService } from "@plugins/auth/plugins/google/server";
 import { GoogleServiceDisabledError } from "@plugins/integrations/plugins/google-api/core";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
-import { CONTACTS_SCOPES } from "../../core";
+import { contactPhotosPermission } from "../../core";
 import {
   PEOPLE_SERVICE,
   PeopleUnauthorizedError,
@@ -42,8 +42,7 @@ async function contactsToken(
   refused?: string,
 ): Promise<{ kind: "token"; token: string } | { kind: NoToken }> {
   const res = await getTokenFromCentral({
-    providerId: "google",
-    scopes: [...CONTACTS_SCOPES],
+    permission: contactPhotosPermission,
     refused,
   });
   if (res.ok) return { kind: "token", token: res.accessToken };

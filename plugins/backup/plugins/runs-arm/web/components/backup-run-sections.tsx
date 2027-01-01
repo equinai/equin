@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { GrantAccessButton } from "@plugins/auth/web";
+import { ConnectButton } from "@plugins/auth/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -31,7 +31,7 @@ const folderIcon = symbol("folder");
  * its own words, and — on a failure the user can actually fix — the button that
  * fixes it.
  *
- * `GrantAccessButton` is the point of this line. It is the **only** in-app
+ * `ConnectButton` is the point of this line. It is the **only** in-app
  * repair path for a storage target whose OAuth token expired: without it, a
  * Google Drive backup that lost access reports the failure forever and offers
  * nothing to do about it. Its provider id and scope list come off the target's
@@ -64,7 +64,7 @@ function TargetResultLine({
           </Text>
         )}
         {!result.ok && result.consent !== undefined && (
-          <GrantAccessButton
+          <ConnectButton
             providerId={result.consent.providerId}
             scopes={result.consent.scopes}
             label="Grant access"

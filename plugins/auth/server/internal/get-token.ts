@@ -1,5 +1,6 @@
 import type {
   GetAccessTokenArgs,
+  OAuthPermission,
   TokenResponse,
 } from "@plugins/auth/core";
 import { getToken } from "@plugins/auth/core";
@@ -23,13 +24,6 @@ export class AuthCentralOfflineError extends Error {
   }
 }
 
-/**
- * A token from central, asked as THIS backend's namespace: main's gets the
- * account's own token, any other checkout what the provider's `checkoutAccess`
- * allows (read-only, or a refusal) — so an agent's worktree cannot change the
- * user's real accounts. A process that declared no namespace names none, and is
- * answered as not main.
- */
 /**
  * One call to central's auth routes, from this backend: through its own
  * gateway, a dropped connection tried once more, central's absence thrown as
@@ -61,11 +55,35 @@ export function centralOrigin(): string {
   return gatewayOriginFor(servedGatewayPort());
 }
 
+/** What a token is asked for: an OAuth feature's permission, or a static credential (an API key, a password sign-in), which has no scopes. */
+export type TokenRequest = Pick<GetAccessTokenArgs, "refused" | "write"> &
+  (
+    | { permission: OAuthPermission; providerId?: never }
+    | { permission?: never; providerId: string }
+  );
+
+/**
+ * A token from central, asked as THIS backend's namespace: main's gets the
+ * account's own token, any other checkout what the provider's `checkoutAccess`
+ * allows (read-only, or a refusal) — so an agent's worktree cannot change the
+ * user's real accounts. A process that declared no namespace names none, and is
+ * answered as not main.
+ *
+ * An OAuth token is asked for by its feature's permission, never by bare
+ * scopes; central refuses an OAuth account's token asked for by provider alone.
+ */
 export async function getTokenFromCentral(
-  args: Omit<GetAccessTokenArgs, "caller">,
+  args: TokenRequest,
 ): Promise<TokenResponse> {
   const body: GetAccessTokenArgs = {
-    ...args,
+    ...(args.permission !== undefined
+      ? {
+          providerId: args.permission.providerId,
+          scopes: [...args.permission.scopes],
+        }
+      : { providerId: args.providerId }),
+    refused: args.refused,
+    write: args.write,
     caller: hasRuntimeNamespace() ? runtimeNamespace() : undefined,
   };
   return callAuthCentral(() =>

@@ -8,7 +8,7 @@ import {
 } from "@plugins/auth/server";
 import type { BackupArchive, BackupTargetResult } from "@plugins/backup/core";
 import { googleDriveBackupConfig } from "../../shared/config";
-import { GOOGLE_DRIVE_SCOPES } from "../../shared/scopes";
+import { driveBackupPermission } from "../../shared/permission";
 import { ensureFolder } from "./folder";
 import { uploadToDrive } from "./upload";
 import { pruneOldBackups } from "./retention";
@@ -97,8 +97,7 @@ async function upload(
 
 function driveTokenResult() {
   return getTokenFromCentral({
-    providerId: "google",
-    scopes: [...GOOGLE_DRIVE_SCOPES],
+    permission: driveBackupPermission,
   });
 }
 
@@ -121,7 +120,10 @@ function tokenFailureResult(
         prefix +
         `Google account not connected or missing Drive scope (${failure.reason})` +
         (failure.hint !== undefined ? `. ${failure.hint}` : ""),
-      consent: { providerId: "google", scopes: [...GOOGLE_DRIVE_SCOPES] },
+      consent: {
+        providerId: driveBackupPermission.providerId,
+        scopes: [...driveBackupPermission.scopes],
+      },
     };
   }
   return {

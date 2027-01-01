@@ -7,3 +7,5 @@
 export const BIGQUERY_SCOPES = [
   "https://www.googleapis.com/auth/bigquery.readonly",
 ] as const;
+
+export type BigQueryScope = (typeof BIGQUERY_SCOPES)[number];

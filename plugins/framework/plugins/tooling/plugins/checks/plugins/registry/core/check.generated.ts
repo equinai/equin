@@ -21,6 +21,7 @@ export const checkEntries: CollectedEntry[] = [
   { pluginPath: "apps/plugins/website/plugins/demos/plugins/workspace", id: "apps.website.demos.workspace", loader: () => import("@plugins/apps/plugins/website/plugins/demos/plugins/workspace/check"), dependsOn: [] },
   { pluginPath: "apps/plugins/website/plugins/promo-film/plugins/seed", id: "apps.website.promo-film.seed", loader: () => import("@plugins/apps/plugins/website/plugins/promo-film/plugins/seed/check"), dependsOn: [] },
   { pluginPath: "apps/plugins/website/plugins/readme", id: "apps.website.readme", loader: () => import("@plugins/apps/plugins/website/plugins/readme/check"), dependsOn: [] },
+  { pluginPath: "auth", id: "auth", loader: () => import("@plugins/auth/check"), dependsOn: [] },
   { pluginPath: "config_v2", id: "config_v2", loader: () => import("@plugins/config_v2/check"), dependsOn: ["framework/plugins/tooling/plugins/boundaries", "framework/plugins/tooling/plugins/codegen"] },
   { pluginPath: "conversations/plugins/model-provider", id: "conversations.model-provider", loader: () => import("@plugins/conversations/plugins/model-provider/check"), dependsOn: [] },
   { pluginPath: "database/plugins/admin", id: "database.admin", loader: () => import("@plugins/database/plugins/admin/check"), dependsOn: ["framework/plugins/tooling/plugins/codegen", "plugin-meta/plugins/facets"] },

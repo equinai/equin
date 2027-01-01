@@ -38,12 +38,12 @@ export default [
       "web/components/connect-button.tsx",
       "web/components/grant-access-button.tsx",
       "web/components/oauth-client-setup.tsx",
-      "web/components/scope-requirement-probes.tsx",
+      "web/components/permission-probes.tsx",
     ],
     kind: "debt",
     task: "task-1795087496-4w8ni5",
     reason:
-      "Left uncompiled by the React Compiler — account-detail.tsx: IntegrationAccount (calls a hook carried as a value), AccountControls (unsupported syntax: Handle TryStatement with a finalizer ('finally') clause); accounts-pane.tsx: AccountsPane (calls a hook inside a function expression), AccountSummary (calls a hook carried as a value), AccountStatus (calls a hook carried as a value); connect-button.tsx: ConnectButton (unsupported syntax: Handle TryStatement with a finalizer ('finally') clause); grant-access-button.tsx: GrantAccessButton (unsupported syntax: Handle TryStatement with a finalizer ('finally') clause); oauth-client-setup.tsx: OAuthClientSetup (unsupported syntax: Handle TryStatement without a catch clause); scope-requirement-probes.tsx: RequirementProbe (calls each requirement's useEnabled, a hook carried as a value — one probe component per contribution, as health-report's StatusProbe).",
+      "Left uncompiled by the React Compiler — account-detail.tsx: IntegrationAccount (calls a hook carried as a value), AccountControls (unsupported syntax: Handle TryStatement with a finalizer ('finally') clause); accounts-pane.tsx: AccountsPane (calls a hook inside a function expression), AccountSummary (calls a hook carried as a value), AccountStatus (calls a hook carried as a value); connect-button.tsx: ConnectButton (unsupported syntax: Handle TryStatement with a finalizer ('finally') clause); grant-access-button.tsx: GrantAccessButton (unsupported syntax: Handle TryStatement with a finalizer ('finally') clause); oauth-client-setup.tsx: OAuthClientSetup (unsupported syntax: Handle TryStatement without a catch clause); permission-probes.tsx: RequirementProbe (calls each requirement's useEnabled, a hook carried as a value — one probe component per contribution, as health-report's StatusProbe).",
   },
   {
     rule: "surface-parts/no-spacing-in-feature",

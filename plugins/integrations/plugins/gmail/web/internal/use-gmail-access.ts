@@ -1,11 +1,11 @@
 import { useConfig } from "@plugins/config_v2/web";
-import { useAccountStatus, missingScopes } from "@plugins/auth/web";
+import { useScopeAccess } from "@plugins/auth/web";
 import {
   foldResource,
   type ResourceError,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { gmailConfig } from "../../shared/config";
-import { GMAIL_SCOPES, GOOGLE_PROVIDER_ID } from "../../core";
+import { gmailPermission } from "../../core";
 
 /**
  * The ONE thing standing between the user and a working Gmail connection, in
@@ -39,7 +39,7 @@ export interface GmailAccess {
 
 export function useGmailAccess(): GmailAccess {
   const { enabled } = useConfig(gmailConfig);
-  const status = useAccountStatus(GOOGLE_PROVIDER_ID);
+  const status = useScopeAccess(gmailPermission);
   const read = foldResource<
     typeof status,
     Pick<GmailAccess, "loading" | "error" | "connected" | "scopesGranted">
@@ -66,13 +66,11 @@ export function useGmailAccess(): GmailAccess {
       connected: false,
       scopesGranted: false,
     }),
-    ready: (account) => ({
+    ready: (access) => ({
       loading: false,
       error: null,
-      connected: account?.connected ?? false,
-      scopesGranted:
-        account !== null &&
-        missingScopes([...GMAIL_SCOPES], account.scopes).length === 0,
+      connected: access !== "disconnected",
+      scopesGranted: access === "granted",
     }),
   });
   const { loading, error, connected, scopesGranted } = read;

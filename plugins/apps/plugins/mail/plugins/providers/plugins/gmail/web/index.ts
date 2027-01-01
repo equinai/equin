@@ -6,8 +6,7 @@ import { GmailConnect } from "./components/gmail-connect";
 import { GmailPushSetup } from "./internal/push-setup";
 import { useGmailPushIntegrationStatus } from "./internal/use-push-status";
 import { usePushSetUp } from "./internal/use-push-set-up";
-import { gmailThreadUrl } from "../core";
-import { PUBSUB_SCOPES } from "@plugins/integrations/plugins/google-pubsub/core";
+import { gmailPushPermission, gmailThreadUrl } from "../core";
 
 export default {
   description:
@@ -21,10 +20,8 @@ export default {
     }),
     // Pub/Sub, while instant updates are set up: the account pane offers the
     // grant and the health report's Accounts row names it when it is missing.
-    Auth.ScopeRequirement({
-      providerId: "google",
-      scopes: [...PUBSUB_SCOPES],
-      reason: "Gmail instant updates (Pub/Sub push)",
+    Auth.Permission({
+      permission: gmailPushPermission,
       useEnabled: usePushSetUp,
     }),
     Auth.Integration({

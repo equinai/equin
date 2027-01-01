@@ -4,8 +4,13 @@ import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { NewTabButton } from "@plugins/primitives/plugins/link-gesture/plugins/new-tab/web";
 import { useFetchEndpoint } from "@plugins/infra/plugins/endpoints/web";
 import { serviceEnabled, type DisabledService } from "@plugins/auth/core";
-import { ConnectButton } from "@plugins/auth/web";
-import { gapSentence, needsReconnect, serviceSentence } from "../internal/gaps";
+import { ConnectButton, GrantAccessButton } from "@plugins/auth/web";
+import {
+  gapSentence,
+  needsReconnect,
+  optionalSentence,
+  serviceSentence,
+} from "../internal/gaps";
 import { useAccountGaps } from "../internal/use-accounts-health";
 
 /**
@@ -74,22 +79,42 @@ function ServiceSetup({
   );
 }
 
-/** Each account's gap in a sentence, and each API found off in one. */
+/** Each account's gap in a sentence, each API found off in one, and a Grant per optional permission it lacks (an `info` row draws no remedy, so it lives here). */
 export function AccountsGapDetail() {
   const gaps = useAccountGaps();
   if (gaps === null || gaps.length === 0) return null;
   return (
     <Stack gap="2xs">
       {gaps.flatMap((gap) => {
-        const reconnect = gapSentence(gap);
+        const sentences = [gapSentence(gap), optionalSentence(gap)].filter(
+          (line) => line !== null,
+        );
         return [
-          ...(reconnect === null
-            ? []
-            : [
-                <Text key={gap.providerId} variant="caption" tone="muted">
-                  {reconnect}
-                </Text>,
-              ]),
+          ...sentences.map((line) => (
+            <Text
+              key={`${gap.providerId}:${line}`}
+              variant="caption"
+              tone="muted"
+            >
+              {line}
+            </Text>
+          )),
+          ...gap.optional.map((permission) => (
+            <Stack
+              key={`${gap.providerId}/${permission.feature}`}
+              direction="row"
+              gap="sm"
+            >
+              <GrantAccessButton
+                permission={permission}
+                label={
+                  gap.optional.length === 1
+                    ? "Grant access"
+                    : `Grant: ${permission.feature}`
+                }
+              />
+            </Stack>
+          )),
           ...gap.servicesDisabled.map((service) => (
             <Text
               key={`${gap.providerId}/${service.service}`}

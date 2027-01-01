@@ -33,6 +33,7 @@ import {
   disableGmailPush,
   enableGmailPush,
   GCP_PROJECT_ID,
+  gmailPushPermission,
   gmailPushStatus,
   type GmailPushSetupResult,
   type GmailPushStatus,
@@ -48,7 +49,7 @@ const CONSOLE = "https://console.cloud.google.com";
  */
 export function GmailPushSetup(): ReactElement {
   const status = useLive(gmailPushStatus);
-  const access = usePubSubAccess();
+  const access = usePubSubAccess(gmailPushPermission);
   // Only a read that can fail can be retried (an unavailable one never errors).
   const refetchAccess =
     access.status === "unavailable" ? async () => {} : access.refetch;
@@ -140,7 +141,7 @@ function EnableSteps({
               </StepNote>
             ) : (
               <Stack direction="row" gap="sm">
-                <PubSubGrantButton />
+                <PubSubGrantButton permission={gmailPushPermission} />
               </Stack>
             )}
             <StepNote>
@@ -214,7 +215,7 @@ function SetupOutcome({
             Google has not granted Pub/Sub access on this connection yet.
           </Text>
           <Stack direction="row" gap="sm">
-            <PubSubGrantButton />
+            <PubSubGrantButton permission={gmailPushPermission} />
           </Stack>
         </Stack>
       );

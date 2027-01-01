@@ -4,7 +4,7 @@ import { useSetConfig } from "@plugins/config_v2/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { gmailConfig } from "../../shared/config";
-import { GMAIL_SCOPES, GOOGLE_PROVIDER_ID } from "../../core";
+import { gmailPermission, GOOGLE_PROVIDER_ID } from "../../core";
 import { useGmailAccess } from "../internal/use-gmail-access";
 
 /** Human copy for each unmet prerequisite, so every Gmail surface explains the
@@ -66,23 +66,21 @@ export function GmailAccessAction({
       return (
         <ConnectButton
           providerId={GOOGLE_PROVIDER_ID}
-          scopes={[...GMAIL_SCOPES]}
+          scopes={gmailPermission.scopes}
           label="Connect Google"
         />
       );
     case "scopes":
       return (
         <GrantAccessButton
-          providerId={GOOGLE_PROVIDER_ID}
-          scopes={[...GMAIL_SCOPES]}
+          permission={gmailPermission}
           label="Grant Gmail access"
         />
       );
     case null:
       return reconnect ? (
         <GrantAccessButton
-          providerId={GOOGLE_PROVIDER_ID}
-          scopes={[...GMAIL_SCOPES]}
+          permission={gmailPermission}
           label="Reconnect Gmail"
         />
       ) : null;

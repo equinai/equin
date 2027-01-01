@@ -1,9 +1,5 @@
 import type { HealthStatus } from "@plugins/shell/plugins/health-report/web";
-import {
-  Auth,
-  useAuthState,
-  useDeclaredScopeRequirements,
-} from "@plugins/auth/web";
+import { Auth, useAuthState, useDeclaredPermissions } from "@plugins/auth/web";
 import type { AuthStateValue } from "@plugins/auth/core";
 import type {
   ResourceResult,
@@ -22,7 +18,7 @@ export function useProviderName(): (providerId: string) => string {
 export function useAccountsHealth(): HealthStatus {
   return accountsHealth(
     useAuthState(),
-    useDeclaredScopeRequirements(),
+    useDeclaredPermissions(),
     useProviderName(),
   );
 }
@@ -31,7 +27,7 @@ export function useAccountsHealth(): HealthStatus {
 export function useAccountGaps(): AccountGap[] | null {
   const read: ResourceResult<AuthStateValue> | ResourceUnavailable =
     useAuthState();
-  const declared = useDeclaredScopeRequirements();
+  const declared = useDeclaredPermissions();
   const nameOf = useProviderName();
   return read.status === "ready" && declared.state === "known"
     ? accountGaps(read.data, declared.requirements, nameOf)

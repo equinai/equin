@@ -5,3 +5,5 @@
 export const PUBSUB_SCOPES = [
   "https://www.googleapis.com/auth/pubsub",
 ] as const;
+
+export type PubSubScope = (typeof PUBSUB_SCOPES)[number];

@@ -6,27 +6,22 @@ import {
   notGrantedWarning,
   startConnectFlow,
 } from "../connect";
+import type { OAuthPermission } from "@plugins/auth/core";
 import { useTransport } from "@plugins/primitives/plugins/networking/web";
 
 /**
- * Reusable "Grant access" affordance for an OAuth provider + scope set.
+ * Reusable "Grant access" affordance for one feature's OAuth permission.
  *
- * Asks only for `scopes`: central's start adds every scope the account
+ * Asks only for its scopes: central's start adds every scope the account
  * already holds, so the callback's full-replace of stored scopes can't drop
  * the ones the rest of the app relies on.
  */
 export function GrantAccessButton(props: {
-  providerId: string;
-  scopes: string[];
+  permission: OAuthPermission;
   label?: string;
   variant?: "default" | "outline";
 }) {
-  const {
-    providerId,
-    scopes,
-    label = "Grant access",
-    variant = "outline",
-  } = props;
+  const { permission, label = "Grant access", variant = "outline" } = props;
   const transport = useTransport();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -35,9 +30,9 @@ export function GrantAccessButton(props: {
     setBusy(true);
     try {
       const result = await startConnectFlow(transport, {
-        providerId,
+        providerId: permission.providerId,
         worktree: currentWorktreeName(),
-        scopes,
+        scopes: [...permission.scopes],
       });
       const warning = notGrantedWarning(result);
       if (warning) {

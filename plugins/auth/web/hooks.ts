@@ -4,7 +4,11 @@ import {
   type ResourceUnavailable,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { useLive } from "@plugins/network/plugins/live/web";
-import type { AuthAccountState, AuthStateValue } from "@plugins/auth/core";
+import type {
+  AuthAccountState,
+  AuthStateValue,
+  OAuthPermission,
+} from "@plugins/auth/core";
 import { authState, missingScopes } from "@plugins/auth/core";
 
 /**
@@ -36,14 +40,13 @@ export function useAccountStatus(
 /** Whether a connected account carries a scope set: `granted`, `missing` (grant it), or no account (`disconnected`). */
 export type ScopeAccess = "granted" | "missing" | "disconnected";
 
-/** `scopes` on one provider's account, as a read (loading and failure are states). */
+/** A permission on its provider's account, as a read (loading and failure are states). */
 export function useScopeAccess(
-  providerId: string,
-  scopes: readonly string[],
+  permission: OAuthPermission,
 ): ResourceResult<ScopeAccess> | ResourceUnavailable {
-  return mapResource(useAccountStatus(providerId), (account) => {
+  return mapResource(useAccountStatus(permission.providerId), (account) => {
     if (account === null || !account.connected) return "disconnected";
-    return missingScopes([...scopes], account.scopes).length === 0
+    return missingScopes(permission.scopes, account.scopes).length === 0
       ? "granted"
       : "missing";
   });

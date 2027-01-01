@@ -11,7 +11,7 @@ it and **never** import `@plugins/auth/*` directly or name the Gmail scope strin
 
 - **`core`** (`@plugins/integrations/plugins/gmail/core`)
   - `GMAIL_SCOPES` — the canonical Gmail OAuth scope tuple (`["https://www.googleapis.com/auth/gmail.modify"]`; an older full `https://mail.google.com/` grant satisfies it).
-  - `GOOGLE_PROVIDER_ID` — the auth provider the Gmail scope is granted on. Named once so this plugin's scope requirement, access hook, and access action cannot drift onto different providers.
+  - `GOOGLE_PROVIDER_ID` — the auth provider the Gmail scope is granted on. Named once so this plugin's permission, access hook, and access action cannot drift onto different providers.
   - `GmailTokenResult` (type) — Gmail-owned token-request result: `{ ok: true; accessToken; expiresAt; scopes; email }` or `{ ok: false; needsConsent; message }`. The `email` is the connected Google account address (from the OAuth identity, known without a Gmail API call) — it lets consumers establish state before their first API call. Deliberately not a re-export of auth's `TokenResponse`.
 - **`server`** (`@plugins/integrations/plugins/gmail/server`)
   - `getGmailToken({ refused? }): Promise<GmailTokenResult>` — fetches a Gmail-scoped Google token via the shared auth/central store. `refused` is the token Gmail just answered 401 to: central refreshes it if it still holds that one (a burst of 401s costs one refresh). Lets `AuthCentralOfflineError` propagate (fail loudly).
@@ -32,17 +32,16 @@ for themselves.
 
 ## Plugin reference
 
-- Description: Gmail access toggle, Google scope requirement, and the shared 'fix my Gmail connection' affordance (and the empty state around it) consumers render in place of routing the user to Settings. Surfaces the Gmail access toggle in Settings.
+- Description: Gmail access toggle, its Google permission, and the shared 'fix my Gmail connection' affordance (and the empty state around it) consumers render in place of routing the user to Settings. Surfaces the Gmail access toggle in Settings.
 - Web:
   - Contributes:
     - `ConfigV2.WebRegister` "config"
-    - `Auth.ScopeRequirement` "Read, send, and manage Gmail messages"
+    - `Auth.Permission` "Read, send, and manage Gmail messages"
   - Uses:
     - `auth.Auth`
     - `auth.ConnectButton`
     - `auth.GrantAccessButton`
-    - `auth.missingScopes`
-    - `auth.useAccountStatus`
+    - `auth.useScopeAccess`
     - `config_v2.ConfigV2`
     - `config_v2.useConfig`
     - `config_v2.useConfigResult`
@@ -74,13 +73,14 @@ for themselves.
   - Exports (values):
     - `getGmailToken`
     - `isGmailEnabled`
-- Cross-plugin:
-  - Imported by: `apps/mail/providers/gmail`
 - Core:
+  - Uses: `auth.defineOAuthPermission`
   - Exports (types): `GmailTokenResult`
   - Exports (values):
-    - `GMAIL_SCOPES`
+    - `gmailPermission`
     - `GOOGLE_PROVIDER_ID`
+- Cross-plugin:
+  - Imported by: `apps/mail/providers/gmail`
 - Sub-plugins:
   - **`api`** — Stateless typed Gmail REST client: createGmailClient({ accessToken, pacer }) — profile, labels, threads, messages, history (an expired cursor is a typed outcome), drafts, send (multipart upload)…
 

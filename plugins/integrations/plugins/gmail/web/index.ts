@@ -3,7 +3,7 @@ import { ConfigV2 } from "@plugins/config_v2/web";
 import { Auth } from "@plugins/auth/web";
 import { useGmailEnabled } from "./internal/use-gmail-enabled";
 import { gmailConfig } from "../shared/config";
-import { GMAIL_SCOPES, GOOGLE_PROVIDER_ID } from "../core";
+import { gmailPermission } from "../core";
 
 export {
   useGmailAccess,
@@ -18,13 +18,11 @@ export { GmailAccessEmptyState } from "./components/gmail-access-empty-state";
 
 export default {
   description:
-    "Gmail access toggle, Google scope requirement, and the shared 'fix my Gmail connection' affordance (and the empty state around it) consumers render in place of routing the user to Settings.",
+    "Gmail access toggle, its Google permission, and the shared 'fix my Gmail connection' affordance (and the empty state around it) consumers render in place of routing the user to Settings.",
   contributions: [
     ConfigV2.WebRegister({ descriptor: gmailConfig }),
-    Auth.ScopeRequirement({
-      providerId: GOOGLE_PROVIDER_ID,
-      scopes: [...GMAIL_SCOPES],
-      reason: "Read, send, and manage Gmail messages",
+    Auth.Permission({
+      permission: gmailPermission,
       useEnabled: useGmailEnabled,
     }),
   ],

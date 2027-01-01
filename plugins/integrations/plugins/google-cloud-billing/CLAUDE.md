@@ -17,7 +17,9 @@ the real table (task-1797819353-ot6f6j).
 
 - Description: Google Cloud spend's setup in Settings → Accounts (an Auth.Integration under Google): grant read-only BigQuery access, and turn on the Cloud Billing export to BigQuery, where equin can read what Cloud costs. No meter reads it yet.
 - Web:
-  - Contributes: `Auth.Integration` "Google Cloud spend"
+  - Contributes:
+    - `Auth.Permission` "Read your Google Cloud billing export"
+    - `Auth.Integration` "Google Cloud spend"
   - Uses:
     - `auth.Auth`
     - `integrations/google-bigquery.BigQueryAccess`

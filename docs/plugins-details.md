@@ -10399,9 +10399,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
-        - **`avatars`** — Mail's sender pictures, web half: SenderAvatar — a sender's Google contact photo or their domain's BIMI brand logo in the caller's round box, the initials in its place while not known, when there is none or when it would not load (an address never asked for is asked for once, batched per tick); and the contacts scopes' requirement in Settings → Accounts (under Google), so the Accounts pane offers the grant. Mail's sender pictures, server half: the mail_avatars table (one row per sender address Mail has drawn: its picture's attachment and source — people or bimi — and when it was resolved, null while wanted), mail_avatar_domains (each sender domain's BIMI logo, resolved once), mail_avatar_contacts (the People index: every contact address with a photo of its own) and mail_contacts (the People directory: every contact address with its name, served as mail.contacts — the ones matching a typed prefix, compose's recipient suggestions), mail_avatar_sync (the contacts sync's last outcome), the mail_avatars_attachments link (each address to its picture, so the attachments' orphan sweep keeps it), and mail.avatars served lookup-only by address.
+        - **`avatars`** — Mail's sender pictures, web half: SenderAvatar — a sender's Google contact photo or their domain's BIMI brand logo in the caller's round box, the initials in its place while not known, when there is none or when it would not load (an address never asked for is asked for once, batched per tick); and the contacts permission in Settings → Accounts (under Google), so the Accounts pane offers the grant. Mail's sender pictures, server half: the mail_avatars table (one row per sender address Mail has drawn: its picture's attachment and source — people or bimi — and when it was resolved, null while wanted), mail_avatar_domains (each sender domain's BIMI logo, resolved once), mail_avatar_contacts (the People index: every contact address with a photo of its own) and mail_contacts (the People directory: every contact address with its name, served as mail.contacts — the ones matching a typed prefix, compose's recipient suggestions), mail_avatar_sync (the contacts sync's last outcome), the mail_avatars_attachments link (each address to its picture, so the attachments' orphan sweep keeps it), and mail.avatars served lookup-only by address.
           - Web:
-            - Contributes: `Auth.ScopeRequirement` "Contact photos as sender pictures in Mail"
+            - Contributes: `Auth.Permission` "Contact photos as sender pictures in Mail"
             - Uses:
               - `auth.Auth`
               - `infra/endpoints.FetchEndpoint`
@@ -10452,6 +10452,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Routes: `POST /api/mail/avatars/want`
           - Core:
             - Uses:
+              - `auth.defineOAuthPermission`
               - `fields.FieldsRecord`
               - `fields.fieldsToZodObject`
               - `fields.nullable`
@@ -10474,7 +10475,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `addressDomainOf`
               - `avatarColor`
-              - `CONTACTS_SCOPES`
+              - `contactPhotosPermission`
               - `initials`
               - `MAIL_AVATAR_SOURCES`
               - `MAIL_AVATARS_WANT_MAX`
@@ -10506,7 +10507,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `sorting`
               - `unsubscribe`
           - Exemptions:
-            - Exempts itself from: `billing:no-content-fetch-to-service` — `core/internal/scopes.ts`, `machine/internal/people.ts` (sanctioned)
+            - Exempts itself from: `billing:no-content-fetch-to-service` — `core/internal/permission.ts`, `machine/internal/people.ts` (sanctioned)
         - **`cache`** — The Mail cache, browser half: the Mail app's step of the health report's Email row (absent until Mail has been opened with an account; its callout reconnects a lost account) — attention while the account needs reconnecting, the last sync step failed or push is set up but down, grey while offline (cached mail still shown), ok once synced, saying how changes arrive (instant updates by push, or the fallback tick and why).; registers the cache's budgets (message body budget, conversations kept in the list cache, bodies prefetched per run) and the Mail account's provider (automatic: the connected one; or a registered provider by name, offered from their connect surfaces) for Settings → Config; MailProviderChoice — the same choice drawn in place of a mail list or thread refused provider-not-chosen (several accounts connected). The Mail cache, server half: the mail_* tables (one account, its mailboxes, cached thread summaries, per-query coverage and members), mail.threads served external — a window answered from coverage, else filled from the provider's date-ordered message list (cut at the coverage floor widened by the provider's declared clock slack, summaries fetched only when not cached, stale or missing the listed message), one sync step per account (coalesced: a read's catch-up, every change the provider's push signals, a 30 s tick while any mail view is subscribed and push is not live — the documented no-polling exception — and a 10-min job on main) applying the provider's changes since the cursor, re-checking locally maintained queries per message and re-listing the others, notifying open windows and relisting the mailbox counts, a reset marking everything stale — mail.account-status (connection, change signal — push state and whether the fallback ticks — last sync and its failure), refused typed when not connected / offline and not cached / a filter rule the provider cannot run — mail.mailboxes with the provider's counts, the eviction sweeps and the summary cap (least recently used out, threads no query holds first, a held one's query coverage cut back above it) — and triage (POST /api/mail/threads/apply): an op (Done, read / unread, labels, trash, spam, move to Inbox) written into the cache first (each message as the op leaves it, the locally maintained queries re-checked, the windows notified), then to the provider by the durable mail.apply-op job (serial, retried; given up, the threads re-read from the provider) — and label create (a / path, missing levels made), rename and delete.
           - Web:
             - Contributes:
@@ -10951,11 +10952,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-weight-semibold`
-        - **`facts`** — Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code that still works — whether or not the thread needs the user — with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar — one click with Google Calendar access (the event created with the thread as its source and the email's Gmail link, Open and Undo), else Google Calendar's prefilled new event in a new tab with an Add in one click grant beside it — and Directions; an offer: its price and deadline, Book; a delivery: its steps (a pickup point's when it is left at one), Track, and what another plugin adds under it (MailFactCard.Extra, by fact kind: Deliveries' parcel timeline); a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user) — that message only, never the sender's other mail — with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself. Declares the calendar scope's requirement, so the Accounts pane and the health report's Accounts row offer the grant. Mail's facts, server half: POST /api/mail/facts/calendar — a card's invitation, booking or deadline created in one click as an event on the user's primary Google calendar (the fact read from the message's sort, the thread in equin as the event's source, the email's Gmail link in its description) — and its Undo, POST /api/mail/facts/calendar/remove.
+        - **`facts`** — Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code that still works — whether or not the thread needs the user — with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar — one click with Google Calendar access (the event created with the thread as its source and the email's Gmail link, Open and Undo), else Google Calendar's prefilled new event in a new tab with an Add in one click grant beside it — and Directions; an offer: its price and deadline, Book; a delivery: its steps (a pickup point's when it is left at one), Track, and what another plugin adds under it (MailFactCard.Extra, by fact kind: Deliveries' parcel timeline); a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user) — that message only, never the sender's other mail — with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself. Contributes its calendar permission, so the Accounts pane and the health report's Accounts row offer the grant. Mail's facts, server half: POST /api/mail/facts/calendar — a card's invitation, booking or deadline created in one click as an event on the user's primary Google calendar (the fact read from the message's sort, the thread in equin as the event's source, the email's Gmail link in its description) — and its Undo, POST /api/mail/facts/calendar/remove.
           - Web:
             - Slots: `MailFactCard.Extra`
             - Slot contributors: `MailFactCard.Extra` ← `apps.mail.deliveries`
-            - Contributes: `Auth.ScopeRequirement` "Add to calendar in one click from Mail"
+            - Contributes: `Auth.Permission` "Add to calendar in one click from Mail"
             - Uses: 35 symbols — full list in [`plugins/apps/plugins/mail/plugins/facts/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/facts/REFERENCE.md)
               - `primitives/css/ui-kit` ×10
               - `integrations/google-calendar` ×3
@@ -11012,7 +11013,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `apps/mail/sorting.inPersonPlace`
               - `apps/mail/sorting.MailFact`
+              - `auth.defineOAuthPermission`
               - `infra/endpoints.defineEndpoint`
+              - `integrations/google-calendar.CALENDAR_SCOPES`
               - `integrations/google-calendar.GoogleCalendarDay`
               - `integrations/google-calendar.googleCalendarEventUrl`
               - `integrations/google-calendar.GoogleCalendarInsert`
@@ -11022,6 +11025,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `FactMark`
             - Exports (values):
               - `addMailFactToCalendar`
+              - `addToCalendarPermission`
               - `calendarEntryOf`
               - `calendarInsertOf`
               - `codeValid`
@@ -11323,7 +11327,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Web:
                 - Contributes:
                   - `MailProviderUi.Connect` "gmail" → `GmailConnect`
-                  - `Auth.ScopeRequirement` "Gmail instant updates (Pub/Sub push)"
+                  - `Auth.Permission` "Gmail instant updates (Pub/Sub push)"
                   - `Auth.Integration` "Gmail instant updates"
                 - Uses: 25 symbols — full list in [`plugins/apps/plugins/mail/plugins/providers/plugins/gmail/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/providers/plugins/gmail/REFERENCE.md)
                   - `network/live/live-state` ×5
@@ -11375,7 +11379,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `apps/mail/provider.ThreadId`
                   - `apps/mail/provider.threadIdKind`
+                  - `auth.defineOAuthPermission`
                   - `infra/endpoints.defineEndpoint`
+                  - `integrations/google-pubsub.PUBSUB_SCOPES`
                   - `network/live.liveValue`
                   - `packages/unreachable.UnreachableFailureSchema`
                 - Exports (types):
@@ -11385,6 +11391,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `disableGmailPush`
                   - `enableGmailPush`
                   - `GCP_PROJECT_ID`
+                  - `gmailPushPermission`
                   - `gmailPushStatus`
                   - `GmailPushStatusSchema`
                   - `gmailThreadOf`
@@ -21361,21 +21368,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/action-bar.ActionBar`
           - `ui/icons.Icon`
 
-- **`auth`** — Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Features declare the OAuth scopes they need (Auth.ScopeRequirement, read as the enabled set by useDeclaredScopeRequirements through one always-mounted probe per requirement at Core.Root): a need is known the build it lands in, not when it first asks for a token. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Declares the auth.scopesGranted trigger event (filterable by providerId), emitted by POST /api/auth/scopes-granted when a tab this server serves finishes a successful connect, so a consumer waiting on a scope binds a job to it and runs at once. Provider APIs turned off where an account's credentials live (Google: SERVICE_DISABLED): reportServiceDisabled / reportServiceAnswered tell central, which records them on the account for the Accounts health row; the auth.serviceEnabled trigger event (filterable by providerId and service), emitted by POST /api/auth/service-enabled when the user says they turned one on, re-runs the consumer that found it off. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
+- **`auth`** — Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Features define the OAuth permissions they use (defineOAuthPermission, contributed as Auth.Permission, read as the enabled set by useDeclaredPermissions through one always-mounted probe per gated permission at Core.Root): a need is known the build it lands in, not when it first asks for a token — and no access read, grant button or scoped token takes bare scopes. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Declares the auth.scopesGranted trigger event (filterable by providerId), emitted by POST /api/auth/scopes-granted when a tab this server serves finishes a successful connect, so a consumer waiting on a scope binds a job to it and runs at once. Provider APIs turned off where an account's credentials live (Google: SERVICE_DISABLED): reportServiceDisabled / reportServiceAnswered tell central, which records them on the account for the Accounts health row; the auth.serviceEnabled trigger event (filterable by providerId and service), emitted by POST /api/auth/service-enabled when the user says they turned one on, re-runs the consumer that found it off. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
   - Web:
     - Slots:
       - `Auth.Provider`
       - `Auth.Integration`
-      - `Auth.ScopeRequirement`
+      - `Auth.Permission`
       - `accountsPane.Actions`
       - `accountPane.Actions`
-    - Slot contributors: 21 contributors — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+    - Slot contributors: 22 contributors — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
       - `Auth.Provider` ×8
       - `Auth.Integration` ×6
-      - `Auth.ScopeRequirement` ×5
+      - `Auth.Permission` ×6
       - `accountPane.Actions` ← `primitives.pane`
       - `accountsPane.Actions` ← `primitives.pane`
-    - Contributes: `Core.Root` → `ScopeRequirementProbes`
+    - Contributes: `Core.Root` → `PermissionProbes`
     - Uses: 52 symbols — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
       - `infra/endpoints` ×7
       - `network/live/live-state` ×7
@@ -21401,12 +21408,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/icons.Icon`
     - Exports (types):
       - `AuthIntegrationContribution`
+      - `AuthPermissionContribution`
       - `AuthProviderContribution`
-      - `AuthScopeRequirement`
       - `ConnectArgs`
       - `ConnectButtonProps`
       - `ConnectResult`
-      - `DeclaredScopeRequirements`
+      - `DeclaredPermissions`
       - `IntegrationStatus`
       - `ScopeAccess`
     - Exports (values):
@@ -21417,12 +21424,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `currentWorktreeName`
       - `disconnect`
       - `GrantAccessButton`
-      - `missingScopes`
       - `startConnectFlow`
       - `useAccountName`
       - `useAccountStatus`
       - `useAuthState`
-      - `useDeclaredScopeRequirements`
+      - `useDeclaredPermissions`
       - `useScopeAccess`
   - Server:
     - Contributes:
@@ -21536,6 +21542,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `GetAccessTokenArgs`
       - `GetTokenBody`
       - `OAuth2Config`
+      - `OAuthPermission`
       - `ParsedTokenResponse`
       - `PasswordConfig`
       - `RefreshError`
@@ -21551,6 +21558,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `TokenNeedsConsent`
       - `TokenResponse`
       - `TokenSuccess`
+      - `WhenMissing`
     - Exports (values):
       - `AuthCredentialsMissingError`
       - `AuthError`
@@ -21562,6 +21570,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `authState`
       - `AuthStateValueSchema`
       - `defineAuthProvider`
+      - `defineOAuthPermission`
       - `disconnect`
       - `DisconnectBodySchema`
       - `getAuthState`
@@ -21617,7 +21626,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `timer/no-unlisted-timer` — `central/internal/refresh-loop.ts` (sanctioned)
       - `namespace:legacy-host` — `central/internal/oauth-flow.test.ts` (sanctioned)
       - `product-name:legacy-id` — `central/internal/oauth-flow.test.ts` (sanctioned)
-      - `react-compiler:no-silent-skips` — `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx`, `web/components/connect-button.tsx`, `web/components/grant-access-button.tsx`, `web/components/oauth-client-setup.tsx`, `web/components/scope-requirement-probes.tsx` (debt)
+      - `react-compiler:no-silent-skips` — `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx`, `web/components/connect-button.tsx`, `web/components/grant-access-button.tsx`, `web/components/oauth-client-setup.tsx`, `web/components/permission-probes.tsx` (debt)
       - `surface-parts/no-spacing-in-feature` — `plugins/privileged-access/web/components/main-write-watch-view.tsx`, `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx` (debt)
   - Plugins:
     - **`anthropic-admin`** — Anthropic Admin Accounts row: create an Admin key in the Console (organization admins only) and paste it, inline in its Accounts pane; central accepts it only once the Admin API answers with it. Anthropic Admin API-key provider. The key is stored in the central auth token store (encrypted, shared across worktrees), accepted only once the Admin API answers with it (GET /v1/organizations/me, a read), and handed to main only (refused for other checkouts: an Admin key manages the organization — its API keys, members and workspaces).
@@ -21912,14 +21921,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `NOTION_API`
           - `notionAuthConfig`
-    - **`permissions-health`** — The health report's Accounts row: attention while a connected account does not grant what main's features need — declared at push (every enabled Auth.ScopeRequirement, named by its reason) ∪ asked at runtime as a net (central's `ungranted.main`, named by scope) — or the read-only access agent worktrees are narrowed to, or refused its last refresh, with a Reconnect per account; unknown, never ok, until the declared set is known. Generic over every provider.
+    - **`permissions-health`** — The health report's Accounts row: attention while a connected account does not grant what main's features need — declared at push (every enabled Auth.Permission, named by its feature) ∪ asked at runtime as a net (central's `ungranted.main`, named by scope) — or the read-only access agent worktrees are narrowed to, or refused its last refresh, with a Reconnect per account; unknown, never ok, until the declared set is known. Generic over every provider.
       - Web:
         - Contributes: `HealthReport.Row` "Accounts" → `AccountsGapDetail`
         - Uses:
           - `auth.Auth`
           - `auth.ConnectButton`
+          - `auth.GrantAccessButton`
           - `auth.useAuthState`
-          - `auth.useDeclaredScopeRequirements`
+          - `auth.useDeclaredPermissions`
           - `infra/endpoints.useFetchEndpoint`
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
@@ -22541,7 +22551,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `BackupRunDetail.Section` "Sources" → `BackupSourcesSection`
           - `BackupRunDetail.Section` "Targets" → `BackupTargetsSection`
         - Uses:
-          - `auth.GrantAccessButton`
+          - `auth.ConnectButton`
           - `backup.BackupRunDetail`
           - `backup.backupRunPane`
           - `network/live.FieldPresentation`
@@ -22735,7 +22745,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Contributes:
               - `ConfigV2.WebRegister` "config"
-              - `Auth.ScopeRequirement` "Back up to Google Drive"
+              - `Auth.Permission` "Back up to Google Drive"
             - Uses:
               - `auth.Auth`
               - `config_v2.ConfigV2`
@@ -53932,17 +53942,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/website/improve`
           - `installer`
           - `wish/github-issue`
-    - **`gmail`** — Gmail access toggle, Google scope requirement, and the shared 'fix my Gmail connection' affordance (and the empty state around it) consumers render in place of routing the user to Settings. Surfaces the Gmail access toggle in Settings.
+    - **`gmail`** — Gmail access toggle, its Google permission, and the shared 'fix my Gmail connection' affordance (and the empty state around it) consumers render in place of routing the user to Settings. Surfaces the Gmail access toggle in Settings.
       - Web:
         - Contributes:
           - `ConfigV2.WebRegister` "config"
-          - `Auth.ScopeRequirement` "Read, send, and manage Gmail messages"
+          - `Auth.Permission` "Read, send, and manage Gmail messages"
         - Uses:
           - `auth.Auth`
           - `auth.ConnectButton`
           - `auth.GrantAccessButton`
-          - `auth.missingScopes`
-          - `auth.useAccountStatus`
+          - `auth.useScopeAccess`
           - `config_v2.ConfigV2`
           - `config_v2.useConfig`
           - `config_v2.useConfigResult`
@@ -53974,13 +53983,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `getGmailToken`
           - `isGmailEnabled`
-      - Cross-plugin:
-        - Imported by: `apps/mail/providers/gmail`
       - Core:
+        - Uses: `auth.defineOAuthPermission`
         - Exports (types): `GmailTokenResult`
         - Exports (values):
-          - `GMAIL_SCOPES`
+          - `gmailPermission`
           - `GOOGLE_PROVIDER_ID`
+      - Cross-plugin:
+        - Imported by: `apps/mail/providers/gmail`
       - Plugins:
         - **`api`** — Stateless typed Gmail REST client: createGmailClient({ accessToken, pacer }) — profile, labels, threads, messages, history (an expired cursor is a typed outcome), drafts, send (multipart upload), attachments, modify and watch; reads batched ≤20 per HTTP request (past that Google refuses parts for rate) with a per-id result; every call charged on the account's quota pacer before it is sent and retried within a bound on Google's 429 / 5xx / rate-limit 403; every answer zod-parsed. Declares the gmail external service (free; limits: user-rate 6,000 units per user per minute and project-rate 1,200,000 per project per minute, rate meters the pacer feeds through gmailPacerMeter: each charge, and the demand of a call a full minute held); every request goes through its client, so a rate refusal — a whole request's or a batch part's — files billing-refused.
           - Server:
@@ -54101,7 +54111,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `GoogleServiceDisabledError`
           - `readGoogleApiError`
-    - **`google-bigquery`** — The read-only BigQuery scope on the shared Google connection, web half: useBigQueryAccess() (granted / missing / disconnected, as a read) and BigQueryGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope.
+    - **`google-bigquery`** — The read-only BigQuery scope on the shared Google connection, web half: useBigQueryAccess(permission) (granted / missing / disconnected, as a read) and BigQueryGrantButton (the scope-grant popup), both for the caller's own OAuth permission.
       - Web:
         - Uses:
           - `auth.GrantAccessButton`
@@ -54114,8 +54124,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by: `integrations/google-cloud-billing`
       - Core:
+        - Exports (types): `BigQueryScope`
         - Exports (values): `BIGQUERY_SCOPES`
-    - **`google-calendar`** — The calendar scope on the shared Google connection, web half: useCalendarAccess() (granted / missing / disconnected, as a read) and CalendarGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope. Google Calendar API client over the user's own Google connection: createCalendarClient({ accessToken }) — insertEvent (on the primary calendar, with its source link) and deleteEvent, a refusal a GoogleCalendarApiError (with the activation link when the project has the Calendar API off); getCalendarToken brokers the calendar.events.owned scope.
+    - **`google-calendar`** — The calendar scope on the shared Google connection, web half: useCalendarAccess(permission) (granted / missing / disconnected, as a read) and CalendarGrantButton (the scope-grant popup), both for the caller's own OAuth permission. Google Calendar API client over the user's own Google connection: createCalendarClient({ accessToken }) — insertEvent (on the primary calendar, with its source link) and deleteEvent, a refusal a GoogleCalendarApiError (with the activation link when the project has the Calendar API off); getCalendarToken brokers the calendar.events.owned scope.
       - Web:
         - Uses:
           - `auth.GrantAccessButton`
@@ -54143,6 +54154,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/file-viewer/calendar`
       - Core:
         - Exports (types):
+          - `CalendarScope`
           - `GoogleCalendarDay`
           - `GoogleCalendarEvent`
           - `GoogleCalendarInsert`
@@ -54156,7 +54168,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `googleCalendarEventUrl`
     - **`google-cloud-billing`** — Google Cloud spend's setup in Settings → Accounts (an Auth.Integration under Google): grant read-only BigQuery access, and turn on the Cloud Billing export to BigQuery, where equin can read what Cloud costs. No meter reads it yet.
       - Web:
-        - Contributes: `Auth.Integration` "Google Cloud spend"
+        - Contributes:
+          - `Auth.Permission` "Read your Google Cloud billing export"
+          - `Auth.Integration` "Google Cloud spend"
         - Uses:
           - `auth.Auth`
           - `integrations/google-bigquery.BigQueryAccess`
@@ -54452,7 +54466,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/places/places-core`
               - `apps/places/places-map`
               - `integrations/google-maps`
-    - **`google-pubsub`** — The Pub/Sub scope on the shared Google connection, web half: usePubSubAccess() (granted / missing / disconnected, as a read) and PubSubGrantButton (the scope-grant popup), so a consumer never imports auth nor names the scope. Stateless Google Cloud Pub/Sub REST client: createPubSubClient({ accessToken }) — ensureTopic, grantOnTopic (an IAM binding, read-modify-write under the etag), ensureSubscription (a pull subscription, optionally expiring when idle), deleteSubscription, a held pull and acknowledge, every answer zod-parsed and a refusal a PubSubApiError (status, reason, the activation link when the project has the API off); getPubSubToken brokers the pubsub scope on the shared Google connection.
+    - **`google-pubsub`** — The Pub/Sub scope on the shared Google connection, web half: usePubSubAccess(permission) (granted / missing / disconnected, as a read) and PubSubGrantButton (the scope-grant popup), both for the caller's own OAuth permission. Stateless Google Cloud Pub/Sub REST client: createPubSubClient({ accessToken }) — ensureTopic, grantOnTopic (an IAM binding, read-modify-write under the etag), ensureSubscription (a pull subscription, optionally expiring when idle), deleteSubscription, a held pull and acknowledge, every answer zod-parsed and a refusal a PubSubApiError (status, reason, the activation link when the project has the API off); getPubSubToken brokers the pubsub scope on the shared Google connection.
       - Web:
         - Uses:
           - `auth.GrantAccessButton`
@@ -54483,6 +54497,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `topicName`
       - Core:
         - Uses: `packages/unreachable.UnreachableError`
+        - Exports (types): `PubSubScope`
         - Exports (values):
           - `PUBSUB_SCOPES`
           - `PubSubApiError`
