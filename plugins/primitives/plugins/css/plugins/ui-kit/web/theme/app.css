@@ -248,8 +248,8 @@
     --color-success-solid-foreground: var(--success-solid-foreground);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-faint-foreground: var(--faint-foreground);
+    --color-muted-foreground: var(--text-tone-muted, var(--muted-foreground));
+    --color-faint-foreground: var(--text-tone-faint, var(--faint-foreground));
     --color-muted: var(--muted);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-secondary: var(--secondary);
@@ -357,9 +357,9 @@
     --color-background: var(--background);
     /* Role colours (color-palette group), each defaulting to what its surface
        always painted — see the group for which surface reads which. */
-    --color-primary-text: var(--primary-text);
-    --color-strong-foreground: var(--strong-foreground);
-    --color-subtle-foreground: var(--subtle-foreground);
+    --color-primary-text: var(--text-tone-accent, var(--primary-text));
+    --color-strong-foreground: var(--text-tone-strong, var(--strong-foreground));
+    --color-subtle-foreground: var(--text-tone-subtle, var(--subtle-foreground));
     --color-menu-label-foreground: var(--menu-label-foreground);
     --color-chip: var(--chip);
     --color-scrim: var(--scrim);
@@ -650,6 +650,22 @@
   --selected-fill: var(--popover-selected);
   --field-fill: var(--popover-field);
   --field-outline: var(--popover-field-border);
+}
+
+/* The text tones ON a primary fill. The palette's tones are greys chosen against
+ * the canvas and cards; on the accent they all but vanish (a faint caption in a
+ * filled button could not be read). So the fill publishes the `--text-tone-*`
+ * roles the tone classes read before the palette's token (see `@theme inline`),
+ * as steps of its own ink, and a `<Text tone="faint">` inside a filled control
+ * is a quieter `primary-foreground` with nothing for the caller to pick. Wear it beside
+ * `bg-primary text-primary-foreground` wherever the fill holds toned text. */
+@utility tones-on-primary {
+  /* twmerge: standalone -- Custom properties only; the text tones on a primary fill, no built-in group to conflict with. */
+  --text-tone-strong: var(--primary-foreground);
+  --text-tone-subtle: color-mix(in oklab, var(--primary-foreground) 92%, transparent);
+  --text-tone-muted: color-mix(in oklab, var(--primary-foreground) 86%, transparent);
+  --text-tone-faint: color-mix(in oklab, var(--primary-foreground) 78%, transparent);
+  --text-tone-accent: var(--primary-foreground);
 }
 
 /* Centralized focus-ring treatment — the single source of truth for the
