@@ -361,13 +361,14 @@ const passed = await withBrowser(async (h) => {
   await snap(page, out, "6-command-done");
 
   const long = await seedCommand(
-    "e2e: a long command, to stop it",
+    "e2e: a long command",
     "sleep 600 & echo child=$!; wait",
   );
   await page.getByText("e2e: a long command", { exact: false }).first().click();
   await approveAgain.first().waitFor({ state: "visible", timeout: 20_000 });
   await approveAgain.first().click();
-  const stop = page.getByRole("button", { name: "Stop it" });
+  // Exact: a request's row is a button too, named by its reason.
+  const stop = page.getByRole("button", { name: "Stop it", exact: true });
   await stop.first().waitFor({ state: "visible", timeout: 20_000 });
   // Until it printed its child's pid, there is nothing to see end.
   const log = hostRunsDir.file(long, "output.log");
