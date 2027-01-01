@@ -60,7 +60,7 @@ import {
   useTrackColorMap,
   useHiddenTrackIds,
 } from "@plugins/apps/plugins/sonata/plugins/track-mixer/web";
-import { gridStrengthOf, pianoRollConfig } from "../../shared/config";
+import { gridStyleOf, pianoRollConfig } from "../../shared/config";
 import {
   authoredSecondsOf,
   buildNoteVisuals,
@@ -703,7 +703,7 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
             tempoScale={tempoScale}
             spread={spread}
             look={look}
-            gridStrength={gridStrengthOf(gridContrast)}
+            gridStyle={gridStyleOf(gridContrast)}
             scroll={scrollFeed}
             onReadyChange={setCanvasReady}
             onContextLost={handleContextLost}

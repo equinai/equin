@@ -20,6 +20,9 @@
  *    left-edge fraction × the keys' width, full lane height. Octave (B–C) lines render
  *    stronger than the mid-octave (E–F) lines. Redrawn on resize only.
  *
+ *  - Pitch bands are the same axis marked the other way (`GridStyle` `bands`):
+ *    no pitch lines, each strong-to-weak group filled with the look's band tint.
+ *
  * Color: both layers draw WHITE geometry and carry a tint + per-layer alpha
  * taken from the active LOOK (`SonataLookStyle["grid"]`), never from the theme.
  * The lane is a fixed stage — Synthesia-dark under the digital looks, cream paper under
@@ -38,7 +41,8 @@ import {
 } from "@plugins/apps/plugins/sonata/plugins/look/core";
 import type { PitchGuide } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { PX_PER_SECOND } from "../../components/geometry";
-import { strengthenGridInk } from "./grid-ink";
+import type { GridStyle } from "../../../shared/config";
+import { pitchBandSpans, strengthenGridInk } from "./grid-ink";
 
 /**
  * One bar marker, in authored seconds (built by the host from the axis's bar
@@ -56,6 +60,9 @@ export interface BarMarker {
 export interface GridHandle {
   /** Bar lines — mount under the CONTENT-SCALED container. */
   barLines: Graphics;
+  /** Pitch bands — mount directly on the stage, below the pitch lines. Empty
+   *  unless the style is `bands`. */
+  pitchBands: Graphics;
   /** Pitch lines — mount directly on the stage (screen space, below notes). */
   pitchLines: Graphics;
   /** Rebuild the bar lines (once per score). */
@@ -75,10 +82,9 @@ export interface GridHandle {
     ink: SonataLookStyle["grid"],
     resolveColor: (expr: string) => number,
   ): void;
-  /** How much the rules stand out, applied over every look's ink (1 = as the
-   *  look draws them). */
-  setStrength(strength: number): void;
-  /** Re-tint both layers from the STORED look ink, re-resolved. */
+  /** How the grid is drawn, applied over every look's ink. */
+  setStyle(style: GridStyle): void;
+  /** Re-tint every layer from the STORED look ink, re-resolved. */
   refreshColors(resolveColor: (expr: string) => number): void;
   destroy(): void;
 }
@@ -89,14 +95,15 @@ export function createGrid(): GridHandle {
   // container stays at full opacity and only carries the shared tint; the bar
   // lines carry theirs on the container.
   const pitchLines = new Graphics();
+  const pitchBands = new Graphics();
 
   // The active look's grid ink. Seeded with the default look so a grid drawn
   // before the first `setLook` is the default one — the same constants this
   // module used to hold literally.
-  // `ink` is what is drawn: the look's own ink at the chosen strength.
+  // `ink` is what is drawn: the look's own ink in the chosen style.
   let lookInk: SonataLookStyle["grid"] =
     SONATA_LOOK_STYLES[SONATA_DEFAULT_LOOK].grid;
-  let strength = 1;
+  let style: GridStyle = { kind: "lines", strength: 1 };
   let ink = lookInk;
   barLines.alpha = ink.barLineAlpha;
 
@@ -135,9 +142,19 @@ export function createGrid(): GridHandle {
     }
   };
 
-  const redrawPitchLines = (): void => {
+  const redrawPitchAxis = (): void => {
     pitchLines.clear();
+    pitchBands.clear();
     if (notesWidth <= 0 || laneHeight <= 0) return;
+    if (style.kind === "bands") {
+      const alpha = ink.band.alpha * style.strength;
+      for (const { from, to } of pitchBandSpans(lines)) {
+        pitchBands
+          .rect(from * notesWidth, 0, (to - from) * notesWidth, laneHeight)
+          .fill({ color: 0xffffff, alpha });
+      }
+      return;
+    }
     for (const { frac, strong } of lines) {
       // 1px vertical line whose LEFT edge sits on the boundary key's left edge —
       // matching the DOM's `border-l` at `left: center - width/2`.
@@ -161,25 +178,30 @@ export function createGrid(): GridHandle {
     }
   };
 
-  /** Derive the drawn ink and its strengths: the bar-line container alpha is a
-   *  write, the per-fill beat and pitch-line alphas need the redraw. */
-  const applyStrength = (): void => {
-    ink = strengthenGridInk(lookInk, strength);
+  /** Derive the drawn ink and redraw with it: the bar-line container alpha is a
+   *  write, the per-fill alphas need the redraw. */
+  const applyStyle = (): void => {
+    ink =
+      style.kind === "lines"
+        ? strengthenGridInk(lookInk, style.strength)
+        : lookInk;
     barLines.alpha = ink.barLineAlpha;
     redrawBars();
-    redrawPitchLines();
+    redrawPitchAxis();
   };
 
-  /** Push the stored look ink onto both layers: tint, then strengths. */
+  /** Push the stored look ink onto every layer: tint, then style. */
   const applyInk = (resolveColor: (expr: string) => number): void => {
     const color = resolveColor(lookInk.colorExpr);
     barLines.tint = color;
     pitchLines.tint = color;
-    applyStrength();
+    pitchBands.tint = resolveColor(lookInk.band.colorExpr);
+    applyStyle();
   };
 
   return {
     barLines,
+    pitchBands,
     pitchLines,
 
     setBars(bars) {
@@ -189,7 +211,7 @@ export function createGrid(): GridHandle {
 
     setPitchLines(pitchBoundaries) {
       lines = pitchBoundaries;
-      redrawPitchLines();
+      redrawPitchAxis();
     },
 
     setSpread(nextSpread) {
@@ -200,7 +222,7 @@ export function createGrid(): GridHandle {
     resize(width, keysWidth, height) {
       notesWidth = keysWidth;
       laneHeight = height;
-      redrawPitchLines();
+      redrawPitchAxis();
       const span = keysWidth > 0 ? width / keysWidth : 1;
       if (span !== ruleSpan) {
         ruleSpan = span;
@@ -213,10 +235,10 @@ export function createGrid(): GridHandle {
       applyInk(resolveColor);
     },
 
-    setStrength(nextStrength) {
-      if (nextStrength === strength) return;
-      strength = nextStrength;
-      applyStrength();
+    setStyle(nextStyle) {
+      if (nextStyle === style) return;
+      style = nextStyle;
+      applyStyle();
     },
 
     refreshColors(resolveColor) {
@@ -227,6 +249,7 @@ export function createGrid(): GridHandle {
 
     destroy() {
       barLines.destroy();
+      pitchBands.destroy();
       pitchLines.destroy();
     },
   };

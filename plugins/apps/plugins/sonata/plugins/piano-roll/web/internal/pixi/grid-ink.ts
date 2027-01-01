@@ -1,4 +1,5 @@
 import type { SonataLookStyle } from "@plugins/apps/plugins/sonata/plugins/look/core";
+import type { PitchGuide } from "@plugins/apps/plugins/sonata/plugins/score/core";
 
 type GridInk = SonataLookStyle["grid"];
 
@@ -19,4 +20,18 @@ export function strengthenGridInk(ink: GridInk, strength: number): GridInk {
     octaveLineAlpha: at(ink.octaveLineAlpha),
     pitchLineAlpha: at(ink.pitchLineAlpha),
   };
+}
+
+/**
+ * The tinted bands of a pitch axis, as fractions of the keys' width: each
+ * strong guide (every C) to the next guide, or to the last key's edge. What is
+ * between two bands is the other half of the octave, left bare.
+ */
+export function pitchBandSpans(
+  guides: readonly PitchGuide[],
+): { from: number; to: number }[] {
+  const ordered = [...guides].sort((a, b) => a.frac - b.frac);
+  return ordered.flatMap((g, i) =>
+    g.strong ? [{ from: g.frac, to: ordered[i + 1]?.frac ?? 1 }] : [],
+  );
 }

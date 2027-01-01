@@ -45,6 +45,7 @@ import type {
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import type { SonataLook } from "@plugins/apps/plugins/sonata/plugins/look/core";
 import type { NoteVisual } from "../../components/geometry";
+import type { GridStyle } from "../../../shared/config";
 import type { BarMarker } from "./grid";
 import { createPianoRollScene, type PianoRollScene } from "./scene";
 import { loadLabelFonts } from "./labels";
@@ -71,8 +72,8 @@ export interface PianoRollCanvasProps {
   /** How the roll is drawn (see the look plugin). Pushed to the scene as one
    *  palette fan-out — never a rebuild. */
   look: SonataLook;
-  /** How much the grid rules stand out (1 = as the look draws them). */
-  gridStrength: number;
+  /** How the grid is drawn, over any look. */
+  gridStyle: GridStyle;
   /** Where the roll is scrolled to; applied to the scene while it lives. */
   scroll: ScrollFeed;
   /**
@@ -303,7 +304,7 @@ export function PianoRollCanvas(props: PianoRollCanvasProps) {
     tempoScale,
     spread,
     look,
-    gridStrength,
+    gridStyle,
     scroll,
     children,
   } = props;
@@ -405,8 +406,8 @@ export function PianoRollCanvas(props: PianoRollCanvasProps) {
 
   useLayoutEffect(() => {
     if (!scene) return;
-    scene.setGridStrength(gridStrength);
-  }, [scene, gridStrength]);
+    scene.setGridStyle(gridStyle);
+  }, [scene, gridStyle]);
 
   useLayoutEffect(() => {
     if (!scene) return;

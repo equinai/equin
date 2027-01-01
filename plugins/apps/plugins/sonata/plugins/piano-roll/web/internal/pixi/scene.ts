@@ -3,6 +3,7 @@
  * One instance per mounted canvas; everything visual hangs off `app.stage`:
  *
  *   stage
+ *   ├─ pitchBands       screen space — the pitch axis as bands, when chosen
  *   ├─ pitchLines       screen space — fixed pitch grid, redrawn on resize only
  *   ├─ fxBelow          FX layer (Phase 3) painting UNDER the notes
  *   ├─ scrollRoot       y = laneHeight + scrollSec × PX_PER_SECOND (per frame)
@@ -45,6 +46,7 @@ import {
   type SonataLook,
 } from "@plugins/apps/plugins/sonata/plugins/look/core";
 import type { PitchGuide } from "@plugins/apps/plugins/sonata/plugins/score/core";
+import type { GridStyle } from "../../../shared/config";
 import type { FxNoteEvent, FxSoundingNote } from "../../slots";
 import {
   PX_PER_SECOND,
@@ -100,8 +102,8 @@ export interface PianoRollScene {
    * the colour cache.
    */
   setLook(look: SonataLook): void;
-  /** How much the grid rules stand out, over any look (1 = the look's own). */
-  setGridStrength(strength: number): void;
+  /** How the grid is drawn, over any look. */
+  setGridStyle(style: GridStyle): void;
   /** Theme flip: re-resolve every CSS color expression and rewrite tints. */
   refreshColors(): void;
   /** Mount points for FX plugins (see slots.ts — FxContext.layers). */
@@ -141,7 +143,13 @@ export function createPianoRollScene(
   contentScaled.addChild(grid.barLines, mesh.mesh);
   pixelScroll.addChild(labels.barNumbers, labels.noteLabels);
   scrollRoot.addChild(contentScaled, pixelScroll);
-  app.stage.addChild(grid.pitchLines, fxBelow, scrollRoot, fxAbove);
+  app.stage.addChild(
+    grid.pitchBands,
+    grid.pitchLines,
+    fxBelow,
+    scrollRoot,
+    fxAbove,
+  );
 
   // The app is created with `autoStart: false`: nothing renders until a
   // mutator below requests a frame or an FX updater reports it is animating.
@@ -313,8 +321,8 @@ export function createPianoRollScene(
       scheduler.request();
     },
 
-    setGridStrength(strength) {
-      grid.setStrength(strength);
+    setGridStyle(style) {
+      grid.setStyle(style);
       scheduler.request();
     },
 

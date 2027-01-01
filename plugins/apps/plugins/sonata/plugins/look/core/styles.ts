@@ -108,6 +108,9 @@ export interface SonataLookStyle {
     octaveLineAlpha: number;
     pitchLineAlpha: number;
     octaveDash: readonly [number, number] | null;
+    /** The tint of every C-to-F column group, when the pitch axis is marked by
+     *  bands instead of rules: barely off the lane, in its own colour. */
+    band: { colorExpr: string; alpha: number };
   };
   /**
    * The canvas text. `face` picks which installed BitmapFont the note names are
@@ -179,6 +182,7 @@ const DIGITAL_ROLL: Omit<SonataLookStyle, "keys"> = {
     octaveLineAlpha: 0.24,
     pitchLineAlpha: 0.09,
     octaveDash: null,
+    band: { colorExpr: "#5b9dff", alpha: 0.04 },
   },
   labels: {
     face: "light-on-dark",
@@ -216,6 +220,7 @@ export const SONATA_LOOK_STYLES: Record<SonataLook, SonataLookStyle> = {
       octaveLineAlpha: 0.12,
       pitchLineAlpha: 0.075,
       octaveDash: null,
+      band: { colorExpr: "#5b9dff", alpha: 0.045 },
     },
     labels: DIGITAL_ROLL.labels,
     keys: { skin: "immersive" },
@@ -261,6 +266,7 @@ export const SONATA_LOOK_STYLES: Record<SonataLook, SonataLookStyle> = {
       pitchLineAlpha: 0.13,
       // The reference's octave rules are dashed; the rest are hairlines.
       octaveDash: [7, 6],
+      band: { colorExpr: "#3f6fb8", alpha: 0.04 },
     },
     labels: {
       face: "ink-on-paper",
