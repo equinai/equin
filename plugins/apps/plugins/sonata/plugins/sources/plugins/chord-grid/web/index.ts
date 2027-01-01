@@ -27,7 +27,7 @@ export default {
       icon: symbol("grid-view"),
       tint: "--chord-2",
       LoaderComponent: ChordGridLoader,
-      compile,
+      compile: (raw) => ({ score: compile(raw), notation: null }),
     }),
     Library.Source({
       sourceId: CHORD_GRID_SOURCE_ID,

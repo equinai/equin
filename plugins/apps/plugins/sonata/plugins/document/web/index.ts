@@ -14,6 +14,7 @@ export {
   documentRelays,
   useSongDocument,
   type DocumentContent,
+  type DocumentNotation,
   type SongDocumentValue,
 } from "./document";
 export {

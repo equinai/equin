@@ -35,7 +35,9 @@ import {
   type KeySignature,
   type Note,
   type PitchSpelling,
+  type CompiledSource,
   type Score,
+  type SourceNotation,
   type Swing,
   type TempoEvent,
   type TimeSigEvent,
@@ -852,6 +854,10 @@ function metronomeBpm(el: XmlElement, where: Where): number | null {
 // Repeat unrolling
 // ---------------------------------------------------------------------------
 
+/** Whether the next ending mark closes an ending, rather than begins one. */
+const endsNext = (next: MeasureContent | undefined): boolean =>
+  next !== undefined && !next.endingStart;
+
 /**
  * The played order of measure indices: repeats taken `times` times, each volta
  * played on the passes its `number` names.
@@ -866,6 +872,14 @@ function playOrder(
   const endingLast: boolean[] = measures.map(() => false);
   let open: number[] | null = null;
   measures.forEach((m, i) => {
+    // MuseScore writes no end for an ending its bracket leaves open (a last
+    // ending). A new repeated section starting is where it stops applying.
+    // One whose stop is still to come does span the repeat.
+    const next = measures.slice(i).find((l) => l.endingStart || l.endingStop);
+    if (open && m.forwardRepeat && !m.endingStart && !endsNext(next)) {
+      endingLast[i - 1] = true;
+      open = null;
+    }
     if (m.endingStart) {
       if (open) {
         throw new MusicXmlParseError("ending", "starts inside another ending", {
@@ -948,10 +962,17 @@ function playOrder(
 // Document
 // ---------------------------------------------------------------------------
 
-/** The Score plus the document's composer (not part of the Score model). */
+/** The Score track a part's staff is read into (staves count from 1). */
+function trackIdOf(part: PartContent, staff: number): string {
+  return part.staves > 1 ? `${part.id}-s${staff}` : part.id;
+}
+
+/** The Score plus what the document holds beside it. */
 export interface ParsedMusicXml {
   score: Score;
   composer: string | null;
+  /** The document as printed, and the order its bars are played in. */
+  notation: SourceNotation;
 }
 
 /** Parse a MusicXML document; throws {@link MusicXmlParseError}. */
@@ -1126,8 +1147,7 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
   const tracks: TrackMeta[] = [];
   const notes: Note[] = [];
   for (const p of parts) {
-    const trackId = (staff: number): string =>
-      p.staves > 1 ? `${p.id}-s${staff}` : p.id;
+    const trackId = (staff: number): string => trackIdOf(p, staff);
     const trackName = (staff: number): string | undefined => {
       if (p.staves === 1) return p.name;
       const label =
@@ -1241,20 +1261,43 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
     annotations: [...keyAnnotations, ...chordAnnotations],
     pedalEvents: [],
   };
-  return { score, composer };
+  return {
+    score,
+    composer,
+    notation: {
+      xml,
+      passes: order.map((measure, k) => ({
+        measure,
+        startBeat: instanceStart[k]!,
+      })),
+      // Staves are printed in the part list's order, not the parts'.
+      staffTracks: [...infos.keys()]
+        .flatMap((id) => parts.filter((p) => p.id === id))
+        .flatMap((p) =>
+          Array.from({ length: p.staves }, (_, i) => trackIdOf(p, i + 1)),
+        ),
+    },
+  };
 }
 
 /**
- * Compile a MusicXML document's text into a Score. The `SonataDocument.Source`
- * compile: `raw` is the document text the source's hydrate fetched.
+ * Compile a MusicXML document's text into a Score and its notation. The
+ * `SonataDocument.Source` compile: `raw` is the document text the source's
+ * hydrate fetched.
  */
-export function parseMusicXml(raw: unknown): Score {
+export function compileMusicXml(raw: unknown): CompiledSource {
   if (typeof raw !== "string") {
     throw new Error(
-      `[musicxml source] parseMusicXml() expected the document text, got ${typeof raw}`,
+      `[musicxml source] compileMusicXml() expected the document text, got ${typeof raw}`,
     );
   }
-  return parseMusicXmlDocument(raw).score;
+  const { score, notation } = parseMusicXmlDocument(raw);
+  return { score, notation };
+}
+
+/** A MusicXML document's Score alone. */
+export function parseMusicXml(xml: string): Score {
+  return parseMusicXmlDocument(xml).score;
 }
 
 /** The library song metadata a MusicXML document carries. */

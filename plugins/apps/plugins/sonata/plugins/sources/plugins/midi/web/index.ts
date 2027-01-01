@@ -26,7 +26,7 @@ export default {
       icon: symbol("music-note"),
       tint: "--chord-5",
       LoaderComponent: MidiLoader,
-      compile: parseMidi,
+      compile: (raw) => ({ score: parseMidi(raw), notation: null }),
     }),
     Library.Source({
       sourceId: MIDI_SOURCE_ID,

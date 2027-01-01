@@ -160,6 +160,13 @@ describe("assertWorkersSelfContained", () => {
     ).toEqual(["assets/w.worker-abc.js"]);
   });
 
+  test("import.meta is no import", async () => {
+    const outDir = setup(`self.base = import.meta.url;\n`);
+    expect(
+      await assertWorkersSelfContained({ dirName: "demo", outDir }),
+    ).toEqual(["assets/w.worker-abc.js"]);
+  });
+
   test("an artifact with no worker passes", async () => {
     dir = asAppPath(mkdtempSync(join(tmpdir(), "web-artifacts-worker-")));
     expect(

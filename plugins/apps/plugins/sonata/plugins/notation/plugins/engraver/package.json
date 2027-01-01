@@ -1,0 +1,10 @@
+{
+  "name": "@equin/plugin-apps-sonata-notation-engraver",
+  "description": "Sheet music engraving for Sonata: Verovio (LGPL-3.0, unmodified) in a web worker.",
+  "private": true,
+  "version": "0.0.1",
+  "dependencies": {
+    "fast-xml-parser": "^5.12.2",
+    "verovio": "^6.5.0"
+  }
+}

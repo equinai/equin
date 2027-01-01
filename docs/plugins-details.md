@@ -15878,6 +15878,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/slot-render.defineMountSlot`
             - Exports (types):
               - `DocumentContent`
+              - `DocumentNotation`
               - `EditedSource`
               - `FileIdentity`
               - `LibraryIdentity`
@@ -16331,6 +16332,41 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --spacing`
           - Exemptions:
             - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/notation.tsx` (debt)
+          - Plugins:
+            - **`engraver`** — Sheet music engraving for Sonata: useSheet(printed, width) engraves a song's PrintedScore (MusicXML) with Verovio in a web worker and answers a typed Sheet — systems with their staves, clefs, keys, bars and placed notes, and the SVG markup SheetInk draws. core holds the model, reading a staff at a point (staffSpot) and linkScore, which joins every printed note to the Score note it is on each pass.
+              - Exemptions:
+                - Exempts itself from: `endpoints/no-raw-web-fetch` — `web/internal/engrave.worker.ts` (sanctioned)
+              - Web:
+                - Exports (types): `SheetState`
+                - Exports (values):
+                  - `SheetGlyphs`
+                  - `SheetInk`
+                  - `useSheet`
+              - Core:
+                - Exports (types):
+                  - `PlacedBar`
+                  - `PlacedNote`
+                  - `PrintedStrike`
+                  - `ScoreLink`
+                  - `Sheet`
+                  - `SheetBar`
+                  - `SheetContent`
+                  - `SheetNote`
+                  - `SheetSystem`
+                  - `StaffClef`
+                  - `StaffKey`
+                  - `StaffSpot`
+                  - `SystemStaff`
+                - Exports (values):
+                  - `clefAt`
+                  - `keyAlter`
+                  - `keyAt`
+                  - `linkScore`
+                  - `naturalMidi`
+                  - `passAt`
+                  - `STAFF_SPACE`
+                  - `STAFF_STEP`
+                  - `staffSpot`
         - **`now-playing`** — A Sonata player's song in the browser's media session (media/media-session): Chrome's media controls and the OS's Now Playing / media keys show its name (a library song's live title, a file's name — from the song document) with the Sonata icon, a scrubber over the tempo-scaled song, and play / pause / seek driving the playback session. A SonataSession.Effect, so every player claims it — the Sonata app's (following its song when it plays on with no Sonata page shown; Sonata's background music source leaves the session to it), a file preview's and a mini player's — and the one that started playing last owns the session.
           - Web:
             - Contributes: `SonataSession.Effect` "now-playing" → `SonataNowPlaying`
@@ -17599,6 +17635,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ChordBar`
               - `ChordBarSegment`
               - `ChordData`
+              - `CompiledSource`
               - `HeardTimeline`
               - `KeyEntry`
               - `KeySignature`
@@ -17619,11 +17656,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PlaybackPath`
               - `PlaybackTimeline`
               - `PlayPosition`
+              - `PrintedPass`
+              - `PrintedScore`
               - `Projection`
               - `Score`
               - `ScoreRecording`
               - `SectionAnnotation`
               - `SectionData`
+              - `SourceNotation`
               - `Swing`
               - `SwingOverride`
               - `TempoEvent`
@@ -17675,6 +17715,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `scoreStartBeat`
               - `songAxis`
               - `songKey`
+              - `songNotation`
               - `songPosition`
               - `spellScore`
               - `startTimeline`
@@ -44355,8 +44396,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RUN_CUTTING_SLEEP_MS`
               - `sleepThatCutRun`
           - Cross-plugin:
-            - Imported by: 250 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
-              - `apps` ×78
+            - Imported by: 251 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+              - `apps` ×79
               - `primitives` ×38
               - `conversations` ×30
               - `page` ×27
@@ -47879,6 +47920,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempted by:
           - `apps/mail/providers/gmail` (0 debt)
           - `apps/pages/page-tree` (0 debt)
+          - `apps/sonata/notation/engraver` (0 debt)
           - `apps/sonata/playback-history` (0 debt)
           - `apps/sonata/rich/key-mode` (0 debt)
           - `apps/sonata/rich/swing` (0 debt)
@@ -57558,11 +57600,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withRawListBoundTag` — `schema` tagged with `raw` exactly as given — no marker's checks — for a test proving a malformed tag (`{ reason: "" }`, `{ size: 3 }`) fails loudly where the schema is walked.
     - **`macrotask-yield`** — Macrotask yield: yieldMacrotask() resolves on a later event-loop turn (scheduler.yield, else setImmediate, else setTimeout 0), so due timers and I/O callbacks run first — which a microtask yield never allows; createTurnQueue() gives concurrent callers one turn each, in call order.
       - Cross-plugin:
-        - Imported by: 21 plugins — full list in [`plugins/packages/plugins/macrotask-yield/REFERENCE.md`](../plugins/packages/plugins/macrotask-yield/REFERENCE.md)
+        - Imported by: 22 plugins — full list in [`plugins/packages/plugins/macrotask-yield/REFERENCE.md`](../plugins/packages/plugins/macrotask-yield/REFERENCE.md)
           - `infra` ×5
           - `plugin-meta` ×5
+          - `apps` ×4
           - `framework` ×4
-          - `apps` ×3
           - `conversations/transcript-source`
           - `database/migrations`
           - `network/live/change-feed`

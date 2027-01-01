@@ -2,7 +2,7 @@ import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { SonataDocument } from "@plugins/apps/plugins/sonata/plugins/document/web";
 import { Library } from "@plugins/apps/plugins/sonata/plugins/library/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
-import { parseMusicXml } from "../shared/parse";
+import { compileMusicXml } from "../shared/parse";
 import { MUSICXML_SOURCE_ID } from "./constants";
 import { useHydration } from "./hydrate";
 import { MusicXmlLoader } from "./loader";
@@ -19,7 +19,7 @@ export default {
       icon: symbol("music-note"),
       tint: "--chord-4",
       LoaderComponent: MusicXmlLoader,
-      compile: parseMusicXml,
+      compile: compileMusicXml,
     }),
     Library.Source({
       sourceId: MUSICXML_SOURCE_ID,

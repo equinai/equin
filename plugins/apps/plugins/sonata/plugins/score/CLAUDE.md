@@ -1,5 +1,13 @@
 # score
 
+## Printed notation
+
+`printed-score.ts`: a source that holds written notation returns it beside its
+Score (`CompiledSource`). `PrintedScore` is the MusicXML document, the song's
+transpose, the Score track of each staff, and `passes`: the played order of the
+printed bars, the only link between Score beats and the page. `songNotation`
+picks a merged song's, or `null` when no document prints every note.
+
 ## The A–B loop cycle and the unrolled axis
 
 Three pure pieces every loop consumer shares, so nobody re-derives the maths:
@@ -55,6 +63,7 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `ChordBar`
     - `ChordBarSegment`
     - `ChordData`
+    - `CompiledSource`
     - `HeardTimeline`
     - `KeyEntry`
     - `KeySignature`
@@ -75,11 +84,14 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `PlaybackPath`
     - `PlaybackTimeline`
     - `PlayPosition`
+    - `PrintedPass`
+    - `PrintedScore`
     - `Projection`
     - `Score`
     - `ScoreRecording`
     - `SectionAnnotation`
     - `SectionData`
+    - `SourceNotation`
     - `Swing`
     - `SwingOverride`
     - `TempoEvent`
@@ -131,6 +143,7 @@ Three pure pieces every loop consumer shares, so nobody re-derives the maths:
     - `scoreStartBeat`
     - `songAxis`
     - `songKey`
+    - `songNotation`
     - `songPosition`
     - `spellScore`
     - `startTimeline`

@@ -5,6 +5,7 @@ import { defineSlot } from "@plugins/framework/plugins/web-sdk/core";
 import { defineMountSlot } from "@plugins/primitives/plugins/slot-render/web";
 import type {
   Annotation,
+  CompiledSource,
   Score,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import type { SongSettingKey } from "./song-setting";
@@ -16,8 +17,8 @@ import type { SongSettingKey } from "./song-setting";
  */
 export const SonataDocument = {
   // INPUT — data registry. `compile` turns a source's raw input into a Score
-  // (pure); the document compiles every source that has raw input and merges
-  // them. `LoaderComponent` is the UI to provide input (dropzone / text
+  // and the written notation it holds, if any (pure); the document compiles
+  // every source that has raw input and merges them. `LoaderComponent` is the UI to provide input (dropzone / text
   // editor): `raw` is the source's currently-loaded input so an editor renders
   // *controlled*, `onRaw` feeds new input back.
   Source: defineSlot<{
@@ -31,7 +32,7 @@ export const SonataDocument = {
       raw?: unknown;
       onRaw: (raw: unknown) => void;
     }>;
-    compile: (raw: unknown) => Score;
+    compile: (raw: unknown) => CompiledSource;
   }>({ docLabel: (p) => p.label }),
 
   // RICH DATA — pure analyzers; emit only source:"derived". All run, their

@@ -3,7 +3,7 @@
 The song document: which song a surface holds, its content (every source's raw
 input) and its per-song settings, as ONE per-surface state, and the score
 composed from them. `SongDocumentProvider` provides it; `useSongDocument()` reads
-`{ identity, content, sourceRaw, editSourceRaw }`; `useLoadDocument()` returns
+`{ identity, content, notation, sourceRaw, editSourceRaw }`; `useLoadDocument()` returns
 the one way to load: `load(identity, rawById)`.
 
 `editSourceRaw(sourceId, update)` is the one way to write a source's raw, and
@@ -69,6 +69,12 @@ every `SonataDocument.Analyzer` → chord mode → swing (`applySwingOverride`:
 meta-only, it sets the `meta.swing` the audio layer plays). The score is untempo-scaled; the
 playback session folds the tempo in.
 
+`notation` is the song as printed: `loading | failed | none | printed{printed}`.
+`none` is an answer (no source holds notation for the notes the song plays). A
+source's `compile(raw)` returns its Score and its notation together
+(`CompiledSource`). `printed` is re-made only when the content or the transpose
+changes, so no other setting re-engraves the sheet.
+
 ## Per-song settings — pending is a state
 
 Per-song settings transform or accompany the loaded song: transpose, key
@@ -129,6 +135,7 @@ availability gates over the composed score.
     - `primitives/slot-render.defineMountSlot`
   - Exports (types):
     - `DocumentContent`
+    - `DocumentNotation`
     - `EditedSource`
     - `FileIdentity`
     - `LibraryIdentity`

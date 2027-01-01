@@ -1,0 +1,18 @@
+/* What Verovio's own <style> says of the SVG it writes. Ink is currentColor. */
+.sonata-sheet-ink {
+  fill: currentColor;
+  font-family: Edwin, serif;
+  overflow: visible;
+}
+.sonata-sheet-ink :is(path, polygon, polyline, ellipse, rect) {
+  stroke: currentColor;
+}
+.sonata-sheet-ink polyline {
+  fill: none;
+}
+.sonata-sheet-ink :is(.tempo, .ending, .fing, .reh) {
+  font-weight: bold;
+}
+.sonata-sheet-ink :is(.dir, .dynam, .mNum) {
+  font-style: italic;
+}

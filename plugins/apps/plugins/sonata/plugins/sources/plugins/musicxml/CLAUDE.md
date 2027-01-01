@@ -8,6 +8,9 @@ anything that would change the timing and that the Score cannot represent
 mid-piece, functional chord kinds, …) throws a `MusicXmlParseError` naming the
 element, the measure and the part.
 
+The same read gives the document's notation (`compileMusicXml`): the played
+order of its bars and each staff's track, for the engraver.
+
 Two ways a document reaches a song, both funnelled through one writer
 (`server/internal/import.ts`):
 

@@ -1,0 +1,46 @@
+import type { ReactNode } from "react";
+import type { Sheet, SheetSystem } from "../../core";
+import { declareSheetFonts } from "../internal/sheet-fonts";
+import "./sheet-ink.css";
+
+/**
+ * The shapes every system of a sheet draws its music signs with. Mount it once
+ * beside the systems, for as long as one of them is shown.
+ */
+export function SheetGlyphs({ sheet }: { sheet: Sheet }) {
+  return (
+    <svg width={0} height={0} aria-hidden>
+      <defs dangerouslySetInnerHTML={{ __html: sheet.glyphs }} />
+    </svg>
+  );
+}
+
+/**
+ * One line of music, in the text colour, `scale` px to a sheet unit. `under`
+ * and `over` draw in the same sheet units, behind and in front of the ink.
+ */
+export function SheetInk({
+  system,
+  scale,
+  under,
+  over,
+}: {
+  system: SheetSystem;
+  scale: number;
+  under?: ReactNode;
+  over?: ReactNode;
+}) {
+  declareSheetFonts();
+  return (
+    <svg
+      className="sonata-sheet-ink"
+      width={system.width * scale}
+      height={system.height * scale}
+      viewBox={`0 ${system.top} ${system.width} ${system.height}`}
+    >
+      {under}
+      <g dangerouslySetInnerHTML={{ __html: system.markup }} />
+      {over}
+    </svg>
+  );
+}

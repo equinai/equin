@@ -11,7 +11,9 @@ import {
   emptyScore,
   mergeAnnotations,
   mergeScores,
+  songNotation,
   spellScore,
+  type PrintedScore,
   type Score,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import {
@@ -61,10 +63,24 @@ export type DocumentContent =
   | { kind: "failed"; contentKey: object; failure: SongSettingFailure }
   | { kind: "ready"; contentKey: object; score: Score };
 
+/**
+ * The song as printed notation. `none` is an answer, not a wait: no source
+ * holds notation for the notes the song plays (MIDI, a chord grid, a tab).
+ * `loading` and `failed` follow `content`: no song yet, or its transpose not
+ * read yet.
+ */
+export type DocumentNotation =
+  | { kind: "loading" }
+  | { kind: "failed"; failure: SongSettingFailure }
+  | { kind: "none" }
+  | { kind: "printed"; printed: PrintedScore };
+
 export interface SongDocumentValue {
   /** Which document is loaded — `null` before any load. */
   identity: SongIdentity | null;
   content: DocumentContent;
+  /** The song's printed notation; `printed` keeps its identity until it changes. */
+  notation: DocumentNotation;
   /**
    * Read a specific source's raw input (or `undefined`). Reactive: identity
    * changes whenever any source's raw changes — so a source's own editor
@@ -194,16 +210,45 @@ function ComposedDocument({ children }: { children: ReactNode }) {
   }
   const active =
     activeSources.key === withInputKey ? activeSources.list : withInput;
-  const contentScore = useMemo<Score>(() => {
-    const compiled = active.map((s) => s.compile(rawById[s.id]));
-    if (compiled.length === 0) return emptyScore();
-    return mergeScores(compiled);
-  }, [active, rawById]);
+  const compiled = useMemo(
+    () => active.map((s) => s.compile(rawById[s.id])),
+    [active, rawById],
+  );
+  const contentScore = useMemo<Score>(
+    () =>
+      compiled.length === 0
+        ? emptyScore()
+        : mergeScores(compiled.map((c) => c.score)),
+    [compiled],
+  );
 
   // Content is loaded but its song's settings are not all known: the view is
   // withheld until they are. With no content there is nothing to withhold —
   // an empty score is then simply the truth.
   const hasContent = active.length > 0;
+
+  // The printed notation depends on the content and the transpose alone: no
+  // other setting re-engraves the sheet.
+  const transpose =
+    settings.kind === "settled" ? settings.value.transposeSemitones : null;
+  const printed = useMemo<PrintedScore | null>(() => {
+    const source = songNotation(compiled);
+    return source === null || transpose === null
+      ? null
+      : { ...source, transpose };
+  }, [compiled, transpose]);
+  const notation = useMemo<DocumentNotation>(() => {
+    if (identity === null) return { kind: "loading" };
+    if (!hasContent) return { kind: "none" };
+    if (settings.kind === "pending") return { kind: "loading" };
+    if (settings.kind === "failed") {
+      return {
+        kind: "failed",
+        failure: { error: settings.error, refetch: settings.refetch },
+      };
+    }
+    return printed === null ? { kind: "none" } : { kind: "printed", printed };
+  }, [identity, hasContent, settings, printed]);
 
   // `content` layers the pure VIEW transforms on top of `contentScore`. Every
   // step here PRESERVES the playable timeline (note onsets, durations, tempo
@@ -298,8 +343,8 @@ function ComposedDocument({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<SongDocumentValue>(
-    () => ({ identity, content, sourceRaw, editSourceRaw }),
-    [identity, content, sourceRaw, editSourceRaw],
+    () => ({ identity, content, notation, sourceRaw, editSourceRaw }),
+    [identity, content, notation, sourceRaw, editSourceRaw],
   );
 
   return (

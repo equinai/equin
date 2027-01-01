@@ -14,6 +14,7 @@ import {
 import {
   emptyScore,
   type Score,
+  type SourceNotation,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { ResourceError } from "@plugins/network/plugins/live/plugins/live-state/core";
 import { SonataDocument } from "../slots";
@@ -493,7 +494,7 @@ const fixtureSource = SonataDocument.Source({
   id: "fixture",
   label: "Fixture",
   LoaderComponent: () => null,
-  compile: (raw) => oneNote(raw as number),
+  compile: (raw) => ({ score: oneNote(raw as number), notation: null }),
 });
 
 /** Render a composed document; returns a live getter on it. */
@@ -589,6 +590,74 @@ describe("the composed document: a song's content only ever renders with its own
     expect(doc().content.contentKey).toBe(key);
     act(() => load({ kind: "library", songId: "A" }, { fixture: 62 }));
     expect(doc().content.contentKey).not.toBe(key);
+  });
+});
+
+// --- The printed notation -----------------------------------------------------
+
+describe("the document's printed notation", () => {
+  const notation: SourceNotation = {
+    xml: "<score/>",
+    passes: [{ measure: 0, startBeat: 0 }],
+    staffTracks: ["t"],
+  };
+  const printedSource = SonataDocument.Source({
+    id: "printed",
+    label: "Printed",
+    LoaderComponent: () => null,
+    compile: (raw) => ({ score: oneNote(raw as number), notation }),
+  });
+  const A: SongIdentity = { kind: "library", songId: "A" };
+
+  it("waits for the transpose, then is printed with it", () => {
+    const transposes = fixtureServer<number>();
+    const { doc, load } = renderDocument(
+      shellPlugin([
+        printedSource,
+        register(transposeSetting, observerOf(transposeSetting, transposes)),
+      ]),
+    );
+    expect(doc().notation).toEqual({ kind: "loading" });
+    act(() => load(A, { printed: 60 }));
+    expect(doc().notation).toEqual({ kind: "loading" });
+    act(() => transposes.settle("A", 2));
+    expect(doc().notation).toEqual({
+      kind: "printed",
+      printed: { ...notation, transpose: 2 },
+    });
+  });
+
+  it("is none, not loading, for a source without notation", () => {
+    const { doc, load } = renderDocument(shellPlugin([fixtureSource]));
+    act(() => load(A, { fixture: 60 }));
+    expect(doc().notation).toEqual({ kind: "none" });
+  });
+
+  it("keeps its identity when a setting that prints nothing changes", () => {
+    const transposes = fixtureServer<number>();
+    const modes = fixtureServer<boolean>();
+    transposes.settle("A", 0);
+    modes.settle("A", false);
+    const { doc, load } = renderDocument(
+      shellPlugin([
+        printedSource,
+        register(transposeSetting, observerOf(transposeSetting, transposes)),
+        register(chordModeSetting, observerOf(chordModeSetting, modes)),
+      ]),
+    );
+    const printed = () => {
+      const n = doc().notation;
+      if (n.kind !== "printed") throw new Error(`notation is ${n.kind}`);
+      return n.printed;
+    };
+    act(() => load(A, { printed: 60 }));
+    const before = printed();
+    const { content } = doc();
+    act(() => modes.settle("A", true));
+    expect(doc().content).not.toBe(content);
+    expect(printed()).toBe(before);
+    act(() => transposes.settle("A", 1));
+    expect(printed()).not.toBe(before);
   });
 });
 

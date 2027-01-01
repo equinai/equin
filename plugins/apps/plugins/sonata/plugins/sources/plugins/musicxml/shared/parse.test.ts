@@ -5,6 +5,7 @@ import type {
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import {
   MusicXmlParseError,
+  compileMusicXml,
   deriveMusicXmlSongMeta,
   parseMusicXml,
   parseMusicXmlDocument,
@@ -303,6 +304,56 @@ describe("parseMusicXml: repeats and voltas", () => {
     ]);
   });
 
+  test("an ending left open closes where the next section starts", () => {
+    const xml = doc([
+      ATTRS + whole("C"),
+      endStart("1") + whole("D") + back() + endStop("1"),
+      endStart("2") + whole("E"),
+      fwd + whole("F"),
+      endStart("1") + whole("G") + back() + endStop("1"),
+      endStart("2") + whole("A") + endStop("2", "discontinue"),
+    ]);
+    expect(order(xml)).toEqual(["C", "D", "C", "E", "F", "G", "F", "A"]);
+  });
+
+  test("an ending whose stop is still to come spans a repeat starting in it", () => {
+    const xml = doc([
+      ATTRS + whole("C"),
+      endStart("1") + whole("D") + back() + endStop("1"),
+      endStart("2") + whole("E"),
+      fwd + whole("F") + endStop("2"),
+      whole("G") + back(),
+    ]);
+    expect(() => parseMusicXml(xml)).not.toThrow();
+  });
+
+  test("the notation lists every pass over a printed bar, and each staff's track", () => {
+    const xml = doc([
+      ATTRS + fwd + whole("C"),
+      endStart("1") + whole("D") + back() + endStop("1"),
+      endStart("2") + whole("E") + endStop("2", "discontinue"),
+    ]);
+    const { score, notation } = parseMusicXmlDocument(xml);
+    expect(notation.xml).toBe(xml);
+    expect(notation.passes).toEqual([
+      { measure: 0, startBeat: 0 },
+      { measure: 1, startBeat: 4 },
+      { measure: 0, startBeat: 8 },
+      { measure: 2, startBeat: 12 },
+    ]);
+    expect(notation.staffTracks).toEqual(score.tracks.map((t) => t.id));
+  });
+
+  test("staves follow the part list, as they are printed", () => {
+    const part = (id: string) =>
+      `<part id="${id}"><measure number="1">${ATTRS + whole("C")}</measure></part>`;
+    const xml = `<score-partwise><part-list><score-part id="P1"><part-name/></score-part><score-part id="P2"><part-name/></score-part></part-list>${part("P2")}${part("P1")}</score-partwise>`;
+    expect(parseMusicXmlDocument(xml).notation.staffTracks).toEqual([
+      "P1",
+      "P2",
+    ]);
+  });
+
   test("an ending that never stops throws", () => {
     expect(() =>
       parseMusicXml(doc([ATTRS + endStart("1") + whole("C")])),
@@ -536,7 +587,7 @@ describe("parseMusicXml: failures are loud", () => {
   });
 
   test("a non-string raw", () => {
-    expect(() => parseMusicXml(new ArrayBuffer(4))).toThrow(/document text/);
+    expect(() => compileMusicXml(new ArrayBuffer(4))).toThrow(/document text/);
   });
 });
 

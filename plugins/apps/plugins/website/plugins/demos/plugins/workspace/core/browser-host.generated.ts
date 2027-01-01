@@ -202,6 +202,7 @@ export const browserHost = {
     "apps.sonata.lyrics-hud",
     "apps.sonata.mini-player",
     "apps.sonata.notation",
+    "apps.sonata.notation.engraver",
     "apps.sonata.now-playing",
     "apps.sonata.pedal.lane",
     "apps.sonata.piano-capture",

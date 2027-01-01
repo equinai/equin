@@ -27,7 +27,7 @@ export default {
       icon: sonataIcons.icon("pick"),
       tint: "--chord-3",
       LoaderComponent: UltimateGuitarLoader,
-      compile,
+      compile: (raw) => ({ score: compile(raw), notation: null }),
     }),
     Library.Source({
       sourceId: UG_SOURCE_ID,

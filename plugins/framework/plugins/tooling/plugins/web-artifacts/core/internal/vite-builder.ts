@@ -442,13 +442,14 @@ export async function assertWorkersSelfContained(opts: {
       readFileSync(joinAppPath(dir, name), "utf8"),
       rel,
     );
-    const specs = imports.map((imp) => imp.n ?? "<dynamic expression>");
+    const specs = imports
+      .filter((imp) => imp.d !== -2) // `import.meta`, listed but no import
+      .map((imp) => imp.n ?? "<dynamic expression>");
     if (specs.length > 0) {
       throw new Error(
         `web-artifact ${opts.dirName}: worker chunk ${rel} imports ${specs.join(", ")}. ` +
           `A worker cannot use the page's import map, so its bundle must be ` +
-          `self-contained: import only the plugin's own files (no other plugin, ` +
-          `no dynamic import).`,
+          `self-contained: import nothing the build leaves external.`,
       );
     }
     workers.push(rel);
@@ -629,7 +630,11 @@ export async function buildArtifact(
           imageAssetsPlugin(readImage),
           fontAssetsPlugin(readImage),
         ],
-        rolldownOptions: { output: keepNamesOutput },
+        // One file, a dependency's dynamic import (Verovio's wasm glue asking
+        // for `node:module`) included: a worker loads no second chunk.
+        rolldownOptions: {
+          output: { ...keepNamesOutput, codeSplitting: false },
+        },
       },
       build: {
         lib,

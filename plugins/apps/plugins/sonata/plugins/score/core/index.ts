@@ -54,6 +54,14 @@ export {
   mergeAnnotations,
 } from "./helpers";
 
+export type {
+  CompiledSource,
+  PrintedPass,
+  PrintedScore,
+  SourceNotation,
+} from "./printed-score";
+export { songNotation } from "./printed-score";
+
 export { barStartBeat, barPositionAt, type BarPosition } from "./bar-position";
 
 export type {

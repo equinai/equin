@@ -61,11 +61,11 @@ runtime-neutral `core`.
 
 - Description: Macrotask yield: yieldMacrotask() resolves on a later event-loop turn (scheduler.yield, else setImmediate, else setTimeout 0), so due timers and I/O callbacks run first — which a microtask yield never allows; createTurnQueue() gives concurrent callers one turn each, in call order.
 - Cross-plugin:
-  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×5
     - `plugin-meta` ×5
+    - `apps` ×4
     - `framework` ×4
-    - `apps` ×3
     - `conversations/transcript-source`
     - `database/migrations`
     - `network/live/change-feed`

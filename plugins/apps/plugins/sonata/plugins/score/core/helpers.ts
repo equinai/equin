@@ -357,6 +357,14 @@ export function beatGrid(
 }
 
 /**
+ * The id a track or note of source `layer` has once `count` scores are merged
+ * (`mergeScores`): namespaced by its layer, or unchanged for a lone source.
+ */
+export function mergedId(id: string, layer: number, count: number): string {
+  return count === 1 ? id : `L${layer}:${id}`;
+}
+
+/**
  * Merge several Scores into one, namespacing each layer's track and note ids by
  * its layer index so identities never collide, and unioning annotations (with
  * their targets remapped to the namespaced note ids). Sources stay independent
@@ -393,7 +401,7 @@ export function mergeScores(scores: Score[]): Score {
   }
 
   scores.forEach((s, layer) => {
-    const ns = (id: string) => `L${layer}:${id}`;
+    const ns = (id: string) => mergedId(id, layer, scores.length);
     for (const t of s.tracks) out.tracks.push({ ...t, id: ns(t.id) });
     for (const n of s.notes)
       out.notes.push({ ...n, id: ns(n.id), track: ns(n.track) });

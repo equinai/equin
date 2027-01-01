@@ -692,6 +692,7 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
   - Exempted by:
     - `apps/mail/providers/gmail` (0 debt)
     - `apps/pages/page-tree` (0 debt)
+    - `apps/sonata/notation/engraver` (0 debt)
     - `apps/sonata/playback-history` (0 debt)
     - `apps/sonata/rich/key-mode` (0 debt)
     - `apps/sonata/rich/swing` (0 debt)
