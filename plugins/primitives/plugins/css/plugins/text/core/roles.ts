@@ -212,5 +212,9 @@ export interface RolePart {
    *  label's). An axis it does not name, or absent: an unset token takes
    *  `fallback` / `role`. */
   follows?: Partial<Pick<RolePart, "role" | "emphasis" | "family">>;
-  fallback: PickRung;
+  /** The rung an unset role draws; `none`: no rung — the words keep the
+   *  type around them (a part drawn at several sites, each of its own size).
+   *  Never spelled `inherit`: as a custom property's whole value that keyword
+   *  would take an outer pick's rung. */
+  fallback: PickRung | "none";
 }

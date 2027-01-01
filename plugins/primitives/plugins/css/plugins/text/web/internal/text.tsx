@@ -169,7 +169,8 @@ interface TextBaseProps extends React.HTMLAttributes<HTMLElement> {
  *   family; `RolePart`, text core), applied by the role-pick class: the text
  *   element copies the tokens into the generic vars (`rolePickScope`; on a
  *   box-less wrapper instead in an engine without CSS `if()`) and carries the
- *   fallback rung plus `role-pick` (`role-pick.ts`). Compacts at `xs` like
+ *   fallback rung (none for a part that falls back to the type it stands in)
+ *   plus `role-pick` (`role-pick.ts`). Compacts at `xs` like
  *   `variant`.
  */
 export type TextProps = TextBaseProps &

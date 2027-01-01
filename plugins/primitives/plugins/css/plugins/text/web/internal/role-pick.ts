@@ -4,7 +4,6 @@ import {
   CSS_IF_SUPPORTS,
   ROLE_PICK_CLASS,
   ROLE_PICK_COMPACT_CLASS,
-  type PickRung,
   type RolePart,
 } from "../../core";
 
@@ -70,7 +69,9 @@ const roleStepVar = defineScriptVar({
 });
 
 /** The fallback rung itself: what an unset scope (no `--role-pick`) draws. */
-const FALLBACK_CLASS: Record<PickRung, string> = {
+const FALLBACK_CLASS: Record<RolePart["fallback"], string> = {
+  // No rung: every declaration of the picker answers the cascade's own value.
+  none: "",
   display: "text-display",
   headline: "text-headline",
   title: "text-title",
@@ -87,7 +88,8 @@ const FALLBACK_CLASS: Record<PickRung, string> = {
   "3xs": "text-3xs",
 };
 
-const FALLBACK_COMPACT_CLASS: Record<PickRung, string> = {
+const FALLBACK_COMPACT_CLASS: Record<RolePart["fallback"], string> = {
+  none: "",
   display: "text-display-compact",
   headline: "text-headline-compact",
   title: "text-title-compact",
@@ -110,17 +112,22 @@ const FALLBACK_COMPACT_CLASS: Record<PickRung, string> = {
  * (a header row's cells): put `rolePickScope(part)` on it or an ancestor, and
  * this on the element.
  */
-export function rolePickClass(fallback: PickRung, compact = false): string {
-  return compact
-    ? `${FALLBACK_COMPACT_CLASS[fallback]} ${ROLE_PICK_COMPACT_CLASS}`
-    : `${FALLBACK_CLASS[fallback]} ${ROLE_PICK_CLASS}`;
+export function rolePickClass(
+  fallback: RolePart["fallback"],
+  compact = false,
+): string {
+  const rung = (compact ? FALLBACK_COMPACT_CLASS : FALLBACK_CLASS)[fallback];
+  const picker = compact ? ROLE_PICK_COMPACT_CLASS : ROLE_PICK_CLASS;
+  return rung === "" ? picker : `${rung} ${picker}`;
 }
 
 /**
  * The style that copies a part's tokens into the generic vars the picker
  * classes read — spread on the text element or an ancestor of it. Every var
  * is always valid: an unset token falls back to the part's fallback rung (and
- * `role` emphasis / family), so a pick never inherits an outer one.
+ * `role` emphasis / family), so a pick never inherits an outer one. A part
+ * whose fallback is `none` names no rung there: its text keeps the type it
+ * stands in.
  */
 export function rolePickScope(part: RolePart): CSSProperties {
   // An unset own token takes the followed part's (when it is another token),

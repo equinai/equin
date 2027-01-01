@@ -826,6 +826,18 @@ interface GroupByRule {
 (`useGroupingRegistry().has`, published on the controls context because a
 `Setting`'s `isApplicable` is pure).
 
+**A field a view of the same source groups by is offered too**, whatever its
+type declares and even under `groupable: false` (`ReadyViewModel.viewGroupFields`: each view as declared — the
+committed row —, as saved and as drawn): the Group by panel marks the grouping
+in effect, and a view can take back the one it was shipped with. Two limits:
+a live source still offers only what it can lower (`liveGroupLowering`), and a
+view the user made has no committed row, so a grouping only it had is gone
+once it is left. So a view
+authored grouped by a plain text field needs no `groupable: true`; that flag is
+for offering a field no view groups by. The controls context's
+`groupableField` is the one answer (the control's applicability, its list,
+`headingCanName`).
+
 `groupable: true` on a type without groupings uses **the identity grouping**
 (`web/internal/identity-grouping.ts`, `{ id: "value" }`: one section per distinct
 value, ordered by `compareValues`, a value the field has an option for — `options`
@@ -3349,7 +3361,7 @@ Body rendering is **show-all by default** (`properties`, not `primary`). For a
 ## Per-view visible fields (Properties)
 
 Body fields and order are per view: `properties?: PropertyEntry[] | null` in the
-`view` blob, entries `{ id, hidden?: true }`.
+`view` blob, entries `{ id, hidden?: true, hideWhenGrouped?: true, slot? }`.
 
 - **`null` / absent** → every field in schema order except `FieldDef.visible: false`;
   new fields auto-appear.
@@ -3357,6 +3369,14 @@ Body fields and order are per view: `properties?: PropertyEntry[] | null` in the
   the list doesn't name is **hidden, at the end of its band** (Notion parity). The
   first edit writes every field. Legacy `visibleFields: string[]` migrates via
   `visible-fields-to-properties` (`shared/view-migrations.ts`).
+- **`hideWhenGrouped`** → left out of the rows only while the group headings name
+  its value: the view is grouped by that field, one section per value
+  (`headingFieldOf`; a date by year or a multi-valued field names none, nor does any heading
+  while rows nest, attach or fold by a field: a row may then stand under
+  another's value). The host
+  settles it once (`settleProperties`); views and the placement take
+  `SettledPropertyEntry`, so a stored entry there is a type error. In the editor:
+  the "Show in…" page's "Hide when grouped by it" switch.
 
 ### `FieldDef.visible` — a field can be a dimension without being printed
 
@@ -3998,6 +4018,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DrawnPlaceMap`
     - `DrawnPlacesOptions`
     - `DrawnRows`
+    - `DrawnViewState`
     - `FieldCollectionRowRead`
     - `FieldDef`
     - `FieldGrouping`
@@ -4093,6 +4114,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `SectionsToolbarForms`
     - `SegmentedQuickFilter`
     - `SelectionConfig`
+    - `SettledPropertyEntry`
     - `Slot`
     - `SlotForm`
     - `SlotSpec`
@@ -4171,8 +4193,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `visibleSections`
     - `windowsSurface`
 - Cross-plugin:
-  - Uses tokens: 141 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×90
+  - Uses tokens: 143 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×92
     - `ui/tokens/density` ×17
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/categorical` ×10

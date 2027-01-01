@@ -26,6 +26,11 @@ import {
 import { useAppliedQuery } from "../internal/use-applied-query";
 import { setPrimarySort } from "../internal/sort-cycle";
 import { withFieldHidden } from "../internal/use-properties-controller";
+import {
+  headingFieldOf,
+  namesItsValue,
+  settleProperties,
+} from "../internal/settle-properties";
 import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
 import {
   isHostedToolbar,
@@ -58,6 +63,7 @@ import {
   type DataViewTally,
   type DataViewFoldedRows,
   type ViewRowDropConfig,
+  type DrawnViewState,
   type ViewState,
   type DataViewLiveRead,
   viewKeepOf,
@@ -1307,13 +1313,38 @@ function DataViewBodyInner<TRow>(
         `but it does not draw a row in several sections (\`placesRows\`${activeNests ? ", and it nests its rows" : ""}).`,
     );
   }
+  // A field a view of this source groups by is groupable by that very fact,
+  // whatever its type declares: a menu that left it out could not mark the
+  // grouping in effect, nor give it back once left.
+  const viewGroupFields = viewModel.viewGroupFields.get(
+    activeInstance.instance.source,
+  );
   const groupableField = useCallback(
     (field: FieldDef<unknown>): boolean =>
-      isGroupableField(field, groupingRegistry.has) &&
+      (isGroupableField(field, groupingRegistry.has) ||
+        (field.value !== undefined &&
+          viewGroupFields?.has(field.id) === true)) &&
       groupingRegistry
         .setFor(field.type ?? "text")
         .groupings.some((g) => offersGrouping(field, g)),
-    [groupingRegistry, offersGrouping],
+    [groupingRegistry, offersGrouping, viewGroupFields],
+  );
+
+  // Whether every row stands under the heading of its OWN value. Not a nested
+  // or attached row (it follows its parent's section), nor a member of a fold
+  // row (it joins the first one's): there the headings name no row's value.
+  const rowsUnderOwnHeading =
+    !activeNests && !activeAttaches && drawnFold?.by === undefined;
+  const headingCanName = useCallback(
+    (field: FieldDef<unknown>): boolean =>
+      rowsUnderOwnHeading &&
+      groupableField(field) &&
+      groupingRegistry
+        .setFor(field.type ?? "text")
+        .groupings.some(
+          (g) => offersGrouping(field, g) && namesItsValue(field, g),
+        ),
+    [rowsUnderOwnHeading, groupableField, groupingRegistry, offersGrouping],
   );
 
   // The paged read behind the rows, if any: a live source's own pages, or
@@ -1542,16 +1573,34 @@ function DataViewBodyInner<TRow>(
   );
   // Neutralize ONLY the server-owned dimensions (sort/filter/query already ran in
   // SQL). `properties` is display-only — it never touches the query — so the
-  // `...activeState` spread deliberately PRESERVES it so the views still honor
-  // Properties on the live path.
+  // views honor Properties on the live path too, settled for the grouping in
+  // effect: a `hideWhenGrouped` field is decided here, once for every view.
   const serverOrdered = origin != null;
-  const effectiveState = useMemo<ViewState>(
-    () =>
-      serverOrdered
-        ? { ...appliedState, sort: [], filter: null, query: "", fold }
-        : { ...appliedState, fold },
-    [serverOrdered, appliedState, fold],
+  const headingField = headingFieldOf(
+    activeSupportsGroupBy && rowsUnderOwnHeading
+      ? activeState.groupBy
+      : undefined,
+    fields as FieldDef<unknown>[],
+    groupingRegistry.resolve,
   );
+  // On its own: the rest of the state changes with every row expanded, and the
+  // views place their fields by this list's identity.
+  const properties = useMemo(
+    () => settleProperties(activeState.properties, headingField),
+    [activeState.properties, headingField],
+  );
+  const effectiveState = useMemo<DrawnViewState>(() => {
+    return serverOrdered
+      ? {
+          ...appliedState,
+          properties,
+          sort: [],
+          filter: null,
+          query: "",
+          fold,
+        }
+      : { ...appliedState, properties, fold };
+  }, [serverOrdered, appliedState, properties, fold]);
   // What renders in place of the view, if anything: server error > failed
   // read > failed field > loading > pending field > the view (see
   // `resolveBodyState`).
@@ -2303,12 +2352,14 @@ function DataViewBodyInner<TRow>(
           activeState,
           viewModel,
           activeSupportsGroupBy,
+          headingField,
           activeSupportsFold,
           activeFoldsBy:
             activeSupportsFold && activeInstance.viewType.foldsBy === true,
           placement,
           activeSlots: activeInstance.viewType.slots,
           groupableField,
+          headingCanName,
           offersGrouping,
           groupSort,
           activeSupportsSort,

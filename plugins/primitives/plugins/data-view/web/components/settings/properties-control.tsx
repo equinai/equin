@@ -1,4 +1,4 @@
-import { Fragment, useCallback, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, type ReactNode } from "react";
 import {
   SLOTS,
   type FieldDef,
@@ -21,6 +21,7 @@ import {
   type PropertiesController,
   type PropertyItem,
 } from "../../internal/use-properties-controller";
+import { settleProperties } from "../../internal/settle-properties";
 import { usePlacement, usePropertyBands } from "../../internal/use-placement";
 import { FieldSections } from "../../internal/field-sections";
 import {
@@ -54,7 +55,8 @@ const NO_SLOTS: ViewSlots = {};
  * Which fields the active view's Properties list switches on, in words — the
  * promoted Properties trigger's tooltip and labelled value ("4 of 9 shown");
  * `null` while the view has no list of its own (the schema's default set).
- * Counts the list's unhidden entries the schema still declares, each id once
+ * Counts the entries the rows draw under the grouping in effect that the
+ * schema still declares, each id once
  * — a field the list does not name is hidden (`ViewState.properties`). A
  * slotted view may still leave a switched-on field undrawn (no slot takes
  * it: `resolvePlacement`), which needs field kinds this pure read has not.
@@ -63,7 +65,7 @@ const NO_SLOTS: ViewSlots = {};
 export function describeProperties(
   ctx: DataViewControlsContextValue,
 ): string | null {
-  const list = ctx.activeState.properties;
+  const list = settleProperties(ctx.activeState.properties, ctx.headingField);
   if (list == null) return null;
   const declared = new Set(ctx.fields.map((f) => f.id));
   const shown = new Set(
@@ -118,6 +120,7 @@ export function PropertiesControl(): ReactNode {
     viewModel,
     placement: spec,
     activeSlots,
+    headingField,
   } = useDataViewControls();
 
   const setProperties = useCallback(
@@ -129,20 +132,20 @@ export function PropertiesControl(): ReactNode {
     fields,
     activeState.properties ?? null,
     setProperties,
+    headingField,
+  );
+  const settled = useMemo(
+    () => settleProperties(activeState.properties, headingField),
+    [activeState.properties, headingField],
   );
   // Where the active view draws each field — the bands, when it places fields
   // by slot. Read unconditionally (a hook), over no slots for a view without.
-  const placed = usePlacement(
-    fields,
-    activeState.properties,
-    spec,
-    activeSlots ?? NO_SLOTS,
-  );
+  const placed = usePlacement(fields, settled, spec, activeSlots ?? NO_SLOTS);
   // The band each row is listed under: a hidden field keeps the band it would
   // be drawn in, so hiding it toggles its state in place.
   const bands = usePropertyBands(
     fields,
-    activeState.properties,
+    settled,
     spec,
     activeSlots ?? NO_SLOTS,
     placed,
@@ -244,6 +247,11 @@ function PropertyRows({
           {() => (
             <ControlPanel.Row
               inactive={!item.visible}
+              hint={
+                !item.visible && !item.hidden
+                  ? "Named by the group headings"
+                  : undefined
+              }
               onSelect={() => controller.toggle(item.field.id)}
               // The eye keeps the trailing edge either way: a shown field's
               // waits for the hover after "Show in…", a hidden field's rests.
@@ -267,7 +275,7 @@ function PropertyRows({
               }
             >
               {item.field.label}
-              {!item.visible && <span className="sr-only"> (hidden)</span>}
+              {item.hidden && <span className="sr-only"> (hidden)</span>}
             </ControlPanel.Row>
           )}
         </SortableItem>
@@ -317,8 +325,15 @@ function MoveToSlotButton({ field }: { field: FieldDef<unknown> }): ReactNode {
  * from the click, not from now.
  */
 function SlotPicker({ fieldId }: { fieldId: string }): ReactNode {
-  const { fields, activeState, activeViewId, viewModel, activeSlots } =
-    useDataViewControls();
+  const {
+    fields,
+    activeState,
+    activeViewId,
+    viewModel,
+    activeSlots,
+    headingField,
+    headingCanName,
+  } = useDataViewControls();
   const { pop } = usePanelStack();
   const setProperties = useCallback(
     (entries: PropertyEntry[] | null) =>
@@ -329,6 +344,7 @@ function SlotPicker({ fieldId }: { fieldId: string }): ReactNode {
     fields,
     activeState.properties ?? null,
     setProperties,
+    headingField,
   );
   const item = controller.items.find((i) => i.field.id === fieldId);
   if (!item || activeSlots === undefined) return null;
@@ -336,7 +352,7 @@ function SlotPicker({ fieldId }: { fieldId: string }): ReactNode {
     controller.moveToSlot(fieldId, slot);
     pop();
   };
-  return (
+  const slotRows = (
     <ControlPanel.Section>
       <ControlPanel.Row
         select="radio"
@@ -358,5 +374,28 @@ function SlotPicker({ fieldId }: { fieldId: string }): ReactNode {
         ),
       )}
     </ControlPanel.Section>
+  );
+  return (
+    <>
+      {slotRows}
+      {/* Also where no picker offers the grouping: an authored view may be
+          grouped by the field, or carry the condition already. */}
+      {headingCanName(item.field) ||
+      fieldId === headingField ||
+      item.hideWhenGrouped ? (
+        <ControlPanel.Section>
+          <ControlPanel.Row
+            select="switch"
+            checked={item.hideWhenGrouped}
+            hint="A group heading already names it."
+            onSelect={() =>
+              controller.setHideWhenGrouped(fieldId, !item.hideWhenGrouped)
+            }
+          >
+            Hide when grouped by it
+          </ControlPanel.Row>
+        </ControlPanel.Section>
+      ) : null}
+    </>
   );
 }

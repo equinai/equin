@@ -138,6 +138,12 @@ export interface ReadyViewModel {
    *  view set up without). Throws while that is not known
    *  (`filterAsPresetFor` → `null`). */
   resetFilter: (id: string) => void;
+  /** Per source (`instance.source`), the fields its views group by — as
+   *  declared, as saved, or as drawn now. The Group-by control offers them
+   *  to that source's views whatever their type says, so a shipped grouping
+   *  is marked, can be left, and picked again. Never across sources: a field
+   *  id means another column there. */
+  viewGroupFields: ReadonlyMap<string | undefined, ReadonlySet<string>>;
   /** The working-copy actions (save / discard / restore / save as new), or
    *  `null` when the surface does not draft its edits. */
   drafts: ViewDrafts | null;
@@ -616,6 +622,22 @@ export function useDataViewModel(
     ),
     deriveFilterAsPreset,
   );
+  const viewGroupFields = useMemo(() => {
+    const bySource = new Map<string | undefined, Set<string>>();
+    for (const { instance } of core.instances) {
+      const ids = bySource.get(instance.source) ?? new Set<string>();
+      bySource.set(instance.source, ids);
+      for (const view of [
+        presetViewFor?.(instance.id),
+        core.savedViewFor(instance.id),
+        core.viewFor(instance.id),
+      ]) {
+        const rule = readGroupBy(viewForSchema(view, schemaKey));
+        if (rule !== undefined) ids.add(rule.fieldId);
+      }
+    }
+    return bySource;
+  }, [core, presetViewFor, schemaKey]);
   const resetFilter = useCallback(
     (id: string) => {
       if (presetViewFor === null) {
@@ -751,6 +773,7 @@ export function useDataViewModel(
       actions,
       dirtyFor: core.dirtyFor,
       filterAsPresetFor,
+      viewGroupFields,
       resetFilter,
       drafts: core.drafts,
       homeViewId,
@@ -764,6 +787,7 @@ export function useDataViewModel(
       renamingId,
       stateFor,
       filterAsPresetFor,
+      viewGroupFields,
       resetFilter,
       setSort,
       setSortRules,

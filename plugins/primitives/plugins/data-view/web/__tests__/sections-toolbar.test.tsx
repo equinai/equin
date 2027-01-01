@@ -209,6 +209,7 @@ function model(
     },
     dirtyFor: fakeViewGetter(() => false),
     filterAsPresetFor: fakeViewGetter(() => true),
+    viewGroupFields: new Map(),
     resetFilter: () => {},
     drafts: null,
     homeViewId: null,

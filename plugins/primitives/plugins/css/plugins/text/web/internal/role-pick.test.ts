@@ -18,6 +18,11 @@ describe("rolePickClass", () => {
     expect(rolePickClass("2xs", true)).toBe("text-2xs role-pick-compact");
   });
 
+  it("is the picker class alone for a part with no fallback rung", () => {
+    expect(rolePickClass("none")).toBe("role-pick");
+    expect(rolePickClass("none", true)).toBe("role-pick-compact");
+  });
+
   it("never emits a per-element style query", () => {
     for (const fallback of PICK_RUNGS)
       for (const compact of [false, true])
@@ -40,6 +45,17 @@ describe("rolePickScope", () => {
       "--role-family": "var(--card-title-family, role)",
       "--role-step": "ambient",
     } as never);
+  });
+
+  it("names no rung when the part falls back to none", () => {
+    expect(
+      rolePickScope({
+        role: "--a-role",
+        emphasis: "--a-emphasis",
+        family: "--a-family",
+        fallback: "none",
+      }),
+    ).toMatchObject({ "--role-pick": "var(--a-role, none)" });
   });
 
   it("copies the part's step token, defaulting to ambient", () => {

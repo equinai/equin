@@ -4,7 +4,7 @@ import type {
   FieldDef,
   FieldOption,
   PlacementSpec,
-  PropertyEntry,
+  SettledPropertyEntry,
   Slot,
   ViewSlots,
 } from "../../core";
@@ -56,7 +56,7 @@ function isStateOption(option: FieldOption): boolean {
  */
 export function usePlacement<TRow>(
   fields: readonly FieldDef<TRow>[],
-  properties: readonly PropertyEntry[] | null | undefined,
+  properties: readonly SettledPropertyEntry[] | null | undefined,
   spec: PlacementSpec,
   viewSlots: ViewSlots,
 ): Placement<TRow> {
@@ -74,7 +74,7 @@ export function usePlacement<TRow>(
  */
 export function usePropertyBands<TRow>(
   fields: readonly FieldDef<TRow>[],
-  properties: readonly PropertyEntry[] | null | undefined,
+  properties: readonly SettledPropertyEntry[] | null | undefined,
   spec: PlacementSpec,
   viewSlots: ViewSlots,
   placed: Placement<TRow>,

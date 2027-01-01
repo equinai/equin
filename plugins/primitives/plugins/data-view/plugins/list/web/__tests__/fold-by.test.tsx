@@ -8,7 +8,7 @@ import {
   foldGroupExpandKey,
   HELD_ROW_KEYS_ATTR,
   type DataViewFoldedRows,
-  type ViewState,
+  type DrawnViewState,
 } from "@plugins/primitives/plugins/data-view/core";
 import {
   type DataViewFoldGroup,
@@ -48,7 +48,7 @@ const ROWS: Row[] = [
   { id: "e", bundle: "code", needsYou: false },
 ];
 
-const STATE: ViewState = {
+const STATE: DrawnViewState = {
   sort: [],
   query: "",
   filter: null,

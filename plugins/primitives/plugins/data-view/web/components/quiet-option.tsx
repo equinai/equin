@@ -9,6 +9,7 @@ import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import { DATA_VIEW_ROW_TERM_PICK } from "@plugins/ui/plugins/tokens/plugins/data-view/core";
 import type { FieldOption } from "../../core";
 
 /** A variant's ink as a dot fill — a status tone's is the status dot's own
@@ -43,7 +44,8 @@ const VARIANT_DOT: Record<BadgeVariant, string> = {
  * chip`): the same dot and label inside a hairline box
  * (`rowTermChipBorder` / `Radius` / `PadX` / `Ink`), the dot dropped under
  * `rowTermChipDot: hide` — never the table's filled chip. Read by style
- * query, so the default (`dot`) draws exactly the run above.
+ * query, so the default (`dot`) draws exactly the run above. The words' type
+ * is the theme's `rowTerm` pick, by default the line's own.
  */
 export function QuietOption({
   option,
@@ -73,7 +75,9 @@ export function QuietOption({
         )}
         style={style}
       />
-      <Text title={option?.hint}>{label}</Text>
+      <Text pick={DATA_VIEW_ROW_TERM_PICK} title={option?.hint}>
+        {label}
+      </Text>
     </Line>
   );
 }

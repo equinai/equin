@@ -52,6 +52,7 @@ export function GroupByControl(): ReactNode {
     activeViewId,
     viewModel,
     activeSupportsGroupBy,
+    groupableField,
     offersGrouping,
   } = useDataViewControls();
 
@@ -59,6 +60,7 @@ export function GroupByControl(): ReactNode {
     fields,
     activeState.groupBy ?? null,
     (rule) => viewModel.setGroupBy(activeViewId, rule),
+    groupableField,
     offersGrouping,
   );
 

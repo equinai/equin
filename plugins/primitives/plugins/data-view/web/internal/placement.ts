@@ -6,7 +6,7 @@ import {
   orderFieldsBySection,
   type FieldDef,
   type PlacementSpec,
-  type PropertyEntry,
+  type SettledPropertyEntry,
   type Slot,
   type SlotForm,
   type ViewSlots,
@@ -44,8 +44,8 @@ export interface PlacementInput<TRow> {
   viewSlots: ViewSlots;
   /** The surface's say: recipe, pins, emphasis. */
   spec: PlacementSpec;
-  /** The view's Properties list (`ViewState.properties`). */
-  properties: readonly PropertyEntry[] | null | undefined;
+  /** The view's Properties list, settled (`settleProperties`). */
+  properties: readonly SettledPropertyEntry[] | null | undefined;
 }
 
 /** Kinds a title may be promoted from when the schema names no identity. */
@@ -319,7 +319,7 @@ export function propertyBands<TRow>(
   for (const slot of SLOTS) {
     for (const f of placed.slots[slot]) bands.set(f.id, slot);
   }
-  const entries = (shownId: string): PropertyEntry[] =>
+  const entries = (shownId: string): SettledPropertyEntry[] =>
     items.map((i) => ({
       id: i.field.id,
       ...(i.visible || i.field.id === shownId ? {} : { hidden: true as const }),

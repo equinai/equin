@@ -1,7 +1,7 @@
 import {
   orderFieldsBySection,
   type FieldDef,
-  type PropertyEntry,
+  type SettledPropertyEntry,
 } from "../../core";
 
 /**
@@ -28,7 +28,7 @@ import {
  */
 export function resolveBodyFields<TRow>(
   fields: FieldDef<TRow>[],
-  properties: readonly PropertyEntry[] | null | undefined,
+  properties: readonly SettledPropertyEntry[] | null | undefined,
 ): FieldDef<TRow>[] {
   if (properties == null) {
     // Already band-ordered: the schema is the host's own fields followed by each

@@ -214,62 +214,6 @@
   ],
   "decisions": [
     {
-      "on": "pair",
-      "kind": "primitive-gap",
-      "task": "task-1797983949-rkgj5r",
-      "reason": "the list row's trailing chips: no theme setting for the slots' type or box",
-      "area": "main",
-      "parts": [
-        "Asian",
-        "Funk",
-        "Rap",
-        "Commerciale",
-        "Musical",
-        "JKpop",
-        "Francais"
-      ],
-      "aspect": "shape",
-      "against": ["a box (border 1, radius 6) → no box"],
-      "tried": [
-        {
-          "part": "primitives/data-view",
-          "lacks": "no setting for the box of a list row's trailing chip"
-        },
-        {
-          "setting": "--toolbar-rule-bottom",
-          "lacks": "draws the rule under the toolbar, not a chip's box"
-        }
-      ]
-    },
-    {
-      "on": "pair",
-      "kind": "primitive-gap",
-      "task": "task-1797983949-rkgj5r",
-      "reason": "the list row's chips: no theme setting for the slots' type (11px in the mock)",
-      "area": "main",
-      "parts": [
-        "Asian",
-        "Funk",
-        "Rap",
-        "Commerciale",
-        "Musical",
-        "JKpop",
-        "Francais"
-      ],
-      "aspect": "type",
-      "against": ["size 11 → 14, line height 13 → 17"],
-      "tried": [
-        {
-          "part": "primitives/data-view",
-          "lacks": "no setting for the type of a list row's trailing chip"
-        },
-        {
-          "setting": ["--font-scale", "--font-size-body", "--line-height-body"],
-          "lacks": "the whole app's body text: moving it for the chip moves every other body text"
-        }
-      ]
-    },
-    {
       "on": "value",
       "kind": "primitive-gap",
       "task": "task-1797987845-sqtolq",

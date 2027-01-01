@@ -74,6 +74,7 @@ function Harness({ initial }: { initial?: GroupByRule }): ReactNode {
       },
     },
     activeSupportsGroupBy: true,
+    groupableField: () => true,
     offersGrouping: () => true,
     groupSort:
       choices === null ? null : resolveGroupSort(groupBy?.sort, choices),

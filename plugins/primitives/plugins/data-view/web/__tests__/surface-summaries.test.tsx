@@ -183,6 +183,16 @@ describe("describeProperties (the promoted Properties trigger's words)", () => {
       ),
     ).toBe("1 of 3 shown");
   });
+
+  it("leaves out a field the group headings name", () => {
+    const properties = [{ id: "a" }, { id: "b", hideWhenGrouped: true }];
+    const words = (headingField: string | null) =>
+      describeProperties(
+        ctx({ fields, headingField, activeState: { properties } } as never),
+      );
+    expect(words("b")).toBe("1 of 3 shown");
+    expect(words(null)).toBe("2 of 3 shown");
+  });
 });
 
 // ── sectionSummary ───────────────────────────────────────────────────────

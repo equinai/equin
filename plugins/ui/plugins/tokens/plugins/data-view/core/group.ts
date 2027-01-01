@@ -892,6 +892,11 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   // The frame's own fill behind its picture (`bg-muted`), and its hairline
   // on the card's hover (default: the resting one).
   coverFill: { default: "var(--muted)", label: "Cover fill" },
+  // The tile of a record without a picture (an `icon` cover): its fill, over
+  // the frame's own, and its glyph. Unset (`initial`), the accent's tint and
+  // ink, read at the tile.
+  coverIconFill: { default: "initial", label: "Cover icon fill" },
+  coverIconInk: { default: "initial", label: "Cover icon ink" },
   coverRingHover: { default: "var(--cover-ring)", label: "Cover ring (hover)" },
   coverHoverFilter: { default: "none", label: "Cover hover filter" },
   // The primary action over the cover: its size (unset = the action's own)
@@ -1082,6 +1087,23 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     label: "Row term form",
     values: ["dot", "chip"] as const,
   },
+  // A term's words. The role unset (`initial`): the type of the line it sits
+  // in, as it always was.
+  rowTermRole: {
+    default: "initial",
+    label: "Row term type role",
+    values: PICK_RUNGS,
+  },
+  rowTermEmphasis: {
+    default: "role",
+    label: "Row term emphasis",
+    values: PICK_EMPHASES,
+  },
+  rowTermFamily: {
+    default: "role",
+    label: "Row term family",
+    values: PICK_FAMILIES,
+  },
   rowTermChipBorder: {
     default: "var(--border)",
     label: "Row term chip border",
@@ -1151,6 +1173,19 @@ export const DATA_VIEW_ACTIVE_CHIP_PICK: RolePart = {
   ...DATA_VIEW_PICKS.viewChip,
   emphasis: tokenVarName("viewChipActiveEmphasis"),
   follows: DATA_VIEW_PICKS.viewChip,
+};
+
+/**
+ * A row term's words (`QuietOption`): its own pick, or while `rowTermRole` is
+ * unset the type of the line it sits in — a title's, a subtitle run's, a
+ * trailing slot's.
+ */
+export const DATA_VIEW_ROW_TERM_PICK: RolePart = {
+  role: tokenVarName("rowTermRole"),
+  emphasis: tokenVarName("rowTermEmphasis"),
+  family: tokenVarName("rowTermFamily"),
+  step: tokenVarName("pickStep"),
+  fallback: "none",
 };
 
 /**

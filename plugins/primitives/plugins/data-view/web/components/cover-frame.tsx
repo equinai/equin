@@ -162,7 +162,8 @@ const COVER_RING: OverRing = {
 
 /**
  * THE cover frame — one fixed shape per size, whatever the content: an image
- * (`object-cover`, decoded off the main thread), an icon on a tint, an
+ * (`object-cover`, decoded off the main thread), an icon on a tint (the
+ * theme's `coverIconFill` / `coverIconInk`, default the accent's), an
  * arbitrary node clipped to the frame, or nothing (the tint alone). The frame
  * owns the corners, its fill (`coverFill`), the hairline ring (drawn over the
  * content, `coverRing` ink, `coverRingHover` on the card's hover) and the
@@ -204,7 +205,7 @@ export function CoverFrame({
       ) : content.kind === "icon" ? (
         <Center
           className={cn(
-            "size-full bg-primary/10 text-primary-text",
+            "size-full bg-cover-icon-fill text-cover-icon-ink",
             CONTENT[size],
           )}
         >

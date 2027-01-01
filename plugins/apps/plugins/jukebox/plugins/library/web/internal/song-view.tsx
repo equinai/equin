@@ -248,7 +248,10 @@ export function SongView({
               ? searchSongsSource
               : searchSongsSource.scoped({ where: filter.where })
             : savedViewSources[filter.viewId].scoped({ where: filter.where });
-  const overrides = useSongFieldOverrides();
+  const overrides = useSongFieldOverrides({
+    // An artist's page holds one artist: grouping it by artist splits nothing.
+    groupByArtist: filter.kind !== "artist",
+  });
   const { nowPlayingSongId } = useJukeboxPlayer();
   return (
     <SongScopeProvider value={songScope}>
@@ -357,7 +360,7 @@ function genreFieldOptions(tags: readonly JukeboxTag[]): FieldOption[] {
  * original title (the song's free-form text, hidden by default) is edited in
  * place; clearing it stores none.
  */
-function useSongFieldOverrides() {
+function useSongFieldOverrides({ groupByArtist }: { groupByArtist: boolean }) {
   const artists = useJukeboxArtists();
   const { mutateAsync: updateSong } = useUpdateSong();
   const shape = useLive(jukeboxLibraryShape);
@@ -374,8 +377,9 @@ function useSongFieldOverrides() {
   return useMemo(
     () =>
       fieldOverrides(jukeboxSongs, {
-        // The saved views group by both: offered, so a view can come back to it.
-        artist: { optionsResult: artistOptions, groupable: true },
+        // Plain text, so each says it can group: offered on every list, those
+        // no view groups by it (the search) included.
+        artist: { optionsResult: artistOptions, groupable: groupByArtist },
         // Grouped by genre, the groups follow the user's own tag order.
         genre: {
           optionsResult: genreOptions,
@@ -422,7 +426,7 @@ function useSongFieldOverrides() {
           },
         },
       }),
-    [artistOptions, genreOptions, updateSong],
+    [artistOptions, genreOptions, groupByArtist, updateSong],
   );
 }
 

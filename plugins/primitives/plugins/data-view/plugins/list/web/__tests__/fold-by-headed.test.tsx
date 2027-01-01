@@ -21,7 +21,7 @@ import {
 } from "@plugins/framework/plugins/web-sdk/core";
 import type {
   DataViewFoldMembersSource,
-  ViewState,
+  DrawnViewState,
 } from "@plugins/primitives/plugins/data-view/core";
 import type {
   DataViewRenderProps,
@@ -85,7 +85,7 @@ const c: Row = { id: "c", bundle: "code", head: false };
 const e: Row = { id: "e", bundle: "code", head: false };
 const d: Row = { id: "d", bundle: "news", head: true };
 
-const STATE: ViewState = {
+const STATE: DrawnViewState = {
   sort: [],
   query: "",
   filter: null,

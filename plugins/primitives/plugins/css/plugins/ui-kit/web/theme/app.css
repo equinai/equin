@@ -312,6 +312,12 @@
     --color-cover-ring: var(--cover-ring);
     --color-cover-ring-hover: var(--cover-ring-hover);
     --color-cover-fill: var(--cover-fill);
+    /* Unset (`initial`): the accent's tint and ink. */
+    --color-cover-icon-fill: var(
+      --cover-icon-fill,
+      color-mix(in oklab, var(--primary) 10%, transparent)
+    );
+    --color-cover-icon-ink: var(--cover-icon-ink, var(--primary-text));
     --color-cover-primary-fill: var(--cover-primary-fill);
     --color-cover-primary-ink: var(--cover-primary-ink);
     --color-pill-divider-ink: var(--pill-divider-ink);

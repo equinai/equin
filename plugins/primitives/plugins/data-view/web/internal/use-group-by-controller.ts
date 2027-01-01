@@ -6,7 +6,6 @@ import type {
   GroupByRule,
 } from "../../core";
 import { useGroupingRegistry } from "../grouping-slot";
-import { isGroupableField } from "./use-data-view-sections";
 
 export interface GroupByController<TRow> {
   /** The active group-by rule, or null when ungrouped. */
@@ -22,8 +21,8 @@ export interface GroupByController<TRow> {
    * the type does not have.
    */
   setField: (fieldId: string | null) => void;
-  /** Fields eligible to group by — those whose TYPE declares how it buckets,
-   *  plus anything opting in with `groupable: true` (see `isGroupableField`). */
+  /** Fields eligible to group by, as the host answers it
+   *  (`DataViewControlsContextValue.groupableField`). */
   groupableFields: FieldDef<TRow>[];
   /** The currently-active groupable field, or null. */
   activeField: FieldDef<TRow> | null;
@@ -45,15 +44,18 @@ export interface GroupByController<TRow> {
  * `viewModel.setGroupBy(activeViewId, …)` → `updateView({ groupBy }, { merge: true })`).
  *
  * It reads the `Grouping` registry itself rather than taking a predicate: it is
- * a hook, the registry read is a hook, and the two questions it asks the
- * registry ("which fields can group?" and "how does this one bucket?") must be
- * answered from the same contributions or the picker could offer a field whose
- * granularity band it then cannot draw.
+ * a hook, the registry read is a hook. It answers "how does this field
+ * bucket?"; "which fields can group?" is the host's (`groupableField`), read
+ * from the same contributions.
  */
 export function useGroupByController<TRow>(
   fields: FieldDef<TRow>[],
   groupBy: GroupByRule | null,
   setGroupBy: (rule: GroupByRule | null) => void,
+  /** Whether the view can be grouped by this field
+   *  (`DataViewControlsContextValue.groupableField`) — the host's one answer,
+   *  so the picker lists the field the view is already grouped by. */
+  groupableField: (field: FieldDef<TRow>) => boolean,
   /**
    * Whether the data origin can render this grouping of this field
    * (`DataViewControlsContextValue.offersGrouping`): a field none of whose
@@ -77,13 +79,8 @@ export function useGroupByController<TRow>(
     [registry, offersGrouping],
   );
   const groupableFields = useMemo(
-    () =>
-      fields.filter(
-        (f) =>
-          isGroupableField(f, registry.has) &&
-          offeredFor(f).groupings.length > 0,
-      ),
-    [fields, registry, offeredFor],
+    () => fields.filter(groupableField),
+    [fields, groupableField],
   );
 
   // A dangling groupBy (field removed) resolves to no active field, so the UI

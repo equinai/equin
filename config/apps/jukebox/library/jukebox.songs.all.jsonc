@@ -13,7 +13,7 @@
         // tags as chips, the date saved.
         "properties": [
           { "id": "title" },
-          { "id": "artist" },
+          { "id": "artist", "hideWhenGrouped": true },
           { "id": "tags" },
           { "id": "addedAt" },
           { "id": "playCount" },

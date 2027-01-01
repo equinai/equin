@@ -75,6 +75,7 @@ function model(activeId: string): ViewModel {
     setFilter: () => {},
     setGroupBy: () => {},
     setFold: () => {},
+    viewGroupFields: new Map(),
     setQuery: () => {},
     setExpanded: () => {},
     collapsedSectionsFor: fakeViewGetter(() => NO_COLLAPSED),

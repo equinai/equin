@@ -75,6 +75,9 @@ export interface DataViewControlsContextValue {
   viewModel: ReadyViewModel;
   /** Whether the active view supports group-by (false → group-by control hides). */
   activeSupportsGroupBy: boolean;
+  /** The field whose value every group heading names (`headingFieldOf`), or
+   *  `null` — what a `hideWhenGrouped` property is left out under. */
+  headingField: string | null;
   /** Whether the active view draws fold lines (false → the fold setting hides). */
   activeSupportsFold: boolean;
   /** Whether the active view draws fold rows (`foldsBy`) — the fold setting
@@ -87,12 +90,16 @@ export interface DataViewControlsContextValue {
   activeSlots: ViewSlots | undefined;
   /**
    * Can the view be grouped by this field — its type buckets it
-   * (`isGroupableField` over the `Grouping` slot) AND at least one of its
+   * (`isGroupableField` over the `Grouping` slot) or a view of its source
+   * groups by it (`ReadyViewModel.viewGroupFields`), AND at least one of its
    * groupings is {@link offersGrouping offered}? The group-by setting's
    * `isApplicable` is a pure function and cannot read a slot itself, so the
    * host resolves it once here.
    */
   groupableField: (field: FieldDef<unknown>) => boolean;
+  /** Could the active view's group headings name this field's value whole, so
+   *  its rows need not (`PropertyEntry.hideWhenGrouped`)? */
+  headingCanName: (field: FieldDef<unknown>) => boolean;
   /**
    * Is this grouping of this field offered? Always in memory; under a live
    * source only a pair that lowers (`liveGroupLowering`: server sections, an
@@ -188,11 +195,13 @@ export function DataViewControlsProvider({
   activeState,
   viewModel,
   activeSupportsGroupBy,
+  headingField,
   activeSupportsFold,
   activeFoldsBy,
   placement,
   activeSlots,
   groupableField,
+  headingCanName,
   offersGrouping,
   groupSort,
   activeSupportsSort,
@@ -216,11 +225,13 @@ export function DataViewControlsProvider({
       activeState,
       viewModel,
       activeSupportsGroupBy,
+      headingField,
       activeSupportsFold,
       activeFoldsBy,
       placement,
       activeSlots,
       groupableField,
+      headingCanName,
       offersGrouping,
       groupSort,
       activeSupportsSort,
@@ -243,11 +254,13 @@ export function DataViewControlsProvider({
       activeState,
       viewModel,
       activeSupportsGroupBy,
+      headingField,
       activeSupportsFold,
       activeFoldsBy,
       placement,
       activeSlots,
       groupableField,
+      headingCanName,
       offersGrouping,
       groupSort,
       activeSupportsSort,

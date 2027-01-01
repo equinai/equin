@@ -10,10 +10,11 @@
       "view": {
         "type": "list",
         // The prototype's row under an artist's heading: the still, the
-        // title, the tags as chips, the date saved. The heading names the
-        // artist.
+        // title, the tags as chips, the date saved. The artist is named
+        // under the title unless a heading does.
         "properties": [
           { "id": "title" },
+          { "id": "artist", "hideWhenGrouped": true },
           { "id": "tags" },
           { "id": "addedAt" },
           { "id": "playCount" },

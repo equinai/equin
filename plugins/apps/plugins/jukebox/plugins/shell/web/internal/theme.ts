@@ -448,6 +448,7 @@ const dataView = dataViewGroup.fragment(
     listSlotGap: "0.875rem",
     listTimeInk: c.ink3,
     rowTermForm: "chip",
+    rowTermRole: "tag",
     rowTermChipBorder: c.line,
     rowTermChipRadius: "0.375rem",
     rowTermChipPadX: "0.4375rem",
@@ -464,6 +465,9 @@ const dataView = dataViewGroup.fragment(
     cardSubtitleGap: "2px",
     cardSubtitleInk: c.ink3,
     coverFill: c.raised,
+    // `.ph`: a faint note on the raised tone.
+    coverIconFill: c.raised,
+    coverIconInk: c.ink3,
     coverRing: "transparent",
     coverAspect: "16 / 9",
     coverLift: "0px",

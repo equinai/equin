@@ -3,7 +3,7 @@ import type { FieldKind } from "@plugins/fields/core";
 import type {
   FieldDef,
   PlacementSpec,
-  PropertyEntry,
+  SettledPropertyEntry,
   ViewSlots,
 } from "../../core";
 import {
@@ -34,7 +34,7 @@ const LIST: ViewSlots = {
 function place(
   fields: F[],
   spec: PlacementSpec = {},
-  opts: { slots?: ViewSlots; properties?: PropertyEntry[] } = {},
+  opts: { slots?: ViewSlots; properties?: SettledPropertyEntry[] } = {},
 ) {
   const p = resolvePlacement<Row>({
     fields,

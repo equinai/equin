@@ -1003,10 +1003,11 @@ interface FieldDefBase<TRow> {
   /** Default: true when `value` is present. */
   sortable?: boolean;
   /**
-   * Whether rows may be partitioned into sections by this field (the group-by
-   * picker lists groupable fields only). Default: true when the field's type
-   * declares a grouping (`DataViewSlots.Grouping`), false otherwise —
-   * mirroring how `sortable` defaults off `value`.
+   * Whether the group-by picker offers this field. Default: true when the
+   * field's type declares a grouping (`DataViewSlots.Grouping`), false
+   * otherwise — mirroring how `sortable` defaults off `value`. A scalar field
+   * a view of the same source groups by is offered whatever this says, an
+   * explicit `false` included: the picker marks the grouping in effect.
    *
    * A multi-valued field (`values`) is groupable only with `groupable: true`:
    * grouped, a row sits in EVERY section of its values (none: the "None"
@@ -1154,9 +1155,23 @@ export interface FilterPreset {
 export interface PropertyEntry {
   id: string;
   hidden?: true;
+  /** Left out of the rows while a group heading already names the field's
+   *  value: the view is grouped by this field, one section per value. Under
+   *  any other grouping, or none, the field is drawn. */
+  hideWhenGrouped?: true;
   /** The slot the user moved the field to (View settings → Properties), over
    *  the surface's placement. Absent = where the surface puts it. */
   slot?: Slot;
+}
+
+/**
+ * A {@link PropertyEntry} settled for the grouping in effect
+ * (`settleProperties`): `hideWhenGrouped` is answered, so `hidden` alone says
+ * whether the field is drawn. What the placement and every view take — a
+ * stored entry, whose condition is still open, is a type error there.
+ */
+export interface SettledPropertyEntry extends PropertyEntry {
+  hideWhenGrouped?: undefined;
 }
 
 export interface ViewState {
@@ -1213,6 +1228,12 @@ export interface ViewState {
   nesting?: Nesting;
   /** Local expand state for hierarchical views lacking server-persisted expansion. */
   expanded?: Record<string, boolean>;
+}
+
+/** A {@link ViewState} as a view draws it: its Properties list settled for the
+ *  grouping in effect ({@link SettledPropertyEntry}). */
+export interface DrawnViewState extends ViewState {
+  properties?: SettledPropertyEntry[] | null;
 }
 
 /**
@@ -1902,8 +1923,9 @@ export interface DataViewRenderProps<TRow> {
   rows: readonly TRow[];
   fields: FieldDef<TRow>[];
   rowKey: (row: TRow, index: number) => string;
-  /** This view's own state. */
-  state: ViewState;
+  /** This view's own state, its Properties list settled for the grouping in
+   *  effect. */
+  state: DrawnViewState;
   /**
    * null→asc→desc→null cycle; writes THIS view's sort only. Throws for a field
    * outside `sortHeader.sortable` — a rule this list cannot sort by would

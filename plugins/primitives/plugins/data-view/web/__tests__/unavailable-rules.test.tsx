@@ -163,6 +163,7 @@ function renderView(opts: {
     setActiveView: () => {},
     drafts: null,
     filterAsPresetFor: fakeViewGetter(() => false),
+    viewGroupFields: new Map(),
     resetFilter: () => {},
     homeViewId: null,
     stateFor: fakeViewGetter(() => state),

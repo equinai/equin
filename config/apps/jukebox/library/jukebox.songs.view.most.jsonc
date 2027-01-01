@@ -10,7 +10,7 @@
         "type": "list",
         "properties": [
           { "id": "title" },
-          { "id": "artist" },
+          { "id": "artist", "hideWhenGrouped": true },
           { "id": "tags" },
           { "id": "playCount" },
           { "id": "lastPlayedAt" }

@@ -85,7 +85,9 @@ consumer must account for that.
   (the row's own gap plus `listSubtitleLeadGap`, `w-list-subtitle-lead`;
   0px). The run's own terms keep their middots.
 - **Row terms** (`QuietOption`, a row view's tags and statuses):
-  `rowTermForm` dot|chip (dot), the chip's `rowTermChipBorder`,
+  `rowTermForm` dot|chip (dot), the words' pick `rowTermRole` / `Emphasis` /
+  `Family` (`DATA_VIEW_ROW_TERM_PICK`; the role unset = the type of the line
+  the term sits in), the chip's `rowTermChipBorder`,
   `rowTermChipRadius` (`rounded-row-term-chip`; `--radius-control-xs`),
   `rowTermChipPadX` (`px-row-term-chip`; xsm), `rowTermChipInk`
   (currentColor), `rowTermChipDot` show|hide (show).
@@ -106,6 +108,8 @@ consumer must account for that.
   `cardOpenSummaryPadX` (`px-card-open-summary`, the open card's summary
   line; unset `md`). Set them to ramp steps, never pixels.
 - **Cover**: `coverAspect` (`aspect-cover`, the gallery card's picture; 16 / 10),
+  `coverIconFill` / `coverIconInk` (`bg-cover-icon-fill` / `text-cover-icon-ink`;
+  the tile of a record without a picture; unset = the accent's tint and ink),
   `coverLift` (`translate-cover-lift`; `--spacing` × 0.5 = 0.125rem), `coverZoom`
   (`scale-cover-zoom`; 1), `coverHoverFilter` (`filter-cover-hover`; none),
   `coverPrimarySize` (`size-cover-primary`; unset), `coverPrimaryInset` /
@@ -163,6 +167,7 @@ The pane's shared content inset is not here: it is density's `contentInset`
   - Exports (values):
     - `DATA_VIEW_ACTIVE_CHIP_PICK`
     - `DATA_VIEW_PICKS`
+    - `DATA_VIEW_ROW_TERM_PICK`
     - `DATA_VIEW_SUBGROUP_LABEL_PICK`
     - `dataViewGroup`
 - Cross-plugin:

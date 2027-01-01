@@ -21,12 +21,21 @@ const FIELDS = [field("a"), field("b"), field("c"), field("d")];
 
 /** Drive the controller like the host does: every commit becomes the next
  *  stored list. */
-function harness(fields: FieldDef<Row>[], initial: PropertyEntry[] | null) {
+function harness(
+  fields: FieldDef<Row>[],
+  initial: PropertyEntry[] | null,
+  headingField: string | null = null,
+) {
   let stored = initial;
   const { result, rerender } = renderHook(() =>
-    usePropertiesController(fields, stored, (next) => {
-      stored = next;
-    }),
+    usePropertiesController(
+      fields,
+      stored,
+      (next) => {
+        stored = next;
+      },
+      headingField,
+    ),
   );
   return {
     act(fn: (c: typeof result.current) => void) {
@@ -57,6 +66,54 @@ describe("usePropertiesController", () => {
     ]);
     h.act((c) => c.toggle("b"));
     expect(h.items).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("hiding then showing a field keeps its hideWhenGrouped", () => {
+    const h = harness(FIELDS, [
+      { id: "a" },
+      { id: "b", hideWhenGrouped: true },
+    ]);
+    expect(h.items).toEqual(["a", "b", "c~", "d~"]);
+    h.act((c) => c.toggle("b"));
+    expect(h.stored?.[1]).toEqual({
+      id: "b",
+      hidden: true,
+      hideWhenGrouped: true,
+    });
+    h.act((c) => c.toggle("b"));
+    expect(h.stored?.[1]).toEqual({ id: "b", hideWhenGrouped: true });
+  });
+
+  it("a field the headings name reads left out; showing it drops the condition", () => {
+    const h = harness(
+      FIELDS,
+      [{ id: "a" }, { id: "b", hideWhenGrouped: true }],
+      "b",
+    );
+    expect(h.items).toEqual(["a", "b~", "c~", "d~"]);
+    // Another field's edit stores the condition, never its answer.
+    h.act((c) => c.toggle("a"));
+    expect(h.stored?.[1]).toEqual({ id: "b", hideWhenGrouped: true });
+    h.act((c) => c.toggle("b"));
+    expect(h.stored?.[1]).toEqual({ id: "b" });
+  });
+
+  it("moving a field the headings name to a slot shows it", () => {
+    const h = harness(FIELDS, [{ id: "b", hideWhenGrouped: true }], "b");
+    h.act((c) => c.moveToSlot("b", "line2"));
+    expect(h.stored?.[0]).toEqual({ id: "b", slot: "line2" });
+  });
+
+  it("setHideWhenGrouped keeps the field's slot and visibility", () => {
+    const h = harness(FIELDS, [{ id: "a", slot: "line2" }]);
+    h.act((c) => c.setHideWhenGrouped("a", true));
+    expect(h.stored?.[0]).toEqual({
+      id: "a",
+      hideWhenGrouped: true,
+      slot: "line2",
+    });
+    h.act((c) => c.resetSlots());
+    expect(h.stored?.[0]).toEqual({ id: "a", hideWhenGrouped: true });
   });
 
   it("a move keeps the hidden entries where they are", () => {

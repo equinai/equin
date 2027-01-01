@@ -66504,8 +66504,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 535 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `ui/tokens/data-view` ×151
+            - Uses tokens: 537 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `ui/tokens/data-view` ×153
               - `ui/tokens/density` ×111
               - `ui/tokens/color-palette` ×86
               - `ui/tokens/type-scale` ×56
@@ -67293,6 +67293,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DrawnPlaceMap`
           - `DrawnPlacesOptions`
           - `DrawnRows`
+          - `DrawnViewState`
           - `FieldCollectionRowRead`
           - `FieldDef`
           - `FieldGrouping`
@@ -67388,6 +67389,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SectionsToolbarForms`
           - `SegmentedQuickFilter`
           - `SelectionConfig`
+          - `SettledPropertyEntry`
           - `Slot`
           - `SlotForm`
           - `SlotSpec`
@@ -67466,8 +67468,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `visibleSections`
           - `windowsSurface`
       - Cross-plugin:
-        - Uses tokens: 141 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ui/tokens/data-view` ×90
+        - Uses tokens: 143 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ui/tokens/data-view` ×92
           - `ui/tokens/density` ×17
           - `ui/tokens/color-palette` ×11
           - `ui/tokens/categorical` ×10
@@ -84899,6 +84901,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `DATA_VIEW_ACTIVE_CHIP_PICK`
               - `DATA_VIEW_PICKS`
+              - `DATA_VIEW_ROW_TERM_PICK`
               - `DATA_VIEW_SUBGROUP_LABEL_PICK`
               - `dataViewGroup`
           - Cross-plugin:

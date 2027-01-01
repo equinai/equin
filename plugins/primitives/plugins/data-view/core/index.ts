@@ -188,6 +188,8 @@ export type {
   FilterPreset,
   ViewState,
   PropertyEntry,
+  SettledPropertyEntry,
+  DrawnViewState,
   FoldRule,
   FoldByRule,
   FoldByHeadRule,

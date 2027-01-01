@@ -351,6 +351,7 @@ function publishModel() {
     setFilter: noop,
     setGroupBy: noop,
     setFold: noop,
+    viewGroupFields: new Map(),
     setQuery: noop,
     searchScopeFor: fakeViewGetter(() => "everywhere" as const),
     setSearchScope: () => {},

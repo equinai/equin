@@ -115,6 +115,7 @@ function model(activeId: string) {
     stateFor: fakeViewGetter(() => STATE),
     dirtyFor: fakeViewGetter(() => false),
     filterAsPresetFor: fakeViewGetter(() => null),
+    viewGroupFields: new Map(),
     setSort: () => {},
     setSortRules: () => {},
     setProperties: () => {},
