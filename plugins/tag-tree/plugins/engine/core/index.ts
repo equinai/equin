@@ -35,8 +35,15 @@ export {
   tagFieldOptions,
   tagPath,
   tagPathLabel,
+  isUnsortedTagId,
   wouldCycle,
 } from "./internal/tree";
+export {
+  standaloneTagName,
+  UNSORTED_TAG_NAME,
+  unsortedTagIds,
+  withUnsortedTags,
+} from "./internal/unsorted";
 export type { NamedTagNode, TagNode, TagTreeEntry } from "./internal/tree";
 export {
   parseTagPath,

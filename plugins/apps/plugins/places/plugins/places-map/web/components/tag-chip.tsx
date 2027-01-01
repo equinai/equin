@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
@@ -12,11 +13,24 @@ import {
   isRoleTag,
   type PlaceTag,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
-import { tagColor, tagPathLabel } from "@plugins/tag-tree/plugins/engine/core";
+import {
+  standaloneTagName,
+  tagColor,
+  tagPathLabel,
+} from "@plugins/tag-tree/plugins/engine/core";
 import { TagMark } from "@plugins/tag-tree/plugins/picker/web";
 
 const closeIcon = symbol("close");
 const autoIcon = symbol("auto-awesome");
+
+/** A tinted chip's paint in its tag's colour. */
+export function tagTint(color: string | null): CSSProperties | undefined {
+  if (color === null) return undefined;
+  return {
+    background: `color-mix(in srgb, ${color} 13%, transparent)`,
+    color: `color-mix(in srgb, ${color} 50%, black)`,
+  };
+}
 
 /**
  * One tag as a chip: its mark, its name, its full path as the tooltip. Flags:
@@ -30,6 +44,7 @@ export function TagChip({
   tag,
   tags,
   auto = false,
+  note,
   excluded = false,
   tinted = false,
   onRemove,
@@ -37,6 +52,8 @@ export function TagChip({
   tag: PlaceTag;
   tags: readonly PlaceTag[];
   auto?: boolean;
+  /** Where the tag comes from, after its path in the tooltip (default for `auto`: the Google type). */
+  note?: string;
   tinted?: boolean;
   excluded?: boolean;
   onRemove?: () => void;
@@ -44,23 +61,17 @@ export function TagChip({
   const color = tinted ? tagColor(tag.id, tags) : null;
   // "Food › Restaurant › French" — the tag's place in the tree.
   const title = tagPathLabel(tag.id, tags, " › ");
+  const name = standaloneTagName(tag, tags);
+  const from =
+    note ?? (auto && tinted ? "set from the Google place type" : undefined);
   return (
     <Badge
       variant={excluded ? "absent" : "muted"}
       shape="pill"
-      tooltip={
-        auto && tinted ? `${title} — set from the Google place type` : title
-      }
+      tooltip={from === undefined ? title : `${title} — ${from}`}
       icon={<TagMark tag={tag} tags={tags} />}
       // The tag's colour is user data: painted through `style`.
-      style={
-        color === null
-          ? undefined
-          : {
-              background: `color-mix(in srgb, ${color} 13%, transparent)`,
-              color: `color-mix(in srgb, ${color} 50%, black)`,
-            }
-      }
+      style={tagTint(color)}
       className={cn(tinted && hoverRevealGroup)}
     >
       {/*
@@ -69,7 +80,7 @@ export function TagChip({
        * bare ✨ or × in it broke onto a second line.
        */}
       <Inline gap="2xs">
-        <span className={cn(excluded && "line-through")}>{tag.name}</span>
+        <span className={cn(excluded && "line-through")}>{name}</span>
         {auto && tinted ? (
           <Icon icon={autoIcon} className="size-3 opacity-60" />
         ) : auto ? (
@@ -83,7 +94,7 @@ export function TagChip({
         {onRemove ? (
           <button
             type="button"
-            aria-label={`Remove ${tag.name}`}
+            aria-label={`Remove ${name}`}
             onClick={onRemove}
             className={
               tinted

@@ -22,6 +22,8 @@ export const NEUTRAL_PLACE_COLOR = "#94a3b8";
 export interface PlaceTagNode extends TagNode {
   readonly googleTypes: readonly string[];
   readonly role: TagRole | null;
+  /** Whether its colour is a slice of a pin. */
+  readonly onPin: boolean;
 }
 
 interface RoleIndex {
@@ -92,7 +94,8 @@ export function placeFlags(
 }
 
 /**
- * The distinct colours of a place's non-role tags, in the order the place
+ * The distinct colours of a place's tags shown on pins (`onPin`, and never a
+ * role tag), in the order the place
  * holds its tags — the slices of its pin. Empty when none has a colour (the pin
  * then wears {@link NEUTRAL_PLACE_COLOR}, see {@link mainColor}). Been / Want
  * to go are drawn separately (Want to go = a solid pin), never as a slice.
@@ -103,7 +106,8 @@ export function ringColors(
 ): string[] {
   const out: string[] = [];
   for (const tagId of place.tags) {
-    if (isRoleTag(tagId, tags)) continue;
+    const tag = indexOf(tags).byId.get(tagId);
+    if (tag === undefined || tag.role !== null || !tag.onPin) continue;
     const color = tagColor(tagId, tags);
     if (color !== null && !out.includes(color)) out.push(color);
   }

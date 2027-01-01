@@ -1,10 +1,11 @@
 import type { ChildColorMode } from "@plugins/tag-tree/plugins/engine/core";
-import type { TagRole } from "../../core";
+import type { SmartTag, TagRole } from "../../core";
 
 // The tag tree a new Places install starts from: small and standard — the two
 // role tags (Want to go, Been — independent, found by role), Favorites, a few
 // broad categories with their colours, Material Symbols icons and the Google
-// place types (Table A) that auto-tag a saved place, and a Price ramp. `key`
+// place types (Table A) that auto-tag a saved place, and the smart tags the app
+// sets itself: a Price ramp and Permanently closed. `key`
 // is local to the seed — it wires `parent`, and names a seed tag to code that
 // must not match a display name the user may rename — while each row's id is
 // minted when seeded. Parents precede children; `rank` is the order among
@@ -22,6 +23,10 @@ import type { TagRole } from "../../core";
 export interface SeedTag<K extends string = string> {
   key: K;
   role?: TagRole;
+  /** What the app sets it from (Google's closed status, a price level). */
+  smart?: SmartTag;
+  /** Whether its colour is a slice of a pin (default true). */
+  onPin?: boolean;
   name: string;
   icon: string;
   parent?: K;
@@ -126,9 +131,44 @@ const SEED = [
     color: "#eab308",
     childColors: "ramp",
   },
-  { key: "price-1", icon: "euro-symbol", name: "€", parent: "price" },
-  { key: "price-2", icon: "euro-symbol", name: "€€", parent: "price" },
-  { key: "price-3", icon: "diamond", name: "€€€", parent: "price" },
+  {
+    key: "price-1",
+    smart: "price-1",
+    onPin: false,
+    icon: "euro-symbol",
+    name: "€",
+    parent: "price",
+  },
+  {
+    key: "price-2",
+    smart: "price-2",
+    onPin: false,
+    icon: "euro-symbol",
+    name: "€€",
+    parent: "price",
+  },
+  {
+    key: "price-3",
+    smart: "price-3",
+    icon: "euro-symbol",
+    name: "€€€",
+    parent: "price",
+  },
+  {
+    key: "price-4",
+    smart: "price-4",
+    icon: "diamond",
+    name: "€€€€",
+    parent: "price",
+  },
+  {
+    key: "closed",
+    smart: "closed",
+    onPin: false,
+    icon: "block",
+    name: "Permanently closed",
+    color: "#78716c",
+  },
 ] as const satisfies readonly SeedTag[];
 
 export const SEED_TAGS: readonly SeedTag[] = SEED;

@@ -21,6 +21,18 @@ export interface TagNode {
 /** A node the label helpers read: a {@link TagNode} with its name. */
 export type NamedTagNode = TagNode & { readonly name: string };
 
+const UNSORTED_PREFIX = "unsorted:";
+
+/** The id of the derived Unsorted tag under `parentId` (`null`: the root's). See `./unsorted.ts`. */
+export function unsortedTagId(parentId: string | null): string {
+  return `${UNSORTED_PREFIX}${parentId ?? ""}`;
+}
+
+/** Whether an id is a derived Unsorted tag's: a row to pick, never to edit or store. */
+export function isUnsortedTagId(id: string): boolean {
+  return id.startsWith(UNSORTED_PREFIX);
+}
+
 interface TagIndex {
   byId: ReadonlyMap<string, TagNode>;
   children: ReadonlyMap<string | null, readonly TagNode[]>;
@@ -92,7 +104,11 @@ function chainColor(
     if (parent?.childColors !== "ramp") continue;
     const base = chainColor(chain, i + 1, index);
     if (base === null) return null;
-    const siblings = index.children.get(parent.id) ?? [];
+    // An Unsorted row is no tag of the tree: it never shifts its siblings' shades.
+    const siblings = (index.children.get(parent.id) ?? []).filter(
+      (t) => !isUnsortedTagId(t.id),
+    );
+    if (isUnsortedTagId(tag.id)) return base;
     return rampShade(base, siblings.indexOf(tag), siblings.length);
   }
   return null;

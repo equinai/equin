@@ -13191,7 +13191,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `THUMBNAIL_PHOTOS`
           - Cross-plugin:
             - Imported by: `apps/places/places-map`
-        - **`places-core`** — Contract layer for the Places app, web half: the live places and tag-tree hooks, the Google Places search read, the search history (read, record, remove), and the place mutations (tag writes are the tag-tree engine's, on placeTagTree). Contract layer for the Places app, portable half: the places / place_tags entities, the starter tag tree seeded on an empty install, the live places and tags collections, custom places (a named pin with no Google place behind it), the user's own title over Google's name, place CRUD, the search history (the Google places opened from a search, newest first, at most 50 — one row per place, carrying the query that found it), the tag tree served through the tag-tree engine (a deleted tag's children and places move to its parent; Been / Want to go cannot be deleted), and the job that picks each new place's Material Symbols icon through the host's PlaceIconPicker (Haiku on the computer; none on a browser host, where a pin keeps its tag's icon).
+        - **`places-core`** — Contract layer for the Places app, web half: the live places and tag-tree hooks, the Google Places search read, the search history (read, record, remove), and the place mutations (tag writes are the tag-tree engine's, on placeTagTree). Contract layer for the Places app, portable half: the places / place_tags entities, the starter tag tree seeded on an empty install, the live places and tags collections, custom places (a named pin with no Google place behind it), the user's own title over Google's name, place CRUD, the search history (the Google places opened from a search, newest first, at most 50 — one row per place, carrying the query that found it), the tag tree served through the tag-tree engine (a deleted tag's children and places move to its parent; Been / Want to go and the smart tags cannot be deleted), and the job that picks each new place's Material Symbols icon through the host's PlaceIconPicker (Haiku on the computer; none on a browser host, where a pin keeps its tag's icon).
           - Web:
             - Contributes:
               - `IdKinds.Kind` "place"
@@ -13202,6 +13202,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/endpoints.useEndpointMutation`
               - `network/live.LiveRowResult`
               - `network/live.useLive`
+              - `network/live/live-state.mapResource`
+              - `network/live/live-state.ResourceResult`
+              - `network/live/live-state.useCombinedResources`
               - `tag-tree/engine.useTagTree`
             - Exports (values):
               - `useCreateCustomPlace`
@@ -13285,17 +13288,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/endpoints.implementMachine`
               - `integrations/google-maps.getPlacesClient`
               - `integrations/google-maps/places-api.autocomplete`
+              - `integrations/google-maps/places-api.PLACE_PRICE_SKU`
               - `integrations/google-maps/places-api.placeDetails`
+              - `integrations/google-maps/places-api.placePriceLevel`
               - `integrations/google-maps/places-api.searchText`
               - `network/live.serveValue`
             - Exports (values): `searchPlaces`
-            - Register: `defineJob('places.refresh-details')`
+            - Register:
+              - `defineJob('places.refresh-details')`
+              - `defineJob('places.fetch-price')`
+              - `defineJob('places.fetch-prices')`
+              - `defineWarmup('places.prices')`
             - Routes:
               - `POST /api/places/places`
               - `POST /api/places/places/:id/icon`
           - Core:
-            - Uses: 36 symbols — full list in [`plugins/apps/plugins/places/plugins/places-core/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-core/REFERENCE.md)
-              - `tag-tree/engine` ×7
+            - Uses: 43 symbols — full list in [`plugins/apps/plugins/places/plugins/places-core/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-core/REFERENCE.md)
+              - `tag-tree/engine` ×11
               - `fields` ×4
               - `integrations/google-maps/places-api` ×4
               - `fields/text/config` ×3
@@ -13304,12 +13313,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `integrations/google-maps/usage` ×2
               - `packages/list-bound` ×2
               - `ui/icons/saved-names` ×2
+              - `fields/bool/config.boolField`
               - `fields/date/config.dateField`
+              - `fields/int/config.intField`
               - `fields/json/config.jsonField`
               - `fields/location.locationField`
               - `fields/tags/config.tagsField`
               - `infra/endpoints.defineEndpoint`
               - `infra/entities.entityRef`
+              - `primitives/rank.Rank`
             - Exports (types):
               - `CreateCustomPlaceBody`
               - `Place`
@@ -13323,11 +13335,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PlaceTag`
               - `PlaceTagId`
               - `PlaceTagNode`
+              - `PriceLevel`
               - `RecordPlaceSearchBody`
               - `RegeneratePlaceIconResult`
               - `SavePlaceBody`
               - `SavePlaceResult`
               - `SearchRung`
+              - `ShownPlace`
+              - `SmartOverrides`
+              - `SmartOverridesPatch`
+              - `SmartTag`
               - `TagRole`
               - `UpdatePlaceBody`
             - Exports (values):
@@ -13336,11 +13353,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CreateCustomPlaceBodySchema`
               - `deletePlace`
               - `deletePlaceSearch`
+              - `googleClosed`
+              - `googlePrice`
+              - `isCategoryTag`
+              - `isClosed`
               - `isCustomPlace`
               - `isRoleTag`
+              - `isSmartGroup`
               - `mainColor`
               - `MapsNotConfiguredSchema`
               - `NEUTRAL_PLACE_COLOR`
+              - `patchSmartOverrides`
               - `PLACE_SEARCH_HISTORY_KEPT`
               - `PlaceBoundsSchema`
               - `placeFields`
@@ -13348,6 +13371,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `placeIdKind`
               - `placeName`
               - `PlacePositionSchema`
+              - `placePrice`
               - `places`
               - `PLACES_SEARCH_MAX_RESULTS`
               - `PLACES_SEARCH_MAX_SUGGESTIONS`
@@ -13366,6 +13390,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PlaceTagSchema`
               - `placeTagsEntityRef`
               - `placeTagTree`
+              - `PRICE_LEVELS`
+              - `priceLevelOf`
               - `recordPlaceSearch`
               - `RecordPlaceSearchBodySchema`
               - `regeneratePlaceIcon`
@@ -13376,10 +13402,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SavePlaceResultSchema`
               - `SEARCH_RUNGS`
               - `searchRung`
+              - `showPlace`
+              - `SMART_TAGS`
+              - `smartPatchFor`
               - `tagIdByRole`
               - `tagPlaceCounts`
               - `updatePlace`
               - `UpdatePlaceBodySchema`
+              - `withUnsorted`
           - Cross-plugin:
             - Imported by:
               - `apps/places/ask`
@@ -13395,6 +13425,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from:
               - `no-db-backed-notify` — `machine/internal/resources.ts` (sanctioned)
               - `investigate:failures-registered` — `core/internal/resources.ts` (sanctioned)
+              - `boundaries:machine-portable-declaration` — `machine/internal/price-job.ts` (sanctioned)
           - Test helpers:
             - Core: `@plugins/apps/plugins/places/plugins/places-core/core/testing`
               - `testPlace` — A saved place for a test: a Google place named after its Google id, at (0, 0), untagged — `over` sets whatever the test is about.
@@ -13423,10 +13454,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
               - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
               - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-            - Uses: 164 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
+            - Uses: 170 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
+              - `primitives/css/ui-kit` ×15
               - `primitives/data-view` ×15
               - `apps/places/places-core` ×11
-              - `primitives/css/ui-kit` ×9
               - `conversations/agent-thread` ×8
               - `map` ×8
               - `primitives/collapsible` ×8
@@ -13506,6 +13537,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/data-view.filterNodeIdKind`
               - `primitives/data-view.FilterRule`
               - `tag-tree/engine.isTagUnder`
+              - `tag-tree/engine.NamedTagNode`
+              - `tag-tree/engine.standaloneTagName`
               - `tag-tree/engine.TagNode`
               - `tag-tree/engine.tagPath`
             - Exports (types): `SidebarState`
@@ -39329,8 +39362,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 105 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
-              - `apps` ×39
+            - Imported by: 106 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+              - `apps` ×40
               - `debug` ×14
               - `backup` ×11
               - `conversations` ×7
@@ -40444,8 +40477,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `intField`
               - `intSample`
           - Cross-plugin:
-            - Imported by: 82 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
-              - `apps` ×30
+            - Imported by: 83 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
+              - `apps` ×31
               - `debug` ×14
               - `conversations` ×11
               - `infra` ×7
@@ -54049,7 +54082,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Server:
             - Contributes: `host-service:google-maps.browser-config` "google-maps.browser-config"
             - Uses: `integrations/google-maps/browser-config.MapsBrowserConfigSource`
-        - **`places-api`** — Stateless typed Google Places API (New) client, on the computer only (machine/ — a browser host never loads it, so no in-browser server can call Places): places:autocomplete, places:searchText (pro, or rich with rating, price and this week's hours; biased to a circle or a box), place details, the separately priced rich details (photos, hours, rating, phone, website, summary) and place photos, mapped to the neutral PlaceSuggestion / PlaceSnapshot / PlaceCandidate shapes. Every call takes a PlacesClient — the key and the meter it is counted on, its SKU derived from its field mask (skuFor) — and never touches auth or storage.
+        - **`places-api`** — Stateless typed Google Places API (New) client, on the computer only (machine/ — a browser host never loads it, so no in-browser server can call Places): places:autocomplete, places:searchText (pro, or rich with rating, price and this week's hours; biased to a circle or a box), place details, the separately priced rich details (photos, hours, rating, phone, website, summary), a place's price level alone, and place photos, mapped to the neutral PlaceSuggestion / PlaceSnapshot / PlaceCandidate shapes. Every call takes a PlacesClient — the key and the meter it is counted on, its SKU derived from its field mask (skuFor) — and never touches auth or storage.
           - Core:
             - Uses: `packages/list-bound.wholeList`
             - Exports (types):
@@ -54102,9 +54135,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `autocomplete`
               - `PLACE_DETAILS_FIELD_MASK`
+              - `PLACE_PRICE_SKU`
               - `placeDetails`
               - `placePhoto`
               - `placePhotoNames`
+              - `placePriceLevel`
               - `placeRichDetails`
               - `searchText`
         - **`usage`** — Reads this month's live Places counts against each SKU's declared step-down line (useMapsBudget). Contributes the Google Maps 'Usage this month' row of Settings → Accounts: every billed Places SKU's calls against its step-down line and Google's free allowance, live, with the month's reset. Registers the monthly overage budget setting (Settings → Config). Declares the Places API as the billing external service google-maps-places — one counted quota per billed SKU (its calls this Pacific-time month against Google's free allowance, allow-overage, warning at the SKU's declared step-down line) and Google's IDs-only SKUs as free calls — and owns its only client: sendPlacesRequest(request, sku), the send every server-side PlacesClient carries, charges the SKU's meter in billing_counts before the call is sent (or sends an IDs-only call as a free call). Autocomplete and Place Details Pro, with nothing cheaper to step down to, are billed past the allowance up to a monthly overage budget the user sets (google-maps-budget config, shared, at Google's euro list prices, counted on the overage meter), then refused unsent with a PlacesLimitReachedError. Serves this month's counts live (google-maps.usage, read from billing_counts), which a caller holds against each SKU's declared step-down line (PLACES_SKU_BUDGETS: Google's free allowance minus a margin — the same count its meter warns at) to step down to a cheaper call before it is billed; mapsBudgetNow is the same check read on the server (for a caller with no live value, an agent's tool).
@@ -56557,8 +56592,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 387 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
-              - `apps` ×118
+            - Imported by: 388 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+              - `apps` ×119
               - `conversations` ×51
               - `debug` ×32
               - `tasks` ×31
@@ -58102,6 +58137,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/chord/curriculum`
           - `apps/chord/song-index`
           - `apps/pages/content-search`
+          - `apps/places/places-core`
           - `apps/prototypes/files`
           - `build/central-build-id`
           - `build/restart-skip`
@@ -78704,12 +78740,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `freeSiblingName`
           - `HexColorSchema`
           - `isTagUnder`
+          - `isUnsortedTagId`
           - `moveTag`
           - `MoveTagBodySchema`
           - `parseTagPath`
           - `rampShade`
           - `resolveTagPath`
           - `rolledUpTagCounts`
+          - `standaloneTagName`
           - `TAG_PALETTE`
           - `TAG_PATH_SEPARATOR`
           - `TAG_TREE_BASE_KEYS`
@@ -78723,8 +78761,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TagRowSchema`
           - `tagTreeEntityRef`
           - `tagTreeFields`
+          - `UNSORTED_TAG_NAME`
+          - `unsortedTagIds`
           - `updateTag`
           - `UpdateTagBodySchema`
+          - `withUnsortedTags`
           - `wouldCycle`
       - Cross-plugin:
         - Imported by:
@@ -78739,6 +78780,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/prototypes/gallery`
           - `apps/prototypes/state`
           - `tag-tree/picker`
+      - Test helpers:
+        - Core: `@plugins/tag-tree/plugins/engine/core/testing`
+          - `unsortedTagId` — The id of the derived Unsorted tag under `parentId` (`null`: the root's).
     - **`picker`** — The shared tag picker: TagPickerPanel (pure — search or create a typed path, the foldable tree with rolled-up counts, inline create and rename, a ⋯ menu to recolour, nest out and delete, whole-row drag to reorder and nest), TagPickerPopover wiring it to a declared tree or to any other backend (a TagPickerSource: rows, writes, and the TagPickerAbilities it has — manual order, icons, shading, its colour palette, clearing a colour — so the picker offers only what the backend can do; without writes the panel is a read-only picking tree), the TagPathChip header chip and TagMark.
       - Web:
         - Uses: 39 symbols — full list in [`plugins/tag-tree/plugins/picker/REFERENCE.md`](../plugins/tag-tree/plugins/picker/REFERENCE.md)

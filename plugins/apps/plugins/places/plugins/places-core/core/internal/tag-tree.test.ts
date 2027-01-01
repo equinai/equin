@@ -27,6 +27,7 @@ function tag(
     googleTypes: [],
     role: null,
     childColors: null,
+    onPin: true,
     ...extra,
   };
 }

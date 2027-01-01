@@ -125,6 +125,7 @@ backfill runs once per change of its derivation code: `page/links`,
     - `apps/chord/curriculum`
     - `apps/chord/song-index`
     - `apps/pages/content-search`
+    - `apps/places/places-core`
     - `apps/prototypes/files`
     - `build/central-build-id`
     - `build/restart-skip`

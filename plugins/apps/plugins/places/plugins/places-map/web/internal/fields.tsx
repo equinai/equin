@@ -11,6 +11,7 @@ import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
   mapResource,
+  useCombinedResources,
   ResourceView,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
@@ -22,8 +23,12 @@ import {
   placesEntityRef,
   type Place,
   type PlaceTag,
+  withUnsorted,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
-import { usePlaceTags } from "@plugins/apps/plugins/places/plugins/places-core/web";
+import {
+  usePlaces,
+  usePlaceTags,
+} from "@plugins/apps/plugins/places/plugins/places-core/web";
 import { tagFieldOptions } from "@plugins/tag-tree/plugins/engine/core";
 import { PlaceStatusBadges } from "../components/place-glyph";
 import { TagChip } from "../components/tag-chip";
@@ -32,12 +37,27 @@ import { TagChip } from "../components/tag-chip";
  * The tags field's options: the LIVE tag tree, in tree order (`tagFieldOptions`)
  * — each names its parent, so the nested operators (`has-nested` /
  * `lacks-nested`, the sidebar's rules) reach a tag's descendants and the
- * filter builder lists the tree. Loading until it is known — never an empty
+ * filter builder lists the tree — with an Unsorted option under each tag some
+ * place sits directly in. Loading until it is known — never an empty
  * vocabulary, or the sidebar's rules would match nothing.
  */
 function useTagFieldOptions(): LiveFieldOptionsRead {
-  const tags = usePlaceTags();
-  return useMemo(() => mapResource(tags, tagFieldOptions), [tags]);
+  const read = useCombinedResources({
+    places: usePlaces(),
+    tags: usePlaceTags(),
+  });
+  return useMemo(
+    () =>
+      mapResource(read, ({ places, tags }) =>
+        tagFieldOptions(
+          withUnsorted(
+            tags,
+            places.flatMap((p) => p.tags),
+          ),
+        ),
+      ),
+    [read],
+  );
 }
 
 /** A place's tags as chips, the tree read where the cell is drawn. */

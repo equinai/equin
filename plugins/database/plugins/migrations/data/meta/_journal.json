@@ -4537,6 +4537,20 @@
       "tag": "20261230_233421_af6922e1__merged_20261230_2333",
       "hash": "af6922e1",
       "breakpoints": true
+    },
+    {
+      "version": "7",
+      "when": 1798714365000,
+      "tag": "20261231_105245_1b4dc3e1__places_smart_tags_adopt",
+      "hash": "1b4dc3e1",
+      "breakpoints": true
+    },
+    {
+      "version": "7",
+      "when": 1798804690000,
+      "tag": "20270101_115810_423d3444__merged_20270101_1157",
+      "hash": "423d3444",
+      "breakpoints": true
     }
   ]
 }

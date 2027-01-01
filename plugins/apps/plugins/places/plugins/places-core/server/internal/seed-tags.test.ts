@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { isSavedSymbolName } from "@plugins/ui/plugins/icons/plugins/saved-names/core";
 import { TAG_ROLES } from "../../core/internal/tag-tree";
+import { SMART_TAGS } from "../../core/internal/smart-tags";
 import { SEED_TAGS } from "./seed-tags";
 
 test("seed keys are unique and every parent precedes its children", () => {
@@ -15,6 +16,12 @@ test("seed keys are unique and every parent precedes its children", () => {
 test("each role is held by exactly one seed tag", () => {
   for (const role of TAG_ROLES) {
     expect(SEED_TAGS.filter((t) => t.role === role)).toHaveLength(1);
+  }
+});
+
+test("each smart value is held by exactly one seed tag", () => {
+  for (const smart of SMART_TAGS) {
+    expect(SEED_TAGS.filter((t) => t.smart === smart)).toHaveLength(1);
   }
 });
 

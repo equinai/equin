@@ -20,12 +20,13 @@ test("each role is held by exactly one tree tag", () => {
   expect(MAPSTR_TREE.filter((t) => t.role === "been")).toHaveLength(1);
 });
 
-test("every tree tag but the parents of mapped children is some Mapstr tag's target", () => {
+test("every tree tag but the parents of mapped children and the smart ones is some Mapstr tag's target", () => {
   const targets = new Set<string>(Object.values(MAPSTR_TAGS));
   const parents = new Set(MAPSTR_TREE.map((t) => t.parent));
   expect(
-    MAPSTR_TREE.filter((t) => !targets.has(t.key) && !parents.has(t.key)).map(
-      (t) => t.key,
-    ),
+    MAPSTR_TREE.filter(
+      (t) =>
+        t.smart === undefined && !targets.has(t.key) && !parents.has(t.key),
+    ).map((t) => t.key),
   ).toEqual([]);
 });

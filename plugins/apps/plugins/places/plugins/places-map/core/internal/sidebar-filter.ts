@@ -6,7 +6,9 @@ import {
 } from "@plugins/primitives/plugins/data-view/core";
 import {
   isTagUnder,
+  standaloneTagName,
   tagPath,
+  type NamedTagNode,
   type TagNode,
 } from "@plugins/tag-tree/plugins/engine/core";
 
@@ -321,21 +323,16 @@ export function moveTag(
   };
 }
 
-/** The part of a tag a preset's name and icon read. */
-interface NamedTag extends TagNode {
-  readonly name: string;
-}
-
 /**
  * A preset's name as the filter reads: each row's tags joined by "or", the
  * rows by " · ", then each excluded tag as "not …" — "Museums or Viewpoints ·
- * Want to go". "New preset" when nothing is picked.
+ * Want to go". An Unsorted tag says whose ("Unsorted Bar"). "New preset" when nothing is picked.
  */
 export function presetAutoName(
   state: SidebarState,
-  tags: readonly NamedTag[],
+  tags: readonly NamedTagNode[],
 ): string {
-  const byId = new Map(tags.map((t) => [t.id, t.name]));
+  const byId = new Map(tags.map((t) => [t.id, standaloneTagName(t, tags)]));
   const name = (id: string) => byId.get(id);
   const known = (ids: readonly string[]) =>
     ids.map(name).filter((n): n is string => n !== undefined);
@@ -352,7 +349,7 @@ export function presetAutoName(
  */
 export function presetIcon<I>(
   state: SidebarState,
-  tags: readonly (NamedTag & { readonly icon: I | null })[],
+  tags: readonly (TagNode & { readonly icon: I | null })[],
 ): I | null {
   for (const tagId of includedTags(state)) {
     const withIcon = tagPath(tagId, tags)

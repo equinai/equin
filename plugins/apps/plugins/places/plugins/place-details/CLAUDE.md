@@ -3,7 +3,8 @@
 Google's **rich** details of a saved place — photos, the regular week of
 opening hours, rating and its count, price level, phone, website, Google's
 one-line summary — for the place card (`places-map`). Read when a card opens,
-**never stored**.
+**never stored** — but for the price level, which `places-core` asks for on its
+own, once per place, and keeps for the price tags (the user's decision).
 
 ## Why not a column on `places`
 

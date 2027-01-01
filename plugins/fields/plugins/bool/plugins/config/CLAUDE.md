@@ -36,8 +36,8 @@ a config_v2 `FieldDef<boolean>` carrying the canonical `fields/` bool token
     - `boolField`
     - `boolSample`
 - Cross-plugin:
-  - Imported by: 105 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×39
+  - Imported by: 106 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×40
     - `debug` ×14
     - `backup` ×11
     - `conversations` ×7

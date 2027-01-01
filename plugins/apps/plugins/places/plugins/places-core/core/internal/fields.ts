@@ -12,6 +12,8 @@ import {
   textField,
 } from "@plugins/fields/plugins/text/plugins/config/core";
 import { dateField } from "@plugins/fields/plugins/date/plugins/config/core";
+import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
+import { intField } from "@plugins/fields/plugins/int/plugins/config/core";
 import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
 import { tagsField } from "@plugins/fields/plugins/tags/plugins/config/core";
 import { locationField } from "@plugins/fields/plugins/location/core";
@@ -25,6 +27,11 @@ import {
 } from "@plugins/ui/plugins/icons/plugins/saved-names/core";
 import { placeIdKind } from "./id-kinds";
 import { TAG_ROLES } from "./tag-tree";
+import {
+  SMART_TAGS,
+  SmartOverridesSchema,
+  type SmartOverrides,
+} from "./smart-tags";
 
 // Web-safe field records for the Places app's two tables (the tag tree's are
 // `tagTreeFields` plus `placeTagExtraFields`, `./entity-refs.ts`) — the single source of
@@ -111,6 +118,18 @@ export const placeFields = {
     }),
   ),
   /**
+   * Google's price level, 0 (free) to 4; null when Google gives none, or was
+   * not asked. Asked once per food place and kept (`places.fetch-prices`).
+   */
+  priceLevel: nullable(intField({ min: 0, max: 4 })),
+  /** When Google was asked for the price, answer or not: it is not asked again. */
+  priceCheckedAt: nullable(dateField()),
+  /** The user's own word over what Google says (`./smart-tags.ts`); `{}` follows Google. */
+  smartOverrides: jsonField<SmartOverrides>({
+    schema: SmartOverridesSchema,
+    default: {},
+  }),
+  /**
    * Since when Google no longer finds `googlePlaceId` (a refresh answered
    * NOT_FOUND: the id is obsolete — the place closed, moved, or Google re-keyed
    * it). The saved snapshot stays as it was last fetched; Google hands over no
@@ -121,7 +140,10 @@ export const placeFields = {
   /** One Material Symbols name, picked by Haiku from the place; null until then. */
   icon: savedIcon(),
   note: textField({ label: "Note" }),
-  /** Tag ids, in the order they were added (Been / Want to go among them). */
+  /**
+   * Tag ids, in the order they were added (Been / Want to go among them).
+   * Never a smart tag's: those are derived (`showPlace`).
+   */
   tags: tagsField({ label: "Tags" }),
   /**
    * The subset of `tags` set automatically from the place's Google types (the
@@ -148,4 +170,11 @@ export const placeTagExtraFields = {
    * every other tag. Unique where set, and a tag with a role cannot be deleted.
    */
   role: nullable(enumTextField(TAG_ROLES)),
+  /**
+   * What the app sets this tag from (`closed`, `price-1` … `price-4`); null
+   * for an ordinary tag. Unique where set, and such a tag cannot be deleted.
+   */
+  smart: nullable(enumTextField(SMART_TAGS)),
+  /** Whether the tag's colour is a slice of its places' pins. */
+  onPin: boolField({ label: "Show on pins", default: true }),
 } satisfies FieldsRecord;

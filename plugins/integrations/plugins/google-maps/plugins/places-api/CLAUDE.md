@@ -105,7 +105,7 @@ is correct here — do not "fix" it later.
 
 ## Plugin reference
 
-- Description: Stateless typed Google Places API (New) client, on the computer only (machine/ — a browser host never loads it, so no in-browser server can call Places): places:autocomplete, places:searchText (pro, or rich with rating, price and this week's hours; biased to a circle or a box), place details, the separately priced rich details (photos, hours, rating, phone, website, summary) and place photos, mapped to the neutral PlaceSuggestion / PlaceSnapshot / PlaceCandidate shapes. Every call takes a PlacesClient — the key and the meter it is counted on, its SKU derived from its field mask (skuFor) — and never touches auth or storage.
+- Description: Stateless typed Google Places API (New) client, on the computer only (machine/ — a browser host never loads it, so no in-browser server can call Places): places:autocomplete, places:searchText (pro, or rich with rating, price and this week's hours; biased to a circle or a box), place details, the separately priced rich details (photos, hours, rating, phone, website, summary), a place's price level alone, and place photos, mapped to the neutral PlaceSuggestion / PlaceSnapshot / PlaceCandidate shapes. Every call takes a PlacesClient — the key and the meter it is counted on, its SKU derived from its field mask (skuFor) — and never touches auth or storage.
 - Core:
   - Uses: `packages/list-bound.wholeList`
   - Exports (types):
@@ -158,9 +158,11 @@ is correct here — do not "fix" it later.
   - Exports (values):
     - `autocomplete`
     - `PLACE_DETAILS_FIELD_MASK`
+    - `PLACE_PRICE_SKU`
     - `placeDetails`
     - `placePhoto`
     - `placePhotoNames`
+    - `placePriceLevel`
     - `placeRichDetails`
     - `searchText`
 

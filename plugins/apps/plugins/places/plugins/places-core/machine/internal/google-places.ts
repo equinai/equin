@@ -21,6 +21,8 @@ import {
 } from "../../server/internal/places-repo";
 import { listTags } from "../../server/internal/tags-repo";
 import { placeIconJob } from "../../server/internal/place-icon";
+import { fetchPriceJob } from "./price-job";
+import { isPriced } from "./priced-types";
 import { searchBias } from "./search-bias";
 import { withinLimit } from "./within-limit";
 
@@ -65,7 +67,7 @@ export async function searchPlaces({
 /**
  * Saves a Google place: resolves its details, tags it with every tag whose
  * Google types it has (recorded as `autoTags` too) plus Want to go, inserts it, and
- * queues its icon. A place saved before comes back as `already-saved`, unchanged.
+ * queues its icon and, for a food or drink place, its price. A place saved before comes back as `already-saved`, unchanged.
  */
 export async function savePlace({
   googlePlaceId,
@@ -99,5 +101,8 @@ export async function savePlace({
   }
   const inserted = result.place;
   await placeIconJob.enqueue({ placeId: inserted.id });
+  if (isPriced(inserted.types)) {
+    await fetchPriceJob.enqueue({ placeId: inserted.id });
+  }
   return { kind: "saved", place: inserted };
 }

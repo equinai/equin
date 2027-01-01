@@ -4,10 +4,12 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import {
   isRoleTag,
+  isSmartGroup,
   placeTagTree,
   tagPlaceCounts,
   type Place,
   type PlaceTag,
+  type ShownPlace,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
 import { TagPickerPopover } from "@plugins/tag-tree/plugins/picker/web";
 
@@ -16,7 +18,8 @@ const addIcon = symbol("add");
 /**
  * "+ Tag" on the place card: the shared tag picker (`tag-tree/picker`) over the
  * Places tree, picking ONE tag to add — Been / Want to go left out (the card
- * has its own toggles for them), and so are the tags the place already has.
+ * has its own toggles for them), and so are the group of the smart tags (Price
+ * itself is no price) and the tags the place already has.
  * Everything else the picker does (search, create a typed path, rename,
  * recolour, nest, reorder, delete) edits the tree itself.
  */
@@ -28,7 +31,7 @@ export function TagPicker({
   open,
   onOpenChange,
 }: {
-  place: Place;
+  place: ShownPlace;
   /** Every saved place: each tag's rolled-up count. */
   places: readonly Place[];
   /** The whole tag tree. */
@@ -43,7 +46,11 @@ export function TagPicker({
     <TagPickerPopover
       tree={placeTagTree}
       selected={[]}
-      exclude={(t) => isRoleTag(t.id, tags) || place.tags.includes(t.id)}
+      exclude={(t) =>
+        isRoleTag(t.id, tags) ||
+        isSmartGroup(t, tags) ||
+        place.tags.includes(t.id)
+      }
       counts={counts}
       {...(open === undefined ? {} : { open })}
       {...(onOpenChange === undefined ? {} : { onOpenChange })}

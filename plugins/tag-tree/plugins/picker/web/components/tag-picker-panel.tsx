@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   isTagUnder,
+  isUnsortedTagId,
   parseTagPath,
   resolveTagPath,
   tagPath,
@@ -167,6 +168,11 @@ export function TagPickerPanel<Row extends TagPickerRow>({
   );
   const [renamingId, setRenamingId] = useState<string | null>(null);
 
+  // The tags a write may name: the derived Unsorted rows are picked, never edited.
+  const stored = useMemo(
+    () => tags.filter((t) => !isUnsortedTagId(t.id)),
+    [tags],
+  );
   const visible = useMemo(() => visibleTags(tags, exclude), [tags, exclude]);
   const needle = search ? query.trim() : "";
   const searching = parseTagPath(needle).length > 0;
@@ -190,8 +196,8 @@ export function TagPickerPanel<Row extends TagPickerRow>({
   // the commit.
   const planName = useCallback(
     (text: string, renaming: Row | null, parentId: string | null) =>
-      planNameEntry(text, { tags, renaming, parentId, noun }),
-    [tags, noun],
+      planNameEntry(text, { tags: stored, renaming, parentId, noun }),
+    [stored, noun],
   );
   const noteName = useCallback(
     (
@@ -222,13 +228,13 @@ export function TagPickerPanel<Row extends TagPickerRow>({
   const commitRename = useCallback(
     (id: string, name: string) => {
       setRenamingId(null);
-      const tag = tags.find((t) => t.id === id);
+      const tag = stored.find((t) => t.id === id);
       if (!tag || writes === undefined) return;
       const entry = planName(name, tag, tag.parentId);
       if (entry.kind !== "ok") return;
       fireWrite(applyRename(tag, entry, writes));
     },
-    [tags, writes, planName],
+    [stored, writes, planName],
   );
 
   const createPath = useCallback(
@@ -541,7 +547,7 @@ function TagTreeBody<Row extends TagPickerRow>({
     if (draftParent !== undefined) {
       // Last among its siblings — where the server appends the new tag.
       const last = tags
-        .filter((t) => t.parentId === draftParent)
+        .filter((t) => t.parentId === draftParent && !isUnsortedTagId(t.id))
         .reduce<string | null>(
           (max, t) => (max === null || t.rank > max ? t.rank : max),
           null,
@@ -585,7 +591,11 @@ function TagTreeBody<Row extends TagPickerRow>({
     onSelect: pick,
     setExpanded: applyExpanded,
     onMove: writes ? (id, dest) => fireWrite(writes.move(id, dest)) : undefined,
-    onOpen: writes ? onRename : undefined,
+    onOpen: writes
+      ? (id) => {
+          if (!isUnsortedTagId(id)) onRename(id);
+        }
+      : undefined,
     // A dimmed row only folds: it is there to reach what is under it.
     expandOnActivate: (row) => row.dimmed,
     revealSelected: false,
@@ -629,7 +639,7 @@ function TagTreeBody<Row extends TagPickerRow>({
                 showCount={counts !== undefined}
                 fadeEmpty={fadeEmpty}
                 noun={noun}
-                writes={writes}
+                writes={isUnsortedTagId(line.node.id) ? undefined : writes}
                 abilities={abilities}
                 deletable={canDelete?.(line.node.tag) ?? true}
                 menuExtra={rowMenuExtra?.(line.node.tag)}
@@ -724,7 +734,10 @@ function TagTreeRow<Row extends TagPickerRow>({
 }) {
   const controls = useTreeRow(node);
   // A drag never lands on itself or under itself: no indicator there.
+  // Nor on a derived Unsorted row: it holds no tag and keeps no position.
+  const derived = isUnsortedTagId(tag.id);
   const droppable =
+    !derived &&
     activeId !== null &&
     activeId !== tag.id &&
     !isTagUnder(tag.id, activeId, tags);
@@ -736,10 +749,11 @@ function TagTreeRow<Row extends TagPickerRow>({
   const rowRef = useCallback(
     (el: HTMLDivElement | null) => {
       rowEl.current = el;
+      if (derived) return;
       childRef(el);
       dragRef(el);
     },
-    [childRef, dragRef],
+    [childRef, dragRef, derived],
   );
   const draggable = !renaming && writes !== undefined;
   const selected = mark === "picked";

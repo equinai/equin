@@ -33,6 +33,9 @@ const places = defineEntity(placesEntityRef, {
       mapsUrl: true,
       businessStatus: true,
       googleLostAt: true,
+      priceLevel: true,
+      priceCheckedAt: false,
+      smartOverrides: true,
       icon: true,
       note: true,
       tags: true,
@@ -44,6 +47,7 @@ const places = defineEntity(placesEntityRef, {
   columns: {
     types: { default: [] },
     note: { default: "" },
+    smartOverrides: { default: {} },
     tags: { default: [] },
     autoTags: { default: [] },
     fetchedAt: { default: defaultNow() },
@@ -68,9 +72,10 @@ const places = defineEntity(placesEntityRef, {
 // in `tree_rank`: the column replaced an integer `rank` (migration
 // `place_tags_tree_rank`, which carried each parent's order over).
 const placeTags = defineTagTreeTable(placeTagsEntityRef, {
-  touchedBy: { googleTypes: true, role: true },
+  touchedBy: { googleTypes: true, role: true, smart: true, onPin: true },
   columns: {
     googleTypes: { default: [] },
+    onPin: { default: true },
     rank: { name: "tree_rank" },
   },
   indexes: (t) => [
@@ -78,6 +83,10 @@ const placeTags = defineTagTreeTable(placeTagsEntityRef, {
     uniqueIndex("place_tags_role_idx")
       .on(t.role)
       .where(sql`${t.role} IS NOT NULL`),
+    // At most one tag per smart value: a place carries the one that holds it.
+    uniqueIndex("place_tags_smart_idx")
+      .on(t.smart)
+      .where(sql`${t.smart} IS NOT NULL`),
   ],
 });
 

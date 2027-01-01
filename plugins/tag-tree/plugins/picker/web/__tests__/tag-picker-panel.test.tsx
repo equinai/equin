@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { PluginProvider } from "@plugins/framework/plugins/web-sdk/core";
 import type { TagRow } from "@plugins/tag-tree/plugins/engine/core";
+import { unsortedTagId } from "@plugins/tag-tree/plugins/engine/core/testing";
 import { TagPickerPanel } from "../components/tag-picker-panel";
 import type { TagPickerOptions, TagPickerWrites } from "../internal/types";
 
@@ -60,12 +61,13 @@ function writes(): TagPickerWrites {
 function renderPanel(
   options: Partial<TagPickerOptions> = {},
   w: TagPickerWrites = writes(),
+  tags: TagRow[] = TAGS,
 ) {
   const onPick = vi.fn();
   render(
     <PluginProvider plugins={[]}>
       <TagPickerPanel
-        tags={TAGS}
+        tags={tags}
         writes={w}
         selected={[]}
         onPick={onPick}
@@ -100,6 +102,31 @@ describe("the keys (the tree is a focus-only tree)", () => {
     ).toBe(true);
     fireEvent.keyDown(rowOf("theme"), { key: "F2" });
     expect(screen.getByRole("textbox", { name: "Tag name" })).toBeTruthy();
+  });
+});
+
+describe("an Unsorted row (derived: `withUnsortedTags`)", () => {
+  const id = unsortedTagId("app");
+  const tags = [...TAGS, tag(id, "Unsorted", "app", "a9")];
+  const buttonsOf = (text: string) =>
+    [...rowOf(text).querySelectorAll("button")].map((b) =>
+      b.getAttribute("aria-label"),
+    );
+
+  it("is picked and excluded like a tag, and offers no edit", () => {
+    const onNegate = vi.fn();
+    const { onPick, writes: w } = renderPanel({ onNegate }, writes(), tags);
+    // A tag beside it has its sub-tag and ⋯ buttons; it has Exclude alone.
+    expect(buttonsOf("places")).toContain("Add sub-tag");
+    expect(buttonsOf("Unsorted")).toHaveLength(1);
+    fireEvent.click(rowOf("Unsorted"));
+    expect(onPick).toHaveBeenCalledWith(id);
+    fireEvent.click(rowOf("Unsorted").querySelector("button")!);
+    expect(onNegate).toHaveBeenCalledWith(id);
+    fireEvent.keyDown(rowOf("Unsorted"), { key: "F2" });
+    fireEvent.doubleClick(screen.getByText("Unsorted"));
+    expect(screen.queryByRole("textbox", { name: "Tag name" })).toBeNull();
+    expect(w.update).not.toHaveBeenCalled();
   });
 });
 

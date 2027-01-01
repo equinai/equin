@@ -5,7 +5,7 @@ import {
   type IconRef,
 } from "@plugins/ui/plugins/icons/core";
 import {
-  isRoleTag,
+  isClosed,
   placeFlags,
   ringColors,
   type Place,
@@ -27,8 +27,8 @@ export const fallbackIcon = symbol("location-on");
  */
 export interface PlaceVisual {
   /**
-   * The distinct colours of its non-role tags; never empty (neutral when none).
-   * Greyed when Google says it is permanently closed, so every surface draws
+   * The distinct colours of its tags shown on pins; never empty (neutral when none).
+   * Greyed when it is permanently closed (`isClosed`), so every surface draws
    * it grey.
    */
   colors: readonly string[];
@@ -47,16 +47,19 @@ export interface PlaceVisual {
   ownIcon: boolean;
 }
 
-/** The icon of the first of `tagIds` (or its nearest ancestor) that has one. */
+/**
+ * The icon of the first of `tagIds` (or its nearest ancestor) that has one. A
+ * role or a smart tag gives none: a price does not say what the place is.
+ */
 export function tagIcon(
   tagIds: readonly string[],
   tags: readonly PlaceTag[],
 ): IconRef | null {
   for (const tagId of tagIds) {
-    if (isRoleTag(tagId, tags)) continue;
-    const withIcon = tagPath(tagId, tags)
-      .reverse()
-      .find((t) => t.icon !== null);
+    const path = tagPath(tagId, tags);
+    const tag = path.at(-1);
+    if (tag === undefined || tag.role !== null || tag.smart !== null) continue;
+    const withIcon = path.reverse().find((t) => t.icon !== null);
     if (withIcon?.icon) return runtimeSymbol(withIcon.icon);
   }
   return null;
@@ -66,10 +69,7 @@ export function placeVisual(
   place: Place,
   tags: readonly PlaceTag[],
 ): PlaceVisual {
-  const colors = placeColors(
-    ringColors(place, tags),
-    place.businessStatus === "CLOSED_PERMANENTLY",
-  );
+  const colors = placeColors(ringColors(place, tags), isClosed(place));
   const ownIcon = place.icon === null ? null : runtimeSymbol(place.icon);
   return {
     colors,

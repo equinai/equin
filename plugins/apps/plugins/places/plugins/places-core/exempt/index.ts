@@ -15,4 +15,11 @@ export default [
     reason:
       "`businessStatus` tints Permanently closed destructive so a closed place stands out on the map and in the list, but a place Google reports closed is a fact about the world, not a failure someone must act on: there is nothing for an agent to investigate.",
   },
+  {
+    rule: "boundaries:machine-portable-declaration",
+    paths: ["machine/internal/price-job.ts"],
+    kind: "sanctioned",
+    reason:
+      "The `places.prices` warm-up queues `places.fetch-prices`, which calls Google with the computer's Places key: only the desktop half may call the Places API, so on a browser host there is no job to queue and nothing to warm up.",
+  },
 ] satisfies Exemptions;

@@ -27,12 +27,18 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import type { PlaceRichDetails } from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
 import {
+  googleClosed,
+  isClosed,
   isCustomPlace,
   isRoleTag,
   placeName,
+  priceLevelOf,
+  smartPatchFor,
   tagIdByRole,
   type Place,
   type PlaceTag,
+  type ShownPlace,
+  type SmartOverridesPatch,
   type TagRole,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
 import { isTagUnder, tagColor } from "@plugins/tag-tree/plugins/engine/core";
@@ -65,6 +71,7 @@ import {
   ScrollTopOnMount,
 } from "./place-photos";
 import { TagChip } from "./tag-chip";
+import { NoPriceChip, PriceChip } from "./price-chip";
 import { TagPicker } from "./tag-picker";
 
 const closeIcon = symbol("close");
@@ -128,7 +135,7 @@ export function PlaceCard({
   tagsOpen,
   onTagsOpenChange,
 }: {
-  place: Place;
+  place: ShownPlace;
   /** Every saved place (the tag picker's counts). */
   places: readonly Place[];
   tags: readonly PlaceTag[];
@@ -163,6 +170,11 @@ export function PlaceCard({
 
   const setTags = (next: string[]) =>
     updatePlace.mutateAsync({ params, body: { tags: next } });
+  const setSmart = (smart: SmartOverridesPatch) =>
+    updatePlace.mutateAsync({ params, body: { smart } });
+  // Saying what Google says is following Google again.
+  const setClosed = (to: boolean) =>
+    setSmart({ closed: to === googleClosed(place) ? "auto" : to });
   const name = placeName(place);
   // Google's rich facts once they are in; a custom place has none to wait for.
   const rich: PlaceRichDetails | null =
@@ -172,7 +184,7 @@ export function PlaceCard({
   const richPending =
     place.googlePlaceId !== null && details.status === "loading";
   const closed =
-    place.businessStatus !== null && place.businessStatus !== "OPERATIONAL";
+    isClosed(place) || place.businessStatus === "CLOSED_TEMPORARILY";
 
   // The card and its photos panel are one element, so its width glides
   // in every frame (drilled into the side panel, the panel widens with it).
@@ -262,7 +274,10 @@ export function PlaceCard({
                 {closed ? null : <OpenNowLine details={rich} />}
               </>
             ) : null}
-            <ClosedLine status={place.businessStatus} />
+            <ClosedLine
+              place={place}
+              onFollowGoogle={() => setSmart({ closed: "auto" })}
+            />
             <LostLine lostAt={place.googleLostAt} />
           </PlaceCardHead>
           {frame.kind === "sheet" ? hero : null}
@@ -315,8 +330,8 @@ export function PlaceCard({
                   onToggle={() =>
                     void setTags(
                       on
-                        ? place.tags.filter((id) => id !== tag.id)
-                        : [...place.tags, tag.id],
+                        ? place.ownTags.filter((id) => id !== tag.id)
+                        : [...place.ownTags, tag.id],
                     )
                   }
                 />
@@ -326,18 +341,49 @@ export function PlaceCard({
         </Line>
         <Section label="Tags">
           <Cluster gap="xs">
-            {shownTags.map((t) => (
-              <TagChip
-                key={t.id}
-                tag={t}
+            {shownTags.map((t) =>
+              priceLevelOf(t) !== null ? (
+                <PriceChip
+                  key={t.id}
+                  tag={t}
+                  place={place}
+                  tags={tags}
+                  onSet={(price) => setSmart({ price })}
+                />
+              ) : t.smart === "closed" ? (
+                <TagChip
+                  key={t.id}
+                  tag={t}
+                  tags={tags}
+                  tinted
+                  auto={place.smartOverrides.closed === undefined}
+                  note={
+                    place.smartOverrides.closed === undefined
+                      ? "set from Google"
+                      : "set by you"
+                  }
+                  onRemove={() => void setClosed(false)}
+                />
+              ) : (
+                <TagChip
+                  key={t.id}
+                  tag={t}
+                  tags={tags}
+                  tinted
+                  auto={place.autoTags.includes(t.id)}
+                  onRemove={() =>
+                    void setTags(place.ownTags.filter((id) => id !== t.id))
+                  }
+                />
+              ),
+            )}
+            {place.smartOverrides.price === "none" ? (
+              <NoPriceChip
+                place={place}
                 tags={tags}
-                tinted
-                auto={place.autoTags.includes(t.id)}
-                onRemove={() =>
-                  void setTags(place.tags.filter((id) => id !== t.id))
-                }
+                onSet={(price) => setSmart({ price })}
               />
-            ))}
+            ) : null}
             <TagPicker
               place={place}
               places={places}
@@ -346,14 +392,21 @@ export function PlaceCard({
               {...(onTagsOpenChange === undefined
                 ? {}
                 : { onOpenChange: onTagsOpenChange })}
-              onPick={(tagId) =>
+              onPick={(tagId) => {
+                const smart = byId.get(tagId)?.smart ?? null;
+                if (smart !== null) {
+                  void (smart === "closed"
+                    ? setClosed(true)
+                    : setSmart(smartPatchFor(smart)));
+                  return;
+                }
                 // A tag replaces the ancestors of it the place carried:
                 // "Restaurants › French" says "Restaurants" already.
                 void setTags([
-                  ...place.tags.filter((id) => !isTagUnder(tagId, id, tags)),
+                  ...place.ownTags.filter((id) => !isTagUnder(tagId, id, tags)),
                   tagId,
-                ])
-              }
+                ]);
+              }}
             />
           </Cluster>
         </Section>
@@ -592,17 +645,32 @@ function Section({
 }
 
 /**
- * Google's word that the place is closed, as a pill under its name (in place
- * of the open-now line): permanently in the destructive tone (its pin is grey
- * too), temporarily in the warning one. Nothing for an open place, or one
- * Google gives no status for.
+ * That the place is closed, as a pill under its name (in place of the open-now
+ * line): permanently — the user's word, else Google's — in the destructive
+ * tone (its pin is grey too), temporarily in the warning one. Where the user
+ * said it is open against Google, what Google says and the way back to it.
+ * Nothing for an open place, or one Google gives no status for.
  */
 function ClosedLine({
-  status,
+  place,
+  onFollowGoogle,
 }: {
-  status: Place["businessStatus"];
+  place: Place;
+  onFollowGoogle: () => Promise<unknown>;
 }): ReactNode {
-  if (status === "CLOSED_PERMANENTLY") {
+  if (!isClosed(place) && googleClosed(place)) {
+    return (
+      <Cluster gap="xs" align="center">
+        <Text variant="caption" tone="faint">
+          Google says permanently closed
+        </Text>
+        <Button variant="link" aspect="inline" onClick={onFollowGoogle}>
+          Follow Google
+        </Button>
+      </Cluster>
+    );
+  }
+  if (isClosed(place)) {
     return (
       <Cluster>
         <Badge variant="failed" shape="pill">
@@ -611,7 +679,7 @@ function ClosedLine({
       </Cluster>
     );
   }
-  if (status === "CLOSED_TEMPORARILY") {
+  if (place.businessStatus === "CLOSED_TEMPORARILY") {
     return (
       <Cluster>
         <Badge variant="attention" shape="pill">

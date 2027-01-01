@@ -48,6 +48,8 @@ export function seedTagTree(
       name: tag.name,
       parentId,
       role: tag.role ?? null,
+      smart: tag.smart ?? null,
+      onPin: tag.onPin ?? true,
       color: tag.color ?? null,
       childColors: tag.childColors ?? null,
       icon: parseSavedSymbolName(tag.icon),

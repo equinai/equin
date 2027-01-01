@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
+import type { SmartTag } from "../../core";
 import { editPlaceTags, replaceDeletedTag } from "./tag-edits";
 
 // Readable ids for legibility; the role tags are found by role, not id.
-function tag(id: string): { id: string } {
-  return { id };
+function tag(id: string, smart: SmartTag | null = null) {
+  return { id, smart };
 }
 const KNOWN = [
   tag("want"),
@@ -11,6 +12,7 @@ const KNOWN = [
   tag("food"),
   tag("coffee"),
   tag("kids"),
+  tag("closed", "closed"),
 ];
 const PLACE = { tags: ["coffee", "kids", "want"], autoTags: ["coffee"] };
 
@@ -43,6 +45,12 @@ test("no tags in the patch keeps the list", () => {
 
 test("unknown tags are refused", () => {
   expect(editPlaceTags(PLACE, { tags: ["nope"] }, KNOWN).ok).toBe(false);
+});
+
+test("a smart tag is refused: it is derived, never stored", () => {
+  expect(editPlaceTags(PLACE, { tags: ["kids", "closed"] }, KNOWN).ok).toBe(
+    false,
+  );
 });
 
 test("a deleted tag is replaced by its parent, once, and leaves autoTags", () => {

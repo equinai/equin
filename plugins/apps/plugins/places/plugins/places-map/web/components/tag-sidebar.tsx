@@ -18,7 +18,11 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
-import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Button,
+  cn,
+  DropdownMenuCheckboxItem,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   CollapsibleChevron,
   CollapsibleContent,
@@ -29,6 +33,9 @@ import {
   tagPlaceCounts,
   type Place,
   type PlaceTag,
+  type ShownPlace,
+  isSmartGroup,
+  withUnsorted,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
 import { TagPickerPanel } from "@plugins/tag-tree/plugins/picker/web";
 import { useTagTreeActions } from "@plugins/tag-tree/plugins/engine/web";
@@ -51,8 +58,8 @@ import { MenuNote } from "../parts/menu-note";
 
 export type TagSidebarProps = {
   /** Every saved place (the faceted counts run over them). */
-  places: readonly Place[];
-  /** The whole tag tree. */
+  places: readonly ShownPlace[];
+  /** The whole tag tree (its Unsorted rows are added here). */
   tags: readonly PlaceTag[];
 } & (
   | {
@@ -98,7 +105,7 @@ export type TagSidebarProps = {
  * (`TagPickerPanel`), so it is also where tags are made and edited.
  */
 export function TagSidebar(props: TagSidebarProps) {
-  const { places, tags } = props;
+  const { places } = props;
   const form = props.form ?? "card";
   // A sheet is never folded.
   const open = props.form === "sheet" ? true : props.open;
@@ -112,6 +119,18 @@ export function TagSidebar(props: TagSidebarProps) {
   } = useDataViewControls();
   const { filter, setFilter, resolveOperatorSet } = controller;
   const state = useMemo(() => sidebarState(filter), [filter]);
+  // The tree with its Unsorted rows: one under each tag some place sits
+  // directly in (and at the root for places in no category), none empty —
+  // but one the filter names stays, or it could not be dropped.
+  const tags = useMemo(
+    () =>
+      withUnsorted(props.tags, [
+        ...places.flatMap((p) => p.tags),
+        ...includedTags(state),
+        ...state.exclude,
+      ]),
+    [props.tags, places, state],
+  );
   const writes = useTagTreeActions(placeTagTree);
   const write = (next: SidebarState) =>
     setFilter(applySidebarState(filter, next));
@@ -285,10 +304,32 @@ export function TagSidebar(props: TagSidebarProps) {
               defaultExpanded="roots"
               autoFocus={false}
               pickCreated={false}
-              // Been / Want to go are how the app finds them (the tree's
-              // `refuseDelete` refuses it too).
-              canDelete={(t) => t.role === null}
-              rowMenuExtra={(t) => <GoogleTypes types={t.googleTypes} />}
+              // Been / Want to go and the smart tags are how the app finds
+              // them (the tree's `refuseDelete` refuses it too).
+              canDelete={(t) => t.role === null && t.smart === null}
+              rowMenuExtra={(t) => (
+                <>
+                  {t.role !== null || isSmartGroup(t, tags) ? null : (
+                    <DropdownMenuCheckboxItem
+                      checked={t.onPin}
+                      onCheckedChange={(onPin: boolean) =>
+                        void writes.update(t.id, { extra: { onPin } })
+                      }
+                    >
+                      Show on pins
+                    </DropdownMenuCheckboxItem>
+                  )}
+                  {t.smart === null ? (
+                    <GoogleTypes types={t.googleTypes} />
+                  ) : (
+                    <MenuNote>
+                      <Text variant="caption" tone="muted">
+                        Set automatically from Google
+                      </Text>
+                    </MenuNote>
+                  )}
+                </>
+              )}
               onPick={(id) => {
                 if (id !== null) write(toggleTag(state, id, tags));
               }}

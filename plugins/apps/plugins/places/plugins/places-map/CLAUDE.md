@@ -225,7 +225,7 @@ prototype `proto-1793376812-x39bpd` (`overlay-tpin=ghost`,
 
 name (primary — `placeName`: the user's title, else Google's or a custom
 place's name; search reads the title AND Google's name) · address · tags (`type: "tags"`, `values` = every tag id incl.
-Been / Want to go, `options` = the tree as `tagFieldOptions` (tag-tree
+Been / Want to go, the smart ones and the Unsorted ones, `options` = the tree with its Unsorted rows as `tagFieldOptions` (tag-tree
 engine: tree order, `parent`, the tag colour as `swatch`), so the nested operators
 reach descendants; the cell draws the non-role tags as colour chips) · want /
 been (derived bools, `placeFlags`; filterable, groupable) · location (`data` = the `Location`, hidden from
@@ -286,6 +286,14 @@ rename, drag to reorder or nest, "New tag" at the foot. Delete is not offered
 on the role tags (`canDelete`; the tree's `refuseDelete` refuses it anyway),
 and the ⋯ menu ends with the tag's Google types, read-only
 (`rowMenuExtra`).
+
+The tree ends each parent some place sits directly in with an **Unsorted**
+row, and the root with one while a place has no category (`withUnsorted`,
+places-core): counted, picked and excluded like a tag, never edited, absent
+when empty — unless the filter names it. A chip or a preset names it with its
+tag ("Unsorted Bar"). The ⋯ menu's **Show on pins** writes the tag's `onPin`
+(`ringColors` skips a tag without it; not offered on Been / Want to go or on
+Price, which no place carries). The smart tags cannot be deleted.
 
 The header folds the sidebar (its chevron, device-local,
 `web/internal/layout-stores.ts`) to the header card alone, at the same width:
@@ -422,7 +430,9 @@ scrolls, its footer stays):
   closure pill.
 - **Body**: Google's summary · Want to go / Been (two independent toggles in
   their tag's colour, each a `tags` PATCH) · tags (tinted `TagChip`s, path
-  tooltip, ✨ for `autoTags`, ×, and "+ Tag": `tag-picker.tsx`, the shared
+  tooltip, ✨ for `autoTags`, ×; the price is a chip opening its choices — a
+  level, No price, Automatic (`price-chip.tsx`) — and × on Permanently closed
+  says it is open; both show ✨ while they follow Google — and "+ Tag": `tag-picker.tsx`, the shared
   `TagPickerPopover` (`tag-tree/picker`) on `placeTagTree` with counts
   `tagPlaceCounts` over every place, Been / Want to go and the place's own tags
   excluded — a pick adds that tag and drops the ancestors of it the place
@@ -585,10 +595,10 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
     - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
     - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-  - Uses: 164 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 170 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×15
     - `primitives/data-view` ×15
     - `apps/places/places-core` ×11
-    - `primitives/css/ui-kit` ×9
     - `conversations/agent-thread` ×8
     - `map` ×8
     - `primitives/collapsible` ×8
@@ -668,6 +678,8 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `primitives/data-view.filterNodeIdKind`
     - `primitives/data-view.FilterRule`
     - `tag-tree/engine.isTagUnder`
+    - `tag-tree/engine.NamedTagNode`
+    - `tag-tree/engine.standaloneTagName`
     - `tag-tree/engine.TagNode`
     - `tag-tree/engine.tagPath`
   - Exports (types): `SidebarState`

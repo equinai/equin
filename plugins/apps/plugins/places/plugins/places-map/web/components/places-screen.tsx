@@ -39,6 +39,7 @@ import {
   places as placesCollection,
   placesByGoogleId,
   type Place,
+  type ShownPlace,
   type PlaceSearchHistoryEntry,
   type PlaceTag,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
@@ -283,7 +284,7 @@ function PlacesSurface({
   pageId,
   onClosePage,
 }: {
-  places: readonly Place[];
+  places: readonly ShownPlace[];
   tags: readonly PlaceTag[];
   /** The page laid over the map (`;page`), or `null`: the plain map. */
   pageId: string | null;

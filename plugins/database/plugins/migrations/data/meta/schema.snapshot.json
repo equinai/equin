@@ -1,6 +1,6 @@
 {
-  "id": "2ee22f7d-f9e1-4647-a930-5a98f3550b78",
-  "prevId": "f4d20fdc-fe8f-49d1-87c7-a6104977b1ff",
+  "id": "35f2263f-a8ef-4a87-b70b-40a3fbe71706",
+  "prevId": "2ee22f7d-f9e1-4647-a930-5a98f3550b78",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9985,6 +9985,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "smart": {
+          "name": "smart",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "on_pin": {
+          "name": "on_pin",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -10034,6 +10047,22 @@
           ],
           "isUnique": true,
           "where": "\"place_tags\".\"role\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "place_tags_smart_idx": {
+          "name": "place_tags_smart_idx",
+          "columns": [
+            {
+              "expression": "smart",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"place_tags\".\"smart\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -10110,6 +10139,25 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "price_level": {
+          "name": "price_level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "price_checked_at": {
+          "name": "price_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "smart_overrides": {
+          "name": "smart_overrides",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         },
         "google_lost_at": {
           "name": "google_lost_at",

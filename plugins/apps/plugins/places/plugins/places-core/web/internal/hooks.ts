@@ -1,12 +1,18 @@
+import { useMemo } from "react";
 import { useEndpointMutation } from "@plugins/infra/plugins/endpoints/web";
 import { useLive, type LiveRowResult } from "@plugins/network/plugins/live/web";
-import type { ResourceResult } from "@plugins/network/plugins/live/plugins/live-state/web";
+import {
+  mapResource,
+  useCombinedResources,
+  type ResourceResult,
+} from "@plugins/network/plugins/live/plugins/live-state/web";
 import { useTagTree } from "@plugins/tag-tree/plugins/engine/web";
 import {
   createCustomPlace,
   deletePlace,
   places,
   placeTagTree,
+  showPlace,
   regeneratePlaceIcon,
   savePlace,
   placeSearch,
@@ -16,15 +22,40 @@ import {
   deletePlaceSearch,
   type Place,
   type PlaceTag,
+  type ShownPlace,
   type PlaceSearchQuery,
 } from "../../core";
 
 /**
  * Every saved place, live: the whole set (newest first) — the map draws every
- * pin, and the surfaces filter on the client.
+ * pin, and the surfaces filter on the client. Each with the tags it shows
+ * (`showPlace`): its own, the smart ones Google's facts or the user decide, and
+ * its Unsorted ones. So it is ready once both the places and the tree are.
  */
-export function usePlaces(): ResourceResult<Place[]> {
-  return useLive(places);
+export function usePlaces(): ResourceResult<ShownPlace[]> {
+  const read = useCombinedResources({
+    places: useLive(places),
+    tags: usePlaceTags(),
+  });
+  return useMemo(
+    () => mapResource(read, (d) => d.places.map((p) => shown(p, d.tags))),
+    [read],
+  );
+}
+
+// Per place row and tree, so a place nothing changed keeps its identity (and
+// the rows drawn from it) when another one's row arrives.
+const shownRows = new WeakMap<
+  Place,
+  { tags: readonly PlaceTag[]; place: ShownPlace }
+>();
+
+function shown(place: Place, tags: readonly PlaceTag[]): ShownPlace {
+  const kept = shownRows.get(place);
+  if (kept !== undefined && kept.tags === tags) return kept.place;
+  const next = showPlace(place, tags);
+  shownRows.set(place, { tags, place: next });
+  return next;
 }
 
 /** One place by id, live: pending, then found or determinately absent. */

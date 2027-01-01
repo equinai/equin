@@ -1,6 +1,8 @@
 // The pure halves of the tag writes: what a place's `tags` / `autoTags` become
 // under a PATCH or a tag delete. The repo functions load, call these, and write.
 
+import type { SmartTag } from "../../core";
+
 export type TagListEdit =
   | { ok: true; tags: string[]; autoTags: string[] }
   | { ok: false; reason: string };
@@ -14,7 +16,7 @@ export type TagListEdit =
 export function editPlaceTags(
   current: { tags: readonly string[]; autoTags: readonly string[] },
   patch: { tags?: readonly string[] },
-  allTags: readonly { readonly id: string }[],
+  allTags: readonly { readonly id: string; readonly smart: SmartTag | null }[],
 ): TagListEdit {
   const known = new Set(allTags.map((t) => t.id));
   let tags = [...current.tags];
@@ -23,6 +25,15 @@ export function editPlaceTags(
     const unknown = next.filter((t) => !known.has(t));
     if (unknown.length > 0) {
       return { ok: false, reason: `Unknown tag: ${unknown.join(", ")}` };
+    }
+    const smart = allTags.filter(
+      (t) => t.smart !== null && next.includes(t.id),
+    );
+    if (smart.length > 0) {
+      return {
+        ok: false,
+        reason: `Set through \`smart\`, not \`tags\`: ${smart.map((t) => t.id).join(", ")}`,
+      };
     }
     tags = next;
   }

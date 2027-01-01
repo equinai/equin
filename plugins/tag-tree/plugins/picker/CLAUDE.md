@@ -106,6 +106,10 @@ Move out of the parent · Shade children (a parent's `childColors: "ramp"`) ·
 the colour swatches (led by "Same as parent", or "No colour" on a root) · the caller's `rowMenuExtra` · Delete (immediate; hidden
 where `canDelete` says no).
 
+An **Unsorted** row (a derived tag of the engine's, `isUnsortedTagId`) is
+picked and excluded like any other and offers no edit: no ＋, ⋯, rename or
+drag, and nothing drops on it or ranks after it.
+
 Two shapes of use, one component:
 
 - **A carrier's picker** (the defaults — `TagPickerPopover`): a trailing ✓ on

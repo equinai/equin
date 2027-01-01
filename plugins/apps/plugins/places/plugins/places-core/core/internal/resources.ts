@@ -35,6 +35,9 @@ export const places = liveCollection("places.places.all", {
       "types",
       "mapsUrl",
       "googleLostAt",
+      "priceLevel",
+      "priceCheckedAt",
+      "smartOverrides",
       "icon",
       "autoTags",
       "fetchedAt",
@@ -67,7 +70,7 @@ export const places = liveCollection("places.places.all", {
 export const placeTags = liveCollection("places.tags.all", {
   from: placeTagsEntityRef,
   // The name and the Google types are listed fields; the rest of the row
-  // (the tree's links, colour, icon, rank, role) is carried.
+  // (the tree's links, colour, icon, rank, role, smart, onPin) is carried.
   pick: ["name", "googleTypes"],
   carry: {
     pick: [
@@ -78,6 +81,8 @@ export const placeTags = liveCollection("places.tags.all", {
       "icon",
       "rank",
       "role",
+      "smart",
+      "onPin",
       "createdAt",
       "updatedAt",
     ],

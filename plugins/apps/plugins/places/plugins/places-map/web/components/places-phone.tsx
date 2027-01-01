@@ -16,7 +16,7 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 import { tagColor } from "@plugins/tag-tree/plugins/engine/core";
 import { TagMark } from "@plugins/tag-tree/plugins/picker/web";
 import type {
-  Place,
+  ShownPlace,
   PlaceTag,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
 import {
@@ -81,7 +81,7 @@ export function PlacesPhoneChrome({
   onCloseCard,
   onCover,
 }: {
-  places: readonly Place[];
+  places: readonly ShownPlace[];
   tags: readonly PlaceTag[];
   /** The sheet's list in its sheet form (`form="sheet"`), and the sheet's name while it shows. */
   list: { label: string; node: ReactNode };

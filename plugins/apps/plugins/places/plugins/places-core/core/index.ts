@@ -3,6 +3,7 @@ export { placesEntityRef, placeTagsEntityRef } from "./internal/entity-refs";
 export {
   PlaceSchema,
   type Place,
+  type ShownPlace,
   PlaceTagSchema,
   type PlaceTag,
 } from "./internal/schema";
@@ -51,6 +52,25 @@ export {
   RegeneratePlaceIconResultSchema,
   type RegeneratePlaceIconResult,
 } from "./internal/endpoints";
+export {
+  googleClosed,
+  googlePrice,
+  isCategoryTag,
+  isClosed,
+  isSmartGroup,
+  patchSmartOverrides,
+  placePrice,
+  PRICE_LEVELS,
+  type PriceLevel,
+  priceLevelOf,
+  showPlace,
+  SMART_TAGS,
+  type SmartOverrides,
+  type SmartOverridesPatch,
+  smartPatchFor,
+  type SmartTag,
+  withUnsorted,
+} from "./internal/smart-tags";
 export {
   type TagRole,
   type PlaceTagNode,

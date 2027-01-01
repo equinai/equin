@@ -1,17 +1,20 @@
-import { eq } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { db, type DbExecutor } from "@plugins/database/server";
 import { HttpError } from "@plugins/infra/plugins/endpoints/server";
 import type { PlaceSnapshot } from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
 import {
   isCustomPlace,
+  patchSmartOverrides,
+  smartPatchFor,
   placeIdKind,
   tagIdByRole,
   type CreateCustomPlaceBody,
   type Place,
   type PlaceId,
+  type SmartOverrides,
   type UpdatePlaceBody,
 } from "../../core";
-import { _places } from "./tables";
+import { _places, _placeTags } from "./tables";
 import { listTags } from "./tags-repo";
 import { editPlaceTags } from "./tag-edits";
 import { placeIconJob } from "./place-icon";
@@ -95,7 +98,10 @@ export type NewPlace =
 export interface InsertPlaceExtras {
   /** Its id, when the caller holds one (a fixture's); minted when omitted. */
   id?: PlaceId;
-  /** Every tag id the place carries, role tags included. */
+  /**
+   * Every tag id the place carries, role tags included. A smart tag among them
+   * (a price an import brings) is the user's own word: stored as an override.
+   */
   tags: string[];
   /** The subset of `tags` set from its Google types (`autoTags ⊆ tags`). */
   autoTags: string[];
@@ -107,6 +113,32 @@ export interface InsertPlaceExtras {
    * user's icons, a fixture); null — Haiku picks one later — when omitted.
    */
   icon?: SavedSymbolName;
+}
+
+/** The tag ids a new place stores, and the overrides its smart ones stand for. */
+async function splitSmartTags(
+  tagIds: readonly string[],
+  exec: DbExecutor,
+): Promise<{ tags: string[]; smartOverrides: SmartOverrides }> {
+  const rows = await exec
+    .select({ id: _placeTags.id, smart: _placeTags.smart })
+    .from(_placeTags)
+    .where(isNotNull(_placeTags.smart));
+  const smartOf = new Map<string, (typeof rows)[number]["smart"]>(
+    rows.map((r) => [r.id, r.smart]),
+  );
+  let smartOverrides: SmartOverrides = {};
+  const tags: string[] = [];
+  for (const id of tagIds) {
+    const smart = smartOf.get(id) ?? null;
+    if (smart === null) tags.push(id);
+    else
+      smartOverrides = patchSmartOverrides(
+        smartOverrides,
+        smartPatchFor(smart),
+      );
+  }
+  return { tags, smartOverrides };
 }
 
 export type InsertPlaceResult =
@@ -130,7 +162,7 @@ export async function insertPlace(
     id: extras.id ?? placeIdKind.mint(),
     ...placeColumns(place),
     icon: extras.icon ?? null,
-    tags: extras.tags,
+    ...(await splitSmartTags(extras.tags, exec)),
     autoTags: extras.autoTags,
     ...(extras.note === undefined ? {} : { note: extras.note }),
     ...(extras.createdAt === undefined ? {} : { createdAt: extras.createdAt }),
@@ -264,6 +296,14 @@ export async function updatePlace(
       note: body.note,
       tags: edit.tags,
       autoTags: edit.autoTags,
+      ...(body.smart === undefined
+        ? {}
+        : {
+            smartOverrides: patchSmartOverrides(
+              place.smartOverrides,
+              body.smart,
+            ),
+          }),
     })
     .where(eq(_places.id, place.id))
     .returning();

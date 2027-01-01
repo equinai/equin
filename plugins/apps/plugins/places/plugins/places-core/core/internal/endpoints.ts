@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { SavedSymbolNameSchema } from "@plugins/ui/plugins/icons/plugins/saved-names/core";
 import { PlaceSchema } from "./schema";
+import { SmartOverridesPatchSchema } from "./smart-tags";
 import { MapsNotConfiguredSchema, PlacesLimitReachedSchema } from "./maps";
 
 // Place CRUD and the icon re-pick. Every read is live (`./resources.ts`): the
@@ -79,9 +80,12 @@ export const UpdatePlaceBodySchema = z.object({
   /**
    * The place's whole tag list, replacing the stored one — Been / Want to go
    * are toggled here like any tag. Every id must be a tag. A tag removed here
-   * is removed from `autoTags` too.
+   * is removed from `autoTags` too. A smart tag is refused: it is set through
+   * `smart`.
    */
   tags: z.array(z.string()).optional(),
+  /** The user's word over Google's on the smart tags (closed, price). */
+  smart: SmartOverridesPatchSchema.optional(),
 });
 export type UpdatePlaceBody = z.infer<typeof UpdatePlaceBodySchema>;
 
