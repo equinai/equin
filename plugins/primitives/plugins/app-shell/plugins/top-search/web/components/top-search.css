@@ -79,6 +79,20 @@
   animation: top-search-pop 0.12s ease-out;
 }
 
+/* In a narrow strip (app-shell's top-strip.css) the panel is as wide as the
+ * strip, not the field: placed in the strip, under the field. */
+@container top-strip (width < 40rem) {
+  .top-search {
+    position: static;
+  }
+  .top-search-panel {
+    inset-inline: 0.5rem;
+    inset-block-start: calc(
+      50% + var(--top-search-h) / 2 + var(--top-search-panel-gap)
+    );
+  }
+}
+
 /* Its scroller (a <Scroll>): the rows, padded inside the panel's corners. */
 .top-search-panel-body {
   max-block-size: min(
@@ -160,11 +174,7 @@
   display: flex;
   align-items: center;
   gap: 0.125rem;
-  visibility: hidden;
   color: var(--top-search-ink);
-}
-.top-search-row[data-active] .top-search-end {
-  visibility: visible;
 }
 /* The `/` hint at the field's end, clear of its rounded edge. */
 .top-search-field kbd {

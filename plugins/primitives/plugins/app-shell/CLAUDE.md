@@ -328,13 +328,19 @@ component drawing [`top-search`](plugins/top-search/CLAUDE.md)'s
 - A row over the content (top-search `topStripH`), the search centred on the
   content, never the window, so opening or closing the sidebar does not move
   it. It reserves the floating action bar's room on both sides.
+- In an app with a sidebar, on a surface under 800px (where the sidebar is the icon rail, or a phone's
+  drawer) centring gives way to width: the field takes all between the toggle
+  and the bar's room. Under 40rem of strip, the results panel spans the strip.
+- The content area is its own stacking context, so the results panel never
+  covers the sidebar peeking open.
 - It stands in for the header row of the pane leading the surface when that
   row would carry only the title (`SurfaceChrome.topStrip`, read by
   `PaneChrome`): nothing to go back to and no header item but the title. The
   page under the strip draws its own title. A child pane (Back, ×) and a
   pane with header actions keep their row.
 - The sidebar toggle is in the sidebar's brand row while the full panel is
-  shown, and at the strip's start otherwise (closed, the rail, a phone).
+  shown or the rail peeks (the peek covers the strip's own), and at the
+  strip's start otherwise (closed, the rail at rest, a phone).
 - No fill and no rule at rest; its hairline fades in as the page scrolls,
   read off the pane's own scroll (a scroll timeline the pane declares).
 - Drawn from the first frame whatever the search's load state, so the page
@@ -356,7 +362,7 @@ and answers in a panel.
   - Slot contributors:
     - `AppShell.Framing` ← `ui.sidebar-framing`
     - `AppShell.Brand` ← `apps-core.app-launcher`
-  - Uses: 54 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 55 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×19
     - `primitives/pane` ×5
     - `primitives/collapsible` ×3
@@ -379,6 +385,7 @@ and answers in a panel.
     - `primitives/css/scroll.Scroll`
     - `primitives/css/yield.yieldClass`
     - `primitives/dom/auto-scroll.KeptScrollContent`
+    - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/scope/surface-id.useSurfaceTabId`
   - Exports (types):
     - `AppShellBottomBarItem`

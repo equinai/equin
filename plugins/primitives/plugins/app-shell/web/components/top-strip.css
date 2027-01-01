@@ -4,7 +4,8 @@
  * closing does not move it), at most top-search `topSearchMaxW` wide and
  * never closer than `topStripPadX` to the content's edges; the leading
  * control (the sidebar toggle while the sidebar is not shown) stands in the
- * start gutter.
+ * start gutter. Two exceptions to the centring: a start gutter down to its
+ * control's width (a few pixels off), and a narrow strip (below).
  *
  * No fill, no rule while the page under it rests at its top; its hairline
  * fades in over the first pixels scrolled, read off the pane's scroll itself
@@ -13,8 +14,16 @@
  * stays without one. */
 .top-strip-host {
   timeline-scope: --surface-top-scroll;
+  /* The strip's own width, which the search's panel is laid out by
+   * (top-search.css). */
+  container: top-strip / inline-size;
+  /* The search's panel stands over the page, never over the sidebar peeking
+   * open beside it. */
+  isolation: isolate;
 }
 .top-strip {
+  /* What a narrow strip's search panel is placed in (top-search.css). */
+  position: relative;
   flex: none;
   block-size: var(--top-strip-h);
   border-block-end: 1px solid transparent;
@@ -35,17 +44,39 @@
   display: grid;
   block-size: 100%;
   align-items: center;
+  /* The start gutter is never narrower than the control standing in it. */
   grid-template-columns:
-    minmax(var(--top-strip-pad-x), 1fr)
+    minmax(max-content, 1fr)
     minmax(0, var(--top-search-max-w))
     minmax(var(--top-strip-pad-x), 1fr);
 }
 .top-strip-lead {
   grid-column: 1;
   justify-self: start;
+  min-inline-size: var(--top-strip-pad-x);
   padding-inline-start: var(--top-strip-lead-inset);
 }
 .top-strip-body {
   grid-column: 2;
   min-inline-size: 0;
+}
+
+/* Narrow — the app's surface under 800px, exactly where its sidebar is the icon
+ * rail (ui-kit `SIDEBAR_RAIL_BELOW_PX`, pinned by top-strip.test.ts) or a
+ * phone's drawer. Read off the sidebar's provider, so an app with no sidebar
+ * has no narrow form. Centring would
+ * cost the search the floating bar's room twice, so it takes what the strip has
+ * instead, from the leading control to that room (or, with no bar, to the
+ * page's edge). */
+@container sidebar-surface (width < 800px) {
+  .top-strip {
+    padding-inline: 0 var(--floating-bar-safe-area, var(--top-strip-pad-x));
+  }
+  .top-strip-row {
+    grid-template-columns: auto minmax(0, var(--top-search-max-w));
+    column-gap: 0.5rem;
+  }
+  .top-strip-lead {
+    min-inline-size: 0;
+  }
 }

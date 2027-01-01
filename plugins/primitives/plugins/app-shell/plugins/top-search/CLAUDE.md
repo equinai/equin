@@ -21,6 +21,8 @@ An app's one search, drawn in the app shell's top strip. The app hands
 - Rows are data (`TopSearchItem`: lead, title, meta, actions, hint,
   `onPick`); the panel draws them, keeps the active row, and owns the keys:
   `/` focuses, ↑↓ move, ↵ picks, Escape closes (closed: clears).
+- A row's actions show on the active row, and on every row on touch. In a
+  narrow strip the panel spans the strip and the row drops its ↵ hint.
 - `Highlight` marks the query's words in a title.
 - The look is ui/tokens/top-search (strip, field, panel, rows); an app's theme
   sets it, never app CSS.

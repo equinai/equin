@@ -46,8 +46,14 @@ export function AppBrand({ form }: { form: AppShellBrandForm }) {
         // truncates; the launcher stays rigid), its text at the leading edge
         // of that cell, padded by the theme's sidebar-metrics brand tokens.
         // In the sidebar's icon rail the launcher stands alone (no cell).
+        // In the rail's peek it paints no hover fill: the sidebar opens under a
+        // pointer resting where the row will be, which would light the whole
+        // row unasked.
         // eslint-disable-next-line layout/no-adhoc-layout -- justify-start re-anchors Button's own centred content to the leading edge of the fill cell
-        className={cn(fillClasses("x"), "justify-start px-sidebar-brand-name")}
+        className={cn(
+          fillClasses("x"),
+          "justify-start px-sidebar-brand-name group-data-[rail=peek]:hover:bg-transparent",
+        )}
       >
         {active.brandName ? (
           <active.brandName />

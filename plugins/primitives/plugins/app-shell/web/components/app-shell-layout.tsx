@@ -24,7 +24,13 @@ import {
   usePaneStore,
   type PaneObject,
 } from "@plugins/primitives/plugins/pane/web";
-import { useEffect, useMemo, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import {
   useRawContributions,
   type Contribution,
@@ -337,10 +343,12 @@ export function AppShellLayout({
   /**
    * The app's top search slot. **Optional** — omit for an app with none. Its
    * contribution (the app's `TopSearch`) is drawn in a strip across the top
-   * of the content, centred on it, in place of the header row of the pane
+   * of the content, centred on it (on a surface under 800px it takes the
+   * strip's width instead), in place of the header row of the pane
    * that leads the surface (that pane's page draws its own title); the
    * sidebar toggle moves to the sidebar's brand row, and to the strip's
-   * start while the sidebar is closed. The strip is drawn from the first
+   * start while the sidebar is closed or an icon rail (whose peek carries one
+   * in its brand row too). The strip is drawn from the first
    * frame, its search once its contribution has loaded.
    */
   searchSlot?: RenderSlot<AppShellSearchItem>;
@@ -372,6 +380,7 @@ export function AppShellLayout({
   // search arrives, and the frame's tree never changes shape (which would
   // remount every pane).
   const hasSearch = searchSlot;
+  const stripToggleRef = useRef<HTMLButtonElement>(null);
   // The frame with the bottom bar under it, across the whole app: under the
   // sidebar (whatever its framing) as well as the panes, so it does not move
   // when the sidebar collapses or peeks. The sidebar is placed in its
@@ -469,6 +478,7 @@ export function AppShellLayout({
                   hasSidebar={sidebarSlot !== undefined}
                   hasBrand={hasBrand}
                   sidebarToggleIcons={sidebarToggleIcons}
+                  toggleRef={stripToggleRef}
                 />
               }
               body={children}
@@ -576,6 +586,7 @@ export function AppShellLayout({
       <SidebarBrandRow
         brand={<AppShellBrand form="header" />}
         sidebarToggleIcons={sidebarToggleIcons}
+        stripToggleRef={stripToggleRef}
       />
     ) : (
       <AppShellBrand form="header" />

@@ -316,7 +316,7 @@ function TopSearchRow({
       id={id}
       role="option"
       aria-selected={active}
-      className="top-search-row"
+      className="group/top-search-row top-search-row"
       data-active={active ? "" : undefined}
       data-look={item.look}
       data-part="top-search.row"
@@ -342,17 +342,23 @@ function TopSearchRow({
           </Text>
         )}
       </div>
-      <span className="top-search-end">
+      {/* The active row's; on touch no row is active before it is tapped, so
+          every row shows its controls. */}
+      <span className="top-search-end invisible group-data-active/top-search-row:visible touch:visible">
         {/* The row's own controls act alone: a click on one is not a pick. */}
         <span onClick={(e) => e.stopPropagation()} className="contents">
           <RowActions pin={null} alwaysVisible>
             {item.actions}
           </RowActions>
         </span>
-        <Text variant="caption" tone="faint">
-          {item.hint}
-        </Text>
-        <Kbd>↵</Kbd>
+        {/* What ↵ does: nothing to a finger, and room a narrow strip gives
+            to the title instead. */}
+        <span className="contents touch:hidden @max-[40rem]/top-strip:hidden">
+          <Text variant="caption" tone="faint">
+            {item.hint}
+          </Text>
+          <Kbd>↵</Kbd>
+        </span>
       </span>
     </div>
   );
