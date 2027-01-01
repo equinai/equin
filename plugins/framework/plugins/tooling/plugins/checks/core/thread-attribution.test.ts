@@ -183,6 +183,29 @@ describe("ownerOf", () => {
       "shared",
     );
   });
+
+  test("a SYNC activity names the unit its owner was on", () => {
+    const scan = {
+      name: "file scan",
+      detail: "plugins/primitives/plugins/data-view/web/index.ts",
+    };
+    const check = ownerOf([js("spin", CHECK, 9)], ROOTS, {
+      ...scan,
+      sync: true,
+    });
+    expect(check).toEqual({
+      kind: "check",
+      module: "database/migrations",
+      unit: "plugins/primitives/plugins/data-view/web/index.ts",
+    });
+    // Still one owner, so one report however many files it scans.
+    expect(ownerLabel(check)).toBe("check database/migrations");
+    const tally = createOwnerTally(ROOTS);
+    tally.add(check, [js("spin", CHECK, 9)]);
+    expect(tally.top(1)[0]?.detail).toEqual([
+      { name: "plugins/primitives/plugins/data-view/web/index.ts", samples: 1 },
+    ]);
+  });
 });
 
 describe("repoRoots", () => {

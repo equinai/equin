@@ -78,6 +78,23 @@ JSX temp and the render throws "Cannot access 't8' before initialization"
 `const r = f()` and assign each variable. `check/miscompile.test.ts` pins the
 repro and shows how to compile a file alone.
 
+## What makes a compile slow
+
+The check compiles each edited file, and so does every build of it. All but one
+file took under 0.5 s on 2027-01-01; `data-view-body.tsx` held the check thread
+2.4–3.6 s (report-1798673254-xz8jud), and still takes ~1.5 s of CPU in a fresh
+process, more on a loaded machine: what is left is its size. Two things
+multiply:
+
+- **Size.** The compiler keeps a state of every value in the component at every
+  basic block, and merges them where branches meet: blocks × values.
+- **A loop in the component's body or a `useMemo` body.** `useMemo` bodies are
+  inlined into the component, so a `for` in one is a loop of the component, and
+  every block after it is analysed again. Three such memos cost
+  `DataViewBodyInner` ~40% of its compile. In a large component, call a
+  module-level function from the memo instead. An effect or a callback is not
+  inlined: a loop there costs nothing extra.
+
 ## What a skip costs: `e2e/render-cost.ts`
 
 A devtools hook installed before React counts, per commit, the components that

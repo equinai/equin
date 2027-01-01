@@ -105,7 +105,7 @@ function headline(owners: OwnerShare[], total: number, n: number): string {
 
 /**
  * What an owner that pools many sources was made of (the evaluated plugins
- * under `import`), as shares of that owner. Nothing for every other owner.
+ * under `import`), or the files it was scanning, as shares of that owner.
  */
 function detailLines(o: OwnerShare): string[] {
   if (o.detail.length === 0) return [];

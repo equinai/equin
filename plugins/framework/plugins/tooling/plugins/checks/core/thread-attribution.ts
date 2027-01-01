@@ -21,14 +21,15 @@ import {
  *   (`(module) ← evaluate ← moduleEvaluation ← requestImportModule`) — `import`.
  *
  * Anything with no source frame at all is `native` — unless a
- * `withThreadActivity` interval was running when it was taken, in which case it
+ * thread-activity interval was running when it was taken, in which case it
  * is `activity`, named by that activity (the barrel-import lane marks each
  * import, whose load and evaluation otherwise sample as a bare
  * `(anonymous) [Unknown Executable]`). A `shared` owner does not say which check
  * called it; the stall record's `running` list is that link.
  */
 export type ThreadOwner =
-  | { kind: "check"; module: string }
+  /** `unit`: what the check was on (the file of a scan), when a sync activity says. */
+  | { kind: "check"; module: string; unit?: string }
   /**
    * `plugin` is the evaluated module's plugin, kept as a DETAIL rather than as
    * part of the owner. ~800 barrels would otherwise each own a sliver, and a
@@ -36,7 +37,7 @@ export type ThreadOwner =
    * nothing at all.
    */
   | { kind: "import"; plugin: string | null }
-  | { kind: "shared"; site: string }
+  | { kind: "shared"; site: string; unit?: string }
   /**
    * A native-only sample taken during an activity. `detail` (the barrel path)
    * is kept out of the owner for the same reason an `import`'s plugin is.
@@ -181,6 +182,9 @@ export function ownerOf(
   roots: readonly string[],
   activity: ThreadActivity | null = null,
 ): ThreadOwner {
+  // A sync activity's samples are its own work's, so it says which unit the
+  // owner was on. Never part of the owner: one owner's units stay one report.
+  const unit = activity?.sync ? { unit: activity.detail } : {};
   for (const frame of frames) {
     const source = sourceOf(frame);
     // A dependency's own `check/` directory is not one of ours.
@@ -188,7 +192,7 @@ export function ownerOf(
     const rel = relativize(source, roots);
     const check = rel === null ? null : CHECK_MODULE.exec(rel);
     if (check?.[1]) {
-      return { kind: "check", module: collapsePluginPath(check[1]) };
+      return { kind: "check", module: collapsePluginPath(check[1]), ...unit };
     }
   }
 
@@ -217,6 +221,7 @@ export function ownerOf(
     return {
       kind: "shared",
       site: `${nameOf(outermostRepo.frame)} @ ${outermostRepo.rel}`,
+      ...unit,
     };
   }
   if (outermostSource !== null) {
@@ -224,6 +229,7 @@ export function ownerOf(
     return {
       kind: "shared",
       site: packageOf(source) ?? `${nameOf(outermostSource)} @ ${source}`,
+      ...unit,
     };
   }
 
@@ -271,8 +277,8 @@ export interface OwnerShare {
   exampleSamples: number;
   /**
    * What an owner that pools many sources was made of (an `import` owner's
-   * evaluated plugins, an `activity` owner's instances), busiest first. Empty
-   * for every other owner.
+   * evaluated plugins, an `activity` owner's instances), or the units a
+   * `check` / `shared` owner was on (the files of a scan), busiest first.
    */
   detail: { name: string; samples: number }[];
 }
@@ -394,7 +400,9 @@ export function createOwnerTally(roots: readonly string[]): OwnerTally {
           ? owner.plugin
           : owner.kind === "activity"
             ? owner.detail
-            : null;
+            : owner.kind === "check" || owner.kind === "shared"
+              ? (owner.unit ?? null)
+              : null;
       if (detail !== null) {
         bucket.detail.set(detail, (bucket.detail.get(detail) ?? 0) + 1);
       }

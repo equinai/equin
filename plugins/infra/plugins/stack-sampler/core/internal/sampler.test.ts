@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { createActivityLog } from "./activity";
+import {
+  createActivityLog,
+  processActivityLog,
+  withSyncThreadActivity,
+} from "./activity";
 import {
   createSampleClock,
   createStackSamplerClaim,
@@ -256,6 +260,21 @@ describe("activities", () => {
     expect(log.at(45)).toBeNull();
     log.prune(35);
     expect(log.at(25)?.detail).toBe("outer"); // inner pruned, outer ended at 40
+  });
+
+  test("sync work is marked as such, and its interval ends even on a throw", () => {
+    processActivityLog.arm();
+    const scan = { name: "file scan", detail: "a.ts" };
+    const during = withSyncThreadActivity(scan, () =>
+      processActivityLog.at(performance.now()),
+    );
+    expect(during).toEqual({ ...scan, sync: true });
+    expect(() =>
+      withSyncThreadActivity(scan, () => {
+        throw new Error("boom");
+      }),
+    ).toThrow("boom");
+    expect(processActivityLog.at(performance.now() + 1)).toBeNull();
   });
 
   test("drain stamps each sample with the activity running at its own time, not at drain time", () => {

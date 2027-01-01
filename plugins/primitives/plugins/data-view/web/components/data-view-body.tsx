@@ -457,6 +457,99 @@ function liveRowKey<TRow>(
   return (row) => String((row as Record<string, unknown>)[id]);
 }
 
+// The three functions below are memo bodies of `DataViewBodyInner` that LOOP,
+// kept out of it on purpose: the React Compiler inlines a `useMemo` body into
+// its component, and a loop there makes it analyse every later block of the
+// component again. In one this large that took ~40% of its compile (see
+// react-compiler/skips' CLAUDE.md, "What makes a compile slow").
+
+/** Whether a held row is the parent of another (no hierarchy: never). */
+function hasChildrenIn<TRow>(
+  heldRows: readonly TRow[] | undefined,
+  hierarchy: HierarchyConfig<TRow> | undefined,
+): (rowId: string) => boolean {
+  const parents = new Set<string>();
+  if (hierarchy && heldRows) {
+    for (const row of heldRows) {
+      const pid = hierarchy.getParentId(row);
+      if (pid != null) parents.add(pid);
+    }
+  }
+  return (rowId) => parents.has(rowId);
+}
+
+/** A paged read's last loaded row, in `rows` order, and how many it loaded. */
+function pagedTailOf<TRow>(
+  loadedRows: readonly TRow[],
+  rowKey: (row: TRow, index: number) => string,
+  isPaged: ((row: TRow) => boolean) | undefined,
+): { tail: { row: TRow; key: string } | null; count: number } {
+  let tail: { row: TRow; key: string } | null = null;
+  let count = 0;
+  if (!isPaged) {
+    const i = loadedRows.length - 1;
+    if (i >= 0) tail = { row: loadedRows[i]!, key: rowKey(loadedRows[i]!, i) };
+    return { tail, count: loadedRows.length };
+  }
+  for (let i = 0; i < loadedRows.length; i++) {
+    const row = loadedRows[i]!;
+    if (!isPaged(row)) continue;
+    count += 1;
+    tail = { row, key: rowKey(row, i) };
+  }
+  return { tail, count };
+}
+
+/** Each paged read's keys in its own order, and where to report them. */
+function viewportTargetsOf<TRow>({
+  declaredSections,
+  paging,
+  flatPlaceholders,
+  loadedRows,
+  rowKey,
+}: {
+  declaredSections:
+    Extract<SourceView<TRow>, { kind: "sectioned" }>["sections"] | null;
+  paging: DataViewPaging<TRow> | undefined;
+  flatPlaceholders: DataViewPaging<TRow>["placeholders"] | null;
+  loadedRows: readonly TRow[];
+  rowKey: (row: TRow, index: number) => string;
+}): (PagedReadLayout & { sink: DataViewViewportSink })[] {
+  const out: (PagedReadLayout & { sink: DataViewViewportSink })[] = [];
+  if (declaredSections !== null) {
+    for (const section of declaredSections) {
+      const { before, after } = section.paging.placeholders;
+      out.push({
+        id: `section:${section.key}`,
+        sink: section.paging.viewport,
+        keys: [
+          ...before.map((p) => p.key),
+          ...section.rows.map((row, i) => rowKey(row, i)),
+          ...after.map((p) => p.key),
+        ],
+        placeholders: [...before, ...after],
+      });
+    }
+  } else if (paging) {
+    const isPaged = paging.isPaged;
+    const keys: string[] = [];
+    for (const p of flatPlaceholders?.before ?? []) keys.push(p.key);
+    loadedRows.forEach((row, i) => {
+      if (!isPaged || isPaged(row)) keys.push(rowKey(row, i));
+    });
+    for (const p of flatPlaceholders?.after ?? []) keys.push(p.key);
+    out.push({
+      id: "flat",
+      sink: paging.viewport,
+      keys,
+      placeholders: flatPlaceholders
+        ? [...flatPlaceholders.before, ...flatPlaceholders.after]
+        : [],
+    });
+  }
+  return out;
+}
+
 /** A row activation made inside one section of a `sections` surface. */
 interface SectionActivation {
   viewId: string;
@@ -617,16 +710,10 @@ function DataViewBodyInner<TRow>(
   // the held rows (absent hierarchy → always `false`). Flat views (table/gallery)
   // use it for a correct per-row `hasChildren` — still true of a parent drawn
   // flat — and the nested table uses its own node count.
-  const hasChildren = useMemo(() => {
-    const parents = new Set<string>();
-    if (hierarchy && heldRows) {
-      for (const row of heldRows) {
-        const pid = hierarchy.getParentId(row);
-        if (pid != null) parents.add(pid);
-      }
-    }
-    return (rowId: string) => parents.has(rowId);
-  }, [heldRows, hierarchy]);
+  const hasChildren = useMemo(
+    () => hasChildrenIn(heldRows, hierarchy),
+    [heldRows, hierarchy],
+  );
 
   // The list's own row actions plus every one its collection declares
   // (`DataViewSlots.CollectionItemAction`) — one set to the views.
@@ -1362,31 +1449,12 @@ function DataViewBodyInner<TRow>(
     : (rows ?? (NO_ROWS as readonly TRow[]));
   // The read's tail — its last loaded row (the last paged one, in `rows`
   // order) — and how many of the rows it has loaded.
-  const pagedTail = useMemo(() => {
-    if (!paging) return null;
-    const isPaged = paging.isPaged;
-    if (!isPaged) {
-      const i = loadedRows.length - 1;
-      return {
-        tail:
-          i < 0
-            ? null
-            : { row: loadedRows[i]!, key: rowKey(loadedRows[i]!, i) },
-        count: loadedRows.length,
-      };
-    }
-    // A plain loop, never a counter bumped inside a lambda: the React
-    // Compiler cannot lower that, and skips the whole component over it.
-    let tail: { row: TRow; key: string } | null = null;
-    let count = 0;
-    for (let i = 0; i < loadedRows.length; i++) {
-      const row = loadedRows[i]!;
-      if (!isPaged(row)) continue;
-      count += 1;
-      tail = { row, key: rowKey(row, i) };
-    }
-    return { tail, count };
-  }, [paging, loadedRows, rowKey]);
+  const hasPaging = paging !== undefined;
+  const isPagedRow = paging?.isPaged;
+  const pagedTail = useMemo(
+    () => (hasPaging ? pagedTailOf(loadedRows, rowKey, isPagedRow) : null),
+    [hasPaging, loadedRows, rowKey, isPagedRow],
+  );
   const tail = pagedTail?.tail ?? null;
   // Paging waits while the tail is off screen — the next page would land
   // where nobody can see it, and the sentinel, still in view, would page the
@@ -1828,41 +1896,17 @@ function DataViewBodyInner<TRow>(
     rowKey as (row: unknown, index: number) => string,
     fields as FieldDef<unknown>[],
   );
-  const viewportTargets = useMemo(() => {
-    const out: (PagedReadLayout & { sink: DataViewViewportSink })[] = [];
-    if (declaredSections !== null) {
-      for (const section of declaredSections) {
-        const { before, after } = section.paging.placeholders;
-        out.push({
-          id: `section:${section.key}`,
-          sink: section.paging.viewport,
-          keys: [
-            ...before.map((p) => p.key),
-            ...section.rows.map((row, i) => rowKey(row, i)),
-            ...after.map((p) => p.key),
-          ],
-          placeholders: [...before, ...after],
-        });
-      }
-    } else if (paging) {
-      const isPaged = paging.isPaged;
-      const keys: string[] = [];
-      for (const p of flatPlaceholders?.before ?? []) keys.push(p.key);
-      loadedRows.forEach((row, i) => {
-        if (!isPaged || isPaged(row)) keys.push(rowKey(row, i));
-      });
-      for (const p of flatPlaceholders?.after ?? []) keys.push(p.key);
-      out.push({
-        id: "flat",
-        sink: paging.viewport,
-        keys,
-        placeholders: flatPlaceholders
-          ? [...flatPlaceholders.before, ...flatPlaceholders.after]
-          : [],
-      });
-    }
-    return out;
-  }, [declaredSections, paging, flatPlaceholders, loadedRows, rowKey]);
+  const viewportTargets = useMemo(
+    () =>
+      viewportTargetsOf({
+        declaredSections,
+        paging,
+        flatPlaceholders,
+        loadedRows,
+        rowKey,
+      }),
+    [declaredSections, paging, flatPlaceholders, loadedRows, rowKey],
+  );
   // The rows the measurement is matched against, per read: a measurement
   // taken before they were drawn says nothing about them (`useVisibleRowKeys`
   // is `measuring` again until one taken after), so a head that just landed

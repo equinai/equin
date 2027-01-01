@@ -77,7 +77,7 @@ export interface StackSample extends JscSample {
    */
   atMs: number | null;
   /**
-   * The `withThreadActivity` interval this sample fell in (innermost when they
+   * The thread-activity interval this sample fell in (innermost when they
    * nest), or null — none was running, or the sample's time could not be placed
    * on `performance.now()` (see `createSampleClock`).
    */

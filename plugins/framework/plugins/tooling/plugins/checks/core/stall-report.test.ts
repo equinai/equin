@@ -52,7 +52,9 @@ const OWNER: OwnerShare = {
     "scan @ plugins/framework/plugins/tooling/plugins/boundaries/check/index.ts:30",
   ],
   exampleSamples: 40,
-  detail: [],
+  detail: [
+    { name: "plugins/primitives/plugins/data-view/web/index.ts", samples: 38 },
+  ],
 };
 
 const KINDS = {

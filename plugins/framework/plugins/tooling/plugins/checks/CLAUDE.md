@@ -616,7 +616,9 @@ preemption mid-tick no longer reads as watch cost. Per-check `stalledMs` and
 **Reading an owner** ([`core/thread-attribution.ts`](core/thread-attribution.ts)):
 
 - `check <plugin>`: a frame from that check's own `check/` directory was on the
-  stack. That is sync work the check itself runs.
+  stack. That is sync work the check itself runs. When it was scanning files
+  (a fold, `withSyncThreadActivity`), the files are its detail ("of which: …"
+  in the transcript, "busiest on" in the report); a `shared` owner's too.
 - `shared <fn @ path>`: the outermost source frame, i.e. an async function
   resumed after an `await`. **Its caller is not on the stack.** The stall
   record's `running` list is the link back to the checks that could have called
@@ -625,9 +627,10 @@ preemption mid-tick no longer reads as watch cost. Per-check `stalledMs` and
   plugin is kept as detail ("of which: …"), so a long barrel-import chain reads
   as one owner rather than 800 slivers.
 - `native during <activity>`: no source frame, but the sample was taken inside a
-  `withThreadActivity` interval (`infra/stack-sampler`) — today only
-  `barrel import`, with the barrel paths as detail. "During", not "caused by":
-  the interval also covers other work that ran while the import awaited.
+  marked interval (`infra/stack-sampler`): `barrel import`
+  (`withThreadActivity`), with the barrel paths as detail, or `file scan`
+  (`withSyncThreadActivity`), with the files. For an import it is "during", not
+  "caused by": the interval also covers other work that ran while it awaited.
 - `native <leaf>`: no source frame at all, and no activity running.
 
 **Reading an owner's example stack** (`OwnerShare.example`): one real sample

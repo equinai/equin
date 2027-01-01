@@ -225,7 +225,7 @@ export type ProgressRecord =
       sharedWall?: Record<string, number>;
     });
 
-/** An owner as a record carries it; `detail` is empty for all but `import`. */
+/** An owner as a record carries it; `detail` as in `OwnerShare`. */
 interface RecordOwner {
   owner: string;
   samples: number;

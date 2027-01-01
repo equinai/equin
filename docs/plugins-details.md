@@ -52705,6 +52705,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `debug/health-monitor`
           - `framework/tooling/checks`
           - `plugin-meta/barrel-import`
+          - `plugin-meta/plugin-records`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `core/internal/sampler.ts` (debt)
       - Core:
@@ -52717,6 +52718,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `claimStackSampler`
           - `frameKey`
           - `normalizeTraces`
+          - `withSyncThreadActivity`
           - `withThreadActivity`
     - **`trash`** — Web seam of the trash primitive: useUndoableTrash() runs a trashing mutation and records ONE entry on the tab's undo stack (undo = restore the minted trash entry, redo = re-trash and re-capture the new entry id), so every trash source gets Cmd+Z restore without hand-rolling it. Generic trash primitive: the trash_entries operation ledger, a defineTrashSource registry, list/restore/purge endpoints, the trash-entries live collection (filterable by source) and the 30-day purge sweep (a nightly retention job running each source's purge before the ledger rows go), and trashableServe — what a trashable window collection (listing core's trashedField) spreads into serveCollection: `trashed` bound to deleted_at IS NOT NULL and a default scope keeping trashed rows out of every window, grouping and count whose filter names no `trashed` (by-id reads still resolve them) — so user content is soft-deleted (restorable) instead of hard-deleted, and FK cascades fire only at purge.
       - Web:
@@ -62895,6 +62897,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/deps/npm/lock-resolutions.lockfileNpmResolutions`
           - `infra/host-fs/user-path.joinAppPath`
           - `infra/paths/repo-root.REPO_ROOT`
+          - `infra/stack-sampler.withSyncThreadActivity`
           - `packages/macrotask-yield.yieldMacrotask`
           - `packages/shared-work.sharedMemo`
           - `packages/shared-work.sharedWork`

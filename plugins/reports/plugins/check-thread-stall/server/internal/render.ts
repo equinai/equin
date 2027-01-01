@@ -21,6 +21,11 @@ function ownerLines(owners: readonly CheckThreadStallOwner[]): string[] {
   const lines: string[] = [];
   for (const owner of owners) {
     lines.push(`- \`${owner.owner}\` — ${owner.samples} samples`);
+    if (owner.detail !== undefined && owner.detail.length > 0) {
+      lines.push(
+        `  busiest on: ${owner.detail.map((d) => `\`${d.name}\` (${d.samples})`).join(", ")}`,
+      );
+    }
     if (owner.example.length > 0) {
       lines.push(
         owner.exampleSamples === undefined

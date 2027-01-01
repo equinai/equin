@@ -1,3 +1,4 @@
+import { withSyncThreadActivity } from "@plugins/infra/plugins/stack-sampler/core";
 import { sharedWork } from "@plugins/packages/plugins/shared-work/core";
 import type { RepoFiles } from "@plugins/framework/plugins/tooling/core";
 import { yieldMacrotask } from "@plugins/packages/plugins/macrotask-yield/core";
@@ -231,7 +232,12 @@ export async function foldFilesCached<C extends FoldContext, F>(
           await yieldMacrotask();
           lastYield = performance.now();
         }
-        out.push(JSON.stringify(fold.scan(texts[k]!, node.rel, seen)));
+        // Named, so a stall report says which file held the thread.
+        const part = withSyncThreadActivity(
+          { name: "file scan", detail: node.rel },
+          () => JSON.stringify(fold.scan(texts[k]!, node.rel, seen)),
+        );
+        out.push(part);
       }
     }
     return out;

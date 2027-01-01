@@ -28,8 +28,8 @@ report is a new regression.
 
 Warning variant, bell re-alerts at most every 6 h per row: a slow check is a
 chronic cost, not an outage. The row keeps the latest example — worktree, run
-id, transcript path, the top 3 owners with their stacks, the waiting-vs-working
-split, held vs starved, and CPU.
+id, transcript path, the top 3 owners with their stacks (and the files a scan
+was on), the waiting-vs-working split, held vs starved, and CPU.
 
 ## `check-pass-hung` — a pass its watchdog killed
 

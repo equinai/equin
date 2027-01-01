@@ -81,6 +81,7 @@ function reportOwner(share: OwnerShare): CheckThreadStallOwner {
     samples: share.samples,
     example: share.example,
     exampleSamples: share.exampleSamples,
+    detail: share.detail,
   };
 }
 

@@ -42,6 +42,13 @@ const OwnerSchema = z.object({
    * filed before it carry the owner's FIRST sample, of unknown weight.
    */
   exampleSamples: z.number().int().optional(),
+  /**
+   * The busiest things the owner was on (the files of a scan, an import's
+   * plugins). Optional on read only: rows filed before it lack it.
+   */
+  detail: z
+    .array(z.object({ name: z.string(), samples: z.number().int() }))
+    .optional(),
 });
 export type CheckThreadStallOwner = z.infer<typeof OwnerSchema>;
 

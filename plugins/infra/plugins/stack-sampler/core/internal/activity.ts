@@ -15,13 +15,21 @@
  * An activity marks WHEN, not WHO: every sample inside the interval carries it,
  * including another task's work that ran while the marked one awaited. A consumer
  * uses it to name samples that have nothing better (no source frame), never to
- * override a frame that names its owner.
+ * override a frame that names its owner. Synchronous work is the exception to
+ * "when, not who" (`ThreadActivity.sync`).
  */
 export interface ThreadActivity {
   /** The kind of work, stable across instances — a tally key (`barrel import`). */
   name: string;
   /** This instance (a repo-relative path, an id) — the tally's detail. */
   detail: string;
+  /**
+   * Set by {@link withSyncThreadActivity} alone: the marked work never awaits,
+   * so nothing else ran in the interval, and its samples are that work's (to
+   * about one sample period, the clock's precision).
+   * It then also names a unit of an owner a frame already identifies.
+   */
+  sync?: true;
 }
 
 interface Interval {
@@ -96,12 +104,32 @@ export const processActivityLog = createActivityLog();
  * process whose sampler was never claimed.
  */
 export async function withThreadActivity<T>(
-  activity: ThreadActivity,
+  activity: Omit<ThreadActivity, "sync">,
   work: () => Promise<T>,
 ): Promise<T> {
   const interval = processActivityLog.begin(activity, performance.now());
   try {
     return await work();
+  } finally {
+    processActivityLog.end(interval, performance.now());
+  }
+}
+
+/**
+ * The same for work that never awaits: one unit of a loop (a file of a scan),
+ * whose stack names the loop but not which unit it is on. A promise is refused
+ * by type: its samples would be marked past the interval.
+ */
+export function withSyncThreadActivity<T>(
+  activity: Omit<ThreadActivity, "sync">,
+  work: () => T extends PromiseLike<unknown> ? never : T,
+): T {
+  const interval = processActivityLog.begin(
+    { ...activity, sync: true },
+    performance.now(),
+  );
+  try {
+    return work();
   } finally {
     processActivityLog.end(interval, performance.now());
   }
