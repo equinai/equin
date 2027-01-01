@@ -56,7 +56,7 @@ const SKIP = { kind: "skip" } as const;
 /**
  * Resolve one matched trigger to the job it delivers to, or to nothing.
  * Delivery never deletes a binding: whether a job is gone is judged only by
- * the schema owner's boot sweep (`sweepStaleTriggers`), the one place whose
+ * the schema owner's boot sweep (`reconcileTriggers`), the one place whose
  * registry is, by construction, the code the database now serves.
  *
  * A subscriber's problem never fails the emitter (a drifted subscriber must not

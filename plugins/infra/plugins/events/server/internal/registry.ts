@@ -1,9 +1,9 @@
 import type { PgTable } from "drizzle-orm/pg-core";
 
 // Module-load-time registry of per-event trigger tables. Populated by
-// `defineTriggerEvent`; iterated by `deleteTrigger`, `deleteTriggersFor`, and
-// event delivery (for oneShot and stale-binding cleanup) to act across every event's
-// table in one sweep. Action/job registration lives in `@plugins/infra/plugins/jobs/server`.
+// `defineTriggerEvent`. To act across every event's table, use
+// `trigger-tables.ts` (one statement over all of them), never a loop over this.
+// Action/job registration lives in `@plugins/infra/plugins/jobs/server`.
 export const triggerTableRegistry = new Map<string, PgTable>();
 
 // Every trigger table this process has CONSTRUCTED (`defineTriggerEvent` ran),

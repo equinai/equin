@@ -1,4 +1,13 @@
-import { and, eq, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  type ColumnBuilderBaseConfig,
+  eq,
+  isNull,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import {
   type AnyPgColumn,
   index,
@@ -33,12 +42,23 @@ import { _event_emissions } from "./tables";
  */
 export type EmitTx = EnqueueTx;
 
+/**
+ * The column a filter may be: `text`. Every trigger table is read in one
+ * statement that carries its rows as JSON (`trigger-tables.ts`), which text
+ * crosses unchanged and some types do not (a `numeric` loses its trailing
+ * zeros, a large `bigint` its last digits) — the boot sync would then see a
+ * declared row as changed on every boot, and re-insert it.
+ */
+export type FilterColumn = PgColumnBuilderBase<
+  ColumnBuilderBaseConfig<"string", "PgText">
+>;
+
 // A filter slot is either a plain column builder (identity-or-null match on
 // the same-named payload key) or an object with an explicit match predicate.
 export type FilterSlot<T> =
-  | PgColumnBuilderBase
+  | FilterColumn
   | {
-      column: PgColumnBuilderBase;
+      column: FilterColumn;
       match: (col: AnyPgColumn, payload: T) => SQL;
     };
 
@@ -95,7 +115,7 @@ export type EventHandle<T, F extends Record<string, unknown>> = EventSource<T> &
   };
 
 function isObjectSlot<T>(v: FilterSlot<T>): v is {
-  column: PgColumnBuilderBase;
+  column: FilterColumn;
   match: (col: AnyPgColumn, payload: T) => SQL;
 } {
   return (

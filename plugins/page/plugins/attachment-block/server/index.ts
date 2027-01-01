@@ -17,7 +17,7 @@ export default {
   contributions: [
     ...attachmentLinkContributions,
     // Reconcile a page's block↔attachment links whenever its blocks change.
-    // Declared (not imperatively bound) so syncTriggerContributions makes it
+    // Declared (not imperatively bound) so boot reconciliation makes it
     // idempotent across reboots. Match-any on pageId — the per-emit pageId
     // reaches the job via the event payload.
     Trigger({

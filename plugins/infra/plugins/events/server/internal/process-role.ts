@@ -11,7 +11,7 @@ import type { SchemaRole } from "@plugins/framework/plugins/server-core/core";
 // which the owner's queue resolves (`deliver.ts`).
 //
 // No process deletes a binding at delivery: whether a job is gone is judged by
-// the owner's boot sweep alone (`sweepStaleTriggers`, which takes the
+// the owner's boot sweep alone (`reconcileTriggers`, which takes the
 // `SchemaOwner` an `exec` child never holds). Until 2026-12-20 delivery
 // deleted a row whose job its own registry lacked: the `worktree.prepare` child
 // emitting `conversations.launchMarked` deleted the static trigger of

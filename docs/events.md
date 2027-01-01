@@ -150,7 +150,7 @@ Three ways a trigger row goes away. Every plugin gets them for free.
 | ---------------------------- | ------------------------------------------------------------------------- |
 | **Target deleted**           | FK `ON DELETE CASCADE` on the filter column. Declare it when you wire the event. |
 | **Action target deleted**    | From the target plugin's delete handler, call `action.deleteTargeting({ <key>: id })`. JSONB `@>` sweeps every trigger table. |
-| **Subscriber changes mind**  | `deleteTrigger(id)` — UUIDs are globally unique, so the helper iterates the trigger-table registry. |
+| **Subscriber changes mind**  | `deleteTrigger(id)` — UUIDs are globally unique, so the helper asks every trigger table, in one statement. |
 | **One-shot fired**           | Automatic: dispatcher deletes the row after a successful handler call when `one_shot = true`. |
 
 ## Storage model

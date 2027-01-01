@@ -33,7 +33,7 @@ export default {
     // Each page's outgoing link targets, materialized (`page_link_targets`).
     DerivedTable(pageLinkTargetsJoin.rollup),
     // Reindex a page's outgoing links whenever its blocks change. Declared (not
-    // imperatively bound) so the events plugin's syncTriggerContributions makes
+    // imperatively bound) so the events plugin's boot reconciliation makes
     // it idempotent across reboots. Match-any on pageId — the per-emit pageId
     // reaches the job via the event payload.
     Trigger({

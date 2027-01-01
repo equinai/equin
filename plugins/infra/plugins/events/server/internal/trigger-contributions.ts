@@ -1,15 +1,22 @@
 import {
   defineServerContribution,
   reportServerError,
+  untimedStep,
+  type BootStep,
   type SchemaOwner,
 } from "@plugins/framework/plugins/server-core/core";
-import { notInArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { getAllRegisteredJobNames } from "@plugins/infra/plugins/jobs/server";
-import { db, writeAtomically } from "@plugins/database/server";
+import { db, writeAtomically, type DbExecutor } from "@plugins/database/server";
 import { triggerTableRegistry } from "./registry";
 import { declaredTriggerRow } from "./trigger";
 import { planTriggerSync } from "./trigger-sync-plan";
+import {
+  deleteBindingsOf,
+  readTriggerTables,
+  type TriggerTableRows,
+} from "./trigger-tables";
 import type { TriggerSpec } from "./trigger";
 
 // biome-ignore lint/suspicious/noExplicitAny: type params erased at the contribution boundary
@@ -40,18 +47,18 @@ export const Trigger = defineServerContribution<TriggerSpec<any, any>>(
  * (`ensureDatabase`, never a fork), and only the schema owner may sync — the
  * `SchemaOwner` an `exec` child (often a partial start) never holds.
  *
- * One read per trigger table, then one write statement — at most one DELETE
- * and one INSERT per table, only for the rows that differ, and none at all
+ * At most one write statement, only for the rows that differ, and none at all
  * when nothing does. It was one DELETE per table per job, then one INSERT per
  * trigger — ~750 serial statements on a main boot (~900 ms of `onReady`), with
  * a window between a job's delete and its re-insert in which its event fired
  * into nothing.
  */
-export async function syncTriggerContributions(
-  _owner: SchemaOwner,
+async function syncTriggerContributions(
+  stored: readonly TriggerTableRows[],
+  exec: DbExecutor,
 ): Promise<void> {
   const declared = Trigger.getContributions();
-  const jobNames = [...new Set(declared.map((t) => t.do.name))];
+  const jobNames = new Set(declared.map((t) => t.do.name));
 
   const rowsByTable = new Map<PgTable, Record<string, unknown>[]>();
   for (const t of declared) {
@@ -61,7 +68,7 @@ export async function syncTriggerContributions(
     else rowsByTable.set(table, [values]);
   }
 
-  // Read what the tables hold now, then write only the difference: a row
+  // Write only the difference with what the tables hold: a row
   // already equal to a contribution's stays (its id too), a row nothing
   // declares any more is deleted, a contribution with no equal row is
   // inserted. A boot of unchanged code writes nothing — before, it deleted
@@ -79,31 +86,19 @@ export async function syncTriggerContributions(
       );
     }
   }
-  const owned = await Promise.all(
-    [...triggerTableRegistry.values()].map(async (table) => {
-      // biome-ignore lint/suspicious/noExplicitAny: dynamic column access on base-columns.
-      const columns = table as any as Record<string, AnyPgColumn>;
-      // One array parameter per table, not one per job name.
-      const rows = (await db
-        .select()
-        .from(table)
-        .where(
-          sql`${columns.declared} OR ${columns.jobName} = ANY(${sql.param(jobNames)}::text[])`,
-        )) as Record<string, unknown>[];
-      return { table, columns, rows };
-    }),
-  );
-  const writes = owned.flatMap(({ table, columns, rows }) => {
+  const writes = stored.flatMap(({ table, rows }) => {
     const { deletes, inserts } = planTriggerSync(
-      rows,
+      rows.filter((r) => isSynced(r, jobNames)),
       rowsByTable.get(table) ?? [],
     );
+    // biome-ignore lint/suspicious/noExplicitAny: dynamic id column access on untyped PgTable.
+    const id = (table as any).id as AnyPgColumn;
     return [
       deletes.length === 0
         ? null
         : db
             .delete(table)
-            .where(sql`${columns.id} = ANY(${sql.param(deletes)}::uuid[])`),
+            .where(sql`${id} = ANY(${sql.param(deletes)}::uuid[])`),
       inserts.length === 0 ? null : db.insert(table).values(inserts),
     ];
   });
@@ -115,7 +110,15 @@ export async function syncTriggerContributions(
   // to write → no statement at all. A row a runtime `trigger()` adds for a
   // declared job between the read and this write is left in place: the next
   // boot's sync replaces it, as it would have been then anyway.
-  await writeAtomically(db, writes);
+  await writeAtomically(exec, writes);
+}
+
+/** Whether the sync owns a stored row: a declared one, or any of a job a contribution binds. */
+function isSynced(
+  row: Record<string, unknown>,
+  boundJobs: ReadonlySet<string>,
+): boolean {
+  return row.declared === true || boundJobs.has(row.jobName as string);
 }
 
 // A dangling trigger is a row whose `jobName` is not in the live job registry —
@@ -124,40 +127,66 @@ export async function syncTriggerContributions(
 // retry storm that motivated this sweep (`improve.apply-queue-top` ×589 dead
 // jobs) is exactly that: a deleted job whose trigger row outlived it.
 //
-// `sweepStaleTriggers` reconciles them at boot in a single atomic pass per
-// table — `DELETE … RETURNING jobName`, so what we report is precisely what we
-// removed (no find-then-sweep TOCTOU where a row could be reported-but-kept or
-// swept-but-unreported). It runs in the events plugin's `onReady`, after the
-// register phase has fully populated the job registry, so the "not registered"
-// test reflects the complete job set — and only in the schema owner (the
-// `SchemaOwner` it takes; see `process-role.ts`), whose registry is the
-// whole app's, never a partial process's subset. Deletion is surfaced loudly — a silent
-// boot delete would hide the signal that a job was removed without cleaning up
-// its triggers.
-export async function sweepStaleTriggers(_owner: SchemaOwner): Promise<void> {
-  const registeredNames = getAllRegisteredJobNames();
+// The sweep deletes every binding of the jobs the boot's read found dangling, in
+// one atomic `DELETE … RETURNING`: what we report is precisely what we removed
+// (never a row reported-but-kept or swept-but-unreported), and a binding of
+// such a job that landed since the read goes with the others. A binding of
+// another missing job landing in that instant waits for the next boot, as one
+// landing right after the sweep always did. Nothing dangling → no statement at
+// all; until 2027-01 every boot sent one DELETE per trigger table, in turn.
+// Deletion is surfaced loudly — a silent boot delete would hide the signal that
+// a job was removed without cleaning up its triggers.
+async function sweepStaleTriggers(
+  stored: readonly TriggerTableRows[],
+  exec: DbExecutor,
+): Promise<void> {
+  const registered = getAllRegisteredJobNames();
   // An empty registry means jobs haven't registered yet; sweeping now would
   // delete every (valid) trigger. By `onReady` the register phase has run, so
   // this guard is belt-and-suspenders against an out-of-order call.
-  if (registeredNames.size === 0) return;
-  const names = [...registeredNames];
+  if (registered.size === 0) return;
 
-  const swept: { eventName: string; jobName: string }[] = [];
-  for (const [eventName, table] of triggerTableRegistry.entries()) {
-    // biome-ignore lint/suspicious/noExplicitAny: dynamic column access on untyped PgTable
-    const jobNameCol = (table as any).jobName as AnyPgColumn;
-    const deleted = (await db
-      .delete(table)
-      .where(notInArray(jobNameCol, names))
-      .returning({ jobName: jobNameCol })) as { jobName: string }[];
-    for (const r of deleted) swept.push({ eventName, jobName: r.jobName });
-  }
+  // What the tables hold once synced: the contributions' rows, and the stored
+  // rows the sync does not own.
+  const bound = new Set(Trigger.getContributions().map((t) => t.do.name));
+  const held = stored.flatMap(({ rows }) =>
+    rows.filter((r) => !isSynced(r, bound)).map((r) => r.jobName as string),
+  );
+  const dangling = [...new Set([...bound, ...held])].filter(
+    (name) => !registered.has(name),
+  );
+  const swept = await deleteBindingsOf(dangling, exec);
 
   if (swept.length > 0) {
-    const byJob = [...new Set(swept.map((d) => d.jobName))].join(", ");
+    const byJob = [...new Set(swept)].join(", ");
     reportServerError({
       message: `[events] swept ${swept.length} dangling trigger(s) targeting unregistered job(s): ${byJob}`,
       errorType: "DanglingTriggers",
     });
   }
+}
+
+/**
+ * The boot's reconciliation of the stored bindings with the code: sync the
+ * declared ones, then sweep the dangling ones. ONE read of every trigger table
+ * feeds both, and each writes only when it has something to, so a boot of
+ * unchanged code costs one round trip however many events exist. It runs while
+ * every reopened tab replays its reads, where a round trip can wait 200 ms+ for
+ * the event loop, and every plugin that emits waits for it.
+ *
+ * In `onReady`, after the register phase has fully populated the job registry,
+ * so "not registered" reflects the complete job set — and only in the schema
+ * owner (the `SchemaOwner` it takes; see `process-role.ts`), whose registry is
+ * the whole app's, never a partial process's subset. Not `onReadyBlocking`: the
+ * previous backend still serves then, and would be handed bindings of jobs it
+ * does not have — for good, if this boot then failed.
+ */
+export async function reconcileTriggers(
+  _owner: SchemaOwner,
+  step: BootStep = untimedStep,
+  exec: DbExecutor = db,
+): Promise<void> {
+  const stored = await step("read", () => readTriggerTables(exec));
+  await step("sync", () => syncTriggerContributions(stored, exec));
+  await step("sweep", () => sweepStaleTriggers(stored, exec));
 }

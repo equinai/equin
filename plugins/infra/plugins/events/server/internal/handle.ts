@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@plugins/database/server";
 import { implement, HttpError } from "@plugins/infra/plugins/endpoints/server";
 import {
@@ -8,8 +7,8 @@ import {
   deleteTriggerEndpoint,
   patchTriggerEndpoint,
 } from "../../core";
-import { triggerTableRegistry } from "./registry";
 import { deleteTrigger } from "./trigger";
+import { writeTriggerTables } from "./trigger-tables";
 import { loadEmissions, loadTriggers } from "./resources";
 
 export const handleListEmissions = implement(listEmissions, async ({ req }) => {
@@ -34,13 +33,12 @@ export const handlePatchTrigger = implement(
   patchTriggerEndpoint,
   async ({ params, body }) => {
     if (!params.id) throw new HttpError(400, "id required");
-    for (const table of triggerTableRegistry.values()) {
-      await db
+    await writeTriggerTables((table, c) =>
+      db
         // biome-ignore lint/suspicious/noExplicitAny: dynamic column access on untyped PgTable.
         .update(table as any)
         .set({ enabled: body.enabled })
-        // biome-ignore lint/suspicious/noExplicitAny: dynamic column access on untyped PgTable.
-        .where(eq((table as any).id as AnyPgColumn, params.id));
-    }
+        .where(eq(c.id, params.id)),
+    );
   },
 );

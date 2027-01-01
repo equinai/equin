@@ -16,6 +16,7 @@ import {
 } from "../../core";
 import { triggerTableRegistry } from "./registry";
 import { _event_emissions } from "./tables";
+import { readTriggerTables } from "./trigger-tables";
 
 const BASE_COLS = new Set([
   "id",
@@ -45,9 +46,8 @@ export async function loadEmissions(limit = 200): Promise<EmissionsPayload> {
 export async function loadTriggers(): Promise<TriggerRow[]> {
   const out: TriggerRow[] = [];
   const registeredNames = getAllRegisteredJobNames();
-  for (const [eventName, table] of triggerTableRegistry.entries()) {
-    const rows = (await db.select().from(table)) as Row[];
-    for (const r of rows) {
+  for (const { eventName, rows } of await readTriggerTables()) {
+    for (const r of rows as Row[]) {
       const filters: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(r)) {
         if (!BASE_COLS.has(k)) filters[k] = v;

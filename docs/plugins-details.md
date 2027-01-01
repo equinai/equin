@@ -34743,12 +34743,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `toMapper`
     - **`sql-rows`** — Parsed raw-SQL row reads: queryRows / executeRows parse every row against a zod schema and throw a SqlRowError naming the column, the value and its Postgres type OID — closing the pool.query<T>() assertion hole.
       - Cross-plugin:
-        - Imported by: 73 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
+        - Imported by: 74 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
           - `database` ×19
           - `apps` ×12
           - `debug` ×7
           - `tasks` ×7
-          - `infra` ×5
+          - `infra` ×6
           - `conversations` ×4
           - `network` ×4
           - `stats` ×4
@@ -48049,30 +48049,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resource.declare` "event-emissions:rows"
           - `resource.declare` "event-triggers"
           - `background.trigger-source` "job"
-        - Uses:
-          - `database.db`
-          - `database.trimToNewest`
-          - `database.writeAtomically`
+        - Uses: 22 symbols — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
+          - `infra/jobs` ×7
+          - `database` ×5
+          - `infra/entities` ×3
+          - `infra/endpoints` ×2
+          - `network/live` ×2
           - `database/sql-column.parsedJson`
           - `database/sql-projection.parsed`
           - `infra/background/catalog.BackgroundTriggerSource`
-          - `infra/endpoints.HttpError`
-          - `infra/endpoints.implement`
-          - `infra/entities.defaultNow`
-          - `infra/entities.defaultRandom`
-          - `infra/entities.defineEntity`
-          - `infra/jobs.defineJob`
-          - `infra/jobs.enqueueMany`
-          - `infra/jobs.EnqueueTx`
-          - `infra/jobs.getAllRegisteredJobNames`
-          - `infra/jobs.RegisteredJob`
-          - `infra/jobs.UNSAFE_getRegisteredJob`
-          - `infra/jobs.UNSAFE_installDurableHooks`
-          - `network/live.serveCollection`
-          - `network/live.serveValue`
         - DB schema:
           - `plugins/infra/plugins/events/server/internal/event.ts`
           - `plugins/infra/plugins/events/server/internal/tables.ts`
+          - `plugins/infra/plugins/events/server/internal/trigger-tables.ts`
         - Exports (types):
           - `DefineTriggerEventSpec`
           - `EmitTx`

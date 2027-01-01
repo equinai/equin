@@ -5,7 +5,7 @@ import type { EnqueueTx, JobFactory } from "@plugins/infra/plugins/jobs/server";
 import { db } from "@plugins/database/server";
 import type { EventSource } from "./event";
 import type { TriggerWith } from "./event-field";
-import { triggerTableRegistry } from "./registry";
+import { writeTriggerTables } from "./trigger-tables";
 
 export interface TriggerSpec<P, I> {
   on: EventSource<P>;
@@ -127,15 +127,10 @@ async function insertTriggerRow<P>(
   return row.id as string;
 }
 
-// Delete a trigger row by id. UUIDs are globally unique so we sweep every
-// registered trigger table; the first match deletes, the rest are no-ops.
+// Delete a trigger row by id. UUIDs are globally unique, so every registered
+// trigger table is asked; the one holding it deletes.
 export async function deleteTrigger(id: string): Promise<void> {
-  for (const table of triggerTableRegistry.values()) {
-    await db
-      .delete(table)
-      // biome-ignore lint/suspicious/noExplicitAny: dynamic id column access on untyped PgTable.
-      .where(eq((table as any).id as AnyPgColumn, id));
-  }
+  await writeTriggerTables((table, c) => db.delete(table).where(eq(c.id, id)));
 }
 
 // Sweep every trigger table, deleting rows whose target job matches and whose
@@ -149,22 +144,16 @@ export async function deleteTriggersFor<N extends string, S extends z.ZodType>(
     configMatch && Object.keys(configMatch).length > 0
       ? JSON.stringify(configMatch)
       : null;
-  for (const table of triggerTableRegistry.values()) {
-    // biome-ignore lint/suspicious/noExplicitAny: dynamic column access on base-columns.
-    const jobNameCol = (table as any).jobName as AnyPgColumn;
-    if (matchJson) {
-      // biome-ignore lint/suspicious/noExplicitAny: dynamic column access on base-columns.
-      const jobWithCol = (table as any).jobWith as AnyPgColumn;
-      await db
-        .delete(table)
-        .where(
-          and(
-            eq(jobNameCol, job.name),
-            sql`${jobWithCol} @> ${matchJson}::jsonb`,
-          ),
-        );
-    } else {
-      await db.delete(table).where(eq(jobNameCol, job.name));
-    }
-  }
+  await writeTriggerTables((table, c) =>
+    db
+      .delete(table)
+      .where(
+        and(
+          eq(c.jobName, job.name),
+          matchJson === null
+            ? undefined
+            : sql`${c.jobWith} @> ${matchJson}::jsonb`,
+        ),
+      ),
+  );
 }

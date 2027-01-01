@@ -11,11 +11,12 @@ graphile retried each into a dead job (the `improve.apply-queue-top` ×589
 retry storm). Two layers now keep that drift from accumulating, so a
 stale binding can never re-accumulate dead jobs:
 
-1. **Boot sweep** — `sweepStaleTriggers()` (in `onReady`) deletes, in one atomic
-   `DELETE … RETURNING` per table, every trigger row whose `jobName` is not in
-   the live job registry, and reports what it removed. It runs after the
+1. **Boot sweep** — `reconcileTriggers()` (in `onReady`) deletes, in one atomic
+   `DELETE … RETURNING` over every table, every trigger row whose `jobName` is
+   not in the live job registry, and reports what it removed. It runs after the
    register phase, so the registry is complete (an empty-registry guard prevents
-   wiping valid triggers if ever called too early).
+   wiping valid triggers if ever called too early). Sent only when the boot's
+   read (below) holds such a row, or a contribution names an unregistered job.
 2. **No delete at delivery.** `resolveDelivery` (`deliver.ts`) never removes
    a row. A target the schema owner does not have is reported and skipped (the
    next boot's sweep removes the row if its job is gone); a target another
@@ -46,7 +47,7 @@ its event's subject; with a constant `with` the subject reached it only through
 `event`, which no key can see.
 
 Static triggers are declared as `Trigger({ on, do, with })` contributions and
-re-projected from code each boot by `syncTriggerContributions()`: their rows
+re-projected from code each boot by `reconcileTriggers()`: their rows
 carry `declared = true`, and the sync owns every declared row (plus every row
 of a declared job): it reads them and writes only the difference with the
 contributions' rows (`planTriggerSync`, `internal/trigger-sync-plan.ts`: an
@@ -69,6 +70,14 @@ contract just needs fixing, so deleting the trigger would be wrong. Delivery
 reports it (`reportServerError`, scoped to the job) and skips that one target:
 the failure is deterministic, so there is nothing to retry, and a drifted
 subscriber must never fail — or roll back — the emitter.
+
+**Every trigger table is asked in ONE statement** (`internal/trigger-tables.ts`:
+`readTriggerTables`, `writeTriggerTables`, `deleteBindingsOf`), never in a loop
+over `triggerTableRegistry`. The boot's sync and sweep share one read, so a boot
+of unchanged code costs one round trip whatever the number of events. Until
+2027-01 the sweep sent one `DELETE` per table in turn, on every boot: 41 waits
+for an event loop busy with the restart replay, up to 9.9 s on main, with every
+plugin that depends on events waiting behind it.
 
 ## Delivery: inline, plus one outbox row per transactional emit
 
@@ -161,30 +170,19 @@ insert and the ring's inline prune reach it through the change feed. The
     - `resource.declare` "event-emissions:rows"
     - `resource.declare` "event-triggers"
     - `background.trigger-source` "job"
-  - Uses:
-    - `database.db`
-    - `database.trimToNewest`
-    - `database.writeAtomically`
+  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra/jobs` ×7
+    - `database` ×5
+    - `infra/entities` ×3
+    - `infra/endpoints` ×2
+    - `network/live` ×2
     - `database/sql-column.parsedJson`
     - `database/sql-projection.parsed`
     - `infra/background/catalog.BackgroundTriggerSource`
-    - `infra/endpoints.HttpError`
-    - `infra/endpoints.implement`
-    - `infra/entities.defaultNow`
-    - `infra/entities.defaultRandom`
-    - `infra/entities.defineEntity`
-    - `infra/jobs.defineJob`
-    - `infra/jobs.enqueueMany`
-    - `infra/jobs.EnqueueTx`
-    - `infra/jobs.getAllRegisteredJobNames`
-    - `infra/jobs.RegisteredJob`
-    - `infra/jobs.UNSAFE_getRegisteredJob`
-    - `infra/jobs.UNSAFE_installDurableHooks`
-    - `network/live.serveCollection`
-    - `network/live.serveValue`
   - DB schema:
     - `plugins/infra/plugins/events/server/internal/event.ts`
     - `plugins/infra/plugins/events/server/internal/tables.ts`
+    - `plugins/infra/plugins/events/server/internal/trigger-tables.ts`
   - Exports (types):
     - `DefineTriggerEventSpec`
     - `EmitTx`

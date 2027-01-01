@@ -13,10 +13,7 @@ import {
   eventEmissionsServed,
   eventTriggersServed,
 } from "./internal/resources";
-import {
-  syncTriggerContributions,
-  sweepStaleTriggers,
-} from "./internal/trigger-contributions";
+import { reconcileTriggers } from "./internal/trigger-contributions";
 import {
   listEmissions,
   listTriggers,
@@ -64,13 +61,12 @@ export default {
   // An `exec` child's registry is a subset: it defers a target it did not
   // load to the owner's queue (`internal/process-role.ts`).
   onReadyBlocking: ({ schema }) => noteSchemaRole(schema),
-  onReady: async ({ schema }) => {
+  onReady: async ({ schema, step }) => {
     if (schema.kind !== "owner") {
       throw new Error(
         "[events] onReady ran in a process that does not own the schema; trigger sync and sweep need the whole registry",
       );
     }
-    await syncTriggerContributions(schema.owner);
-    await sweepStaleTriggers(schema.owner);
+    await reconcileTriggers(schema.owner, step);
   },
 } satisfies ServerPluginDefinition;
