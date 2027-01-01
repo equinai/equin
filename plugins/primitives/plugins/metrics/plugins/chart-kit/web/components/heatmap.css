@@ -1,9 +1,16 @@
 /* A heatmap (`Heatmap`): every metric is a heatmap token
  * (ui/tokens/heatmap), so an app's theme draws it. */
 
+/* The map: its lines, then the legend, set apart from them. */
+.heat-map {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--heat-legend-gap);
+}
+
 /* The gap between two cells, on both axes: between the lines, and between
  * a line's head and cells. */
-.heat-map {
+.heat-lines {
   display: flex;
   flex-direction: column;
   row-gap: var(--heat-cell-gap);

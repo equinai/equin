@@ -492,13 +492,15 @@ const overlay = overlayGroup.fragment(
   })),
 );
 
-/** `.heat`: 22px cells, r3, 2px apart, amber on the raised tone. */
+/** `.heat`: 22px cells, r3, 2px apart, amber on the raised tone; `.legend` 10px
+ *  under it. */
 const heatmap = heatmapGroup.fragment(
   schemes((c) => ({
     heatCellH: "1.375rem",
     heatCellRadius: "0.1875rem",
     heatCellGap: "0.125rem",
     heatEmpty: c.raised,
+    heatLegendGap: "0.625rem",
     heatLabelW: "9.375rem",
   })),
 );

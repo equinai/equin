@@ -71295,26 +71295,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Sparkline`
               - `TimeChart`
           - Cross-plugin:
-            - Uses tokens:
+            - Uses tokens: 21 vars — full list in [`plugins/primitives/plugins/metrics/plugins/chart-kit/REFERENCE.md`](../plugins/primitives/plugins/metrics/plugins/chart-kit/REFERENCE.md)
+              - `ui/tokens/color-palette` ×7
+              - `ui/tokens/heatmap` ×7
+              - `ui/tokens/type-scale` ×4
+              - `ui/tokens/shape` ×2
               - `ui/tokens/chart --chart-1`
-              - `ui/tokens/color-palette --border`
-              - `ui/tokens/color-palette --card`
-              - `ui/tokens/color-palette --destructive`
-              - `ui/tokens/color-palette --faint-foreground`
-              - `ui/tokens/color-palette --foreground`
-              - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/color-palette --success`
-              - `ui/tokens/heatmap --heat-cell-gap`
-              - `ui/tokens/heatmap --heat-cell-h`
-              - `ui/tokens/heatmap --heat-cell-radius`
-              - `ui/tokens/heatmap --heat-empty`
-              - `ui/tokens/heatmap --heat-label-w`
-              - `ui/tokens/shape --radius`
-              - `ui/tokens/shape --spacing`
-              - `ui/tokens/type-scale --font-scale`
-              - `ui/tokens/type-scale --font-size-caption`
-              - `ui/tokens/type-scale --font-weight-normal`
-              - `ui/tokens/type-scale --line-height-caption`
             - Imported by:
               - `apps/deploy/analytics/dashboard`
               - `apps/home/usage-fields`
@@ -71347,6 +71333,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `formatSigned`
               - `formatValue`
               - `HEAT_EMPTY`
+              - `HEAT_LOW`
               - `heatLegendSteps`
               - `heatShade`
               - `linearScale`
@@ -84722,6 +84709,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit`
               - `primitives/metrics/chart-kit`
               - `stats/scoreboard`
+              - `ui/tokens/heatmap`
             - Imported by:
               - `apps/deploy/shell`
               - `apps/jukebox/shell`
@@ -85173,7 +85161,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by:
                   - `apps/prototypes/canvas`
                   - `map/google`
-        - **`heatmap`** — Heatmap token group: the height, corners and gap of chart-kit's Heatmap cells, the fill of an empty cell (a count mixes chart-1 into it) and the row heads' width; every default is the look before the part existed. Its customizer section is the `customizer` child.
+        - **`heatmap`** — Heatmap token group: the height, corners and gap of chart-kit's Heatmap cells, the fills of an empty cell and of the fewest counted (a count is drawn between that one and chart-1, in proportion), the space above the legend and the row heads' width. Its customizer section is the `customizer` child.
           - Web:
             - Contributes: `ThemeEngine.TokenGroup` "Heatmap"
             - Uses: `ui/theme-engine.ThemeEngine`
@@ -85183,9 +85171,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `heatmapGroup`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/chart --chart-1`
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/density --control-height-xs`
               - `ui/tokens/density --space-2xs`
+              - `ui/tokens/density --space-sm`
             - Tokens used by: `primitives/metrics/chart-kit`
             - Imported by:
               - `apps/jukebox/shell`

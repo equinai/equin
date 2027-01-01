@@ -27,10 +27,12 @@ data:
   head }` — the head is the caller's node, a link to the row) and `cell(row,
   column)` → `{ count, label, action? }`, plus an optional `legend` (its two
   ends' words). A cell is the map's own part, never a control: its height,
-  corners, the gap between cells, the empty fill and the row heads' width are
-  the heatmap token group's ([`ui/tokens/heatmap`](../../../../../ui/plugins/tokens/plugins/heatmap/CLAUDE.md));
-  its colour is `heatShade(count, max)` (core): `chart-1` mixed into the
-  empty fill, square-root scaled. A cell with an `action` is a button (its
+  corners, the gap between cells, the empty and fewest fills, the space above
+  the legend and the row heads' width are the heatmap token group's
+  ([`ui/tokens/heatmap`](../../../../../ui/plugins/tokens/plugins/heatmap/CLAUDE.md));
+  its colour is `heatShade(count, max)` (core): from the fewest's fill to
+  `chart-1`, in proportion to the count; zero is the empty fill.
+  A cell with an `action` is a button (its
   spoken name `label: action.label`); one without is an image of its count.
   The map scrolls sideways under its 40rem floor.
 
@@ -128,26 +130,12 @@ theme CSS, so they render on a bare page as well as in the app.
     - `Sparkline`
     - `TimeChart`
 - Cross-plugin:
-  - Uses tokens:
+  - Uses tokens: 21 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×7
+    - `ui/tokens/heatmap` ×7
+    - `ui/tokens/type-scale` ×4
+    - `ui/tokens/shape` ×2
     - `ui/tokens/chart --chart-1`
-    - `ui/tokens/color-palette --border`
-    - `ui/tokens/color-palette --card`
-    - `ui/tokens/color-palette --destructive`
-    - `ui/tokens/color-palette --faint-foreground`
-    - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/color-palette --success`
-    - `ui/tokens/heatmap --heat-cell-gap`
-    - `ui/tokens/heatmap --heat-cell-h`
-    - `ui/tokens/heatmap --heat-cell-radius`
-    - `ui/tokens/heatmap --heat-empty`
-    - `ui/tokens/heatmap --heat-label-w`
-    - `ui/tokens/shape --radius`
-    - `ui/tokens/shape --spacing`
-    - `ui/tokens/type-scale --font-scale`
-    - `ui/tokens/type-scale --font-size-caption`
-    - `ui/tokens/type-scale --font-weight-normal`
-    - `ui/tokens/type-scale --line-height-caption`
   - Imported by:
     - `apps/deploy/analytics/dashboard`
     - `apps/home/usage-fields`
@@ -180,6 +168,7 @@ theme CSS, so they render on a bare page as well as in the app.
     - `formatSigned`
     - `formatValue`
     - `HEAT_EMPTY`
+    - `HEAT_LOW`
     - `heatLegendSteps`
     - `heatShade`
     - `linearScale`

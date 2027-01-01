@@ -52,11 +52,11 @@ export interface HeatmapProps<R extends HeatmapRow = HeatmapRow> {
 }
 
 /**
- * A heatmap: rows × columns of counts, each cell the one-series chart colour
- * mixed into the empty fill, more for more (`heatShade`). Its cells are the
- * map's own part — their height, corners, gap, empty fill and the row heads'
- * width are the heatmap token group's (`ui/tokens/heatmap`), never a
- * control's — so a theme matching a mock's map sets them there. A row's head
+ * A heatmap: rows × columns of counts, each cell between the fewest's fill and
+ * the one-series chart colour, in proportion (`heatShade`). Its cells are the
+ * map's own part — their height, corners, gap, empty and fewest fills, the
+ * space above the legend and the row heads' width are the heatmap token
+ * group's (`ui/tokens/heatmap`), never a control's — so a theme matching a mock's map sets them there. A row's head
  * is the caller's (a link to the row); a cell with an `action` is a button.
  * The map scrolls sideways once narrower than its floor.
  */
@@ -74,34 +74,36 @@ export function Heatmap<R extends HeatmapRow>({
       {/* xs: a row head reads at a compact control's type. */}
       <ControlSizeProvider size="xs">
         <div role="group" aria-label={label} className="heat-map min-w-160">
-          <HeatLine>
-            {columns.map((col) => (
-              <Fill key={col.key}>
-                <WithTooltip content={col.hint}>
-                  <Text
-                    as="div"
-                    variant="caption"
-                    tone="muted"
-                    className="text-center tabular-nums"
-                  >
-                    {col.label}
-                  </Text>
-                </WithTooltip>
-              </Fill>
-            ))}
-          </HeatLine>
-          {rows.map((row, r) => (
-            <HeatLine key={row.key} head={row.head}>
-              {columns.map((col, c) => {
-                const it = cells[r]![c]!;
-                return (
-                  <Fill key={col.key}>
-                    <HeatCellBox cell={it} max={max} />
-                  </Fill>
-                );
-              })}
+          <div className="heat-lines">
+            <HeatLine>
+              {columns.map((col) => (
+                <Fill key={col.key}>
+                  <WithTooltip content={col.hint}>
+                    <Text
+                      as="div"
+                      variant="caption"
+                      tone="faint"
+                      className="text-center tabular-nums"
+                    >
+                      {col.label}
+                    </Text>
+                  </WithTooltip>
+                </Fill>
+              ))}
             </HeatLine>
-          ))}
+            {rows.map((row, r) => (
+              <HeatLine key={row.key} head={row.head}>
+                {columns.map((col, c) => {
+                  const it = cells[r]![c]!;
+                  return (
+                    <Fill key={col.key}>
+                      <HeatCellBox cell={it} max={max} />
+                    </Fill>
+                  );
+                })}
+              </HeatLine>
+            ))}
+          </div>
           {legend !== undefined && (
             <HeatLegend max={max} fewer={legend.fewer} more={legend.more} />
           )}
@@ -179,7 +181,7 @@ function HeatLegend({
 }): ReactNode {
   return (
     <Stack direction="row" gap="xs" align="center">
-      <Text variant="caption" tone="muted">
+      <Text variant="caption" tone="faint">
         {fewer}
       </Text>
       {heatLegendSteps(max).map((v, i) => (
@@ -190,7 +192,7 @@ function HeatLegend({
           style={{ background: heatShade(v, max) }}
         />
       ))}
-      <Text variant="caption" tone="muted">
+      <Text variant="caption" tone="faint">
         {more}
       </Text>
     </Stack>

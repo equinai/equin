@@ -4,7 +4,7 @@ import { heatmapGroup } from "../core";
 
 export default {
   description:
-    "Heatmap token group: the height, corners and gap of chart-kit's Heatmap cells, the fill of an empty cell (a count mixes chart-1 into it) and the row heads' width; every default is the look before the part existed. Its customizer section is the `customizer` child.",
+    "Heatmap token group: the height, corners and gap of chart-kit's Heatmap cells, the fills of an empty cell and of the fewest counted (a count is drawn between that one and chart-1, in proportion), the space above the legend and the row heads' width. Its customizer section is the `customizer` child.",
   contributions: [
     ThemeEngine.TokenGroup({
       id: "heatmap",

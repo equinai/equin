@@ -1,21 +1,19 @@
 # heatmap
 
 The look of a heatmap ([`chart-kit`](../../../../../primitives/plugins/metrics/plugins/chart-kit/CLAUDE.md)'s
-`Heatmap`): its cells' metrics and the fill of an empty cell. The colour a
-count is drawn in stays the chart palette's `chart-1`
-([`chart`](../chart/CLAUDE.md)), mixed into `heatEmpty` (more for more), so
-this group holds no data colour.
-
-**Every default is what a heatmap drew before it had a part of its own**
-(Jukebox's Explore, whose cells were compact buttons), so a theme that leaves
-the group out changes nothing.
+`Heatmap`): its cells' metrics, the fills of an empty cell and of the fewest
+counted, and the space above its legend. The colour counts are drawn towards
+stays the chart palette's `chart-1` ([`chart`](../chart/CLAUDE.md)), in
+proportion to the count, so this group holds no data colour.
 
 | Token (CSS var) | Default | What it is |
 | --- | --- | --- |
 | `heatCellH` (`--heat-cell-h`) | `var(--control-height-xs)` | A cell's height |
 | `heatCellRadius` | `var(--radius-sm)` | A cell's corners |
 | `heatCellGap` | `var(--space-2xs)` | Between two cells, on both axes |
-| `heatEmpty` | `var(--muted)` | An empty cell, and what a count's colour is mixed into |
+| `heatEmpty` | `var(--muted)` | An empty cell |
+| `heatLow` | `chart-1` mixed into `heatEmpty`: 18% light, 10% dark | The fewest counted: visibly off the empty fill in both schemes |
+| `heatLegendGap` | `var(--space-sm)` | Between the last row and the legend |
 | `heatLabelW` | `9rem` | The row heads' column |
 
 Edited in the theme customizer's "Heatmap" section (the `customizer` child).
@@ -24,7 +22,7 @@ Edited in the theme customizer's "Heatmap" section (the `customizer` child).
 
 ## Plugin reference
 
-- Description: Heatmap token group: the height, corners and gap of chart-kit's Heatmap cells, the fill of an empty cell (a count mixes chart-1 into it) and the row heads' width; every default is the look before the part existed. Its customizer section is the `customizer` child.
+- Description: Heatmap token group: the height, corners and gap of chart-kit's Heatmap cells, the fills of an empty cell and of the fewest counted (a count is drawn between that one and chart-1, in proportion), the space above the legend and the row heads' width. Its customizer section is the `customizer` child.
 - Web:
   - Contributes: `ThemeEngine.TokenGroup` "Heatmap"
   - Uses: `ui/theme-engine.ThemeEngine`
@@ -34,9 +32,11 @@ Edited in the theme customizer's "Heatmap" section (the `customizer` child).
   - Exports (values): `heatmapGroup`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/chart --chart-1`
     - `ui/tokens/color-palette --muted`
     - `ui/tokens/density --control-height-xs`
     - `ui/tokens/density --space-2xs`
+    - `ui/tokens/density --space-sm`
   - Tokens used by: `primitives/metrics/chart-kit`
   - Imported by:
     - `apps/jukebox/shell`

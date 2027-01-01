@@ -5,7 +5,7 @@ The colours charts draw data in.
 - `chart-1` … `chart-5` — the series ramp: several series side by side
   (stacked areas, a comparison's lines), one step each.
 - **A chart with one series draws in `chart-1`** — a single line or bars, a
-  heatmap's cells (mixed into the empty cell's surface, darker for more), a
+  heatmap's cells (its fullest shade, tints of it for fewer), a
   sparkline's dot — so every chart agrees on its colour. The chart kit
   applies it (`ONE_SERIES`); a chart never picks its own colour. Charts do
   not follow the app's accent: an app that wants its charts in another
@@ -40,6 +40,7 @@ The colours charts draw data in.
     - `primitives/css/ui-kit`
     - `primitives/metrics/chart-kit`
     - `stats/scoreboard`
+    - `ui/tokens/heatmap`
   - Imported by:
     - `apps/deploy/shell`
     - `apps/jukebox/shell`
