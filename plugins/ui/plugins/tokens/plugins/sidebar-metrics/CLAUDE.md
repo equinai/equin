@@ -37,7 +37,8 @@ node in a sidebar, reorder's `HeaderBox`: "Views", "More").
 
 A nav row (ui-kit `SidebarMenuButton`, which the app-shell nav row draws):
 
-- Box: `sidebarRowHeight`, `sidebarRowPadX`, `sidebarRowPadY`
+- Box: `sidebarRowHeight`, `sidebarRowPadX`, `sidebarRowPadEnd` (the inset at
+  its end; unset, the same as at its start), `sidebarRowPadY`
   (`py-sidebar-row`, default `var(--space-sm)`), icon `sidebarIconSize` /
   `sidebarIconGap`. Its corners are shape's `radiusNavRow` (`rounded-nav-row`,
   default the `rounded-md` step), shared with view-list and tree rows.

@@ -314,6 +314,11 @@ export const colorPaletteGroup = defineTokenGroup("color-palette", {
     label: "Selected segment fill",
   },
   segmentOnRing: { default: "var(--border)", label: "Selected segment ring" },
+  // An unselected segment's ink at rest (hover brings it to `foreground`).
+  segmentOffInk: {
+    default: "var(--muted-foreground)",
+    label: "Unselected segment ink",
+  },
   // A segment's count drawn quiet (density `segmentCount: quiet`): its ink.
   // Default = the segment's own ink, so it reads on a picked chip as on the
   // rest.

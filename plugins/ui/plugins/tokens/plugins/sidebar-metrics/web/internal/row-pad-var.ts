@@ -8,5 +8,5 @@ import { defineScriptVar } from "@plugins/primitives/plugins/css/plugins/script-
 export const sidebarRowPadXVar = defineScriptVar({
   name: "--sidebar-row-pad-x",
   reach: "subtree",
-  why: "a theme token every sidebar row below inherits (px-sidebar-row); an override re-pads the rows under it",
+  why: "a theme token every sidebar row below inherits (px-sidebar-row); an override re-pads the rows under it (their start only, under a theme that sets sidebarRowPadEnd)",
 });

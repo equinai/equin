@@ -58,7 +58,7 @@ describe("TreeLeading: default column disclosure", () => {
     expect(cells[0]!.getAttribute("aria-label")).toBe("Expand");
     expect(cells[0]!.className).toContain("w-tree-chevron");
     // Faint at rest, full on row hover or keyboard focus.
-    expect(cells[0]!.className).toContain("opacity-40");
+    expect(cells[0]!.className).toContain("opacity-tree-chevron");
     expect(cells[0]!.className).toContain("group-hover/tree-row:opacity-100");
     expect(cells[0]!.className).toContain("focus-visible:opacity-100");
     expect(cells[1]!.querySelector("[data-icon]")).not.toBeNull();

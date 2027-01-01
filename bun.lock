@@ -974,6 +974,10 @@
       "name": "@equin/plugin-apps-jukebox-fixtures",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/jukebox/plugins/icons": {
+      "name": "@equin/plugin-apps-jukebox-icons",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/jukebox/plugins/inbox": {
       "name": "@equin/plugin-apps-jukebox-inbox",
       "version": "0.0.1",
@@ -9937,6 +9941,7 @@
     "@equin/plugin-apps-jukebox-find-video": ["@equin/plugin-apps-jukebox-find-video@workspace:plugins/apps/plugins/jukebox/plugins/find-video"],
 
     "@equin/plugin-apps-jukebox-fixtures": ["@equin/plugin-apps-jukebox-fixtures@workspace:plugins/apps/plugins/jukebox/plugins/fixtures"],
+    "@equin/plugin-apps-jukebox-icons": ["@equin/plugin-apps-jukebox-icons@workspace:plugins/apps/plugins/jukebox/plugins/icons"],
 
     "@equin/plugin-apps-jukebox-inbox": ["@equin/plugin-apps-jukebox-inbox@workspace:plugins/apps/plugins/jukebox/plugins/inbox"],
 

@@ -183,7 +183,11 @@ export function TagHeader({
       art={<Mosaic covers={stats?.covers ?? []} />}
       kind={
         <Line className="gap-xsm">
-          <Icon icon={tagIcon} /> {isRoot ? "Genre" : "Tag"}
+          <Icon
+            icon={tagIcon}
+            className="size-tree-icon text-faint-foreground"
+          />{" "}
+          {isRoot ? "Genre" : "Tag"}
         </Line>
       }
       name={name}

@@ -45,7 +45,8 @@ The classic segmented control: borderless segments inside ONE tinted, bordered
 track, the selected one raised onto the surface (a hairline ring, semibold
 label). Its colours are color-palette tokens — `segmentTrackFill` /
 `segmentTrackBorder`, `segmentOnFill` / `segmentOnRing` (defaults `muted` /
-`border`, `background` / `border`), and the picked segment's drop shadow the
+`border`, `background` / `border`), `segmentOffInk` (an unselected segment at
+rest, default the muted text), and the picked segment's drop shadow the
 shadow group's `shadow-segment-on` (default none); its corners the shape group's
 `radiusSegmentTrack` (default the control's), its edge and padding density's
 `segmentTrackEdge` / `segmentTrackPad` (1px, `2xs`; a track drawn with no
@@ -105,8 +106,8 @@ filter rule reads as "custom").
     - `SegmentedControl`
     - `ToggleChip`
 - Cross-plugin:
-  - Uses tokens: 47 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/color-palette` ×17
+  - Uses tokens: 48 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/color-palette` ×18
     - `ui/tokens/density` ×17
     - `ui/tokens/type-scale` ×7
     - `ui/tokens/shape` ×5

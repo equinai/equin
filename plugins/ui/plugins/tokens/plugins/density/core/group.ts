@@ -245,6 +245,10 @@ export const densityGroup = defineTokenGroup("density", {
   // disclosure's chevron, an icon-less row's chevron, and the space a leaf
   // reserves for it. Default = the 20px (`size-5`) box it always had.
   treeChevronW: { default: "1.25rem", label: "Tree chevron width" },
+  // How faint that chevron is while its row is not hovered
+  // (`opacity-tree-chevron`), over the muted ink. Default = the 40% it always
+  // had; full on row hover or keyboard focus whatever this says.
+  treeChevronOpacity: { default: "0.4", label: "Tree chevron rest opacity" },
   // The indent per depth level. Default = one chevron box plus the row's cell
   // gap, so a child's chevron starts exactly where its parent's icon does (the
   // column disclosure lays chevron, gap, icon). A theme sets a length of its

@@ -503,6 +503,7 @@ A page icon is NOT a saved symbol: it is an emoji (`plugins/emoji`,
     - `Icons.Root` ← `ui.tokens.icons`
     - `Icons.Family` ← `apps.agent-manager.icons`
     - `Icons.Family` ← `apps.flashcards.icons`
+    - `Icons.Family` ← `apps.jukebox.icons`
     - `Icons.Family` ← `apps.prototypes.icons`
     - `Icons.Family` ← `apps.sonata.primitives.icons`
     - `Icons.Family` ← `ui.icons`
@@ -545,8 +546,8 @@ A page icon is NOT a saved symbol: it is an emoji (`plugins/emoji`,
     - `useWantedSprites`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/shadow --shadow`
-  - Imported by: 696 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×201
+  - Imported by: 697 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×202
     - `conversations` ×136
     - `primitives` ×62
     - `page` ×51

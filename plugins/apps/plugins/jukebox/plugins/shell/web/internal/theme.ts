@@ -5,6 +5,7 @@ import { dataViewGroup } from "@plugins/ui/plugins/tokens/plugins/data-view/core
 import { densityGroup } from "@plugins/ui/plugins/tokens/plugins/density/core";
 import { fontFamilyGroup } from "@plugins/ui/plugins/tokens/plugins/font-family/core";
 import { heatmapGroup } from "@plugins/ui/plugins/tokens/plugins/heatmap/core";
+import { iconsGroup } from "@plugins/ui/plugins/tokens/plugins/icons/core";
 import { materialGroup } from "@plugins/ui/plugins/tokens/plugins/material/core";
 import { overlayGroup } from "@plugins/ui/plugins/tokens/plugins/overlay/core";
 import { shadowGroup } from "@plugins/ui/plugins/tokens/plugins/shadow/core";
@@ -130,6 +131,7 @@ const colorPalette = colorPaletteGroup.fragment(
     segmentTrackBorder: c.line,
     segmentOnFill: c.raised,
     segmentOnRing: "transparent",
+    segmentOffInk: c.ink3,
     // `.bar`: a bare amber bar, no track.
     meterTrack: "transparent",
     meterFill: ACCENT,
@@ -159,6 +161,7 @@ const sidebarPalette = sidebarPaletteGroup.fragment(
     sidebarCountAttentionForeground: ON_ACCENT,
     sidebarBrandTile: ACCENT,
     sidebarBrandTileForeground: ON_ACCENT,
+    sidebarToggleForeground: c.ink3,
     sidebarRing: ACCENT,
   })),
 );
@@ -168,11 +171,13 @@ const sidebarMetrics = sidebarMetricsGroup.fragment(
   both({
     sidebarPanelWidth: "16rem",
     sidebarRowHeight: "1.9375rem",
-    sidebarRowPadX: "0.625rem",
+    // `.ico`: a 14px symbol centred in an 18px box, 10px in, 10px to the label.
+    sidebarRowPadX: "0.75rem",
+    sidebarRowPadEnd: "0.625rem",
     sidebarRowPadY: "0.4375rem",
     sidebarActiveEmphasis: "normal",
-    sidebarIconSize: "1.125rem",
-    sidebarIconGap: "0.625rem",
+    sidebarIconSize: "0.875rem",
+    sidebarIconGap: "0.75rem",
     sidebarEndPad: "1rem",
     sidebarHeadingCase: "upper",
     sidebarHeadingTracking: "0.08em",
@@ -303,6 +308,8 @@ const density = densityGroup.fragment(
     coverThumbH: "2.53125rem",
     treeRowH: "1.75rem",
     treeChevronW: "1rem",
+    // `.chev` is ink-3: the muted ink at 60%.
+    treeChevronOpacity: "0.6",
     treeIndent: "0.875rem",
     treeRowPadStart: "0.375rem",
     treeRowPadEnd: "0.5rem",
@@ -523,6 +530,19 @@ const chart = chartGroup.fragment({
   dark: { "chart-1": ACCENT },
 });
 
+/**
+ * The app's own icons, drawn after the mockup's symbols: the `jukebox` family
+ * (`jukeboxIcons`, jukebox/icons), which falls back to each symbol's Lucide
+ * counterpart for the names it does not draw.
+ */
+const icons = iconsGroup.fragment(
+  both({
+    iconFamily: "jukebox",
+    // `.node.on`: a selected row changes its ink and its ground, never its icon.
+    iconActiveFill: "outline",
+  }),
+);
+
 export const jukeboxTheme = defineTheme({
   id: "jukebox",
   label: "Jukebox",
@@ -542,5 +562,6 @@ export const jukeboxTheme = defineTheme({
     overlay,
     heatmap,
     chart,
+    icons,
   ],
 });

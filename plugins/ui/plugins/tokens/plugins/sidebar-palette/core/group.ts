@@ -109,6 +109,12 @@ export const sidebarPaletteGroup = defineTokenGroup("sidebar-palette", {
     default: "currentColor",
     label: "Sidebar brand tile ink",
   },
+  // The sidebar toggle's ink at rest. Default `currentColor`: the ink of the
+  // bar it stands in, as a ghost button wears it.
+  sidebarToggleForeground: {
+    default: "currentColor",
+    label: "Sidebar toggle ink",
+  },
   sidebarRing: {
     default: "oklch(0.708 0 0)",
     darkDefault: "oklch(0.556 0 0)",

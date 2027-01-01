@@ -39,6 +39,10 @@ export const sidebarMetricsGroup = defineTokenGroup("sidebar-metrics", {
     default: "var(--space-sm)",
     label: "Sidebar row padding X",
   },
+  // A nav row's inset at its end, after its count. Default unset: the same as
+  // at its start, read where the row is (a script override of that one, below
+  // the theme's scope, still moves both).
+  sidebarRowPadEnd: { default: "initial", label: "Sidebar row padding end" },
   // A nav row's block padding (`py-sidebar-row`). Default = the density
   // ramp's `sm` step it always had; the row's height (`sidebarRowHeight`)
   // still sets its box, so this moves only where the label sits in it.

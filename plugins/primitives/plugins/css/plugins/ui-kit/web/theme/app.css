@@ -410,6 +410,7 @@
     --color-segment-track-border: var(--segment-track-border);
     --color-segment-on-fill: var(--segment-on-fill);
     --color-segment-on-ring: var(--segment-on-ring);
+    --color-segment-off-ink: var(--segment-off-ink);
     --color-segment-count-ink: var(--segment-count-ink);
     /* A switch's off track and its knob off / on (color-palette group) —
        `bg-switch-track`, `bg-switch-knob`, `bg-switch-knob-on`. */
@@ -464,6 +465,7 @@
     --color-sidebar-count-attention-foreground: var(--sidebar-count-attention-foreground);
     --color-sidebar-brand-tile: var(--sidebar-brand-tile);
     --color-sidebar-brand-tile-foreground: var(--sidebar-brand-tile-foreground);
+    --color-sidebar-toggle-foreground: var(--sidebar-toggle-foreground);
     /* A section head's ink (sidebar-palette `sidebarHeadingForeground`). Unset
        (`initial`, the default), each head keeps its own: a pane section's the
        sidebar text at 70% (the `text-sidebar-foreground/70` it always was), a
@@ -1604,7 +1606,7 @@
  * them; a sidebar list whose lead should sit on the nav icon column reads
  * `size-sidebar-icon` + `gap-sidebar-icon` too. */
 @utility h-sidebar-row { height: var(--sidebar-row-height); } /* twmerge: extend h */
-@utility px-sidebar-row { padding-inline: var(--sidebar-row-pad-x); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */
+@utility px-sidebar-row { padding-inline: var(--sidebar-row-pad-x) var(--sidebar-row-pad-end, var(--sidebar-row-pad-x)); --part-out-fill-start: 0px; --part-out-fill-end: 0px; --part-out-edge-start: 0px; --part-owed-start: 0px; --part-out-edge-end: 0px; --part-owed-end: 0px; } /* twmerge: extend px */
 @utility size-sidebar-icon { width: var(--sidebar-icon-size); height: var(--sidebar-icon-size); } /* twmerge: extend size */
 @utility gap-sidebar-icon { gap: var(--sidebar-icon-gap); } /* twmerge: extend gap */
 @utility h-sidebar-end { height: var(--sidebar-end-pad); } /* twmerge: extend h */
@@ -1963,7 +1965,9 @@
  * `1rem` (the `size-4` it always was). */
 @utility size-tree-icon { width: var(--tree-icon-size); height: var(--tree-icon-size); } /* twmerge: extend size */
 /* A tree row's chevron box (the column disclosure, an icon-less row's chevron,
- * a leaf's reserved space) — density `treeChevronW`, default `1.25rem`. */
+ * a leaf's reserved space) — density `treeChevronW`, default `1.25rem` — and
+ * its strength at rest, density `treeChevronOpacity`, default 40%. */
+@utility opacity-tree-chevron { opacity: var(--tree-chevron-opacity); } /* twmerge: standalone -- a tree chevron's own strength at rest; its hover and focus steps are variants. */
 @utility w-tree-chevron { width: var(--tree-chevron-w); } /* twmerge: extend w */
 
 /* THE MERGE GROUPS OF A BOX THAT PADS AND SAYS SO. A stylesheet part below

@@ -99,6 +99,7 @@ export type ColorTokenRef =
   | "--secondary"
   | "--secondary-foreground"
   | "--segment-count-ink"
+  | "--segment-off-ink"
   | "--segment-on-fill"
   | "--segment-on-ring"
   | "--segment-track-border"

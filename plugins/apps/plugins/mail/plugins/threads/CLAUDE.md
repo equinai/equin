@@ -391,12 +391,12 @@ below (the reader alone, ← back to the list), the stack on a phone.
     - `MAIL_UPCOMING_SOURCE`
     - `MAIL_UPCOMING_VIEW`
 - Cross-plugin:
-  - Uses tokens: 26 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 27 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/density` ×9
     - `ui/tokens/color-palette` ×6
     - `ui/tokens/type-scale` ×6
     - `ui/tokens/shape` ×3
-    - `ui/tokens/sidebar-metrics --sidebar-row-pad-x`
+    - `ui/tokens/sidebar-metrics` ×2
     - `ui/tokens/sidebar-palette --sidebar-foreground`
   - Imported by:
     - `apps/mail/deliveries`

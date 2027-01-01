@@ -112,6 +112,7 @@ export const browserHost = {
     "apps.jukebox",
     "apps.jukebox.explore",
     "apps.jukebox.find-video",
+    "apps.jukebox.icons",
     "apps.jukebox.inbox",
     "apps.jukebox.library",
     "apps.jukebox.library-core",

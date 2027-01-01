@@ -244,7 +244,7 @@ any menu open inside it. Consequences to keep in mind:
   (`web/internal/tree-indent.ts`): `treeRowPadStart` (the lead inset before the
   icon slot, default 4px), `treeRowGap` (between cells, default `xs`),
   `treeChevronW` (the chevron box, `w-tree-chevron`, default 1.25rem),
-  `treeIndent` (default chevron box + row gap: a child's chevron under its
+  `treeChevronOpacity` (that chevron at rest, default 0.4), `treeIndent` (default chevron box + row gap: a child's chevron under its
   parent's icon — see `ui/tree-disclosure`, default `column`) and
   `treePillIndent` — how much of each level's indent moves the row's PILL (its
   hover / selected fill, as margin) rather than only its content (as padding).
@@ -475,8 +475,8 @@ the row as drawn, a search's forced-open rows included.
     - `treeKeyMove`
     - `treeLineKey`
 - Cross-plugin:
-  - Uses tokens: 26 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/density` ×11
+  - Uses tokens: 27 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/density` ×12
     - `ui/tokens/color-palette` ×8
     - `ui/tokens/type-scale` ×4
     - `ui/tokens/shape` ×3

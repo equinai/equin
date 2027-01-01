@@ -21,6 +21,9 @@ The brand tile behind the app mark: `sidebarBrandTile` (default
 `transparent`) and `sidebarBrandTileForeground` (the glyph, default
 `currentColor`); its size is sidebar-metrics'.
 
+The sidebar toggle at rest: `sidebarToggleForeground` (default `currentColor`,
+the ink of the bar it stands in).
+
 A tree's selected row inside the sidebar wears the app's selection tier
 (`selected` in the colour palette), not these.
 

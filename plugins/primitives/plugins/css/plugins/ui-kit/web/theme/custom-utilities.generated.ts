@@ -199,6 +199,7 @@ export const CUSTOM_UTILITY_REGISTRY = [
   { classes: ["gap-tree-row"], extend: "gap" },
   { classes: ["px-tree-row"], extend: "px" },
   { classes: ["size-tree-icon"], extend: "size" },
+  { classes: ["opacity-tree-chevron"], standalone: true, reason: "a tree chevron's own strength at rest; its hover and focus steps are variants." },
   { classes: ["w-tree-chevron"], extend: "w" },
   { classes: ["part-at-row-text"], extend: "px" },
   { classes: ["py-row", "py-menu-row", "py-row-compact"], extend: "py" },

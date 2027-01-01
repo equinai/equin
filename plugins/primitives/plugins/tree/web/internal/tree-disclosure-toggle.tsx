@@ -12,11 +12,12 @@ export const TREE_ROW_GROUP = "group/tree-row";
 /**
  * A chevron that owns its own box in the row (the column disclosure, an
  * icon-less row): `--tree-chevron-w` wide — the box a leaf reserves and the
- * step the default indent is built from — faint at rest (40%), full on row
+ * step the default indent is built from — faint at rest (density
+ * `treeChevronOpacity`, 40% by default), full on row
  * hover or keyboard focus. Pass it as the toggle's `className`.
  */
 export const TREE_CHEVRON_CLASS =
-  "w-tree-chevron h-5 shrink-0 opacity-40 group-hover/tree-row:opacity-100 focus-visible:opacity-100";
+  "w-tree-chevron h-5 shrink-0 opacity-tree-chevron group-hover/tree-row:opacity-100 focus-visible:opacity-100";
 
 export interface TreeDisclosureToggleProps {
   isOpen: boolean;

@@ -155,13 +155,19 @@ export function LauncherTip() {
  * launcher may sit in another (the floating launcher and its button wear the
  * chrome), and the logo must read the same wherever it is drawn. `contents`:
  * the boundary scopes the tokens without adding a box around the mark.
+ *
+ * `ink` is the text colour class of the box the mark stands on, when that box
+ * sets one: the boundary restates its scope's own foreground, so an ink set
+ * outside it never reaches the mark.
  */
 function LauncherMark({
   app,
   className,
+  ink,
 }: {
   app: ActiveApp | undefined;
   className: string;
+  ink?: string;
 }) {
   if (!app) return <Logo className={className} />;
   if (app.mark)
@@ -170,7 +176,7 @@ function LauncherMark({
         name={appThemeScope(app.id)}
         surface="none"
         as="span"
-        className="contents"
+        className={cn("contents", ink)}
       >
         <app.mark className={className} />
       </Theme>
@@ -280,6 +286,7 @@ export function AppLauncher({
                 <LauncherMark
                   app={active}
                   className={cn("size-sidebar-brand-mark", MARK_MOTION)}
+                  ink="text-sidebar-brand-tile-foreground"
                 />
               </Center>
             ) : (

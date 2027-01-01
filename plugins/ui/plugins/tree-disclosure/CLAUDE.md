@@ -4,8 +4,8 @@
 
 The base pick is `column` (`core/region.ts` `defaultVariant`, and so the
 generated origin): a chevron box (`w-tree-chevron`, density `treeChevronW`)
-ahead of the icon, holding a chevron only on a row with children — 40% at rest,
-full on row hover or keyboard focus, a focus ring for keyboard focus only (a
+ahead of the icon, holding a chevron only on a row with children — faint at
+rest (density `treeChevronOpacity`, default 40%), full on row hover or keyboard focus, a focus ring for keyboard focus only (a
 mouse click leaves none) — and empty space on a leaf, so every icon sits on one
 rail. The component is the tree's own `TreeColumnDisclosure` (it is also the
 tree's fallback with no `Tree.Disclosure` contributed, so a composition without

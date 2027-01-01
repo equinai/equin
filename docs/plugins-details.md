@@ -9626,6 +9626,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `JukeboxFixture`
               - `JukeboxSongFixture`
               - `JukeboxTagPath`
+        - **`icons`** — Contributes the jukebox icon family (jukeboxIcons) to Icons.Family, so a scope whose iconFamily is jukebox — the Jukebox theme's — draws its glyphs.
+          - Web:
+            - Contributes: `Icons.Family` "Jukebox"
+            - Uses: `ui/icons.Icons`
+          - Core:
+            - Uses: `ui/icons.defineIconFamily`
+            - Exports (types): `JukeboxGlyph`
+            - Exports (values): `jukeboxIcons`
         - **`inbox`** — The Jukebox's Inbox — the sidebar's Inbox entry (its count) and its pane: the songs not filed yet, newest first, as a DataView (sorted; searched from the app's top search), each row filed in one press under its suggested known artist (the artist it was saved with, or one whose name is in its title) or under a tag picked from the tag tree (it then leads the song's tags); File all N known artists files every suggested song at once (server side, the whole inbox); Listen through plays the inbox; a box on top adds a song by pasting its link (titled from the link — a YouTube video's own title —, into the inbox; a link already saved says so). The player bar's title opens the Inbox for a song not filed yet (JukeboxPlayerSlots.SongPlace).
           - Web:
             - Slots:
@@ -12197,12 +12205,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MAIL_UPCOMING_SOURCE`
               - `MAIL_UPCOMING_VIEW`
           - Cross-plugin:
-            - Uses tokens: 26 vars — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses tokens: 27 vars — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `ui/tokens/density` ×9
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/shape` ×3
-              - `ui/tokens/sidebar-metrics --sidebar-row-pad-x`
+              - `ui/tokens/sidebar-metrics` ×2
               - `ui/tokens/sidebar-palette --sidebar-foreground`
             - Imported by:
               - `apps/mail/deliveries`
@@ -65538,12 +65546,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RowIsland`
               - `SectionHeaderRow`
           - Cross-plugin:
-            - Uses tokens: 39 vars — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
+            - Uses tokens: 40 vars — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
               - `ui/tokens/type-scale` ×14
               - `ui/tokens/data-view` ×9
               - `ui/tokens/color-palette` ×6
+              - `ui/tokens/sidebar-metrics` ×5
               - `ui/tokens/density` ×4
-              - `ui/tokens/sidebar-metrics` ×4
               - `ui/tokens/shape` ×2
             - Imported by: 90 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
               - `apps` ×21
@@ -66271,8 +66279,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SegmentedControl`
               - `ToggleChip`
           - Cross-plugin:
-            - Uses tokens: 47 vars — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
-              - `ui/tokens/color-palette` ×17
+            - Uses tokens: 48 vars — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
+              - `ui/tokens/color-palette` ×18
               - `ui/tokens/density` ×17
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/shape` ×5
@@ -66496,15 +66504,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 531 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses tokens: 535 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `ui/tokens/data-view` ×151
-              - `ui/tokens/density` ×110
-              - `ui/tokens/color-palette` ×85
+              - `ui/tokens/density` ×111
+              - `ui/tokens/color-palette` ×86
               - `ui/tokens/type-scale` ×56
-              - `ui/tokens/sidebar-metrics` ×26
+              - `ui/tokens/sidebar-metrics` ×27
               - `ui/tokens/overlay` ×23
               - `ui/tokens/shape` ×19
-              - `ui/tokens/sidebar-palette` ×18
+              - `ui/tokens/sidebar-palette` ×19
               - `ui/tokens/shadow` ×14
               - `ui/tokens/categorical` ×11
               - `ui/tokens/material` ×7
@@ -74686,8 +74694,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `treeKeyMove`
           - `treeLineKey`
       - Cross-plugin:
-        - Uses tokens: 26 vars — full list in [`plugins/primitives/plugins/tree/REFERENCE.md`](../plugins/primitives/plugins/tree/REFERENCE.md)
-          - `ui/tokens/density` ×11
+        - Uses tokens: 27 vars — full list in [`plugins/primitives/plugins/tree/REFERENCE.md`](../plugins/primitives/plugins/tree/REFERENCE.md)
+          - `ui/tokens/density` ×12
           - `ui/tokens/color-palette` ×8
           - `ui/tokens/type-scale` ×4
           - `ui/tokens/shape` ×3
@@ -83377,6 +83385,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Icons.Root` ← `ui.tokens.icons`
           - `Icons.Family` ← `apps.agent-manager.icons`
           - `Icons.Family` ← `apps.flashcards.icons`
+          - `Icons.Family` ← `apps.jukebox.icons`
           - `Icons.Family` ← `apps.prototypes.icons`
           - `Icons.Family` ← `apps.sonata.primitives.icons`
           - `Icons.Family` ← `ui.icons`
@@ -83419,8 +83428,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 696 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
-          - `apps` ×201
+        - Imported by: 697 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+          - `apps` ×202
           - `conversations` ×136
           - `primitives` ×62
           - `page` ×51
@@ -85238,6 +85247,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/file-explorer/shell`
               - `apps/flashcards/shell`
               - `apps/image-studio/shell`
+              - `apps/jukebox/shell`
               - `apps/pages/shell`
               - `apps/prototypes/shell`
               - `apps/sonata/shell`

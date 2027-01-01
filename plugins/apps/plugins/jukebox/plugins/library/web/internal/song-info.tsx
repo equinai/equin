@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import {
   Button,
   ControlSizeProvider,
+  cn,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
@@ -128,7 +129,13 @@ function SongInfo({
                 <Text variant="group">{bareLink(link)}</Text>
               </a>
             </Fill>
-            <CopyButton text={link} tooltip="Copy link" aspect="inline" />
+            <CopyButton
+              text={link}
+              tooltip="Copy link"
+              aspect="inline"
+              className="text-faint-foreground"
+              iconClassName={cn("size-3")}
+            />
           </Line>
           {song.replacedUrl === null ? null : (
             <Text variant="caption" tone="faint">

@@ -74,6 +74,7 @@ primitive.
     - `apps/file-explorer/shell`
     - `apps/flashcards/shell`
     - `apps/image-studio/shell`
+    - `apps/jukebox/shell`
     - `apps/pages/shell`
     - `apps/prototypes/shell`
     - `apps/sonata/shell`

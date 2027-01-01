@@ -600,7 +600,7 @@ function SidebarTrigger({
       data-slot="sidebar-trigger"
       variant="ghost"
       aspect="icon"
-      className={cn(className)}
+      className={cn("text-sidebar-toggle-foreground", className)}
       onClick={(event) => {
         onClick?.(event);
         toggleSidebar();

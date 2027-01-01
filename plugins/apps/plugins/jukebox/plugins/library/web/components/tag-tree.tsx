@@ -381,7 +381,10 @@ function TreeLineRow({
           icon={
             <Icon
               icon={tagIcon}
-              className="size-tree-icon text-muted-foreground"
+              className={cn(
+                "size-tree-icon",
+                selected ? "text-muted-foreground" : "text-faint-foreground",
+              )}
             />
           }
           count={node.songs}

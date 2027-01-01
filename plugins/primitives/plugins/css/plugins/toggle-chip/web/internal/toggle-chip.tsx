@@ -539,7 +539,7 @@ function TrackSegment({
           SEGMENT_THEMED_CLASS,
           active
             ? "bg-segment-on-fill text-foreground inset-ring inset-ring-segment-on-ring shadow-segment-on"
-            : "text-muted-foreground hover:text-foreground",
+            : "text-segment-off-ink hover:text-foreground",
         )}
       >
         {icon}

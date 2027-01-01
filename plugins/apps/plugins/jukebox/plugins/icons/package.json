@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-jukebox-icons",
+  "description": "The Jukebox app's own icon family: 24-unit line glyphs (stroke 2, round caps) with solid note heads and solid transport marks, drawn after its mockup for the Material names the app writes in a jukebox-themed scope, falling back to Lucide.",
+  "private": true,
+  "version": "0.0.1"
+}
