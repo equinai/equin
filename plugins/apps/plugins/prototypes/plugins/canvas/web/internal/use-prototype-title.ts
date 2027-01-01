@@ -1,9 +1,9 @@
 import { useLive } from "@plugins/network/plugins/live/web";
-import { prototypesList } from "@plugins/apps/plugins/prototypes/plugins/files/core";
+import { prototypeMeta } from "@plugins/apps/plugins/prototypes/plugins/files/core";
 
 /**
  * A prototype pane's tab/document title: the prototype's own `<title>`, or
- * undefined while the list loads or there is no such folder (the pane's
+ * undefined while it loads or there is no such folder (the pane's
  * fallback is then the id).
  */
 export function usePrototypeTitle({
@@ -11,7 +11,7 @@ export function usePrototypeTitle({
 }: {
   name: string;
 }): string | undefined {
-  const result = useLive(prototypesList);
+  const result = useLive(prototypeMeta, { name });
   switch (result.status) {
     case "loading":
     case "error":
@@ -19,5 +19,5 @@ export function usePrototypeTitle({
     case "ready":
       break;
   }
-  return result.data.find((p) => p.name === name)?.title;
+  return result.data.kind === "found" ? result.data.value.title : undefined;
 }

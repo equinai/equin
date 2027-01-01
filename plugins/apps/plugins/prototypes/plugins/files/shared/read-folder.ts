@@ -11,31 +11,6 @@ import { isScannableFile, type PrototypeFolder } from "../core";
 // `_template/` seed). Over a `Mount`, so it runs on every host.
 
 /**
- * The prototype folders directly under the mount's root, sorted.
- *
- * `_`-prefixed and dot-dirs are excluded: `_template` is a seed, not a
- * prototype. A missing root is a legitimate state (nothing authored yet), not
- * an error.
- */
-export async function listPrototypeDirNames(mount: Mount): Promise<string[]> {
-  const listed = await mount.list(relPath());
-  if (listed.kind === "missing") return [];
-  return listed.entries
-    .filter((e) => e.kind === "dir" && isPrototypeDirName(e.name))
-    .map((e) => e.name)
-    .sort();
-}
-
-/**
- * Whether a directory of this name directly under the root is a prototype —
- * the name half of {@link listPrototypeDirNames}, for a caller handed one name
- * (a watch event's first segment) rather than the listing.
- */
-export function isPrototypeDirName(name: string): boolean {
-  return !name.startsWith("_") && !name.startsWith(".");
-}
-
-/**
  * Read `<dirName>/` into the shape {@link validatePrototypeFolder} takes: its
  * immediate subdirs and files (dot-entries dropped), plus the text of every
  * scannable file. `siblings` is the set of other prototype names this folder

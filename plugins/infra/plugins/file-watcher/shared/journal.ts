@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HOME_DIR } from "@plugins/infra/plugins/paths/plugins/data-root-layout/core";
 import { getParcelWatcher, watcherBackend } from "./engine";
+import { beginWait } from "@plugins/infra/plugins/runtime-profiler/core";
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 
 // ─── The file-system journal: what changed under a folder since a cursor ─────
@@ -141,6 +142,14 @@ export interface JournalReplayOptions {
    * main's `.claude/worktrees/` (every agent's checkout) names thousands.
    */
   ignore?: readonly string[];
+  /**
+   * The most volume events (event ids since the cursor) worth replaying: past
+   * it the answer is `unknown`, told from the two ids alone. A replay costs
+   * every event on the volume since the cursor (~0.1 s per 1M ids, whatever
+   * happened under the root), so a caller whose walk is cheap says from where
+   * on walking is the cheaper answer. Absent: no bound.
+   */
+  maxEvents?: bigint;
 }
 
 /**
@@ -165,7 +174,16 @@ export async function journalChangesSince(
     return { kind: "unknown", reason: now.reason };
   if (BigInt(now.cursor.eventId) < BigInt(cursor.eventId))
     return { kind: "unknown", reason: "the FSEvents journal was reset" };
+  const events = BigInt(now.cursor.eventId) - BigInt(cursor.eventId);
+  if (opts.maxEvents !== undefined && events > opts.maxEvents)
+    return {
+      kind: "unknown",
+      reason: `${events} events since the cursor, past the ${opts.maxEvents} worth replaying`,
+    };
   const parcel = await getParcelWatcher();
+  // Named while it lasts: a replay of a stale cursor ran 9 s inside a read whose
+  // trace could only call it unattributed (report-1798806770-gjjcq8).
+  const replayed = beginWait("file-journal:replay", "io");
   try {
     const events = await withScratch(async (file) => {
       await writeFile(file, cursor.snapshot, "utf8");
@@ -181,5 +199,7 @@ export async function journalChangesSince(
     if (err instanceof Error && DROPPED_EVENTS.test(err.message))
       return { kind: "unknown", reason: err.message };
     throw err;
+  } finally {
+    replayed();
   }
 }

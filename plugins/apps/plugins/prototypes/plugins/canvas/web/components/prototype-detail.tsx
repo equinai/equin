@@ -17,7 +17,7 @@ import {
   Stack,
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
-  prototypesList,
+  prototypeMeta,
   type PrototypeMeta,
 } from "@plugins/apps/plugins/prototypes/plugins/files/core";
 import { restorePrototype } from "@plugins/apps/plugins/prototypes/plugins/state/core";
@@ -86,13 +86,13 @@ export function PrototypeDetail(): ReactElement {
  * faint ink, a fainter `/`, then the prototype's own `<title>` at the title's
  * weight, the one part that ellipsizes. The app and the `/` step aside on a
  * narrow window (the title keeps the room). Never `name`, a minted id that says
- * nothing to a person: loading while the list is unknown, and the id,
+ * nothing to a person: loading while its meta loads, and the id,
  * monospaced, only when there is no such folder (the one case it is the only
  * true thing left to say).
  */
 export function PrototypeTitle(): ReactNode {
   const { name } = prototypeDetailPane.useParams();
-  const result = useLive(prototypesList);
+  const result = useLive(prototypeMeta, { name });
   const unknown = <span className="font-mono">{name}</span>;
   return (
     <Stack
@@ -114,10 +114,8 @@ export function PrototypeTitle(): ReactNode {
         {matchResource(result, {
           loading: () => <Loading variant="text" />,
           error: () => unknown,
-          ready: (rows) => {
-            const meta = rows.find((p) => p.name === name);
-            return meta ? meta.title : unknown;
-          },
+          ready: (answer) =>
+            answer.kind === "found" ? answer.value.title : unknown,
         })}
       </Text>
     </Stack>
@@ -129,17 +127,17 @@ export function PrototypeTitle(): ReactNode {
  */
 function PrototypeCanvas(): ReactNode {
   const { name } = usePrototypeDetail();
-  return matchResource(useLive(prototypesList), {
+  return matchResource(useLive(prototypeMeta, { name }), {
     loading: () => <Loading variant="block" />,
-    ready: (rows) => {
-      const meta = rows.find((p) => p.name === name) ?? null;
-      if (!meta) {
+    ready: (answer) => {
+      if (answer.kind === "no-such-prototype") {
         return (
           <Text as="div" variant="body" tone="muted" className="p-lg">
             Prototype not found.
           </Text>
         );
       }
+      const meta = answer.value;
       return (
         // positioning host for the problem card floated over the canvas's corner
         <div className="relative h-full">

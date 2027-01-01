@@ -17,7 +17,10 @@ import {
   prototypeVersionCountsServed,
 } from "./internal/history";
 import { handleSetPicks, prototypePicksServed } from "./internal/picks";
-import { prototypesListServed } from "./internal/resources";
+import {
+  prototypeMetaServed,
+  prototypesListServed,
+} from "./internal/resources";
 import {
   handlePrototypeAsset,
   handlePrototypeFile,
@@ -115,6 +118,7 @@ export default {
   contributions: [
     IdKinds.Kind({ kind: protoIdKind }),
     ...prototypesListServed.declare,
+    ...prototypeMetaServed.declare,
     ...prototypeHistoryServed.declare,
     ...prototypeVersionCountsServed.declare,
     ...prototypePicksServed.declare,

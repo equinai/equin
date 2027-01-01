@@ -10,8 +10,10 @@ import { PrototypeRecords } from "./records";
  * used: a host service answers only once the graph booted).
  */
 export const prototypeRecords = new PrototypeRecords(prototypesFiles, {
-  read: () => PrototypeKeptScans.get().read(),
-  write: (encoded) => PrototypeKeptScans.get().write(encoded),
+  readListings: () => PrototypeKeptScans.get().readListings(),
+  writeListings: (encoded) => PrototypeKeptScans.get().writeListings(encoded),
+  readScans: () => PrototypeKeptScans.get().readScans(),
+  writeScans: (encoded) => PrototypeKeptScans.get().writeScans(encoded),
   mark: () => PrototypeKeptScans.get().mark(),
   changedSince: (mark) => PrototypeKeptScans.get().changedSince(mark),
 });

@@ -37,7 +37,7 @@ import {
 import {
   DEFAULT_PROTOTYPE_VIEWPORT,
   protoIdKind,
-  prototypesList,
+  prototypeMeta,
   prototypePicks,
   prototypeDocument,
   prototypeVersionDocument,
@@ -369,15 +369,14 @@ export function PrototypeDetailProvider(
 
 function DetailGate(props: PrototypeDetailProviderProps): ReactNode {
   const { name } = props;
-  // The whole list, and this prototype's declared size looked up in it once it
-  // has loaded. A list change re-renders this gate and `DetailProvider`, but
-  // not the canvas: `size` only SEEDS a canvas (the `useState` initializer, and
-  // the re-open when the pane points at another prototype), and the context
-  // value `DetailProvider` memoizes never depends on it — so a fresh `size`
-  // object from a re-broadcast list moves nothing its consumers see.
-  // Not-loaded is `loading` (no placeholder list), so the settle always
-  // re-renders this gate.
-  const list = useLive(prototypesList);
+  // This prototype's own meta, and the size it declares. A change to it
+  // re-renders this gate and `DetailProvider`, but not the canvas: `size` only
+  // SEEDS a canvas (the `useState` initializer, and the re-open when the pane
+  // points at another prototype), and the context value `DetailProvider`
+  // memoizes never depends on it — so a fresh `size` object moves nothing its
+  // consumers see. Not-loaded is `loading` (no placeholder), so the settle
+  // always re-renders this gate.
+  const read = useLive(prototypeMeta, { name });
 
   // ONE shared record per prototype (`_picks/<id>.json` on the server), so the
   // variant frame A shows is the variant main, every worktree deploy, every
@@ -392,14 +391,14 @@ function DetailGate(props: PrototypeDetailProviderProps): ReactNode {
     [writePicks, name],
   );
 
-  if (list.status === "loading") return <Loading variant="block" />;
-  if (list.status === "error") {
+  if (read.status === "loading") return <Loading variant="block" />;
+  if (read.status === "error") {
     return (
       <ResourceErrorInline
         variant="block"
-        subject="the prototypes"
-        error={list.error}
-        refetch={list.refetch}
+        subject="the prototype"
+        error={read.error}
+        refetch={read.refetch}
       />
     );
   }
@@ -415,16 +414,16 @@ function DetailGate(props: PrototypeDetailProviderProps): ReactNode {
       />
     );
   }
-  const meta = list.data.find((p) => p.name === name) ?? null;
+  const meta = read.data.kind === "found" ? read.data.value : null;
   const answer = stored.data;
   if (
     answer.kind === "no-such-prototype" &&
     meta !== null &&
     protoIdKind.is(name)
   ) {
-    // The list has the folder and the picks read did not see it: the two
+    // The meta read has the folder and the picks read did not see it: the two
     // reads crossed a mint. The watcher re-answers the picks of every folder
-    // that moved, so this settles on its own. (A listed folder whose name is
+    // that moved, so this settles on its own. (A folder whose name is
     // no minted id can hold no picks at all — its PUT is a 404 — so it opens
     // on nothing picked below, never on a wait that cannot end.)
     return <Loading variant="block" />;
@@ -435,7 +434,7 @@ function DetailGate(props: PrototypeDetailProviderProps): ReactNode {
       {...props}
       meta={meta}
       size={size}
-      // No such prototype: either the list has none either, so every body
+      // No such prototype: either the meta read has none either, so every body
       // under this provider draws "Prototype not found", or it is a hand-made
       // folder with no minted id, which cannot be picked on — nothing picked.
       stored={answer.kind === "found" ? answer.value : NOTHING_PICKED}

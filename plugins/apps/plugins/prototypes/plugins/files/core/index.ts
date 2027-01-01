@@ -3,6 +3,7 @@ export {
   MocksDeclarationSchema,
   PrototypeOptionSchema,
   prototypesList,
+  prototypeMeta,
   getPrototypeEntry,
   getPrototypeFile,
   getPrototypeVersionFile,

@@ -3,23 +3,27 @@ import { createSemaphore } from "@plugins/packages/plugins/semaphore/core";
 import { createCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { nonTokenNamesOf, type PrototypeMeta } from "../../core";
 import {
+  isPrototypeDirName,
   listingKey,
-  metaOf,
+  listPrototypeDirNames,
   readFolderListing,
-  scanPrototype,
   type FolderListing,
+} from "../../shared/folder-listing";
+import {
+  metaOf,
+  scanPrototype,
   type ReadableScan,
   type ScannedPrototype,
 } from "../../shared/list-metas";
 import {
-  isPrototypeDirName,
-  listPrototypeDirNames,
-} from "../../shared/read-folder";
+  decodeKeptListings,
+  encodeKeptListings,
+} from "../../shared/kept-listings";
 import {
-  decodeKeptRecords,
-  encodeKeptRecords,
-  type KeptFolder,
-  type KeptRecords,
+  decodeKeptScans,
+  encodeKeptScans,
+  type KeptScan,
+  type KeptScans,
 } from "../../shared/kept-scans";
 import type { KeptScansStore } from "./kept-scans-store";
 
@@ -52,6 +56,11 @@ import type { KeptScansStore } from "./kept-scans-store";
 // moves forward with `checkpoint` (main's `prototypes.checkpoint-records`
 // job), so a restart replays minutes of journal, not the previous process's
 // whole life. Where the journal cannot vouch, the load lists the whole tree.
+//
+// Why listings and scans are kept apart (`shared/kept-listings.ts`): they were
+// one file per scanning code, so main's first boot on new scanning code had
+// only the mark of the worktree that wrote that code — 1.5 days old, 9 s of
+// journal to replay (2027-01-01). The mark is now one, and main's.
 
 /** One folder: its listing, and its bytes read once some reader asked. */
 interface FolderRecord {
@@ -75,8 +84,13 @@ export interface RecordsRefresh {
    * their open frames, change.
    */
   moved: string[];
-  /** Whether anything the list shows may have changed (`moved`, or a subdir or birth time). */
-  listChanged: boolean;
+  /**
+   * The prototypes whose meta may have changed: `moved`, one whose subdirs or
+   * birth time changed — and every one when a prototype appeared or went, for
+   * each meta's problems are judged against its siblings' names. Empty: the
+   * list reads as it did.
+   */
+  metas: string[];
 }
 
 /** The folders a refresh re-reads: every one (a rescan, the baseline), or these. */
@@ -94,8 +108,10 @@ export class PrototypeRecords {
    * files), which must not open them all together.
    */
   private readonly reads = createSemaphore(8);
-  /** A scan was read, or the mark moved, since the records were last kept. */
-  private unkept = false;
+  /** A scan was read since the scans were last kept. */
+  private scansUnkept = false;
+  /** The mark moved since the listings were last kept. */
+  private markUnkept = false;
   /**
    * The journal mark the records hold as of: every folder the journal names
    * nothing for since is as its record says. `null`: no journal on this host
@@ -158,59 +174,67 @@ export class PrototypeRecords {
     const listings = await Promise.all(
       names.map((name) => readFolderListing(this.mount, name)),
     );
+    const before = new Set(records.keys());
     const moved: string[] = [];
-    let listChanged = false;
+    const changed: string[] = [];
     names.forEach((name, i) => {
       const outcome = this.apply(records, name, listings[i] ?? null);
       if (outcome.moved) moved.push(name);
-      if (outcome.changed) listChanged = true;
+      if (outcome.changed) changed.push(name);
     });
-    return { moved, listChanged };
+    return { moved, metas: metasOf(before, records, changed) };
   }
 
   private async refreshAll(): Promise<RecordsRefresh> {
     const previous = this.records;
     const records =
-      previous === null ? await this.load() : await this.listAll(previous);
+      previous === null
+        ? await this.load()
+        : await this.listAll(previous, null);
     return this.replace(previous, records);
   }
 
   /**
-   * The first load: what a previous process kept, re-listing only the folders
-   * the journal names since its mark — or, where the journal cannot vouch,
-   * every folder (each kept scan still seeding the folder whose listing it
-   * was read under).
+   * The first load: the listings a previous process kept, re-listing only the
+   * folders the journal names since their mark — or, where the journal cannot
+   * vouch, every folder. Each record's scan is the kept one read under the
+   * same listing key, whichever way its listing came.
    */
   private async load(): Promise<Map<string, FolderRecord>> {
     // The mark first: every listing below is read after it, so the records
     // hold as of it.
-    const [mark, kept] = await Promise.all([this.kept.mark(), this.readKept()]);
+    const [mark, listings, scans] = await Promise.all([
+      this.kept.mark(),
+      this.readKeptListings(),
+      this.readKeptScans(),
+    ]);
     const changes =
-      mark !== null && kept?.mark != null
-        ? await this.kept.changedSince(kept.mark)
+      mark !== null && listings !== null
+        ? await this.kept.changedSince(listings.mark)
         : null;
     let records: Map<string, FolderRecord>;
-    if (kept !== null && changes?.kind === "changed") {
+    if (listings !== null && changes?.kind === "changed") {
       records = new Map();
-      for (const [name, folder] of kept.folders) {
-        if (!changes.names.has(name)) records.set(name, keptRecord(folder));
+      for (const [name, listing] of listings.folders) {
+        if (!changes.names.has(name))
+          records.set(name, seeded(listing, scans?.get(name)));
       }
       const named = [...changes.names].filter(isPrototypeDirName);
-      const listings = await Promise.all(
+      const fresh = await Promise.all(
         named.map((name) => readFolderListing(this.mount, name)),
       );
       named.forEach((name, i) => {
-        const listing = listings[i] ?? null;
+        const listing = fresh[i] ?? null;
         if (listing !== null)
-          records.set(name, seeded(listing, kept.folders.get(name)));
+          records.set(name, seeded(listing, scans?.get(name)));
       });
     } else {
-      records = await this.listAll(null, kept?.folders);
+      records = await this.listAll(null, scans);
     }
     this.mark = mark;
     // Keep the new mark (after the next list answered): the next restart
     // replays from here.
-    if (mark !== null) this.unkept = true;
+    if (mark !== null) this.markUnkept = true;
     return records;
   }
 
@@ -220,7 +244,7 @@ export class PrototypeRecords {
    */
   private async listAll(
     previous: Map<string, FolderRecord> | null,
-    kept?: ReadonlyMap<string, KeptFolder>,
+    scans: KeptScans | null,
   ): Promise<Map<string, FolderRecord>> {
     const names = await listPrototypeDirNames(this.mount);
     // Every folder at once, not one after another: each is a stat and a
@@ -238,7 +262,7 @@ export class PrototypeRecords {
         records.set(name, known);
         return;
       }
-      records.set(name, seeded(listing, kept?.get(name)));
+      records.set(name, seeded(listing, scans?.get(name)));
     });
     return records;
   }
@@ -249,20 +273,21 @@ export class PrototypeRecords {
     records: Map<string, FolderRecord>,
   ): RecordsRefresh {
     const moved: string[] = [];
-    let listChanged = previous === null;
+    const changed: string[] = [];
     for (const [name, record] of records) {
       const known = previous?.get(name);
       if (known?.listing.signature !== record.listing.signature)
         moved.push(name);
-      if (known?.key !== record.key) listChanged = true;
+      if (known?.key !== record.key) changed.push(name);
     }
-    for (const name of previous?.keys() ?? []) {
+    const before = new Set(previous?.keys() ?? []);
+    for (const name of before) {
       if (records.has(name)) continue;
       moved.push(name);
-      listChanged = true;
+      changed.push(name);
     }
     this.records = records;
-    return { moved, listChanged };
+    return { moved, metas: metasOf(before, records, changed) };
   }
 
   /** Put one folder's fresh listing (`null`: gone) into `records`. */
@@ -307,7 +332,7 @@ export class PrototypeRecords {
       }),
     );
     // Keep what this list read, after it answered: nobody waits on it.
-    if (this.unkept) this.keeps.trigger();
+    if (this.scansUnkept || this.markUnkept) this.keeps.trigger();
     return scanned.map((s) => metaOf(s, names));
   }
 
@@ -345,25 +370,53 @@ export class PrototypeRecords {
     if (checkpoint.generation !== this.generation || this.records === null)
       return;
     this.mark = checkpoint.mark;
-    this.unkept = true;
+    this.markUnkept = true;
     this.keeps.trigger();
   }
 
-  /** What a previous process kept — `null` when it kept nothing. */
-  private async readKept(): Promise<KeptRecords | null> {
-    const encoded = await this.kept.read();
-    return encoded === null ? null : decodeKeptRecords(encoded);
+  /** The listings and mark a previous process kept — `null` when none. */
+  private async readKeptListings() {
+    const encoded = await this.kept.readListings();
+    return encoded === null ? null : decodeKeptListings(encoded);
   }
 
-  /** Keep every record now, and the mark they hold as of, in place of the last kept. */
+  /** The scans a previous process kept under this code — `null` when none. */
+  private async readKeptScans(): Promise<KeptScans | null> {
+    const encoded = await this.kept.readScans();
+    return encoded === null ? null : decodeKeptScans(encoded);
+  }
+
+  /**
+   * Keep what moved since the last keep: every record's listing with the mark
+   * they hold as of, and every readable scan under its listing key. Each half
+   * only when it moved — a checkpoint rewrites no scan.
+   */
   private async keep(): Promise<void> {
     const records = this.records;
     if (records === null) return;
-    this.unkept = false;
-    const folders = new Map<string, KeptFolder>();
-    for (const [name, record] of records)
-      folders.set(name, { listing: record.listing, scanned: record.readable });
-    await this.kept.write(encodeKeptRecords({ mark: this.mark, folders }));
+    const { mark, markUnkept, scansUnkept } = this;
+    this.markUnkept = false;
+    this.scansUnkept = false;
+    // Encoded before the first await, so both describe the records as of now.
+    const listings =
+      markUnkept && mark !== null
+        ? encodeKeptListings({
+            mark,
+            folders: new Map(
+              [...records].map(([name, r]) => [name, r.listing] as const),
+            ),
+          })
+        : null;
+    const scans = scansUnkept ? encodeKeptScans(scansOf(records)) : null;
+    try {
+      if (listings !== null) await this.kept.writeListings(listings);
+      if (scans !== null) await this.kept.writeScans(scans);
+    } catch (err) {
+      // Still to keep: the next trigger (a list, a checkpoint) writes both.
+      this.markUnkept ||= listings !== null;
+      this.scansUnkept ||= scans !== null;
+      throw err;
+    }
   }
 
   /** `record`'s scan, read now when it has none (or one judged against other non-token names). */
@@ -397,7 +450,7 @@ export class PrototypeRecords {
           if (record.scanned === read) {
             if (s.readable) {
               record.readable = s;
-              this.unkept = true;
+              this.scansUnkept = true;
             } else {
               record.scanned = null;
               record.readable = null;
@@ -425,34 +478,43 @@ export interface RecordsCheckpoint {
   generation: number;
 }
 
-/** A record as a previous process kept it. */
-function keptRecord(folder: KeptFolder): FolderRecord {
-  return {
-    listing: folder.listing,
-    key: listingKey(folder.listing),
-    scanned: folder.scanned === null ? null : Promise.resolve(folder.scanned),
-    readable: folder.scanned,
-  };
+/** Every readable scan of `records`, under the listing key it was read for. */
+function scansOf(records: ReadonlyMap<string, FolderRecord>): KeptScans {
+  const scans = new Map<string, KeptScan>();
+  for (const [name, { key, readable }] of records)
+    if (readable !== null) scans.set(name, { key, scanned: readable });
+  return scans;
 }
 
-/** A record for a fresh listing, its scan seeded from `kept` when read under the same one. */
+/** A record for `listing`, its scan seeded from `kept` when read under the same key. */
 function seeded(
   listing: FolderListing,
-  kept: KeptFolder | undefined,
+  kept: KeptScan | undefined,
 ): FolderRecord {
   const key = listingKey(listing);
-  const seed =
-    kept !== undefined &&
-    kept.scanned !== null &&
-    listingKey(kept.listing) === key
-      ? kept.scanned
-      : null;
+  const seed = kept?.key === key ? kept.scanned : null;
   return {
     listing,
     key,
     scanned: seed === null ? null : Promise.resolve(seed),
     readable: seed,
   };
+}
+
+/**
+ * The prototypes whose meta a refresh may have changed: the ones whose own
+ * record did (`changed`), or all of them — gone ones included — when the set
+ * of names moved, since each meta's problems name its siblings.
+ */
+function metasOf(
+  before: ReadonlySet<string>,
+  records: ReadonlyMap<string, FolderRecord>,
+  changed: readonly string[],
+): string[] {
+  const sameSet =
+    before.size === records.size &&
+    [...before].every((name) => records.has(name));
+  return sameSet ? [...changed] : [...new Set([...before, ...records.keys()])];
 }
 
 function sameNames(a: readonly string[], b: readonly string[]): boolean {

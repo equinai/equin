@@ -10,6 +10,7 @@ import {
   defineEndpoint,
   type ContentPath,
 } from "@plugins/infra/plugins/endpoints/core";
+import { prototypeAnswerSchema } from "./answer";
 import { PROTOTYPE_ENTRY_FILE, PrototypeProblemSchema } from "./validate";
 import type { MocksDeclaration } from "./mocks";
 import { PrototypeViewportSchema } from "./viewport";
@@ -145,6 +146,19 @@ export const prototypesList = liveValue("prototypes.list", {
     reason:
       "every prototype folder on disk — each made by hand, and the gallery lists, filters and groups them all",
   }),
+});
+
+/**
+ * One prototype's meta (push, a value per `name`) — for a page about ONE
+ * prototype (its canvas, its presentation, its tab title): it costs that
+ * folder's read, where the list costs the whole tree's first load after a
+ * restart. Re-broadcast when that folder changes, or when a sibling appears or
+ * goes (its `problems` name siblings). A name that is not a prototype answers
+ * `no-such-prototype` (the name comes from a URL), never a thrown error.
+ */
+export const prototypeMeta = liveValue("prototypes.meta", {
+  schema: prototypeAnswerSchema(PrototypeMetaSchema),
+  params: ["name"],
 });
 
 /**

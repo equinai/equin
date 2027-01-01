@@ -146,7 +146,7 @@ if (!IN_CHILD) {
     }
     expect(result.exitCode).toBe(0);
     // The child ran the suite, not an empty file: every test of it passed.
-    expect(result.stderr).toContain(" 6 pass");
+    expect(result.stderr).toContain(" 7 pass");
   });
 }
 
@@ -192,6 +192,19 @@ describe.if(IN_CHILD)("writePrototypeFixture, after the host is up", () => {
     expect(list.map((m) => m.name).sort()).toEqual(
       parsed.prototypes.map((p) => p.id),
     );
+  });
+
+  test("one prototype's own meta is the one the list holds", async () => {
+    const list = (await loadResourceByKey("prototypes.list", {})) as {
+      name: string;
+    }[];
+    for (const meta of list)
+      expect(
+        await loadResourceByKey("prototypes.meta", { name: meta.name }),
+      ).toEqual({ kind: "found", value: meta });
+    expect(
+      await loadResourceByKey("prototypes.meta", { name: "no-such-folder" }),
+    ).toEqual({ kind: "no-such-prototype" });
   });
 
   test("each history holds v0 then its steps, and every version's files are served", async () => {

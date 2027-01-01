@@ -34,13 +34,13 @@ import {
   type PrototypeScanRefs,
   type PrototypeViewport,
 } from "../core";
-import { listPrototypeDirNames, readFolderTexts } from "./read-folder";
+import { readFolderTexts } from "./read-folder";
 import {
-  folderFilesOf,
-  revOfSignature,
-  signatureOfFiles,
-  type FolderFile,
-} from "./folder-signature";
+  listPrototypeDirNames,
+  readFolderListing,
+  type FolderListing,
+} from "./folder-listing";
+import { revOfSignature } from "./folder-signature";
 import { keptScanCode } from "./kept-scans";
 
 // What this module computes is kept across restarts (`kept-scans.ts`): its
@@ -153,48 +153,6 @@ export async function readPrototypeTitle(
   if (read.kind === "missing") return { found: false };
   const { title } = htmlMetaOf(readPrototypeEntry(read.text));
   return { found: true, title: title === "" ? UNTITLED_PROTOTYPE : title };
-}
-
-/**
- * One prototype folder as its listing shows it — a stat and a listing, no
- * file read. Everything its meta derives from but the bytes: the files' sizes
- * and mtimes (the signature its `rev` is), its birth time and its subdirs.
- * `null` when there is no such folder (removed, or a file at that name).
- */
-export interface FolderListing {
-  createdAt: number;
-  files: FolderFile[];
-  /** Subdirs too: the signature skips them, but validation flags each one. */
-  subdirs: string[];
-  signature: string;
-}
-
-export async function readFolderListing(
-  mount: Mount,
-  dirName: string,
-): Promise<FolderListing | null> {
-  const dir = relPath(dirName);
-  const dirStat = await mount.stat(dir);
-  if (dirStat.kind === "missing" || dirStat.entry.kind !== "dir") return null;
-  const listed = await mount.list(dir);
-  if (listed.kind === "missing") return null;
-  const files = folderFilesOf(listed.entries);
-  return {
-    createdAt: dirStat.entry.birthtimeMs,
-    files,
-    subdirs: listed.entries
-      .filter((e) => e.kind === "dir" && !e.name.startsWith("."))
-      .map((e) => e.name)
-      .sort(),
-    signature: signatureOfFiles(files),
-  };
-}
-
-/** Two listings with one key read the same folder — its scan still holds. */
-export function listingKey(listing: FolderListing): string {
-  return [listing.createdAt, listing.subdirs.join("/"), listing.signature].join(
-    "\n",
-  );
 }
 
 /**

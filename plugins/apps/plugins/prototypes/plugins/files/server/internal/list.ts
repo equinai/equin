@@ -3,7 +3,7 @@ import {
   readPrototypeMeta as readMetaOver,
   readPrototypeTitle as readTitleOver,
 } from "../../shared/list-metas";
-import { listPrototypeDirNames } from "../../shared/read-folder";
+import { listPrototypeDirNames } from "../../shared/folder-listing";
 import type { PrototypeMeta } from "../../core";
 import { prototypeRecords } from "./tree-records";
 import { ensurePrototypeRecords } from "./watcher";

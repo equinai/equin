@@ -24,7 +24,7 @@ import type {
   PrototypeScene,
   PrototypeVersion,
 } from "../../../core";
-import { listPrototypeDirNames } from "../../../shared/read-folder";
+import { listPrototypeDirNames } from "../../../shared/folder-listing";
 import {
   checkpointMessage,
   formatVersionMessage,

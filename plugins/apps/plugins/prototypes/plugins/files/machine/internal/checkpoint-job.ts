@@ -10,7 +10,7 @@ import { checkpointPrototypeRecords } from "../../server";
 // replay costs every one of them since the mark (~0.15 µs each) — so a mark
 // left at the process's own boot cost a restart its whole previous life
 // (~20 min: ~1.2 s). A tick is a replay of the last few minutes, a re-listing
-// of the folders it names (usually none) and one write of the kept records.
+// of the folders it names (usually none) and one write of the kept listings.
 //
 // Main only (the default): main is what restarts ~65 times a day under its
 // tabs' replay; a worktree backend keeps its boot's mark.

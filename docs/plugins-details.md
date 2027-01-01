@@ -14854,6 +14854,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ids.kind` "proto"
               - `resource.declare` "prototypes.history"
               - `resource.declare` "prototypes.list"
+              - `resource.declare` "prototypes.meta"
               - `resource.declare` "prototypes.picks"
               - `resource.declare` "prototypes.versionCounts"
               - `host-service:prototypes.history` "prototypes.history"
@@ -14904,6 +14905,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Resources:
               - `prototypes.history` (push, notified, whole: one prototype's recorded versions — one per agent turn that changed it, read whole by the version stepper, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
               - `prototypes.list` (push, notified, whole: every prototype folder on disk — each made by hand, and the gallery lists, filters and groups them all, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the ways one prototype folder breaks the contract — a handful of checks, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
+              - `prototypes.meta` (push, notified, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the ways one prototype folder breaks the contract — a handful of checks, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
               - `prototypes.picks` (push, notified)
               - `prototypes.versionCounts` (push, notified, whole: one count per prototype — bounded by the prototype list it annotates, which the gallery holds whole)
             - Routes:
@@ -15021,6 +15023,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `prototypeHistory`
               - `PrototypeHistorySchema`
               - `prototypeIdsIn`
+              - `prototypeMeta`
               - `PrototypeMetaSchema`
               - `PrototypeOptionSchema`
               - `prototypePickDocument`
@@ -15086,7 +15089,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `describeHistoryContract` — The `HistoryStore` contract, against the provider `make` builds. `name` labels the suite (`"git"`, `"snapshots"`).
               - Types: `HistoryHarness`
           - Plugins:
-            - **`no-kept-scans`** (excluded) — The prototypes list's scans on a host without the computer (the browser composition): provides the PrototypeKeptScans host service as keeping nothing and having no change journal — nothing of a browser host outlives its page, so there is no restart to keep them for. Never booted by the desktop, whose scans are kept in a cache file per code digest.
+            - **`no-kept-scans`** (excluded) — The prototypes list's scans on a host without the computer (the browser composition): provides the PrototypeKeptScans host service as keeping nothing and having no change journal — nothing of a browser host outlives its page, so there is no restart to keep them for. Never booted by the desktop, whose listings and scans are kept in cache files.
               - Server:
                 - Contributes: `host-service:prototypes.kept-scans` "prototypes.kept-scans"
                 - Uses: `apps/prototypes/files.PrototypeKeptScans`

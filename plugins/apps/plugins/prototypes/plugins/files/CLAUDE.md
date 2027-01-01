@@ -526,7 +526,7 @@ that read any folder the records keep every readable scan through the
 the first load of the next process seeds each record whose listing key still
 matches. A restart then reads the bytes of the folders that moved while it was
 down and nothing else. The desktop provider
-(`machine/internal/kept-scans.ts`) writes `<digest>.json` in the
+(`machine/internal/kept-scans.ts`) writes `scans-<digest>.json` in the
 `prototypes-scans` cache dir (`data-dirs/`, the `keptScansFiles` root), the
 digest being `source-digest`'s over `keptScanCode` (`list-metas.ts` and
 `kept-scans.ts` include themselves) — so a code change to the scan is never
@@ -535,8 +535,8 @@ reads only its own code's file. A file unwritten for a week is dropped by the
 next write. A browser host keeps nothing (`plugins/no-kept-scans`).
 
 **So do the listings, with a journal mark: a restart lists only what moved.**
-The kept records also hold each folder's listing and the tree's journal mark
-they hold as of (`KeptScansStore.mark`, taken before the listings it vouches
+Each folder's listing is kept too, with the tree's journal mark they hold
+as of (`KeptScansStore.mark`, taken before the listings it vouches
 for). The first load replays the journal since the kept mark
 (`changedSince`: the top-level names it names) and lists those folders only;
 every other folder's listing and scan are taken as kept — no tree-wide stat
@@ -555,11 +555,33 @@ must stay fresh: main's `prototypes.checkpoint-records` job
 one re-listed through the watcher's refresh gate (a change the watch missed is
 re-broadcast like one it heard), then the records kept at the new mark. Two
 phases (`checkpoint` → `advance`), so the mark never runs ahead of the
-listings. Only main replaces the kept file (the desktop store): every
-backend with the same scanning code shares it, and a worktree's mark never
-moves, so its keep would put a mark hours old over main's fresh one; another
-backend writes only its code's first file, and reads whatever is kept. A
-browser host has no journal (`mark()` is `null`).
+listings. A browser host has no journal (`mark()` is `null`).
+
+**The listings and mark are not kept with the scans**
+(`shared/kept-listings.ts`): `listings-<digest>.json`, per digest of the
+LISTING code (`folder-listing.ts` and its shape: 21 modules, where the scan's
+closure is 204 and takes in the live API's core). Both used to be one file per
+scanning code, so main's first boot on new scanning code found only the file
+the worktree that wrote that code had kept, with the mark of that worktree's
+first boot: 1.5 days, ~77M volume events to replay, an 11.9 s first list with a
+tab waiting (2027-01-01, report-1798806770-gjjcq8). Now the mark is one,
+whatever code main runs next, and only main writes it: another backend's mark
+is moved by nobody. Scans hold no mark, so a worktree writes the first scans
+file of its code and main replaces it. Never put the mark back under a digest
+that moves with the scan. A mark that is old all the same (main was down for
+hours) is not replayed: past 10M volume events the load lists the tree, whose
+cost is bounded (`MAX_REPLAY_EVENTS`).
+
+**A page about one prototype reads `prototypes.meta`, never the list.**
+`prototypeMeta` (`{ name }`, answered from that folder and the tree's names) is
+what the canvas, a presentation and the tab title read; `prototypes.list` is
+for a surface showing many. After a restart the list waits for the watch and
+the records' first load, the meta for one folder. A name read before that load
+is read again once the watch is live and once the load succeeds
+(`server/internal/early-meta-reads.ts`): what the load took in is no change to
+any later refresh. The watcher notifies the prototypes a refresh names in
+`metas` — all of them when a prototype appeared or went, since each one's
+problems are judged against its siblings' names.
 
 **Nothing re-broadcasts unless the tree really moved.** Every wake-up — a
 watcher event, a dropped-events report (`onLost`) — runs the same gate: re-read
@@ -632,6 +654,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `ids.kind` "proto"
     - `resource.declare` "prototypes.history"
     - `resource.declare` "prototypes.list"
+    - `resource.declare` "prototypes.meta"
     - `resource.declare` "prototypes.picks"
     - `resource.declare` "prototypes.versionCounts"
     - `host-service:prototypes.history` "prototypes.history"
@@ -682,6 +705,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
   - Resources:
     - `prototypes.history` (push, notified, whole: one prototype's recorded versions — one per agent turn that changed it, read whole by the version stepper, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
     - `prototypes.list` (push, notified, whole: every prototype folder on disk — each made by hand, and the gallery lists, filters and groups them all, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the ways one prototype folder breaks the contract — a handful of checks, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
+    - `prototypes.meta` (push, notified, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the ways one prototype folder breaks the contract — a handful of checks, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
     - `prototypes.picks` (push, notified)
     - `prototypes.versionCounts` (push, notified, whole: one count per prototype — bounded by the prototype list it annotates, which the gallery holds whole)
   - Routes:
@@ -799,6 +823,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `prototypeHistory`
     - `PrototypeHistorySchema`
     - `prototypeIdsIn`
+    - `prototypeMeta`
     - `PrototypeMetaSchema`
     - `PrototypeOptionSchema`
     - `prototypePickDocument`

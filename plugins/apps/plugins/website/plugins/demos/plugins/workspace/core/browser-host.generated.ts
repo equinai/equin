@@ -1364,6 +1364,7 @@ export const hostReads: readonly {
   { key: "proposals.list", needsMachine: false },
   { key: "prototypes.history", needsMachine: false },
   { key: "prototypes.list", needsMachine: false },
+  { key: "prototypes.meta", needsMachine: false },
   { key: "prototypes.picks", needsMachine: false },
   { key: "prototypes.state.all", needsMachine: false },
   { key: "prototypes.tags.all", needsMachine: false },

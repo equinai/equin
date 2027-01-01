@@ -3,11 +3,13 @@ import { PrototypeKeptScans } from "@plugins/apps/plugins/prototypes/plugins/fil
 
 export default {
   description:
-    "The prototypes list's scans on a host without the computer (the browser composition): provides the PrototypeKeptScans host service as keeping nothing and having no change journal — nothing of a browser host outlives its page, so there is no restart to keep them for. Never booted by the desktop, whose scans are kept in a cache file per code digest.",
+    "The prototypes list's scans on a host without the computer (the browser composition): provides the PrototypeKeptScans host service as keeping nothing and having no change journal — nothing of a browser host outlives its page, so there is no restart to keep them for. Never booted by the desktop, whose listings and scans are kept in cache files.",
   contributions: [
     PrototypeKeptScans.provide({
-      read: () => Promise.resolve(null),
-      write: () => Promise.resolve(),
+      readListings: () => Promise.resolve(null),
+      writeListings: () => Promise.resolve(),
+      readScans: () => Promise.resolve(null),
+      writeScans: () => Promise.resolve(),
       // No journal: nothing is kept to replay from.
       mark: () => Promise.resolve(null),
       changedSince: () =>

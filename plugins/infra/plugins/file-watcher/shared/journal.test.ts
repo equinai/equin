@@ -85,6 +85,24 @@ test.if(onFsEvents)(
   },
 );
 
+test.if(onFsEvents)(
+  "a cursor past the caller's bound is not replayed",
+  async () => {
+    const cursor = await cursorOf(dir);
+    await writeFile(join(dir, "new.mid"), "x");
+    const behind = {
+      ...cursor,
+      eventId: String(BigInt(cursor.eventId) - 1000n),
+    };
+    const replay = await journalChangesSince(behind, { maxEvents: 999n });
+    expect(replay.kind).toBe("unknown");
+    if (replay.kind === "unknown")
+      expect(replay.reason).toContain("past the 999 worth replaying");
+    // The same cursor, unbounded, is replayed.
+    expect((await journalChangesSince(behind)).kind).toBe("changes");
+  },
+);
+
 test("a folder off the user's data volume has no journal", async () => {
   // `/dev` is devfs, never the data volume (and not FSEvents elsewhere).
   expect((await journalCursor("/dev")).kind).toBe("unsupported");

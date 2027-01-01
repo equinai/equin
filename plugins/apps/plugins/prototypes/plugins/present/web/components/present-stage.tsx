@@ -22,7 +22,7 @@ import {
   prototypesApp,
 } from "@plugins/apps/plugins/prototypes/plugins/shell/core";
 import {
-  prototypesList,
+  prototypeMeta,
   type PrototypeMeta,
 } from "@plugins/apps/plugins/prototypes/plugins/files/core";
 import {
@@ -87,11 +87,10 @@ export function PresentStage({
    */
   onFlip?: (delta: -1 | 1) => void;
 }): ReactNode {
-  return matchResource(useLive(prototypesList), {
+  return matchResource(useLive(prototypeMeta, { name }), {
     loading: () => <Loading variant="block" />,
-    ready: (rows) => {
-      const meta = rows.find((p) => p.name === name) ?? null;
-      if (!meta) {
+    ready: (answer) => {
+      if (answer.kind === "no-such-prototype") {
         return (
           <Text as="div" variant="body" tone="muted" className="p-lg">
             Prototype not found.
@@ -100,7 +99,7 @@ export function PresentStage({
       }
       return (
         <PresentedFrame
-          meta={meta}
+          meta={answer.value}
           frameId={frameId}
           onExit={onExit}
           onExtend={onExtend}

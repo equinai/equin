@@ -4,7 +4,10 @@ import {
   type DataChange,
   type DataWatch,
 } from "@plugins/infra/plugins/paths/plugins/data-files/core";
-import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
+import {
+  beginWait,
+  runTracked,
+} from "@plugins/infra/plugins/runtime-profiler/core";
 import { promiseWithResolvers } from "@plugins/packages/plugins/floor-compat/core";
 import { createCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { yieldMacrotask } from "@plugins/packages/plugins/macrotask-yield/core";
@@ -15,9 +18,10 @@ import {
   prototypeHistoryServed,
   prototypeVersionCountsServed,
 } from "./history";
+import { EarlyMetaReads } from "./early-meta-reads";
 import { prototypePicksServed } from "./picks";
 import type { RecordsScope } from "./records";
-import { prototypesListServed } from "./resources";
+import { prototypeMetaServed, prototypesListServed } from "./resources";
 import { classifyTreePath } from "./tree-path";
 import { prototypeRecords } from "./tree-records";
 
@@ -99,6 +103,16 @@ let firstLoad: Promise<void> | null = null;
  */
 type WatchStart = { ok: true } | { ok: false; error: unknown };
 let watchLive = promiseWithResolvers<WatchStart>();
+/** Whether the watch is live now: {@link watchLive} resolved `ok`, not re-armed since. */
+let watching = false;
+
+/** The per-prototype metas read before the records loaded, to read again. */
+const earlyMetaReads = new EarlyMetaReads();
+
+/** A per-prototype meta read is starting (`resources.ts`). */
+export function noteMetaRead(name: string): void {
+  earlyMetaReads.note(name);
+}
 
 /**
  * The prototypes a tree change named while the records were not loaded yet
@@ -119,12 +133,23 @@ let absorbedAtBoot: Set<string> | "all" | null = null;
  * charges the load to that read, never to an orphan background pass.
  */
 export async function ensurePrototypeRecords(): Promise<void> {
-  const live = await watchLive.promise;
-  if (!live.ok) throw live.error;
-  firstLoad ??= tracked(
+  if (!watching) {
+    // Files' `onReady` has not subscribed yet: named, so a first read that
+    // spent its time here says so.
+    const opened = beginWait("prototypes:watch-live", "join");
+    const live = await watchLive.promise.finally(opened);
+    if (!live.ok) throw live.error;
+  }
+  if (firstLoad !== null) {
+    const loaded = beginWait("prototypes:first-load", "join");
+    return firstLoad.finally(loaded);
+  }
+  firstLoad = tracked(
     prototypeRecords.refresh("all").then(
       () => {
         endBaselineWindow();
+        for (const name of earlyMetaReads.onLoaded())
+          prototypeMetaServed.notify({ name });
       },
       (err: unknown) => {
         firstLoad = null;
@@ -180,11 +205,14 @@ async function refreshOnce(scope: RecordsScope): Promise<void> {
   // The first change compares against the tree as it stood once loaded; what
   // it named during the load is counted as moved (`seenDuringBaseline`).
   await ensurePrototypeRecords();
-  const { moved, listChanged } = await prototypeRecords.refresh(scope);
+  const { moved, metas } = await prototypeRecords.refresh(scope);
   const changed = withAbsorbed(moved);
-  if (changed.length === 0 && !listChanged) return;
+  if (changed.length === 0 && metas.length === 0) return;
 
   prototypesListServed.notify();
+  // Not the absorbed ones: what the first load took in, its own success had
+  // every earlier read answer again (`earlyMetaReads`).
+  for (const name of metas) prototypeMetaServed.notify({ name });
   if (changed.length === 0) return;
   // Every moved prototype re-answers its per-prototype reads: an edit flips
   // the history's `dirty`, and a folder that appeared or went flips both reads
@@ -353,7 +381,10 @@ export async function startPrototypesWatcher(): Promise<void> {
     failed.resolve({ ok: false, error: err });
     throw err;
   }
+  watching = true;
   watchLive.resolve({ ok: true });
+  for (const name of earlyMetaReads.onWatchLive())
+    prototypeMetaServed.notify({ name });
 }
 
 function endBaselineWindow(): void {
@@ -392,8 +423,10 @@ export async function stopPrototypesWatcher(): Promise<void> {
   if (!started) return;
   started = false;
   firstLoad = null;
+  watching = false;
   watchLive = promiseWithResolvers<WatchStart>();
   prototypeRecords.reset();
+  earlyMetaReads.reset();
   seenDuringBaseline = null;
   absorbedAtBoot = null;
   if (subscription) {

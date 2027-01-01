@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: The prototypes list's scans on a host without the computer (the browser composition): provides the PrototypeKeptScans host service as keeping nothing and having no change journal — nothing of a browser host outlives its page, so there is no restart to keep them for. Never booted by the desktop, whose scans are kept in a cache file per code digest.
+- Description: The prototypes list's scans on a host without the computer (the browser composition): provides the PrototypeKeptScans host service as keeping nothing and having no change journal — nothing of a browser host outlives its page, so there is no restart to keep them for. Never booted by the desktop, whose listings and scans are kept in cache files.
 - Excluded: yes
 - Server:
   - Contributes: `host-service:prototypes.kept-scans` "prototypes.kept-scans"

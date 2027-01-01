@@ -54,13 +54,20 @@ function tree() {
     },
   };
   // What a previous process kept: the host's store, outliving each records.
-  let keptText: string | null = null;
-  let keptWrites = 0;
+  let keptListings: string | null = null;
+  let keptScans: string | null = null;
+  const writes = { listings: 0, scans: 0 };
   const kept: KeptScansStore = {
-    read: () => Promise.resolve(keptText),
-    write: (encoded) => {
-      keptText = encoded;
-      keptWrites += 1;
+    readListings: () => Promise.resolve(keptListings),
+    writeListings: (encoded) => {
+      keptListings = encoded;
+      writes.listings += 1;
+      return Promise.resolve();
+    },
+    readScans: () => Promise.resolve(keptScans),
+    writeScans: (encoded) => {
+      keptScans = encoded;
+      writes.scans += 1;
       return Promise.resolve();
     },
     mark: () => Promise.resolve(journal === "off" ? null : String(log.length)),
@@ -74,7 +81,15 @@ function tree() {
   return {
     mount,
     kept,
-    keptWrites: () => keptWrites,
+    keptWrites: () => ({ ...writes }),
+    /** What new scanning code finds: no scan of its own, the listings as they were. */
+    dropScans: () => {
+      keptScans = null;
+    },
+    /** What new listing code finds: no listing, the scans as they were. */
+    dropListings: () => {
+      keptListings = null;
+    },
     write: (path: string, text: string) => {
       log.push(path.split("/")[0]!);
       return root.write(parseRelPath(path), text, { writer });
@@ -115,6 +130,11 @@ async function list(t: Awaited<ReturnType<typeof seeded>>) {
   return { metas, reads };
 }
 
+/** Let a triggered keep finish: two store writes, each a microtask or two. */
+async function settled(): Promise<void> {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+}
+
 describe("PrototypeRecords", () => {
   test("a list before the first refresh of the tree fails loudly", async () => {
     const t = tree();
@@ -140,7 +160,7 @@ describe("PrototypeRecords", () => {
     await t.write(`${A}/index.html`, "<title>Renamed A</title>");
     expect(await t.records.refresh(new Set([A]))).toEqual({
       moved: [A],
-      listChanged: true,
+      metas: [A],
     });
     const { metas, reads } = await list(t);
     expect(reads).toEqual([`${A}/app.js`, `${A}/index.html`]);
@@ -151,7 +171,7 @@ describe("PrototypeRecords", () => {
     const t = await seeded();
     expect(await t.records.refresh(new Set([A, "_template", "nope"]))).toEqual({
       moved: [],
-      listChanged: false,
+      metas: [],
     });
   });
 
@@ -162,7 +182,8 @@ describe("PrototypeRecords", () => {
     await t.write(`${C}/index.html`, "<title>C</title>");
     expect(await t.records.refresh(new Set([C]))).toEqual({
       moved: [C],
-      listChanged: true,
+      // Every sibling's problems are judged against the names.
+      metas: [A, B, C],
     });
     const { metas, reads } = await list(t);
     expect(reads).toEqual([`${C}/index.html`]);
@@ -180,7 +201,7 @@ describe("PrototypeRecords", () => {
     await t.remove(A);
     expect(await t.records.refresh(new Set([A]))).toEqual({
       moved: [A],
-      listChanged: true,
+      metas: [A, B],
     });
     expect((await list(t)).metas.map((m) => m.name)).toEqual([B]);
   });
@@ -191,7 +212,7 @@ describe("PrototypeRecords", () => {
     await t.write(`${A}/assets/x.svg`, "<svg/>");
     expect(await t.records.refresh(new Set([A]))).toEqual({
       moved: [],
-      listChanged: true,
+      metas: [A],
     });
     const { metas } = await list(t);
     expect(
@@ -206,7 +227,7 @@ describe("PrototypeRecords", () => {
     await t.write(`${C}/index.html`, "<title>C</title>");
     const refresh = await t.records.refresh("all");
     expect(refresh.moved.sort()).toEqual([B, C]);
-    expect(refresh.listChanged).toBe(true);
+    expect(refresh.metas.sort()).toEqual([A, B, C]);
     expect((await list(t)).reads).toEqual([
       `${B}/index.html`,
       `${C}/index.html`,
@@ -216,10 +237,9 @@ describe("PrototypeRecords", () => {
   test("a restart reads only the folders that moved since the scans were kept", async () => {
     const t = await seeded();
     await list(t);
-    await t.records.list();
     // The keep runs after the list answered.
-    await Promise.resolve();
-    expect(t.keptWrites()).toBe(1);
+    await settled();
+    expect(t.keptWrites()).toEqual({ listings: 1, scans: 1 });
 
     // Down: one folder edited, one minted.
     await t.write(`${B}/index.html`, "<title>B two</title>");
@@ -236,23 +256,27 @@ describe("PrototypeRecords", () => {
   test("a list that read nothing keeps nothing", async () => {
     const t = await seeded();
     await list(t);
-    await Promise.resolve();
+    await settled();
     const writes = t.keptWrites();
     await list(t);
-    await Promise.resolve();
-    expect(t.keptWrites()).toBe(writes);
+    await settled();
+    expect(t.keptWrites()).toEqual(writes);
   });
 
   test("a restart lists only the folders the journal names since the kept mark", async () => {
     const t = await seeded();
     await list(t);
-    await Promise.resolve();
+    await settled();
     // Down: one folder edited, one minted.
     await t.write(`${B}/index.html`, "<title>B two</title>");
     await t.write(`${C}/index.html`, "<title>C</title>");
     t.takeListed();
     const restarted = { ...t, records: new PrototypeRecords(t.mount, t.kept) };
-    expect((await restarted.records.refresh("all")).listChanged).toBe(true);
+    expect((await restarted.records.refresh("all")).metas.sort()).toEqual([
+      A,
+      B,
+      C,
+    ]);
     // No listing of the tree, nor of A: B and C only.
     expect(t.takeListed()).toEqual([
       `list ${B}`,
@@ -265,10 +289,40 @@ describe("PrototypeRecords", () => {
     expect(metas.find((m) => m.name === B)?.title).toBe("B two");
   });
 
+  test("new scanning code keeps the mark: no listing of the tree, every folder's bytes read once", async () => {
+    const t = await seeded();
+    await list(t);
+    await settled();
+    await t.write(`${B}/index.html`, "<title>B two</title>");
+    t.dropScans();
+    t.takeListed();
+    const restarted = { ...t, records: new PrototypeRecords(t.mount, t.kept) };
+    await restarted.records.refresh("all");
+    expect(t.takeListed()).toEqual([`list ${B}`, `stat ${B}`]);
+    expect((await list(restarted)).reads).toEqual([
+      `${A}/app.js`,
+      `${A}/index.html`,
+      `${B}/index.html`,
+    ]);
+  });
+
+  test("with no kept listings, a restart lists the whole tree and still uses the scans", async () => {
+    const t = await seeded();
+    await list(t);
+    await settled();
+    await t.write(`${B}/index.html`, "<title>B two</title>");
+    t.dropListings();
+    t.takeListed();
+    const restarted = { ...t, records: new PrototypeRecords(t.mount, t.kept) };
+    await restarted.records.refresh("all");
+    expect(t.takeListed()).toContain(`list ${A}`);
+    expect((await list(restarted)).reads).toEqual([`${B}/index.html`]);
+  });
+
   test("a folder removed while down leaves the list after a journal load", async () => {
     const t = await seeded();
     await list(t);
-    await Promise.resolve();
+    await settled();
     await t.remove(A);
     const restarted = { ...t, records: new PrototypeRecords(t.mount, t.kept) };
     await restarted.records.refresh("all");
@@ -278,7 +332,7 @@ describe("PrototypeRecords", () => {
   test("where the journal cannot vouch, a restart lists the whole tree and keeps the scans", async () => {
     const t = await seeded();
     await list(t);
-    await Promise.resolve();
+    await settled();
     await t.write(`${B}/index.html`, "<title>B two</title>");
     t.setJournal("unknown");
     t.takeListed();
@@ -295,7 +349,7 @@ describe("PrototypeRecords", () => {
     const records = new PrototypeRecords(t.mount, t.kept);
     await records.refresh("all");
     await records.list();
-    await Promise.resolve();
+    await settled();
     expect(await records.checkpoint()).toBeNull();
     t.takeListed();
     const restarted = new PrototypeRecords(t.mount, t.kept);
@@ -306,19 +360,23 @@ describe("PrototypeRecords", () => {
   test("a checkpoint names what moved since the mark; once advanced, a restart replays from it", async () => {
     const t = await seeded();
     await list(t);
-    await Promise.resolve();
+    await settled();
     // An edit the watch did not report.
     await t.write(`${A}/index.html`, "<title>A two</title>");
     const checkpoint = await t.records.checkpoint();
     expect(checkpoint?.scope).toEqual(new Set([A]));
     expect(await t.records.refresh(checkpoint!.scope)).toEqual({
       moved: [A],
-      listChanged: true,
+      metas: [A],
     });
     const writes = t.keptWrites();
     t.records.advance(checkpoint!);
-    await Promise.resolve();
-    expect(t.keptWrites()).toBe(writes + 1);
+    await settled();
+    // The mark moved and no scan was read: the scans are not written again.
+    expect(t.keptWrites()).toEqual({
+      listings: writes.listings + 1,
+      scans: writes.scans,
+    });
 
     t.takeListed();
     const restarted = { ...t, records: new PrototypeRecords(t.mount, t.kept) };
@@ -336,14 +394,14 @@ describe("PrototypeRecords", () => {
     t.records.reset();
     const writes = t.keptWrites();
     t.records.advance(checkpoint!);
-    await Promise.resolve();
-    expect(t.keptWrites()).toBe(writes);
+    await settled();
+    expect(t.keptWrites()).toEqual(writes);
   });
 
   test("a write landing after a load's mark, while it lists, is re-listed at the next restart", async () => {
     const t = await seeded();
     await list(t);
-    await Promise.resolve();
+    await settled();
     await t.write(`${B}/index.html`, "<title>B two</title>");
     // The restart lists B (named since the kept mark); A is edited meanwhile,
     // after the new mark — this load takes A as kept.
@@ -351,7 +409,7 @@ describe("PrototypeRecords", () => {
     const first = new PrototypeRecords(t.mount, t.kept);
     await first.refresh("all");
     await first.list();
-    await Promise.resolve();
+    await settled();
     // The next restart replays from that load's mark, which names A.
     const second = { ...t, records: new PrototypeRecords(t.mount, t.kept) };
     await second.records.refresh("all");

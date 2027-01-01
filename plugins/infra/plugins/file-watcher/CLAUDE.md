@@ -371,6 +371,10 @@ event list dropped any path whose replayed events netted to created and
 deleted, even one still there — about half of a checkout's rewrites
 (`parcel-addon`'s patch to `src/Event.hh`; tested in `shared/journal.test.ts`). `infra/corpus-index` uses it for its boot catch-up.
 
+A caller whose walk is cheap passes `maxEvents`: a cursor more event ids behind
+than that answers `unknown` at once, from the two ids alone. The replay itself
+is a named wait, `file-journal:replay` (io).
+
 **A replay costs every event under the root since the cursor, not the ones you
 keep.** fseventsd scans the volume's history (~0.2 s per 1M ids even for a
 quiet folder) and delivers every event under the stream's root; `ignore`
