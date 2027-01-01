@@ -38,6 +38,7 @@ import {
 } from "@plugins/apps/plugins/sonata/plugins/look/core";
 import type { PitchGuide } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { PX_PER_SECOND } from "../../components/geometry";
+import { strengthenGridInk } from "./grid-ink";
 
 /**
  * One bar marker, in authored seconds (built by the host from the axis's bar
@@ -74,6 +75,9 @@ export interface GridHandle {
     ink: SonataLookStyle["grid"],
     resolveColor: (expr: string) => number,
   ): void;
+  /** How much the rules stand out, applied over every look's ink (1 = as the
+   *  look draws them). */
+  setStrength(strength: number): void;
   /** Re-tint both layers from the STORED look ink, re-resolved. */
   refreshColors(resolveColor: (expr: string) => number): void;
   destroy(): void;
@@ -89,8 +93,11 @@ export function createGrid(): GridHandle {
   // The active look's grid ink. Seeded with the default look so a grid drawn
   // before the first `setLook` is the default one — the same constants this
   // module used to hold literally.
-  let ink: SonataLookStyle["grid"] =
+  // `ink` is what is drawn: the look's own ink at the chosen strength.
+  let lookInk: SonataLookStyle["grid"] =
     SONATA_LOOK_STYLES[SONATA_DEFAULT_LOOK].grid;
+  let strength = 1;
+  let ink = lookInk;
   barLines.alpha = ink.barLineAlpha;
 
   let lines: readonly PitchGuide[] = [];
@@ -154,15 +161,21 @@ export function createGrid(): GridHandle {
     }
   };
 
-  /** Push the stored ink onto both layers: the tint + the bar-line container
-   *  alpha are writes, the per-fill pitch-line alphas need the redraw. */
-  const applyInk = (resolveColor: (expr: string) => number): void => {
-    const color = resolveColor(ink.colorExpr);
-    barLines.tint = color;
+  /** Derive the drawn ink and its strengths: the bar-line container alpha is a
+   *  write, the per-fill beat and pitch-line alphas need the redraw. */
+  const applyStrength = (): void => {
+    ink = strengthenGridInk(lookInk, strength);
     barLines.alpha = ink.barLineAlpha;
-    pitchLines.tint = color;
     redrawBars();
     redrawPitchLines();
+  };
+
+  /** Push the stored look ink onto both layers: tint, then strengths. */
+  const applyInk = (resolveColor: (expr: string) => number): void => {
+    const color = resolveColor(lookInk.colorExpr);
+    barLines.tint = color;
+    pitchLines.tint = color;
+    applyStrength();
   };
 
   return {
@@ -196,8 +209,14 @@ export function createGrid(): GridHandle {
     },
 
     setLook(nextInk, resolveColor) {
-      ink = nextInk;
+      lookInk = nextInk;
       applyInk(resolveColor);
+    },
+
+    setStrength(nextStrength) {
+      if (nextStrength === strength) return;
+      strength = nextStrength;
+      applyStrength();
     },
 
     refreshColors(resolveColor) {

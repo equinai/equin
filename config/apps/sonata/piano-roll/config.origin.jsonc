@@ -1,7 +1,10 @@
-// @hash 146ce302eb35
+// @hash 2c1024a1dd3a
 {
   // Show each note's name inside its falling bar, like Synthesia.
   "showNoteNames": false,
+  // How visible the grid lines are, to help follow a note down to its key.
+  // Allowed values: "subtle", "medium", "strong"
+  "gridContrast": "subtle",
   // Vertical zoom of the falling notes (1 = default). Higher spreads them out, Synthesia-style. Drag the toolbar wheel or pinch / Ctrl+scroll over the roll to adjust.
   "spread": 1
 }

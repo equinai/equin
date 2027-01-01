@@ -100,6 +100,8 @@ export interface PianoRollScene {
    * the colour cache.
    */
   setLook(look: SonataLook): void;
+  /** How much the grid rules stand out, over any look (1 = the look's own). */
+  setGridStrength(strength: number): void;
   /** Theme flip: re-resolve every CSS color expression and rewrite tints. */
   refreshColors(): void;
   /** Mount points for FX plugins (see slots.ts — FxContext.layers). */
@@ -308,6 +310,11 @@ export function createPianoRollScene(
       mesh.setLook(style.pen, style.notes);
       grid.setLook(style.grid, resolveColor);
       labels.setLook(style.labels, resolveColor);
+      scheduler.request();
+    },
+
+    setGridStrength(strength) {
+      grid.setStrength(strength);
       scheduler.request();
     },
 

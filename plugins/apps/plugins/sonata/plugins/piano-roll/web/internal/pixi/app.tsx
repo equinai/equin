@@ -71,6 +71,8 @@ export interface PianoRollCanvasProps {
   /** How the roll is drawn (see the look plugin). Pushed to the scene as one
    *  palette fan-out — never a rebuild. */
   look: SonataLook;
+  /** How much the grid rules stand out (1 = as the look draws them). */
+  gridStrength: number;
   /** Where the roll is scrolled to; applied to the scene while it lives. */
   scroll: ScrollFeed;
   /**
@@ -301,6 +303,7 @@ export function PianoRollCanvas(props: PianoRollCanvasProps) {
     tempoScale,
     spread,
     look,
+    gridStrength,
     scroll,
     children,
   } = props;
@@ -399,6 +402,11 @@ export function PianoRollCanvas(props: PianoRollCanvasProps) {
     if (!scene) return;
     scene.setLook(look);
   }, [scene, look]);
+
+  useLayoutEffect(() => {
+    if (!scene) return;
+    scene.setGridStrength(gridStrength);
+  }, [scene, gridStrength]);
 
   useLayoutEffect(() => {
     if (!scene) return;

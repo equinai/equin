@@ -60,7 +60,7 @@ import {
   useTrackColorMap,
   useHiddenTrackIds,
 } from "@plugins/apps/plugins/sonata/plugins/track-mixer/web";
-import { pianoRollConfig } from "../../shared/config";
+import { gridStrengthOf, pianoRollConfig } from "../../shared/config";
 import {
   authoredSecondsOf,
   buildNoteVisuals,
@@ -206,7 +206,11 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
   // `spread` is the persisted GLOBAL vertical-zoom default; the live value is
   // ephemeral player view state (`usePlayerView().spread`) the toolbar wheel + pinch/
   // scroll gestures drive.
-  const { showNoteNames, spread: persistedSpread } = useConfig(pianoRollConfig);
+  const {
+    showNoteNames,
+    gridContrast,
+    spread: persistedSpread,
+  } = useConfig(pianoRollConfig);
   const setConfig = useSetConfig(pianoRollConfig);
 
   // How the roll is DRAWN — one switch behind the lane ground, the grid ink, the
@@ -699,6 +703,7 @@ function PianoRollInner({ score, tempoScale }: PianoRollProps) {
             tempoScale={tempoScale}
             spread={spread}
             look={look}
+            gridStrength={gridStrengthOf(gridContrast)}
             scroll={scrollFeed}
             onReadyChange={setCanvasReady}
             onContextLost={handleContextLost}

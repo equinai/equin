@@ -23,7 +23,7 @@ something can change the picture, so an idle (paused, settled) roll draws no
 frames at all. The contract lives in `web/internal/pixi/render-scheduler.ts`:
 
 - **Every `PianoRollScene` mutator requests a frame** (`setScroll`, `resize`,
-  `setScore`, `setLook`, `setSpread`, `setShowLabels`, `refreshColors`, `reset`,
+  `setScore`, `setLook`, `setGridStrength`, `setSpread`, `setShowLabels`, `refreshColors`, `reset`,
   and every note-on). A new scene mutator must call the scheduler's `request()`.
   The cursor store reaches the scene only through `setScroll`, so each cursor
   change (playback, scrub, wheel, inertia) wakes a frame; playback keeps the

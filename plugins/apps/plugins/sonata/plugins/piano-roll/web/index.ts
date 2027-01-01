@@ -63,14 +63,14 @@ export default {
     // live value is shared via the Sonata transport context.
     sonataPlayerPane.Actions({ id: "spread", component: SpreadWheel }),
     ConfigV2.WebRegister({ descriptor: pianoRollConfig }),
-    // Surface the roll's display prefs in the player's view-options chip. Only
-    // `showNoteNames` — `spread` is driven live by the toolbar jog wheel above,
+    // Surface the roll's display prefs in the player's view-options chip, all
+    // but `spread`: it is driven live by the toolbar jog wheel above,
     // so a second zoom control would be redundant.
     Sonata.ViewOption({
       id: "piano-roll",
       displays: ["piano-roll"],
       config: pianoRollConfig,
-      fields: ["showNoteNames"],
+      fields: ["showNoteNames", "gridContrast"],
     }),
     // The roll's visual effects, as its own block of the same View options
     // panel (one switch per PianoRollFx contribution, grouped by tier).
