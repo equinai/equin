@@ -14,7 +14,11 @@ import {
   rolePickClass,
   rolePickScope,
 } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { TOP_SEARCH_FIELD_PICK } from "@plugins/ui/plugins/tokens/plugins/top-search/core";
+import {
+  TOP_SEARCH_FIELD_PICK,
+  TOP_SEARCH_HEADING_PICK,
+  TOP_SEARCH_TITLE_PICK,
+} from "@plugins/ui/plugins/tokens/plugins/top-search/core";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
@@ -255,12 +259,19 @@ export function TopSearch({
                             <div className="top-search-rule" aria-hidden />
                           ) : section.label !== undefined ? (
                             <div className="top-search-heading">
-                              <Text variant="eyebrow" tone="faint">
+                              <Text
+                                pick={TOP_SEARCH_HEADING_PICK}
+                                tone="faint"
+                                className="top-search-heading-label"
+                              >
                                 {section.label}
                               </Text>
                               {section.count !== undefined &&
                                 section.count > 1 && (
-                                  <Text variant="caption" tone="faint">
+                                  <Text
+                                    pick={TOP_SEARCH_HEADING_PICK}
+                                    tone="faint"
+                                  >
                                     {section.count.toLocaleString()}
                                   </Text>
                                 )}
@@ -314,9 +325,17 @@ function TopSearchRow({
     >
       <span className="top-search-lead">{item.lead}</span>
       <div className="top-search-text">
-        <Text variant="label" className="top-search-title">
-          {item.title}
-        </Text>
+        {/* A result's name takes the type the theme picks; a compact row (a
+            recent search, Show all) names no result and stays a label. */}
+        {item.look === "compact" ? (
+          <Text variant="label" className="top-search-title">
+            {item.title}
+          </Text>
+        ) : (
+          <Text pick={TOP_SEARCH_TITLE_PICK} className="top-search-title">
+            {item.title}
+          </Text>
+        )}
         {item.meta !== undefined && (
           <Text variant="caption" tone="faint">
             {item.meta}

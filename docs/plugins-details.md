@@ -63968,10 +63968,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TopSearch`
               - `TopSearchEmpty`
           - Cross-plugin:
-            - Uses tokens: 32 vars — full list in [`plugins/primitives/plugins/app-shell/plugins/top-search/REFERENCE.md`](../plugins/primitives/plugins/app-shell/plugins/top-search/REFERENCE.md)
-              - `ui/tokens/top-search` ×29
+            - Uses tokens: 35 vars — full list in [`plugins/primitives/plugins/app-shell/plugins/top-search/REFERENCE.md`](../plugins/primitives/plugins/app-shell/plugins/top-search/REFERENCE.md)
+              - `ui/tokens/top-search` ×31
               - `ui/tokens/color-palette` ×2
               - `ui/tokens/shape --spacing`
+              - `ui/tokens/type-scale --letter-spacing-eyebrow`
             - Imported by: `apps/jukebox/library`
     - **`avatar`** — Reusable circular avatar (icon + color) with an optional status-dot overlay and a chooser popover.
       - Web:
@@ -85801,6 +85802,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TopSearchTokenValues`
             - Exports (values):
               - `TOP_SEARCH_FIELD_PICK`
+              - `TOP_SEARCH_HEADING_PICK`
+              - `TOP_SEARCH_TITLE_PICK`
               - `topSearchGroup`
           - Cross-plugin:
             - Uses tokens:
@@ -85845,10 +85848,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 263 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+            - Tokens used by: 264 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
               - `apps` ×77
               - `conversations` ×42
-              - `primitives` ×40
+              - `primitives` ×41
               - `debug` ×15
               - `plugin-meta` ×14
               - `page` ×11

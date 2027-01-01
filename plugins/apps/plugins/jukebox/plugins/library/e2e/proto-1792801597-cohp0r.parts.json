@@ -270,30 +270,6 @@
       ]
     },
     {
-      "on": "pair",
-      "kind": "primitive-gap",
-      "task": "task-1797987224-o3ukeu",
-      "reason": "the search panel's section headings: their type is fixed in the panel",
-      "parts": ["Artists", "Tags 2", "Songs 63"],
-      "aspect": "type",
-      "against": ["size 11 → 12, weight 600 → 400, line height 13 → 15"],
-      "tried": [
-        {
-          "part": "primitives/app-shell/top-search",
-          "lacks": "no setting for its section headings' type"
-        },
-        {
-          "setting": [
-            "--font-scale",
-            "--font-size-caption",
-            "--font-weight-normal",
-            "--line-height-caption"
-          ],
-          "lacks": "the whole app's caption text: moving it for the headings moves every other caption"
-        }
-      ]
-    },
-    {
       "on": "value",
       "kind": "primitive-gap",
       "task": "task-1797987845-sqtolq",
@@ -318,16 +294,106 @@
     },
     {
       "on": "mock",
-      "kind": "primitive-gap",
-      "task": "task-1797987840-ic3ua4",
+      "kind": "user-decided",
       "mock": ".gplay",
-      "reason": "a group's Play at rest: the shared list reveals a group's actions on hover only",
-      "tried": [
-        {
-          "part": "primitives/data-view",
-          "lacks": "headerActions are drawn on hover only, none at rest"
-        }
-      ]
+      "reason": "a group's Play shows on hover, as every list's group actions do",
+      "decision": "dec-1798662243-gq5hiy"
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "area": "main",
+      "parts": ["b"],
+      "aspect": "colour",
+      "against": ["text #ececf1 → #a3a3ad"],
+      "when": {
+        "theme": "dark"
+      },
+      "reason": "a removed song's title is dimmed, as other lists show an inactive row, not struck through",
+      "decision": "dec-1798662243-gq5hiy"
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "area": "main",
+      "parts": ["b"],
+      "aspect": "colour",
+      "against": ["text #1b1b1f → #5b5b66"],
+      "when": {
+        "theme": "light"
+      },
+      "reason": "a removed song's title is dimmed, as other lists show an inactive row, not struck through",
+      "decision": "dec-1798662243-gq5hiy"
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "area": "main",
+      "parts": ["button.chip"],
+      "aspect": "spacing",
+      "against": [
+        "across 14 → 518.9",
+        "across 14 → 631.7",
+        "across 14 → 689.7",
+        "across 14 → 697.6",
+        "across 14 → 709",
+        "across 14 → 99.8",
+        "across 60.5 → 176.1",
+        "across 60.5 → 463.1",
+        "across 654.7 → 879",
+        "across 662 → 930"
+      ],
+      "reason": "a row's tag chips stand at its right edge, as every list's details do",
+      "decision": "dec-1798662243-gq5hiy"
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "area": "main",
+      "parts": ["span.chev.open"],
+      "aspect": "spacing",
+      "against": ["across 8 → 128.3", "across 8 → 148", "across 8 → 198"],
+      "reason": "a group's fold arrow comes after its name, as in every list",
+      "decision": "dec-1798662243-gq5hiy"
+    },
+    {
+      "on": "app",
+      "kind": "user-decided",
+      "app": "[data-part=\"dv.group-chevron\"]",
+      "reason": "a group's fold arrow comes after its name, as in every list",
+      "decision": "dec-1798662243-gq5hiy"
+    },
+    {
+      "on": "pair",
+      "kind": "user-decided",
+      "scene": "explore",
+      "area": "main",
+      "parts": ["span.fill"],
+      "aspect": ["shape", "size", "spacing"],
+      "against": [
+        "radius 0 → 2.5",
+        "height 10 → 5",
+        "width 222.1 → 225.5, height 10 → 5",
+        "width 233.2 → 225.5, height 10 → 5",
+        "width 233.2 → 236.8, height 10 → 5",
+        "width 244.3 → 248.1, height 10 → 5",
+        "width 255.4 → 248.1, height 10 → 5",
+        "width 255.4 → 259.3, height 10 → 5",
+        "width 266.5 → 270.6, height 10 → 5",
+        "width 277.6 → 281.9, height 10 → 5",
+        "width 310.9 → 304.4, height 10 → 5",
+        "width 310.9 → 315.7, height 10 → 5",
+        "down 3 → 5.5"
+      ],
+      "reason": "the shared thin rounded bar, not the mock's thick one with a square start",
+      "decision": "dec-1798662243-gq5hiy"
+    },
+    {
+      "on": "app",
+      "kind": "user-decided",
+      "app": "[data-slot=\"sidebar-group-label\"] > svg",
+      "reason": "the \"Tags\" heading keeps its icon and its fold arrow, as other sidebars' do",
+      "decision": "dec-1798662243-gq5hiy"
     },
     {
       "on": "mock",

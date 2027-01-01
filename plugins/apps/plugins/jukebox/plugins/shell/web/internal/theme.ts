@@ -246,6 +246,11 @@ const topSearch = topSearchGroup.fragment(
     topSearchPanelFill: c.panel,
     topSearchPanelBorder: c.line,
     topSearchPanelShadow: "0 24px 60px #0009",
+    // `.gs-panel h6` and `.gs-row b`.
+    topSearchHeadingRole: "2xs",
+    topSearchHeadingEmphasis: "semibold",
+    topSearchHeadingTracking: "0.08em",
+    topSearchTitleEmphasis: "medium",
     topSearchRowActive: c.hover,
     topSearchEmptyGlyph: c.raised,
   })),

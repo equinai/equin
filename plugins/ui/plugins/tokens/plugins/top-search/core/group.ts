@@ -92,6 +92,52 @@ export const topSearchGroup = defineTokenGroup("top-search", {
     label: "Panel shadow",
   },
   topSearchPanelMaxH: { default: "40rem", label: "Panel max height" },
+  // A section's heading ("Songs", and its count): its type, picked as the
+  // field's is. Unset, the rung is `caption`, what the eyebrow it draws is
+  // built on. The label is uppercase; its tracking unset (`initial`), the
+  // eyebrow's (`letterSpacingEyebrow`). That tracking is the label's alone.
+  topSearchHeadingRole: {
+    default: "initial",
+    label: "Section heading type role",
+    values: PICK_RUNGS,
+  },
+  topSearchHeadingEmphasis: {
+    default: "role",
+    label: "Section heading emphasis",
+    values: PICK_EMPHASES,
+  },
+  topSearchHeadingFamily: {
+    default: "role",
+    label: "Section heading family",
+    values: PICK_FAMILIES,
+  },
+  topSearchHeadingTracking: {
+    default: "initial",
+    label: "Section heading tracking",
+  },
+  // The heading's inset inside the panel (a `padding` shorthand): 10px above
+  // and at its sides, 4px under.
+  topSearchHeadingPad: {
+    default: "0.625rem 0.625rem 0.25rem",
+    label: "Section heading padding",
+  },
+  // A result's title: its type. Unset, the rung is `label`. A compact row (a
+  // recent search, Show all) names no result and stays a `label`.
+  topSearchTitleRole: {
+    default: "initial",
+    label: "Result title type role",
+    values: PICK_RUNGS,
+  },
+  topSearchTitleEmphasis: {
+    default: "role",
+    label: "Result title emphasis",
+    values: PICK_EMPHASES,
+  },
+  topSearchTitleFamily: {
+    default: "role",
+    label: "Result title family",
+    values: PICK_FAMILIES,
+  },
   // Its rows.
   topSearchRowMinH: { default: "2.875rem", label: "Row min height" },
   topSearchRowPadX: { default: "0.5rem", label: "Row inset X" },
@@ -120,6 +166,25 @@ export const TOP_SEARCH_FIELD_PICK = {
   emphasis: tokenVarName("topSearchFieldEmphasis"),
   family: tokenVarName("topSearchFieldFamily"),
   fallback: "body",
+} as const satisfies RolePart;
+
+/**
+ * A section heading's type pick (its label and its count), for `<Text pick>`.
+ * Unset, it draws `caption`, the rung the `eyebrow` treatment is built on.
+ */
+export const TOP_SEARCH_HEADING_PICK = {
+  role: tokenVarName("topSearchHeadingRole"),
+  emphasis: tokenVarName("topSearchHeadingEmphasis"),
+  family: tokenVarName("topSearchHeadingFamily"),
+  fallback: "caption",
+} as const satisfies RolePart;
+
+/** A result title's type pick, for `<Text pick>`. Unset, it draws `label`. */
+export const TOP_SEARCH_TITLE_PICK = {
+  role: tokenVarName("topSearchTitleRole"),
+  emphasis: tokenVarName("topSearchTitleEmphasis"),
+  family: tokenVarName("topSearchTitleFamily"),
+  fallback: "label",
 } as const satisfies RolePart;
 
 export type TopSearchTokenValues = {

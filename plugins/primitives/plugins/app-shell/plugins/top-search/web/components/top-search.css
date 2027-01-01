@@ -96,7 +96,16 @@
 .top-search-heading {
   display: flex;
   justify-content: space-between;
-  padding: 0.625rem 0.625rem 0.25rem;
+  padding: var(--top-search-heading-pad);
+}
+/* The eyebrow treatment on the type the theme picks. */
+.top-search-heading-label {
+  text-transform: uppercase;
+  letter-spacing: var(
+    --top-search-heading-tracking,
+    var(--letter-spacing-eyebrow)
+  );
+  white-space: nowrap;
 }
 .top-search-scope {
   display: flex;
