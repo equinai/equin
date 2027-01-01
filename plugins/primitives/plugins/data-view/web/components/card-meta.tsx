@@ -97,11 +97,25 @@ const SUBTITLE_CLAMP =
   "[@container_not_style(--card-subtitle-lines:1)]:line-clamp-card-subtitle [@container_not_style(--card-subtitle-lines:1)]:whitespace-normal [@container_not_style(--card-subtitle-lines:1)]:h-full";
 
 /**
- * A card's text: three fixed-height lines, each drawn whenever the VIEW has
+ * The title under a `cardTitleLines` other than 1: the words wrap and clamp at
+ * that many lines, and the box is as tall as the lines they take (one when
+ * there are none) — so it is
+ * sized by its content, and off-screen skipping (which sizes a box as if
+ * empty) is off on it. The default (1) keeps the single-line truncation.
+ */
+const TITLE_BOX =
+  "[@container_not_style(--card-title-lines:1)]:h-auto [@container_not_style(--card-title-lines:1)]:[min-height:1lh] [@container_not_style(--card-title-lines:1)]:[content-visibility:visible]!";
+const TITLE_CLAMP =
+  "[@container_not_style(--card-title-lines:1)]:line-clamp-card-title [@container_not_style(--card-title-lines:1)]:whitespace-normal";
+
+/**
+ * A card's text: fixed-height lines, each drawn whenever the VIEW has
  * fields for it — even when this row's values are all empty — so every card of
- * a view is the same height.
+ * a view is the same height (but for a title a theme lets wrap).
  *
- * 1. **Title** — the title slot, truncated, then the `afterTitle` marks.
+ * 1. **Title** — the title slot, truncated (or wrapped up to
+ *    `cardTitleLines`, the one line whose height then varies by card), then
+ *    the `afterTitle` marks.
  * 2. **Subtitle** — the `line2` slot, joined with "·" (clamped to
  *    `cardSubtitleLines`, its box that many lines tall).
  * 3. **Excerpt** — the `excerpt` slot, wrapped and clamped to
@@ -183,6 +197,7 @@ export function CardMeta({
             "h-card-title-line gap-xs",
             offscreenSkipClass,
             rolePickClass(P.cardTitle.fallback),
+            TITLE_BOX,
           )}
         >
           <Fill>
@@ -193,6 +208,7 @@ export function CardMeta({
                 // Centred: the title is a fit-width block (it truncates at
                 // the line's width), centred in the line by its margins.
                 centred && "mx-auto",
+                TITLE_CLAMP,
                 titleClassName,
               )}
               {...dataPart("dv.card-title")}

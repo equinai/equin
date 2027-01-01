@@ -995,6 +995,9 @@
 @utility pt-card-excerpt { padding-top: var(--card-excerpt-gap); } /* twmerge: extend pt */
 @utility line-clamp-card-excerpt { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--card-excerpt-lines); } /* twmerge: standalone -- a multi-line clamp read from a token; no built-in line-clamp class sits beside it on the excerpt. */
 @utility bg-cover-scrim { background-image: var(--cover-scrim); } /* twmerge: standalone -- a gradient read from a token; no other background-image class sits beside it on the scrim layer. */
+@utility aspect-cover { aspect-ratio: var(--cover-aspect); } /* twmerge: standalone -- the aspect ratio from a token; worn only by the card-sized cover, beside no other aspect class. */
+/* The title's clamp (`--card-title-lines`, default 1). */
+@utility line-clamp-card-title { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--card-title-lines); } /* twmerge: standalone -- a multi-line clamp read from a token; no built-in line-clamp class sits beside it on the title. */
 @utility line-clamp-card-subtitle { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--card-subtitle-lines); } /* twmerge: standalone -- a multi-line clamp read from a token; no built-in line-clamp class sits beside it on the subtitle. */
 /* The cover on its card's hover: lift, zoom and filter (spelled with the
  * individual `translate` / `scale` / `filter` properties so they compose with

@@ -840,6 +840,11 @@ export const dataViewGroup = defineTokenGroup("data-view", {
   cardTokensLine: { default: "1lh", label: "Card tokens line box" },
   cardSubtitleGap: { default: "0px", label: "Card subtitle gap" },
   cardTokensGap: { default: "0px", label: "Card tokens gap" },
+  // How many lines the title may take. At 1 it is cut on one line; above, it
+  // wraps and is clamped there, on its role's own line height, and its box is
+  // as tall as the lines it takes (`cardTitleLine` is not read).
+  // A title edited in place keeps its one line.
+  cardTitleLines: { default: "1", label: "Card title lines" },
   // How many lines the subtitle may take (clamped, fixed height).
   cardSubtitleLines: { default: "1", label: "Card subtitle lines" },
   // Between two tokens (`gap-md`), and a token's icon (`size-3.5`, which
@@ -867,6 +872,8 @@ export const dataViewGroup = defineTokenGroup("data-view", {
     label: "Cover monogram",
     values: ["show", "hide"] as const,
   },
+  // The gallery card's picture: its width over its height.
+  coverAspect: { default: "16 / 10", label: "Cover aspect ratio" },
   // How far it rises on the card's hover (`-translate-y-0.5`, on the base
   // `--spacing` like the class it replaced), how much it
   // zooms and what filter it takes then.

@@ -31,10 +31,7 @@ import {
   IconButton,
   PrimaryActionLook,
 } from "@plugins/primitives/plugins/icon-button/web";
-import {
-  hoverRevealGroup,
-  hoverRevealTarget,
-} from "@plugins/primitives/plugins/hover-reveal/web";
+import { hoverRevealTarget } from "@plugins/primitives/plugins/hover-reveal/web";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
@@ -249,15 +246,12 @@ function Station({
   const { tagLink } = useLibraryLinks();
   const play = usePlayScope();
   return (
-    <Part.Card inset="compact">
-      <div className={cn("relative", hoverRevealGroup)}>
-        <Stack
-          as="button"
-          gap="sm"
-          className="w-full text-left"
-          aria-label={tag.name}
-          {...activationProps(tagLink(tag.id))}
-        >
+    <Part.Card
+      inset="compact"
+      activation={{ label: tag.name, to: tagLink(tag.id) }}
+    >
+      <div className="relative">
+        <Stack gap="sm">
           <Mosaic covers={covers} size="fill" />
           <Stack gap="2xs">
             <Line>

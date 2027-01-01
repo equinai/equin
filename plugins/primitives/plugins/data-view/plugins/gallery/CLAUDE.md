@@ -9,14 +9,14 @@ the shared `FieldDef` schema.
 One card shape, everywhere — `DataCard`, built at ONE site in `GalleryView`:
 
 - **The cover is the card.** A `<CoverFrame size="card">` (data-view: one fixed
-  16/10 frame, `rounded-cover`, `shadow-cover`) with nothing padded around it.
+  frame, the theme's `coverAspect` (16/10), `rounded-cover`, `shadow-cover`) with nothing padded around it.
   Its content is `resolveCover(visibleFields, DataViewProps.cover)` — the
   surface's accessor, else the `FieldDef.cover` field, else the first `media`
   field. A row with no cover of its own shows its `visual` lead (the avatar)
   centred in the frame, else a monogram of
   its title (an `Avatar` tile at the bottom-left, the title's first letter on
   its auto-colour; `coverMonogram: hide` drops it), else the blank tint — so
-  every card of a view is the same size. Hovering anywhere on the card lifts
+  every cover of a view is the same size. Hovering anywhere on the card lifts
   the cover (`coverHoverGroup` on the card root).
 - **Its text is `<CardMeta>`**: `cardFieldsOf(placement)` (`GALLERY_SLOTS`;
   data-view CLAUDE.md, "Placement"), computed once per view — the title (+ its
@@ -25,7 +25,8 @@ One card shape, everywhere — `DataCard`, built at ONE site in `GalleryView`:
   down its start edge — its box reserved whenever the view places a field
   there), one line of up to three `trail` tokens (icon + value; a chip —
   `useIsChipField` — draws no type icon, it says what it is itself) ending in
-  the `edge` field. Fixed line heights; an empty value is omitted, never
+  the `edge` field. Fixed line heights (but for a title a theme
+  lets wrap, `cardTitleLines`); an empty value is omitted, never
   "Empty". The fields follow the
   view's Properties.
 - **Actions sit on the cover** (`useItemActionZones(desc, { hasPersistentSlot:
@@ -57,7 +58,9 @@ One card shape, everywhere — `DataCard`, built at ONE site in `GalleryView`:
   `cardSubtitle` / `cardToken` / `cardTokenNumeric` — the line box wears the
   pick too, so its `1lh` is the picked rung's), its box (`cardTitleLine`, …),
   the gaps above the subtitle / tokens, the token gap, the token icon's size and
-  every ink; the subtitle clamps to `cardSubtitleLines` (default 1 = today's
+  every ink; the title clamps to `cardTitleLines` (default 1; above 1 its box is
+  as tall as the lines it takes, so cards of one view differ in height); the
+  subtitle clamps to `cardSubtitleLines` (default 1 = today's
   single-line truncation; above 1 its box is that many lines tall and the
   words wrap and clamp — a style query on the token, so the default path is
   untouched). On the cover: the hover lift (`coverLift`), the picture's zoom

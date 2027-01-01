@@ -123,7 +123,7 @@ export interface DataCardProps {
 
 /**
  * The gallery card: the COVER is the card. A `<CoverFrame size="card">` (one
- * fixed 16/10 shape) carrying the card's overlays, then the text under it —
+ * fixed shape, the theme's `coverAspect`) carrying the card's overlays, then the text under it —
  * no padded container around the two.
  *
  * - **Top-right**: one pin holding `[revealed][at rest]` — each arm its own

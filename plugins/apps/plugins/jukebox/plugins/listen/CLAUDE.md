@@ -12,13 +12,12 @@
     - `Pane.Register` "jukebox-home"
     - `ThemeEngine.SubTheme` "Jukebox home hero"
     - `JukeboxShell.Sidebar` "Listen"
-  - Uses: 41 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/jukebox/library` ×6
     - `primitives/pane` ×4
     - `apps/jukebox/player` ×2
     - `network/live/live-state` ×2
     - `primitives/css/ui-kit` ×2
-    - `primitives/hover-reveal` ×2
     - `primitives/icon-button` ×2
     - `apps/jukebox/shell.JukeboxShell`
     - `network/live.useLive`
@@ -37,6 +36,7 @@
     - `primitives/css/text.Text`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/data-view.coverHoverGroup`
+    - `primitives/hover-reveal.hoverRevealTarget`
     - `primitives/link-gesture.activationProps`
     - `primitives/loading.Loading`
     - `ui/icons.Icon`

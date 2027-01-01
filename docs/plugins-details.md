@@ -9479,12 +9479,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "jukebox-explore"
               - `ThemeEngine.SubTheme` "Jukebox figures"
               - `JukeboxShell.Sidebar` "Explore"
-            - Uses: 32 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/explore/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/explore/REFERENCE.md)
+            - Uses: 33 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/explore/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/explore/REFERENCE.md)
               - `primitives/pane` ×4
               - `apps/jukebox/library` ×3
               - `primitives/css/ui-kit` ×3
               - `apps/jukebox/library-core` ×2
               - `network/live/live-state` ×2
+              - `primitives/css/surface-parts` ×2
               - `apps/jukebox/shell.JukeboxShell`
               - `network/live.useLive`
               - `primitives/app-shell.opensPane`
@@ -9495,7 +9496,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/meter.Meter`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/spacing.Stack`
-              - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
               - `primitives/css/theme-boundary.Theme`
               - `primitives/link-gesture.activationProps`
@@ -10020,13 +10020,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "jukebox-home"
               - `ThemeEngine.SubTheme` "Jukebox home hero"
               - `JukeboxShell.Sidebar` "Listen"
-            - Uses: 41 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/listen/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/listen/REFERENCE.md)
+            - Uses: 40 symbols — full list in [`plugins/apps/plugins/jukebox/plugins/listen/REFERENCE.md`](../plugins/apps/plugins/jukebox/plugins/listen/REFERENCE.md)
               - `apps/jukebox/library` ×6
               - `primitives/pane` ×4
               - `apps/jukebox/player` ×2
               - `network/live/live-state` ×2
               - `primitives/css/ui-kit` ×2
-              - `primitives/hover-reveal` ×2
               - `primitives/icon-button` ×2
               - `apps/jukebox/shell.JukeboxShell`
               - `network/live.useLive`
@@ -10045,6 +10044,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/text.Text`
               - `primitives/css/theme-boundary.Theme`
               - `primitives/data-view.coverHoverGroup`
+              - `primitives/hover-reveal.hoverRevealTarget`
               - `primitives/link-gesture.activationProps`
               - `primitives/loading.Loading`
               - `ui/icons.Icon`
@@ -44343,8 +44343,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RUN_CUTTING_SLEEP_MS`
               - `sleepThatCutRun`
           - Cross-plugin:
-            - Imported by: 249 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
-              - `apps` ×77
+            - Imported by: 250 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+              - `apps` ×78
               - `primitives` ×38
               - `conversations` ×30
               - `page` ×27
@@ -65943,7 +65943,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/background-supervisors/spend`
           - Exemptions:
             - Exempted by: `primitives/css/ui-kit` (0 debt)
-        - **`surface-parts`** — The surfaces feature code builds a screen from, none of which can state an inset (research/2026-11-27-global-surface-parts.md). Part.Pane (a pane's body, rendered by PaneChrome's layout prop, never written by hand: toolbar, footer, overlay, layout flow | page | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card | popover (the skin InlinePopover draws), layout flow | fill) and Part.Card (a head, toolbar, footer, layout flow | fill; a card in a card is a well) own their bars and their body's inset; their look is the ui/tokens/surface-parts token group, set per app theme. In a body: Part.Full (a block edge to edge: a DataView, a table, media), Part.State (text standing in for content, on the text edge in every layout) and Part.StandIn (a state in place of a pane's whole body). No part takes className or a padding prop. Content inside a surface is written by the app; this plugin has no content parts, but shared components draw most of it (a DataView's gallery / list / masonry views, Grid, Scroll axis x, hover reveal, IconButton): use one before declaring a local part. Feature code states no inset (lint surface-parts/no-spacing-in-feature).
+        - **`surface-parts`** — The surfaces feature code builds a screen from, none of which can state an inset (research/2026-11-27-global-surface-parts.md). Part.Pane (a pane's body, rendered by PaneChrome's layout prop, never written by hand: toolbar, footer, overlay, layout flow | page | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card | popover (the skin InlinePopover draws), layout flow | fill) and Part.Card (a head, toolbar, footer, layout flow | fill; a card in a card is a well; `activation` makes a head-less card one control with the theme's hover look) own their bars and their body's inset; their look is the ui/tokens/surface-parts token group, set per app theme. In a body: Part.Full (a block edge to edge: a DataView, a table, media), Part.State (text standing in for content, on the text edge in every layout) and Part.StandIn (a state in place of a pane's whole body). No part takes className or a padding prop. Content inside a surface is written by the app; this plugin has no content parts, but shared components draw most of it (a DataView's gallery / list / masonry views, Grid, Scroll axis x, hover reveal, IconButton): use one before declaring a local part. Feature code states no inset (lint surface-parts/no-spacing-in-feature).
           - Web:
             - Uses:
               - `primitives/collapsible.FoldMotion`
@@ -65954,11 +65954,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/scroll.Scroll`
               - `primitives/css/scroll.ScrollKeep`
               - `primitives/css/text.Text`
+              - `primitives/css/ui-kit.cn`
               - `primitives/css/ui-kit.ControlSizeProvider`
               - `primitives/css/ui-kit.SidewaysScrollProvider`
               - `primitives/css/ui-kit.useScrollFade`
+              - `primitives/hover-reveal.hoverRevealGroup`
+              - `primitives/link-gesture.activationProps`
               - `primitives/select-scope.selectScopeProps`
             - Exports (types):
+              - `CardActivation`
               - `CardInset`
               - `CardLayout`
               - `CardWash`
@@ -65980,10 +65984,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `partOwedEndVar`
               - `partOwedStartVar`
           - Cross-plugin:
-            - Uses tokens: 65 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
-              - `ui/tokens/surface-parts` ×49
+            - Uses tokens: 68 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+              - `ui/tokens/surface-parts` ×51
               - `ui/tokens/density` ×10
-              - `ui/tokens/color-palette` ×6
+              - `ui/tokens/color-palette` ×7
             - Imported by: 46 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `apps` ×16
               - `debug` ×11
@@ -66490,8 +66494,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 529 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `ui/tokens/data-view` ×149
+            - Uses tokens: 531 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `ui/tokens/data-view` ×151
               - `ui/tokens/density` ×110
               - `ui/tokens/color-palette` ×85
               - `ui/tokens/type-scale` ×56
@@ -67450,8 +67454,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `visibleSections`
           - `windowsSurface`
       - Cross-plugin:
-        - Uses tokens: 139 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ui/tokens/data-view` ×88
+        - Uses tokens: 141 vars — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ui/tokens/data-view` ×90
           - `ui/tokens/density` ×17
           - `ui/tokens/color-palette` ×11
           - `ui/tokens/categorical` ×10
@@ -70277,10 +70281,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `hoverRevealTargetWithGroupFocus`
           - `useHoverReveal`
       - Cross-plugin:
-        - Imported by: 52 plugins — full list in [`plugins/primitives/plugins/hover-reveal/REFERENCE.md`](../plugins/primitives/plugins/hover-reveal/REFERENCE.md)
+        - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/hover-reveal/REFERENCE.md`](../plugins/primitives/plugins/hover-reveal/REFERENCE.md)
           - `apps` ×18
+          - `primitives` ×10
           - `page` ×9
-          - `primitives` ×9
           - `ui` ×4
           - `conversations` ×3
           - `fields` ×3
@@ -70719,10 +70723,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `onLinkFollowed`
           - `openInBrowserTab`
       - Cross-plugin:
-        - Imported by: 102 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
+        - Imported by: 103 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
           - `apps` ×29
           - `conversations` ×21
-          - `primitives` ×19
+          - `primitives` ×20
           - `tasks` ×9
           - `page` ×4
           - `apps-core` ×3

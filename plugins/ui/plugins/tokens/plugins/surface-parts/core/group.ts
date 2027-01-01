@@ -116,6 +116,15 @@ export const surfacePartsGroup = defineTokenGroup("surface-parts", {
   partCardBorder: { default: "var(--border)", label: "Card border" },
   partCardBorderWidth: { default: "1px", label: "Card border width" },
   partCardShadow: { default: "var(--shadow-sm)", label: "Card shadow" },
+  // A card that is one control (`Part.Card activation`), under the pointer:
+  // its border, and how far it rises. Default the clickable `Card`'s border,
+  // and no rise. The rise is a length with its unit (`0px`, never `0`): it is
+  // read in a `calc()`.
+  partCardHoverBorder: {
+    default: "color-mix(in oklab, var(--primary) 60%, transparent)",
+    label: "Card border (hover)",
+  },
+  partCardHoverLift: { default: "0px", label: "Card hover lift" },
   // ── Compact card (`Part.Card inset="compact"`) ─────────────────────────
   // A denser card beside full ones (a grid of small station tiles under a
   // roomy hero card): the same parts at tighter distances, still the

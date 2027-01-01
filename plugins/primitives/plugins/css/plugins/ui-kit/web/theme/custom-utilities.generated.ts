@@ -64,6 +64,8 @@ export const CUSTOM_UTILITY_REGISTRY = [
   { classes: ["pt-card-excerpt"], extend: "pt" },
   { classes: ["line-clamp-card-excerpt"], standalone: true, reason: "a multi-line clamp read from a token; no built-in line-clamp class sits beside it on the excerpt." },
   { classes: ["bg-cover-scrim"], standalone: true, reason: "a gradient read from a token; no other background-image class sits beside it on the scrim layer." },
+  { classes: ["aspect-cover"], standalone: true, reason: "the aspect ratio from a token; worn only by the card-sized cover, beside no other aspect class." },
+  { classes: ["line-clamp-card-title"], standalone: true, reason: "a multi-line clamp read from a token; no built-in line-clamp class sits beside it on the title." },
   { classes: ["line-clamp-card-subtitle"], standalone: true, reason: "a multi-line clamp read from a token; no built-in line-clamp class sits beside it on the subtitle." },
   { classes: ["translate-cover-lift"], standalone: true, reason: "the individual translate property; worn only under the cover's hover group, beside no other translate class." },
   { classes: ["scale-cover-zoom"], standalone: true, reason: "the individual scale property; worn only under the cover's hover group, beside no other scale class." },

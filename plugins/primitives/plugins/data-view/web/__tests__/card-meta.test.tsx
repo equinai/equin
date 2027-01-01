@@ -102,4 +102,13 @@ describe("CardMeta", () => {
     // A numeric token picks the numeric part (fallback: the code role).
     expect(part("dv.card-token").querySelector(".text-code")).not.toBeNull();
   });
+
+  it("keeps the title's one-line box behind a query on the default of 1", () => {
+    const { container } = render(<Harness />);
+    const title = container.querySelector('[data-part="dv.card-title"]')!;
+    const wraps = [...title.classList].filter((c) => c.includes("line-clamp"));
+    expect(wraps).toEqual([
+      "[@container_not_style(--card-title-lines:1)]:line-clamp-card-title",
+    ]);
+  });
 });

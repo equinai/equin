@@ -207,7 +207,7 @@ const sidebarMetrics = sidebarMetricsGroup.fragment(
  * glow is the hero's own, `jukebox/listen`'s sub-theme).
  */
 const surfaceParts = surfacePartsGroup.fragment(
-  both({
+  schemes((c) => ({
     partPageMaxW: "80rem",
     partPagePadX: "1.75rem",
     partPagePadTop: "0.5rem",
@@ -229,7 +229,10 @@ const surfaceParts = surfacePartsGroup.fragment(
     partCardRoomyBodyPadTop: "1.625rem",
     partCardRoomyBodyPadBottom: "1.625rem",
     partCardRoomyRadius: "1rem",
-  }),
+    // `.card:hover`: the edge brightens and the card rises.
+    partCardHoverBorder: c.ink3,
+    partCardHoverLift: "1px",
+  })),
 );
 
 /** `.gs-field` and its panel: the raised pill, the panel's fill once open. */
@@ -447,12 +450,15 @@ const dataView = dataViewGroup.fragment(
     cardMetaPadTop: "0.4375rem",
     cardTitleRole: "label",
     cardTitleEmphasis: "medium",
+    // `.tile .t`: up to two lines.
+    cardTitleLines: "2",
     cardSubtitleRole: "caption",
     cardSubtitleEmphasis: "normal",
     cardSubtitleGap: "2px",
     cardSubtitleInk: c.ink3,
     coverFill: c.raised,
     coverRing: "transparent",
+    coverAspect: "16 / 9",
     coverLift: "0px",
     coverZoom: "1.04",
   })),

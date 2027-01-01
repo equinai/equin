@@ -20,7 +20,10 @@ import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
+import {
+  Part,
+  type CardActivation,
+} from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import { Meter } from "@plugins/primitives/plugins/css/plugins/meter/web";
@@ -100,13 +103,16 @@ function yearLabel(year: number, short: boolean): string {
 function StatTile({
   value,
   label,
+  activation,
 }: {
   value: ReactNode;
   label: ReactNode;
+  /** What the number opens; absent, the tile is a number alone. */
+  activation?: CardActivation;
 }): ReactNode {
   return (
     <Theme name={subThemeScope(jukeboxStatTheme)} surface="none">
-      <Part.Card inset="compact">
+      <Part.Card inset="compact" activation={activation}>
         <Stack gap="2xs">
           <Text variant="title" className="tabular-nums">
             {value}
@@ -375,19 +381,19 @@ function ChoreTile({
   label: string;
 }): ReactNode {
   const openPane = useOpenPane();
-  const tile = <StatTile value={count.toLocaleString()} label={label} />;
-  // Nothing to tidy: the number alone.
-  if (count === 0) return tile;
   return (
-    <Stack
-      as="button"
-      gap="none"
-      className="w-full text-left"
-      {...activationProps(
-        openPane.to(savedViewPane, { viewId }, { mode: "root" }),
-      )}
-    >
-      {tile}
-    </Stack>
+    <StatTile
+      value={count.toLocaleString()}
+      label={label}
+      // Nothing to tidy: the number alone.
+      activation={
+        count === 0
+          ? undefined
+          : {
+              label: `${count.toLocaleString()} ${label}`,
+              to: openPane.to(savedViewPane, { viewId }, { mode: "root" }),
+            }
+      }
+    />
   );
 }

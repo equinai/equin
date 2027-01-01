@@ -501,7 +501,7 @@ export const densityGroup = defineTokenGroup("density", {
   galleryStripCard: { default: "7rem", label: "Gallery strip card width" },
   galleryStripGap: { default: "var(--space-smd)", label: "Gallery strip gap" },
   // A record's cover as a list row's leading thumbnail (`size-cover-thumb`).
-  // Defaults = 52 × 34px, the gallery cover's 16/10 shape at row height.
+  // Defaults = 52 × 34px, the gallery cover's default 16/10 shape at row height.
   coverThumbW: { default: "3.25rem", label: "Cover thumbnail width" },
   coverThumbH: { default: "2.125rem", label: "Cover thumbnail height" },
   // How far a fading sticky band's tail hangs past it (`Sticky mask="fade"`):

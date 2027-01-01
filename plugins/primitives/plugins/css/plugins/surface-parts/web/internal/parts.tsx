@@ -13,8 +13,12 @@ import {
   type UseCollapsibleOptions,
 } from "@plugins/primitives/plugins/collapsible/web";
 import { SectionHeaderRow } from "@plugins/primitives/plugins/css/plugins/row/web";
+import { hoverRevealGroup } from "@plugins/primitives/plugins/hover-reveal/web";
+import type { Activation } from "@plugins/primitives/plugins/link-gesture/core";
+import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { selectScopeProps } from "@plugins/primitives/plugins/select-scope/web";
 import {
+  cn,
   ControlSizeProvider,
   SidewaysScrollProvider,
   useScrollFade,
@@ -449,12 +453,54 @@ export type CardWash = StatusTone | "accent";
  */
 export type CardInset = "compact" | "default" | "roomy";
 
-interface PartCardBase extends Measured, HeadLine {
-  /** Bars under the header: one, or an array. */
-  toolbar?: PartBars;
-  /** Bars at the bottom: one, or an array. */
-  footer?: PartBars;
-  layout?: CardLayout;
+/** What clicking a card does, and what that is called. */
+export interface CardActivation {
+  /** The accessible name of the card's button: what it opens. */
+  label: string;
+  /** A link (⌘- and middle-click open it in a browser tab), or an action. */
+  to: Activation;
+}
+
+/**
+ * What stands around a card's body: a head and bars — or nothing, and then
+ * the card itself may be the control.
+ */
+type PartCardFrame =
+  | (PartCardHead &
+      HeadLine & {
+        /** Bars under the header: one, or an array. */
+        toolbar?: PartBars;
+        /** Bars at the bottom: one, or an array. */
+        footer?: PartBars;
+        layout?: CardLayout;
+        activation?: undefined;
+      })
+  | {
+      /**
+       * The whole card is one control (a tile that opens something): a click
+       * anywhere on it runs this, Tab reaches it, and it answers the pointer
+       * with the theme's hover look (`--part-card-hover-border`,
+       * `--part-card-hover-lift`). Only a `flow` card with no head and no
+       * bars.
+       *
+       * Its button lies BEHIND the body, which lets clicks through but for the
+       * controls in it (a button, a link, a field: they answer on their own).
+       * The card is a hover group: a control wearing `hoverRevealTarget`
+       * shows while the card is hovered.
+       */
+      activation?: CardActivation;
+      title?: undefined;
+      icon?: undefined;
+      hint?: undefined;
+      actions?: undefined;
+      meta?: undefined;
+      collapsible?: undefined;
+      toolbar?: undefined;
+      footer?: undefined;
+      layout?: "flow";
+    };
+
+interface PartCardBase extends Measured {
   /**
    * Tint the card's fill in a tone. Unset: the card fill (a well's, nested).
    * A washed card keeps its tone at every depth.
@@ -471,7 +517,7 @@ interface PartCardBase extends Measured, HeadLine {
   ref?: Ref<HTMLElement>;
 }
 
-export type PartCardProps = PartCardBase & PartCardHead;
+export type PartCardProps = PartCardBase & PartCardFrame;
 
 /**
  * A boxed surface inside another surface's body.
@@ -502,6 +548,7 @@ function PartCard({
   layout = "flow",
   wash,
   inset = "default",
+  activation,
   children,
   ref,
   "data-geo": geo,
@@ -597,7 +644,12 @@ function PartCard({
           else if (ref) ref.current = el;
         }}
         {...selectScopeProps}
-        className="part-surface part-card part-block"
+        className={cn(
+          "part-surface part-card part-block",
+          // The ring is the card's, drawn for its own button's focus alone.
+          activation !== undefined && ["focus-ring-from", hoverRevealGroup],
+        )}
+        data-activates={activation === undefined ? undefined : ""}
         data-well={depth % 2 === 1 ? "" : undefined}
         data-clip={layout === "fill" ? "" : undefined}
         data-wash={wash}
@@ -609,6 +661,15 @@ function PartCard({
         }
         data-geo={geo}
       >
+        {activation === undefined ? null : (
+          <button
+            type="button"
+            className="part-card-hit outline-none"
+            data-focus-ring=""
+            aria-label={activation.label}
+            {...activationProps(activation.to)}
+          />
+        )}
         {/* A drawn box ends the sideways-scroll region, as every raised
             surface does: a wide table inside squeezes into the card. */}
         <SidewaysScrollProvider value={false}>

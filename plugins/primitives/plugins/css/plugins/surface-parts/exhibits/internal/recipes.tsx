@@ -12,6 +12,7 @@ import {
   Button,
   Input,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { hoverRevealTarget } from "@plugins/primitives/plugins/hover-reveal/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { Part } from "../../web";
 import { at, bottomAt, DIMS, Fills, PaneStage, PanelStage, Probe } from "./kit";
@@ -255,6 +256,50 @@ const cardGrid = isolatedExhibit({
   },
 });
 
+// ── Tiles: Cards that are one control each ────────────────────────────
+// The whole card opens something, and holds a control of its own beside that:
+// one shown on hover, one always there.
+const cardTiles = isolatedExhibit({
+  id: "surface-parts/recipe-card-tiles",
+  label: "Recipe · clickable tiles: Card activation + a control inside",
+  widths: WIDTHS,
+  render: () => (
+    <PaneStage height={220}>
+      <Part.Pane layout="flow">
+        <Grid minCellWidth="170px" gap="md">
+          <Part.Card
+            inset="compact"
+            data-geo="card"
+            activation={{ label: "Jazz", to: () => {} }}
+          >
+            <Probe id="card-text" />
+            <Text variant="label">Jazz</Text>
+            <Text variant="caption">120 songs</Text>
+            <Pin to="top-right" offset="sm" className={hoverRevealTarget}>
+              <Button>Play</Button>
+            </Pin>
+          </Part.Card>
+          <Part.Card
+            inset="compact"
+            activation={{ label: "Soul", to: () => {} }}
+          >
+            <Text variant="label">Soul</Text>
+            <Button>Play</Button>
+          </Part.Card>
+        </Grid>
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      at("card", PANE_TEXT),
+      at("card-text", PANE_TEXT + 1 + 8),
+      { kind: "noClip" },
+    ],
+  },
+});
+
 // ── Chat: Pane `flow` + a footer composer ─────────────────────────────
 //
 // The footer is ONE bar holding a card over the composer: a block part takes
@@ -355,6 +400,7 @@ export const recipeExhibits: Exhibit[] = [
   floatingCard,
   page,
   cardGrid,
+  cardTiles,
   chat,
   form,
 ];

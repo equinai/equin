@@ -13,7 +13,7 @@ export interface GalleryViewOptions<
    * still draws every affordance the surface declared (fields, item actions,
    * selection, activation):
    *
-   * - `"cover"` (default) — the cover IS the card: the 16/10 frame, then the
+   * - `"cover"` (default) — the cover IS the card: the cover frame, then the
    *   three text lines under it (`DataCard`).
    * - `"panel"` — a card with no picture, for records that have none (a site,
    *   a server, an account): a raised panel whose head is the leading field

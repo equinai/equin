@@ -12,12 +12,13 @@
     - `Pane.Register` "jukebox-explore"
     - `ThemeEngine.SubTheme` "Jukebox figures"
     - `JukeboxShell.Sidebar` "Explore"
-  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×4
     - `apps/jukebox/library` ×3
     - `primitives/css/ui-kit` ×3
     - `apps/jukebox/library-core` ×2
     - `network/live/live-state` ×2
+    - `primitives/css/surface-parts` ×2
     - `apps/jukebox/shell.JukeboxShell`
     - `network/live.useLive`
     - `primitives/app-shell.opensPane`
@@ -28,7 +29,6 @@
     - `primitives/css/meter.Meter`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/css/theme-boundary.Theme`
     - `primitives/link-gesture.activationProps`

@@ -85,8 +85,8 @@ const VIRTUALIZE_THRESHOLD = 60;
 
 /** A windowed line's first guess, before `VirtualRows` measures a real one: a
  *  card at the default minimum width (13.75rem ≈ 220px → a 16/10 cover of
- *  ≈138px) over its three fixed text lines (≈60px), plus the row gap. Every
- *  card is that one shape, so the probe's measurement replaces it exactly. */
+ *  ≈138px) over its three fixed text lines (≈60px), plus the row gap. The
+ *  probe's measurement replaces it (exactly, unless a theme lets titles wrap). */
 const LINE_ESTIMATE_PX = 230;
 
 /** The grid's cell minimum, per surface density — one card size everywhere,

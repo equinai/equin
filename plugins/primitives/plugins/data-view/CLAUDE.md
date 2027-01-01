@@ -3350,7 +3350,7 @@ UI: **"Properties"** in View settings (`MdTune`) "Current view" — a `view`-sco
   accessor → `FieldDef.cover` → first `media` field — drawn by
   `<CoverFrame size="card" | "thumb">`; the cover field is in no line.
 - `<CardMeta>` draws a line whenever the VIEW has fields for it (every card the
-  same height); empty values are omitted.
+  same height, unless a theme lets titles wrap: `cardTitleLines`); empty values are omitted.
 - A coverless gallery card shows a `visual` lead, else a title **monogram**
   (`coverMonogram: hide` disables), else blank. A lead that is no visual is a
   glyph in the cover's corner.
@@ -4119,8 +4119,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `visibleSections`
     - `windowsSurface`
 - Cross-plugin:
-  - Uses tokens: 139 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/data-view` ×88
+  - Uses tokens: 141 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×90
     - `ui/tokens/density` ×17
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/categorical` ×10

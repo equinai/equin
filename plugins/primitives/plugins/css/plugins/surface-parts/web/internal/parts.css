@@ -279,6 +279,73 @@
 .part-card[data-clip] {
   overflow: clip;
 }
+/* A card that is one control (`activation`): its button lies behind the body,
+   over the card's whole border box, and the body lets clicks through to it,
+   but for the controls in it (below). */
+.part-card[data-activates] {
+  position: relative;
+  transition:
+    translate 0.12s,
+    border-color 0.12s;
+}
+.part-card-hit {
+  position: absolute;
+  inset: calc(-1 * var(--part-card-border-width));
+  border-radius: inherit;
+  cursor: pointer;
+}
+.part-card[data-activates] > .part-region {
+  position: relative;
+  pointer-events: none;
+}
+/* A control in the body answers on its own, with nothing to write around it.
+   One inside something turned off (a hover-revealed button while it is
+   hidden) stays off, and follows that wrapper once it shows. */
+.part-card[data-activates]
+  > .part-region
+  :where(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    label,
+    [role="button"],
+    [role="link"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="switch"],
+    [role="option"],
+    [role="tab"],
+    [contenteditable="true"],
+    [tabindex]:not([tabindex="-1"])
+  ):not(.pointer-events-none) {
+  pointer-events: auto;
+}
+.part-card[data-activates]
+  > .part-region
+  .pointer-events-none
+  :not(.pointer-events-none, .pointer-events-auto) {
+  pointer-events: inherit;
+}
+@media (hover: hover) {
+  .part-card[data-activates]:hover {
+    border-color: var(--part-card-hover-border);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .part-card[data-activates]:hover {
+    translate: 0 calc(-1 * var(--part-card-hover-lift));
+  }
+  /* The button keeps the strip the lift leaves: a pointer on the card's
+     bottom edge must not fall off it, drop it and be back on it. */
+  .part-card[data-activates]:hover > .part-card-hit {
+    bottom: calc(
+      -1 * (var(--part-card-border-width) + var(--part-card-hover-lift))
+    );
+  }
+}
 /* A one-line card: its header alone, so the header keeps no hairline. */
 .part-card[data-bare] > .part-bars > .part-bar:last-child {
   border-bottom-width: 0;

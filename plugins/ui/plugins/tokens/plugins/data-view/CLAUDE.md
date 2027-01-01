@@ -95,7 +95,8 @@ consumer must account for that.
 - **Card**: `cardMetaPadTop` (`pt-card-meta`; sm), `cardTitleLine` /
   `cardSubtitleLine` / `cardTokensLine` (`h-card-*-line`; 1lh),
   `cardMetaPadX` (`px-card-meta`; 0), `cardSubtitleGap` / `cardTokensGap` (`pt-card-subtitle` / `pt-card-tokens`;
-  0), `cardSubtitleLines` (`line-clamp-card-subtitle`; 1), `cardTokenGap`
+  0), `cardTitleLines` (`line-clamp-card-title`; 1; above 1 the title wraps, its
+  box as tall as the lines it takes; a title edited in place keeps one line), `cardSubtitleLines` (`line-clamp-card-subtitle`; 1), `cardTokenGap`
   (`gap-card-token`; md), `cardTokenIconSize` (`size-card-token-icon`;
   `--spacing` × 3.5 = 0.875rem), `cardTokenIconGap` (`gap-card-token-icon`;
   2xs).
@@ -104,7 +105,8 @@ consumer must account for that.
   on a card frame's detail and an open gallery card's, unset `md`) and
   `cardOpenSummaryPadX` (`px-card-open-summary`, the open card's summary
   line; unset `md`). Set them to ramp steps, never pixels.
-- **Cover**: `coverLift` (`translate-cover-lift`; `--spacing` × 0.5 = 0.125rem), `coverZoom`
+- **Cover**: `coverAspect` (`aspect-cover`, the gallery card's picture; 16 / 10),
+  `coverLift` (`translate-cover-lift`; `--spacing` × 0.5 = 0.125rem), `coverZoom`
   (`scale-cover-zoom`; 1), `coverHoverFilter` (`filter-cover-hover`; none),
   `coverPrimarySize` (`size-cover-primary`; unset), `coverPrimaryInset` /
   `coverChipInset` (sm, read as vars).

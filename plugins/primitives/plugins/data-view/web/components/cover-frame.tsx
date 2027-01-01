@@ -39,8 +39,8 @@ export const coverDetailClass =
   "group-data-[cover-size=thumb]/cover-frame:hidden group-data-[cover-size=sheet]/cover-frame:hidden";
 
 export interface CoverFrameProps {
-  /** `card` — the gallery card's picture (full width, 16/10, lifts on the
-   *  card's hover); `thumb` — a list row's leading thumbnail; `fill` — the
+  /** `card` — the gallery card's picture (full width, the theme's
+   *  `coverAspect`, lifts on the card's hover); `thumb` — a list row's leading thumbnail; `fill` — the
    *  whole box its parent sizes, on the parent's corners (a masonry tile,
    *  sized by its row's aspect ratio); `sheet` — `fill` with no chrome at
    *  all (no hairline, no hover zoom): a contact sheet's cell. */
@@ -62,7 +62,7 @@ export interface CoverFrameProps {
  */
 const FRAME: Record<CoverFrameProps["size"], string> = {
   card: cn(
-    "aspect-[16/10] w-full rounded-cover shadow-cover",
+    "aspect-cover w-full rounded-cover shadow-cover",
     "transition-[translate,box-shadow] duration-200 ease-out",
     "motion-safe:group-hover/cover:translate-cover-lift group-hover/cover:shadow-cover-hover",
     "motion-safe:group-data-[cover-held=true]/cover:translate-cover-lift group-data-[cover-held=true]/cover:shadow-cover-hover",
