@@ -1,72 +1,61 @@
-// How much of the host one type-check worker is worth, declared where the cost
-// is MEASURED rather than where the budget is defined.
+// How much of its holder's grant one type-check worker spends.
 //
-// `host-admission` sizes the elastic fleet in units of `PER_UNIT_BYTES` (3.6e9
-// — the fleet's mean peak resident set). That quantum was calibrated when this
-// check spawned SEVEN small-to-medium workers per run; it now spawns one worker
-// that builds the whole repo's program, which is a different size of thing. So
-// the worker declares its own weight, the grant clamps it, and nothing in
-// host-admission has to know that this consumer exists.
+// This is the split of a grant between the holder's own heavy children, never
+// the host's memory: a build's or a check's share is reserved what builds and
+// checks were measured to peak at, this worker included (host-admission's
+// `holderReserve`, from the holder-peak ledger). `host-admission` counts in
+// units of `PER_UNIT_BYTES`; the worker states how many it is worth, the grant
+// clamps it, and nothing there has to know that this consumer exists.
 
 import { PER_UNIT_BYTES } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { HEAVY_PROCESS_RAM_BYTES } from "@plugins/packages/plugins/heap-pacing/core";
-import type { TscMode } from "./worker-protocol";
 
 /**
- * One heavy worker's peak PHYSICAL FOOTPRINT: the worker process's own peak
- * plus its batch processes' peak at once — the run the `type-check-worker`
- * pool admits for a global change or a typed rule edit (every file, in
- * batches of K). An upper bound: the two need not coincide (sampled every 30 s
- * by main's owner sampler, the worker sat at 0.5–1.0 GB while a batch ran,
- * below its own 1.5–2.9 GB peak).
- *
- * MEASURED 2026-11-13, the first day the cost lines print the footprint, over
- * every heavy batched run on this host (n = 8, five worktrees: typed rule
- * edits, global `.d.ts` edits, whole-tree rebases): worker 1.5–2.9 GB, batches
- * 4.4–5.3 GB at once, tree peak p50 6.8 GB, mean 7.0 GB, max 8.1 GB. The
- * MEAN, matching what `PER_UNIT_BYTES` models — the fleet ceiling carries no
- * tail headroom (research/2026-09-18-global-type-check-one-program.md).
- *
- * Every run since appends its measurement to the host's worker memory log
- * (`../shared/worker-memory-log.ts`, written by `spawnTypeCheckWorker`), and `type-check:worker-weight-measured`
- * (main's hourly host audit) fails when this value sits more than 20 % from
- * the last 14 days' mean, or the mean is another number of units — so it is
- * held to the record, not re-read by hand.
- *
- * History: 7.2e9 was the mean getrusage maxRSS of the old `test` worker
- * (n ≈ 300, 2026-09-17), re-checked heap-paced at 5.3 GB maxRSS for one cold
- * run (2026-11-08). maxRSS also counts freed allocator pages and library text
- * (1.8 vs 1.15 GB on one worker,
- * research/2026-11-12-global-type-check-worker-memory-split.md); the footprint
- * mean landed 3 % under it, inside the same 2 units.
- *
- * A LIGHT run (`type-check-light`, programs of ≤ 100 sources) is far smaller
- * and weighs its own measured peak: `TYPE_CHECK_LIGHT_PEAK_BYTES`.
+ * The fewest units a batched run on the full memory profile is worth: on one,
+ * the worker runs the one-unit profile instead (`typeCheckProfileFor`). Also
+ * what such a run spends on a host that has not measured enough of them yet.
  */
-export const TYPE_CHECK_WORKER_PEAK_BYTES = 7.0e9;
+const FULL_PROFILE_MIN_UNITS = 2;
+
+/** Fewer recorded runs than this say nothing of a typical one. */
+const MIN_BATCHED_RUNS = 10;
 
 /**
- * The grant units one worker spends — the peak above expressed in the host's
- * own quantum, rounded UP so a worker is never admitted for less than it takes.
+ * The units a batched run spends, from what this host's earlier ones were
+ * measured to hold at once (`peaks`: the last 14 days', `batchedTreePeak` of
+ * the worker memory log): the median run, in quanta rounded up. No declared
+ * peak exists to drift from the runs.
  *
- * DERIVED, never a literal: a retune of `PER_UNIT_BYTES` reflows into this
- * weight automatically, so the two can never come to disagree about how big a
- * unit is. On this host it is `ceil(7.0 / 3.6) = 2`.
+ * The TYPICAL run, not the 95th percentile a host reservation takes: the
+ * quantum is a typical footprint per unit, and these units guard no memory.
+ * The holder's reservation does, tail included. Weighing the tail here would
+ * only make the holder's other heavy children wait, for as long as a cold
+ * type check runs.
+ *
+ * It was a constant until 2027-01-01: 7.0 GB, the mean of 8 runs on
+ * 2026-11-13, held by a host check to within 20 % of the recorded mean. That
+ * failed at 8.4 GB (report-1798288421-dess9u), a sum of two peaks: the
+ * worker's own and its largest batch's. On the one run sampled throughout,
+ * the two came four minutes apart.
  */
-export const TYPE_CHECK_WORKER_UNITS = Math.ceil(
-  TYPE_CHECK_WORKER_PEAK_BYTES / PER_UNIT_BYTES,
-);
+export function batchedRunUnits(peaks: readonly number[]): number {
+  if (peaks.length < MIN_BATCHED_RUNS) return FULL_PROFILE_MIN_UNITS;
+  const sorted = [...peaks].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)]!;
+  return Math.max(FULL_PROFILE_MIN_UNITS, Math.ceil(median / PER_UNIT_BYTES));
+}
 
 /**
  * A LIGHT run's peak physical footprint: a worker admitted through the
  * `type-check-light` pool, whose every program holds at most
  * `TYPE_CHECK_LIGHT_SOURCES` sources (it refuses a larger one and is
- * re-admitted heavy, at the weight above). No batches.
+ * re-admitted heavy, at the weight above). No batches. Declared, and held to
+ * the record by `type-check:worker-weight-measured`: a light run is 1–4 s and
+ * one unit from 0 to 3.6 GB, so it does not read the log to be told "one".
  *
  * MEASURED 2026-12-15 over this host's worker memory log, keyed light runs
  * 2026-12-01..15 (n = 4,302): mean 1.2 GB, p50 0.84 GB, p90 2.8 GB, max
- * 5.1 GB; since 2026-11-13 (n = 9,420) mean 1.1 GB, p99 3.8 GB. The MEAN, as
- * for the heavy weight.
+ * 5.1 GB; since 2026-11-13 (n = 9,420) mean 1.1 GB, p99 3.8 GB. The MEAN.
  *
  * It used to spend the heavy weight's 2 units, being "charged inside the
  * holder's own grant": on a build's 2-unit grant that made a 1–4 s light run
@@ -77,7 +66,7 @@ export const TYPE_CHECK_WORKER_UNITS = Math.ceil(
  */
 export const TYPE_CHECK_LIGHT_PEAK_BYTES = 1.2e9;
 
-/** The grant units a light run spends — derived, like `TYPE_CHECK_WORKER_UNITS`. */
+/** The grant units a light run spends — its peak in quanta, rounded up. */
 export const TYPE_CHECK_LIGHT_UNITS = Math.ceil(
   TYPE_CHECK_LIGHT_PEAK_BYTES / PER_UNIT_BYTES,
 );
@@ -109,23 +98,6 @@ export const TYPE_CHECK_LIGHT_UNITS = Math.ceil(
  * checker's types for the whole repo at once), the `.d.ts` emit +1 GB.
  */
 export const TYPE_CHECK_BACKSTOP_SEED_BYTES = 22.1e9;
-
-/**
- * The units a worker spends of a grant holding `granted`, by the pool that
- * admits it: a light run (`type-check-light`) its small programs; a heavy one
- * by `mode` — a `dual` run is its holder's whole work and was admitted at its
- * own measured weight (`plugins/backstop`), so it spends the whole grant;
- * every other mode only batched programs. The one place a spawner reads its
- * weight from, so a run cannot be admitted at another's.
- */
-export function typeCheckWorkerUnits(
-  mode: TscMode,
-  pool: "light" | "heavy",
-  granted: number,
-): number {
-  if (pool === "light") return TYPE_CHECK_LIGHT_UNITS;
-  return mode === "dual" ? granted : TYPE_CHECK_WORKER_UNITS;
-}
 
 /**
  * K: the most source files one program holds. A set larger than this — a cold
@@ -168,8 +140,8 @@ export interface TypeCheckMemoryProfile {
 
 /**
  * The worker as weighed above: K `TYPE_CHECK_BATCH_FILES`, paced at
- * `HEAVY_PROCESS_RAM_BYTES`. Its tree peaks at ~7 GB — what
- * `TYPE_CHECK_WORKER_UNITS` reserves.
+ * `HEAVY_PROCESS_RAM_BYTES`. What its tree peaks at is in the worker memory
+ * log; `batchedRunUnits` spends it.
  */
 export const TYPE_CHECK_FULL_PROFILE: TypeCheckMemoryProfile = {
   kind: "full",
@@ -193,12 +165,17 @@ export const TYPE_CHECK_FULL_PROFILE: TypeCheckMemoryProfile = {
  *   one-unit (K 500, 1.5 GB) 36     3.3 GB       3.8 GB     ~3.9 GB  1373 s
  *
  * (peaks are the physical footprints the worker prints; the tree peak is the
- * sampled PSS of worker + batch at once — the two peaks never coincide: the
- * worker's own is its end phase, after the batches). So +41 % CPU, paid only
+ * sampled PSS of worker + batch at once; on that run the worker's own peak was
+ * its end phase, after the batches). So +41 % CPU, paid only
  * where the memory is not there. K alone is a poor lever (K 1000 kept 90 % of
  * the peak, research/2026-11-18-global-cold-check-pass-memory.md) and so is
  * pacing alone; together they bring a batch inside one unit
  * (research/2026-11-19-global-8gb-deploy-check-pass-memory.md).
+ *
+ * The TREE may exceed that unit: two runs of 2027-01-01 on a 64 GB Mac (46
+ * batches of at most 2.5 GB each) held up to 5.1 and 6.1 GB at once, the
+ * worker itself 2.5 and 3.7 GB of it. So this profile bounds a batch, not the
+ * run.
  */
 export const TYPE_CHECK_ONE_UNIT_PROFILE: TypeCheckMemoryProfile = {
   kind: "one-unit",
@@ -207,11 +184,13 @@ export const TYPE_CHECK_ONE_UNIT_PROFILE: TypeCheckMemoryProfile = {
 };
 
 /**
- * The profile a worker granted `units` runs: the full one only when its grant
- * holds the units the full profile weighs. `Grant.run` clamps a request to
- * the grant, so a worker admitted on fewer units than `TYPE_CHECK_WORKER_UNITS`
- * has a share smaller than its weight — it then shrinks to fit the share,
- * rather than spending memory nobody admitted.
+ * The profile a worker granted `units` runs: the one-unit one on exactly one
+ * unit, the full one on more. A fact of the two profiles (one was made to fit
+ * a unit, the other does not), not of what the full one was last measured at:
+ * following that, a heavier record would move every 2-unit build — and a
+ * 16 GB Mac, whose whole pool is 2 — onto the profile that costs +41 % CPU,
+ * whose runs are not records of the full one, so the record would then empty
+ * and move them back.
  */
 export function typeCheckProfileFor(units: number): TypeCheckMemoryProfile {
   if (!Number.isInteger(units) || units < 1) {
@@ -219,7 +198,7 @@ export function typeCheckProfileFor(units: number): TypeCheckMemoryProfile {
       `typeCheckProfileFor: units must be a positive integer, got ${units}`,
     );
   }
-  return units >= TYPE_CHECK_WORKER_UNITS
+  return units >= FULL_PROFILE_MIN_UNITS
     ? TYPE_CHECK_FULL_PROFILE
     : TYPE_CHECK_ONE_UNIT_PROFILE;
 }

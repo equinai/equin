@@ -113,10 +113,16 @@ export const LOW_PRIORITY_MAX_WAIT_MS = 15 * 60_000;
  * worker, and its heavy run — worker plus its batches at once, footprint —
  * measured mean 7.0 GB over n = 8 runs (p50 6.8, max 8.1;
  * type-check `core/worker-weight.ts`), spent as 2 units: **3.5 GB per unit**,
- * 3 % under this value and inside the `B = 9` interval. So it stays, now
- * measured rather than inherited. `type-check:worker-weight-measured` (main's
- * hourly host audit) fails when that worker's last 14 days of runs put the
- * per-unit figure more than 20 % from this constant.
+ * 3 % under this value and inside the `B = 9` interval. So it stayed.
+ *
+ * **That 7.0 GB was an upper bound (2027-01-01).** It summed the worker's own
+ * peak and its largest batch's, which on the one run sampled throughout came
+ * four minutes apart: that run held ~6.0 GB at once, 3.0 GB per unit, under
+ * the `B = 9` interval. One run re-tunes nothing, and re-tuning moves `B`; the
+ * value stays because it holds `B` at 9, not because that worker measures it.
+ * Nothing compares the two any more: the worker's units are its recorded
+ * weight in these quanta, rounded up, so a low weight per unit is normal. The
+ * runs are in the worker memory log, `batches.treeBytes`.
  *
  * What the quantum does NOT measure: the fleet's actual use per held slot.
  * Admission's own fleet reading, copied on every change for 45 min the same
@@ -232,7 +238,7 @@ export function hostPoolsFor(host: HostFacts) {
     // One repo-program type-check worker (7–14 GB resident when sized on
     // maxRSS; 6.4–8.1 GB physical footprint with its batches, an upper bound,
     // 2026-11-13, type-check `core/worker-weight.ts`). The CPU grant
-    // cannot bound these: its 2-unit weight clamps to each holder's own share, so
+    // cannot bound these: its weight (two units or more) clamps to each holder's own share, so
     // up to `B` holders ran one each — 2–4 at once on 2026-10-14, the box in
     // memory duress, every warm worker burning 718–2211 CPU-s instead of 29–162.
     // Two is what fits beside everything else on the 64 GB box that measured it;

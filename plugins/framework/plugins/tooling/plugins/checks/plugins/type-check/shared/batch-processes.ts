@@ -18,6 +18,7 @@ import {
   spawnCaptured,
 } from "@plugins/infra/plugins/spawn/core";
 import { parentPacedHeapEnv } from "@plugins/packages/plugins/heap-pacing/core";
+import { readProcRusageSync } from "@plugins/packages/plugins/proc-rusage/core";
 import { readEnvPath } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import type { TypeCheckTree } from "../core";
 import type { BatchJob, BatchOutcome, Batching } from "./batch-run";
@@ -38,7 +39,14 @@ export interface BatchSpend {
   cpuSeconds: number;
   /** The largest peak physical footprint a batch reported. */
   peakFootprintBytes: number;
-  /** Batches that reported none. */
+  /**
+   * The most this worker and one batch held at once: the batch's peak plus the
+   * worker's physical footprint as that batch started or ended, whichever was
+   * larger (it only awaits the batch in between, and runs one at a time). The
+   * worker's lifetime peak is not it: that one may come minutes later.
+   */
+  treeBytes: number;
+  /** Batches that reported no peak, or beside which this worker's own could not be read. */
   unmeasured: number;
 }
 
@@ -82,6 +90,7 @@ export function processBatches(opts: {
           const jobPath = joinAppPath(spool, `job-${job.index}.json`);
           const full: BatchProcessJob = { ...fixed, ...job };
           writeFileSync(jobPath, JSON.stringify(full));
+          const before = readProcRusageSync(process.pid);
           const startedAt = performance.now();
           const spawned = await spawnCaptured(
             [process.execPath, BATCH_WORKER, jobPath],
@@ -102,10 +111,23 @@ export function processBatches(opts: {
           const { cpuTimeMicros, peakFootprint } = spawned.resourceUsage;
           opts.spend.count++;
           opts.spend.cpuSeconds += (cpuTimeMicros ?? 0) / 1e6;
-          if (peakFootprint.kind === "measured") {
+          const after = readProcRusageSync(process.pid);
+          if (
+            peakFootprint.kind === "measured" &&
+            before.kind === "read" &&
+            after.kind === "read"
+          ) {
             opts.spend.peakFootprintBytes = Math.max(
               opts.spend.peakFootprintBytes,
               peakFootprint.bytes,
+            );
+            opts.spend.treeBytes = Math.max(
+              opts.spend.treeBytes,
+              peakFootprint.bytes +
+                Math.max(
+                  before.memory.physFootprintBytes,
+                  after.memory.physFootprintBytes,
+                ),
             );
           } else opts.spend.unmeasured++;
           // A batch the kernel ended (the OOM killer takes the biggest

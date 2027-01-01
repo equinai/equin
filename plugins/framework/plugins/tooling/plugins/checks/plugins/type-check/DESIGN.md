@@ -131,4 +131,4 @@ Design and the simulation behind the sizes: `research/2026-10-15-global-push-typ
 ## Reading the transcript
 
 - **Why `cpu`, not wall.** The identical program build measured 105 s at host load 12.8 and 266 s at load 14.0; wall clock on this host measures the neighbours.
-- **Why `TYPE_CHECK_WORKER_UNITS` is re-derived from these lines.** It is `ceil(mean peak RSS / PER_UNIT_BYTES)`, and the cost line's `peak footprint` across many runs is that mean (`maxRSS` before 2026-11-13, which over-states it: see worker-weight.ts).
+- **Why a batched run's units are not a constant.** They were `ceil(declared mean peak / PER_UNIT_BYTES)`, re-derived by hand from these lines and held to them by a host check, until the recorded mean left the declared one behind (2027-01-01). They now follow the worker memory log (`server/internal/worker-units.ts`).

@@ -346,9 +346,18 @@ moves the fleet ceiling directly and visibly.
 **Re-measured on the physical footprint (2026-11-13), unchanged.** The class
 it is defined on — the one repo-program type-check worker, heavy run with its
 batches at once — measured 7.0 GB mean over 8 runs, spent as 2 units: 3.5 GB
-per unit, inside the `B = 9` interval. The host check
-`type-check:worker-weight-measured` (main's hourly host audit) holds the
-constant to that worker's recorded runs. The fleet's actual use per held slot
+per unit, inside the `B = 9` interval. (A host check held the constant to that
+worker's mean per unit spent until 2027-01-01. The worker's units are now its
+typical recorded weight in quanta, rounded up, so a ratio under one quantum is
+normal and judges nothing; and that mean summed two peaks that were
+shown, on the one run sampled throughout, not to be alive at once: ~6.0 GB, or
+3.0 GB per unit, under the interval. The value stays because it holds `B` at 9,
+not because that worker measures it.) What a
+MEASURED holder is reserved no longer rests on the quantum; the rest still
+does: `B` itself, the reservation of work with no record, a slot no marker accounts for,
+how many slots free bytes are worth, when a script counts as heavy
+(`framework/cli/run`), and the unit the type check's one-unit profile aims
+at. The fleet's actual use per held slot
 is far lower (p50 1.0 GB the same day): that is how a held share is charged,
 not the size of a quantum. See the constant's own comment in
 [`core/internal/budget.ts`](./core/internal/budget.ts) and
@@ -589,9 +598,10 @@ reduced grant just runs the fleet at lower concurrency". Declaring more units th
 the grant holds is therefore legal and reads "as heavy as this grant can express".
 
 The weight is declared **where the cost is measured**, never here: `type-check/core`
-computes `ceil(TYPE_CHECK_WORKER_PEAK_BYTES / PER_UNIT_BYTES)` from its own
-transcript mean, so re-tuning the quantum reflows the weight and nothing in this
-plugin names a consumer.
+derives it from the log of its own recorded runs, in quanta, so neither a heavier
+run nor a retuned quantum leaves a stale number behind, and nothing in this
+plugin names a consumer. It splits a holder's grant between its children; what
+the holder's share is reserved is `holderReserve`'s alone.
 
 The obligation reaches checks through `CheckContext { grant }`
 (`framework/tooling/core`): the check runner passes the invoker's grant to every

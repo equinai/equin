@@ -3,7 +3,7 @@ import { defineHostPool } from "@plugins/infra/plugins/host/plugins/host-admissi
 
 // How many repo-program workers may be alive at once, host-wide — the memory
 // bound the CPU grant cannot express. A heavy worker asks its holder's grant
-// for `TYPE_CHECK_WORKER_UNITS` (a light one `TYPE_CHECK_LIGHT_UNITS`), but the grant clamps that to the holder's own
+// for the units its like were measured to hold (`./worker-units.ts`), but the grant clamps that to the holder's own
 // share, so every holder could run one: on 2026-10-14 two to four 7–14 GB
 // workers overlapped on a host in memory duress, and each burned 718–2211 CPU-s
 // on a 99.9 %-warm program that costs 29–162 CPU-s alone, while the push queue

@@ -107,6 +107,7 @@ orchestrator's own peak and the build-progress log.
     - `framework/cli/build-progress`
     - `framework/cli/run`
     - `framework/cli/test`
+    - `framework/tooling/checks/type-check`
     - `framework/tooling/checks/type-check/backstop`
     - `infra/git/fsmonitor`
     - `infra/spawn`

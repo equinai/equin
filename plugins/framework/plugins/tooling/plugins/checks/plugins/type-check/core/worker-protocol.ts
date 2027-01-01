@@ -391,6 +391,7 @@ export interface TypeCheckWorkerResult {
    * worker's rusage, which counts its reaped children), how many, the largest
    * one's peak physical footprint, and an upper bound on the peaks alive at
    * once — over the batches that reported one; `unmeasured` counts the rest.
+   * `treeBytes` is the most the worker and a batch held at once.
    * Null when none ran.
    */
   batchProcesses: {
@@ -398,6 +399,7 @@ export interface TypeCheckWorkerResult {
     cpuSeconds: number;
     peakFootprintBytes: number;
     concurrentFootprintBytes: number;
+    treeBytes: number;
     unmeasured: number;
   } | null;
   /** What the type check did: program sizes, files checked and linted. */

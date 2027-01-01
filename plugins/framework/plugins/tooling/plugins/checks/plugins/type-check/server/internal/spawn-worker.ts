@@ -19,7 +19,6 @@ import {
   TYPE_CHECK_LIGHT_SOURCES,
   NO_TYPED_PARTS,
   TYPE_CHECK_FULL_PROFILE,
-  typeCheckWorkerUnits,
   typeCheckProfileFor,
   type TypeCheckMemoryProfile,
   type TypeCheckTree,
@@ -42,6 +41,7 @@ import {
 import { recordWorkerMemory } from "../../shared/worker-memory-log";
 import { checkoutWorktreeName } from "@plugins/infra/plugins/paths/core";
 import { reportMisses, type MissReportSink } from "./miss-reports";
+import { workerUnits } from "./worker-units";
 import { typeCheckLightPool, typeCheckWorkerPool } from "./worker-pool";
 
 // A wedge-breaker for one metadata read, not a latency budget.
@@ -179,9 +179,10 @@ function heavyFromTheStart(
  *    `TYPE_CHECK_BATCH_FILES`. The two slots are taken one after the other,
  *    never one inside the other. Before the split, a 4-s run waited up to
  *    16 min behind whole-tree runs on the heavy pool's one background slot;
- * 2. `typeCheckWorkerUnits(tscMode, pool)` of the holder's grant — the CPU
+ * 2. `workerUnits(tscMode, pool, grant)` of the holder's grant — the CPU
  *    share (a light run weighs its small programs, `TYPE_CHECK_LIGHT_UNITS`;
- *    a dual run, admitted at its own weight, the whole grant). A set
+ *    a batched one what this host measured its like to hold; a dual run,
+ *    admitted at its own weight, the whole grant). A set
  *    larger than `TYPE_CHECK_BATCH_FILES` is checked in batch processes the
  *    worker runs one at a time, inside the same share
  *    (research/2026-10-23-global-type-check-bounded-batches.md).
@@ -249,8 +250,8 @@ export async function spawnTypeCheckWorker<T>(
   });
   // The batching is decided INSIDE the grant's run, from the units the share
   // actually holds: `Grant.run` clamps the worker's weight to the grant, and a
-  // worker admitted on less than it weighs runs the profile that fits the
-  // share (`typeCheckProfileFor`) — never the full one on a one-unit host.
+  // worker left ONE unit runs the profile made to fit one
+  // (`typeCheckProfileFor`) — never the full one on a one-unit host.
   // A small run keeps the full profile's pacing whatever its share: it
   // builds no program over `TYPE_CHECK_LIGHT_SOURCES` (≤ 3.4 GB measured), so
   // it already fits one unit, and pacing it tighter would only cost CPU.
@@ -264,12 +265,14 @@ export async function spawnTypeCheckWorker<T>(
   ) => {
     const queuedAt = performance.now();
     return pool.run(
-      (slot) => {
-        const slotHeldAt = performance.now();
-        const slotWaitMs = slotHeldAt - queuedAt;
+      async (slot) => {
+        const slotWaitMs = performance.now() - queuedAt;
+        // Read once the slot is held: a grant can grow while its holder waits.
+        const units = await workerUnits(tscMode, kind, grant);
+        const grantQueuedAt = performance.now();
         return grant.run(
           async (share) => {
-            const grantWaitMs = performance.now() - slotHeldAt;
+            const grantWaitMs = performance.now() - grantQueuedAt;
             const { profile, batch } = plan(share.units);
             return {
               ...(await spawnWorker({
@@ -284,9 +287,7 @@ export async function spawnTypeCheckWorker<T>(
               profile,
             };
           },
-          // A light run weighs its small programs; a heavy one its batches,
-          // a dual one the whole grant its oracle was admitted on.
-          { units: typeCheckWorkerUnits(tscMode, kind, grant.units) },
+          { units },
         );
       },
       { lane: grant.lane },
@@ -382,7 +383,8 @@ export async function spawnTypeCheckWorker<T>(
 }
 
 /**
- * The run's memory, as a host record: what the worker's grant weight and host admission's RAM quantum are judged against
+ * The run's memory, as a host record: what the next batched runs' units are
+ * derived from (`./worker-units.ts`) and the light weight is judged against
  * (`type-check:worker-weight-measured`). Here, where every worker starts, so
  * no caller's runs are missing from it. A run with any part unmeasured
  * records nothing: a partial peak would read as a small one. A failed append
@@ -411,6 +413,7 @@ async function recordRun(
         : {
             count: batches.count,
             concurrentBytes: batches.concurrentFootprintBytes,
+            treeBytes: batches.treeBytes,
           },
     ...(oracle !== null && oracle.peakFootprint.kind === "measured"
       ? { fullCheckBytes: oracle.peakFootprint.bytes }

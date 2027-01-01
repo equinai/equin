@@ -197,7 +197,7 @@ export interface HolderReserve {
  *   the `HOLDER_PEAK_CORROBORATION`-th largest, so one holder alone never
  *   sets it — whatever the units:
  *   a holder's peak is set by what it runs, not by how many slots it got (a
- *   1-unit build still runs its 2-unit type-check worker, clamped), so this
+ *   1-unit build still runs its type-check worker, clamped to that unit), so this
  *   may sit above `units × PER_UNIT_BYTES` as well as below.
  */
 export function holderReserve(

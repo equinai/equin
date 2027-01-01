@@ -175,14 +175,13 @@ function workerPriorityLine(
 // size — "one type-check-class worker's resident set" — and it had never
 // actually been observed; the budget's RAM quantum was calibrated on vite
 // samples alone. See research/2026-07-12-global-host-admission-memory-dimension.md.
-// It is also what `TYPE_CHECK_WORKER_UNITS` (`../core`) is measured from, so
-// these lines are the instrument behind the weight this check spends.
+// The weight this check spends comes from the worker memory log
+// (`../server/internal/worker-units.ts`), not from these lines.
 //
 // Units are DECIMAL (1 GB = 1e9 B, 1 MB = 1e6 B), the same convention as the
 // CLI's own footprint lines (cli/plugins/build/cli/run.ts `maxRssLine`), because
 // PER_UNIT_BYTES is decimal. Labelling a 2**30 division "GB" would understate
-// the byte count by ~7% and silently corrupt the very constant these lines
-// calibrate. Kept as a private 5-line pure formatter rather than importing the
+// the byte count by ~7% beside that quantum. Kept as a private 5-line pure formatter rather than importing the
 // CLI's copy: `bin/` is not an importable barrel, and one duplicated formatter
 // beats inventing a shared plugin for it.
 //
@@ -261,7 +260,7 @@ const check: Check = {
   // (`../shared/repo-view.ts`), so the read-set replay sees all it reads.
   inputKeyed: true,
   heavyChildren: {
-    what: "the type-check worker and its batch processes (up to ~7 GB, or one unit's ~3.9 GB under the one-unit profile)",
+    what: "the type-check worker and its batch processes (~6 GB on a cold run, up to ~6 GB under the one-unit profile too)",
   },
   async run(ctx: CheckContext) {
     // The run's tree: its hash and every blob's sha, as git hashed the working
@@ -370,7 +369,7 @@ const check: Check = {
               // child counts in its parent's rusage) and their memory.
               (b === null
                 ? ""
-                : `; ${b.count} batch processes: cpu ${b.cpuSeconds.toFixed(1)}s (type check and lint), peak footprint ${formatBytes(b.peakFootprintBytes)} each, ≤ ${formatBytes(b.concurrentFootprintBytes)} at once${b.unmeasured > 0 ? ` (${b.unmeasured} unmeasured)` : ""}`),
+                : `; ${b.count} batch processes: cpu ${b.cpuSeconds.toFixed(1)}s (type check and lint), peak footprint ${formatBytes(b.peakFootprintBytes)} each, ≤ ${formatBytes(b.concurrentFootprintBytes)} at once, ≤ ${formatBytes(b.treeBytes)} with the worker${b.unmeasured > 0 ? ` (${b.unmeasured} unmeasured)` : ""}`),
             "stderr",
           );
           ctx.log?.(
@@ -421,7 +420,7 @@ const check: Check = {
         // grant's lane — `type-check-light` for a run whose programs stay
         // small, else `type-check-worker`; the memory bound the grant's
         // clamped weight could not express — then
-        // its pool's weight (`typeCheckWorkerUnits(mode, pool, granted)`) of the CPU grant the invoking
+        // its pool's weight (`workerUnits`, `../server`) of the CPU grant the invoking
         // build/check/push already holds (`ctx.grant`). The worker runs in the
         // foreground as the slot's holder, whatever the lane.
         // The record phase runs INSIDE the spawn's `consume`, so the worker's

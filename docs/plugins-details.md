@@ -43979,6 +43979,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `TypedPartOutcome`
                   - `TypedParts`
                 - Exports (values):
+                  - `batchedRunUnits`
                   - `LINT_GROUP_ALL`
                   - `LINT_GROUP_BASE`
                   - `NO_TYPED_PARTS`
@@ -43990,11 +43991,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `TYPE_CHECK_LIGHT_SOURCES`
                   - `TYPE_CHECK_LIGHT_UNITS`
                   - `TYPE_CHECK_ONE_UNIT_PROFILE`
-                  - `TYPE_CHECK_WORKER_PEAK_BYTES`
-                  - `TYPE_CHECK_WORKER_UNITS`
                   - `TypeCheckDivergencePayloadSchema`
                   - `typeCheckProfileFor`
-                  - `typeCheckWorkerUnits`
               - Cross-plugin:
                 - Imported by:
                   - `framework/cli/build`
@@ -57245,10 +57243,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 130 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 131 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×32
           - `apps` ×26
-          - `framework` ×16
+          - `framework` ×17
           - `debug` ×15
           - `conversations` ×7
           - `media` ×5
@@ -57698,6 +57696,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `framework/cli/build-progress`
           - `framework/cli/run`
           - `framework/cli/test`
+          - `framework/tooling/checks/type-check`
           - `framework/tooling/checks/type-check/backstop`
           - `infra/git/fsmonitor`
           - `infra/spawn`

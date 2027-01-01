@@ -231,18 +231,19 @@ export const retiredContractRefsDir = defineDataDir({
 /**
  * The worker memory log: one JSONL line per type-check worker run on this
  * host — how it was admitted, the worker's peak physical footprint and its
- * batch processes' — the measurement `TYPE_CHECK_WORKER_PEAK_BYTES` and
- * host-admission's `PER_UNIT_BYTES` are judged against
- * (`type-check:worker-weight-measured`, `../check/worker-memory.ts`).
+ * batch processes' — what a batched run's grant units are derived from
+ * (`../server/internal/worker-units.ts`), and the light run's declared weight
+ * is judged against (`type-check:worker-weight-measured`).
  */
 export const workerMemoryLogDir = defineDataDir({
   kind: "logs",
   name: "type-check-worker-memory",
   owner: "framework/tooling/checks/type-check",
   description:
-    "Per type-check worker run on this host (`worker-memory.jsonl` + rotations): admission, the worker's peak physical footprint and its batch processes' — the measurement the worker's grant weight and the host's RAM quantum are checked against",
+    "Per type-check worker run on this host (`worker-memory.jsonl` + rotations): admission, the worker's peak physical footprint and its batch processes' — what a batched run's grant units are derived from and the light run's weight is checked against",
   // Observability output: losing it loses the record of past runs' memory,
-  // never anything a run needs. The weight check then waits for new samples.
+  // never anything a run needs: batched runs spend their seed of two units
+  // until ten are recorded, and the weight check waits for new samples.
   reclaim: { kind: "safe" },
   logs: [{ pattern: "worker-memory.jsonl", bound: { kind: "file-sink" } }],
 });

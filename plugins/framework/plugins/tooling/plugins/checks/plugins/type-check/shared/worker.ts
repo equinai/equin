@@ -565,6 +565,7 @@ async function run(job: Job): Promise<Result> {
     count: 0,
     cpuSeconds: 0,
     peakFootprintBytes: 0,
+    treeBytes: 0,
     unmeasured: 0,
   };
   // Each batch in its own process: a process's memory is what K bounds (in
@@ -772,6 +773,7 @@ async function run(job: Job): Promise<Result> {
             count: spend.count,
             cpuSeconds: spend.cpuSeconds,
             peakFootprintBytes: spend.peakFootprintBytes,
+            treeBytes: spend.treeBytes,
             unmeasured: spend.unmeasured,
             // Over EVERY walk that batched: a dual / walks run's full walk
             // and a cold rewrite batch too, and a warm incremental walk may
