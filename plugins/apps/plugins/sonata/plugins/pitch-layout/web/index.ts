@@ -19,7 +19,7 @@ export default {
     ConfigV2.WebRegister({ descriptor: pitchLayoutConfig }),
     Sonata.ViewOption({
       id: "pitch-layout",
-      displays: ["piano-roll"],
+      displays: ["piano-roll", "notation"],
       config: pitchLayoutConfig,
     }),
   ],

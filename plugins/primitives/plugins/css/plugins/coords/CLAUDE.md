@@ -161,8 +161,8 @@ default is stated twice and can therefore drift.
     - `placedClasses`
     - `placedStyle`
 - Cross-plugin:
-  - Imported by: 54 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×23
+  - Imported by: 55 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×24
     - `primitives` ×15
     - `debug` ×3
     - `page` ×3

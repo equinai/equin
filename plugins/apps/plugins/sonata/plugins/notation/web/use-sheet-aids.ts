@@ -11,7 +11,7 @@ import { notationConfig, type SheetLayout } from "../shared/config";
 import { SonataSheet, type SheetAidContribution } from "./slots";
 
 export interface SheetAid extends SheetAidContribution {
-  /** Its own switch. */
+  /** In force: its own switch, and that of the aid it needs. */
   readonly on: boolean;
 }
 
@@ -21,9 +21,16 @@ export function useSheetAids(): ResourceResult<readonly SheetAid[]> {
   const { aids: flags } = useConfig(notationConfig);
   return useMemo(
     () =>
-      mapResource(aids, (list) =>
-        list.map((a) => ({ ...a, on: flagValue(flags, a.id, a.defaultOn) })),
-      ),
+      mapResource(aids, (list) => {
+        const isOn = (a: SheetAidContribution): boolean => {
+          const needed = list.find((b) => b.id === a.needs);
+          return (
+            flagValue(flags, a.id, a.defaultOn) &&
+            (a.needs === undefined || (needed !== undefined && isOn(needed)))
+          );
+        };
+        return list.map((a) => ({ ...a, on: isOn(a) }));
+      }),
     [aids, flags],
   );
 }

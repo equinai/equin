@@ -30,6 +30,7 @@ import {
 import { breakIntoPages, type SheetPage } from "../internal/pages";
 import type { LaidSheet } from "./laid-sheet";
 import { headHeight, SheetHead } from "./sheet-head";
+import { sheetReading } from "../sheet-reading";
 import { SheetLineView } from "./sheet-line-view";
 
 /** Px of the stage kept around the page. */
@@ -86,6 +87,10 @@ export function PagedSheet({
     );
     return () => clearTimeout(done);
   }, [leaving]);
+
+  // Another page is under a pointer that has not moved.
+  const pointed = sheetReading.useStoreApi();
+  useEffect(() => pointed.setState(null), [pointed, page, peek]);
 
   const open = pages.pages[page]!;
   // A page taller than the stage scrolls to the line being played.

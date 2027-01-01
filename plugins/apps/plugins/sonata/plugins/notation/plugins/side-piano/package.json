@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-sonata-notation-side-piano",
+  "description": "The piano beside the staff: each key level with its line or space.",
+  "private": true,
+  "version": "0.0.1"
+}

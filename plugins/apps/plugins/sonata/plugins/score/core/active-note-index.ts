@@ -33,14 +33,17 @@ import type { Note } from "./types";
 /** Default bucket width in quarter-note beats (one quarter note per bucket). */
 const DEFAULT_BUCKET_BEATS = 1;
 
+/** What the index needs of a note: when it sounds, in beats. */
+type Sounding = Pick<Note, "start" | "duration">;
+
 /** A precomputed "notes sounding at beat `t`" index. `at` is O(local polyphony). */
-export interface ActiveNoteIndex {
+export interface ActiveNoteIndex<N extends Sounding = Note> {
   /**
    * Notes sounding at `beat`: those with `start <= beat < start + duration`,
    * in the original `notes` array order. A zero-duration note is never sounding
    * (the upper bound is exclusive). Out-of-range beats return `[]`.
    */
-  at(beat: number): Note[];
+  at(beat: number): N[];
 }
 
 /**
@@ -49,10 +52,10 @@ export interface ActiveNoteIndex {
  * drop-in replacement for a full-array scan (same per-pitch winner). The input
  * array is never mutated.
  */
-export function buildActiveNoteIndex(
-  notes: readonly Note[],
+export function buildActiveNoteIndex<N extends Sounding>(
+  notes: readonly N[],
   opts?: { bucketBeats?: number },
-): ActiveNoteIndex {
+): ActiveNoteIndex<N> {
   const bucketBeats = opts?.bucketBeats ?? DEFAULT_BUCKET_BEATS;
 
   // No notes (or nothing with a positive duration) → an empty index whose `at`
@@ -75,10 +78,7 @@ export function buildActiveNoteIndex(
   const bucket = (beat: number): number =>
     Math.floor((beat - minStart) / bucketBeats);
 
-  const buckets: Note[][] = Array.from(
-    { length: bucket(maxEnd) + 1 },
-    () => [],
-  );
+  const buckets: N[][] = Array.from({ length: bucket(maxEnd) + 1 }, () => []);
 
   for (const n of notes) {
     if (n.duration <= 0) continue;
@@ -100,7 +100,7 @@ export function buildActiveNoteIndex(
     at(beat) {
       const i = bucket(beat);
       if (i < 0 || i >= buckets.length) return [];
-      const out: Note[] = [];
+      const out: N[] = [];
       for (const n of buckets[i]!) {
         if (n.start <= beat && beat < n.start + n.duration) out.push(n);
       }

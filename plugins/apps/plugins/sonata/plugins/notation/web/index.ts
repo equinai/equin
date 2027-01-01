@@ -19,7 +19,24 @@ import { useSheetAidOptions } from "./use-sheet-aids";
 
 export type { SheetLayout } from "../shared/config";
 export type { SheetMoment } from "./internal/moments";
-export { useLineMoment, type SheetLine } from "./sheet-line";
+export {
+  PICTURE_HANDS,
+  PictureNote,
+  PictureStaff,
+} from "./components/aid-pictures";
+export { PaintedNotes } from "./components/painted-notes";
+export type { NotePaint } from "./internal/note-paint";
+export { mixed, SHEET_COLORS } from "./sheet-colors";
+export { useLineMoment, useMomentSelector, type SheetLine } from "./sheet-line";
+export {
+  keyLightOf,
+  useLineBright,
+  useLineKeys,
+  type KeyLight,
+  type LineKeys,
+  type SheetPointer,
+  type SheetReading,
+} from "./sheet-reading";
 export {
   SonataSheet,
   type SheetAidContribution,

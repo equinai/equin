@@ -1,4 +1,4 @@
-// @hash 68df39868fbe
+// @hash 06e98af4bdd3
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -8,6 +8,15 @@
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
     "apps.sonata.notation:band",
-    "apps.sonata.notation:follow"
+    "apps.sonata.notation:follow",
+    "apps.sonata.notation.eyes-ahead:eyes-ahead",
+    "apps.sonata.notation.hover:hover-name",
+    "apps.sonata.notation.hover:hover-together",
+    "apps.sonata.notation.hover:hover-signature",
+    "apps.sonata.notation.key-marks:black-keys",
+    "apps.sonata.notation.key-marks:signature-tint",
+    "apps.sonata.notation.keyboard:keyboard",
+    "apps.sonata.notation.keyboard:falling-notes",
+    "apps.sonata.notation.side-piano:side-piano"
   ]
 }

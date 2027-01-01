@@ -92,6 +92,7 @@ sink*, and it belongs in [`primitives/scope/install-sink`](../install-sink/CLAUD
     - `apps/sonata/audio/engine`
     - `apps/sonata/audio/live-play`
     - `apps/sonata/document`
+    - `apps/sonata/notation`
     - `apps/sonata/session`
     - `apps/website/live-demo`
     - `page/editor`

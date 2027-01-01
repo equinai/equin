@@ -111,6 +111,7 @@ flex share or a height): the wrapper is the column.
     - `apps/prototypes/canvas`
     - `apps/sonata/audio/engine`
     - `apps/sonata/audio/metronome`
+    - `apps/sonata/notation/eyes-ahead`
     - `apps/sonata/recording`
     - `apps/sonata/rich/swing`
     - `apps/sonata/track-mixer`

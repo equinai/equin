@@ -5,7 +5,8 @@ import type {
   Sheet,
   SheetNote,
 } from "@plugins/apps/plugins/sonata/plugins/notation/plugins/engraver/core";
-import { momentAt, momentNear, sheetMoments, sounds } from "./moments";
+import { momentAt, momentNear, sheetMoments } from "./moments";
+import { soundingIndex } from "./sounding";
 
 const note = (id: string): SheetNote => ({ id }) as SheetNote;
 
@@ -169,12 +170,12 @@ describe("finding a moment", () => {
   });
 
   test("a strike sounds from its start to just before its end", () => {
-    const s = strike("a", 1, 2);
-    expect([0.9, 1, 1.9, 2].map((b) => sounds(s, b))).toEqual([
-      false,
-      true,
-      true,
-      false,
-    ]);
+    const [moment] = sheetMoments(
+      sheetOf([["a", 1000, 300]]),
+      linkOf(strike("a", 1, 2)),
+      [],
+    );
+    const at = soundingIndex([moment!]);
+    expect([0.9, 1, 1.9, 2].map((b) => at(b).length)).toEqual([0, 1, 1, 0]);
   });
 });

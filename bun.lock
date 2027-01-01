@@ -1601,6 +1601,26 @@
         "verovio": "^6.5.0",
       },
     },
+    "plugins/apps/plugins/sonata/plugins/notation/plugins/eyes-ahead": {
+      "name": "@equin/plugin-apps-sonata-notation-eyes-ahead",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/sonata/plugins/notation/plugins/hover": {
+      "name": "@equin/plugin-apps-sonata-notation-hover",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/sonata/plugins/notation/plugins/key-marks": {
+      "name": "@equin/plugin-apps-sonata-notation-key-marks",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/sonata/plugins/notation/plugins/keyboard": {
+      "name": "@equin/plugin-apps-sonata-notation-keyboard",
+      "version": "0.0.1",
+    },
+    "plugins/apps/plugins/sonata/plugins/notation/plugins/side-piano": {
+      "name": "@equin/plugin-apps-sonata-notation-side-piano",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/sonata/plugins/now-playing": {
       "name": "@equin/plugin-apps-sonata-now-playing",
       "version": "0.0.1",
@@ -10250,6 +10270,16 @@
     "@equin/plugin-apps-sonata-notation": ["@equin/plugin-apps-sonata-notation@workspace:plugins/apps/plugins/sonata/plugins/notation"],
 
     "@equin/plugin-apps-sonata-notation-engraver": ["@equin/plugin-apps-sonata-notation-engraver@workspace:plugins/apps/plugins/sonata/plugins/notation/plugins/engraver"],
+
+    "@equin/plugin-apps-sonata-notation-eyes-ahead": ["@equin/plugin-apps-sonata-notation-eyes-ahead@workspace:plugins/apps/plugins/sonata/plugins/notation/plugins/eyes-ahead"],
+
+    "@equin/plugin-apps-sonata-notation-hover": ["@equin/plugin-apps-sonata-notation-hover@workspace:plugins/apps/plugins/sonata/plugins/notation/plugins/hover"],
+
+    "@equin/plugin-apps-sonata-notation-key-marks": ["@equin/plugin-apps-sonata-notation-key-marks@workspace:plugins/apps/plugins/sonata/plugins/notation/plugins/key-marks"],
+
+    "@equin/plugin-apps-sonata-notation-keyboard": ["@equin/plugin-apps-sonata-notation-keyboard@workspace:plugins/apps/plugins/sonata/plugins/notation/plugins/keyboard"],
+
+    "@equin/plugin-apps-sonata-notation-side-piano": ["@equin/plugin-apps-sonata-notation-side-piano@workspace:plugins/apps/plugins/sonata/plugins/notation/plugins/side-piano"],
 
     "@equin/plugin-apps-sonata-now-playing": ["@equin/plugin-apps-sonata-now-playing@workspace:plugins/apps/plugins/sonata/plugins/now-playing"],
 

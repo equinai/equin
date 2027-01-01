@@ -1,0 +1,6 @@
+/* The signs of the key signature pointed at, in the neutral of its notes
+   (`SHEET_COLORS.neutral`). The layer stands before the ink it marks. */
+.sonata-sheet-signature-read ~ g .keySig {
+  color: #6f7c8f;
+  fill: #6f7c8f;
+}

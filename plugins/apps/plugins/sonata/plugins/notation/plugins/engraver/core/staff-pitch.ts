@@ -1,3 +1,4 @@
+import { accidentalGlyph } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { STAFF_STEP, type SheetSystem, type SystemStaff } from "./sheet";
 
 const SEMITONES = [0, 2, 4, 5, 7, 9, 11] as const;
@@ -14,11 +15,23 @@ export function naturalMidi(diatonic: number): number {
 
 /** What a key signature does to a diatonic number: 1, -1, or 0. */
 export function keyAlter(fifths: number, diatonic: number): number {
-  const altered =
-    fifths > 0 ? SHARPS.slice(0, fifths) : FLATS.slice(0, -fifths);
-  return (altered as readonly number[]).includes(mod(diatonic, 7))
+  return alteredLetters(fifths).includes(mod(diatonic, 7))
     ? Math.sign(fifths)
     : 0;
+}
+
+/** The letters (C = 0) a key signature alters, in the order it writes them. */
+export function alteredLetters(fifths: number): readonly number[] {
+  return fifths > 0 ? SHARPS.slice(0, fifths) : FLATS.slice(0, -fifths);
+}
+
+/** A spelled pitch in words: "F♯", or "F♯4" with its octave. */
+export function spelledName(
+  { diatonic, alter }: { diatonic: number; alter: number },
+  { octave }: { octave: boolean },
+): string {
+  const letter = "CDEFGAB"[mod(diatonic, 7)]!;
+  return `${letter}${accidentalGlyph(alter)}${octave ? Math.floor(diatonic / 7) : ""}`;
 }
 
 /** The diatonic number of the staff's top line at `x`: the clef in force. */
@@ -55,7 +68,8 @@ export interface StaffSpot {
 
 /**
  * Read a staff at a point, as a player would: the clef, an octave sign when
- * the notes on both sides are under it, the bar's accidentals, then the key.
+ * the note there is under it, or those on both sides, the bar's accidentals,
+ * then the key.
  * `null` on a staff without a clef this engraver reads.
  */
 export function staffSpot(
@@ -74,7 +88,9 @@ export function staffSpot(
     n ? n.note.diatonic - n.written : null;
   const before = shiftOf(notes.findLast((n) => n.x <= x));
   const after = shiftOf(notes.find((n) => n.x > x));
-  const octaveShift = before !== null && before === after ? before : 0;
+  const there = shiftOf(notes.find((n) => n.x <= x && x <= n.x + n.w));
+  const octaveShift =
+    there ?? (before !== null && before === after ? before : 0);
 
   const diatonic = written + octaveShift;
   const fromKey = keyAlter(keyAt(system, staff, x), diatonic);

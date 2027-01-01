@@ -92,6 +92,7 @@ which puts the C row (C D E F♯ G♯ A♯) nearest the player, as on a real Jan
   - Imported by:
     - `apps/chord/piano`
     - `apps/sonata/covers`
+    - `apps/sonata/notation/keyboard`
     - `apps/sonata/piano-roll`
     - `apps/sonata/rich/readout-keyboard`
 

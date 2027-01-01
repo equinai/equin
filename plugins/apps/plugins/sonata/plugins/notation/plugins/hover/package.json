@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-sonata-notation-hover",
+  "description": "What the pointer says on the printed sheet: the note, line or space there, the notes struck together, the key signature's notes.",
+  "private": true,
+  "version": "0.0.1"
+}

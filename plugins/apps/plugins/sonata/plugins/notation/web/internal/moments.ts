@@ -27,7 +27,7 @@ export interface SheetMoment {
 /** Beats are told apart to this fraction of a quarter note. */
 const BEAT_GRID = 960;
 /** Seeks land a hair off: a moment begins this much before its beat. */
-const EARLY = 1e-3;
+export const EARLY = 1e-3;
 
 /**
  * What is played, in played order, as places on the sheet: a repeated bar's
@@ -164,9 +164,4 @@ export function momentNear(
       best = { moment, off };
   }
   return best?.moment ?? null;
-}
-
-/** Whether a strike sounds at `beat`. */
-export function sounds(strike: PrintedStrike, beat: number): boolean {
-  return strike.start <= beat + EARLY && strike.end > beat + EARLY;
 }

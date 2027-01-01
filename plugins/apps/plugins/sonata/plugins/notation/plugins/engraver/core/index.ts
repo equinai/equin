@@ -13,10 +13,12 @@ export {
   type SystemStaff,
 } from "./sheet";
 export {
+  alteredLetters,
   clefAt,
   keyAlter,
   keyAt,
   naturalMidi,
+  spelledName,
   staffSpot,
   type StaffSpot,
 } from "./staff-pitch";

@@ -1,18 +1,19 @@
-/* What Verovio's own <style> says of the SVG it writes. Ink is currentColor. */
+/* What Verovio's own <style> says of the SVG it writes. Ink is currentColor.
+   Only its own shapes are stroked: a layer beside them draws as SVG does. */
 .sonata-sheet-ink {
   fill: currentColor;
   font-family: Edwin, serif;
   overflow: visible;
 }
-.sonata-sheet-ink :is(path, polygon, polyline, ellipse, rect) {
+.sonata-sheet-ink > .engraved :is(path, polygon, polyline, ellipse, rect) {
   stroke: currentColor;
 }
-.sonata-sheet-ink polyline {
+.sonata-sheet-ink > .engraved polyline {
   fill: none;
 }
-.sonata-sheet-ink :is(.tempo, .ending, .fing, .reh) {
+.sonata-sheet-ink > .engraved :is(.tempo, .ending, .fing, .reh) {
   font-weight: bold;
 }
-.sonata-sheet-ink :is(.dir, .dynam, .mNum) {
+.sonata-sheet-ink > .engraved :is(.dir, .dynam, .mNum) {
   font-style: italic;
 }

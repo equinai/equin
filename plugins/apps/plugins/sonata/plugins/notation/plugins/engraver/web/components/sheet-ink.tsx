@@ -42,7 +42,10 @@ export function SheetInk({
       viewBox={`${-gutter} ${system.top} ${gutter + system.width} ${system.height}`}
     >
       {under}
-      <g dangerouslySetInnerHTML={{ __html: system.markup }} />
+      <g
+        className="engraved"
+        dangerouslySetInnerHTML={{ __html: system.markup }}
+      />
       {over}
     </svg>
   );

@@ -1,0 +1,35 @@
+/* As proto-1798804415-u92s0x. The music slides out of sight, and comes back
+   under the pointer. */
+.sonata-sheet-cover {
+  transition: opacity 0.18s;
+}
+.sonata-sheet-cover rect {
+  pointer-events: none;
+  transition:
+    width 0.28s cubic-bezier(0.3, 0, 0.2, 1),
+    transform 0.28s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.sonata-sheet-cover rect[data-takes-pointer] {
+  pointer-events: all;
+}
+/* Not under a finger: a tap would leave it uncovered. */
+@media (hover: hover) {
+  .sonata-sheet-cover:not([data-playing]):hover {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sonata-sheet-cover,
+  .sonata-sheet-cover rect {
+    transition: none;
+  }
+}
+
+/* Each name under its own stop of the slider: half a thumb in at both ends. */
+.sonata-eyes-ahead-readers {
+  position: relative;
+  /* The slider has air of its own below its track. */
+  height: 1.25rem;
+  margin-top: -0.5rem;
+  margin-inline: calc(var(--slider-knob-size) / 2);
+}

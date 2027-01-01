@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-sonata-notation-key-marks",
+  "description": "Black keys and the key signature's lines and spaces, marked quietly on the printed sheet.",
+  "private": true,
+  "version": "0.0.1"
+}

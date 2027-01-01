@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 import { defineRenderSlot } from "@plugins/primitives/plugins/slot-render/web";
 import type { SheetLayout } from "../shared/config";
 import type { SheetLine } from "./sheet-line";
+import type { SheetPointer, SheetReading } from "./sheet-reading";
 
 /** What an aid's layer is drawn for: one line of the sheet. */
 export interface SheetLayerProps {
@@ -28,6 +29,13 @@ export interface SheetAidContribution {
   picture: ReactNode;
   /** The switch before the user sets it. */
   defaultOn: boolean;
+  /** Why it helps, behind an (i) beside its name. */
+  about?: string;
+  /**
+   * Another aid, by its id, that this one is nothing without: switching this on
+   * brings it, switching it off takes this along.
+   */
+  needs?: string;
   /** Settings of the aid's own, shown under its switch while it is on. */
   controls?: ComponentType;
 
@@ -35,8 +43,18 @@ export interface SheetAidContribution {
   under?: ComponentType<SheetLayerProps>;
   /** The same, in front of the ink. */
   over?: ComponentType<SheetLayerProps>;
-  /** Drawn in a strip `height` px tall under the line, as wide as the paper. */
+  /**
+   * Drawn in a strip `height` px tall under the line, as wide as the paper. The
+   * strip of an aid that `needs` another stands above that one's.
+   */
   below?: { height: number; component: ComponentType<SheetLayerProps> };
+  /**
+   * What the place pointed at says, `null` when nothing: the first aid that
+   * answers, in order, is shown. Pure, and asked on every move of the pointer.
+   * An element of a layer marked `data-takes-pointer` keeps the pointer to
+   * itself: over it no aid is asked. A click there still seeks.
+   */
+  read?: (at: SheetPointer) => SheetReading | null;
   /** Needs room before the lines (`SheetLine.gutter`), on a narrow sheet too. */
   wideGutter?: true;
   /** The notes sounding take the colour of their track. */

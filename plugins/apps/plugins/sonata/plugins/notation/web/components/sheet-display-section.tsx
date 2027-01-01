@@ -9,12 +9,17 @@ import { Switch } from "@plugins/primitives/plugins/css/plugins/switch/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { SegmentedControl } from "@plugins/primitives/plugins/css/plugins/toggle-chip/web";
 import { WithTooltip } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { symbol } from "@plugins/ui/plugins/icons/core";
 import { NOTE_SIZE, notationConfig } from "../../shared/config";
 import { NOTATION_DISPLAY } from "../display-id";
 import type { SheetAidGroup } from "../slots";
 import { aidLabel, useSheetAids, type SheetAid } from "../use-sheet-aids";
+import { switchAid } from "../internal/switch-aid";
 import "./sheet.css";
+
+const infoIcon = symbol("info");
 
 const GROUPS: readonly { id: SheetAidGroup; label: string }[] = [
   { id: "playing", label: "While playing" },
@@ -108,7 +113,7 @@ export function SheetDisplaySection() {
                     {label}
                   </Text>
                   {members.map((aid) => (
-                    <AidRow key={aid.id} aid={aid} />
+                    <AidRow key={aid.id} aid={aid} aids={aids.data} />
                   ))}
                 </Stack>
               );
@@ -120,7 +125,13 @@ export function SheetDisplaySection() {
   );
 }
 
-function AidRow({ aid }: { aid: SheetAid }) {
+function AidRow({
+  aid,
+  aids: all,
+}: {
+  aid: SheetAid;
+  aids: readonly SheetAid[];
+}) {
   const labelId = useId();
   const { layout, aids } = useConfig(notationConfig);
   const setConfig = useSetConfig(notationConfig);
@@ -148,10 +159,18 @@ function AidRow({ aid }: { aid: SheetAid }) {
                 {aidLabel(aid, layout === "pages" ? "pages" : "scroll")}
               </Text>
             </Fill>
+            {aid.about !== undefined && (
+              <IconButton
+                icon={infoIcon}
+                glyph="small"
+                label={`About ${aidLabel(aid, "scroll")}`}
+                tooltip={aid.about}
+              />
+            )}
             <Switch
               checked={on}
               onCheckedChange={(next) =>
-                setConfig("aids", { ...aids, [aid.id]: next })
+                setConfig("aids", { ...aids, ...switchAid(all, aid.id, next) })
               }
               aria-labelledby={labelId}
             />

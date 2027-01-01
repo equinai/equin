@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-sonata-notation-eyes-ahead",
+  "description": "Eyes ahead: hides the notes played and the next few, so that the eyes must already be past them.",
+  "private": true,
+  "version": "0.0.1"
+}

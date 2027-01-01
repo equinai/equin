@@ -1,0 +1,6 @@
+// @hash 2a55edd2b48e
+{
+  // The octaves the piece uses, or the whole piano.
+  // Allowed values: "piece", "all"
+  "range": "piece"
+}

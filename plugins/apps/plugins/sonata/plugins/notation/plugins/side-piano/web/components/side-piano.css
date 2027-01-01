@@ -1,0 +1,23 @@
+/* As proto-1798804415-u92s0x: in sheet units, 180 to a staff space. */
+.sonata-sheet-side-piano {
+  opacity: 0.4;
+  transition: opacity 0.25s;
+}
+.sonata-sheet-side-piano[data-bright] {
+  opacity: 1;
+}
+.sonata-sheet-side-piano text {
+  font-family: var(--font-sans);
+  font-size: 165px;
+  font-weight: 600;
+  text-anchor: end;
+}
+.sonata-sheet-side-piano text[data-lit] {
+  font-size: 190px;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sonata-sheet-side-piano {
+    transition: none;
+  }
+}

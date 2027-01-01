@@ -1,0 +1,31 @@
+/* Strips under a line of the sheet, as proto-1798804415-u92s0x draws them. The
+   line played or pointed at has its own bright, the others stand back. */
+.sonata-sheet-keys {
+  display: block;
+  position: relative;
+  margin-inline: auto;
+  opacity: 0.3;
+  transition: opacity 0.25s;
+}
+.sonata-sheet-keys[data-bright] {
+  opacity: 1;
+}
+/* 8px of air under the line; the falling notes end where the keys begin. */
+.sonata-sheet-keys {
+  top: 8px;
+}
+.sonata-sheet-keys text {
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+.sonata-sheet-keys text[data-lit] {
+  font-size: 10px;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sonata-sheet-keys {
+    transition: none;
+  }
+}

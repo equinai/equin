@@ -1,0 +1,11 @@
+// @hash 780b5dcdf860
+{
+  // How many notes are hidden before they are played.
+  "ahead": 2,
+  // Up to the last hidden note, or the whole of its bar.
+  // Allowed values: "note", "bar"
+  "by": "note",
+  // What is left of the hidden music: the empty staff, a ghost of the notes, or a card over them.
+  // Allowed values: "staff", "ghost", "card"
+  "leave": "staff"
+}

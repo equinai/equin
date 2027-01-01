@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-sonata-notation-keyboard",
+  "description": "The keyboard under each line of the printed sheet, and the notes falling onto it.",
+  "private": true,
+  "version": "0.0.1"
+}

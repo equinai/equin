@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useConfig } from "@plugins/config_v2/web";
 import { linkScore } from "@plugins/apps/plugins/sonata/plugins/notation/plugins/engraver/core";
 import {
@@ -13,7 +13,11 @@ import type {
   Score,
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { Sonata } from "@plugins/apps/plugins/sonata/plugins/shell/web";
-import { useHiddenTrackIds } from "@plugins/apps/plugins/sonata/plugins/track-mixer/web";
+import { useSession } from "@plugins/apps/plugins/sonata/plugins/session/web";
+import {
+  useHiddenTrackIds,
+  useTrackColorMap,
+} from "@plugins/apps/plugins/sonata/plugins/track-mixer/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
@@ -24,6 +28,9 @@ import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { notationConfig } from "../../shared/config";
 import { sheetMoments } from "../internal/moments";
 import { paperFor, type Paper } from "../internal/paper";
+import { soundingIndex } from "../internal/sounding";
+import { SHEET_COLORS } from "../sheet-colors";
+import { sheetReading } from "../sheet-reading";
 import { useSettledSize } from "../use-settled-size";
 import { useSheetAids, type SheetAid } from "../use-sheet-aids";
 import type { LaidSheet } from "./laid-sheet";
@@ -40,13 +47,16 @@ const NO_AIDS: readonly SheetAid[] = [];
 export function Notation({ score }: { score: Score }) {
   const { notation } = useSongDocument();
   const hidden = useHiddenTrackIds();
+  const colors = useTrackColorMap();
   const aids = useSheetAids();
   const failure =
     notation.kind === "failed"
       ? notation.failure
       : hidden.kind === "failed"
         ? hidden
-        : null;
+        : colors.kind === "failed"
+          ? colors
+          : null;
   useMarkDisplayDrawn(failure !== null || notation.kind === "none");
 
   if (failure !== null)
@@ -70,6 +80,7 @@ export function Notation({ score }: { score: Score }) {
   if (
     notation.kind !== "printed" ||
     hidden.kind !== "settled" ||
+    colors.kind !== "settled" ||
     aids.status === "loading"
   )
     return (
@@ -78,12 +89,15 @@ export function Notation({ score }: { score: Score }) {
       </Message>
     );
   return (
-    <SheetStage
-      printed={notation.printed}
-      score={score}
-      hiddenTracks={hidden.value}
-      aids={aids.status === "ready" ? aids.data : (aids.stale ?? NO_AIDS)}
-    />
+    <sheetReading.Provider>
+      <SheetStage
+        printed={notation.printed}
+        score={score}
+        hiddenTracks={hidden.value}
+        trackColors={colors.value}
+        aids={aids.status === "ready" ? aids.data : (aids.stale ?? NO_AIDS)}
+      />
+    </sheetReading.Provider>
   );
 }
 
@@ -96,11 +110,13 @@ function SheetStage({
   printed,
   score: { notes, tracks },
   hiddenTracks,
+  trackColors,
   aids: allAids,
 }: {
   printed: PrintedScore;
   score: Score;
   hiddenTracks: ReadonlySet<string>;
+  trackColors: ReadonlyMap<string, string>;
   aids: readonly SheetAid[];
 }) {
   const { layout, noteSize, aidsOn } = useConfig(notationConfig);
@@ -138,23 +154,31 @@ function SheetStage({
 
   const sheet = state.kind === "ready" ? state.sheet : null;
   const paper = state.kind === "ready" ? state.request.paper : null;
-  const lines = useMemo((): LaidSheet["lines"] => {
-    if (sheet === null || paper === null) return [];
+  const played = useMemo(() => {
+    if (sheet === null) return null;
     const moments = sheetMoments(
       sheet,
       linkScore(sheet.content, printed, { notes }),
       printed.passes,
     );
+    return { moments, soundingAt: soundingIndex(moments) };
+  }, [sheet, printed, notes]);
+  const lines = useMemo((): LaidSheet["lines"] => {
+    if (sheet === null || paper === null || played === null) return [];
+    const colorOf = (staff: number) =>
+      trackColors.get(printed.staffTracks[staff - 1] ?? "") ?? SHEET_COLORS.ink;
     return sheet.systems.map((system, index) => ({
       index,
       system,
       sheet,
       printed,
-      moments,
+      ...played,
+      colorOf,
       scale: paper.scale,
       gutter: paper.gutter / paper.scale,
+      paperWidth: paper.width,
     }));
-  }, [sheet, paper, printed, notes]);
+  }, [sheet, paper, printed, played, trackColors]);
   const below = aids.reduce((sum, a) => sum + (a.below?.height ?? 0), 0);
   const heights = useMemo(
     () =>
@@ -181,12 +205,18 @@ function SheetStage({
           },
     [paper, lines, heights, firstBars, aids],
   );
+  // What was pointed at is no longer under the pointer once the music plays or
+  // the sheet moves.
+  const pointed = sheetReading.useStoreApi();
+  const { isPlaying } = useSession();
+  useEffect(() => pointed.setState(null), [pointed, isPlaying, laid]);
   useMarkDisplayDrawn(allHidden || state.kind !== "engraving");
 
   return (
     <div
       ref={stageRef}
       className="relative h-full w-full bg-background"
+      onScrollCapture={() => pointed.setState(null)}
       data-sheet={
         state.kind === "ready" && !state.current ? "engraving" : state.kind
       }

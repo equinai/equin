@@ -60,6 +60,7 @@
     - `apps/chord/vocabulary`
     - `apps/sonata/document`
     - `apps/sonata/lyric-line`
+    - `apps/sonata/notation/hover`
     - `apps/sonata/rich/chord-analyzer`
     - `apps/sonata/rich/chord-label`
     - `apps/sonata/rich/chord-list`
