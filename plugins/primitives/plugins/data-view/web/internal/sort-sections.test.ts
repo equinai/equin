@@ -153,7 +153,12 @@ describe("sortSections", () => {
     ).toEqual(own);
     expect(
       sorted(GROUPS(), byCount, {
-        sectioning: { kind: "declared", sections: [] },
+        sectioning: {
+          kind: "declared",
+          sections: [],
+          complete: true,
+          rowsTotal: null,
+        },
       }),
     ).toEqual(own);
   });

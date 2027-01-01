@@ -438,7 +438,7 @@ describe("groups codec", () => {
 
   it("encodes groupBy + the default limit, where only when non-empty", () => {
     expect(groups.defaultLimit).toBe(50);
-    expect(groups.maxLimit).toBe(100);
+    expect(groups.maxLimit).toBe(2000);
     expect(groups.encode({ groupBy: "status" })).toEqual({
       groupBy: "status",
       limit: "50",
@@ -491,13 +491,13 @@ describe("groups codec", () => {
     });
   });
 
-  it("throws on an undeclared or ungroupable column, a limit above max, and an orderBy", () => {
+  it("throws on an undeclared or ungroupable column, a limit above max, and an order naming a column", () => {
     // @ts-expect-error — "id" is not filterable, so it cannot be grouped on
     expect(() => groups.encode({ groupBy: "id" })).toThrow(
       /not a filterable column/,
     );
-    expect(() => groups.encode({ groupBy: "status", limit: 101 })).toThrow(
-      /exceeds 100/,
+    expect(() => groups.encode({ groupBy: "status", limit: 2001 })).toThrow(
+      /exceeds 2000/,
     );
     expect(() => groups.encode({ groupBy: "status", limit: 0 })).toThrow(
       /positive integer/,
@@ -505,10 +505,10 @@ describe("groups codec", () => {
     expect(() =>
       groups.encode({
         groupBy: "status",
-        // @ts-expect-error — a grouping is ordered by its own numbers
+        // @ts-expect-error — a grouping is ordered by its count, sum or value
         orderBy: [["name", "asc"]],
       }),
-    ).toThrow(/ordered by one of its own numbers/);
+    ).toThrow(/ordered by its count, its sum or its value/);
   });
 
   it("a total and an order: canonical, and the default order spells nothing", () => {
@@ -516,12 +516,15 @@ describe("groups codec", () => {
     expect(
       groups.encode({ groupBy: "status", orderBy: [["count", "desc"]] }),
     ).toEqual(bare);
-    const least = groups.encode({
-      groupBy: "status",
-      orderBy: [["count", "asc"]],
-    });
-    expect(least).toEqual({ ...bare, order: '[["count","asc"]]' });
-    expect(groups.decode(least).order).toEqual(["count", "asc"]);
+    for (const order of [
+      ["count", "asc"],
+      ["value", "asc"],
+      ["value", "desc"],
+    ] as const) {
+      const params = groups.encode({ groupBy: "status", orderBy: [order] });
+      expect(params).toEqual({ ...bare, order: JSON.stringify([order]) });
+      expect(groups.decode(params).order).toEqual(order);
+    }
     expect(groups.decode(bare).order).toEqual(["count", "desc"]);
     // Ordered by a total that is not named, or totalling a text column.
     expect(() =>
@@ -532,6 +535,7 @@ describe("groups codec", () => {
     );
     for (const params of [
       { ...bare, sum: "status" },
+      // The default spelled out is a second spelling of one tuple.
       { ...bare, order: '[["count","desc"]]' },
       { ...bare, order: '[["sum","desc"]]' },
       { ...bare, order: "count" },
@@ -544,8 +548,8 @@ describe("groups codec", () => {
     expect(() => groups.decode({ groupBy: "id", limit: "50" })).toThrow(
       /not a filterable column/,
     );
-    expect(() => groups.decode({ groupBy: "status", limit: "101" })).toThrow(
-      /exceeds 100/,
+    expect(() => groups.decode({ groupBy: "status", limit: "2001" })).toThrow(
+      /exceeds 2000/,
     );
     expect(() => groups.decode({ groupBy: "status", limit: "050" })).toThrow(
       /canonical/,
@@ -557,7 +561,7 @@ describe("groups codec", () => {
         limit: "50",
         order: '[["name","asc"]]',
       }),
-    ).toThrow(/ordered by one of its own numbers/);
+    ).toThrow(/ordered by its count, its sum or its value/);
     expect(() =>
       groups.decode({ groupBy: "status", limit: "50", where: '{"and":[]}' }),
     ).toThrow(/absent filter/);

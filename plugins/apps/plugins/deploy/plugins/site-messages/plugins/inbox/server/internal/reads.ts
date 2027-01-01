@@ -8,7 +8,10 @@ import type {
   LiveKeyDirection,
 } from "@plugins/network/plugins/live/core";
 import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
-import { filterSql } from "@plugins/network/plugins/live/plugins/filter/server";
+import {
+  filterSql,
+  groupOrderSql,
+} from "@plugins/network/plugins/live/plugins/filter/server";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { siteMessageIdKind } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/core";
 import { siteMessages } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/server";
@@ -240,18 +243,7 @@ export async function readInboxRows(
   return rows.map((r) => toRow(deploymentId, r));
 }
 
-/** A grouping's order: by count — no field of a message is a number to total. */
-function groupOrderSql(q: GroupQuery): SQL {
-  const [measure, direction] = q.order;
-  if (measure !== "count") {
-    throw new Error(
-      `deploy-site-messages.inbox: a grouping is ordered by count, not ${measure}`,
-    );
-  }
-  return direction === "desc" ? desc(count()) : asc(count());
-}
-
-/** A deployment's messages grouped by one field: by count, then value. */
+/** A deployment's messages grouped by one field, in the query's order. */
 export function readInboxGroups(
   tx: Reader,
   deploymentId: string,
@@ -260,18 +252,16 @@ export function readInboxGroups(
   if (q.groupBy === "createdAt") {
     // One group per instant, cut to ms as the row's `createdAt` holds it,
     // valued as its ISO text (`Date#toISOString()`, the `$key` spelling).
+    const iso = sql`to_char(${createdAtMs} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
     return tx
       .select({
-        value:
-          sql`to_char(${createdAtMs} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`.mapWith(
-            groupValue,
-          ),
+        value: iso.mapWith(groupValue),
         count: count(),
       })
       .from(siteMessages)
       .where(whereSql(deploymentId, q.where))
       .groupBy(createdAtMs)
-      .orderBy(groupOrderSql(q), sql`1 NULLS LAST`)
+      .orderBy(groupOrderSql(iso, "instant", q.order))
       .limit(q.limit);
   }
   const target = groupTarget(deploymentId, q.groupBy);
@@ -280,7 +270,13 @@ export function readInboxGroups(
     .from(siteMessages)
     .where(whereSql(deploymentId, q.where))
     .groupBy(target)
-    .orderBy(groupOrderSql(q), sql`1 NULLS LAST`)
+    .orderBy(
+      groupOrderSql(
+        target,
+        siteMessagesInbox.filterable[q.groupBy].domain,
+        q.order,
+      ),
+    )
     .limit(q.limit);
 }
 

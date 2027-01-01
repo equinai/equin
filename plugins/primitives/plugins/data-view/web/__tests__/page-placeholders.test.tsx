@@ -484,7 +484,8 @@ describe("page placeholders — a server section loading late", () => {
           `${c.key}:groups`,
           c.groups.groups.encode({
             groupBy: "g",
-            limit: c.groups.groups.maxLimit,
+            limit: 100,
+            orderBy: [["value", "asc"]],
           }),
         ),
         Object.entries(SECTIONS).map(([value, ids]) => ({
@@ -523,6 +524,91 @@ describe("page placeholders — a server section loading late", () => {
     expect(view.placeholders()).toEqual([]);
     // Nothing below "b" moved.
     expect(view.layoutOf("c0").top).toBe(before);
+  });
+});
+
+/** The declared sections as headers alone (every one collapsed), 20 px each. */
+function HeadersOnly(props: DataViewRenderProps<unknown>): ReactElement {
+  if (props.sectioning.kind !== "declared") {
+    return <div>{props.sectioning.kind}</div>;
+  }
+  return (
+    <div>
+      {props.sectioning.sections.map((s) => (
+        <div key={s.key} data-row-key={s.key}>
+          {s.label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+describe("server sections — more groups than one page", () => {
+  it("the next groups load when the list's end is reached, a page each time, and only then", async () => {
+    const c = grouped_();
+    const source = liveDataSource(c, { searchable: [], ...TEST_SURFACE });
+    const overrides = fieldOverrides(c, { g: { groupable: true } });
+    const view = mountPagedDataView<GRow>({
+      view: { type: "list", component: HeadersOnly },
+      bundle: () => ({ source, overrides }) as DataViewSourceBundle<GRow>,
+      layout: "stack",
+      state: {
+        sort: [],
+        filter: null,
+        query: "",
+        groupBy: { fieldId: "g", groupingId: "value" },
+      },
+    });
+    act(() => markDeferredLoadComplete());
+    const pageKey = (limit: number) =>
+      queryKeyFor(
+        `${c.key}:groups`,
+        c.groups.groups.encode({
+          groupBy: "g",
+          limit,
+          orderBy: [["value", "asc"]],
+        }),
+      );
+    const names = Array.from(
+      { length: 250 },
+      (_, i) => `g${String(i).padStart(3, "0")}`,
+    );
+    const answer = (limit: number) =>
+      act(() => {
+        view.queryClient.setQueryData(
+          pageKey(limit),
+          names.slice(0, limit).map((value) => ({ value, count: 1 })),
+        );
+      });
+    const asked = (limit: number) =>
+      view.queryClient.getQueryCache().find({
+        queryKey: pageKey(limit),
+        exact: true,
+      }) !== undefined;
+
+    answer(100);
+    await waitFor(() => expect(view.drawnRows()).toHaveLength(100));
+    await view.settle();
+    // The end is far below the screen: nothing more is asked for.
+    expect(asked(200)).toBe(false);
+
+    view.scrollTo(view.contentHeight());
+    await waitFor(() => expect(asked(200)).toBe(true));
+    // Growing, every header stays.
+    expect(view.drawnRows()).toHaveLength(100);
+    answer(200);
+    await waitFor(() => expect(view.drawnRows()).toEqual(names.slice(0, 200)));
+    await view.settle();
+    expect(asked(300)).toBe(false);
+
+    view.scrollTo(view.contentHeight());
+    await waitFor(() => expect(asked(300)).toBe(true));
+    answer(300);
+    await waitFor(() => expect(view.drawnRows()).toEqual(names));
+    view.scrollTo(view.contentHeight());
+    await view.settle();
+    // All 250 are here: nothing is asked past them.
+    expect(asked(400)).toBe(false);
   });
 });
 

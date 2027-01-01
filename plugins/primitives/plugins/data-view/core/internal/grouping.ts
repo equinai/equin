@@ -1,3 +1,4 @@
+import { compareGroupValues } from "@plugins/network/plugins/live/plugins/filter/core";
 import type { FieldDef, FieldValue, SortRule } from "./types";
 import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/core";
 import type { IconRef } from "@plugins/ui/plugins/icons/core";
@@ -38,7 +39,8 @@ export interface FieldGrouping {
    * - `declared` — an order the code declares (an enum's options, a
    *   `valueOrder`);
    * - `value` — the values as they compare (text alphabetically, numbers,
-   *   No before Yes);
+   *   No before Yes): an order a server can page its groups in, so a live
+   *   view grouped this way loads them as it scrolls;
    * - `time` — chronological: the only order a date grouping has, so no other
    *   is ever offered and a stored one is ignored.
    */
@@ -232,7 +234,10 @@ export type GroupSort =
 
 /**
  * **The single definition of `FieldValue` ordering.** null/undefined last;
- * Date→time, boolean→0/1, number numeric, else locale string compare.
+ * Date→time, boolean→0/1, number numeric, else text in reading
+ * order — the very comparison a server orders its groups by (`filter`'s
+ * `compareGroupValues`), so sections of the same values land alike in memory and
+ * from a server. (A blank text is a server's "None"; in memory only null is.)
  *
  * A grouping contribution that needs to order values — the identity fallback by
  * the whole value set, the `enum` grouping for the values `field.options` does
@@ -254,5 +259,5 @@ export function compareValues(a: FieldValue, b: FieldValue): number {
   const bv =
     b instanceof Date ? b.getTime() : typeof b === "boolean" ? Number(b) : b;
   if (typeof av === "number" && typeof bv === "number") return av - bv;
-  return String(av).localeCompare(String(bv));
+  return compareGroupValues(String(av), String(bv), "asc");
 }

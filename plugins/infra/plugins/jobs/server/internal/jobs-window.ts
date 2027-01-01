@@ -7,6 +7,7 @@ import type {
   LiveKeyDirection,
 } from "@plugins/network/plugins/live/core";
 import {
+  compareGroups,
   compareScalars,
   matchesFilter,
   type FilterScalar,
@@ -95,8 +96,6 @@ export function answerJobsInMemory(all: readonly JobRow[]) {
     },
     groups(q: JobsGroupQuery): LiveGroup<FilterScalar>[] {
       const { sum } = q;
-      const [measure, direction] = q.order;
-      const dir = direction === "desc" ? -1 : 1;
       const groups = new Map<
         FilterScalar | null,
         LiveGroup<FilterScalar> & { sum: number }
@@ -108,19 +107,8 @@ export function answerJobsInMemory(all: readonly JobRow[]) {
         if (sum !== undefined) group.sum += (row[sum] as number | null) ?? 0;
         groups.set(value, group);
       }
-      // The query's order, then the value (NULL last) — a table's grouping order.
       return [...groups.values()]
-        .sort(
-          (a, b) =>
-            (a[measure] - b[measure]) * dir ||
-            (a.value === null
-              ? b.value === null
-                ? 0
-                : 1
-              : b.value === null
-                ? -1
-                : compareScalars(a.value, b.value)),
-        )
+        .sort((a, b) => compareGroups(a, b, q.order))
         .slice(0, q.limit)
         .map(({ sum: total, ...group }) =>
           sum === undefined ? group : { ...group, sum: total },

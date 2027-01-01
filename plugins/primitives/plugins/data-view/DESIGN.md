@@ -981,3 +981,20 @@ all of them at once with zero chrome code.
 
 Background:
 [2026-06-18-data-view-row-virtualization](../../../../research/2026-06-18-data-view-row-virtualization.md).
+
+## Server sections: groups are paged
+
+- **Why there is a bound at all.** A grouping is one push tuple, recomputed on
+  every write to its table and sent whole when it changes, so its length has
+  to be bounded. It used to be `LIST_MAX` (100), the longest list one `in`
+  filter takes: right for a filter's options, since a picked set must fit one
+  operand, but a list's sections each read `eq value`. Jukebox by artist drew
+  100 of 272 artists.
+- **Why the server orders them.** Growing an order other than the one the
+  sections are drawn in, and sorting in the page, would insert groups above
+  the reader at every page. So every order the server can spell is its own:
+  by value, by count, by a total. "None" is drawn last whatever its number,
+  so it waits for the last page.
+- **Why an options order asks for all its options at once.** The server cannot
+  spell a tag tree's or an enum's order. The page already holds every option,
+  so that many groups is bounded by what is loaded.

@@ -32,6 +32,7 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { Client } from "pg";
+import { compareGroupValues } from "@plugins/network/plugins/live/plugins/filter/core";
 import {
   createTestDb,
   type TestDb,
@@ -364,6 +365,10 @@ const TUPLES: Array<{ key: string; params: ResourceParams }> = [
       columns: [aColumns],
     } as never),
   },
+  {
+    key: runs.groups.key,
+    params: g.encode({ groupBy: "kind", orderBy: [["value", "desc"]] }),
+  },
 ];
 
 const views = new Map<string, { view: ClientView; from: number }>();
@@ -694,5 +699,46 @@ describe("serveUnionCollection — differential oracle over two arms", () => {
       expect({ orderBy, paged }).toEqual({ orderBy, paged: order });
     }
     expect(checked).toBe(orders.length * 9);
+  }, 60_000);
+
+  test("a grouping in value order merges both arms in reading order, blank text last either way", async () => {
+    await db.execute(
+      sql.raw(
+        `DELETE FROM ${A} WHERE id LIKE 'g%';
+         INSERT INTO ${A} SELECT 'g' || i, l, now(), now(), 'ok', NULL, 'here', 1
+           FROM unnest(ARRAY['  ', '\u00c9clair', 'echo', 'Zed', 'alpha', 'Alpha'])
+             WITH ORDINALITY AS u(l, i);`,
+      ),
+    );
+    await quiet();
+    const load = truth.get(runs.groups.key)!;
+    const values = async (dir: "asc" | "desc", limit = 50) =>
+      (
+        (await load(
+          g.encode({ groupBy: "label", orderBy: [["value", dir]], limit }),
+        )) as { value: string | null }[]
+      ).map((r) => r.value);
+    for (const dir of ["asc", "desc"] as const) {
+      const all = await values(dir);
+      expect(all.length).toBeGreaterThanOrEqual(6);
+      expect(all.at(-1)).toBe("  ");
+      expect(all).toEqual(
+        [...all].sort((a, b) => compareGroupValues(a, b, dir)),
+      );
+      expect(await values(dir, 3)).toEqual(all.slice(0, 3));
+    }
+    const asc = await values("asc");
+    const at = (v: string) => asc.indexOf(v);
+    expect([
+      at("Alpha"),
+      at("alpha"),
+      at("echo"),
+      at("\u00c9clair"),
+      at("Zed"),
+    ]).toEqual(
+      [at("Alpha"), at("alpha"), at("echo"), at("\u00c9clair"), at("Zed")].sort(
+        (a, b) => a - b,
+      ),
+    );
   }, 60_000);
 });

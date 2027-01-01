@@ -39,7 +39,8 @@ export const SectionTallyProvider = SectionTallyContext.Provider;
  * nested section's count already covers its subtree, so only roots are
  * summed) and — while grouped — how many top-level groups there are. Both are
  * lower bounds while any count is: rows not read yet may hold more rows and
- * more groups.
+ * more groups. So is the number of groups while the server has more of them to
+ * list (`unlisted`), and the rows' unless it says how many there are in all.
  */
 export function tallyOfSections<TRow>(
   sections: readonly DataViewSection<TRow>[],
@@ -47,6 +48,9 @@ export function tallyOfSections<TRow>(
   /** The distinct rows, when a row may sit in several sections (a
    *  multi-valued group-by, `countPlacedRows`): the row counts once. */
   placedRows: number | null = null,
+  /** The server has groups it has not listed yet; `rowsTotal`, the rows of
+   *  every group, when known. `null` — every group is here. */
+  unlisted: { rowsTotal: number | null } | null = null,
 ): DataViewTally {
   const roots = sections.filter(
     (s) => s.nesting === undefined || s.nesting.depth === 0,
@@ -54,6 +58,17 @@ export function tallyOfSections<TRow>(
   const summed = sumSectionCounts(roots.map((s) => s.count));
   const rows: SectionCount =
     placedRows === null ? summed : { kind: summed.kind, n: placedRows };
+  if (unlisted !== null) {
+    const { rowsTotal } = unlisted;
+    return {
+      rows:
+        rowsTotal === null
+          ? { kind: "atLeast", n: rows.n }
+          : // Never below the rows the groups count (a total a write ago).
+            { kind: "exact", n: Math.max(rowsTotal, rows.n) },
+      groups: grouped ? { kind: "atLeast", n: roots.length } : null,
+    };
+  }
   return {
     rows,
     groups: grouped ? { kind: rows.kind, n: roots.length } : null,
@@ -71,12 +86,15 @@ export function useReportSectionTally<TRow>(
   sections: readonly DataViewSection<TRow>[],
   grouped: boolean,
   placedRows: number | null = null,
+  unlisted: { rowsTotal: number | null } | null = null,
 ): void {
   const report = useContext(SectionTallyContext);
   const tally = useMemo(
     () =>
-      report === null ? null : tallyOfSections(sections, grouped, placedRows),
-    [report, sections, grouped, placedRows],
+      report === null
+        ? null
+        : tallyOfSections(sections, grouped, placedRows, unlisted),
+    [report, sections, grouped, placedRows, unlisted],
   );
   const spelled = tally === null ? null : JSON.stringify(tally);
   useEffect(() => {

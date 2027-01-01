@@ -340,8 +340,8 @@ describe("planFoldBuckets", () => {
     const grouping: FieldGrouping = {
       id: "value",
       label: "Value",
+      ownOrder: () => "declared",
       oneBucketPerValue: true,
-      ownOrder: () => "value",
       plan: () => (value) => ({
         key: String(value),
         label: `#${String(value)}`,

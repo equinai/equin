@@ -3455,7 +3455,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"title\", count(*) as \"count\" from \"golden_songs\" group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $1",
+                  "sql": "select \"title\", count(*) as \"count\" from \"golden_songs\" group by 1 order by count(*) DESC, CASE WHEN (\"golden_songs\".\"title\" IS NULL OR \"golden_songs\".\"title\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"golden_songs\".\"title\") = length(\"golden_songs\".\"title\") THEN lower(\"golden_songs\".\"title\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"golden_songs\".\"title\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $1",
                   "params": [
                     50
                   ]
@@ -3523,7 +3523,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"label\".\"name\", count(*) as \"count\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $1::float8) group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $2",
+                  "sql": "select \"label\".\"name\", count(*) as \"count\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" left join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $1::float8) group by 1 order by count(*) DESC, CASE WHEN (\"label\".\"name\" IS NULL OR \"label\".\"name\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"label\".\"name\") = length(\"label\".\"name\") THEN lower(\"label\".\"name\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"label\".\"name\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $2",
                   "params": [
                     1,
                     50
@@ -3578,7 +3578,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"cc\".\"value\", count(*) as \"count\" from \"golden_songs\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $3",
+                  "sql": "select \"cc\".\"value\", count(*) as \"count\" from \"golden_songs\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) group by 1 order by count(*) DESC, CASE WHEN (\"cc\".\"value\" IS NULL OR \"cc\".\"value\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"cc\".\"value\") = length(\"cc\".\"value\") THEN lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"cc\".\"value\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $3",
                   "params": [
                     "songs",
                     "c1",
@@ -5307,7 +5307,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"golden_songs\".\"title\", count(*) as \"count\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $1",
+                  "sql": "select \"golden_songs\".\"title\", count(*) as \"count\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" group by 1 order by count(*) DESC, CASE WHEN (\"golden_songs\".\"title\" IS NULL OR \"golden_songs\".\"title\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"golden_songs\".\"title\") = length(\"golden_songs\".\"title\") THEN lower(\"golden_songs\".\"title\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"golden_songs\".\"title\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $1",
                   "params": [
                     50
                   ]
@@ -5375,7 +5375,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"label\".\"name\", count(*) as \"count\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $1::float8) group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $2",
+                  "sql": "select \"label\".\"name\", count(*) as \"count\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_labels\" \"label\" on \"label\".\"id\" = \"artist\".\"label_id\" where EXISTS (SELECT 1 FROM \"golden_songs_ext_playback\" \"playback\" WHERE \"playback\".\"parent_id\" = \"golden_songs\".\"id\" AND \"playback\".\"plays\" > $1::float8) group by 1 order by count(*) DESC, CASE WHEN (\"label\".\"name\" IS NULL OR \"label\".\"name\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"label\".\"name\") = length(\"label\".\"name\") THEN lower(\"label\".\"name\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"label\".\"name\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $2",
                   "params": [
                     1,
                     50
@@ -5436,7 +5436,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"cc\".\"value\", count(*) as \"count\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $3",
+                  "sql": "select \"cc\".\"value\", count(*) as \"count\" from \"golden_songs\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" left join \"golden_custom_values\" \"cc\" on (\"cc\".\"row_key\" = \"golden_songs\".\"id\" and \"cc\".\"data_view_id\" = $1 and \"cc\".\"column_id\" = $2) group by 1 order by count(*) DESC, CASE WHEN (\"cc\".\"value\" IS NULL OR \"cc\".\"value\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"cc\".\"value\") = length(\"cc\".\"value\") THEN lower(\"cc\".\"value\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"cc\".\"value\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $3",
                   "params": [
                     "songs",
                     "c1",
@@ -6887,7 +6887,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"golden_songs\".\"title\", count(*) as \"count\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" <> 'hidden') group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $2",
+                  "sql": "select \"golden_songs\".\"title\", count(*) as \"count\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" <> 'hidden') group by 1 order by count(*) DESC, CASE WHEN (\"golden_songs\".\"title\" IS NULL OR \"golden_songs\".\"title\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"golden_songs\".\"title\") = length(\"golden_songs\".\"title\") THEN lower(\"golden_songs\".\"title\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"golden_songs\".\"title\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $2",
                   "params": [
                     0,
                     50
@@ -6958,7 +6958,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"artist\".\"name\", count(*) as \"count\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" = $2::text) group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $3",
+                  "sql": "select \"artist\".\"name\", count(*) as \"count\" from \"golden_songs\" left join \"golden_songs_ext_playback\" \"playback\" on \"playback\".\"parent_id\" = \"golden_songs\".\"id\" inner join \"golden_artists\" \"artist\" on \"artist\".\"id\" = \"golden_songs\".\"artist_id\" where (\"playback\".\"plays\" > $1 and \"artist\".\"name\" = $2::text) group by 1 order by count(*) DESC, CASE WHEN (\"artist\".\"name\" IS NULL OR \"artist\".\"name\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"artist\".\"name\") = length(\"artist\".\"name\") THEN lower(\"artist\".\"name\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"artist\".\"name\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $3",
                   "params": [
                     0,
                     "x",
@@ -8691,7 +8691,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"owner\", count(*) as \"count\" from \"golden_tracks\" where \"golden_tracks\".\"owner\" = $1 group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $2",
+                  "sql": "select \"owner\", count(*) as \"count\" from \"golden_tracks\" where \"golden_tracks\".\"owner\" = $1 group by 1 order by count(*) DESC, CASE WHEN (\"golden_tracks\".\"owner\" IS NULL OR \"golden_tracks\".\"owner\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"golden_tracks\".\"owner\") = length(\"golden_tracks\".\"owner\") THEN lower(\"golden_tracks\".\"owner\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"golden_tracks\".\"owner\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $2",
                   "params": [
                     "me",
                     50
@@ -9882,7 +9882,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"title\", count(*) as \"count\" from \"golden_sc_songs\" group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $1",
+                  "sql": "select \"title\", count(*) as \"count\" from \"golden_sc_songs\" group by 1 order by count(*) DESC, CASE WHEN (\"golden_sc_songs\".\"title\" IS NULL OR \"golden_sc_songs\".\"title\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"golden_sc_songs\".\"title\") = length(\"golden_sc_songs\".\"title\") THEN lower(\"golden_sc_songs\".\"title\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"golden_sc_songs\".\"title\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $1",
                   "params": [
                     50
                   ]
@@ -10730,7 +10730,7 @@
                   ]
                 },
                 {
-                  "sql": "select \"title\", count(*) as \"count\" from \"golden_plays_songs\" group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $1",
+                  "sql": "select \"title\", count(*) as \"count\" from \"golden_plays_songs\" group by 1 order by count(*) DESC, CASE WHEN (\"golden_plays_songs\".\"title\" IS NULL OR \"golden_plays_songs\".\"title\" ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(\"golden_plays_songs\".\"title\") = length(\"golden_plays_songs\".\"title\") THEN lower(\"golden_plays_songs\".\"title\" COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(\"golden_plays_songs\".\"title\", NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $1",
                   "params": [
                     50
                   ]
@@ -16893,8 +16893,14 @@
                   ]
                 },
                 {
-                  "sql": "select COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), count(*) as \"count\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $2",
+                  "sql": "select COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), count(*) as \"count\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" group by 1 order by count(*) DESC, CASE WHEN (min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $2)) IS NULL OR min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $3)) ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $4))) = length(min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $5))) THEN lower(min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $6)) COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $7)), NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $8",
                   "params": [
+                    "main",
+                    "main",
+                    "main",
+                    "main",
+                    "main",
+                    "main",
                     "main",
                     50
                   ]
@@ -17036,11 +17042,17 @@
                   ]
                 },
                 {
-                  "sql": "select COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), count(*) as \"count\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" where EXISTS (SELECT 1 FROM \"golden_xp_convs_ext_usage\" \"golden_xp_convs_ext_usage\" WHERE \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" AND COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2) > $3::float8) group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $4",
+                  "sql": "select COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $1), count(*) as \"count\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_tasks_ext_track\" on \"golden_xp_tasks_ext_track\".\"parent_id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_usage\" on \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" where EXISTS (SELECT 1 FROM \"golden_xp_convs_ext_usage\" \"golden_xp_convs_ext_usage\" WHERE \"golden_xp_convs_ext_usage\".\"parent_id\" = \"golden_xp_convs\".\"id\" AND COALESCE(\"golden_xp_convs_ext_usage\".\"cost\", $2) > $3::float8) group by 1 order by count(*) DESC, CASE WHEN (min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $4)) IS NULL OR min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $5)) ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $6))) = length(min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $7))) THEN lower(min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $8)) COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(min(COALESCE(\"golden_xp_tasks_ext_track\".\"track\", $9)), NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $10",
                   "params": [
                     "main",
                     0,
                     0,
+                    "main",
+                    "main",
+                    "main",
+                    "main",
+                    "main",
+                    "main",
                     50
                   ]
                 }
@@ -17171,8 +17183,20 @@
                   ]
                 },
                 {
-                  "sql": "select (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $1::text ELSE $2::text END), count(*) as \"count\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" group by 1 order by count(*) DESC, 1 ASC NULLS LAST limit $3",
+                  "sql": "select (CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $1::text ELSE $2::text END), count(*) as \"count\" from \"golden_xp_convs\" inner join \"golden_xp_attempts\" \"attempt\" on \"attempt\".\"id\" = \"golden_xp_convs\".\"attempt_id\" inner join \"golden_xp_tasks\" \"task\" on \"task\".\"id\" = \"attempt\".\"task_id\" left join \"golden_xp_convs_ext_origin\" on \"golden_xp_convs_ext_origin\".\"parent_id\" = \"golden_xp_convs\".\"id\" group by 1 order by count(*) DESC, CASE WHEN (min((CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $3::text ELSE $4::text END)) IS NULL OR min((CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $5::text ELSE $6::text END)) ~ '^[ \t\n\u000b\f\r]*$') THEN NULL ELSE (CASE WHEN octet_length(min((CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $7::text ELSE $8::text END))) = length(min((CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $9::text ELSE $10::text END))) THEN lower(min((CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $11::text ELSE $12::text END)) COLLATE \"pg_c_utf8\") ELSE regexp_replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(lower(regexp_replace(normalize(min((CASE WHEN \"golden_xp_convs_ext_origin\".\"parent_id\" IS NOT NULL THEN $13::text ELSE $14::text END)), NFD), '[\\u0300-\\u036f\\u00ad\\u200b-\\u200f\\u2060]', '', 'g') COLLATE \"pg_c_utf8\"), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss'), 'ø', 'o'), 'đ', 'd'), 'ł', 'l'), 'ð', 'd'), 'ħ', 'h'), 'ı', 'i'), '‘', ''''), '’', ''''), '“', '\"'), '”', '\"'), '«', '\"'), '»', '\"'), '‐', '-'), '‑', '-'), '–', '-'), '—', '-'), ' ', ' '), ' ', ' '), '[\\u00a1-\\u00a9\\u00ac-\\u00b1\\u00b4\\u00b6-\\u00b8\\u00bf\\u00d7\\u00f7\\u2000-\\u206f\\u20a0-\\u20cf\\u2190-\\u2bff\\u3000-\\u3004\\u3008-\\u3020\\ufe00-\\ufe0f\\U0001f000-\\U0001faff]', '/', 'g') END) END ASC NULLS LAST, 1 ASC NULLS LAST limit $15",
                   "params": [
+                    "agent",
+                    "user",
+                    "agent",
+                    "user",
+                    "agent",
+                    "user",
+                    "agent",
+                    "user",
+                    "agent",
+                    "user",
+                    "agent",
+                    "user",
                     "agent",
                     "user",
                     50

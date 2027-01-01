@@ -45,6 +45,7 @@ import { textField } from "@plugins/fields/plugins/text/plugins/config/core";
 import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
 import { dateField } from "@plugins/fields/plugins/date/plugins/config/core";
 import { liveCollection } from "@plugins/network/plugins/live/core";
+import { LIST_MAX } from "@plugins/network/plugins/live/plugins/filter/core";
 import type {
   FieldDef,
   FieldOptionsResult,
@@ -96,13 +97,13 @@ const fieldsOf = (): FieldDef<Report>[] => [
   { id: "noise", label: "Noise", type: "bool", value: (r) => r.noise },
 ];
 
-/** The grouping tuple a facet over `column` reads (max limit, scope as `where`). */
+/** The grouping tuple a facet over `column` reads (the picks one filter may hold, scope as `where`). */
 const groupsKey = (c: C, column: "kind" | "source") =>
   queryKeyFor(
     `${c.key}:groups`,
     c.groups.groups.encode({
       groupBy: column,
-      limit: c.groups.groups.maxLimit,
+      limit: LIST_MAX,
     }),
   );
 
@@ -307,7 +308,7 @@ describe("CollectFacetOptions", () => {
       c.groups.groups.encode({
         groupBy: "kind",
         where: { noise: false },
-        limit: c.groups.groups.maxLimit,
+        limit: LIST_MAX,
       }),
     );
     await waitFor(() =>

@@ -61,8 +61,8 @@ renderOpSql("contains", "text", sql`${t.title}`, "abc");    // one op
     Postgres whose Unicode tables moved fails there, naming the script.
   - **Reading order** — text sorted as people read it (`apple` < `École` <
     `Zebra`), never the database's default: a KEY whose code-point order is
-    that order (`core/internal/reading-order.ts`): NFD, the combining
-    diacritical marks U+0300–U+036F dropped, lowercased under `pg_c_utf8`.
+    that order (`core/internal/reading-order.ts`): accents dropped, lowercased,
+    `œ` read as `oe`, curly quotes straightened, other non-ASCII signs before the digits.
     In memory `readingKey(s)`, in SQL `readingKeySql(target)` (server). A key,
     not an ICU collation, so every comparison the live layer makes (keyset
     seek, `$key` cuts, in-memory merges) stays by code point. Pinned over
@@ -118,6 +118,8 @@ renderOpSql("contains", "text", sql`${t.title}`, "abc");    // one op
   - Exports (types): `SideRowTarget`
   - Exports (values):
     - `filterSql`
+    - `groupOrderSql`
+    - `groupValueKeySql`
     - `readingKeySql`
     - `renderOpSql`
 - Core:
@@ -146,6 +148,8 @@ renderOpSql("contains", "text", sql`${t.title}`, "abc");    // one op
     - `and`
     - `canonicalizeFilter`
     - `clause`
+    - `compareGroups`
+    - `compareGroupValues`
     - `compareScalars`
     - `decodeFilter`
     - `encodeFilter`
@@ -169,8 +173,11 @@ renderOpSql("contains", "text", sql`${t.title}`, "abc");    // one op
     - `opAllowsDomain`
     - `opTemplate`
     - `or`
+    - `READING_ASTRAL_SIGNS`
     - `READING_DROPPED_MARKS`
     - `READING_FOLD_COLLATION`
+    - `READING_RESPELLED`
+    - `READING_SIGNS`
     - `readingKey`
     - `testClause`
 - Test helpers:

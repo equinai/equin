@@ -187,7 +187,7 @@ ignored by the read path until forked, silently dropping edits.
 | Instance def `{ id, name, view:{ type, sort?, filter?, …opts } }` (array-ordered) | `viewsDescriptor` config row (user-global layer) |
 | Active instance id | the pane URL `;view.<storageKey>` (see "Addressable views"), and localStorage `${storageKey}:active-view` (per device) |
 | Row expand map (tree nodes, row details, attached rows) | kept view state `data-view.expanded`, keyed by `storageKey` in the place it renders in (kept-state: a reload or remount gives it back, closing the place drops it) |
-| The sections a server-sectioned view has read (a live source grouped by a groupable column: each section reads once its footer came into view) | kept view state `data-view.sections-read`, keyed by `storageKey:viewId` in the place, with the query it was read under (a new query starts over). A section not read yet takes no room, so which are read decides the list's height above the reader: kept with the place, a list mounted again reads them from its first render and its kept scroll offset is restored into the same list. Beside them, how far each read section had GROWN past its first page (`rows`, per section key: the rows its read stands for): a section mounted again holds that room from its first render (a loading placeholder) and its read grows back to it whatever is on screen (`useLive`'s `reach`), so the offset shows the rows that were left. Check: `e2e/grown-section-return.ts` |
+| The sections a server-sectioned view has read (a live source grouped by a groupable column: each section reads once its footer came into view) | kept view state `data-view.sections-read`, keyed by `storageKey:viewId` in the place, with the query it was read under (a new query starts over). A section not read yet takes no room, so which are read decides the list's height above the reader: kept with the place, a list mounted again reads them from its first render and its kept scroll offset is restored into the same list. Also how many GROUPS had been loaded (`groups`, only past the first page): mounted again the view asks for that many at once. Beside them, how far each read section had GROWN past its first page (`rows`, per section key: the rows its read stands for): a section mounted again holds that room from its first render (a loading placeholder) and its read grows back to it whatever is on screen (`useLive`'s `reach`), so the offset shows the rows that were left. Check: `e2e/grown-section-return.ts` |
 | A view's own view state beyond the map (the list's one open fold row and one exclusive detail, the gallery's one exclusive open card) | kept view state under `DataViewRenderProps.keep` (`<storageKey>/<viewId>`) — never React state |
 | Collapsed group sections, collapsed view section (sections chrome) | localStorage `${storageKey}:view-state` (per device: a preference over the view's fixed group values, never a row's) |
 | Search query | **sessionStorage** `${storageKey}:view-query` (per tab) |
@@ -751,9 +751,11 @@ interface FieldGrouping {
   id: string; // "smart" | "day" | "value" — persisted
   label: string;
   oneBucketPerValue?: true; // identity / enum: sections can follow row order
-  monotone?: (field: FieldDef<unknown>) => boolean; // buckets are contiguous spans of the value order (dates)
-  // What its own section order IS — what "Sort groups" calls it, and offers.
+  // whose order `GroupBucket.order` is: the user's (a tag tree), the code's
+  // (options, `valueOrder`), the values' own, or time's — what "Sort groups"
+  // calls it, and offers beside it
   ownOrder: (field: FieldDef<unknown>) => "manual" | "declared" | "value" | "time";
+  monotone?: (field: FieldDef<unknown>) => boolean; // buckets are contiguous spans of the value order (dates)
   plan: (
     ctx: GroupingPlanContext,
   ) => (value: FieldValue, row?: GroupingRow) => GroupBucket | null;
@@ -949,8 +951,11 @@ type GroupSort =
 - **One comparator** (`compareGroups`, `web/internal/sort-sections.ts`):
   siblings only (a nested group moves with its subtree, by its rolled-up
   numbers over distinct rows), ties in the own order, "None" always last.
+  Groups a live source orders by a number (below) tie by value ascending,
+  whichever way the view turns the own order.
 - **Live**: the groups read asks the server for that order (`orderBy` /
-  `sum`), so the groups listed are the first in it however many there are.
+  `sum`) a page at a time, so the groups listed are the first in it however
+  many there are (`groupsAsk`: which orders, and when the page sorts instead).
   Changing it re-reads the groups alone: `resetKey` does not name it, so every
   section keeps its rows and its read. The answer drawn stays in the order it
   was asked for until the next one lands.
@@ -3304,12 +3309,29 @@ const fields = [
     filterable text/number/boolean, or exposed) column:
     `SourceView kind: "sectioned"`.
     - One `useLive(c, { groupBy, … })` lists sections with exact live counts
-      (`serverSections`, `web/internal/live-sections.tsx`; ordered by bucket
-      ordinal or the view's `GroupByRule.sort`, NULL/blank merged into "None").
+      (`serverSections`, `web/internal/live-sections.tsx`; NULL/blank merged
+      into "None", last, and drawn once every group is loaded).
+    - **Groups are paged like rows** (`groupsAsk`): 100 first (`GROUPS_PAGE`),
+      100 more each time the list's end is reached, the body's footer over
+      `groupsPaging`. An order the server knows is asked of it and drawn as it
+      came, so a page only lands after the sections there: the values' own
+      (`ownOrder` `"value"`; a facet, whose options are its values; a field
+      naming none), by number of items, by a total, equal ones by value. An
+      order only the page knows (a tag tree, an enum's options, `valueOrder`,
+      the words options give the values) asks for as many groups as it names at
+      once and is put in order here, by a number too (equal ones in the own
+      order); while the column holds values nothing names, a later page may
+      land above the reader.
+    - While some groups are not loaded, the tally reads "3,490 songs · 100+
+      groups": groups a lower bound, rows the collection's total (`count:
+      true`, read only meanwhile: `SectionedSourceView.rowsTotal`), else a
+      lower bound too.
+    - A next page that fails keeps the sections, with Retry in the footer.
+    - Check: `e2e/group-pages.ts` (every order of Jukebox's artists, past 100).
     - Each section's rows are a `SectionRead` over `where ∧ eq(col, value)`, read
       only while **active** (expanded and its footer in view).
     - Readers are sibling components (no body remount).
-    - Full at `LIST_MAX` → footer notice; a filter on a scoped column →
+    - Full at the grouping's 2,000 → footer notice; a filter on a scoped column →
       `UngroupableFilterError`.
   - **Order prefix** — over a sort-only column: prepended to the order,
     `sectioning: { kind: "appearance" }`.
@@ -3317,7 +3339,8 @@ const fields = [
     rows.
   - Over neither: **not offered**. Contract: a field's `value` IS its column's value.
 - **Declared sections reach views as data**: `DataViewRenderProps.sectioning` =
-  `{ kind: "bucket" | "appearance" }` | `{ kind: "declared", sections }`; hand it to
+  `{ kind: "bucket" | "appearance" }` | `{ kind: "declared", sections, complete,
+  rowsTotal }` (`complete: false`: the server has groups not listed yet); hand it to
   `useDataViewSections` untouched. `DataViewSection.paging` carries the section's
   paging; `SectionBody` ends in its footer (`SectionPagingFooter`).
 - **Section counts are a type** (`SectionCount`: `exact` | `atLeast`,
@@ -3955,6 +3978,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
   - Uses:
     - `ids.defineIdKind`
     - `ids.IdOf`
+    - `network/live/filter.compareGroupValues`
   - Exports (types):
     - `CellEditorProps`
     - `ColumnConfigDerivation`

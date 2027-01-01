@@ -12,7 +12,7 @@ import {
 import { taskRows } from "@plugins/tasks/plugins/tasks-core/core";
 import { decisionsList } from "@plugins/tasks/plugins/decisions/core";
 
-/** The most agents the inbox labels — a grouping's own bound (`LIST_MAX`). */
+/** The most agents the inbox labels, the ones with the most decisions first; one past them reads as its task id. */
 const AGENTS_LABELLED = 100;
 
 /**

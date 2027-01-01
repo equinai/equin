@@ -135,7 +135,8 @@ useLive(blocks, { where: { pageId } });
 - **Key** is a positional string literal (build scanners read it). Not loaded
   yet is `pending`, never `[]`.
 - **Window bounds.** `default.limit` and `maxLimit` required, `maxLimit ≥ 2 ·
-  default.limit` (throws). A grouping returns at most `LIST_MAX` (100) groups.
+  default.limit` (throws). A grouping returns at most
+  2,000 groups (`LIVE_GROUP_MAX_LIMIT`), whatever the window's `maxLimit`.
 - **Totals — `count: true`.** The author's statement that a COUNT is cheap
   enough to keep live (recomputed on every write to a read table — leave it
   off large/write-hot tables). Mints `key:count`; a DataView over it shows
@@ -534,13 +535,22 @@ state or limit change.
   filterable `text` / `number` / `boolean` column; NULL is its own group
   (`{ isEmpty: true }`). `sum` names a filterable `number` column each group
   totals (NULLs as 0; `sum` is on the group exactly when asked for).
-  `orderBy` is one of the group's own numbers, `[["count" | "sum", "asc" |
-  "desc"]]` (default count desc; the value breaks ties, NULL last) — so
-  `limit` keeps the first groups in that order; a column there is a tsc
-  error. An external collection's `groups(q)` answers `q.order` / `q.sum`
-  itself, and is checked against them. Default limit 50, max `LIST_MAX`; the one
-  read whose `loadMore()` reloads one tuple at a larger limit. To keep every
-  chip visible while one is picked, leave the grouped column out of `where`.
+  - **Order**: `[["count" | "sum" | "value", "asc" | "desc"]]`, default count
+    desc; equal numbers by value. `limit` keeps the first groups in that
+    order, so growing it only appends; a column there is a tsc error. Values,
+    leading or breaking ties, are in the order people read them (text by its
+    reading-order key: case and accents ignored; `filter`'s
+    `compareGroupValues` / `groupValueKeySql`), the empty ones (NULL, blank
+    text) last — among equal numbers, or of all in `"value"` order, both ways.
+  - **Grown by its limit**: default 50, max 2,000; the one read whose
+    `loadMore()` reloads one tuple at a larger limit, `growing` on the groups
+    it had. A read whose values feed an `in` filter (a facet, a batch of
+    counts) bounds itself by `LIST_MAX` (100), what one list operand holds.
+  - A source answering `groups` itself (`external`) answers the query's
+    `order` / `sum`, and is checked against them: `groupOrderSql` in SQL,
+    `compareGroups` in memory.
+  - To keep every chip visible while one is picked, leave the grouped column
+    out of `where`.
 - **Total** `{ count: true, where? }` → `ResourceResult<number>`; `null` reads
   nothing. **`per: { col: value }`** — the count FOR one value of one text /
   number column (`where` AND `col = value`; a sugar `where` naming `col` too
@@ -996,7 +1006,7 @@ conversationHistory.fields.status;
   (`FieldDef.textOrder`). Only on text (a throw); an arm's or an exposure's
   field keeps code point (`textOrder: null`). For text a person reads by — a
   title, a name — never an id, a path or a code. Cost: the key is computed
-  per row (~6.5 ms over 10.7k task titles, against ~1–2 ms by code point).
+  per row (~20 ms over 12.5k task titles, a tenth of them not ASCII).
   Tests: `server/internal/serve-collection-reading.test.ts` (order, keys,
   cuts, in-memory comparison against SQL), filter's parity suite.
 - **Options label every value by canonical spelling** (`optionKey`): a string
@@ -1945,10 +1955,10 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `useLive`
     - `useLiveReader`
 - Server:
-  - Uses: 47 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 48 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/query-resource` ×41
+    - `network/live/filter` ×4
     - `database/sql-column` ×3
-    - `network/live/filter` ×3
   - Exports (types):
     - `AllCollectionSpecs`
     - `AllWhereColumns`

@@ -1429,13 +1429,21 @@ export interface DataViewDeclaredSection<TRow> {
  *   because the server sorts by the grouped column first (a one-bucket-per-value
  *   grouping over a sortable, non-groupable live column) — which also makes
  *   every section but the last complete;
- * - `declared` — the server listed every section with its exact count, and each
- *   section's rows come from its own read ({@link DataViewDeclaredSection}).
+ * - `declared` — the server listed the sections, each with its exact count, and
+ *   each section's rows come from its own read ({@link DataViewDeclaredSection}).
+ *   `complete`: no section is left to list (more are loaded as the list is
+ *   scrolled); while some are, `rowsTotal` is how many rows all of them hold
+ *   together, the unlisted ones included, when known.
  */
 export type DataViewSectioning<TRow> =
   | { kind: "bucket" }
   | { kind: "appearance" }
-  | { kind: "declared"; sections: readonly DataViewDeclaredSection<TRow>[] };
+  | {
+      kind: "declared";
+      sections: readonly DataViewDeclaredSection<TRow>[];
+      complete: boolean;
+      rowsTotal: number | null;
+    };
 
 /**
  * How many rows a section holds, as far as the loaded rows can say: `exact`

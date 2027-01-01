@@ -511,6 +511,7 @@ dropped and re-copied.
     - `infra/retention.markCascadeBounded`
     - `network/live/change-feed.ExcludeFromChangeFeed`
     - `network/live/filter.filterSql`
+    - `network/live/filter.groupOrderSql`
   - DB schema: `plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/server/internal/tables.ts`
   - Exports (types):
     - `AnalyticsReadDb`

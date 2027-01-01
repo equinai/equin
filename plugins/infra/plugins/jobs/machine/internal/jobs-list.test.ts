@@ -200,6 +200,8 @@ describe("filters, groupings and counts", () => {
           ["count", "asc"],
           ["sum", "desc"],
           ["sum", "asc"],
+          ["value", "asc"],
+          ["value", "desc"],
         ] as const) {
           const q = {
             groupBy,

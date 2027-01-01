@@ -87,6 +87,7 @@ filter, search, count, groups, `:rows`, an unscoped read refused).
     - `database/table-mirror/replica.tableMirrorReplicas`
     - `network/live.serveCollection`
     - `network/live/filter.filterSql`
+    - `network/live/filter.groupOrderSql`
   - Resources:
     - `deploy-site-subscribers.list` (keyed, window)
     - `deploy-site-subscribers.list:count` (push)

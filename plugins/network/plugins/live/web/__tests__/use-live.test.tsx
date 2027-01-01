@@ -443,12 +443,12 @@ describe("useLive — groupBy", () => {
     const live = createLiveStateHarness();
     const ordered = { groupBy: "on", orderBy: [["n", "asc"]] } as const;
     const unfilterable = { groupBy: "n" } as const;
-    // @ts-expect-error — a grouping is ordered by its own numbers
+    // @ts-expect-error — a grouping is ordered by its count, sum or value
     const useOrdered = () => useLive(c, ordered);
     // @ts-expect-error — `n` is sortable but not filterable
     const useUnfilterable = () => useLive(c, unfilterable);
     expect(() => mount(live, useOrdered)).toThrow(
-      /ordered by one of its own numbers/,
+      /ordered by its count, its sum or its value/,
     );
     expect(() => mount(live, useUnfilterable)).toThrow(
       /not a filterable column/,

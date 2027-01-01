@@ -1436,9 +1436,9 @@ function DataViewBodyInner<TRow>(
 
   // The paged read behind the rows, if any: a live source's own pages, or
   // the consumer's `paging` over the rows it holds. A sectioned origin has no
-  // single read to page — each section pages its own (`DataViewSection.paging`)
-  // — so the body's footer is its groups read's, which never pages and says
-  // when it is full.
+  // single read of rows to page — each section pages its own
+  // (`DataViewSection.paging`) — so the body's footer is its groups read's,
+  // which loads more sections as the end of the list is reached.
   const paging: DataViewPaging<TRow> | undefined = origin
     ? origin.kind === "sectioned"
       ? origin.groupsPaging
@@ -1539,11 +1539,15 @@ function DataViewBodyInner<TRow>(
     });
   //  - or not drawn at all: no paged row is on screen yet (the consumer's
   //    other reads still loading), so there is no tail to page past.
+  // None of it holds the next page of GROUPS: a sectioned origin's paging adds
+  // sections, each drawn at the list's end as a header at least, whatever the
+  // rows already loaded.
   const tailHidden =
-    tail === null ||
-    tailFolded ||
-    tailCollapsed ||
-    (matchesView !== null && !matchesView(tail.row));
+    origin?.kind !== "sectioned" &&
+    (tail === null ||
+      tailFolded ||
+      tailCollapsed ||
+      (matchesView !== null && !matchesView(tail.row)));
   const scrollHandle = useInfiniteScroll({
     hasNextPage: (paging?.canGrow ?? false) && !tailHidden,
     isFetchingNextPage: paging?.growing ?? false,
@@ -1858,14 +1862,23 @@ function DataViewBodyInner<TRow>(
   // the views' section pipeline re-partitions only when they change.
   const declaredSections =
     origin?.kind === "sectioned" ? origin.sections : null;
+  const groupsComplete =
+    origin?.kind !== "sectioned" || origin.groupsPaging.complete;
+  const groupsRowsTotal =
+    origin?.kind === "sectioned" ? origin.rowsTotal : null;
   const rowSectionOrder =
     origin?.kind === "flat" ? origin.sectionOrder : "bucket";
   const sectioning = useMemo(
     (): DataViewSectioning<TRow> =>
       declaredSections !== null
-        ? { kind: "declared", sections: declaredSections }
+        ? {
+            kind: "declared",
+            sections: declaredSections,
+            complete: groupsComplete,
+            rowsTotal: groupsRowsTotal,
+          }
         : { kind: rowSectionOrder },
-    [declaredSections, rowSectionOrder],
+    [declaredSections, rowSectionOrder, groupsComplete, groupsRowsTotal],
   );
 
   // The flat read's pages drawn as placeholders, around the view — only when

@@ -210,9 +210,11 @@ describe("serveCollection with expression fields — SQL", () => {
     await groups.loader(c.groups.groups.encode({ groupBy: "label" }));
     // The grouping query (the member-id read follows it).
     const q = calls.find((r) => r.sql.includes("count(*)"))!.sql;
-    // Selected as the value; grouped and ordered by its ordinal.
+    // Selected as the value; grouped by its ordinal, equal counts ordered by
+    // the value's reading key — read through `min`, once per group — then it.
     expect(q).toContain(`select ${LABEL}, count(*)`);
-    expect(q).toContain("group by 1 order by count(*) DESC, 1 ASC NULLS LAST");
+    expect(q).toContain("group by 1 order by count(*) DESC, CASE WHEN (min(");
+    expect(q).toContain("END ASC NULLS LAST, 1 ASC NULLS LAST limit");
     expect(q).toContain(`left join "xartists" "artist"`);
   });
 });

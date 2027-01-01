@@ -991,8 +991,8 @@ describe("partitionIntoSections — a paged read ordered by the grouped column",
   const dayGrouping: FieldGrouping = {
     id: "day",
     label: "Day",
+    ownOrder: () => "declared",
     monotone: () => true,
-    ownOrder: () => "value",
     plan: () => (value) => ({
       key: `day:${String(value)}`,
       label: `Day ${String(value)}`,
@@ -1137,6 +1137,8 @@ describe("declared sections (a server-sectioned live source)", () => {
   });
   const declared: DataViewSectioning<Task> = {
     kind: "declared",
+    complete: true,
+    rowsTotal: null,
     sections: [
       {
         key: "doing",
@@ -1617,6 +1619,8 @@ describe("a section's identity (its value's glyph and colour)", () => {
         ...stubOpts<Task>({ enum: identityGrouping }),
         sectioning: {
           kind: "declared",
+          complete: true,
+          rowsTotal: null,
           sections: [
             {
               key: "doing",

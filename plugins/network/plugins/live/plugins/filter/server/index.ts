@@ -2,7 +2,11 @@ import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-c
 
 export { filterSql, renderOpSql } from "./internal/render";
 export type { SideRowTarget } from "./internal/render";
-export { readingKeySql } from "./internal/reading-key";
+export {
+  groupOrderSql,
+  groupValueKeySql,
+  readingKeySql,
+} from "./internal/reading-key";
 
 export default {
   description:

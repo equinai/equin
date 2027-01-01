@@ -9,6 +9,7 @@ import {
 } from "@plugins/network/plugins/live/plugins/filter/core";
 import {
   filterSql,
+  groupValueKeySql,
   readingKeySql,
   type SideRowTarget,
 } from "@plugins/network/plugins/live/plugins/filter/server";
@@ -1231,9 +1232,12 @@ export function compileCollection<
         return {
           column: bound.get(q.groupBy)!,
           ...(q.sum === undefined ? {} : { sum: bound.get(q.sum)! }),
-          order: q.order,
           where: allOf(conjuncts),
           conjuncts,
+          order: q.order,
+          ...(filterDecl[q.groupBy]!.domain === "text"
+            ? { valueKey: groupValueKeySql }
+            : {}),
           limit: q.limit,
           check: (value) => {
             if (!schema.safeParse(value).success) {

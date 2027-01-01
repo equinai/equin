@@ -8,7 +8,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
-import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
+import {
+  compareGroupValues,
+  type Filter,
+} from "@plugins/network/plugins/live/plugins/filter/core";
 import { siteMessageIdKind } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/core";
 import { siteMessages } from "@plugins/apps/plugins/deploy/plugins/site-messages/plugins/intake/server";
 import type { SiteMessageRow } from "../../core";
@@ -178,6 +181,20 @@ describe("the inbox window", () => {
         where: where(),
       }),
     ).toEqual([{ value: at(0).toISOString(), count: 3 }]);
+    for (const direction of ["asc", "desc"] as const) {
+      const groups = await readInboxGroups(t.db, DEPLOYMENT, {
+        groupBy: "verdict",
+        limit: 10,
+        order: ["value", direction],
+        where: where(),
+      });
+      expect(groups.length).toBeGreaterThan(1);
+      expect(groups).toEqual(
+        [...groups].sort((a, b) =>
+          compareGroupValues(a.value, b.value, direction),
+        ),
+      );
+    }
   });
 
   test("reads rows by id, through the composite row id", async () => {

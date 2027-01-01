@@ -41,7 +41,12 @@ import {
 import type { QueryDb } from "@plugins/network/plugins/live/plugins/query-resource/server";
 import { compileWindowQuery } from "@plugins/network/plugins/live/plugins/query-resource/server/testing";
 import { liveCollection } from "@plugins/network/plugins/live/core";
-import { and, or } from "@plugins/network/plugins/live/plugins/filter/core";
+import {
+  and,
+  compareGroups,
+  compareGroupValues,
+  or,
+} from "@plugins/network/plugins/live/plugins/filter/core";
 import { fieldsToZodObject, nullable } from "@plugins/fields/core";
 import { boolField } from "@plugins/fields/plugins/bool/plugins/config/core";
 import { intField } from "@plugins/fields/plugins/int/plugins/config/core";
@@ -465,13 +470,13 @@ describe("serveCollection — :groups", () => {
       specs.groups.loader(c.groups.groups.encode(q));
   }
 
-  test("counts per value, ordered count desc then value (code point), NULL its own group", async () => {
+  test("counts per value, ordered count desc then value (reading order), NULL its own group", async () => {
     const c = collection();
     await seed();
     expect(await loader(c)({ groupBy: "kind" })).toEqual([
       { value: "build", count: 3 },
       { value: "alert", count: 2 },
-      // Equal counts: code-point order ("A" < "z"), NULL last.
+      // Equal counts: the order the values are read in, NULL last.
       { value: "Alpha", count: 1 },
       { value: "zeta", count: 1 },
       { value: null, count: 1 },
@@ -564,6 +569,100 @@ describe("serveCollection — :groups", () => {
     expect(await read("asc", 3)).toEqual([build, none, zeta]);
   });
 
+  test("past 100 groups, in every order: a longer limit only appends, equal numbers by value", async () => {
+    const c = liveCollection(`test.live.pages-${seq++}`, {
+      fields: { ...SRC_LISTED, n: intField({ label: "N" }) },
+      carry: { fields: { id: textField(), name: textField() } },
+      id: "id",
+      sortable: ["name"],
+      default: { orderBy: [["name", "asc"]], limit: 2 },
+      maxLimit: 50,
+    });
+    // 250 kinds in mixed case, one to three rows each, most of them tied.
+    const kind = (i: number) =>
+      `${i % 2 ? "K" : "k"}${i % 7 === 0 ? "\u00e9" : "e"}${String((i * 37) % 250).padStart(3, "0")}`;
+    await put(
+      ...Array.from({ length: 250 }, (_, i) => i).flatMap((i) =>
+        Array.from({ length: (i % 3) + 1 }, (_, j) =>
+          row(`p${i}-${j}`, i % 11 === 0 ? i : 0, true, `p${i}`, kind(i)),
+        ),
+      ),
+      row("p-none", 5, true, "none", null),
+    );
+    const specs = compileCollection(c, {
+      from: srcT,
+      db: db as unknown as QueryDb,
+    });
+    for (const measure of ["count", "sum", "value"] as const) {
+      for (const direction of ["asc", "desc"] as const) {
+        const read = (limit: number) =>
+          specs.groups.loader(
+            c.groups.groups.encode({
+              groupBy: "kind",
+              sum: "n",
+              orderBy: [[measure, direction]],
+              limit,
+            }),
+          );
+        const all = await read(1000);
+        expect(all).toHaveLength(251);
+        expect(all).toEqual(
+          [...all].sort((a, b) => compareGroups(a, b, [measure, direction])),
+        );
+        for (const limit of [100, 200])
+          expect(await read(limit)).toEqual(all.slice(0, limit));
+      }
+    }
+  });
+
+  test("in value order, pages follow the reading order, the empty values last both ways", async () => {
+    const c = collection();
+    await seed();
+    await put(
+      row("i", 9, true, "i", "\u00c9clair"),
+      row("j", 10, true, "j", "echo"),
+      row("k", 11, true, "k", "  "),
+      row("l", 12, true, "l", "alpha"),
+    );
+    const values = async (
+      dir: "asc" | "desc",
+      limit = 50,
+    ): Promise<unknown[]> =>
+      (
+        await loader(c)({ groupBy: "kind", orderBy: [["value", dir]], limit })
+      ).map((g) => g.value);
+    const asc = [
+      "alert",
+      "Alpha",
+      "alpha",
+      "build",
+      "echo",
+      "\u00c9clair",
+      "zeta",
+      "  ",
+      null,
+    ];
+    expect(await values("asc")).toEqual(asc);
+    expect(await values("desc")).toEqual([
+      ...asc.slice(0, -2).reverse(),
+      "  ",
+      null,
+    ]);
+    // The same order the in-memory twin gives.
+    for (const dir of ["asc", "desc"] as const) {
+      expect(await values(dir)).toEqual(
+        [...asc].sort((a, b) => compareGroupValues(a, b, dir)),
+      );
+    }
+    // A longer limit only appends.
+    expect(await values("asc", 3)).toEqual(asc.slice(0, 3));
+    expect(
+      (
+        await loader(c)({ groupBy: "enabled", orderBy: [["value", "asc"]] })
+      ).map((g) => g.value),
+    ).toEqual([false, true]);
+  });
+
   test("the base where applies to every grouping", async () => {
     const c = collection();
     await seed();
@@ -573,8 +672,8 @@ describe("serveCollection — :groups", () => {
       await loader(c, eq(srcT.hidden, false))({ groupBy: "kind" }),
     ).toEqual([
       { value: "build", count: 2 },
-      { value: "Alpha", count: 1 },
       { value: "alert", count: 1 },
+      { value: "Alpha", count: 1 },
       { value: "zeta", count: 1 },
       { value: null, count: 1 },
     ]);

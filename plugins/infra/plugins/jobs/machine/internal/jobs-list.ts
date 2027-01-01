@@ -6,7 +6,10 @@ import {
   type SqlExecutable,
 } from "@plugins/database/plugins/sql-rows/core";
 import type { LiveCutKey } from "@plugins/network/plugins/live/core";
-import { filterSql } from "@plugins/network/plugins/live/plugins/filter/server";
+import {
+  filterSql,
+  groupOrderSql,
+} from "@plugins/network/plugins/live/plugins/filter/server";
 import { HoldClassSchema } from "../../core/hold";
 import { JobStateSchema, jobs, type JobRow } from "../../core/resources";
 import {
@@ -255,14 +258,10 @@ export function graphileJobReads(
     },
     async groups(q: JobsGroupQuery) {
       const target = GROUP_TARGETS[q.groupBy];
-      const [measure, direction] = q.order;
       const total =
         q.sum === undefined
           ? sql``
           : sql`, coalesce(sum(${FILTER_TARGETS[q.sum]}), 0)::float8 AS sum`;
-      const by = sql.raw(
-        `${measure === "sum" ? "3" : "count(*)"} ${direction === "desc" ? "DESC" : "ASC"}`,
-      );
       return executeRows(db, {
         label: "jobs.groups",
         row: GroupRowSchema,
@@ -270,7 +269,7 @@ export function graphileJobReads(
           FROM ${jobsRelation}
           WHERE ${whereSql(q.where)}
           GROUP BY 1
-          ORDER BY ${by}, 1 NULLS LAST
+          ORDER BY ${groupOrderSql(target, jobs.filterable[q.groupBy].domain, q.order)}
           LIMIT ${q.limit}`,
       });
     },

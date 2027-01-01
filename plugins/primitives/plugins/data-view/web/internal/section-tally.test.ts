@@ -49,6 +49,25 @@ describe("tallyOfSections", () => {
     expect(tallyWords(tally, SONGS)).toBe("31+ songs · 2+ groups");
   });
 
+  test("groups the server has not listed yet: the groups are a lower bound, the rows the total when known", () => {
+    const sections = [
+      section("a", { kind: "exact", n: 30 }),
+      section("b", { kind: "exact", n: 1 }),
+    ];
+    expect(
+      tallyWords(
+        tallyOfSections(sections, true, null, { rowsTotal: 3490 }),
+        SONGS,
+      ),
+    ).toBe("3,490 songs · 2+ groups");
+    expect(
+      tallyWords(
+        tallyOfSections(sections, true, null, { rowsTotal: null }),
+        SONGS,
+      ),
+    ).toBe("31+ songs · 2+ groups");
+  });
+
   test("one row is singular; grouped with no rows says zero groups", () => {
     expect(
       tallyWords(

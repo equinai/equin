@@ -5,7 +5,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
+import {
+  compareGroupValues,
+  LIST_MAX,
+  type Filter,
+} from "@plugins/network/plugins/live/plugins/filter/core";
 import type {
   LiveCollection,
   LiveGroup,
@@ -49,7 +53,7 @@ const LOADING: FieldOptionsResult = { status: "loading" };
  * count change never moves an option under the cursor, and a new value is
  * inserted in place.
  *
- * Complete or loud: a grouping that came back FULL at `maxLimit` may have more
+ * Complete or loud: a grouping that came back FULL at its limit may have more
  * values than it returned, so it is refused (the error arm) — a facet missing
  * values would offer a filter that cannot pick them.
  */
@@ -75,7 +79,7 @@ export function facetOptionsResult(
     case "ready": {
       const options: FieldOption[] = checked.data
         .flatMap((g) => (g.value === null ? [] : [String(g.value)]))
-        .sort((a, b) => a.localeCompare(b))
+        .sort((a, b) => compareGroupValues(a, b, "asc"))
         .map((value) => ({ value, label: value }));
       return { status: "ready", options };
     }
@@ -145,7 +149,9 @@ function FacetRead(props: {
   onResult: (readKey: string, result: FieldOptionsResult) => void;
 }): ReactNode {
   const { collection, column, where, readKey, onResult } = props;
-  const maxLimit = collection.groups.groups.maxLimit;
+  // Not the grouping's own (larger) bound: an option list feeds one `in`
+  // filter, which takes at most `LIST_MAX` values.
+  const maxLimit = LIST_MAX;
   const read = useLive(collection, {
     groupBy: column,
     ...(where === undefined

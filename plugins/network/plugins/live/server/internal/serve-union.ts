@@ -11,6 +11,7 @@ import {
 } from "@plugins/network/plugins/live/plugins/filter/core";
 import {
   filterSql,
+  groupValueKeySql,
   readingKeySql,
 } from "@plugins/network/plugins/live/plugins/filter/server";
 import {
@@ -816,9 +817,12 @@ export function compileUnion<
         return {
           groupBy: q.groupBy,
           ...(q.sum === undefined ? {} : { sum: q.sum }),
-          order: q.order,
           arms: prune(q.where),
           whereOf: (kind) => whereIn(q.where, kind),
+          order: q.order,
+          ...(filterDecl[q.groupBy]!.domain === "text"
+            ? { valueKey: groupValueKeySql }
+            : {}),
           limit: q.limit,
           now: q.now ?? null,
           check: (value) => {

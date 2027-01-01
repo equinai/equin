@@ -3,12 +3,12 @@ import {
   decodeFilter,
   encodeFilter,
   filterColumns,
-  LIST_MAX,
   type Filter,
   type Filterable,
 } from "@plugins/network/plugins/live/plugins/filter/core";
 import {
   LIVE_GROUP_DEFAULT_LIMIT,
+  LIVE_GROUP_MAX_LIMIT,
   type LiveCountParams,
   type LiveDecodedCountQuery,
   type LiveDecodedGroupQuery,
@@ -161,6 +161,7 @@ const GROUP_PARAM_KEYS = new Set([
 const GROUP_MEASURES: ReadonlySet<unknown> = new Set<LiveGroupMeasure>([
   "count",
   "sum",
+  "value",
 ]);
 /** The order of a grouping naming none: the largest groups first. */
 const DEFAULT_GROUP_ORDER: LiveGroupOrder[0] = ["count", "desc"];
@@ -653,8 +654,8 @@ export function createLiveQueryCodec<C extends string, S extends string>(
 
   // ── Grouping queries ───────────────────────────────────────────────
   // Same discipline as the window: canonical encode, strict decode. The group
-  // limit is bounded by `LIST_MAX` rather than the collection's `maxLimit` — a
-  // picked set of groups must still fit one `in` filter.
+  // limit is bounded by `LIVE_GROUP_MAX_LIMIT` rather than the collection's
+  // `maxLimit`, which bounds rows.
 
   const checkGroupLimit = (
     limit: number,
@@ -663,8 +664,8 @@ export function createLiveQueryCodec<C extends string, S extends string>(
     if (!Number.isSafeInteger(limit) || limit <= 0) {
       onFail(`group limit must be a positive integer, got ${limit}`);
     }
-    if (limit > LIST_MAX) {
-      onFail(`group limit ${limit} exceeds ${LIST_MAX}`);
+    if (limit > LIVE_GROUP_MAX_LIMIT) {
+      onFail(`group limit ${limit} exceeds ${LIVE_GROUP_MAX_LIMIT}`);
     }
     return limit;
   };
@@ -724,7 +725,7 @@ export function createLiveQueryCodec<C extends string, S extends string>(
       (rule[1] !== "asc" && rule[1] !== "desc")
     ) {
       onFail(
-        `a grouping is ordered by one of its own numbers — [["count" | "sum", "asc" | "desc"]], got ${JSON.stringify(orderBy)}`,
+        `a grouping is ordered by its count, its sum or its value — [["count" | "sum" | "value", "asc" | "desc"]], got ${JSON.stringify(orderBy)}`,
       );
     }
     const [measure, direction] = rule as unknown as LiveGroupOrder[0];

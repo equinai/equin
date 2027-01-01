@@ -15,12 +15,12 @@ import {
   type WindowQueryResourceContract,
 } from "@plugins/network/plugins/live/plugins/query-resource/core";
 import {
-  LIST_MAX,
   type Filterable,
   type FilterScalar,
 } from "@plugins/network/plugins/live/plugins/filter/core";
 import {
   LIVE_GROUP_DEFAULT_LIMIT,
+  LIVE_GROUP_MAX_LIMIT,
   type LiveCountParams,
   type LiveDecodedCountQuery,
   type LiveDecodedGroupQuery,
@@ -155,11 +155,11 @@ export type LiveWindowDescriptor<Row, F, S extends string> = Omit<
 export interface LiveGroupCodec<F> {
   /** Groups a grouping query returns when it names no `limit`. */
   defaultLimit: number;
-  /** No grouping query returns more groups than this (the filter language's `LIST_MAX`). */
+  /** No grouping query returns more groups than this ({@link LIVE_GROUP_MAX_LIMIT}). */
   maxLimit: number;
   /**
    * Canonical encode. Throws on a non-groupable `groupBy`, a bad `where`, a
-   * limit above max, or an `orderBy`. `groupBy` / `where` may name a column
+   * limit above max, or a bad `orderBy`. `groupBy` / `where` may name a column
    * of a set the query brings (`columns`).
    */
   encode: <Cols = never>(
@@ -882,7 +882,7 @@ export type LiveFieldsForm<W, Al, S extends string, Cn, R> = [W] extends [
  * membership: explicit ids) and `${key}:groups` (a filterable column's values
  * with counts) — and, declared `count: true`, `${key}:count` (how many rows
  * match a `where`). Bounded by construction: a default limit and a `maxLimit` are
- * required, and a grouping query is capped at `LIST_MAX` groups.
+ * required, and a grouping query is capped at `LIVE_GROUP_MAX_LIMIT` groups.
  *
  * Declared WITHOUT `default` (and so without `sortable` / `maxLimit` /
  * `filterable` / `preload`), it is lookup-only and mints `${key}:rows` alone —
@@ -1761,7 +1761,7 @@ function fullCollection<Row, F, S extends string>(
   };
   const groupCodec: LiveGroupCodec<F> = {
     defaultLimit: LIVE_GROUP_DEFAULT_LIMIT,
-    maxLimit: LIST_MAX,
+    maxLimit: LIVE_GROUP_MAX_LIMIT,
     encode: codec.encodeGroups,
     decode: codec.decodeGroups,
   };

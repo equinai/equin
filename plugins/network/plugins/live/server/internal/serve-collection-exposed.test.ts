@@ -333,14 +333,18 @@ describe("exposed columns — the window", () => {
     expect(await specs.groups.loader(params)).toEqual([
       { value: "main", count: 3 },
     ]);
-    // The COALESCE (its default bound once) is selected and named by its
-    // ordinal — a second rendering would bind a second `$n`.
+    // The COALESCE (its default bound once) is selected and grouped by its
+    // ordinal — a second rendering would bind a second `$n`; the order reads
+    // it only through an aggregate.
     const grouping = calls.find((q) => q.sql.includes("count(*)"))!;
     expect(grouping.sql).toContain(
       'select COALESCE("xp_tasks_ext_track"."track", $1), count(*)',
     );
     expect(grouping.sql).toContain(
-      "group by 1 order by count(*) DESC, 1 ASC NULLS LAST",
+      "group by 1 order by count(*) DESC, CASE WHEN (min(COALESCE(",
+    );
+    expect(grouping.sql).toContain(
+      "END ASC NULLS LAST, 1 ASC NULLS LAST limit",
     );
     const count = c.count.count.encode({
       where: { [COST]: { gt: 0 } },

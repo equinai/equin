@@ -15,8 +15,10 @@ import type {
   LiveGroupOrder,
   LiveOrderBy,
 } from "@plugins/network/plugins/live/core";
-import { useLive } from "@plugins/network/plugins/live/web";
-import type { ResourceResult } from "@plugins/network/plugins/live/plugins/live-state/web";
+import {
+  useLive,
+  type LiveListResult,
+} from "@plugins/network/plugins/live/web";
 import type {
   DataViewPaging,
   DataViewSectionIdentity,
@@ -33,6 +35,7 @@ import { useLivePagesPaging } from "./use-live-pages-paging";
 import { bucketIdentity } from "./bucket-identity";
 import { NULL_GROUP_KEY, nullGroupLabel } from "./use-data-view-sections";
 import { compareGroups } from "./sort-sections";
+import { knownOptions } from "./identity-grouping";
 
 // A live source grouped by a groupable column, server-sectioned
 // (research/2026-10-08-primitives-data-view-live-server-sections.md): ONE
@@ -61,15 +64,100 @@ type GroupsCollection = LiveCollection<
   string
 >;
 
-export type GroupsResult = ResourceResult<readonly LiveGroup<unknown>[]>;
+export type GroupsResult = LiveListResult<LiveGroup<unknown>>;
+
+/** How many groups a sectioned view asks for first, and adds each time its end is reached. */
+export const GROUPS_PAGE = 100;
+
+/** What the groups read asks, and how its answer is laid out. */
+export interface GroupsAsk {
+  /** The server's order, and the column it totals for it; no order: its default (count descending). */
+  ordering: { sum?: string; orderBy?: LiveGroupOrder };
+  /** How many groups to ask for first. */
+  first: number;
+  /** The order the page puts the answer in; `null`: it comes in the order the sections are drawn in. */
+  arrange: GroupSort | null;
+}
+
+interface GroupsAskOf {
+  grouping: FieldGrouping;
+  field: FieldDef<unknown>;
+  /** Which end the sections read their own order from. */
+  direction: "asc" | "desc";
+  facet: boolean;
+  sort: GroupSort | undefined;
+  /** The column an order by total sums. */
+  totalColumn: string | null;
+}
 
 /**
- * The server's groups as the sections a view lists, in the order an in-memory
- * DataView would show them: each group's bucket from the field type's own
- * grouping (key, label and ordinal identical to grouping the rows in memory),
- * ordered by the ordinal read from `direction`'s end — or by the view's chosen
- * group order (`sort`), ties in that own order — never the server's count
- * order as it comes, and the one "None" last. A NULL group, and for a text column a
+ * How a grouping's groups are read a page at a time, in the view's order of
+ * them: their own (`ownOrder`), or the one chosen (`sort`, `GroupByRule.sort`).
+ *
+ * An order the SERVER knows — the values', the number of items, a total — is
+ * asked of it, equal numbers by value: a page only ever lands after the
+ * sections already there.
+ *
+ * An order only the PAGE knows — a tag tree, an enum's options, a
+ * `valueOrder`, or the words options rename the values to — has no spelling
+ * the server could page by. But the page then holds the whole list of values
+ * that can be named, so it asks for as many groups at once (and None, in whole
+ * pages) and puts them in order itself. So are they when ordered by a number,
+ * equal ones then standing in their own order. Only while the column holds
+ * values no option names can a later page land above the reader, where its
+ * order says. With nothing named, the sections are in the order of the values.
+ *
+ * A `facet`'s options are no such order: they are the column's own values,
+ * read back as another grouping (at most `LIST_MAX` of them), so its sections
+ * stand in the order of the values too.
+ */
+export function groupsAsk(args: GroupsAskOf): GroupsAsk {
+  const { grouping, field, direction, facet, sort, totalColumn } = args;
+  const options = knownOptions(field).length;
+  const valueOrder = field.valueOrder?.length ?? 0;
+  // Alphabetical is by the words the options give the values (a facet's too).
+  const byLabel = sort?.by === "label" && options > 0;
+  const named = Math.max(facet && !byLabel ? 0 : options, valueOrder);
+  const ownIsValue = grouping.ownOrder(field) === "value" || named === 0;
+  const pageOnly = byLabel || (!ownIsValue && sort?.by !== "label");
+  const ordering = ((): GroupsAsk["ordering"] => {
+    switch (sort?.by) {
+      case "count":
+        return { orderBy: [["count", sort.direction]] };
+      case "total":
+        if (totalColumn === null) {
+          throw new Error(
+            `[data-view] no column of this live source totals "${sort.fieldId}".`,
+          );
+        }
+        return { sum: totalColumn, orderBy: [["sum", sort.direction]] };
+      case "label":
+        return pageOnly ? {} : { orderBy: [["value", sort.direction]] };
+      case "field":
+      case undefined:
+        return pageOnly ? {} : { orderBy: [["value", direction]] };
+    }
+  })();
+  return pageOnly
+    ? {
+        ordering,
+        // Past the values named and the two empty ones (NULL, blank text): an
+        // answer as long as its limit could have more.
+        first: Math.ceil((named + 3) / GROUPS_PAGE) * GROUPS_PAGE,
+        arrange: sort ?? { by: "field", direction },
+      }
+    : { ordering, first: GROUPS_PAGE, arrange: null };
+}
+
+/**
+ * The server's groups as the sections a view lists: each group's bucket from
+ * the field type's own grouping (key, label and ordinal identical to grouping
+ * the rows in memory), as they came — the read asked for the view's order, and
+ * ranking a page of them again could disagree with where the next page lands —
+ * or put in order here (`GroupsAsk.arrange`): by the ordinal read from
+ * `direction`'s end, then by the chosen order over it. The one "None" is last,
+ * and only once every group is there (`whole`): one drawn before would leave
+ * the next page to land above it. A NULL group, and for a text column a
  * blank one, IS "None" (the filter language's `isEmpty`, which is also what
  * that section's own read selects), so a blank value never gets a section
  * that duplicates None's rows.
@@ -87,11 +175,14 @@ export function serverSections(
     now: number;
     format: DateFormatter;
     direction: "asc" | "desc";
-    /** The chosen group order these groups were read for (`GroupByRule.sort`). */
-    sort?: GroupSort;
+    /** The order to put them in here; `null`: as they came (`GroupsAsk.arrange`). */
+    arrange: GroupSort | null;
+    /** Every group of the list is in `groups` — or as many as a list shows. */
+    whole: boolean;
   },
 ): ServerSection[] {
-  const { field, grouping, column, now, format, direction, sort } = ctx;
+  const { field, grouping, column, now, format, direction, arrange, whole } =
+    ctx;
   const isNone = (value: unknown) =>
     value === null ||
     filterDomains[column.domain].isEmpty(value as string | number | boolean);
@@ -134,16 +225,18 @@ export function serverSections(
       count: group.count,
       value,
       seq,
-      total: totalOf(group, sort),
+      total: arrange === null ? 0 : totalOf(group, arrange),
     });
   });
   const dir = direction === "desc" ? -1 : 1;
-  sections.sort((a, b) => (a.order - b.order) * dir || a.seq - b.seq);
-  if (sort !== undefined) sections.sort(compareGroups(sort));
+  if (arrange !== null) {
+    sections.sort((a, b) => (a.order - b.order) * dir || a.seq - b.seq);
+    sections.sort(compareGroups(arrange));
+  }
   const ordered: ServerSection[] = sections.map(
     ({ seq: _seq, total: _total, ...s }) => s,
   );
-  if (noneCount > 0) {
+  if (noneCount > 0 && whole) {
     ordered.push({
       key: NULL_GROUP_KEY,
       label: nullGroupLabel(field),
@@ -156,11 +249,8 @@ export function serverSections(
 }
 
 /** A group's total, which a read ordered by one always asked for. */
-function totalOf(
-  group: LiveGroup<unknown>,
-  sort: GroupSort | undefined,
-): number {
-  if (sort?.by !== "total") return 0;
+function totalOf(group: LiveGroup<unknown>, sort: GroupSort): number {
+  if (sort.by !== "total") return 0;
   if (group.sum === undefined) {
     throw new Error(
       `[data-view] the groups are ordered by the total of "${sort.fieldId}", but were read without it.`,
@@ -169,26 +259,13 @@ function totalOf(
   return group.sum;
 }
 
-/**
- * How the groups are asked for a chosen order. The sections' own order (and
- * the alphabetical one) is worked out here, over every group, so the server
- * keeps the biggest ones when there are more than it lists; an order by a
- * number is the server's too, so the ones it keeps are the first in it.
- */
-export function groupsQueryOf(
-  sort: GroupSort | undefined,
-  totalColumn: string | null,
-): { sum?: string; orderBy?: LiveGroupOrder } {
-  if (sort?.by === "count") return { orderBy: [["count", sort.direction]] };
-  if (sort?.by === "total") {
-    if (totalColumn === null) {
-      throw new Error(
-        `[data-view] no column of this live source totals "${sort.fieldId}".`,
-      );
-    }
-    return { sum: totalColumn, orderBy: [["sum", sort.direction]] };
-  }
-  return {};
+/** What a groups read full at its maximum leaves out: the last in the order asked. */
+export function groupsTruncatedHint(ordering: GroupsAsk["ordering"]): string {
+  const [measure, direction] = ordering.orderBy?.[0] ?? ["count", "desc"];
+  if (measure === "value")
+    return "search or narrow the filter to see the other groups";
+  const size = direction === "desc" ? "smallest" : "largest";
+  return `${measure === "sum" ? `the groups with the ${size} totals` : `the ${size} groups`} are not listed; narrow the filter to see them`;
 }
 
 /**
@@ -216,25 +293,31 @@ export function sectionWhere(
   return filter;
 }
 
-/** One grouping read (renders nothing), its result reported up under `readKey`. */
+/**
+ * One grouping read (renders nothing), its result reported up under `readKey`.
+ * It grows by its result's own `loadRows`.
+ */
 export function GroupsRead(props: {
   source: LiveDataSource<unknown>;
   column: string;
   where: Filter | undefined;
-  /** What an order by number asks of the read (`groupsQueryOf`). */
-  ordering: { sum?: string; orderBy?: LiveGroupOrder };
+  /** The order the groups are asked in (`GroupsAsk.ordering`). */
+  ordering: GroupsAsk["ordering"];
   /** The exposed column sets the grouped and totalled columns and `where` name (by wire name). */
   columns: readonly LiveColumnsDeclaration[];
+  /** How many groups to ask for before any growth. */
+  limit: number;
   readKey: string;
   onResult: (readKey: string, result: GroupsResult) => void;
 }): ReactNode {
-  const { source, column, where, ordering, columns, readKey, onResult } = props;
+  const { source, column, where, ordering, limit, columns, readKey, onResult } =
+    props;
   const collection = source.collection as unknown as GroupsCollection;
   const read = useLive(collection, {
     groupBy: column,
     ...(where === undefined ? {} : { where }),
     ...ordering,
-    limit: collection.groups.groups.maxLimit,
+    limit,
     ...(columns.length > 0 ? { columns } : {}),
   });
   useEffect(() => onResult(readKey, read), [onResult, readKey, read]);

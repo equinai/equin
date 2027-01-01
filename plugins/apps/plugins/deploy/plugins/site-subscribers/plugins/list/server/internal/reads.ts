@@ -11,7 +11,10 @@ import type {
   LiveKeyDirection,
 } from "@plugins/network/plugins/live/core";
 import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
-import { filterSql } from "@plugins/network/plugins/live/plugins/filter/server";
+import {
+  filterSql,
+  groupOrderSql,
+} from "@plugins/network/plugins/live/plugins/filter/server";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { siteSubscriberIdKind } from "@plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/intake/core";
 import { siteSubscribers } from "@plugins/apps/plugins/deploy/plugins/site-subscribers/plugins/intake/server";
@@ -232,18 +235,7 @@ export async function readListRows(
   return rows.map((r) => toRow(deploymentId, r));
 }
 
-/** A grouping's order: by count — no field of a subscriber is a number to total. */
-function groupOrderSql(q: GroupQuery): SQL {
-  const [measure, direction] = q.order;
-  if (measure !== "count") {
-    throw new Error(
-      `deploy-site-subscribers.list: a grouping is ordered by count, not ${measure}`,
-    );
-  }
-  return direction === "desc" ? desc(count()) : asc(count());
-}
-
-/** A deployment's subscribers grouped by one field: by count, then value. */
+/** A deployment's subscribers grouped by one field, in the query's order. */
 export function readListGroups(
   tx: Reader,
   deploymentId: string,
@@ -260,7 +252,13 @@ export function readListGroups(
     .from(siteSubscribers)
     .where(whereSql(deploymentId, q.where))
     .groupBy(target)
-    .orderBy(groupOrderSql(q), sql`1 NULLS LAST`)
+    .orderBy(
+      groupOrderSql(
+        target,
+        siteSubscribersList.filterable[q.groupBy].domain,
+        q.order,
+      ),
+    )
     .limit(q.limit);
 }
 

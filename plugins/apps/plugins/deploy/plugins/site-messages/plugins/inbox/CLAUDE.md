@@ -130,6 +130,7 @@ search, count, groups, `:rows`, an unscoped read refused).
     - `infra/entity-extensions.defineExtension`
     - `network/live.serveCollection`
     - `network/live/filter.filterSql`
+    - `network/live/filter.groupOrderSql`
   - DB schema: `plugins/apps/plugins/deploy/plugins/site-messages/plugins/inbox/server/internal/tables.ts`
   - Entity extension of: `apps/deploy/deployments` (table `deploy_deployments_ext_messages_seen`)
   - Resources:

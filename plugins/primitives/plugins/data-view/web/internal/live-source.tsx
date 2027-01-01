@@ -57,13 +57,16 @@ import {
   type ResolveOperatorSet,
 } from "./live-fields";
 import {
-  groupsQueryOf,
+  GROUPS_PAGE,
   GroupsRead,
+  groupsAsk,
+  groupsTruncatedHint,
   SectionRead,
   sectionFirstPageRows,
   sectionLoadingPaging,
   sectionWhere,
   serverSections,
+  type GroupsAsk,
   type GroupsResult,
   type SectionQuery,
   type SectionReport,
@@ -168,8 +171,14 @@ export interface FlatSourceView<TRow> extends SourceViewBase<TRow> {
 export interface SectionedSourceView<TRow> extends SourceViewBase<TRow> {
   kind: "sectioned";
   sections: readonly DataViewDeclaredSection<TRow>[];
-  /** The groups read as the body's footer: it never pages, and says when it is full. */
+  /** The groups read as the body's footer: its next page of groups, or that it is full. */
   groupsPaging: DataViewPaging<TRow>;
+  /**
+   * How many rows all the groups hold together, the ones not loaded included —
+   * asked only while some are not (the loaded ones' counts sum to it
+   * otherwise); `null` = not known.
+   */
+  rowsTotal: number | null;
   /** The reads behind it — the body renders this node (it draws nothing). */
   readers: ReactNode;
 }
@@ -625,8 +634,8 @@ export function useLiveSource<TRow>(args: {
 
   // The total, when cheap: a collection declared `count: true`, read over the
   // source's scope and the view's filter — under a search it is not read, and
-  // the counts stay lower bounds. A sectioned view reads none: its sections'
-  // counts are the groups read's.
+  // the counts stay lower bounds. A sectioned view reads one only while some
+  // of its groups are not loaded: once all are, their counts sum to it.
   const counted =
     source && source.collection.count !== null
       ? // Its query is the lowered one, in the filter language (an open
@@ -640,7 +649,10 @@ export function useLiveSource<TRow>(args: {
   const totalWhere =
     counted !== null &&
     lowering.kind === "ok" &&
-    lowering.grouped.kind === "rows"
+    (lowering.grouped.kind === "rows" ||
+      (sectioned !== null &&
+        !sectioned.loading &&
+        !sectioned.groupsPaging.complete))
       ? lowering.totalWhere
       : null;
   const total = useLive(
@@ -790,9 +802,17 @@ export function useLiveSource<TRow>(args: {
     ],
   );
 
+  const sectionedView = useMemo(
+    () =>
+      sectioned === null || totalWhere === null
+        ? sectioned
+        : { ...sectioned, rowsTotal: totalCount },
+    [sectioned, totalWhere, totalCount],
+  );
+
   if (!source) return null;
   if (errorView !== null) return errorView;
-  if (sectioned !== null) return sectioned;
+  if (sectionedView !== null) return sectionedView;
   return flatView;
 }
 
@@ -864,7 +884,7 @@ interface SectionedLowering<TRow> {
  *   re-reads it (same `resetKey`), so typing never flashes the skeleton — and
  *   while another order of the groups does: `resetKey` does not say it, so the
  *   sections, their rows and their reads all stay, and only the groups are
- *   asked again (by number) and moved;
+ *   asked again and moved;
  * - a section is ACTIVE once its footer asked for its first page (it was
  *   expanded and came into view) and while it is not collapsed — the latch
  *   resets when the query does (`resetKey`). An inactive section reads
@@ -885,42 +905,79 @@ function useSectionedReads<TRow>(args: {
   const foldsHeads = lowering?.foldsHeads ?? false;
   const format = useDateFormatter();
   const resetKey = lowering?.resetKey ?? null;
+  // Groups in the order of options still being read: nothing is asked until
+  // that order is known — one asked before would be drawn, and then jump.
+  const groupedField = lowering?.grouped.field;
+  const optionsPending =
+    groupedField?.optionOrder === "manual" &&
+    groupedField.options === undefined &&
+    groupedField.optionsResult?.status === "loading";
+  const ask = useMemo(
+    () =>
+      lowering === null || optionsPending
+        ? null
+        : groupsAsk({
+            grouping: lowering.grouped.grouping,
+            field: lowering.grouped.field as FieldDef<unknown>,
+            direction: lowering.grouped.direction,
+            facet:
+              source?.facets.includes(lowering.grouped.column.name) ?? false,
+            sort: lowering.grouped.sort,
+            totalColumn: lowering.grouped.total?.name ?? null,
+          }),
+    [lowering, source, optionsPending],
+  );
   // What the groups read is OF — the column and the whole `where`, search
   // included —, the query (minus search) it belongs to, and the order it was
-  // asked for: an answer is drawn in ITS order, never in one it cannot say
-  // (a total it did not read). A report under
-  // another key is a previous read's.
+  // asked for and is put in: an answer is drawn in ITS order, never in one it
+  // cannot say (a total it did not read). A report under another key is a
+  // previous read's.
   const groupsKey =
-    lowering === null
+    lowering === null || ask === null
       ? null
       : JSON.stringify([
           lowering.grouped.column.name,
           lowering.where ?? null,
           lowering.resetKey,
-          lowering.grouped.sort ?? null,
+          ask.ordering,
+          ask.arrange,
         ] satisfies GroupsKey);
 
   const [groups, setGroups] = useState<{
     key: string | null;
     result: GroupsResult | null;
-    /** The last ready answer, and the query (minus search) it answered. */
+    /** The last ready answer, the query (minus search) it answered, and the order it is put in (`GroupsAsk.arrange`). */
     lastReady: {
       resetKey: string;
-      sort: GroupSort | null;
+      arrange: GroupSort | null;
       result: GroupsReady;
+      /** Nothing was left to load: every group was there, or as many as a list shows. */
+      whole: boolean;
     } | null;
-  }>({ key: null, result: null, lastReady: null });
+    /** The failure is a next page's (it was growing), not the groups' already drawn. */
+    growthFailed: boolean;
+  }>({ key: null, result: null, lastReady: null, growthFailed: false });
   const onGroups = useCallback(
     (key: string, result: GroupsResult) =>
       setGroups((prev) => {
-        const [, , reset, sort] = JSON.parse(key) as GroupsKey;
+        const [, , reset, , arrange] = JSON.parse(key) as GroupsKey;
         return {
           key,
           result,
           lastReady:
             result.status === "ready"
-              ? { resetKey: reset, sort, result }
+              ? {
+                  resetKey: reset,
+                  arrange,
+                  result,
+                  whole: !result.canGrow && !result.growing,
+                }
               : prev.lastReady,
+          growthFailed:
+            result.status === "error" &&
+            prev.key === key &&
+            (prev.growthFailed ||
+              (prev.result?.status === "ready" && prev.result.growing)),
         };
       }),
     [],
@@ -952,6 +1009,11 @@ function useSectionedReads<TRow>(args: {
     activated.query === queryHash && queryHash !== null
       ? (activated.rows ?? NO_GROWTH)
       : NO_GROWTH;
+  // How many groups were loaded, under this query (`sectionsRead`).
+  const keptGroups =
+    activated.query === queryHash && queryHash !== null
+      ? (activated.groups ?? 0)
+      : 0;
 
   const [reports, setReports] = useState<
     ReadonlyMap<string, { resetKey: string; report: SectionReport<unknown> }>
@@ -1002,21 +1064,53 @@ function useSectionedReads<TRow>(args: {
   const showsCurrent =
     lastReady === null || (current !== null && current.status !== "loading");
   const shown: GroupsResult | null = showsCurrent ? current : lastReady.result;
-  const shownSort =
-    (showsCurrent ? lowering?.grouped.sort : lastReady.sort) ?? undefined;
+  const arrange = showsCurrent ? (ask?.arrange ?? null) : lastReady.arrange;
+  // A read that failed over groups it had already answered (a next page, a
+  // refresh) keeps them drawn: the failure is said beside them (`groupsPaging`).
+  const shownGroups =
+    shown?.status === "ready"
+      ? shown.data
+      : shown?.status === "error"
+        ? (shown.stale ?? null)
+        : null;
+
+  const maxGroups = source?.collection.groups.groups.maxLimit ?? 0;
+  const growthFailed = groups.growthFailed;
+  // Of the groups drawn: a failed read keeps those of the last answer.
+  const groupsWhole =
+    shown?.status === "ready"
+      ? !shown.canGrow && !shown.growing
+      : (lastReady?.whole ?? false);
+
+  // Keep how many groups were loaded (`sectionsRead`), in whole pages, past
+  // the first — never fewer than before: a group leaving is no reason to ask
+  // for a shorter list.
+  const loadedGroups = shownGroups?.length ?? 0;
+  const firstGroups = ask?.first ?? null;
+  useEffect(() => {
+    if (queryHash === null || firstGroups === null) return;
+    if (loadedGroups <= firstGroups) return;
+    const pages = Math.ceil(loadedGroups / GROUPS_PAGE) * GROUPS_PAGE;
+    setActivated((prev) => {
+      if (prev.query !== queryHash)
+        return { query: queryHash, keys: [], groups: pages };
+      return (prev.groups ?? 0) >= pages ? prev : { ...prev, groups: pages };
+    });
+  }, [loadedGroups, firstGroups, queryHash, setActivated]);
 
   const declared = useMemo(() => {
-    if (lowering === null || shown?.status !== "ready") return null;
-    return serverSections(shown.data, {
+    if (lowering === null || shownGroups === null) return null;
+    return serverSections(shownGroups, {
       field: lowering.grouped.field as FieldDef<unknown>,
       grouping: lowering.grouped.grouping,
       column: lowering.grouped.column,
       now,
       format,
       direction: lowering.grouped.direction,
-      ...(shownSort === undefined ? {} : { sort: shownSort }),
+      arrange,
+      whole: groupsWhole,
     });
-  }, [lowering, shown, shownSort, now, format]);
+  }, [lowering, arrange, groupsWhole, shownGroups, now, format]);
 
   // Each declared section's query (stable per section while the query is).
   const queries = useMemo(() => {
@@ -1083,38 +1177,61 @@ function useSectionedReads<TRow>(args: {
   }, [declared, active, reports, resetKey, activate, source, grownRows]);
 
   const rows = useMemo(() => sections.flatMap((s) => s.rows), [sections]);
-  const full =
-    shown?.status === "ready" &&
-    source !== undefined &&
-    shown.data.length >= source.collection.groups.groups.maxLimit;
-  const truncatedHint = groupsTruncatedHint(shownSort);
-  const groupsPaging = useMemo(
-    (): DataViewPaging<TRow> => ({
-      ...(NOT_PAGING as DataViewPaging<TRow>),
-      complete: !full,
+  const truncatedHint = groupsTruncatedHint(ask?.ordering ?? {});
+  const groupsPaging = useMemo((): DataViewPaging<TRow> => {
+    const paging = NOT_PAGING as DataViewPaging<TRow>;
+    if (shown === null || shown.status === "loading") return paging;
+    if (shown.status === "error") {
+      const retry = () => void shown.refetch();
+      return growthFailed
+        ? { ...paging, stalled: { retry } }
+        : {
+            ...paging,
+            notices: [
+              {
+                key: "dv-groups",
+                afterRowId: null,
+                error: shown.error,
+                retry,
+              },
+            ],
+          };
+    }
+    const full = shown.data.length >= maxGroups;
+    const complete = groupsWhole && !full;
+    // The last answer to another search, drawn until this one's lands: whole
+    // or not as it was, but nothing to grow.
+    if (shown !== current) return { ...paging, complete };
+    return {
+      ...paging,
+      canGrow: shown.canGrow,
+      growing: shown.growing,
+      loadMore: () => shown.loadRows(GROUPS_PAGE),
+      complete,
       truncated: full ? { hint: truncatedHint } : false,
-    }),
-    [full, truncatedHint],
-  );
+    };
+  }, [shown, current, growthFailed, groupsWhole, maxGroups, truncatedHint]);
 
   const loading = shown === null || shown.status === "loading";
-  const readError = shown?.status === "error" ? shown : null;
+  const readError =
+    shown?.status === "error" && shown.stale === undefined ? shown : null;
   const waiting = shown?.status === "loading" ? (shown.waiting ?? null) : null;
   // The reads and the answer keep their identity while what they say does
   // not change (see `useLiveSource`).
   const readers = useMemo(
     () =>
-      lowering === null || source === undefined || groupsKey === null ? null : (
+      lowering === null ||
+      source === undefined ||
+      groupsKey === null ||
+      ask === null ? null : (
         <>
           <GroupsRead
             source={source as LiveDataSource<unknown>}
             column={lowering.grouped.column.name}
             where={lowering.where}
-            ordering={groupsQueryOf(
-              lowering.grouped.sort,
-              lowering.grouped.total?.name ?? null,
-            )}
             columns={lowering.groupsColumns}
+            ordering={ask.ordering}
+            limit={Math.min(maxGroups, Math.max(ask.first, keptGroups))}
             readKey={groupsKey}
             onResult={onGroups}
           />
@@ -1135,6 +1252,9 @@ function useSectionedReads<TRow>(args: {
       lowering,
       source,
       groupsKey,
+      ask,
+      maxGroups,
+      keptGroups,
       onGroups,
       active,
       queries,
@@ -1148,6 +1268,7 @@ function useSectionedReads<TRow>(args: {
       rows,
       sections,
       groupsPaging,
+      rowsTotal: null,
       readers,
       loading,
       error: null,
@@ -1168,7 +1289,7 @@ function useSectionedReads<TRow>(args: {
       foldsHeads,
     ],
   );
-  if (lowering === null || source === undefined || groupsKey === null) {
+  if (lowering === null || source === undefined) {
     return null;
   }
   return view;
@@ -1195,6 +1316,9 @@ type GroupsReady = Extract<GroupsResult, { status: "ready" }>;
  * first page is shorter than the one the offset was saved over, so the same
  * offset showed rows further on (task-1797771756-5ceb38). Its read grows
  * back to it on mount (`SectionRead`'s `reach`), its room held meanwhile.
+ *
+ * `groups` is how many groups had been loaded (only past the first page), for
+ * the same reason: a list mounted again asks for that many at once.
  */
 const sectionsRead = defineKept({
   owner: "data-view.sections-read",
@@ -1203,6 +1327,7 @@ const sectionsRead = defineKept({
     query: z.number().nullable(),
     keys: z.array(z.string()),
     rows: z.record(z.string(), z.number()).optional(),
+    groups: z.number().optional(),
   }),
 });
 const NO_GROWTH: Readonly<Record<string, number>> = {};
@@ -1210,6 +1335,7 @@ const NONE_READ: {
   query: number | null;
   keys: string[];
   rows?: Record<string, number>;
+  groups?: number;
 } = {
   query: null,
   keys: [],
@@ -1238,19 +1364,10 @@ type GroupsKey = [
   column: string,
   where: Filter | null,
   resetKey: string,
-  sort: GroupSort | null,
+  ordering: GroupsAsk["ordering"],
+  arrange: GroupSort | null,
 ];
 
-/** Which groups a full groups read leaves out: the last in the order asked. */
-function groupsTruncatedHint(sort: GroupSort | undefined): string {
-  const missing =
-    sort?.by === "total"
-      ? `the groups with the ${sort.direction === "desc" ? "smallest" : "largest"} totals`
-      : sort?.by === "count" && sort.direction === "asc"
-        ? "the largest groups"
-        : "the smallest groups";
-  return `${missing} are not listed; narrow the filter to see them`;
-}
 const NO_KEYS: ReadonlySet<string> = new Set();
 
 /** A read with nothing settled yet: no page to ask for, and not complete. */

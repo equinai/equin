@@ -8,8 +8,11 @@ import type {
   Filter,
   FilterColumn,
 } from "@plugins/network/plugins/live/plugins/filter/core";
+import {
+  filterSql,
+  groupOrderSql,
+} from "@plugins/network/plugins/live/plugins/filter/server";
 import type { LiveGroupOrder } from "@plugins/network/plugins/live/core";
-import { filterSql } from "@plugins/network/plugins/live/plugins/filter/server";
 import type { AnalyticsReadDb } from "./collect";
 import {
   BrowserFamilySchema,
@@ -237,7 +240,7 @@ export async function readVisitsById(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The values `groupBy` takes over the visits matching `where`, with counts (and each one's total of the number column `sum`): by `order`, then value (NULL last); at most `limit`. */
+/** The values `groupBy` takes over the visits matching `where`, with counts (and each one's total of the number column `sum`): in `order`, equal numbers by value (NULL last); at most `limit`. */
 export async function readVisitGroups<F extends VisitFilterable>(
   dbx: VisitReads,
   q: {
@@ -256,14 +259,10 @@ export async function readVisitGroups<F extends VisitFilterable>(
   const target = NUMBER_COLUMNS.has(q.groupBy)
     ? sql`(${VISIT_FILTER_TARGETS[q.groupBy]})::float8`
     : VISIT_FILTER_TARGETS[q.groupBy];
-  const [measure, direction] = q.order;
   const total =
     q.sum === undefined
       ? sql``
       : sql`, coalesce(sum(${VISIT_FILTER_TARGETS[q.sum]}), 0)::float8 AS sum`;
-  const by = sql.raw(
-    `${measure === "sum" ? "3" : "count(*)"} ${direction === "desc" ? "DESC" : "ASC"}`,
-  );
   return executeRows(dbx, {
     label: "analytics.visitGroups",
     row: z.object({
@@ -275,7 +274,7 @@ export async function readVisitGroups<F extends VisitFilterable>(
       FROM analytics_visits v
       WHERE ${visitFilterSql(q.where, q.filterable)}
       GROUP BY 1
-      ORDER BY ${by}, 1 NULLS LAST
+      ORDER BY ${groupOrderSql(target, q.filterable[q.groupBy]!.domain, q.order)}
       LIMIT ${q.limit}`,
   });
 }

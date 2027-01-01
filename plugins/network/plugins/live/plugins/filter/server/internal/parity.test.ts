@@ -30,8 +30,11 @@ import {
   type FilterOpId,
 } from "../../core/internal/ops";
 import { filterSql, renderOpSql } from "./render";
-import { readingKeySql } from "./reading-key";
-import { readingKey } from "../../core/internal/reading-order";
+import { groupOrderSql, readingKeySql } from "./reading-key";
+import {
+  compareGroupValues,
+  readingKey,
+} from "../../core/internal/reading-order";
 import { compareScalars } from "../../core/internal/scalars";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { readPgLowerMap } from "./pg-lower";
@@ -416,6 +419,37 @@ describe("reading order: readingKey is readingKeySql", () => {
       " ",
       "Task — 2",
       "task – 10",
+      "Œdipe",
+      "Oedipe roi",
+      "Œuvres",
+      "ofenbach",
+      "Æon",
+      "Aerosmith",
+      "Øyvind",
+      "Oz",
+      "Łódź",
+      "Straße",
+      "Ça",
+      "À la carte",
+      "“Weird Al”",
+      '"Weird Al"',
+      "«Été»",
+      "’N Sync",
+      "'N Sync",
+      "_x",
+      "[x]",
+      "a: b",
+      "† Brut",
+      "🎶 song",
+      "2Pac",
+      "10cc",
+      "𝗩𝗹𝗮𝗱𝗶𝗺𝗶𝗿",
+      "n\u00a0o",
+      "Spider\u2011Man",
+      "soft\u00adware",
+      "\u200eApple",
+      "№ 5",
+      "\\",
     ];
     const rows = await driverRows<{ i: number; k: string }>(
       `SELECT i::int AS i, ${keySqlOf("w")} AS k
@@ -435,6 +469,47 @@ describe("reading order: readingKey is readingKeySql", () => {
     expect(by("apple")).toBeLessThan(by("École"));
     expect(by("École")).toBeLessThan(by("Zebra"));
     expect(by("Zebra")).toBeLessThan(by("zoo"));
+    // A ligature sorts as its letters; signs, then digits, then letters.
+    expect(by("Œdipe")).toBeLessThan(by("Oedipe roi"));
+    expect(by("Œuvres")).toBeLessThan(by("ofenbach"));
+    expect(by("Øyvind")).toBeLessThan(by("Oz"));
+    expect(by("Æon")).toBeLessThan(by("Aerosmith"));
+    for (const w of ["“Weird Al”", "«Été»", "† Brut", "🎶 song"]) {
+      expect(by(w)).toBeLessThan(by("10cc"));
+    }
+    expect(by("2Pac")).toBeLessThan(by("À la carte"));
+  });
+
+  test("grouped values: groupOrderSql is compareGroupValues, empty ones last both ways", async () => {
+    const values = [
+      null,
+      "",
+      " ",
+      "\t",
+      "Apple",
+      "apple",
+      "“a”",
+      '"a"',
+      "Œdipe",
+      "Oz",
+      "zoo",
+      "10cc",
+    ];
+    for (const direction of ["asc", "desc"] as const) {
+      const order = dialect.sqlToQuery(
+        groupOrderSql(sql.raw("v"), "text", ["value", direction]),
+      );
+      const rows = await driverRows<{ v: string | null }>(
+        `SELECT v FROM unnest(ARRAY[${values
+          .map((v) => (v === null ? "NULL" : lit(v)))
+          .join(", ")}]::text[]) AS t(v)
+          GROUP BY v ORDER BY ${order.sql}`,
+      );
+      expect(order.params).toEqual([]);
+      expect(rows.map((r) => r.v)).toEqual(
+        [...values].sort((a, b) => compareGroupValues(a, b, direction)),
+      );
+    }
   });
 });
 

@@ -225,10 +225,11 @@ export type LiveQueryGroupable<F, C> =
  * A grouping query: the values the filterable column `G` takes across the
  * collection's rows matching `where`, one `{ value, count }` per value — and
  * the total of a number column beside it when it asks for one (`sum`). The
- * largest groups come first unless `orderBy` says otherwise, the value
- * (code-point order, NULL last) breaking ties. `limit` bounds how many groups come back (default
- * {@link LIVE_GROUP_DEFAULT_LIMIT}, max the filter language's `LIST_MAX`: a
- * picked set of groups must still fit one `in` filter).
+ * largest groups come first unless `orderBy` says otherwise; ties follow the
+ * values' own reading order, the empty ones last. `limit` bounds how many
+ * groups come back (default {@link LIVE_GROUP_DEFAULT_LIMIT}, max
+ * {@link LIVE_GROUP_MAX_LIMIT}). A set of values picked into one `in` filter
+ * is bounded by the filter language's own `LIST_MAX`, not by this.
  *
  * `G` must be a `text` / `number` / `boolean` column. `where` applies as given:
  * to keep every chip visible while one is picked, leave the grouped column out.
@@ -248,9 +249,9 @@ export interface LiveGroupQuery<
    */
   sum?: C;
   /**
-   * Which of a group's own numbers orders the groups — so `limit` keeps the
-   * first ones in THAT order. Absent: `[["count", "desc"]]`. `"sum"` only
-   * beside `sum`.
+   * What orders the groups — one of their own numbers, or their value — so
+   * `limit` keeps the first ones in THAT order. Absent: `[["count",
+   * "desc"]]`. `"sum"` only beside `sum`.
    */
   orderBy?: LiveGroupOrder;
   /**
@@ -272,8 +273,14 @@ export interface LiveGroupQuery<
   per?: never;
 }
 
-/** The numbers a group carries, which a grouping can be ordered by. */
-export type LiveGroupMeasure = "count" | "sum";
+/**
+ * What a grouping can be ordered by: a number each group carries (`sum` when
+ * it asks for one), or `value`: the order people read the values
+ * in — text by its reading-order key (case and accents aside, `readingKey`),
+ * a number or a boolean as it compares — the empty ones (NULL, blank text)
+ * last whichever the direction.
+ */
+export type LiveGroupMeasure = "count" | "sum" | "value";
 
 /** A grouping's order: one measure, spelled as a window's `orderBy` is. */
 export type LiveGroupOrder = readonly [
@@ -411,6 +418,13 @@ export type CollectionKindKey = (typeof COLLECTION_KIND_KEYS)[number];
 
 /** Default number of groups a grouping query returns. */
 export const LIVE_GROUP_DEFAULT_LIMIT = 50;
+
+/**
+ * The most groups one grouping query returns. A list drawing a section per
+ * group grows its grouping a page at a time toward it; it bounds what one
+ * tuple holds and pushes (about 40 bytes a group, so ~80 KB here).
+ */
+export const LIVE_GROUP_MAX_LIMIT = 2000;
 
 /**
  * The window resource's wire params: `limit` always, `where` (the filter

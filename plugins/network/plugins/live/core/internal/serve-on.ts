@@ -10,6 +10,7 @@ import {
   readingKey,
   type Filterable,
   type FilterScalar,
+  compareGroups,
 } from "@plugins/network/plugins/live/plugins/filter/core";
 import {
   freshnessOf,
@@ -1694,7 +1695,7 @@ function checkedGroups(
   const field = collection.row.shape[q.groupBy] as
     { safeParse(v: unknown): ZodSafeParse } | undefined;
   const [measure, direction] = q.order;
-  let previous: number | null = null;
+  let previous: LiveGroup<FilterScalar> | null = null;
   return groups.map((g, i) => {
     if (!Number.isSafeInteger(g.count) || g.count <= 0) {
       fail(
@@ -1706,16 +1707,14 @@ function checkedGroups(
         `groups(q) group ${i}: sum ${JSON.stringify(g.sum)} ${q.sum === undefined ? "for a query that sums nothing" : `is not a total of "${q.sum}"`}.`,
       );
     }
-    const at = measure === "sum" ? g.sum! : g.count;
-    if (
-      previous !== null &&
-      (direction === "desc" ? at > previous : at < previous)
-    ) {
-      fail(
-        `groups(q) is not ordered by ${measure} ${direction === "desc" ? "descending" : "ascending"} (group ${i}).`,
-      );
+    if (previous !== null) {
+      if (compareGroups(previous, g, q.order) > 0) {
+        fail(
+          `groups(q) is not ordered by ${measure} ${direction === "desc" ? "descending" : "ascending"}${measure === "value" ? "" : ", equal ones by value"} (group ${i}).`,
+        );
+      }
     }
-    previous = at;
+    previous = g;
     if (g.value !== null && field !== undefined) {
       const parsed = field.safeParse(g.value);
       if (!parsed.success) {

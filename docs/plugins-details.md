@@ -2133,6 +2133,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `infra/retention.markCascadeBounded`
                   - `network/live/change-feed.ExcludeFromChangeFeed`
                   - `network/live/filter.filterSql`
+                  - `network/live/filter.groupOrderSql`
                 - DB schema: `plugins/apps/plugins/deploy/plugins/analytics/plugins/collect/server/internal/tables.ts`
                 - Exports (types):
                   - `AnalyticsReadDb`
@@ -5034,6 +5035,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `infra/entity-extensions.defineExtension`
                   - `network/live.serveCollection`
                   - `network/live/filter.filterSql`
+                  - `network/live/filter.groupOrderSql`
                 - DB schema: `plugins/apps/plugins/deploy/plugins/site-messages/plugins/inbox/server/internal/tables.ts`
                 - Entity extension of: `apps/deploy/deployments` (table `deploy_deployments_ext_messages_seen`)
                 - Resources:
@@ -5711,6 +5713,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `database/table-mirror/replica.tableMirrorReplicas`
                   - `network/live.serveCollection`
                   - `network/live/filter.filterSql`
+                  - `network/live/filter.groupOrderSql`
                 - Resources:
                   - `deploy-site-subscribers.list` (keyed, window)
                   - `deploy-site-subscribers.list:count` (push)
@@ -55813,10 +55816,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useLive`
           - `useLiveReader`
       - Server:
-        - Uses: 47 symbols — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Uses: 48 symbols — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `network/live/query-resource` ×41
+          - `network/live/filter` ×4
           - `database/sql-column` ×3
-          - `network/live/filter` ×3
         - Exports (types):
           - `AllCollectionSpecs`
           - `AllWhereColumns`
@@ -56384,6 +56387,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `SideRowTarget`
             - Exports (values):
               - `filterSql`
+              - `groupOrderSql`
+              - `groupValueKeySql`
               - `readingKeySql`
               - `renderOpSql`
           - Core:
@@ -56412,6 +56417,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `and`
               - `canonicalizeFilter`
               - `clause`
+              - `compareGroups`
+              - `compareGroupValues`
               - `compareScalars`
               - `decodeFilter`
               - `encodeFilter`
@@ -56435,8 +56442,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `opAllowsDomain`
               - `opTemplate`
               - `or`
+              - `READING_ASTRAL_SIGNS`
               - `READING_DROPPED_MARKS`
               - `READING_FOLD_COLLATION`
+              - `READING_RESPELLED`
+              - `READING_SIGNS`
               - `readingKey`
               - `testClause`
           - Test helpers:
@@ -67224,6 +67234,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `ids.defineIdKind`
           - `ids.IdOf`
+          - `network/live/filter.compareGroupValues`
         - Exports (types):
           - `CellEditorProps`
           - `ColumnConfigDerivation`

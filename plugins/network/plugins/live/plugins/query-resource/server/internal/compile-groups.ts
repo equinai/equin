@@ -1,4 +1,12 @@
-import { and, count, getTableName, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  Column,
+  count,
+  getTableName,
+  is,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { db as realDb } from "@plugins/database/server";
 import type {
@@ -30,7 +38,7 @@ import {
   routedBase,
   type RoutedBase,
 } from "./routes";
-import type { QueryDb, QueryStep, RoutedSource } from "./spec";
+import type { QueryDb, QueryStep, ReadingKeySql, RoutedSource } from "./spec";
 
 // The grouping compiler — a collection's `:groups` sibling (network/live's
 // `serveCollection`): one push value per grouping tuple,
@@ -38,8 +46,9 @@ import type { QueryDb, QueryStep, RoutedSource } from "./spec";
 //   SELECT col AS value, count(*) AS count FROM <table> WHERE <where>
 //   GROUP BY col ORDER BY count(*) DESC, col ASC NULLS LAST LIMIT n
 //
-// — plus `sum(other)` when the tuple totals a column, and that total or the
-// count, either way, leading the order when it says so.
+// — plus `sum(other)` when the tuple totals a column, and that total, the
+// count or the value itself, either way, leading the order when it says so
+// (`groupsOrderBy`).
 //
 // ROUTED like the window and point siblings it serves beside, through the
 // non-keyed `reach` arm: one `full` route on the base table and one per
@@ -92,6 +101,11 @@ export interface GroupsQuery {
   /** What the groups are ordered by, the value breaking ties. */
   order: GroupsOrder;
   /**
+   * What a text `column` sorts by among its values (network/live/filter's
+   * `groupValueKeySql`); absent: the value itself does.
+   */
+  valueKey?: ReadingKeySql;
+  /**
    * Called with every non-NULL group value; throws on a value the caller's row
    * type cannot hold (a stored value outside the schema), so it fails loudly
    * instead of reaching the wire.
@@ -99,12 +113,40 @@ export interface GroupsQuery {
   check: (value: unknown) => void;
 }
 
-/** A group's measure and the way it is read — `"sum"` only with a `sum` column. */
-export type GroupsOrder = readonly ["count" | "sum", "asc" | "desc"];
+/** What leads a grouping's order, and the way it is read — `"sum"` only with a `sum` column. */
+export type GroupsOrder = readonly ["count" | "sum" | "value", "asc" | "desc"];
 
 /** `sum(column)` as a number: NULLs, and a group of only NULLs, are 0. */
 export function sumSql(column: PgColumn | SQL): SQL<number> {
   return sql`coalesce(sum(${column}), 0)::float8`.mapWith(Number);
+}
+
+/**
+ * A grouping's ORDER BY: a number of the group's own, equal ones by value
+ * ascending — or the value, either way. The value is named by its ordinal
+ * (`1`), and a text one's key (`valueKey`) is computed once per group: of a
+ * plain column as it is, of an expression through `min`, over rows that all
+ * hold the same value — rendered bare, it would read the column outside the
+ * GROUP BY's own expression (see `query` below).
+ */
+export function groupsOrderBy(
+  {
+    order: [measure, direction],
+    valueKey,
+  }: Pick<GroupsQuery, "order" | "valueKey">,
+  value: PgColumn | SQL,
+  numbers: { count: SQL; sum: SQL },
+): SQL[] {
+  const dir = sql.raw(direction === "desc" ? "DESC" : "ASC");
+  const valueDir = measure === "value" ? dir : sql.raw("ASC");
+  const key = valueKey?.(
+    is(value, Column) ? sql`${value}` : sql`min(${value})`,
+  );
+  return [
+    ...(measure === "value" ? [] : [sql`${numbers[measure]} ${dir}`]),
+    ...(key === undefined ? [] : [sql`${key} ${valueDir} NULLS LAST`]),
+    sql`1 ${valueDir} NULLS LAST`,
+  ];
 }
 
 export interface GroupsQuerySpec<P extends ResourceParams> {
@@ -329,16 +371,14 @@ export function planGroupArm<
     return { q, included, uses, membership, baseMoves, conjuncts };
   };
 
-  // NULL is its own group (sorted last among equal counts); the cluster's `C`
-  // collation makes the value tiebreak code-point order, matching the filter
-  // language's `compareScalars`. The grouped value is named by its ORDINAL
-  // (`1`) in GROUP BY and ORDER BY, never rendered again: a column that is an
+  // NULL is its own group (last among equal counts). The grouped value is
+  // named by its ORDINAL (`1`) in GROUP BY and ORDER BY: a column that is an
   // expression with bound parameters (an exposed field's `COALESCE(col, $n)`)
-  // would render a new `$n` per copy, which Postgres reads as a different
-  // expression from the one selected.
+  // rendered again gets new `$n`s, which Postgres reads as a different
+  // expression from the one selected — so its reading key reads it only
+  // through an aggregate (`groupsOrderBy`).
   // A total is named the same way (`3`).
   const query = ({ q, included }: GroupTuple): QueryStep<Row> => {
-    const [measure, direction] = q.order;
     let step: QueryStep<Row> = joins.apply(
       db
         .select<Row>({
@@ -353,8 +393,7 @@ export function planGroupArm<
     return step
       .groupBy(sql`1`)
       .orderBy(
-        sql`${measure === "sum" ? sql`3` : sql`count(*)`} ${sql.raw(direction === "desc" ? "DESC" : "ASC")}`,
-        sql`1 ASC NULLS LAST`,
+        ...groupsOrderBy(q, q.column, { count: sql`count(*)`, sum: sql`3` }),
       )
       .limit(q.limit);
   };

@@ -1211,7 +1211,14 @@ export function useDataViewSections<TRow>(
   ]);
   // The toolbar's tally, when the surface asked for one: what these sections
   // hold, reported up to the host (a no-op otherwise).
-  useReportSectionTally(result.sections, groupBy != null, result.placedRows);
+  const unlisted =
+    sectioning.kind === "declared" && !sectioning.complete ? sectioning : null;
+  useReportSectionTally(
+    result.sections,
+    groupBy != null,
+    result.placedRows,
+    unlisted,
+  );
   return result.sections;
 }
 

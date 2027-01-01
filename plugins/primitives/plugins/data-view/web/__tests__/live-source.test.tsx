@@ -57,6 +57,7 @@ import {
 } from "@plugins/network/plugins/live/plugins/live-state/web/testing";
 import {
   liveCollection,
+  type LiveGroupOrder,
   type LiveQuery,
   type LiveWhere,
   type LiveWindowBounds,
@@ -100,7 +101,7 @@ type Thread = {
 };
 
 let n = 0;
-const threads = () =>
+const threads = (options: { count?: true } = {}) =>
   liveCollection(`test.data-view.live-adapter-${n++}`, {
     fields: {
       subject: textField({ label: "Subject" }),
@@ -114,6 +115,7 @@ const threads = () =>
     sortable: ["subject", "lastMessageAt", "folder"],
     default: { orderBy: [["lastMessageAt", "desc"]], limit: 2 },
     maxLimit: 6,
+    ...options,
   });
 type C = ReturnType<typeof threads>;
 
@@ -159,18 +161,34 @@ const resolveOperatorSet = (type: string) => SETS[type];
 const PER_VALUE: FieldGrouping = {
   id: "value",
   label: "Value",
+  ownOrder: () => "declared",
   oneBucketPerValue: true,
-  ownOrder: () => "value",
   plan: () => (v) => ({ key: String(v), label: String(v), order: 0 }),
 };
 const BY_DAY: FieldGrouping = {
   id: "day",
   label: "Day",
-  ownOrder: () => "value",
+  ownOrder: () => "declared",
   plan: () => (v) => ({ key: String(v), label: String(v), order: 0 }),
 };
+/** One section per value, in the values' own order: what the server can page by. */
+const IN_VALUE_ORDER: FieldGrouping = {
+  ...PER_VALUE,
+  id: "in-order",
+  ownOrder: () => "value",
+  // An ordinal that disagrees with the server's order: the page must not use it.
+  plan: () => (v) => ({
+    key: String(v),
+    label: String(v),
+    order: -String(v).charCodeAt(1),
+  }),
+};
 const resolveGrouping = (_type: string, groupingId: string) =>
-  groupingId === "day" ? BY_DAY : PER_VALUE;
+  groupingId === "day"
+    ? BY_DAY
+    : groupingId === "in-order"
+      ? IN_VALUE_ORDER
+      : PER_VALUE;
 
 function fieldsOf(c: C): FieldDef<Thread>[] {
   return [
@@ -898,13 +916,19 @@ describe("useLiveSource — server sections", () => {
   function mountSectioned(
     live: LiveStateHarness,
     c: C,
-    initial: { state: ViewState; scoped?: boolean; keep?: string },
+    initial: {
+      state: ViewState;
+      scoped?: boolean;
+      keep?: string;
+      /** The schema, when not `fieldsOf(c)`. */
+      fields?: FieldDef<Thread>[];
+    },
   ) {
     const all = liveDataSource(c, { searchable: ["subject"], ...TEST_SURFACE });
     const source = initial.scoped
       ? all.scoped({ where: { labelIds: { hasAny: ["INBOX"] } } })
       : all;
-    const fields = fieldsOf(c);
+    const fields = initial.fields ?? fieldsOf(c);
     let latest: SourceView<Thread> | null = null;
     const onView = (view: SourceView<Thread> | null) => {
       latest = view;
@@ -950,7 +974,13 @@ describe("useLiveSource — server sections", () => {
     };
   }
 
-  const groupsKey = (c: C, groupBy: "unread" | "subject", where?: Filter) =>
+  /** The groups tuple a sectioned view reads: 100 at first. */
+  const groupsKey = (
+    c: C,
+    groupBy: "unread" | "subject",
+    where?: Filter,
+    ask: { limit?: number; orderBy?: LiveGroupOrder } = {},
+  ) =>
     queryKeyFor(
       `${c.key}:groups`,
       c.groups.groups.encode({
@@ -958,7 +988,10 @@ describe("useLiveSource — server sections", () => {
         ...(where === undefined
           ? {}
           : { where: where as LiveWhere<C["filterable"]> }),
-        limit: c.groups.groups.maxLimit,
+        limit: 100,
+        // No value of the field is named: the values' own order.
+        orderBy: [["value", "asc"]],
+        ...ask,
       }),
     );
   const sectionKey = (c: C, where: Filter) =>
@@ -1079,7 +1112,7 @@ describe("useLiveSource — server sections", () => {
       c.groups.groups.encode({
         groupBy: "unread",
         orderBy: [["count", "asc"]],
-        limit: c.groups.groups.maxLimit,
+        limit: 100,
       }),
     );
     await waitFor(() => expect(observers(client, ordered)).toBeGreaterThan(0));
@@ -1263,7 +1296,7 @@ describe("useLiveSource — server sections", () => {
     expect(roomOf()).toBe(0);
   });
 
-  it("a blank text value is the one None; the grouping full at its max says so", async () => {
+  it("a blank text value is the one None; a grouping full at its max says so", async () => {
     const c = threads();
     const live = createLiveStateHarness();
     const client = live.queryClient;
@@ -1272,17 +1305,34 @@ describe("useLiveSource — server sections", () => {
         ...baseState,
         groupBy: { fieldId: "subject", groupingId: "value" },
       },
+      // The page knows the order (a declared one), so it asks for every value
+      // it names at once — clamped to what a grouping holds.
+      fields: fieldsOf(c).map((f) =>
+        f.id === "subject"
+          ? {
+              ...f,
+              valueOrder: Array.from({ length: 3000 }, (_, i) => `s${i}`),
+            }
+          : f,
+      ),
     });
     const max = c.groups.groups.maxLimit;
+    expect(max).toBe(2000);
     act(() => {
-      client.setQueryData(groupsKey(c, "subject"), [
-        { value: "", count: 2 },
-        { value: null, count: 1 },
-        ...Array.from({ length: max - 2 }, (_, i) => ({
-          value: `s${i}`,
-          count: 1,
-        })),
-      ]);
+      client.setQueryData(
+        groupsKey(c, "subject", undefined, {
+          limit: max,
+          orderBy: [["count", "desc"]],
+        }),
+        [
+          { value: "", count: 2 },
+          { value: null, count: 1 },
+          ...Array.from({ length: max - 2 }, (_, i) => ({
+            value: `s${i}`,
+            count: 1,
+          })),
+        ],
+      );
     });
     await waitFor(() => expect(m.view().loading).toBe(false));
     const sections = m.view().sections;
@@ -1290,6 +1340,307 @@ describe("useLiveSource — server sections", () => {
     expect(sections.at(-1)).toMatchObject({ label: "None", count: 3 });
     expect(m.view().groupsPaging.truncated).not.toBe(false);
     expect(m.view().groupsPaging.complete).toBe(false);
+    expect(m.view().groupsPaging.canGrow).toBe(false);
+  });
+
+  describe("more groups than one page", () => {
+    const bySubject: ViewState = {
+      ...baseState,
+      groupBy: { fieldId: "subject", groupingId: "in-order" },
+    };
+    const ASC: LiveGroupOrder = [["value", "asc"]];
+    const name = (i: number) => `s${String(i).padStart(3, "0")}`;
+    const groupsOf = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => ({
+        value: name(from + i),
+        count: 2,
+      }));
+    const pageKey = (c: C, limit: number) =>
+      groupsKey(c, "subject", undefined, { limit, orderBy: ASC });
+
+    it("asks in the drawn order and grows: the next page only lands after the sections there", async () => {
+      const c = threads();
+      const live = createLiveStateHarness();
+      const client = live.queryClient;
+      const m = mountSectioned(live, c, { state: bySubject });
+      act(() => {
+        client.setQueryData(pageKey(c, 100), groupsOf(0, 100));
+      });
+      await waitFor(() => expect(m.view().sections).toHaveLength(100));
+      const first = m.view().sections.map((s) => s.label);
+      // As the server ordered them, never by the grouping's own ordinal.
+      expect(first).toEqual(groupsOf(0, 100).map((g) => g.value));
+      expect(m.view().groupsPaging).toMatchObject({
+        canGrow: true,
+        growing: false,
+        complete: false,
+        truncated: false,
+      });
+
+      act(() => m.view().groupsPaging.loadMore());
+      await waitFor(() =>
+        expect(observers(client, pageKey(c, 200))).toBeGreaterThan(0),
+      );
+      // Growing, the sections already there stay.
+      expect(m.view().loading).toBe(false);
+      expect(m.view().groupsPaging.growing).toBe(true);
+      expect(m.view().sections).toHaveLength(100);
+
+      act(() => {
+        client.setQueryData(pageKey(c, 200), [
+          ...groupsOf(0, 150),
+          { value: "", count: 1 },
+          { value: null, count: 3 },
+        ]);
+      });
+      await waitFor(() => expect(m.view().sections).toHaveLength(151));
+      const all = m.view().sections;
+      expect(all.slice(0, 100).map((s) => s.label)).toEqual(first);
+      expect(all.at(-1)).toMatchObject({ label: "None", count: 4 });
+      expect(m.view().groupsPaging).toMatchObject({
+        canGrow: false,
+        growing: false,
+        complete: true,
+        truncated: false,
+      });
+    });
+
+    it("by a number the server pages that order: a page lands after the sections there, None once all are", async () => {
+      const c = threads();
+      const live = createLiveStateHarness();
+      const client = live.queryClient;
+      const DESC: LiveGroupOrder = [["count", "desc"]];
+      const key = (limit: number) =>
+        groupsKey(c, "subject", undefined, { limit, orderBy: DESC });
+      const m = mountSectioned(live, c, {
+        state: {
+          ...bySubject,
+          groupBy: {
+            ...bySubject.groupBy!,
+            sort: { by: "count", direction: "desc" },
+          },
+        },
+      });
+      const none = { value: null, count: 9 };
+      act(() => {
+        client.setQueryData(key(100), [none, ...groupsOf(0, 99)]);
+      });
+      await waitFor(() => expect(m.view().sections).toHaveLength(99));
+      const first = m.view().sections.map((s) => s.label);
+      // Equal counts as the server ordered them; None waits for the end.
+      expect(first).toEqual(groupsOf(0, 99).map((g) => g.value));
+      act(() => m.view().groupsPaging.loadMore());
+      act(() => {
+        client.setQueryData(key(200), [none, ...groupsOf(0, 150)]);
+      });
+      await waitFor(() => expect(m.view().sections).toHaveLength(151));
+      const all = m.view().sections;
+      expect(all.slice(0, 99).map((s) => s.label)).toEqual(first);
+      expect(all.at(-1)).toMatchObject({ label: "None", count: 9 });
+      expect(m.view().groupsPaging.complete).toBe(true);
+    });
+
+    it("a refresh that fails over part of the groups keeps None waiting", async () => {
+      const c = threads();
+      const live = createLiveStateHarness();
+      const client = live.queryClient;
+      const key = groupsKey(c, "subject", undefined, {
+        orderBy: [["count", "desc"]],
+      });
+      const m = mountSectioned(live, c, {
+        state: {
+          ...bySubject,
+          groupBy: {
+            ...bySubject.groupBy!,
+            sort: { by: "count", direction: "desc" },
+          },
+        },
+      });
+      act(() => {
+        client.setQueryData(key, [
+          { value: null, count: 9 },
+          ...groupsOf(0, 99),
+        ]);
+      });
+      await waitFor(() => expect(m.view().sections).toHaveLength(99));
+      vi.spyOn(live.notifications, "fetchOverHttp").mockRejectedValueOnce(
+        new Error("boom"),
+      );
+      await act(async () => {
+        await expect(
+          client.getQueryCache().find({ queryKey: key, exact: true })!.fetch(),
+        ).rejects.toThrow("boom");
+      });
+      await waitFor(() =>
+        expect(m.view().groupsPaging.notices).toHaveLength(1),
+      );
+      expect(m.view().sections).toHaveLength(99);
+      expect(m.view().groupsPaging.complete).toBe(false);
+    });
+
+    it("an order options give is asked for only once they are read", async () => {
+      const c = threads();
+      const live = createLiveStateHarness();
+      const client = live.queryClient;
+      const fields = fieldsOf(c).map((f): FieldDef<Thread> =>
+        f.id === "subject"
+          ? ({
+              ...f,
+              optionOrder: "manual",
+              optionsResult: { status: "loading" },
+            } as FieldDef<Thread>)
+          : f,
+      );
+      const reads = () =>
+        client
+          .getQueryCache()
+          .findAll()
+          .filter((q) => (q.queryKey as unknown[])[0] === `${c.key}:groups`);
+      const m = mountSectioned(live, c, {
+        state: bySubject,
+        fields,
+      });
+      await act(async () => {});
+      expect(reads()).toHaveLength(0);
+      expect(m.view().loading).toBe(true);
+    });
+
+    it("a new search keeps the sections it had, whole as they were, until its own land", async () => {
+      const c = threads();
+      const live = createLiveStateHarness();
+      const client = live.queryClient;
+      const m = mountSectioned(live, c, { state: bySubject });
+      act(() => {
+        client.setQueryData(pageKey(c, 100), groupsOf(0, 3));
+      });
+      await waitFor(() => expect(m.view().groupsPaging.complete).toBe(true));
+      m.rerender({ ...bySubject, query: "s00" }, NO_COLLAPSED);
+      await waitFor(
+        () =>
+          expect(
+            client
+              .getQueryCache()
+              .findAll()
+              .filter((q) => (q.queryKey as unknown[])[0] === `${c.key}:groups`)
+              .length,
+          ).toBe(2),
+        { timeout: 2000 },
+      );
+      expect(m.view().sections).toHaveLength(3);
+      expect(m.view().groupsPaging).toMatchObject({
+        complete: true,
+        canGrow: false,
+      });
+    });
+
+    it("counts the rows only while some groups are not listed", async () => {
+      const c = threads({ count: true });
+      const live = createLiveStateHarness();
+      const client = live.queryClient;
+      const m = mountSectioned(live, c, { state: bySubject });
+      const watched = () =>
+        client
+          .getQueryCache()
+          .findAll()
+          .filter((q) => (q.queryKey as unknown[])[0] === `${c.key}:count`)
+          .filter((q) => q.getObserversCount() > 0)
+          .map((q) => q.queryKey);
+      // What a skipped count watches: no query's.
+      const skipped = JSON.stringify(watched());
+      const counts = () =>
+        watched().filter((key) => !skipped.includes(JSON.stringify(key)));
+      act(() => {
+        client.setQueryData(pageKey(c, 100), groupsOf(0, 100));
+      });
+      await waitFor(() => expect(counts()).toHaveLength(1));
+      expect(m.view().rowsTotal).toBeNull();
+      act(() => {
+        client.setQueryData(counts()[0]!, 3490);
+      });
+      await waitFor(() => expect(m.view().rowsTotal).toBe(3490));
+
+      act(() => m.view().groupsPaging.loadMore());
+      act(() => {
+        client.setQueryData(pageKey(c, 200), groupsOf(0, 150));
+      });
+      await waitFor(() => expect(m.view().groupsPaging.complete).toBe(true));
+      await waitFor(() => expect(counts()).toHaveLength(0));
+      expect(m.view().rowsTotal).toBeNull();
+    });
+
+    it("a next page that fails keeps the sections and offers Retry", async () => {
+      const c = threads();
+      const live = createLiveStateHarness();
+      const client = live.queryClient;
+      const m = mountSectioned(live, c, { state: bySubject });
+      act(() => {
+        client.setQueryData(pageKey(c, 100), groupsOf(0, 100));
+      });
+      await waitFor(() => expect(m.view().sections).toHaveLength(100));
+      act(() => m.view().groupsPaging.loadMore());
+      await waitFor(() =>
+        expect(observers(client, pageKey(c, 200))).toBeGreaterThan(0),
+      );
+      const fetchOverHttp = vi
+        .spyOn(live.notifications, "fetchOverHttp")
+        .mockRejectedValueOnce(new Error("boom"));
+      await act(async () => {
+        await expect(
+          client
+            .getQueryCache()
+            .find({ queryKey: pageKey(c, 200), exact: true })!
+            .fetch(),
+        ).rejects.toThrow("boom");
+      });
+      await waitFor(() => expect(m.view().groupsPaging.stalled).not.toBeNull());
+      expect(m.view().readError).toBeNull();
+      expect(m.view().sections).toHaveLength(100);
+      expect(m.view().groupsPaging.complete).toBe(false);
+
+      fetchOverHttp.mockResolvedValueOnce(groupsOf(0, 150) as never);
+      const { stalled } = m.view().groupsPaging;
+      if (stalled === null) throw new Error("unreachable");
+      act(() => stalled.retry());
+      act(() => {
+        client.setQueryData(pageKey(c, 200), groupsOf(0, 150));
+      });
+      await waitFor(() => expect(m.view().sections).toHaveLength(150));
+      expect(m.view().groupsPaging.stalled).toBeNull();
+    });
+
+    it("how many groups were loaded is the place's: mounted again it asks for them at once", async () => {
+      const c = threads();
+      const live = createLiveStateHarness();
+      const client = live.queryClient;
+      const first = mountSectioned(live, c, {
+        state: bySubject,
+        keep: "groups",
+      });
+      act(() => {
+        client.setQueryData(pageKey(c, 100), groupsOf(0, 100));
+      });
+      await waitFor(() => expect(first.view().sections).toHaveLength(100));
+      act(() => first.view().groupsPaging.loadMore());
+      act(() => {
+        client.setQueryData(pageKey(c, 200), groupsOf(0, 150));
+      });
+      await waitFor(() => expect(first.view().sections).toHaveLength(150));
+      // The read of 200 is kept by the place; no second, longer one is asked.
+      expect(first.view().groupsPaging.complete).toBe(true);
+      first.unmount();
+      await waitFor(() => expect(observers(client, pageKey(c, 200))).toBe(0));
+      act(() => client.clear());
+
+      const again = mountSectioned(live, c, {
+        state: bySubject,
+        keep: "groups",
+      });
+      await waitFor(() =>
+        expect(observers(client, pageKey(c, 200))).toBeGreaterThan(0),
+      );
+      expect(observers(client, pageKey(c, 100))).toBe(0);
+      expect(again.view().loading).toBe(true);
+    });
   });
 });
 

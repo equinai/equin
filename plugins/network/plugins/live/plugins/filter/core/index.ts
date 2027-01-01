@@ -47,8 +47,13 @@ export { matchesFilter, testClause } from "./internal/matches";
 export { compareScalars } from "./internal/scalars";
 export { FOLD_COLLATION, foldCase } from "./internal/case-fold";
 export {
+  compareGroups,
+  compareGroupValues,
+  READING_ASTRAL_SIGNS,
   READING_DROPPED_MARKS,
   READING_FOLD_COLLATION,
+  READING_RESPELLED,
+  READING_SIGNS,
   readingKey,
 } from "./internal/reading-order";
 export type { TextOrder } from "./internal/reading-order";

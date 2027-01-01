@@ -36,11 +36,13 @@ import { SQL_TYPE_RE } from "../../core";
 import { routedReads, type TupleReads } from "./arm-plan";
 import { armKeySql } from "./arm-key-sql";
 import {
+  groupsOrderBy,
   planGroupArm,
   sumSql,
   type CompiledGroups,
   type GroupsOrder,
   type GroupArmPlan,
+  type GroupsQuery,
 } from "./compile-groups";
 import { compileJoins, type JoinPlan, type ReadColumn } from "./joins";
 import { pinClock } from "./clock-read";
@@ -199,6 +201,8 @@ export interface UnionGroupsQuery {
   arms: ReadonlySet<string>;
   /** The grouping's `where` in one arm. */
   whereOf: (kind: string) => SQL | undefined;
+  /** A text column's value-order key (`GroupsQuery.valueKey`). */
+  valueKey?: GroupsQuery["valueKey"];
   limit: number;
   /** Throws on a group value the row type cannot hold. */
   check: (value: unknown) => void;
@@ -1026,12 +1030,12 @@ export function compileUnionCollection<
         col === KIND || reader === undefined
           ? nullable(String)
           : nullable(decoderOfRead(reader.valueOf(col)));
-      const [measure, direction] = q.order;
       const total = q.sum === undefined ? sql`` : sql`, sum(g."sum") AS "sum"`;
-      const by = sql.raw(
-        `${measure === "sum" ? 3 : 2} ${direction === "desc" ? "DESC" : "ASC"}`,
+      const by = sql.join(
+        groupsOrderBy(q, sql`g."value"`, { count: sql`2`, sum: sql`3` }),
+        sql`, `,
       );
-      const query = sql`SELECT g."value" AS "value", sum(g."count")::integer AS "count"${total} FROM (${sql.join(selects, sql` UNION ALL `)}) AS g GROUP BY g."value" ORDER BY ${by}, 1 ASC NULLS LAST LIMIT ${q.limit}`;
+      const query = sql`SELECT g."value" AS "value", sum(g."count")::integer AS "count"${total} FROM (${sql.join(selects, sql` UNION ALL `)}) AS g GROUP BY g."value" ORDER BY ${by} LIMIT ${q.limit}`;
       const out = await executeRows(db, {
         query: pinClock(query, q.now, `${spec.key}:groups`),
         row: decodedRow({

@@ -82,7 +82,7 @@ const BOOT_TIMEOUT_MS = 90_000;
  */
 const ROW_HALF_HEIGHT_PX = 26;
 
-/** One page of the per-source counts — the grouping's maximum (`LIST_MAX`). */
+/** One page of the per-source counts. */
 const MAX_SOURCE_GROUPS = 100;
 
 interface SourceRow {

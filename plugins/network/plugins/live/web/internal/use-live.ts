@@ -691,7 +691,7 @@ type PagedArgs<QIn, Args extends unknown[]> = unknown extends QIn
  * - `useLive(c, { where, orderBy, limit })` — a window (see `useLive(c)`).
  * - `useLive(c, { groupBy, where?, sum?, orderBy?, limit? })` — the values a text / number /
  *   boolean filterable column takes (with counts), ordered by count desc then
- *   value; each value typed as the row field. The same list result as a
+ *   value, or as `orderBy` says (`LiveGroupOrder`); each value typed as the row field. The same list result as a
  *   window, but one tuple whose limit grows: `loadMore()` reloads the
  *   grouping at one more page of groups, and while the grown one loads the
  *   hook stays settled on the previous groups (`growing: true`).
@@ -1857,7 +1857,7 @@ function perOf<Row, F, S extends string>(
       column,
       where: query.where as object | undefined,
       columns: query.columns,
-      maxIds: Math.min(LIST_MAX, collection.groups.groups.maxLimit),
+      maxIds: LIST_MAX,
     },
     id: JSON.stringify(value),
     value,

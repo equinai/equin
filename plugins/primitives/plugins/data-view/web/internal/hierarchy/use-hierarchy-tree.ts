@@ -187,7 +187,7 @@ export function useHierarchyTree(args: {
     const projectedSectioning: DataViewSectioning<ProjectedRow<unknown>> =
       sectioning.kind === "declared"
         ? {
-            kind: "declared",
+            ...sectioning,
             sections: sectioning.sections.map((section) => ({
               ...section,
               rows: section.rows.flatMap((row, i) => {

@@ -53,6 +53,7 @@ import {
 import {
   and as allOf,
   clause,
+  compareGroups,
   liveBoolean,
   liveText,
   type Filter,
@@ -1279,6 +1280,28 @@ describe("sessions", () => {
       expect(sums).toEqual(
         [...sums].sort((a, b) => (direction === "asc" ? a - b : b - a)),
       );
+    }
+  });
+
+  test("groupings in every order, either way: equal numbers by value, NULL last", async () => {
+    for (const groupBy of ["channel", "country", "pageviews"] as const) {
+      for (const measure of ["count", "sum", "value"] as const) {
+        for (const direction of ["asc", "desc"] as const) {
+          const order = [measure, direction] as const;
+          const groups = await readVisitGroups(t.db, {
+            where: ofDay,
+            filterable: { ...FILTERABLE, country: liveText() },
+            groupBy,
+            sum: "pageviews",
+            limit: 10,
+            order,
+          });
+          expect(groups.length).toBeGreaterThan(0);
+          expect(groups).toEqual(
+            [...groups].sort((a, b) => compareGroups(a, b, order)),
+          );
+        }
+      }
     }
   });
 
