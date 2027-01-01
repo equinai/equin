@@ -605,3 +605,81 @@ describe("deriveMusicXmlSongMeta", () => {
     expect(parseMusicXmlDocument(xml).composer).toBe("Anon");
   });
 });
+
+// --- Tuplets rounded to whole divisions ---------------------------------------
+
+describe("rounded tuplet durations", () => {
+  const ATTRS_480 = `<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>`;
+  const move = (tag: "backup" | "forward", duration: number) =>
+    `<${tag}><duration>${duration}</duration></${tag}>`;
+  /** `actual` notes in the time of `normal`, each written `duration` long. */
+  const tuplet = (
+    type: string,
+    actual: number,
+    normal: number,
+    duration: number,
+  ) =>
+    note(
+      "C",
+      5,
+      duration,
+      `<type>${type}</type><time-modification><actual-notes>${actual}</actual-notes><normal-notes>${normal}</normal-notes></time-modification>`,
+    ).repeat(actual);
+  const LEFT = note("C", 3, 1920);
+
+  // What MuseScore 4 writes for the last bars of Chopin's first Ballade.
+  test.each([
+    ["39 sixteenths in the time of 32", "16th", 39, 32, 98, 3840],
+    ["21 sixteenths in the time of 16", "16th", 21, 16, 91, 1920],
+    ["29 eighths in the time of 16", "eighth", 29, 16, 132, 3840],
+  ])(
+    "%s fill their time, and the other hand starts with them",
+    (_, type, actual, normal, duration, whole) => {
+      const score = parseMusicXml(
+        doc([
+          ATTRS_480 +
+            tuplet(type, actual, normal, duration) +
+            move("backup", whole) +
+            LEFT,
+          LEFT,
+        ]),
+      );
+      const right = score.notes.filter((n) => n.pitch === 72);
+      const left = score.notes.filter((n) => n.pitch === 48);
+      expect(right).toHaveLength(actual);
+      expect(right.at(-1)!.start).toBeCloseTo(
+        ((whole / 480) * (actual - 1)) / actual,
+        9,
+      );
+      expect(left.map((n) => n.start)).toEqual([0, whole / 480]);
+    },
+  );
+
+  test("the filler written after rounded notes does not lengthen the bar", () => {
+    const voice = tuplet("16th", 28, 16, 69) + move("forward", 2);
+    const score = parseMusicXml(
+      doc([ATTRS_480 + voice + move("backup", 1920) + voice, LEFT]),
+    );
+    expect(score.notes.find((n) => n.pitch === 48)!.start).toBe(4);
+  });
+
+  test("a duration a division or more from the written length is kept", () => {
+    const score = parseMusicXml(
+      doc([ATTRS_480 + tuplet("eighth", 3, 2, 150) + rest(1470)]),
+    );
+    expect(starts(score.notes)).toEqual([0, 150 / 480, 300 / 480]);
+  });
+
+  test("a <backup> past the bar's start is still refused", () => {
+    // No tuplet: not one tick of allowance.
+    expect(() =>
+      parseMusicXml(doc([ATTRS_480 + LEFT + move("backup", 1921)])),
+    ).toThrow(MusicXmlParseError);
+    // 21 notes rounded by 9 ticks in all do not excuse 60.
+    expect(() =>
+      parseMusicXml(
+        doc([ATTRS_480 + tuplet("16th", 21, 16, 91) + move("backup", 1980)]),
+      ),
+    ).toThrow("moves before the start");
+  });
+});

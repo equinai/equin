@@ -1,4 +1,4 @@
-// @hash 3a034fee4834
+// @hash 271fdeb9b6ca
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -7,7 +7,7 @@
 //   Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
 //   Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
 // The library pane's header: its title on the left, Sonata's settings gear
-// pushed to the far right (the watched MIDI folders live behind it).
+// pushed to the far right (the watched folders live behind it).
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -18,6 +18,6 @@
   "items": [
     "primitives.pane:title",
     { "type": "spacer", "id": "push-right" },
-    "apps.sonata.sources.midi.folders:midi-folders"
+    "apps.sonata.sources.folders:midi-folders"
   ]
 }

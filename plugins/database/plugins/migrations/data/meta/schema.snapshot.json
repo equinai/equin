@@ -1,6 +1,6 @@
 {
-  "id": "35f2263f-a8ef-4a87-b70b-40a3fbe71706",
-  "prevId": "2ee22f7d-f9e1-4647-a930-5a98f3550b78",
+  "id": "a9cec67b-8950-4d2d-842c-990c2a2c822c",
+  "prevId": "35f2263f-a8ef-4a87-b70b-40a3fbe71706",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -10953,6 +10953,110 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.sonata_refused_song_files": {
+      "name": "sonata_refused_song_files",
+      "schema": "",
+      "columns": {
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dismissed": {
+          "name": "dismissed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "refused_at": {
+          "name": "refused_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sonata_songs_ext_file": {
+      "name": "sonata_songs_ext_file",
+      "schema": "",
+      "columns": {
+        "parent_id": {
+          "name": "parent_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "source_path": {
+          "name": "source_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_missing": {
+          "name": "source_missing",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "sonata_songs_ext_file_parent_id_sonata_songs_id_fk": {
+          "name": "sonata_songs_ext_file_parent_id_sonata_songs_id_fk",
+          "tableFrom": "sonata_songs_ext_file",
+          "tableTo": "sonata_songs",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.sonata_songs_ext_midi": {
       "name": "sonata_songs_ext_midi",
       "schema": "",
@@ -10974,19 +11078,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "source_path": {
-          "name": "source_path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_missing": {
-          "name": "source_missing",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "content_hash": {
           "name": "content_hash",

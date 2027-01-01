@@ -63,7 +63,7 @@ external keys** (the DataView `views` list is the example — its ids key
   - Imported by:
     - `apps/file-explorer/places`
     - `apps/sonata/rich/rhythm-controls`
-    - `apps/sonata/sources/midi/folders`
+    - `apps/sonata/sources/folders`
     - `config_v2`
     - `config_v2/auto-merge`
     - `conversations/conversation-category`

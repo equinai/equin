@@ -5,7 +5,7 @@
 // config/ tree, the plugin-move ledger, every config migration and the merge
 // engine; its user layer is `<namespace>/gens/<id>/` — and the move ledger its
 // derive replays (config_v2#machine).
-export const CONFIG_GENERATION = "2e2603e5f11b7f9d";
+export const CONFIG_GENERATION = "0962541ec2d9e44b";
 
 export const CONFIG_PLUGIN_MOVES: readonly {
   key: string;
@@ -191,6 +191,12 @@ export const CONFIG_PLUGIN_MOVES: readonly {
     "key": "2026-12-10T02:22:00.822Z tasks.supervisor-roles tasks.background-supervisors",
     "from": "tasks.supervisor-roles",
     "to": "tasks.background-supervisors",
+    "fromIsPlugin": false
+  },
+  {
+    "key": "2027-01-01T22:51:04.133Z apps.sonata.sources.midi.folders apps.sonata.sources.folders",
+    "from": "apps.sonata.sources.midi.folders",
+    "to": "apps.sonata.sources.folders",
     "fromIsPlugin": false
   }
 ];

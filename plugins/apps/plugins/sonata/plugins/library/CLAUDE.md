@@ -222,7 +222,7 @@ by every view:
 | Ring on the loaded song | `selectedRowId={currentSongId}` |
 | Opening a song | `rowActivation` (a link) |
 | The card's token icons | `icon` on each field's presentation (`fieldOverrides` for composer / duration / added; playback-history for plays / last played) |
-| Anything per-song another plugin knows | a field its entity extension exposes on the songs entity (`defineExtensionShape({ exposes })`) — a row-state mark declares `indicator: true` (the MIDI folders' `sourceMissing`) |
+| Anything per-song another plugin knows | a field its entity extension exposes on the songs entity (`defineExtensionShape({ exposes })`) — a row-state mark declares `indicator: true` (the watched folders' `sourceMissing`) |
 
 Which fields the CARD shows is authored config, not code — `properties` on
 the `cards` row of `config/apps/sonata/library/sonata.library.jsonc`. Leave it
@@ -343,7 +343,7 @@ the title — a chord-grid save endpoint physically cannot carry one.
     - `Library.Source` ×5
     - `songPeekPane.Actions` ×3
     - `sonataLibraryPane.Actions` ×2
-    - `Library.Notice` ← `apps.sonata.sources.midi.folders`
+    - `Library.Notice` ← `apps.sonata.sources.folders`
     - `Library.SongActions` ← `apps.sonata.library`
   - Contributes:
     - `IdKinds.Kind` "song|seed"
@@ -515,6 +515,7 @@ the title — a chord-grid save endpoint physically cannot carry one.
   - Extended by:
     - `apps/sonata/sources/chord-grid` (table `sonata_songs_ext_chord_grid`)
     - `apps/sonata/rich/chord-mode` (table `sonata_songs_ext_chord_mode`)
+    - `apps/sonata/sources/folders` (table `sonata_songs_ext_file`)
     - `apps/sonata/rich/key-mode` (table `sonata_songs_ext_key_auto_detect`)
     - `apps/sonata/sources/midi` (table `sonata_songs_ext_midi`)
     - `apps/sonata/sources/musicxml` (table `sonata_songs_ext_musicxml`)

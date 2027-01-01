@@ -148,5 +148,10 @@
     "at": "2026-12-10T02:22:00.822Z",
     "from": "tasks.supervisor-roles",
     "to": "tasks.background-supervisors"
+  },
+  {
+    "at": "2027-01-01T22:51:04.133Z",
+    "from": "apps.sonata.sources.midi.folders",
+    "to": "apps.sonata.sources.folders"
   }
 ]

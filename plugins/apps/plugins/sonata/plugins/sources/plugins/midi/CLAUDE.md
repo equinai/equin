@@ -1,20 +1,18 @@
 # midi
 
 The track count reaches the library as a field its extension EXPOSES, not a
-per-card widget: the shape (`songMidiShape`, `core/shape.ts` — public, so the
-`folders` sub-plugin can present a field of it) exposes two fields of the
-songs entity to every list of songs:
+per-card widget: the shape (`songMidiShape`, `core/shape.ts`) exposes
+`trackCount` — "Tracks"; filterable, sortable; no default, so a non-MIDI song
+reads `null` and its cell (`web/internal/presentation.tsx`) renders nothing —
+the shared card stays source-agnostic.
 
-- `trackCount` — "Tracks"; filterable, sortable; no default, so a non-MIDI
-  song reads `null` and its cell (`web/internal/presentation.tsx`) renders
-  nothing — the shared card stays source-agnostic;
-- `sourceMissing` — "File"; filterable, sortable; declares its default
-  (`false`, the column's too), which a song with no MIDI row reads. Its "File
-  missing" badge is the `folders` sub-plugin's presentation of it.
+The `.mid` files of the watched folders are imported through `SongFiles.Format`
+(`sources/folders`), which also owns each song's file path and its "File
+missing" flag.
 
 The server folds the extension (`LiveColumns.Expose(songMidi)`; the
 server-only `contentHash` is no wire column, so it is never exposed). Every
-library row carries them under `$columns.sonata_songs_ext_midi`. One song's
+library row carries it under `$columns.sonata_songs_ext_midi`. One song's
 MIDI for playback is its row in the lookup-only live collection `sonata.midi`
 (`shared/resources.ts`), whose attachment's bytes the player reads through
 `attachments.bytes`.
@@ -23,7 +21,7 @@ MIDI for playback is its row in the lookup-only live collection `sonata.midi`
 
 ## Plugin reference
 
-- Description: MIDI file input source for Sonata. Dropzone accepts .mid/.midi files; compile() parses them into a Score via @tonejs/midi. Persists per-song MIDI (attachment + track count) and contributes the library Import affordance, hydration, the song's falling-notes cover, and the cell of the Tracks field its extension exposes on every list of songs. Owns the sonata_songs_ext_midi side-table: per-song MIDI attachment + track count. Creates MIDI-backed songs, serves each song's MIDI row as the lookup-only live collection sonata.midi (what the player hydrates the song from), exposes its track count and file-missing flag to every list of songs (LiveColumns.Expose), serves each song's falling-notes cover (GET …/midi/cover/<version>.svg, drawn by covers), and seeds the bundled public-domain MIDI starters at boot (Bach's C-major prelude written from notes; Mendelssohn, Scriabin and Grieg as Mutopia Project files).
+- Description: MIDI file input source for Sonata. Dropzone accepts .mid/.midi files; compile() parses them into a Score via @tonejs/midi. Persists per-song MIDI (attachment + track count) and contributes the library Import affordance, hydration, the song's falling-notes cover, and the cell of the Tracks field its extension exposes on every list of songs. Owns the sonata_songs_ext_midi side-table: per-song MIDI attachment + track count. Creates MIDI-backed songs, serves each song's MIDI row as the lookup-only live collection sonata.midi (what the player hydrates the song from), exposes its track count to every list of songs (LiveColumns.Expose), imports the .mid and .midi files of the watched folders (SongFiles.Format), serves each song's falling-notes cover (GET …/midi/cover/<version>.svg, drawn by covers), and seeds the bundled public-domain MIDI starters at boot (Bach's C-major prelude written from notes; Mendelssohn, Scriabin and Grieg as Mutopia Project files).
 - Web:
   - Contributes:
     - `SonataDocument.Source` "MIDI File"
@@ -58,12 +56,14 @@ MIDI for playback is its row in the lookup-only live collection `sonata.midi`
   - Contributes:
     - `live.columns.expose` "sonata_songs ← sonata_songs_ext_midi"
     - `resource.declare` "sonata.midi:rows"
+    - `sonata.song-files.format` ".mid, .midi"
   - Uses:
     - `apps/sonata/covers.serveScoreCover`
     - `apps/sonata/library._songs`
     - `apps/sonata/library.createSongRow`
     - `apps/sonata/library.songAttachments`
     - `apps/sonata/library.updateSongMeta`
+    - `apps/sonata/sources/folders.SongFiles`
     - `database.db`
     - `infra/attachments.AttachmentMissingError`
     - `infra/attachments.createAttachment`
@@ -77,11 +77,8 @@ MIDI for playback is its row in the lookup-only live collection `sonata.midi`
   - Entity extension of: `apps/sonata/library` (table `sonata_songs_ext_midi`)
   - Exports (types): `ImportMidiSongInput`
   - Exports (values):
-    - `getSongMidiBySourcePath`
     - `importMidiSong`
-    - `listFolderImportedSongs`
     - `MIDI_SOURCE_ID`
-    - `setSourceMissing`
     - `songMidi`
   - Resources: `sonata.midi:rows` (keyed, point)
   - Routes:
@@ -91,7 +88,6 @@ MIDI for playback is its row in the lookup-only live collection `sonata.midi`
   - Uses:
     - `apps/sonata/library.songsEntityRef`
     - `fields.nullable`
-    - `fields/bool/config.boolField`
     - `fields/int/config.intField`
     - `fields/text/config.textField`
     - `infra/entity-extensions.defineExtensionShape`
@@ -113,9 +109,7 @@ MIDI for playback is its row in the lookup-only live collection `sonata.midi`
   - Imported by:
     - `apps/sonata/fixtures`
     - `apps/sonata/sources/midi/file-preview`
-    - `apps/sonata/sources/midi/folders`
 - Sub-plugins:
   - **`file-preview`** — Sonata's MIDI file preview: a FileViewer renderer (native for .mid/.midi files, host or workspace) showing the file in Sonata's mini player (the falling notes, the progression capsule over them)…
-  - **`folders`** — Watched-folder UI for the MIDI source: registers the midi-folders config and presents the File field (the MIDI exposure's `sourceMissing`) that flags — and lets you filter for — folder-imported…
 
 <!-- AUTOGENERATED:END -->

@@ -11,16 +11,28 @@ element, the measure and the part.
 The same read gives the document's notation (`compileMusicXml`): the played
 order of its bars and each staff's track, for the engraver.
 
-Two ways a document reaches a song, both funnelled through one writer
+Three ways a document reaches a song, all funnelled through one writer
 (`server/internal/import.ts`):
 
 - **Library import** (`Import MusicXML` in the "+" menu): the browser parses to
   fail early, uploads the file and POSTs the attachment id; the server re-reads
   it, derives the metadata and dedupes by the document's content hash.
+- **Watched folders**: `.musicxml` and `.mxl` files, through `SongFiles.Format`
+  (`sources/folders`).
 - **`importMusicXmlForSong({ songId, xml, fileName })`** (server barrel): fills
   an EXISTING song created with the `musicxml` source — the transcription flow
   creates the song before its score exists. Throws on a parse error before
   writing anything.
+
+A compressed file (`.mxl`, a zip) is unpacked first (`shared/document.ts`), in the
+browser and on the server; what is hashed and stored is always the document, so a
+score saved both ways is one song.
+
+An exporter rounds a tuplet's `<duration>` to whole divisions (MuseScore: 29 notes
+of 132 ticks for 3840). The reader uses the written length instead when the two are
+within a division, and lets a `<backup>` / `<forward>` land on the bar's start or end
+within what that bar's tuplets were rounded by. A bar with no rounded tuplet gets
+no such allowance: a `<backup>` past its start is a broken file.
 
 Swing (`meta.swing`) is read here but applied at playback only — see
 `score/core/swing.ts`.
@@ -29,7 +41,7 @@ Swing (`meta.swing`) is read here but applied at playback only — see
 
 ## Plugin reference
 
-- Description: MusicXML file input source for Sonata: compile() parses a score-partwise document into a Score (parts and staves as tracks, ties merged, repeats unrolled, chord symbols, tempo, swing). Persists per-song MusicXML as an attachment and contributes the library Import affordance, hydration and the song's staff cover. Owns the sonata_songs_ext_musicxml side-table: per-song MusicXML attachment + content hash. Creates MusicXML-backed songs from an uploaded document (content-hash dedup), serves each song's row as the lookup-only live collection sonata.musicxml (what the player hydrates the song from) and fills an existing MusicXML song with a document (importMusicXmlForSong, for the transcription flow). Serves each song's staff cover (GET …/musicxml/cover/<version>.svg, drawn by covers).
+- Description: MusicXML file input source for Sonata: compile() parses a score-partwise document into a Score (parts and staves as tracks, ties merged, repeats unrolled, chord symbols, tempo, swing). Persists per-song MusicXML as an attachment and contributes the library Import affordance, hydration and the song's staff cover. Owns the sonata_songs_ext_musicxml side-table: per-song MusicXML attachment + content hash. Creates MusicXML-backed songs from an uploaded document (content-hash dedup), serves each song's row as the lookup-only live collection sonata.musicxml (what the player hydrates the song from) and fills an existing MusicXML song with a document (importMusicXmlForSong, for the transcription flow). Imports the .musicxml and .mxl files of the watched folders (SongFiles.Format). Serves each song's staff cover (GET …/musicxml/cover/<version>.svg, drawn by covers).
 - Web:
   - Contributes:
     - `SonataDocument.Source` "MusicXML"
@@ -50,13 +62,16 @@ Swing (`meta.swing`) is read here but applied at playback only — see
     - `primitives/css/ui-kit.Button`
     - `ui/icons.Icon`
 - Server:
-  - Contributes: `resource.declare` "sonata.musicxml:rows"
+  - Contributes:
+    - `resource.declare` "sonata.musicxml:rows"
+    - `sonata.song-files.format` ".musicxml, .mxl"
   - Uses:
     - `apps/sonata/covers.serveScoreCover`
     - `apps/sonata/library._songs`
     - `apps/sonata/library.createSongRow`
     - `apps/sonata/library.songAttachments`
     - `apps/sonata/library.updateSongMeta`
+    - `apps/sonata/sources/folders.SongFiles`
     - `database.db`
     - `infra/attachments.createAttachment`
     - `infra/attachments.getAttachment`

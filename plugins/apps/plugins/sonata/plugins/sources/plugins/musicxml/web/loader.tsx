@@ -1,5 +1,5 @@
 /**
- * MusicXML file picker: choose a `.musicxml` / `.xml` file, check that it parses
+ * MusicXML file picker: choose a `.musicxml` / `.mxl` / `.xml` file, check that it parses
  * and hand its text up via `onRaw`. A parse failure is shown in a
  * `role="alert"` line — never swallowed.
  */
@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { readMusicXmlFile } from "../shared/document";
 import { MusicXmlParseError, parseMusicXml } from "../shared/parse";
 import { MUSICXML_ACCEPT } from "./constants";
 
@@ -21,8 +22,9 @@ export function MusicXmlLoader({ onRaw }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const readFile = async (file: File) => {
-    const xml = await file.text();
+    let xml: string;
     try {
+      xml = await readMusicXmlFile(new Uint8Array(await file.arrayBuffer()));
       parseMusicXml(xml);
     } catch (err) {
       if (!(err instanceof MusicXmlParseError)) throw err;

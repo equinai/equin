@@ -40,7 +40,7 @@ from the slot owner (`@plugins/config_v2/plugins/fields/web`).
     - `dirPathSample`
 - Cross-plugin:
   - Imported by:
-    - `apps/sonata/sources/midi/folders`
+    - `apps/sonata/sources/folders`
     - `companions/browser-extension/recorder`
     - `conversations/workspace`
     - `infra/launcher/agent-output`

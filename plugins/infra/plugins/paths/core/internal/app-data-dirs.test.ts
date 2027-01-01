@@ -86,7 +86,7 @@ test("A: a second apps/* dir from inside an app fails, and points at subdir()", 
 
 test("A: an app's own dir declared from a sub-plugin fails, and says to move it to the root", () => {
   const offenders = evaluateDataDirDeclarations([
-    decl("apps/plugins/sonata/plugins/sources/plugins/midi/plugins/folders", {
+    decl("apps/plugins/sonata/plugins/sources/plugins/folders", {
       kind: "apps",
       name: "sonata",
     }),

@@ -148,7 +148,7 @@ is off — the accounts file itself untouched).
     - `apps/file-explorer/git`
     - `apps/file-explorer/places`
     - `apps/pages/shell`
-    - `apps/sonata/sources/midi/folders`
+    - `apps/sonata/sources/folders`
     - `apps/website/promo-film/seed`
     - `conversations/conversation-view/jsonl-viewer/assistant-text`
     - `conversations/conversation-view/jsonl-viewer/file-path`

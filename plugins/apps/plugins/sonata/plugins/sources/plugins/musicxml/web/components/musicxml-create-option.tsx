@@ -21,13 +21,14 @@ function pickFile(accept: string): Promise<File | null> {
 
 /**
  * The MusicXML source's create affordance in the library "+" menu: pick a
- * `.musicxml` / `.xml` file, import it (parse, upload, create the song) and open
+ * `.musicxml` / `.mxl` / `.xml` file, import it (parse, upload, create the song) and open
  * it. A malformed document throws loudly from `importMusicXmlFile`.
  */
 export const musicXmlCreateOption: SourceCreateOption = {
   id: "musicxml",
   label: "Import MusicXML",
-  description: "Upload a .musicxml file (MuseScore, Dorico, Sibelius export).",
+  description:
+    "Upload a .musicxml or .mxl file (MuseScore, Dorico, Sibelius export).",
   icon: <Icon icon={uploadIcon} className="size-4" />,
   onSelect: async ({ fetchEndpoint, openSong }) => {
     const file = await pickFile(MUSICXML_ACCEPT);

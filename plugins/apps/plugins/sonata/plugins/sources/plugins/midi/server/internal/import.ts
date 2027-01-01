@@ -1,4 +1,4 @@
-import { eq, isNotNull, isNull } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { db } from "@plugins/database/server";
 import {
   AttachmentMissingError,
@@ -15,6 +15,7 @@ import {
   songIdKind,
   type SongId,
 } from "@plugins/apps/plugins/sonata/plugins/library/core";
+import type { SongFileRead } from "@plugins/apps/plugins/sonata/plugins/sources/plugins/folders/server";
 import { MIDI_SOURCE_ID } from "../../shared/constants";
 import { deriveMidiSongMeta, parseMidi } from "../../shared/parse";
 import { songMidi, _songMidiExt } from "./tables";
@@ -32,99 +33,40 @@ interface MidiSongMeta {
   endBeat: number;
 }
 
-interface WriteMidiSongInput {
+/** The bytes of one MIDI file, stored, with what the library needs of them. */
+interface StoredMidi {
   /** SHA-256 of the raw bytes — looked up to collapse duplicates into one song. */
   contentHash: string;
-  /** The stored attachment holding this import's bytes. */
   attachmentId: string;
   trackCount: number;
   meta: MidiSongMeta;
-  /** Watched-folder path, or null for a manual import. */
-  sourcePath: string | null;
-  /** Folder re-import of the *same* path: reuse this song id, skip dedup. */
-  existingSongId?: string;
 }
 
 /**
- * The single write+dedup chokepoint every import path funnels through (folder
- * watcher, manual upload, boot seeder). Decides which song row this import
- * belongs to, then writes the generic song row (or reuses one), the
- * `sonata_songs_ext_midi` row, and the attachment link.
- *
- * Dedup decision:
- * - `existingSongId` set → write to it (folder re-import of an edited file).
- * - else look up by content hash:
- *   - no match → fresh song row.
- *   - match that is `sourceMissing` (file moved) or manual (`sourcePath` null) →
- *     reuse it and adopt the new path, clearing `sourceMissing`. This is what
- *     makes a moved file re-attach to its original song.
- *   - match with a *live* different `sourcePath` → a redundant on-disk copy:
- *     return the existing id untouched (don't create, don't steal the live path,
- *     which would make reconcile flip-flop between the two identical files).
- *
- * Returns the resulting song id.
+ * The one write every import path funnels through: the generic song row (a new
+ * one, or `songId`'s brought in line with the file), the
+ * `sonata_songs_ext_midi` row and the attachment link. Returns the song id.
  */
-async function writeMidiSong({
-  contentHash,
-  attachmentId,
-  trackCount,
-  meta,
-  sourcePath,
-  existingSongId,
-}: WriteMidiSongInput): Promise<string> {
-  // Ids read back from a stored row (the caller's, the extension's) are looked
-  // up by, never minted: `key` brands them.
-  let id: SongId | undefined =
-    existingSongId === undefined ? undefined : songIdKind.key(existingSongId);
-  if (!id) {
-    const dup = await getSongMidiByContentHash(contentHash);
-    if (dup) {
-      // A redundant second on-disk copy: the same content is already backed by a
-      // present file elsewhere. Leave that song alone — the new copy collapses
-      // into it without disturbing its source path.
-      if (
-        dup.sourcePath !== null &&
-        !dup.sourceMissing &&
-        dup.sourcePath !== sourcePath
-      ) {
-        return dup.songId;
-      }
-      id = songIdKind.key(dup.songId);
-    }
-  }
+async function writeMidiSong(
+  { contentHash, attachmentId, trackCount, meta }: StoredMidi,
+  songId: string | null,
+): Promise<string> {
+  // An id read back from a stored row is looked up by, never minted: `key`
+  // brands it.
+  const id: SongId =
+    songId === null
+      ? await createSongRow({ ...meta, source: MIDI_SOURCE_ID })
+      : songIdKind.key(songId);
 
-  id ??= await createSongRow({
-    title: meta.title,
-    composer: meta.composer,
-    durationSec: meta.durationSec,
-    endBeat: meta.endBeat,
-    source: MIDI_SOURCE_ID,
-  });
-
-  await songMidi.upsert(id, {
-    attachmentId,
-    trackCount,
-    sourcePath,
-    sourceMissing: false,
-    contentHash,
-  });
+  await songMidi.upsert(id, { attachmentId, trackCount, contentHash });
 
   // `.set` (not `.add`): replace the song's linked attachments with just the new
   // one so a re-import of an edited file leaves no orphaned previous attachment.
   await songAttachments.set(id, [attachmentId]);
 
-  // Make the library row authoritative over the file on every re-import: the
-  // reuse branches (existingSongId re-import, content-hash adopt) skip
-  // createSongRow, so without this the recomputed title/duration/endBeat from an
-  // edited file would never reach the generic sonata_songs row. No-op on a fresh
-  // insert (createSongRow just wrote the same values); corrects a drifted row.
-  await updateSongMeta({
-    id,
-    title: meta.title,
-    composer: meta.composer,
-    durationSec: meta.durationSec,
-    endBeat: meta.endBeat,
-  });
+  // The file is authoritative over the library row on a re-import. No-op on a
+  // fresh insert (createSongRow just wrote the same values).
+  await updateSongMeta({ id, ...meta });
 
   return id;
 }
@@ -134,69 +76,65 @@ export interface ImportMidiSongInput {
   bytes: Uint8Array;
   /** Original filename — drives the derived song title and the stored attachment name. */
   filename: string;
-  /**
-   * Absolute path of the watched-folder file this song mirrors. Null/omitted for
-   * manual imports (never touched by the folder watcher); set for folder imports
-   * and used as the idempotency key.
-   */
-  sourcePath?: string | null;
-  /**
-   * When re-importing an edited file, the existing song id to update in place.
-   * Skips `createSongRow` and reuses this id so a re-import never spawns a
-   * duplicate library row. Omit to create a fresh song.
-   */
+  /** The song to fill or overwrite; omit to create one. */
   existingSongId?: string;
 }
 
 /**
- * The reusable, server-side MIDI import path for callers that hold raw bytes
- * (the folder-watcher job). Parses the bytes, derives the metadata, copies the
- * bytes into the attachment store, and funnels through `writeMidiSong` (which
- * dedupes by content hash). The manual HTTP route uses
- * `createMidiSongFromAttachment` (bytes already uploaded); the boot seeder calls
- * the lower-level primitives directly since it synthesizes the MIDI.
- *
- * Failures (corrupt MIDI, IO) propagate loudly so the caller's job retries and
- * surfaces them — nothing is swallowed.
- *
- * Returns the song id (the freshly created one, or `existingSongId` on re-import).
+ * Import raw `.mid` bytes into a given song, or a new one: parse (malformed
+ * bytes throw before anything is written), derive the metadata, store the
+ * bytes. Returns the song id.
  */
 export async function importMidiSong({
   bytes,
   filename,
-  sourcePath = null,
   existingSongId,
 }: ImportMidiSongInput): Promise<string> {
-  // Parse to validate the file loudly before we persist anything (`parseMidi`
-  // throws on malformed input). The Score itself is recomposed client-side on
-  // hydrate; here we only need it to fail fast and to derive the metadata.
   parseMidi(bytes);
-  const meta = deriveMidiSongMeta(bytes, filename);
-  const contentHash = hashMidiBytes(bytes);
-
+  const { trackCount, title, durationSec, endBeat } = deriveMidiSongMeta(
+    bytes,
+    filename,
+  );
   const att = await createAttachment(bytes, filename, "audio/midi");
-
-  return writeMidiSong({
-    contentHash,
-    attachmentId: att.id,
-    trackCount: meta.trackCount,
-    meta: {
-      title: meta.title,
-      composer: null,
-      durationSec: meta.durationSec,
-      endBeat: meta.endBeat,
+  return writeMidiSong(
+    {
+      contentHash: hashMidiBytes(bytes),
+      attachmentId: att.id,
+      trackCount,
+      meta: { title, composer: null, durationSec, endBeat },
     },
-    sourcePath,
-    existingSongId,
+    existingSongId ?? null,
+  );
+}
+
+/** Read a watched folder's MIDI file (`SongFiles.Format`). */
+export function readMidiSongFile(
+  bytes: Uint8Array,
+  filename: string,
+): Promise<SongFileRead> {
+  try {
+    parseMidi(bytes);
+  } catch (err) {
+    // `@tonejs/midi` has no error type of its own: whatever it throws over
+    // these bytes is the file's fault.
+    return Promise.resolve({
+      ok: false,
+      reason: err instanceof Error ? err.message : String(err),
+    });
+  }
+  return Promise.resolve({
+    ok: true,
+    sameContent: () => songWithHash(hashMidiBytes(bytes)),
+    save: (songId) =>
+      importMidiSong({ bytes, filename, existingSongId: songId ?? undefined }),
   });
 }
 
 /**
  * Create a song from an already-uploaded attachment (the manual-import HTTP
  * path). The bytes already live in the attachment store, so we read them back to
- * compute the content hash — keeping the hash server-authoritative — and funnel
- * through the same dedup core. Returns the resulting song id (an existing one
- * when the upload duplicates a song already in the library).
+ * compute the content hash — keeping the hash server-authoritative. A file
+ * already in the library answers that song's id, and leaves it as it is.
  */
 export async function createMidiSongFromAttachment(input: {
   attachmentId: string;
@@ -204,54 +142,21 @@ export async function createMidiSongFromAttachment(input: {
   meta: MidiSongMeta;
 }): Promise<string> {
   const bytes = await readAttachmentBytes(input.attachmentId);
-
-  return writeMidiSong({
-    contentHash: hashMidiBytes(bytes),
-    attachmentId: input.attachmentId,
-    trackCount: input.trackCount,
-    meta: input.meta,
-    sourcePath: null,
-  });
+  const contentHash = hashMidiBytes(bytes);
+  return (
+    (await songWithHash(contentHash)) ??
+    (await writeMidiSong({ ...input, contentHash }, null))
+  );
 }
 
-/**
- * Look up the folder-imported song for a watched-file path, or null. The
- * idempotency lookup the watcher uses to decide create-vs-update.
- */
-export async function getSongMidiBySourcePath(
-  sourcePath: string,
-): Promise<{ songId: string; sourceMissing: boolean } | null> {
+/** The song already holding a file's exact bytes, or null. */
+async function songWithHash(contentHash: string): Promise<string | null> {
   const [row] = await db
-    .select()
-    .from(_songMidiExt)
-    .where(eq(_songMidiExt.sourcePath, sourcePath))
-    .limit(1);
-  if (!row) return null;
-  return { songId: row.songId, sourceMissing: row.sourceMissing };
-}
-
-/**
- * Look up the song carrying a given content hash, or null. The dedup lookup
- * `writeMidiSong` uses to collapse a moved / re-imported / re-uploaded file into
- * its existing song. Returns the current `sourcePath`/`sourceMissing` so the
- * caller can decide whether to adopt the new path.
- */
-export async function getSongMidiByContentHash(contentHash: string): Promise<{
-  songId: string;
-  sourcePath: string | null;
-  sourceMissing: boolean;
-} | null> {
-  const [row] = await db
-    .select()
+    .select({ songId: _songMidiExt.songId })
     .from(_songMidiExt)
     .where(eq(_songMidiExt.contentHash, contentHash))
     .limit(1);
-  if (!row) return null;
-  return {
-    songId: row.songId,
-    sourcePath: row.sourcePath,
-    sourceMissing: row.sourceMissing,
-  };
+  return row?.songId ?? null;
 }
 
 /**
@@ -285,40 +190,4 @@ export async function backfillContentHashes(): Promise<void> {
       .set({ contentHash: hashMidiBytes(bytes) })
       .where(eq(_songMidiExt.songId, row.songId));
   }
-}
-
-/**
- * Every folder-imported song (i.e. `source_path is not null`) with its current
- * `sourceMissing` flag. The watcher's reconcile uses this to detect drift the
- * other way: a song whose backing file is gone from a still-watched folder.
- * Manual imports (null `sourcePath`) are excluded and never enumerated here.
- */
-export async function listFolderImportedSongs(): Promise<
-  { songId: string; sourcePath: string; sourceMissing: boolean }[]
-> {
-  const rows = await db
-    .select()
-    .from(_songMidiExt)
-    .where(isNotNull(_songMidiExt.sourcePath));
-  return rows.map((row) => ({
-    songId: row.songId,
-    // Narrow: the `isNotNull` filter guarantees a non-null path here.
-    sourcePath: row.sourcePath as string,
-    sourceMissing: row.sourceMissing,
-  }));
-}
-
-/**
- * Flip a single song's `source_missing` flag (file vanished → true, file came
- * back → false) without rewriting the other columns, then push the change to
- * clients. A trivial targeted UPDATE — used by the watcher's delete/restore path.
- */
-export async function setSourceMissing(
-  songId: string,
-  missing: boolean,
-): Promise<void> {
-  await db
-    .update(_songMidiExt)
-    .set({ sourceMissing: missing })
-    .where(eq(_songMidiExt.songId, songId));
 }

@@ -4,13 +4,13 @@
 // repository, and each gets a fixed id the mapping's links can name.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { inflateRawSync } from "node:zlib";
 import {
   agentFetch,
   openDeployDb,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
 import { prototypesDir } from "@plugins/apps/plugins/prototypes/data-dirs";
+import { readZip } from "@plugins/packages/plugins/unzip/core";
 import type { MappingSeed } from "@plugins/apps/plugins/prototypes/plugins/compare/core";
 
 /** Loaded by path, from the mapping's `seeds`. */
@@ -54,23 +54,16 @@ const PIECE_OF: Readonly<Record<string, Piece>> = {
 const songIdOf = (piece: Piece) => `song-1798804415-${piece}`;
 
 /** The MusicXML text inside an `.mxl`: its first file outside META-INF. */
-function unzipped(zip: Buffer): string {
-  let at = 0;
-  while (at + 30 < zip.length && zip.readUInt32LE(at) === 0x04034b50) {
-    const method = zip.readUInt16LE(at + 8);
-    const size = zip.readUInt32LE(at + 18);
-    const nameEnd = at + 30 + zip.readUInt16LE(at + 26);
-    const start = nameEnd + zip.readUInt16LE(at + 28);
-    const body = zip.subarray(start, start + size);
-    if (!zip.toString("utf8", at + 30, nameEnd).startsWith("META-INF"))
-      return (method === 8 ? inflateRawSync(body) : body).toString("utf8");
-    at = start + size;
-  }
-  throw new Error("the piece's archive holds no score");
+async function unzipped(zip: Uint8Array): Promise<string> {
+  const archive = readZip(zip);
+  const score = archive.names.find((n) => !n.startsWith("META-INF"));
+  if (score === undefined)
+    throw new Error("the piece's archive holds no score");
+  return new TextDecoder().decode(await archive.read(score));
 }
 
 /** A piece's document, out of the script the prototype loads it from. */
-function readPiece(piece: Piece): string {
+async function readPiece(piece: Piece): Promise<string> {
   const script = readFileSync(join(PROTO, `score-${piece}.js`), "utf8");
   const held = JSON.parse(
     script.slice(script.indexOf('{"'), script.lastIndexOf("}") + 1),
@@ -102,7 +95,7 @@ const seed: MappingSeed = {
       const attachmentId = await created(
         `/api/attachments?filename=${piece}.musicxml&mime=${encodeURIComponent("application/vnd.recordare.musicxml+xml")}`,
         {
-          body: readPiece(piece),
+          body: await readPiece(piece),
           headers: { "content-type": "application/octet-stream" },
         },
       );

@@ -15574,10 +15574,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `apps/sonata/piano-capture`
-          - `apps/sonata/sources/midi/folders`
+          - `apps/sonata/sources/folders`
       - Exemptions:
         - Exempts itself from:
-          - `surface-parts/no-spacing-in-feature` — `plugins/audio/plugins/engine/web/components/volume-control.tsx`, `plugins/chord-chart/web/components/chord-chart.tsx`, `plugins/library/web/components/now-playing-bar.tsx`, `plugins/library/web/components/onboarding.tsx`, `plugins/library/web/components/player-header.tsx`, `plugins/library/web/components/section-pane.tsx`, `plugins/library/web/components/song-library.tsx`, `plugins/library/web/components/song-peek.tsx`, `plugins/library/web/components/song-title-field.tsx`, `plugins/library/web/panes.tsx`, `plugins/mini-player/web/components/mini-player.tsx`, `plugins/player/web/components/parts.tsx`, `plugins/primitives/plugins/jog-wheel/web/internal/jog-wheel.tsx`, `plugins/primitives/plugins/toolbar-control/web/internal/toolbar-control.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-edge.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-region.tsx`, `plugins/progress/plugins/scrubber/web/components/label-lane.tsx`, `plugins/progress/plugins/sections/web/components/section-label.tsx`, `plugins/recording/web/components/recording-video.tsx`, `plugins/rich/plugins/circle-of-fifths/web/components/circle-of-fifths.tsx`, `plugins/rich/plugins/key-chip/web/components/key-chip.tsx`, `plugins/rich/plugins/rhythm-controls/web/components/hand-block.tsx`, `plugins/rich/plugins/swing/web/components/swing-chip.tsx`, `plugins/songsheet/web/components/songsheet-line.tsx`, `plugins/songsheet/web/components/songsheet.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folder-notice.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folder-path.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folders-settings.tsx`, `plugins/sources/plugins/midi/web/loader.tsx`, `plugins/sources/plugins/musicxml/web/loader.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/alignment-status.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/video-replace.tsx`, `plugins/track-mixer/web/components/track-mixer-panel.tsx`, `plugins/transpose/web/components/transpose-control.tsx` (debt)
+          - `surface-parts/no-spacing-in-feature` — `plugins/audio/plugins/engine/web/components/volume-control.tsx`, `plugins/chord-chart/web/components/chord-chart.tsx`, `plugins/library/web/components/now-playing-bar.tsx`, `plugins/library/web/components/onboarding.tsx`, `plugins/library/web/components/player-header.tsx`, `plugins/library/web/components/section-pane.tsx`, `plugins/library/web/components/song-library.tsx`, `plugins/library/web/components/song-peek.tsx`, `plugins/library/web/components/song-title-field.tsx`, `plugins/library/web/panes.tsx`, `plugins/mini-player/web/components/mini-player.tsx`, `plugins/player/web/components/parts.tsx`, `plugins/primitives/plugins/jog-wheel/web/internal/jog-wheel.tsx`, `plugins/primitives/plugins/toolbar-control/web/internal/toolbar-control.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-edge.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-region.tsx`, `plugins/progress/plugins/scrubber/web/components/label-lane.tsx`, `plugins/progress/plugins/sections/web/components/section-label.tsx`, `plugins/recording/web/components/recording-video.tsx`, `plugins/rich/plugins/circle-of-fifths/web/components/circle-of-fifths.tsx`, `plugins/rich/plugins/key-chip/web/components/key-chip.tsx`, `plugins/rich/plugins/rhythm-controls/web/components/hand-block.tsx`, `plugins/rich/plugins/swing/web/components/swing-chip.tsx`, `plugins/songsheet/web/components/songsheet-line.tsx`, `plugins/songsheet/web/components/songsheet.tsx`, `plugins/sources/plugins/folders/web/internal/folder-notice.tsx`, `plugins/sources/plugins/folders/web/internal/folder-path.tsx`, `plugins/sources/plugins/folders/web/internal/folders-settings.tsx`, `plugins/sources/plugins/midi/web/loader.tsx`, `plugins/sources/plugins/musicxml/web/loader.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/alignment-status.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/video-replace.tsx`, `plugins/track-mixer/web/components/track-mixer-panel.tsx`, `plugins/transpose/web/components/transpose-control.tsx` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
           - `css:no-hand-built-shape:grid` — `plugins/chord-chart/web/components/chord-chart.css`, `plugins/rich/plugins/readout-keyboard/web/components/chord-keyboard-row.css`, `plugins/sources/plugins/chord-grid/web/chord-grid.css` (debt)
           - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/primitives/plugins/toolbar-control/web/internal/hover-expand.tsx` (debt)
@@ -15978,7 +15978,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Library.Source` ×5
               - `songPeekPane.Actions` ×3
               - `sonataLibraryPane.Actions` ×2
-              - `Library.Notice` ← `apps.sonata.sources.midi.folders`
+              - `Library.Notice` ← `apps.sonata.sources.folders`
               - `Library.SongActions` ← `apps.sonata.library`
             - Contributes:
               - `IdKinds.Kind` "song|seed"
@@ -16150,6 +16150,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Extended by:
               - `apps/sonata/sources/chord-grid` (table `sonata_songs_ext_chord_grid`)
               - `apps/sonata/rich/chord-mode` (table `sonata_songs_ext_chord_mode`)
+              - `apps/sonata/sources/folders` (table `sonata_songs_ext_file`)
               - `apps/sonata/rich/key-mode` (table `sonata_songs_ext_key_auto_detect`)
               - `apps/sonata/sources/midi` (table `sonata_songs_ext_midi`)
               - `apps/sonata/sources/musicxml` (table `sonata_songs_ext_musicxml`)
@@ -18168,7 +18169,111 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by: `apps/sonata/fixtures`
               - Exemptions:
                 - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/chord-grid-editor-section.tsx`, `web/loader.tsx` (debt)
-            - **`midi`** — MIDI file input source for Sonata. Dropzone accepts .mid/.midi files; compile() parses them into a Score via @tonejs/midi. Persists per-song MIDI (attachment + track count) and contributes the library Import affordance, hydration, the song's falling-notes cover, and the cell of the Tracks field its extension exposes on every list of songs. Owns the sonata_songs_ext_midi side-table: per-song MIDI attachment + track count. Creates MIDI-backed songs, serves each song's MIDI row as the lookup-only live collection sonata.midi (what the player hydrates the song from), exposes its track count and file-missing flag to every list of songs (LiveColumns.Expose), serves each song's falling-notes cover (GET …/midi/cover/<version>.svg, drawn by covers), and seeds the bundled public-domain MIDI starters at boot (Bach's C-major prelude written from notes; Mendelssohn, Scriabin and Grieg as Mutopia Project files).
+            - **`folders`** — Watched-folder UI of the Sonata library: registers the midi-folders config and presents the File field (`sourceMissing`) that flags — and lets you filter for — folder-imported songs whose file has been deleted from disk. Shows every watched folder that cannot be read (denied by macOS, missing, not a folder) as a notice on the library — which folder, why, and Allow access / Check again / Change folder / Remove — and every file of them no song could be made of, with the reason and Dismiss, and puts the folder list itself, with each folder's status, under a Sonata settings gear in the library header. Watched song folders, every host's half: registers the watched-folder list (a config_v2 listField) and the kinds of file they take, each contributed by its source as a SongFiles.Format, owns the sonata_songs_ext_file side-table (the file a song mirrors, and whether it is gone — exposed to every list of songs), and serves each folder's imported-song count (sonata.midi-folders.song-count) and the files that could not be imported (sonata.refused-song-files, with a dismiss endpoint). Watching, importing and probing the folders is the machine/ half's.
+              - Web:
+                - Contributes:
+                  - `ConfigV2.WebRegister` "midi-folders"
+                  - `FieldPresentation.Register` "exposure:sonata_songs_ext_file"
+                  - `Library.Notice` "midi-folders" → `MidiFoldersNotice`
+                  - `Library.Notice` "refused-files" → `RefusedFilesNotice`
+                  - `sonataLibraryPane.Actions` "midi-folders" → `MidiFoldersSettingsButton`
+                - Uses: 31 symbols — full list in [`plugins/apps/plugins/sonata/plugins/sources/plugins/folders/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/sources/plugins/folders/REFERENCE.md)
+                  - `config_v2` ×3
+                  - `primitives/css/ui-kit` ×3
+                  - `apps/sonata/library` ×2
+                  - `infra/endpoints` ×2
+                  - `network/live/live-state` ×2
+                  - `network/live` ×2
+                  - `primitives/css/control-panel` ×2
+                  - `primitives/css/spacing` ×2
+                  - `primitives/folder-picker` ×2
+                  - `primitives/css/badge.Badge`
+                  - `primitives/css/card.Card`
+                  - `primitives/css/center.Center`
+                  - `primitives/css/fill.Fill`
+                  - `primitives/css/inline.Inline`
+                  - `primitives/css/rigid.rigidClass`
+                  - `primitives/css/text.Text`
+                  - `primitives/icon-button.IconButton`
+                  - `primitives/loading.Loading`
+                  - `primitives/overlay/popover.InlinePopover`
+                  - `ui/icons.Icon`
+              - Server:
+                - Contributes:
+                  - `ConfigV2.Register` "midi-folders"
+                  - `live.columns.expose` "sonata_songs ← sonata_songs_ext_file"
+                  - `resource.declare` "sonata.midi-folders.song-count"
+                  - `resource.declare` "sonata.midi-folders.status"
+                  - `resource.declare` "sonata.refused-song-files"
+                  - `resource.declare` "sonata.refused-song-files:groups"
+                  - `resource.declare` "sonata.refused-song-files:rows"
+                - Uses:
+                  - `apps/sonata/library._songs`
+                  - `config_v2.ConfigV2`
+                  - `database.db`
+                  - `infra/endpoints.implement`
+                  - `infra/entities.defineEntity`
+                  - `infra/entity-extensions.defineExtension`
+                  - `network/live.LiveColumns`
+                  - `network/live.serveCollection`
+                  - `network/live.serveValue`
+                - DB schema: `plugins/apps/plugins/sonata/plugins/sources/plugins/folders/server/internal/tables.ts`
+                - Entity extension of: `apps/sonata/library` (table `sonata_songs_ext_file`)
+                - Exports (types):
+                  - `SongFileFormat`
+                  - `SongFileRead`
+                - Exports (values): `SongFiles`
+                - Resources:
+                  - `sonata.midi-folders.song-count` (push)
+                  - `sonata.midi-folders.status` (push, notified, whole: one entry per configured watched folder — a handful, user-authored)
+                  - `sonata.refused-song-files` (keyed, window)
+                  - `sonata.refused-song-files:groups` (push)
+                  - `sonata.refused-song-files:rows` (keyed, point)
+                - Routes: `POST /api/sonata/song-files/dismiss`
+              - Machine:
+                - Uses:
+                  - `infra/endpoints.implementMachine`
+                  - `network/live.serveValue`
+                - Register:
+                  - `defineJob('sonata.song-files.import')`
+                  - `defineWarmup('sonata.midi-folders.reconcile')`
+                  - `defineFileWatcher('sonata-midi-folders.folders')`
+                - Routes: `POST /api/sonata/midi-folders/recheck`
+              - Core:
+                - Uses:
+                  - `apps/sonata/library.songsEntityRef`
+                  - `fields/bool/config.boolField`
+                  - `fields/text/config.textField`
+                  - `infra/entity-extensions.defineExtensionShape`
+                - Exports (types): `SongFileExtensions`
+                - Exports (values):
+                  - `songFileExtensions`
+                  - `songFileShape`
+              - Cross-plugin:
+                - Uses tokens:
+                  - `ui/tokens/color-palette --background`
+                  - `ui/tokens/color-palette --border`
+                  - `ui/tokens/color-palette --foreground`
+                  - `ui/tokens/color-palette --muted`
+                  - `ui/tokens/color-palette --muted-foreground`
+                  - `ui/tokens/color-palette --success`
+                  - `ui/tokens/color-palette --warning`
+                  - `ui/tokens/density --space-2xs`
+                  - `ui/tokens/density --space-lg`
+                  - `ui/tokens/density --space-md`
+                  - `ui/tokens/density --space-sm`
+                  - `ui/tokens/density --space-xs`
+                  - `ui/tokens/shape --radius`
+                  - `ui/tokens/shape --spacing`
+                  - `ui/tokens/type-scale --font-scale`
+                  - `ui/tokens/type-scale --font-size-caption`
+                  - `ui/tokens/type-scale --font-weight-medium`
+                  - `ui/tokens/type-scale --font-weight-normal`
+                  - `ui/tokens/type-scale --line-height-caption`
+                - Imported by:
+                  - `apps/sonata/sources/midi`
+                  - `apps/sonata/sources/musicxml`
+            - **`midi`** — MIDI file input source for Sonata. Dropzone accepts .mid/.midi files; compile() parses them into a Score via @tonejs/midi. Persists per-song MIDI (attachment + track count) and contributes the library Import affordance, hydration, the song's falling-notes cover, and the cell of the Tracks field its extension exposes on every list of songs. Owns the sonata_songs_ext_midi side-table: per-song MIDI attachment + track count. Creates MIDI-backed songs, serves each song's MIDI row as the lookup-only live collection sonata.midi (what the player hydrates the song from), exposes its track count to every list of songs (LiveColumns.Expose), imports the .mid and .midi files of the watched folders (SongFiles.Format), serves each song's falling-notes cover (GET …/midi/cover/<version>.svg, drawn by covers), and seeds the bundled public-domain MIDI starters at boot (Bach's C-major prelude written from notes; Mendelssohn, Scriabin and Grieg as Mutopia Project files).
               - Web:
                 - Contributes:
                   - `SonataDocument.Source` "MIDI File"
@@ -18203,12 +18308,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Contributes:
                   - `live.columns.expose` "sonata_songs ← sonata_songs_ext_midi"
                   - `resource.declare` "sonata.midi:rows"
+                  - `sonata.song-files.format` ".mid, .midi"
                 - Uses:
                   - `apps/sonata/covers.serveScoreCover`
                   - `apps/sonata/library._songs`
                   - `apps/sonata/library.createSongRow`
                   - `apps/sonata/library.songAttachments`
                   - `apps/sonata/library.updateSongMeta`
+                  - `apps/sonata/sources/folders.SongFiles`
                   - `database.db`
                   - `infra/attachments.AttachmentMissingError`
                   - `infra/attachments.createAttachment`
@@ -18222,11 +18329,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Entity extension of: `apps/sonata/library` (table `sonata_songs_ext_midi`)
                 - Exports (types): `ImportMidiSongInput`
                 - Exports (values):
-                  - `getSongMidiBySourcePath`
                   - `importMidiSong`
-                  - `listFolderImportedSongs`
                   - `MIDI_SOURCE_ID`
-                  - `setSourceMissing`
                   - `songMidi`
                 - Resources: `sonata.midi:rows` (keyed, point)
                 - Routes:
@@ -18236,7 +18340,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `apps/sonata/library.songsEntityRef`
                   - `fields.nullable`
-                  - `fields/bool/config.boolField`
                   - `fields/int/config.intField`
                   - `fields/text/config.textField`
                   - `infra/entity-extensions.defineExtensionShape`
@@ -18258,7 +18361,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Imported by:
                   - `apps/sonata/fixtures`
                   - `apps/sonata/sources/midi/file-preview`
-                  - `apps/sonata/sources/midi/folders`
               - Plugins:
                 - **`file-preview`** — Sonata's MIDI file preview: a FileViewer renderer (native for .mid/.midi files, host or workspace) showing the file in Sonata's mini player (the falling notes, the progression capsule over them), with Open in Sonata — imported into the library idempotently by content, at the playhead's bar — as the host header's Expand.
                   - Web:
@@ -18283,78 +18385,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/loading.Loading`
                       - `primitives/pane.PaneMessage`
                       - `shell/notifications.useToast`
-                - **`folders`** — Watched-folder UI for the MIDI source: registers the midi-folders config and presents the File field (the MIDI exposure's `sourceMissing`) that flags — and lets you filter for — folder-imported songs whose file has been deleted from disk. Shows every watched folder that cannot be read (denied by macOS, missing, not a folder) as a notice on the library — which folder, why, and Allow access / Check again / Change folder / Remove — and puts the folder list itself, with each folder's status, under a Sonata settings gear in the library header. Watched MIDI folders, every host's half: registers the watched-folder list (a config_v2 listField) and serves each folder's imported-song count (sonata.midi-folders.song-count, a count over the MIDI side-table). Watching, importing and probing the folders is the machine/ half's.
-                  - Web:
-                    - Contributes:
-                      - `ConfigV2.WebRegister` "midi-folders"
-                      - `FieldPresentation.Register` "exposure:sonata_songs_ext_midi"
-                      - `Library.Notice` "midi-folders" → `MidiFoldersNotice`
-                      - `sonataLibraryPane.Actions` "midi-folders" → `MidiFoldersSettingsButton`
-                    - Uses: 30 symbols — full list in [`plugins/apps/plugins/sonata/plugins/sources/plugins/midi/plugins/folders/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/sources/plugins/midi/plugins/folders/REFERENCE.md)
-                      - `config_v2` ×3
-                      - `primitives/css/ui-kit` ×3
-                      - `apps/sonata/library` ×2
-                      - `network/live/live-state` ×2
-                      - `network/live` ×2
-                      - `primitives/css/control-panel` ×2
-                      - `primitives/css/spacing` ×2
-                      - `primitives/folder-picker` ×2
-                      - `infra/endpoints.useFetchEndpoint`
-                      - `primitives/css/badge.Badge`
-                      - `primitives/css/card.Card`
-                      - `primitives/css/center.Center`
-                      - `primitives/css/fill.Fill`
-                      - `primitives/css/inline.Inline`
-                      - `primitives/css/rigid.rigidClass`
-                      - `primitives/css/text.Text`
-                      - `primitives/icon-button.IconButton`
-                      - `primitives/loading.Loading`
-                      - `primitives/overlay/popover.InlinePopover`
-                      - `ui/icons.Icon`
-                  - Server:
-                    - Contributes:
-                      - `ConfigV2.Register` "midi-folders"
-                      - `resource.declare` "sonata.midi-folders.song-count"
-                      - `resource.declare` "sonata.midi-folders.status"
-                    - Uses:
-                      - `apps/sonata/sources/midi.songMidi`
-                      - `config_v2.ConfigV2`
-                      - `database.db`
-                      - `network/live.serveValue`
-                    - Resources:
-                      - `sonata.midi-folders.song-count` (push)
-                      - `sonata.midi-folders.status` (push, notified, whole: one entry per configured watched folder — a handful, user-authored)
-                  - Machine:
-                    - Uses:
-                      - `infra/endpoints.implementMachine`
-                      - `network/live.serveValue`
-                    - Register:
-                      - `defineJob('sonata.midi.import')`
-                      - `defineWarmup('sonata.midi-folders.reconcile')`
-                      - `defineFileWatcher('sonata-midi-folders.folders')`
-                    - Routes: `POST /api/sonata/midi-folders/recheck`
-                  - Cross-plugin:
-                    - Uses tokens:
-                      - `ui/tokens/color-palette --background`
-                      - `ui/tokens/color-palette --border`
-                      - `ui/tokens/color-palette --foreground`
-                      - `ui/tokens/color-palette --muted`
-                      - `ui/tokens/color-palette --muted-foreground`
-                      - `ui/tokens/color-palette --success`
-                      - `ui/tokens/color-palette --warning`
-                      - `ui/tokens/density --space-2xs`
-                      - `ui/tokens/density --space-lg`
-                      - `ui/tokens/density --space-md`
-                      - `ui/tokens/density --space-sm`
-                      - `ui/tokens/density --space-xs`
-                      - `ui/tokens/shape --radius`
-                      - `ui/tokens/shape --spacing`
-                      - `ui/tokens/type-scale --font-scale`
-                      - `ui/tokens/type-scale --font-size-caption`
-                      - `ui/tokens/type-scale --font-weight-medium`
-                      - `ui/tokens/type-scale --font-weight-normal`
-                      - `ui/tokens/type-scale --line-height-caption`
-            - **`musicxml`** — MusicXML file input source for Sonata: compile() parses a score-partwise document into a Score (parts and staves as tracks, ties merged, repeats unrolled, chord symbols, tempo, swing). Persists per-song MusicXML as an attachment and contributes the library Import affordance, hydration and the song's staff cover. Owns the sonata_songs_ext_musicxml side-table: per-song MusicXML attachment + content hash. Creates MusicXML-backed songs from an uploaded document (content-hash dedup), serves each song's row as the lookup-only live collection sonata.musicxml (what the player hydrates the song from) and fills an existing MusicXML song with a document (importMusicXmlForSong, for the transcription flow). Serves each song's staff cover (GET …/musicxml/cover/<version>.svg, drawn by covers).
+            - **`musicxml`** — MusicXML file input source for Sonata: compile() parses a score-partwise document into a Score (parts and staves as tracks, ties merged, repeats unrolled, chord symbols, tempo, swing). Persists per-song MusicXML as an attachment and contributes the library Import affordance, hydration and the song's staff cover. Owns the sonata_songs_ext_musicxml side-table: per-song MusicXML attachment + content hash. Creates MusicXML-backed songs from an uploaded document (content-hash dedup), serves each song's row as the lookup-only live collection sonata.musicxml (what the player hydrates the song from) and fills an existing MusicXML song with a document (importMusicXmlForSong, for the transcription flow). Imports the .musicxml and .mxl files of the watched folders (SongFiles.Format). Serves each song's staff cover (GET …/musicxml/cover/<version>.svg, drawn by covers).
               - Web:
                 - Contributes:
                   - `SonataDocument.Source` "MusicXML"
@@ -18375,13 +18406,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/ui-kit.Button`
                   - `ui/icons.Icon`
               - Server:
-                - Contributes: `resource.declare` "sonata.musicxml:rows"
+                - Contributes:
+                  - `resource.declare` "sonata.musicxml:rows"
+                  - `sonata.song-files.format` ".musicxml, .mxl"
                 - Uses:
                   - `apps/sonata/covers.serveScoreCover`
                   - `apps/sonata/library._songs`
                   - `apps/sonata/library.createSongRow`
                   - `apps/sonata/library.songAttachments`
                   - `apps/sonata/library.updateSongMeta`
+                  - `apps/sonata/sources/folders.SongFiles`
                   - `database.db`
                   - `infra/attachments.createAttachment`
                   - `infra/attachments.getAttachment`
@@ -39873,8 +39907,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `DateFieldDef`
             - Exports (values): `dateField`
           - Cross-plugin:
-            - Imported by: 93 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
-              - `apps` ×32
+            - Imported by: 94 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
+              - `apps` ×33
               - `conversations` ×13
               - `infra` ×9
               - `tasks` ×9
@@ -40090,7 +40124,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `dirPathSample`
           - Cross-plugin:
             - Imported by:
-              - `apps/sonata/sources/midi/folders`
+              - `apps/sonata/sources/folders`
               - `companions/browser-extension/recorder`
               - `conversations/workspace`
               - `infra/launcher/agent-output`
@@ -40881,7 +40915,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/file-explorer/places`
               - `apps/sonata/rich/rhythm-controls`
-              - `apps/sonata/sources/midi/folders`
+              - `apps/sonata/sources/folders`
               - `config_v2`
               - `config_v2/auto-merge`
               - `conversations/conversation-category`
@@ -41855,8 +41889,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 148 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
-              - `apps` ×48
+            - Imported by: 149 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+              - `apps` ×49
               - `conversations` ×26
               - `tasks` ×19
               - `infra` ×10
@@ -43493,9 +43527,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `webListFacts`
           - `whenReplaySettled`
       - Cross-plugin:
-        - Imported by: 150 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+        - Imported by: 151 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×29
-          - `apps` ×21
+          - `apps` ×22
           - `debug` ×17
           - `tasks` ×16
           - `conversations` ×14
@@ -44584,8 +44618,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RUN_CUTTING_SLEEP_MS`
               - `sleepThatCutRun`
           - Cross-plugin:
-            - Imported by: 258 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
-              - `apps` ×86
+            - Imported by: 259 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+              - `apps` ×87
               - `primitives` ×38
               - `conversations` ×30
               - `page` ×27
@@ -47272,7 +47306,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `LineFold`
         - Exports (values): `corpusFormat`
       - Cross-plugin:
-        - Imported by: `apps/sonata/sources/midi/folders`
+        - Imported by: `apps/sonata/sources/folders`
       - Exemptions:
         - Exempts itself from:
           - `boundaries/no-platform-api` — `server/internal/corpus-index.ts`, `server/internal/store.ts`, `server/internal/checkpoints.ts` (debt)
@@ -48190,8 +48224,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `entityRef`
           - `wireSchema`
       - Cross-plugin:
-        - Imported by: 78 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
-          - `apps` ×23
+        - Imported by: 79 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
+          - `apps` ×24
           - `conversations` ×10
           - `infra` ×9
           - `page` ×7
@@ -48266,8 +48300,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `defineExtensionShape`
           - `EXTENSION_TIMESTAMPS`
       - Cross-plugin:
-        - Imported by: 54 plugins — full list in [`plugins/infra/plugins/entity-extensions/REFERENCE.md`](../plugins/infra/plugins/entity-extensions/REFERENCE.md)
-          - `apps` ×21
+        - Imported by: 55 plugins — full list in [`plugins/infra/plugins/entity-extensions/REFERENCE.md`](../plugins/infra/plugins/entity-extensions/REFERENCE.md)
+          - `apps` ×22
           - `tasks` ×16
           - `conversations` ×14
           - `page` ×3
@@ -49862,7 +49896,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/file-explorer/git`
           - `apps/file-explorer/places`
           - `apps/pages/shell`
-          - `apps/sonata/sources/midi/folders`
+          - `apps/sonata/sources/folders`
           - `apps/website/promo-film/seed`
           - `conversations/conversation-view/jsonl-viewer/assistant-text`
           - `conversations/conversation-view/jsonl-viewer/file-path`
@@ -58526,8 +58560,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/jobs/supervised-job`
     - **`string-hash`** — Portable string hashes in plain JS (no node:crypto, no Bun.hash), so every host — the Bun server, central and a browser page — computes the same value: hash53 (cyrb53, a 53-bit number, optionally seeded), hashHex (two seeded cyrb53s, ~106 bits as hex), hash64 (a 64-bit bigint), fnv1a32 (32-bit FNV-1a, for seeding), sha256Hex (a synchronous SHA-256, identical to node:crypto's hex digest), createSha256 (the same SHA-256, incremental over strings and bytes) and sha1Hex (SHA-1 for values already stored as one).
       - Cross-plugin:
-        - Imported by: 71 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
-          - `apps` ×19
+        - Imported by: 72 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
+          - `apps` ×20
           - `database` ×7
           - `network` ×5
           - `debug` ×4
@@ -58752,6 +58786,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unreachableFailure`
           - `unreachableFailureIn`
           - `UnreachableFailureSchema`
+    - **`unzip`** — readZip(bytes): the files of a zip held in memory, on every host (browser, worker, Bun) with no dependency — names listed from the central directory, each file inflated only when read, its size bounded and its CRC checked. Anything it cannot read (not a zip, truncated, encrypted, an unknown method, too large) is a ZipReadError with its reason.
+      - Cross-plugin:
+        - Imported by:
+          - `apps/sonata/notation`
+          - `apps/sonata/sources/musicxml`
+      - Core:
+        - Exports (types): `ZipArchive`
+        - Exports (values):
+          - `isZip`
+          - `readZip`
+          - `ZipReadError`
     - **`value-patch`** — A JSON value's change as what changed: diffValue(prev, next) → set / append / push ops at paths (null when the root itself changed), applyValuePatch(base, ops) → the next value, copy-on-write so every untouched subtree keeps its identity. What a pushed live value declared `patches: true` ships instead of its whole value.
       - Cross-plugin:
         - Imported by:
@@ -70479,7 +70524,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/font-family --font-sans`
           - `ui/tokens/shape --spacing`
         - Imported by:
-          - `apps/sonata/sources/midi/folders`
+          - `apps/sonata/sources/folders`
           - `conversations/workspace/launch-option`
           - `fields/directory-path/config`
     - **`graph-canvas`** — Generic dagre+xyflow graph canvas primitive: a pan/zoom/fit viewer with HTML/Tailwind nodes and solid/dashed directed edges, behind a domain-agnostic node/edge API. Read-only by default, with opt-in editor affordances (hover connect handles + onConnect, node/edge action overlays, group-background layers, smoothstep edges).

@@ -16,9 +16,12 @@ import {
   songIdKind,
   type SongId,
 } from "@plugins/apps/plugins/sonata/plugins/library/core";
+import type { SongFileRead } from "@plugins/apps/plugins/sonata/plugins/sources/plugins/folders/server";
 import { MUSICXML_MIME, MUSICXML_SOURCE_ID } from "../../shared/constants";
+import { readMusicXmlFile } from "../../shared/document";
 import {
   deriveMusicXmlSongMeta,
+  MusicXmlParseError,
   titleFromFileName,
   type MusicXmlSongMeta,
 } from "../../shared/parse";
@@ -110,21 +113,86 @@ export async function createMusicXmlSongFromAttachment(
   const meta = deriveMusicXmlSongMeta(xml);
   const contentHash = hashBytes(bytes);
 
-  const [dup] = await db
+  const dup = await songWithHash(contentHash);
+  const title = meta.title ?? titleFromFileName(att.filename);
+  if (dup !== null) return { id: dup, title };
+  const id = await createFilledSong(attachmentId, contentHash, {
+    ...meta,
+    title,
+  });
+  return { id, title };
+}
+
+/** The song already holding a document, or null. */
+async function songWithHash(contentHash: string): Promise<string | null> {
+  const [row] = await db
     .select({ songId: _songMusicXmlExt.songId })
     .from(_songMusicXmlExt)
     .where(eq(_songMusicXmlExt.contentHash, contentHash))
     .limit(1);
-  const title = meta.title ?? titleFromFileName(att.filename);
-  if (dup) return { id: dup.songId, title };
+  return row?.songId ?? null;
+}
 
+/** A new library song holding a stored document. */
+async function createFilledSong(
+  attachmentId: string,
+  contentHash: string,
+  meta: MusicXmlSongMeta & { title: string },
+): Promise<SongId> {
   const id = await createSongRow({
-    title,
+    title: meta.title,
     composer: meta.composer,
     durationSec: meta.durationSec,
     endBeat: meta.endBeat,
     source: MUSICXML_SOURCE_ID,
   });
-  await writeMusicXmlSong(id, attachmentId, contentHash, { ...meta, title });
-  return { id, title };
+  await writeMusicXmlSong(id, attachmentId, contentHash, meta);
+  return id;
+}
+
+/**
+ * Read a watched folder's MusicXML file (`SongFiles.Format`), plain or
+ * compressed. What is hashed and stored is the document, so a score kept as
+ * both `.mxl` and `.musicxml` is one song.
+ */
+export async function readMusicXmlSongFile(
+  bytes: Uint8Array,
+  fileName: string,
+): Promise<SongFileRead> {
+  let xml: string;
+  let meta: MusicXmlSongMeta;
+  try {
+    xml = await readMusicXmlFile(bytes);
+    meta = deriveMusicXmlSongMeta(xml);
+  } catch (err) {
+    if (!(err instanceof MusicXmlParseError)) throw err;
+    const at = err.measure === null ? "" : ` (measure ${err.measure})`;
+    return { ok: false, reason: `${err.reason}${at}` };
+  }
+  const document = new TextEncoder().encode(xml);
+  const contentHash = hashBytes(document);
+  return {
+    ok: true,
+    sameContent: () => songWithHash(contentHash),
+    save: async (songId) => {
+      const title = titleFromFileName(fileName);
+      const att = await createAttachment(
+        document,
+        `${title}.musicxml`,
+        MUSICXML_MIME,
+      );
+      if (songId === null)
+        return createFilledSong(att.id, contentHash, {
+          ...meta,
+          title: meta.title ?? title,
+        });
+      await writeMusicXmlSong(
+        songIdKind.key(songId),
+        att.id,
+        contentHash,
+        meta,
+      );
+      return songId;
+    },
+  };
 }

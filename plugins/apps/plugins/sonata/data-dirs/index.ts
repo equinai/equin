@@ -3,7 +3,7 @@ import { sonataApp } from "@plugins/apps/plugins/sonata/plugins/shell/core";
 
 /**
  * The Sonata app's one data dir, `apps/sonata`. It holds the
- * shared MIDI watched-folder corpus index, written by `sources/midi/folders`,
+ * shared watched-folder corpus index, written by `sources/folders`,
  * and the recorded piano sessions (`piano-sessions/`, written by
  * `piano-capture`), which exist nowhere else.
  *
@@ -11,7 +11,7 @@ import { sonataApp } from "@plugins/apps/plugins/sonata/plugins/shell/core";
  * it: an app owns exactly ONE data dir, and every Sonata sub-plugin that needs
  * durable host-global files takes an area inside it
  * (`sonataDir.subdir("<area>")`) instead of declaring an `apps/*` dir of its
- * own. The declaration used to live four levels down in `midi/folders`, with a
+ * own. The declaration used to live levels down in that plugin, with a
  * note asking to move it up the day a second plugin needed the dir; the rule
  * now puts it here from the start.
  *
@@ -25,7 +25,7 @@ import { sonataApp } from "@plugins/apps/plugins/sonata/plugins/shell/core";
 export const sonataDir = defineAppDataDir(sonataApp, {
   owner: "apps/sonata",
   description:
-    "Sonata's host-global app data — the recorded piano sessions and the shared MIDI watched-folder corpus index",
+    "Sonata's host-global app data — the recorded piano sessions and the shared watched-folder corpus index",
 });
 
 export default [sonataDir];

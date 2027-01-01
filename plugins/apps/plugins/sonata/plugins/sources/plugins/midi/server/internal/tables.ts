@@ -8,7 +8,6 @@ import { songMidiShape } from "../../core";
 // and a new source needs zero library changes. Table: `sonata_songs_ext_midi`.
 // The columns are declared (and commented) in `songMidiShape`.
 export const songMidi = defineExtension(_songs, "midi", songMidiShape, {
-  columns: { sourceMissing: { default: false } },
   // A backfilled derived hash of the same bytes, not a change to the song's MIDI.
   touchedBy: { contentHash: false },
 });

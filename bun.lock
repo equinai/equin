@@ -1848,6 +1848,10 @@
       "name": "@equin/plugin-apps-sonata-sources-chord-grid",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/sonata/plugins/sources/plugins/folders": {
+      "name": "@equin/plugin-apps-sonata-sources-folders",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/sonata/plugins/sources/plugins/midi": {
       "name": "@equin/plugin-apps-sonata-sources-midi",
       "version": "0.0.1",
@@ -1857,10 +1861,6 @@
     },
     "plugins/apps/plugins/sonata/plugins/sources/plugins/midi/plugins/file-preview": {
       "name": "@equin/plugin-apps-sonata-sources-midi-file-preview",
-      "version": "0.0.1",
-    },
-    "plugins/apps/plugins/sonata/plugins/sources/plugins/midi/plugins/folders": {
-      "name": "@equin/plugin-apps-sonata-sources-midi-folders",
       "version": "0.0.1",
     },
     "plugins/apps/plugins/sonata/plugins/sources/plugins/musicxml": {
@@ -6397,6 +6397,10 @@
       "name": "@equin/plugin-packages-unreachable",
       "version": "0.0.1",
     },
+    "plugins/packages/plugins/unzip": {
+      "name": "@equin/plugin-packages-unzip",
+      "version": "0.0.1",
+    },
     "plugins/packages/plugins/value-patch": {
       "name": "@equin/plugin-packages-value-patch",
       "version": "0.0.1",
@@ -10391,11 +10395,11 @@
 
     "@equin/plugin-apps-sonata-sources-chord-grid": ["@equin/plugin-apps-sonata-sources-chord-grid@workspace:plugins/apps/plugins/sonata/plugins/sources/plugins/chord-grid"],
 
+    "@equin/plugin-apps-sonata-sources-folders": ["@equin/plugin-apps-sonata-sources-folders@workspace:plugins/apps/plugins/sonata/plugins/sources/plugins/folders"],
+
     "@equin/plugin-apps-sonata-sources-midi": ["@equin/plugin-apps-sonata-sources-midi@workspace:plugins/apps/plugins/sonata/plugins/sources/plugins/midi"],
 
     "@equin/plugin-apps-sonata-sources-midi-file-preview": ["@equin/plugin-apps-sonata-sources-midi-file-preview@workspace:plugins/apps/plugins/sonata/plugins/sources/plugins/midi/plugins/file-preview"],
-
-    "@equin/plugin-apps-sonata-sources-midi-folders": ["@equin/plugin-apps-sonata-sources-midi-folders@workspace:plugins/apps/plugins/sonata/plugins/sources/plugins/midi/plugins/folders"],
 
     "@equin/plugin-apps-sonata-sources-musicxml": ["@equin/plugin-apps-sonata-sources-musicxml@workspace:plugins/apps/plugins/sonata/plugins/sources/plugins/musicxml"],
 
@@ -12570,6 +12574,8 @@
     "@equin/plugin-packages-timed-fs": ["@equin/plugin-packages-timed-fs@workspace:plugins/packages/plugins/timed-fs"],
 
     "@equin/plugin-packages-unreachable": ["@equin/plugin-packages-unreachable@workspace:plugins/packages/plugins/unreachable"],
+
+    "@equin/plugin-packages-unzip": ["@equin/plugin-packages-unzip@workspace:plugins/packages/plugins/unzip"],
 
     "@equin/plugin-packages-value-patch": ["@equin/plugin-packages-value-patch@workspace:plugins/packages/plugins/value-patch"],
 

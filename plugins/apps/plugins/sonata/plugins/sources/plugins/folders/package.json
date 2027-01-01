@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-sonata-sources-folders",
+  "description": "Sonata watched folders — auto-import song files from configured directories into the library, with source-deleted badging and boot reconcile.",
+  "private": true,
+  "version": "0.0.1"
+}

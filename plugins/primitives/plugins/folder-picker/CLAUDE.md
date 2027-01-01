@@ -73,7 +73,7 @@ wraps `FolderPickerPopover`, not the other way around.
     - `ui/tokens/font-family --font-sans`
     - `ui/tokens/shape --spacing`
   - Imported by:
-    - `apps/sonata/sources/midi/folders`
+    - `apps/sonata/sources/folders`
     - `conversations/workspace/launch-option`
     - `fields/directory-path/config`
 

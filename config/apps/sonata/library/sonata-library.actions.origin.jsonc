@@ -1,4 +1,4 @@
-// @hash 3a034fee4834
+// @hash 271fdeb9b6ca
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -7,7 +7,7 @@
   // Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
-    "apps.sonata.sources.midi.folders:midi-folders",
+    "apps.sonata.sources.folders:midi-folders",
     "primitives.pane:title"
   ]
 }

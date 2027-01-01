@@ -10,9 +10,6 @@ const tracksIcon = symbol("layers");
  * row, a table column, a sort key and a filter dimension at once, sorted and
  * filtered on the server. A song with no MIDI reads null, and the cell renders
  * nothing, so the library card stays source-agnostic.
- *
- * `sourceMissing`'s "File missing" badge is the `folders` sub-plugin's
- * registration on the same exposure.
  */
 export const midiPresentation = FieldPresentation.Register({
   owner: songMidiShape.exposure,

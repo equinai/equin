@@ -8,8 +8,10 @@
  *  - Each `<part>` is a track; a part with several staves (a piano's grand
  *    staff) is one track per staff (`RH` / `LH` for two).
  *  - Time is quarter-note beats: a `<duration>` is `divisions` per quarter.
- *    `<chord/>`, `<backup>` and `<forward>` move the measure cursor; the
- *    `<duration>` is trusted, so dots and tuplets need no reading.
+ *    `<chord/>`, `<backup>` and `<forward>` move the measure cursor. The
+ *    `<duration>` is trusted, except that a tuplet note's is a whole number of
+ *    divisions an exporter may have rounded: within one division of its
+ *    written length, the written length is used ({@link writtenBeats}).
  *  - Tied notes (`<tie>` / `<tied>`) merge into one note.
  *  - Repeats and voltas are unrolled into the played order.
  *  - `<sound tempo>` (or a `<metronome>` mark when no sound tempo is given) →
@@ -56,6 +58,8 @@ import {
 export class MusicXmlParseError extends Error {
   /** The element at fault (`note`, `harmony`, `score-partwise`, …). */
   readonly element: string;
+  /** What is wrong, without the place. */
+  readonly reason: string;
   /** The `number` of the measure it sits in, when inside one. */
   readonly measure: string | null;
   /** The id of the part it sits in, when inside one. */
@@ -77,6 +81,7 @@ export class MusicXmlParseError extends Error {
     super(`[musicxml] <${element}>${at ? ` in ${at}` : ""}: ${reason}`);
     this.name = "MusicXmlParseError";
     this.element = element;
+    this.reason = reason;
     this.measure = measure;
     this.part = part;
   }
@@ -460,6 +465,45 @@ function readHarmony(el: XmlElement, where: Where): ChordData | null {
 // Part reader (document order → per-measure content)
 // ---------------------------------------------------------------------------
 
+/** Quarter-note beats of each `<type>`. */
+const TYPE_BEATS: Record<string, number> = {
+  maxima: 32,
+  long: 16,
+  breve: 8,
+  whole: 4,
+  half: 2,
+  quarter: 1,
+  eighth: 1 / 2,
+  "16th": 1 / 4,
+  "32nd": 1 / 8,
+  "64th": 1 / 16,
+  "128th": 1 / 32,
+  "256th": 1 / 64,
+  "512th": 1 / 128,
+  "1024th": 1 / 256,
+};
+
+/**
+ * A tuplet note's exact length in beats, as it is written: its `<type>`, its
+ * dots and its `<time-modification>`. Null for a note outside a tuplet, or one
+ * that does not state its type.
+ */
+function writtenBeats(note: XmlElement, where: Where): number | null {
+  const ratio = child(note, "time-modification");
+  const type = TYPE_BEATS[childText(note, "type") ?? ""];
+  if (!ratio || type === undefined) return null;
+  const actual = int(childText(ratio, "actual-notes"), "actual-notes", where);
+  const normal = int(childText(ratio, "normal-notes"), "normal-notes", where);
+  if (actual < 1 || normal < 1)
+    throw new MusicXmlParseError(
+      "time-modification",
+      `invalid ratio ${actual}:${normal}`,
+      where,
+    );
+  const dots = childrenNamed(note, "dot").length;
+  return (type * (2 - 1 / 2 ** dots) * normal) / actual;
+}
+
 function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
   const partId = partEl.attrs.id ?? "";
   if (!partId) throw new MusicXmlParseError("part", "missing id");
@@ -498,6 +542,25 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
     let cursor = 0;
     let extent = 0;
     let lastStart = 0;
+    // How far this bar's tuplet notes are, in all, from the whole divisions
+    // the file gives them: what a `<backup>` or `<forward>` written against
+    // those rounded lengths may be off by. Zero in a bar with none rounded.
+    let slack = 0;
+
+    /** A sum of exact tuplet lengths, without its float residue. */
+    const onGrid = (pos: number): number => {
+      if (divisions === null) return pos;
+      const near = Math.round(pos * divisions) / divisions;
+      return Math.abs(pos - near) < 1e-9 ? near : pos;
+    };
+
+    /** A move's landing: on the bar's start or end when only rounding is between. */
+    const landing = (pos: number): number => {
+      if (Math.abs(pos) <= slack + EPS) return 0;
+      if (barLength !== null && Math.abs(pos - barLength) <= slack + EPS)
+        return barLength;
+      return pos;
+    };
 
     const beats = (el: XmlElement, name: string): number => {
       if (divisions === null) {
@@ -617,7 +680,14 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
         case "note": {
           if (child(el, "grace")) break; // ornament: no time, not played here
           const isChord = child(el, "chord") !== undefined;
-          const duration = beats(el, "duration");
+          const given = beats(el, "duration");
+          const written = writtenBeats(el, where);
+          const rounded =
+            written !== null &&
+            divisions !== null &&
+            Math.abs(written - given) * divisions < 1;
+          const duration = rounded ? written : given;
+          if (rounded && !isChord) slack += Math.abs(written - given);
           if (duration < 0)
             throw new MusicXmlParseError(
               "duration",
@@ -627,9 +697,9 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
           const start = isChord ? lastStart : cursor;
           if (!isChord) {
             lastStart = cursor;
-            cursor += duration;
+            cursor = onGrid(cursor + duration);
           }
-          extent = Math.max(extent, start + duration);
+          extent = Math.max(extent, onGrid(start + duration));
           if (child(el, "rest") || child(el, "cue")) break;
           if (child(el, "unpitched")) {
             throw new MusicXmlParseError(
@@ -715,7 +785,7 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
           break;
         }
         case "backup": {
-          cursor -= beats(el, "duration");
+          cursor = landing(cursor - beats(el, "duration"));
           if (cursor < -EPS)
             throw new MusicXmlParseError(
               "backup",
@@ -726,7 +796,7 @@ function readPart(partEl: XmlElement, info: PartInfo | undefined): PartContent {
           break;
         }
         case "forward": {
-          cursor += beats(el, "duration");
+          cursor = landing(cursor + beats(el, "duration"));
           extent = Math.max(extent, cursor);
           break;
         }
@@ -1325,5 +1395,5 @@ export function deriveMusicXmlSongMeta(xml: string): MusicXmlSongMeta {
 
 /** A song title from a file name: the name without its MusicXML extension. */
 export function titleFromFileName(fileName: string): string {
-  return fileName.replace(/\.(musicxml|xml)$/i, "");
+  return fileName.replace(/\.(musicxml|mxl|xml)$/i, "");
 }

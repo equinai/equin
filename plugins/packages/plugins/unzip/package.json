@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-packages-unzip",
+  "private": true,
+  "version": "0.0.1",
+  "description": "readZip(bytes): the files of a zip held in memory, on every host (browser, worker, Bun) with no dependency — names listed from the central directory, each file inflated only when read, its size bounded and its CRC checked. Anything it cannot read (not a zip, truncated, encrypted, an unknown method, too large) is a ZipReadError with its reason."
+}

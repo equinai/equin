@@ -36,8 +36,12 @@ interface FileWatcherSpecBase {
 
 /** A declaration whose instances watch directories (`start({ dirs })`). */
 export interface DirWatcherSpec extends FileWatcherSpecBase {
-  /** Only report paths with one of these extensions (`[".jsonc"]`). */
-  extensions?: string[];
+  /**
+   * Only report paths with one of these extensions (`[".jsonc"]`). A function
+   * when plugins contribute them: asked as each instance opens, once the
+   * contributions are collected.
+   */
+  extensions?: string[] | (() => string[]);
   /** Globs / paths parcel ignores. */
   ignore?: string[];
   writesWhileOpen?: false;
@@ -405,7 +409,10 @@ export function defineFileWatcherIn(
           : {
               ...common,
               dirs: dirsOf(spec, opts),
-              extensions: spec.extensions,
+              extensions:
+                typeof spec.extensions === "function"
+                  ? spec.extensions()
+                  : spec.extensions,
               ignore: spec.ignore,
               depth: spec.depth,
             };
