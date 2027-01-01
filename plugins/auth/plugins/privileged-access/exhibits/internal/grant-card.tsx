@@ -12,6 +12,10 @@ import {
   BOX,
   MAIN_OPEN,
   permissionOf,
+  RUN_ASKED,
+  RUN_DONE,
+  RUN_OPEN,
+  STOP_ASKED,
 } from "./fixtures";
 
 const noop = async () => {};
@@ -36,7 +40,7 @@ function Case({
           kind: "ready",
           ceremony,
           approve: noop,
-          always: ceremony === "click" ? noop : null,
+          always: grant.permission === APPROVED.permission ? noop : null,
           deny: noop,
         }}
         onClose={noop}
@@ -73,6 +77,10 @@ export default function GrantCardExhibit() {
           </Text>
         }
       />
+      <Case name="One command" grant={RUN_ASKED} ceremony="touch-id" />
+      <Case name="One command, running" grant={RUN_OPEN} ceremony="touch-id" />
+      <Case name="One command, done" grant={RUN_DONE} ceremony="touch-id" />
+      <Case name="Processes to stop" grant={STOP_ASKED} ceremony="click" />
     </Stack>
   );
 }

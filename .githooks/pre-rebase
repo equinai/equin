@@ -96,6 +96,10 @@ instead: they stop half-way on the same files.
 If all that is left is to push, and you may: ./equin push -m "..." (the whole
 Bash call) rebases by itself, outside the sandbox. Nothing below is needed.
 MSG
+# Never a command for the user to run: an agent asks for it.
+outside='ask the user to have this rebase run outside the
+sandbox: the tool request_permission with permission "host.run" and scope
+{ command: "git rebase ..." }, then end your turn.'
 if [ -n "$own" ]; then
   cat <<MSG
 
@@ -104,7 +108,7 @@ $own
 See which:  git log --oneline $tip..$branch -- <file>
   - Your own edits: git would write them again here, and may not. Only the push
     above gets them onto $upstream. If you need $upstream's changes before you
-    may push, stop and report it.
+    may push, $outside
   - A copy of $upstream's version, made for this rebase: it must be exact in the
     commit that makes it, not in a later one. If that commit is the last one,
     correct the file, then git add <file> && git commit --amend --no-edit. If
@@ -115,8 +119,7 @@ elif [ -n "$gone" ]; then
 
 $upstream deleted these, and no tool of yours can delete them:
 $gone
-Go on without the rebase, or stop and report it: a person can run it in a
-terminal.
+Go on without the rebase, or $outside
 MSG
 else
   cat <<MSG

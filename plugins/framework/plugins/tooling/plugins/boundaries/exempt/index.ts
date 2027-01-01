@@ -18,7 +18,7 @@ export default [
   {
     rule: "source-read-safety/no-text-source-read",
     paths: [
-      "check/machine-portable-declaration.ts",
+      "check/machine-portable-declaration.scan.ts",
       "check/portable-own-barrels.scan.ts",
     ],
     kind: "debt",

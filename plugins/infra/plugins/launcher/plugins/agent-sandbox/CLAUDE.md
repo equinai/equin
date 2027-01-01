@@ -116,6 +116,9 @@ Plan and measurements:
   the network. A set-uid program (`ps`: `forbidden-exec-sugid`), a signal, a
   priority (`taskpolicy`, `renice`: `system-sched`) get a note that says so and
   what to do instead.
+  **No note is a dead end**: each one names a permission to ask for
+  (`folder.write` for a folder, `process.stop` for a signal, `host.run` for
+  anything else), never "stop and report" nor a command for the user to run.
   Not seen: a refused read named only relatively
   (`cd` into a folder macOS privacy protects, then `ls`).
   A refusal in a background command's output (`run_in_background`) gets no
@@ -140,9 +143,10 @@ Plan and measurements:
     `cherry-pick` (git has no hook before them), `--autostash` over an
     uncommitted edit to such a file, a first file in a protected folder that
     does not exist yet, a checkout older than the hook. Those get the refusal
-    hint, which says to stop, not to repeat or abort.
-  - **Main deleted one**: no tool of an agent can delete it, so there is no
-    rebase before the push.
+    hint, which says not to repeat or abort, and to ask for the git command
+    that finishes or undoes it (`host.run`).
+  - **Main deleted one**: no tool of an agent can delete it, so a rebase before
+    the push takes `host.run`.
   - **A build that must rewrite `.claude/settings.json`** (the agent policy
     changed) fails with the content to give it (`ClaudeSettingsClosedError`).
 - **A refusal whose output the command discarded is not seen**

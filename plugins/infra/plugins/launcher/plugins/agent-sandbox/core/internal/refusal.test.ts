@@ -140,7 +140,7 @@ describe("isSandboxLimit", () => {
       expect(limit(op)).toBe(false);
     expect(limit(null)).toBe(false);
   });
-  test("the agent is told it is a limit, not where a file goes", () => {
+  test("the agent is told it is a limit and what to ask for, not where a file goes", () => {
     const hint = sandboxRefusalHint({
       ...at,
       refusal: {
@@ -149,9 +149,18 @@ describe("isSandboxLimit", () => {
         operation: "forbidden-exec-sugid",
       },
     });
-    expect(hint).toContain("no setting or permission opens that");
+    expect(hint).toContain("no setting opens that");
     expect(hint).toContain("./equin await");
-    expect(hint).not.toContain("request_permission(");
+    expect(hint).toContain('request_permission({ permission: "host.run"');
+    expect(hint).not.toContain("folder.write");
+  });
+  test("a refused signal asks for process.stop", () => {
+    const hint = sandboxRefusalHint({
+      ...at,
+      refusal: { paths: [], line: "x", operation: "signal" },
+    });
+    expect(hint).toContain('request_permission({ permission: "process.stop"');
+    expect(hint).not.toContain("host.run");
   });
 });
 
@@ -198,11 +207,12 @@ describe("a file Claude Code closes inside the list", () => {
     expect(note).toContain(`cannot write ${skill}`);
     expect(note).toContain("use the Edit or Write tool");
     expect(note).not.toContain("half-way");
-    for (const advice of ["request_permission", envName("SCRATCH")])
+    expect(note).toContain('permission: "host.run"');
+    for (const advice of ["folder.write", envName("SCRATCH")])
       expect(note).not.toContain(advice);
   });
 
-  test("a git command that writes the tree: stop, never repeat or abort", () => {
+  test("a git command that writes the tree: never repeat or abort, have it finished outside", () => {
     for (const command of [
       "git checkout main -- .",
       "cd x && git -C . merge b",
@@ -210,7 +220,7 @@ describe("a file Claude Code closes inside the list", () => {
       "git apply x.patch",
     ]) {
       expect(hint(command)).toContain("half-way");
-      expect(hint(command)).toContain("stop and report it");
+      expect(hint(command)).toContain("finishes or undoes it");
       expect(hint(command)).not.toContain("temporary commit");
     }
     for (const command of [
@@ -237,6 +247,30 @@ describe("a file Claude Code closes inside the list", () => {
       "Edit",
     );
   });
+});
+
+describe("no note is a dead end", () => {
+  const cases: [string, string[], string | null][] = [
+    ["a set-uid program", [], "forbidden-exec-sugid"],
+    ["a signal", [], "signal"],
+    ["a priority", [], "system-sched"],
+    ["Chromium", [], "mach-register"],
+    ["a limit nobody listed", [], "iokit-open"],
+    ["a folder outside the list", ["/h/u/x"], "file-write-create"],
+    ["a closed file", ["/h/u/repo/wt/.claude/skills/a"], "file-write-data"],
+    ["nothing the log could name", [], null],
+  ];
+  for (const [what, paths, operation] of cases)
+    for (const command of ["do it", "git rebase origin/main"])
+      test(`${what} (${command}): names a permission to ask for`, () => {
+        const hint = sandboxRefusalHint({
+          ...at,
+          command,
+          refusal: { paths, line: "x", operation },
+        });
+        expect(hint).toContain("request_permission({ permission: ");
+        expect(hint).not.toMatch(/report it|in a terminal/);
+      });
 });
 
 describe("review additions", () => {

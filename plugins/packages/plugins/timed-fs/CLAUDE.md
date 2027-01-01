@@ -176,7 +176,7 @@ its boot journal attribute that.
     - `withChangedFilesWork`
     - `withFsCallTally`
 - Cross-plugin:
-  - Imported by: 221 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 222 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×65
     - `framework` ×34
     - `apps` ×25
@@ -191,12 +191,12 @@ its boot journal attribute that.
     - `integrations` ×3
     - `primitives` ×3
     - `release` ×3
+    - `auth` ×2
     - `companions` ×2
     - `config_v2` ×2
     - `installer` ×2
     - `media` ×2
     - `apps-core/app-preload`
-    - `auth/privileged-access/folder-write`
     - `code-explorer`
     - `hints/ask`
     - `toolchain`

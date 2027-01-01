@@ -542,15 +542,15 @@ the scroll plugin's CLAUDE.md and the `css:no-unanchored-has` check).
     - `ui/tokens/type-scale --font-size-caption`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --line-height-caption`
-  - Imported by: 76 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 77 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×16
     - `conversations` ×16
     - `ui` ×14
     - `primitives` ×12
     - `plugin-meta` ×4
     - `review` ×3
+    - `auth` ×2
     - `tasks` ×2
-    - `auth`
     - `companions/panel`
     - `config_v2/settings`
     - `debug/read-set`

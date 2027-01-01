@@ -58,6 +58,7 @@ describe("main.write / account.write: golden signed bytes", () => {
           taskId: c.grant.taskId,
           reason: c.grant.reason,
           minutes: c.grant.minutes,
+          uses: "window",
           signedScope: signedScopeOf(c.grant),
         },
         new Date(c.issuedAt),

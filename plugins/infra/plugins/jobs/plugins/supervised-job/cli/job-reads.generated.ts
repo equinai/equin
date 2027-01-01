@@ -19,6 +19,7 @@ export const jobReads: Readonly<Record<string, readonly string[]>> = {
   "jukebox.video-search": [],
   "jukebox.videos.lengths": [],
   "jukebox.youtube-list": [],
+  "privileged-access.host-run": [],
   "sonata.ug-alignment.align": [],
   "workspace.repo-land": [],
   "worktree-cleanup.reap-stale": ["Workspace.Reclaimed"],

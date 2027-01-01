@@ -70,7 +70,7 @@ export async function notifyGrantRequested(g: GrantRecord): Promise<void> {
     category: "confirmations",
     variant: "info",
     title: `An agent asks to ${g.subject}`,
-    description: `For up to ${g.minutes} min: ${g.reason}`,
+    description: `${g.uses === "once" ? "Once" : `For up to ${g.minutes} min`}: ${g.reason}`,
     linkTo: conversationRoute.link(agentManagerApp, {
       convId: g.conversationId,
     }),
@@ -87,13 +87,24 @@ function permissionIds(): string {
     .join(", ");
 }
 
+/** Where the grant a repeated request answers stands, and what to do about it. */
+function alreadyState(g: GrantRecord): string {
+  if (g.state !== "open")
+    return "waiting for the user. End your turn; you are woken when the user answers.";
+  return g.uses === "once"
+    ? "approved and running now. End your turn; you are woken with the result."
+    : `open (use it as you were told when it opened). Hand it back with ${releaseCall(g.permission)} when done.`;
+}
+
 /** One permission's paragraph of the request tool's description. */
 function describePermission(p: AnyPermission): string {
   const level = typeof p.level === "function" ? "by scope" : p.level;
   const life =
     p.lifetime.kind === "window"
       ? `a window of minutes, default ${p.lifetime.defaultMinutes}, at most ${p.lifetime.maxMinutes}`
-      : `one ${p.lifetime.kind}`;
+      : p.lifetime.kind === "once"
+        ? `done once by equin as it is approved; minutes: the longest it may run, default ${p.lifetime.defaultMinutes}, at most ${p.lifetime.maxMinutes}`
+        : `one ${p.lifetime.kind}`;
   return `- \`${p.id}\` (${level}; ${life}): ${p.guidance}`;
 }
 
@@ -125,11 +136,11 @@ async function resolveScope(
  */
 export const requestPermissionTool = Mcp.tool({
   name: REQUEST_PERMISSION_TOOL,
-  description: `Ask the user for a permission: something an agent cannot do by default (change main, write live to a real account, change a server, write in a folder outside its own). One tool for every permission; the list below says what each unlocks, when to ask, and what its scope holds.
+  description: `Ask the user for a permission: something an agent cannot do by default (change main, write live to a real account, change a server, write in a folder outside its own, stop a process, run a command outside the sandbox). Never hand the user a command to run instead: ask here. One tool for every permission; the list below says what each unlocks, when to ask, and what its scope holds.
 
 A permission has a level, which is its own (you cannot ask for a lower one): an "approved" one the user approves with a click; a "signed" one with Touch ID, over the exact request (what, who asked, why, until when); a "noted" one is not asked through this tool at all (the answer says what to run instead).
 
-After calling it, END YOUR TURN: you are woken when the user answers. One request per conversation and permission at a time; asking while one waits or is open answers that one (asking for another scope is refused until you hand the first back). Call ${RELEASE_PERMISSION_TOOL} as soon as you are done. A grant also closes when your session ends, when its time runs out, or when the user closes it.`,
+After calling it, END YOUR TURN: you are woken when the user answers. One request per conversation and permission at a time; asking while one waits or is open answers that one (asking for another scope is refused until you hand the first back). Call ${RELEASE_PERMISSION_TOOL} as soon as you are done. A grant also closes when your session ends, when its time runs out, or when the user closes it. One "done once" is different: equin does it itself the moment it is approved, the turn that wakes you holds the result, and there is nothing to hand back.`,
   liveDescription: () =>
     Promise.resolve(
       `## Permissions\n\n${listPermissions().map(describePermission).join("\n")}`,
@@ -192,11 +203,11 @@ After calling it, END YOUR TURN: you are woken when the user answers. One reques
     const g = out.grant;
     if (out.kind === "already")
       return text(
-        `grant_id: ${g.id}\nYou already asked to ${g.subject}: it is ${g.state === "open" ? "open (use it as you were told when it opened)" : "waiting for the user"}. ${g.state === "open" ? `Hand it back with ${releaseCall(permission.id)} when done.` : "End your turn; you are woken when the user answers."}`,
+        `grant_id: ${g.id}\nYou already asked to ${g.subject}: it is ${alreadyState(g)}`,
       );
     await notifyGrantRequested(g);
     return text(
-      `grant_id: ${g.id}\nAsked the user to let you ${g.subject} for ${g.minutes} min (${g.level === "signed" ? "approved with Touch ID" : "approved with a click"}). END YOUR TURN now: you are woken when the user approves (or told when they deny).`,
+      `grant_id: ${g.id}\nAsked the user to let you ${g.subject} ${g.uses === "once" ? "once" : `for ${g.minutes} min`} (${g.level === "signed" ? "approved with Touch ID" : "approved with a click"}). END YOUR TURN now: you are woken ${g.uses === "once" ? "with the result once the user approved and it is done" : "when the user approves"} (or told when they deny).`,
     );
   },
 });

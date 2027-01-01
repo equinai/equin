@@ -29,7 +29,8 @@ export interface ApprovePorts {
   scheduleExpiry(grant: GrantRecord, expiresAt: Date): Promise<void>;
   /**
    * Tell the grant's agent it is open (an event turn into the conversation
-   * that asked), with its token when its permission mints one.
+   * that asked), with its token when its permission mints one — or, for a
+   * `once` permission, start the act, whose end is what the agent is told.
    * `not-delivered` when it cannot be reached (its session ended, its task
    * moved on).
    */
@@ -309,7 +310,8 @@ export async function approveGrant(
     });
   // Its end is scheduled before anything can fail, so an open grant always
   // has its expiry; what throws below closes it before the error goes on.
-  await ports.scheduleExpiry(opened, expiresAt);
+  // One act has none: it ends itself, and says so (`OneAct`).
+  if (opened.uses === "window") await ports.scheduleExpiry(opened, expiresAt);
   if (forGood && always !== null) {
     try {
       await always.allow(opened, scope);

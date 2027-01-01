@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { misplacedMachineDeclarations } from "./machine-portable-declaration";
 import {
-  misplacedMachineDeclarations,
+  isMachineModule,
+  machineDeclarersFold,
   portableDeclarationsIn,
-} from "./machine-portable-declaration";
+} from "./machine-portable-declaration.scan";
 
 const RETENTION = "@plugins/infra/plugins/retention/server";
 const WARMUP = "@plugins/infra/plugins/warmup/server";
@@ -63,13 +65,16 @@ describe("misplacedMachineDeclarations", () => {
     "plugins/wish/machine/internal/sweep.ts": DECLARES,
   };
   const scan = (opts: { platform?: string[]; exempt?: string[] }) =>
-    misplacedMachineDeclarations({
-      paths: Object.keys(files),
-      read: (p) => Promise.resolve(files[p] ?? null),
+    misplacedMachineDeclarations(
+      Object.keys(files)
+        .filter(isMachineModule)
+        .flatMap((f) => machineDeclarersFold.scan(files[f]!, f, null)),
+      {
       reachesPlatform: (m) =>
         Promise.resolve(opts.platform?.includes(m) ?? false),
       skips: (m) => opts.exempt?.includes(m) ?? false,
-    });
+      },
+    );
 
   test("reports each non-test machine/ declarer whose closure is clean", async () => {
     expect(await scan({})).toEqual([

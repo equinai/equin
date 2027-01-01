@@ -21,7 +21,7 @@ import {
   wholeList,
 } from "@plugins/packages/plugins/list-bound/core";
 import { jsonField } from "@plugins/fields/plugins/json/plugins/config/core";
-import { SignedScopeSchema } from "./statement";
+import { GRANT_USES, SignedScopeSchema } from "./statement";
 import {
   conversationIdKind,
   taskIdKind,
@@ -130,7 +130,8 @@ export type GrantState = (typeof GRANT_STATES)[number];
  * - `not-delivered` — approved, but the agent could not be told (its token
  *   or, for an account window, that it is open);
  * - `always` — the user answered "Always allow": nothing is left to ask for,
- *   nor to hand back (a permission whose `atNextStart.always` offers it).
+ *   nor to hand back (a permission whose `atNextStart.always` offers it);
+ * - `used` — what was approved once is done, or failed: its `result` says.
  */
 export const GRANT_CLOSE_REASONS = [
   "released",
@@ -139,6 +140,7 @@ export const GRANT_CLOSE_REASONS = [
   "user",
   "not-delivered",
   "always",
+  "used",
 ] as const;
 export type GrantCloseReason = (typeof GRANT_CLOSE_REASONS)[number];
 
@@ -170,6 +172,7 @@ export const grantFields = {
         user: { label: "Closed by you" },
         "not-delivered": { label: "Not delivered" },
         always: { label: "Always allowed" },
+        used: { label: "Done" },
       },
     }),
   ),
@@ -220,6 +223,22 @@ export const grantFields = {
    * statement from the row alone. A click records the statement unsigned.
    */
   signedScope: jsonField({ schema: SignedScopeSchema }),
+  /** What the approval is good for: a stretch of time, or one act. */
+  uses: enumTextField(GRANT_USES, {
+    label: "Good for",
+    options: {
+      window: { label: "A stretch of time" },
+      once: { label: "Once" },
+    },
+  }),
+  /**
+   * The exact text the user approves (a command, the processes to stop), as
+   * the permission's `verbatim` wrote it when asked. Shown whole wherever the
+   * grant can be approved; null when its `subject` says everything.
+   */
+  verbatim: nullable(textField({ label: "Exactly" })),
+  /** What came of a `once` grant, as its agent was told; null until it ends. */
+  result: nullable(textField({ label: "Result" })),
 } satisfies FieldsRecord;
 
 export const privilegedGrantsEntityRef = entityRef(
@@ -251,9 +270,18 @@ export const privilegedGrants = liveCollection("privileged-access.grants", {
     "denyNote",
     "writes",
     "lastWriteAt",
+    "uses",
   ],
   carry: {
-    pick: ["id", "statement", "approverCredentialId", "scope", "signedScope"],
+    pick: [
+      "id",
+      "statement",
+      "approverCredentialId",
+      "scope",
+      "signedScope",
+      "verbatim",
+      "result",
+    ],
   },
   id: "id",
   sortable: ["requestedAt"],

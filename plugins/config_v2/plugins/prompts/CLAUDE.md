@@ -80,6 +80,7 @@ fillPrompt(descriptor, values, key, vars); // pure: tests (descriptor.defaults),
 - Cross-plugin:
   - Imported by:
     - `apps/image-studio/thread`
+    - `auth/privileged-access`
     - `conversations/conversation-view/push-and-exit/capabilities`
     - `conversations/conversation-view/voice-mode`
     - `conversations/workspace/repo`

@@ -30,6 +30,9 @@ function grant(
     taskId: taskIdKind.parse("task-1797679894-ygpdz7"),
     reason: "Install pending updates, switch SSH to key-only",
     minutes: 90,
+    uses: "window",
+    verbatim: null,
+    result: null,
     state: "requested",
     closeReason: null,
     requestedAt: new Date(NOW - 2 * MINUTE),
@@ -115,9 +118,60 @@ export const LEGACY = grant(6, {
     "Finish the MS-A2 setup as root: install the 138 pending system updates, switch SSH to key-only logins, check the firewall rules, show the Windows entry in the boot menu, and save a backup of the disk-encryption header to your Mac. No TPM or encryption-key changes in this window.",
 });
 
+/** One command outside the sandbox: its whole text is what Touch ID signs. */
+const RUN = {
+  permission: "host.run",
+  title: "Run a command",
+  subject: "run a command outside its sandbox, as you",
+  scope: {
+    command:
+      "chromium --version && xattr -d com.apple.quarantine \\\n  ~/Applications/Chromium.app",
+    cwd: "/home/user/dev/equin",
+  },
+  signedScope: {},
+  verbatim:
+    "chromium --version && xattr -d com.apple.quarantine \\\n  ~/Applications/Chromium.app\n\n(in ~/dev/equin)",
+  reason: "Let the test browser start: macOS quarantined its download",
+  minutes: 10,
+  uses: "once",
+} as const;
+export const RUN_ASKED = grant(3, RUN);
+export const RUN_OPEN = grant(3, {
+  ...RUN,
+  state: "open",
+  decidedAt: new Date(NOW - MINUTE),
+  expiresAt: new Date(NOW + 9 * MINUTE),
+  approval: "passkey",
+});
+export const RUN_DONE = grant(3, {
+  ...RUN,
+  state: "closed",
+  closeReason: "used",
+  decidedAt: new Date(NOW - MINUTE),
+  closedAt: new Date(NOW),
+  approval: "passkey",
+  result:
+    "The command ended with exit code 0.\nIts output:\nChromium 149.0.7812.0",
+});
+/** Processes the sandbox would not let it signal: a click. */
+export const STOP_ASKED = grant(0, {
+  permission: "process.stop",
+  level: "approved",
+  title: "Stop 2 processes",
+  subject: "stop 2 processes on your Mac",
+  scope: {},
+  signedScope: {},
+  verbatim:
+    "85644, started 30 Dec 2026, 09:12:41, run by the agent of conv-1797592350-knoy7t\n  bun test --isolate plugins/packages/plugins/host-semaphore\n85645, started 30 Dec 2026, 09:12:41\n  sleep 86400",
+  reason: "Left over from a stopped test run, each holding a CPU slot",
+  minutes: 1,
+  uses: "once",
+});
+
 /** What the registry answers for each fixture's permission. */
 export function permissionOf(g: PrivilegedGrantRow): PermissionRead {
-  const signed = g.permission !== COPY.permission;
+  const signed = g.level === "signed";
+  const folder = g.permission === COPY.permission;
   return {
     kind: "declared",
     info: {
@@ -129,12 +183,14 @@ export function permissionOf(g: PrivilegedGrantRow): PermissionRead {
       recorded:
         g.permission === "box.window"
           ? { elsewhere: "Every command, in the box's journal" }
-          : signed
-            ? "writes"
-            : null,
+          : g.uses === "once"
+            ? { elsewhere: "What came of it, on this request" }
+            : signed
+              ? "writes"
+              : null,
       clickWhileNoPasskey: g.permission === "main.write",
-      always: !signed,
-      atNextStart: !signed,
+      always: folder,
+      atNextStart: folder,
     },
   };
 }

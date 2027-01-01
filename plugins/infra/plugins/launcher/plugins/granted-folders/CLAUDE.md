@@ -57,6 +57,7 @@ launch reads them with `grantedFoldersOf(conversationId)`.
 - Cross-plugin:
   - Imported by:
     - `auth/privileged-access/folder-write`
+    - `auth/privileged-access/host-run`
     - `conversations/runtime-sdk`
     - `framework/tooling/guards`
 - Machine:

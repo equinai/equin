@@ -35,12 +35,19 @@ import {
   usePermission,
   type PermissionRead,
 } from "../internal/registry";
+import { Verbatim } from "./verbatim";
 
 const STATE_BADGE = {
   requested: { label: "Waiting for you", variant: "attention" },
   open: { label: "Open", variant: "success" },
   denied: { label: "Denied", variant: "muted" },
   closed: { label: "Closed", variant: "muted" },
+} as const;
+
+/** A `once` grant's own words: its act runs, then is done. */
+const ONCE_BADGE = {
+  open: { label: "Running", variant: "success" },
+  closed: { label: "Done", variant: "muted" },
 } as const;
 
 const ALWAYS_BADGE = { label: "Always allowed", variant: "success" } as const;
@@ -52,6 +59,7 @@ const CLOSE_REASON = {
   user: "closed by you",
   "not-delivered": "the agent could not be reached",
   always: "always allowed",
+  used: "done once",
 } as const;
 
 /**
@@ -114,7 +122,14 @@ export function GrantCardView({
   writes: ReactNode;
 }): ReactElement {
   const always = grant.closeReason === "always";
-  const badge = always ? ALWAYS_BADGE : STATE_BADGE[grant.state];
+  const once = grant.uses === "once";
+  const badge = always
+    ? ALWAYS_BADGE
+    : once && grant.state === "open"
+      ? ONCE_BADGE.open
+      : grant.closeReason === "used"
+        ? ONCE_BADGE.closed
+        : STATE_BADGE[grant.state];
   const counted = recordsWrites(permission);
   return (
     <Stack gap="sm" data-testid="main-write-grant" data-state={grant.state}>
@@ -122,10 +137,16 @@ export function GrantCardView({
         <Badge variant={badge.variant}>{badge.label}</Badge>
         <Text as="span" variant="caption" tone="muted">
           <span className="font-mono">{grant.conversationId}</span> wants to{" "}
-          {grant.subject} for up to {grant.minutes} min
+          {grant.subject}{" "}
+          {once
+            ? `(once, ${grant.minutes} min at most)`
+            : `for up to ${grant.minutes} min`}
         </Text>
       </Stack>
       <Text as="p">{grant.reason}</Text>
+      {grant.verbatim !== null && (
+        <Verbatim text={grant.verbatim} testId="grant-verbatim" />
+      )}
       {grant.state === "requested" && <Answer answer={answer} />}
       {grant.state === "open" && (
         <OpenGrant grant={grant} permission={permission} onClose={onClose} />
@@ -142,6 +163,9 @@ export function GrantCardView({
           Every agent may, from its next start on. Take it back in Settings,
           Permissions.
         </Text>
+      )}
+      {grant.result !== null && (
+        <Verbatim text={grant.result} testId="grant-result" />
       )}
       {grant.state === "closed" && !always && (
         <Text as="p" variant="caption" tone="muted">
@@ -247,6 +271,8 @@ function OpenGrant({
           {grant.expiresAt === null ? (
             // An open grant always has one (a CHECK holds it).
             "Open"
+          ) : grant.uses === "once" ? (
+            "Running: its agent is told what came of it"
           ) : (
             <TimeLeft until={grant.expiresAt} />
           )}
@@ -258,7 +284,7 @@ function OpenGrant({
             onClick={onClose}
             data-testid="main-write-close"
           >
-            Close now
+            {grant.uses === "once" ? "Stop it" : "Close now"}
           </Button>
         )}
       </Stack>

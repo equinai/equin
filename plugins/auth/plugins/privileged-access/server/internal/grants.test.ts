@@ -43,7 +43,12 @@ import {
   changeApprovers,
   listDeliverableApproverChanges,
 } from "./approvers";
-import { closeConversationGrants, readGrant, requestGrant } from "./grants";
+import {
+  closeConversationGrants,
+  closeGrant,
+  readGrant,
+  requestGrant,
+} from "./grants";
 import { permissionInfos, raisePermission } from "./levels";
 import { decideMainWrite, mainWrite, setEnforce } from "./main-write";
 import {
@@ -167,6 +172,20 @@ const maybeNoted = definePermission({
   opened: () => "",
   afterClose: () => "",
 });
+/** One act, done by equin on approval: nothing for the agent to hold. */
+const once = definePermission({
+  ...copyTo,
+  id: "test.once",
+  level: "approved",
+  verbatim: (scope: { path: string }) => `rm ${scope.path}`,
+  lifetime: {
+    kind: "once",
+    defaultMinutes: 10,
+    maxMinutes: 60,
+    start: () => Promise.resolve(),
+    stop: () => Promise.resolve("not-running"),
+  },
+});
 const DECLARED: readonly AnyPermission[] = [
   mainWrite,
   accountWrite,
@@ -176,6 +195,7 @@ const DECLARED: readonly AnyPermission[] = [
   approved,
   launched,
   maybeNoted,
+  once,
 ];
 const permission: ApprovePorts["permission"] = (id) =>
   DECLARED.find((p) => p.id === id) ?? null;
@@ -1024,6 +1044,7 @@ describe("levels", () => {
         ["test.approved", "approved", null, true],
         ["test.launched", "by-scope", null, true],
         ["test.maybe-noted", "by-scope", null, false],
+        ["test.once", "approved", null, true],
       ]);
       expect(
         infos.filter((i) => i.clickWhileNoPasskey).map((i) => i.id),
@@ -1316,6 +1337,93 @@ describe("account windows (account.write)", () => {
         now: NOW,
       });
       expect(out.kind).toBe("refused");
+    });
+  });
+});
+
+describe("a permission whose act is done once", () => {
+  const conversationId = conversationIdKind.parse("conv-1796000000-aaaaaa");
+  async function opened(tx: DbExecutor) {
+    const out = await requestGrant(tx, {
+      permission: once,
+      scope: { path: "~/x" },
+      asker: { conversationId, taskId: TASK },
+      reason: "x",
+      minutes: undefined,
+      now: NOW,
+    });
+    if (out.kind !== "requested") throw new Error(out.kind);
+    const expiries: string[] = [];
+    await approveGrant(
+      tx,
+      out.grant.id,
+      { statement: statementFor(out.grant), proof: { kind: "click" } },
+      SITE,
+      NOW,
+      {
+        permission,
+        scheduleExpiry: async (g) => void expiries.push(g.id),
+        deliver: async () => ({ kind: "delivered" }),
+        deliverAlways: async () => {},
+      },
+    );
+    return { grant: out.grant, expiries };
+  }
+
+  test("asked with the exact text, signed as one use, its length the act's limit", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const { grant, expiries } = await opened(tx);
+      expect(grant).toMatchObject({
+        uses: "once",
+        verbatim: "rm ~/x",
+        minutes: 10,
+        result: null,
+      });
+      expect(JSON.parse(statementFor(grant))).toMatchObject({ uses: "once" });
+      // Nothing closes it under its act.
+      expect(expiries).toEqual([]);
+    });
+  });
+
+  test("the session ending or a hand-back leaves the running act its grant", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const { grant } = await opened(tx);
+      for (const why of ["session-ended", "released"] as const)
+        expect(
+          await closeConversationGrants(tx, conversationId, why, NOW),
+        ).toEqual([]);
+      expect((await readGrant(tx, grant.id))?.state).toBe("open");
+    });
+  });
+
+  test("its first end closes it with what came of it; a later end changes nothing", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const { grant } = await opened(tx);
+      const first = await closeGrant(tx, grant.id, "used", NOW, "done");
+      expect(first).toMatchObject({ closeReason: "used", result: "done" });
+      expect(await closeGrant(tx, grant.id, "user", NOW, "again")).toBeNull();
+      expect((await readGrant(tx, grant.id))?.result).toBe("done");
+    });
+  });
+
+  test("a waiting one closes with its session", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const out = await requestGrant(tx, {
+        permission: once,
+        scope: { path: "~/x" },
+        asker: { conversationId, taskId: TASK },
+        reason: "x",
+        minutes: undefined,
+        now: NOW,
+      });
+      expect(out.kind).toBe("requested");
+      const closed = await closeConversationGrants(
+        tx,
+        conversationId,
+        "session-ended",
+        NOW,
+      );
+      expect(closed).toHaveLength(1);
     });
   });
 });

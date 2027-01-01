@@ -21973,7 +21973,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/health-report.HealthReport`
           - `shell/health-report.HealthStatus`
           - `shell/health-report.ownFailure`
-    - **`privileged-access`** — Settings → Permissions: what agents may ask the user for. Main's write gate — the enforce switch (off by default: watch mode); every request and grant (each a GrantCard: Approve — a click, or Touch ID for a signed one, whose first Approve makes the passkey — "Always allow" where the permission offers it, or Deny, then where it is recorded, each write main counts and Close now); the declared permissions with their level, which the user may raise to Touch ID, never lower; what a permission's plugin adds below them (PermissionSettings.Section: the always-allowed folders); the approver passkeys (add a recovery or another approving passkey, remove one: each signed by an existing one), the audit, and the watch list of writes main would refuse; one grant's card as its own pane (privilegedGrantPane, grant/:grantId), what a pgr-… id opens. GrantCard is also what the transcript draws for a request_permission call. No surface names a permission: its words are the grant's own, the rest is the registry's (privileged-access.permissions). On an agent checkout, a banner over the whole page while the user let it write to one of their real accounts (privileged-access.account-windows): the account, until when, and how many writes went through. The health report's agent permissions: one row per grant an agent is waiting on (attention, a request: drawn first in the report's requests card, its one-line reason and length on the row with Deny / Approve — a plain click, or a fingerprint for one Touch ID — and Deny all once several wait) or holds open (info, with a shield mark on the dot: its one-line reason and time left on the row); expanded, who asked, what it grants and where it is recorded, an open one with its time bar and Close now; nothing while none is asked for or open. The permission registry: a permission (something an agent cannot do by default) is declared once by the plugin that enforces it (definePermission: its level — noted, approved by a click or signed with Touch ID, which the user may raise to Touch ID in Settings, never lower — its scope schema, the line the user reads, its lifetime, what it signs) and contributed (Permissions.Permission); the two MCP tools request_permission / release_permission ask for and hand back any of them, and a grant (privileged_grants: permission, scope, level, one waiting or open per conversation and permission) closes on hand-back, the conversation closing, its time running out or the user's Close now. Approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey) sign each signed grant's statement, and the audit (privileged_audit) records every step, each served live; the switch, approver and level endpoints answer only the user's own browser. Declares and enforces two permissions itself. main.write, main's write gate's authority: every owner-only write on main no browser of the user's sent is allowed with an open grant's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. account.write, live writes to one of the user's real accounts from one agent checkout: each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value.
+    - **`privileged-access`** — Settings → Permissions: what agents may ask the user for. Main's write gate — the enforce switch (off by default: watch mode); every request and grant (each a GrantCard: Approve — a click, or Touch ID for a signed one, whose first Approve makes the passkey — "Always allow" where the permission offers it, or Deny, then where it is recorded, each write main counts and Close now); the declared permissions with their level, which the user may raise to Touch ID, never lower; what a permission's plugin adds below them (PermissionSettings.Section: the always-allowed folders); the approver passkeys (add a recovery or another approving passkey, remove one: each signed by an existing one), the audit, and the watch list of writes main would refuse; one grant's card as its own pane (privilegedGrantPane, grant/:grantId), what a pgr-… id opens. GrantCard is also what the transcript draws for a request_permission call. No surface names a permission: its words are the grant's own, the rest is the registry's (privileged-access.permissions). On an agent checkout, a banner over the whole page while the user let it write to one of their real accounts (privileged-access.account-windows): the account, until when, and how many writes went through. The health report's agent permissions: one row per grant an agent is waiting on (attention, a request: drawn first in the report's requests card, its one-line reason and length on the row with Deny / Approve — a plain click, or a fingerprint for one Touch ID — and Deny all once several wait) or holds open (info, with a shield mark on the dot: its one-line reason and time left on the row); expanded, who asked, what it grants and where it is recorded, an open one with its time bar and Close now; nothing while none is asked for or open. The permission registry: a permission (something an agent cannot do by default) is declared once by the plugin that enforces it (definePermission: its level — noted, approved by a click or signed with Touch ID, which the user may raise to Touch ID in Settings, never lower — its scope schema, the line the user reads, its lifetime, what it signs) and contributed (Permissions.Permission); every agent is told at its start to ask for one rather than hand the user a command (the `permissions` system-prompt section, its words a config); the two MCP tools request_permission / release_permission ask for and hand back any of them, and a grant (privileged_grants: permission, scope, level, one waiting or open per conversation and permission) closes on hand-back, the conversation closing, its time running out or the user's Close now. Approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey) sign each signed grant's statement, and the audit (privileged_audit) records every step, each served live; the switch, approver and level endpoints answer only the user's own browser. Declares and enforces two permissions itself. main.write, main's write gate's authority: every owner-only write on main no browser of the user's sent is allowed with an open grant's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. account.write, live writes to one of the user's real accounts from one agent checkout: each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value.
       - Web:
         - Slots:
           - `privileged-access-pane.actions`
@@ -21984,6 +21984,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `privilegedGrantPane.Actions` ← `primitives.pane`
           - `PermissionSettings.Section` ← `auth.privileged-access.folder-write`
         - Contributes:
+          - `ConfigV2.WebRegister` "agent-instructions"
           - `Pane.Register` "privileged-access"
           - `Pane.Register` "privileged-grant"
           - `IdKinds.Kind` "pau"
@@ -21991,7 +21992,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Core.Root` → `LiveWritesBanner`
           - `HealthReport.Row` "Agent permissions" → `OpenWindowDetail`
           - `Settings.Sidebar` "Permissions"
-        - Uses: 44 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+        - Uses: 47 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
           - `primitives/data-view` ×5
           - `primitives/pane` ×5
           - `shell/health-report` ×5
@@ -22000,10 +22001,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/relative-time` ×2
           - `apps/settings/shell.Settings`
           - `auth/privileged-access/noted.NotedView`
+          - `config_v2.ConfigV2`
           - `fields/date/format.useDateFormatter`
           - `ids.IdKinds`
           - `infra/endpoints.useEndpointMutation`
           - `network/live/live-state.foldResource`
+          - `primitives/collapsible.useCollapsibleContext`
           - `primitives/css/badge.Badge`
           - `primitives/css/fill.Fill`
           - `primitives/css/line.Line`
@@ -22012,6 +22015,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/placeholder.Placeholder`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/spacing.Stack`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/switch.Switch`
           - `primitives/css/text.Text`
           - `primitives/css/viewport-overlay.ViewportOverlay`
@@ -22025,32 +22029,30 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PermissionSettings`
           - `privilegedGrantPane`
       - Server:
-        - Contributes: 29 contributions — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+        - Contributes: 31 contributions — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
           - `resource.declare` ×17
           - `fork-data-exclusion` ×7
           - `ids.kind` ×2
           - `privileged-access.permission` ×2
+          - `ConfigV2.Register` "agent-instructions"
+          - `conversations.system-prompt.section` "permissions"
           - `trigger` "privileged-access.session-ended"
-        - Uses:
-          - `database.db`
+        - Uses: 22 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+          - `infra/endpoints` ×3
+          - `tasks/tasks-core` ×3
+          - `infra/entities` ×2
+          - `infra/events` ×2
+          - `network/live` ×2
+          - `config_v2/prompts.renderConfigPrompt`
+          - `config_v2.ConfigV2`
+          - `conversations/system-prompt.SystemPrompt`
           - `database/fork-point.databaseForkedAt`
+          - `database.db`
           - `ids.IdKinds`
-          - `infra/endpoints.callEndpoint`
-          - `infra/endpoints.HttpError`
-          - `infra/endpoints.implement`
-          - `infra/entities.defaultNow`
-          - `infra/entities.defineEntity`
-          - `infra/events.defineTriggerEvent`
-          - `infra/events.Trigger`
           - `infra/jobs.defineJob`
           - `infra/mcp.Mcp`
           - `infra/retention.defineRetention`
-          - `network/live.serveCollection`
-          - `network/live.serveValue`
           - `shell/notifications.recordNotification`
-          - `tasks/tasks-core.conversationStatusChanged`
-          - `tasks/tasks-core.getAttempt`
-          - `tasks/tasks-core.getConversation`
         - DB schema:
           - `plugins/auth/plugins/privileged-access/server/internal/tables-events.ts`
           - `plugins/auth/plugins/privileged-access/server/internal/tables.ts`
@@ -22062,6 +22064,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DeliverableApproverChange`
           - `GrantClosedPayload`
           - `GrantRecord`
+          - `OneAct`
           - `OpenedGrant`
           - `OpenedWindow`
           - `Permission`
@@ -22131,7 +22134,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `infra/endpoints.implementMachine`
           - `network/live.serveValue`
-        - Exports (values): `wakeAfterTurn`
+        - Exports (types): `OnceEnd`
+        - Exports (values):
+          - `finishOnce`
+          - `wakeAfterTurn`
         - Register: `defineJob('privileged-access.tell-after-turn')`
         - Routes:
           - `POST /api/privileged-access/grants/:grantId/approve`
@@ -22139,7 +22145,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `POST /api/privileged-access/grants/:grantId/close`
           - `POST /api/privileged-access/account-windows/changed`
       - Core:
-        - Uses: 23 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
+        - Uses: 25 symbols — full list in [`plugins/auth/plugins/privileged-access/REFERENCE.md`](../plugins/auth/plugins/privileged-access/REFERENCE.md)
           - `ids` ×3
           - `network/live` ×3
           - `packages/list-bound` ×3
@@ -22147,6 +22153,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields` ×2
           - `infra/namespace` ×2
           - `tasks/task-ids` ×2
+          - `config_v2/prompts.promptField`
+          - `config_v2.defineConfig`
           - `fields/bool/config.boolField`
           - `fields/date/config.dateField`
           - `fields/int/config.intField`
@@ -22168,6 +22176,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GrantScope`
           - `GrantState`
           - `GrantStatement`
+          - `GrantUses`
           - `MainWriteWatchEvent`
           - `MainWriteWatchRow`
           - `PasskeyProof`
@@ -22215,6 +22224,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `GRANT_LEVELS`
           - `GRANT_REASON_MAX`
           - `GRANT_STATES`
+          - `GRANT_USES`
           - `grantFields`
           - `GrantScopeSchema`
           - `grantStatement`
@@ -22230,6 +22240,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PERMISSION_LEVELS`
           - `PermissionInfoSchema`
           - `permissionLevelFields`
+          - `permissionPromptsConfig`
           - `privilegedApproverChangesEntityRef`
           - `privilegedApprovers`
           - `privilegedApproversEntityRef`
@@ -22270,6 +22281,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/deploy/box-access`
           - `auth`
           - `auth/privileged-access/folder-write`
+          - `auth/privileged-access/host-run`
+          - `auth/privileged-access/process-stop`
           - `conversations/conversation-view/jsonl-viewer/tool-call/main-write`
           - `framework/cli/box`
           - `framework/cli/deploy`
@@ -22337,6 +22350,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `alwaysFolders`
               - `FOLDER_WRITE_ID`
               - `removeAlwaysFolder`
+        - **`host-run`** — The host.run permission: an agent asks for ONE command to be run outside its sandbox, as the user, and the user approves the whole text with Touch ID (never a click). Main runs it once in a supervised child (a redeploy does not cut it, a replay never starts it again), ends it at its limit, and wakes the agent with its exit code and the end of its output. The escape hatch for what no narrower permission covers.
+          - Server:
+            - Contributes: `privileged-access.permission` "host.run"
+          - Machine:
+            - Uses: `auth/privileged-access.finishOnce`
+            - Register: `defineSupervisedJob('privileged-access.host-run')`
+          - Cross-plugin:
+            - Imported by: `auth/privileged-access`
         - **`noted`** — The Noted log's list in Settings → Permissions (NotedView): every guard bypass an agent used — the guard, the call, the agent's reason, the conversation and when — as a bounded live DataView grouped by guard with counts. The Noted log (step 1 of the one permission system): every guard bypass an agent used, as the guard hook wrote it into the report outbox (kind permission.noted), kept by main's drain in privileged_noted (permission guard.<guard>, the call's bypass id, the call in one line, the agent's reason, conversation, session, subagent, checkout) and served live (privileged-access.noted). Never a report. Kept 90 days and at most 100,000 rows.
           - Web:
             - Contributes: `IdKinds.Kind` "pno"
@@ -22409,6 +22430,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `NOTED_REASON_MAX`
                   - `NOTED_SUBJECT_MAX`
                   - `NotedRecordSchema`
+        - **`process-stop`** — The process.stop permission: an agent names the numbers of processes its sandbox will not let it signal, main reads from the kernel what each one is, and the user approves that list with a click (or Touch ID, once raised). Each is stopped only while it is still the same process (number and start time): SIGTERM, then SIGKILL after 5 s; the agent is woken with what became of each. Never the app's own server, gateway or database, nor another account's process.
+          - Server:
+            - Contributes: `privileged-access.permission` "process.stop"
+          - Machine:
+            - Uses: `auth/privileged-access.finishOnce`
+            - Register: `defineJob('privileged-access.process-stop')`
     - **`runware`** — Runware Accounts row: create an API key, add funds, and paste the key, inline in its Accounts pane; central accepts it only once Runware knows it. Runware API-key provider. The key is stored in the central auth token store (encrypted, shared across worktrees), accepted only once Runware knows it (an account read, nothing generated), and handed to worktree builds too (cannot-write: it spends the Runware balance and reads only its own Runware workspace's account), so a worktree can test generation.
       - Web:
         - Contributes: `Auth.Provider` "Runware"
@@ -24470,8 +24497,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`config_v2`** — Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
   - Web:
     - Slots: `ConfigV2.WebRegister`
-    - Slot contributors: 132 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×132
+    - Slot contributors: 133 contributors — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×133
     - Uses:
       - `infra/endpoints.useEndpointMutation`
       - `network/live.useLive`
@@ -24753,7 +24780,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `withValueAtMergePath`
       - `withValueRestoredAtMergePath`
   - Cross-plugin:
-    - Imported by: 198 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
+    - Imported by: 199 plugins — full list in [`plugins/config_v2/REFERENCE.md`](../plugins/config_v2/REFERENCE.md)
       - `apps` ×60
       - `conversations` ×20
       - `debug` ×18
@@ -24762,7 +24789,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `infra` ×11
       - `ui` ×11
       - `config_v2` ×9
-      - `auth` ×6
+      - `auth` ×7
       - `framework` ×5
       - `primitives` ×4
       - `build` ×3
@@ -25120,6 +25147,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `apps/image-studio/thread`
+          - `auth/privileged-access`
           - `conversations/conversation-view/push-and-exit/capabilities`
           - `conversations/conversation-view/voice-mode`
           - `conversations/workspace/repo`
@@ -32650,6 +32678,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SystemPromptSectionRecordSchema`
       - Cross-plugin:
         - Imported by:
+          - `auth/privileged-access`
           - `conversations/conversation-view/jsonl-viewer/transcript-stats/context`
           - `conversations/system-prompt/composer`
           - `conversations/workspace/repo`
@@ -33695,7 +33724,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `readDatabaseConfigSync`
       - `sortsByCodePoint`
   - Cross-plugin:
-    - Imported by: 250 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+    - Imported by: 252 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
       - `apps` ×79
       - `tasks` ×27
       - `conversations` ×24
@@ -33705,10 +33734,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `database` ×11
       - `active-data` ×9
       - `framework` ×7
+      - `auth` ×5
       - `build` ×5
       - `primitives` ×4
       - `stats` ×4
-      - `auth` ×3
       - `integrations` ×3
       - `media` ×3
       - `network` ×3
@@ -40022,17 +40051,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `formatterFor`
               - `prefsOf`
           - Cross-plugin:
-            - Imported by: 74 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
+            - Imported by: 75 plugins — full list in [`plugins/fields/plugins/date/plugins/format/REFERENCE.md`](../plugins/fields/plugins/date/plugins/format/REFERENCE.md)
               - `apps` ×30
               - `debug` ×9
               - `conversations` ×7
               - `infra` ×6
               - `primitives` ×4
               - `tasks` ×3
+              - `auth` ×2
               - `database` ×2
               - `fields` ×2
               - `page` ×2
-              - `auth/privileged-access`
               - `backup`
               - `build`
               - `code-explorer/commit-detail`
@@ -43738,7 +43767,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from:
               - `boundaries/no-platform-api` — `core/check.ts`, `core/resolve.ts` (debt)
               - `blocking-fs/sync-named` — `core/check.ts` (sanctioned)
-              - `source-read-safety/no-text-source-read` — `check/machine-portable-declaration.ts`, `check/portable-own-barrels.scan.ts` (debt)
+              - `source-read-safety/no-text-source-read` — `check/machine-portable-declaration.scan.ts`, `check/portable-own-barrels.scan.ts` (debt)
             - Exempted by:
               - `apps/browser/engine` (0 debt)
               - `apps/chord/song-index` (3 debt)
@@ -50329,7 +50358,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 126 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+        - Imported by: 127 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
           - `apps` ×40
           - `conversations` ×21
           - `infra` ×17
@@ -50337,8 +50366,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks` ×13
           - `database` ×5
           - `page` ×3
+          - `auth` ×2
           - `integrations` ×2
-          - `auth/privileged-access`
           - `backup`
           - `build`
           - `companions/browser-extension/recorder`
@@ -50608,7 +50637,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `takeRunErrorPath`
               - `writeRunErrorSync`
           - Cross-plugin:
-            - Imported by: 49 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
+            - Imported by: 50 plugins — full list in [`plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md`](../plugins/infra/plugins/jobs/plugins/supervised-job/REFERENCE.md)
               - `framework` ×15
               - `apps` ×9
               - `infra` ×8
@@ -50616,6 +50645,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations` ×3
               - `debug` ×3
               - `plugin-meta` ×2
+              - `auth/privileged-access/host-run`
               - `backup`
               - `database/fork`
               - `installer/window`
@@ -50921,14 +50951,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `setEnvDefault`
               - `unsetEnv`
           - Cross-plugin:
-            - Imported by: 69 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
+            - Imported by: 70 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
               - `framework` ×21
               - `infra` ×18
               - `packages` ×9
               - `debug` ×5
               - `database` ×4
+              - `auth` ×3
               - `conversations` ×3
-              - `auth` ×2
               - `installer` ×2
               - `build`
               - `plugin-meta/barrel-import`
@@ -51118,6 +51148,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `auth/privileged-access/folder-write`
+              - `auth/privileged-access/host-run`
               - `conversations/runtime-sdk`
               - `framework/tooling/guards`
           - Machine:
@@ -51712,7 +51743,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 181 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+        - Imported by: 183 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
           - `infra` ×46
           - `framework` ×30
           - `apps` ×27
@@ -51721,6 +51752,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `build` ×8
           - `primitives` ×5
           - `backup` ×4
+          - `auth` ×3
           - `database` ×3
           - `packages` ×3
           - `plugin-meta` ×3
@@ -51732,7 +51764,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `integrations` ×2
           - `stats` ×2
           - `apps-core/app-preload`
-          - `auth/privileged-access/folder-write`
           - `config_v2`
           - `installer`
           - `media/speech`
@@ -51968,11 +51999,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `homeDataRoots`
               - `readHomeDataRootLayoutSync`
           - Cross-plugin:
-            - Imported by: 23 plugins — full list in [`plugins/infra/plugins/paths/plugins/data-root-layout/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/data-root-layout/REFERENCE.md)
+            - Imported by: 24 plugins — full list in [`plugins/infra/plugins/paths/plugins/data-root-layout/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/data-root-layout/REFERENCE.md)
               - `infra` ×9
               - `apps` ×3
               - `framework` ×3
-              - `auth/privileged-access/folder-write`
+              - `auth` ×2
               - `code-explorer/file-resolve`
               - `conversations/runtime-sdk`
               - `debug/sentinel`
@@ -52758,7 +52789,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `spawnToFile`
           - `watchChildKills`
       - Cross-plugin:
-        - Imported by: 134 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
+        - Imported by: 135 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
           - `infra` ×39
           - `framework` ×35
           - `apps` ×16
@@ -52766,6 +52797,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `debug` ×5
           - `conversations` ×4
           - `integrations` ×3
+          - `auth` ×2
           - `build` ×2
           - `code-explorer` ×2
           - `installer` ×2
@@ -52774,7 +52806,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reports` ×2
           - `stats` ×2
           - `tasks` ×2
-          - `auth/apple-signing`
           - `backup`
           - `companions/browser-extension/recorder`
           - `hints/ask`
@@ -57520,14 +57551,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 131 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 132 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×32
           - `apps` ×26
           - `framework` ×17
           - `debug` ×15
           - `conversations` ×7
+          - `auth` ×5
           - `media` ×5
-          - `auth` ×4
           - `database` ×4
           - `integrations` ×4
           - `packages` ×4
@@ -57790,7 +57821,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wholeRecord`
           - `wholeTuple`
       - Cross-plugin:
-        - Imported by: 179 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
+        - Imported by: 180 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
           - `apps` ×52
           - `conversations` ×21
           - `debug` ×21
@@ -57799,9 +57830,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `build` ×5
           - `integrations` ×5
           - `stats` ×5
+          - `auth` ×4
           - `fields` ×4
           - `ui` ×4
-          - `auth` ×3
           - `page` ×3
           - `plugin-meta` ×3
           - `primitives` ×3
@@ -58009,6 +58040,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `signalProcessGroup`
       - Cross-plugin:
         - Imported by:
+          - `auth/privileged-access`
+          - `auth/privileged-access/host-run`
+          - `auth/privileged-access/process-stop`
           - `conversations/workspace/repo/project-runs`
           - `debug/sentinel`
           - `framework/cli/call-handoff`
@@ -58716,7 +58750,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withChangedFilesWork`
           - `withFsCallTally`
       - Cross-plugin:
-        - Imported by: 221 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
+        - Imported by: 222 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
           - `infra` ×65
           - `framework` ×34
           - `apps` ×25
@@ -58731,12 +58765,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `integrations` ×3
           - `primitives` ×3
           - `release` ×3
+          - `auth` ×2
           - `companions` ×2
           - `config_v2` ×2
           - `installer` ×2
           - `media` ×2
           - `apps-core/app-preload`
-          - `auth/privileged-access/folder-write`
           - `code-explorer`
           - `hints/ask`
           - `toolchain`
@@ -64506,15 +64540,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-caption`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-caption`
-        - Imported by: 76 plugins — full list in [`plugins/primitives/plugins/collapsible/REFERENCE.md`](../plugins/primitives/plugins/collapsible/REFERENCE.md)
+        - Imported by: 77 plugins — full list in [`plugins/primitives/plugins/collapsible/REFERENCE.md`](../plugins/primitives/plugins/collapsible/REFERENCE.md)
           - `apps` ×16
           - `conversations` ×16
           - `ui` ×14
           - `primitives` ×12
           - `plugin-meta` ×4
           - `review` ×3
+          - `auth` ×2
           - `tasks` ×2
-          - `auth`
           - `companions/panel`
           - `config_v2/settings`
           - `debug/read-set`
@@ -66284,13 +66318,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/surface-parts` ×51
               - `ui/tokens/density` ×10
               - `ui/tokens/color-palette` ×7
-            - Imported by: 46 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Imported by: 47 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `apps` ×16
               - `debug` ×11
               - `primitives` ×5
               - `tasks` ×5
               - `conversations` ×4
-              - `auth`
+              - `auth` ×2
               - `backup`
               - `infra/background/catalog`
               - `shell/health-report`
@@ -71218,7 +71252,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-xs`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
-        - Imported by: 100 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
+        - Imported by: 101 plugins — full list in [`plugins/primitives/plugins/log-channels/REFERENCE.md`](../plugins/primitives/plugins/log-channels/REFERENCE.md)
           - `apps` ×21
           - `debug` ×15
           - `infra` ×14
@@ -71234,6 +71268,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reports` ×2
           - `active-data/show-me`
           - `apps-core/app-preload`
+          - `auth/privileged-access/host-run`
           - `backup`
           - `config_v2`
           - `media/image-gen/images`
@@ -83482,7 +83517,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TrackFilingGrantSchema`
           - `TRAILER_LOG_FORMAT`
       - Cross-plugin:
-        - Imported by: 145 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+        - Imported by: 146 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
           - `conversations` ×58
           - `tasks` ×48
           - `debug` ×6
@@ -83491,10 +83526,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra` ×3
           - `page` ×3
           - `review` ×3
+          - `auth` ×2
           - `code-explorer` ×2
           - `primitives` ×2
           - `stats` ×2
-          - `auth/privileged-access`
           - `backup/sources/transcripts`
           - `database/query`
           - `framework/cli/push`

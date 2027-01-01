@@ -1,6 +1,6 @@
 {
-  "id": "a9cec67b-8950-4d2d-842c-990c2a2c822c",
-  "prevId": "35f2263f-a8ef-4a87-b70b-40a3fbe71706",
+  "id": "7d40188e-236a-4fac-bb43-843d70bd2295",
+  "prevId": "a9cec67b-8950-4d2d-842c-990c2a2c822c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12279,6 +12279,25 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "uses": {
+          "name": "uses",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'window'"
+        },
+        "verbatim": {
+          "name": "verbatim",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

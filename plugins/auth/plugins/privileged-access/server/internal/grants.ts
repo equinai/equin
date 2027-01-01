@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { DbExecutor } from "@plugins/database/server";
 import type { ConversationId } from "@plugins/tasks/plugins/task-ids/core";
 import { sha256Hex } from "@plugins/packages/plugins/string-hash/core";
@@ -193,10 +193,10 @@ async function requestLocked(
       `${permission.id}'s signedScope names notAfter, which the statement sets itself`,
     );
   const lifetime = permission.lifetime;
-  if (lifetime.kind !== "window")
+  if (lifetime.kind !== "window" && lifetime.kind !== "once")
     return {
       kind: "refused",
-      message: `${permission.id} lasts for a ${lifetime.kind}, which cannot be granted yet: only a window of minutes can.`,
+      message: `${permission.id} lasts for a ${lifetime.kind}, which cannot be granted yet: only a window of minutes or one act can.`,
     };
   const reason = args.reason.trim();
   if (reason === "")
@@ -241,6 +241,8 @@ async function requestLocked(
       title: permission.title(scope),
       subject: permission.subject(scope),
       signedScope,
+      uses: lifetime.kind,
+      verbatim: permission.verbatim?.(scope) ?? null,
       conversationId: asker.conversationId,
       taskId: asker.taskId,
       reason,
@@ -284,7 +286,8 @@ async function emitClosed(
 
 /**
  * Close every waiting or open grant of `conversationId` (a hand-back, the
- * session's end). A waiting one closes too: nobody is left to use it.
+ * session's end). A waiting one closes too: nobody is left to use it. Not an
+ * open `once` grant: its act is already running, and its end closes it.
  */
 export async function closeConversationGrants(
   exec: DbExecutor,
@@ -303,7 +306,13 @@ export async function closeConversationGrants(
         permission === undefined
           ? undefined
           : eq(_privilegedGrants.permission, permission),
-        inArray(_privilegedGrants.state, ["requested", "open"]),
+        or(
+          eq(_privilegedGrants.state, "requested"),
+          and(
+            eq(_privilegedGrants.state, "open"),
+            eq(_privilegedGrants.uses, "window"),
+          ),
+        ),
       ),
     );
   const closed: GrantRecord[] = [];
@@ -320,11 +329,13 @@ export async function closeGrant(
   id: string,
   reason: GrantCloseReason,
   now: Date,
+  /** What came of a `once` grant. */
+  result: string | null = null,
 ): Promise<GrantRecord | null> {
   if (!privilegedGrantIdKind.is(id)) return null;
   const [closed] = await exec
     .update(_privilegedGrants)
-    .set({ state: "closed", closeReason: reason, closedAt: now })
+    .set({ state: "closed", closeReason: reason, closedAt: now, result })
     .where(
       and(
         eq(_privilegedGrants.id, privilegedGrantIdKind.key(id)),

@@ -146,30 +146,49 @@ function aboutCall(command: string, refusal: SandboxRefusal): string {
   return `Agent Bash sandbox, about the Bash call ${JSON.stringify(call)} (its output: ${JSON.stringify(refusal.line)}): `;
 }
 
-/** What to do instead, for the limits agents meet; any other is only named. */
-const INSTEAD: readonly [RegExp, string][] = [
-  [
-    /^(?:forbidden-exec|process-exec)/,
-    "macOS starts no set-uid program inside it (ps, top, sudo). There is no process list inside: follow what you started yourself by its $!, jobs and wait, and an ./equin op with ./equin await <op>.",
-  ],
-  [
-    /^signal/,
-    "a command can signal only a process it started itself, in that same call.",
-  ],
-  [
-    /^system-sched/,
-    "a command cannot change a scheduling priority (taskpolicy, renice, nice below its own). Run the command without it.",
-  ],
-  [
-    /^mach-register/,
-    "a command cannot start Chromium itself. An e2e script using withBrowser gets one from outside.",
-  ],
+/** How an agent asks the user for `permission`, as the exact call. */
+function askCall(permission: string, scope: string): string {
+  return `request_permission({ permission: "${permission}", scope: ${scope}, reason: "<why, one line>" })`;
+}
+
+/**
+ * The way out of any refusal: the user approves the one command and equin runs
+ * it outside. Every note ends with a permission to ask for, this one when no
+ * narrower one fits.
+ */
+const RUN_OUTSIDE = `If the task needs the command as it is, ask the user to have it run outside the sandbox: call the tool ${askCall("host.run", '{ command: "<the whole command>" }')}, then end your turn; you are resumed with its exit code and output. Never give the user a command to run.`;
+
+/** What to do instead, for the limits agents meet, and what to ask for when that is not enough ({@link RUN_OUTSIDE} by default). */
+const INSTEAD: readonly { on: RegExp; note: string; ask?: string }[] = [
+  {
+    on: /^(?:forbidden-exec|process-exec)/,
+    note: "macOS starts no set-uid program inside it (ps, top, sudo). To follow what you started yourself, use its $!, jobs and wait, and for an ./equin op, ./equin await <op>.",
+  },
+  {
+    on: /^signal/,
+    note: "a command can signal only a process it started itself, in that same call.",
+    ask: `To stop another one, ask the user: call the tool ${askCall("process.stop", "{ pids: [<pid>, …] }")}, then end your turn; equin stops them once approved and you are resumed with what became of each. Never give the user a command to run.`,
+  },
+  {
+    on: /^system-sched/,
+    note: "a command cannot change a scheduling priority (taskpolicy, renice, nice below its own). Run the command without it.",
+  },
+  {
+    on: /^mach-register/,
+    note: "a command cannot start Chromium itself. An e2e script using withBrowser gets one from outside.",
+  },
 ];
 
 function limitNote(refusal: SandboxRefusal): string {
   const operation = refusal.operation ?? "";
-  const instead = INSTEAD.find(([op]) => op.test(operation))?.[1];
-  return `the sandbox this session's Bash commands run in refused it (${operation}), and no setting or permission opens that. ${instead ?? "Do it another way, or do without."}`;
+  const instead = INSTEAD.find(({ on }) => on.test(operation));
+  return [
+    `the sandbox this session's Bash commands run in refused it (${operation}), and no setting opens that.`,
+    instead?.note ?? "",
+    instead?.ask ?? RUN_OUTSIDE,
+  ]
+    .filter((p) => p !== "")
+    .join(" ");
 }
 
 /** The git commands that write a checkout's files, and may stop between two. */
@@ -206,16 +225,15 @@ function closedInListNote(at: {
   const editable = refusedWrites(at.refusal, files).length === 0;
   const git = GIT_WRITES_TREE.test(at.command);
   const parts = [
-    `this session's Bash commands cannot write ${at.refusal.paths.join(", ")}: Claude Code keeps some files read-only for Bash even inside a folder that is writable, and no setting or permission opens them.`,
-    editable && !git
-      ? "To change one, use the Edit or Write tool (no tool of yours can delete one)."
-      : "",
+    `this session's Bash commands cannot write ${at.refusal.paths.join(", ")}: Claude Code keeps some files read-only for Bash even inside a folder that is writable, and no setting opens them.`,
+    editable && !git ? "To change one, use the Edit or Write tool." : "",
     git
-      ? "git may have stopped half-way: other files can already hold the other side's version, as if you had edited them. Do not commit what it left, and do not repeat the command or run its --abort. Run git status, then stop and report it with these paths: a person finishes it in a terminal."
+      ? "git may have stopped half-way: other files can already hold the other side's version, as if you had edited them. Do not commit what it left, and do not repeat the command or run its --abort. Run git status to see what it left, then ask for the git command that finishes or undoes it to be run outside, in this checkout."
       : "",
     at.pushOutside && GIT_REBASE.test(at.command)
       ? 'For a later rebase in a clean checkout: `./equin push -m "…"`, once you may push, rebases by itself outside the sandbox. To rebase without pushing, when only main changed these files, first make main\'s change to them with the Edit or Write tool, `git add` them, check that `git diff refs/remotes/origin/main -- <files>` prints nothing, commit them as a temporary commit, then rebase: git drops that commit.'
       : "",
+    RUN_OUTSIDE,
   ];
   return parts.filter((p) => p !== "").join(" ");
 }
@@ -244,7 +262,12 @@ export function sandboxRefusalHint(at: {
   const writes = refusedWrites(at.refusal, at.places);
   const where =
     `Put a file only this session needs in $${envName("SCRATCH")} (${at.scratchDir}) and a file meant to last in $${envName("OUTPUT")}/<topic>/ (${at.outputDir}/<topic>/, made with mkdir -p; reuse the topic's folder if it exists). ` +
-    'When the file must go in a folder outside the list, ask the user for that folder: call the tool request_permission({ permission: "folder.write", scope: { path: "<the folder, as narrow as the task allows>" }, reason: "<why, one line>" }), then end your turn; you are resumed with the answer. Nothing you can run widens the list (dangerouslyDisableSandbox is ignored, and so is a settings file).';
+    "When the file must go in a folder outside the list, ask the user for that folder: call the tool " +
+    askCall(
+      "folder.write",
+      '{ path: "<the folder, as narrow as the task allows>" }',
+    ) +
+    ", then end your turn; you are resumed with the answer. Nothing you can run widens the list (dangerouslyDisableSandbox is ignored, and so is a settings file).";
   const list = `Writable: ${at.places.map((p) => p.path).join(", ")}.`;
   const push =
     '`./equin push -m "…"` runs outside only when it is the whole Bash call (no `cd … &&`, no pipe, no redirection, no full path, no backtick or `$(…)` in the message). ';
@@ -260,9 +283,9 @@ export function sandboxRefusalHint(at: {
     );
   return (
     aboutCall(at.command, at.refusal) +
-    "this session's Bash commands run sandboxed, and \"Operation not permitted\" usually comes from it. Inside, a command cannot: write outside the session's write list; run ps or pgrep, or signal a process it did not start; start Chromium itself (an e2e script using withBrowser gets one from outside). " +
+    "this session's Bash commands run sandboxed, and \"Operation not permitted\" usually comes from it. Inside, a command cannot: write outside the session's write list; run ps or pgrep, or signal a process it did not start (process.stop, below); start Chromium itself (an e2e script using withBrowser gets one from outside). " +
     (at.pushOutside ? push : "") +
-    `${declared}${where} ${list}`
+    `${declared}${where} ${list} To stop a process you did not start in this call: ${askCall("process.stop", "{ pids: [<pid>, …] }")}. ${RUN_OUTSIDE}`
   );
 }
 

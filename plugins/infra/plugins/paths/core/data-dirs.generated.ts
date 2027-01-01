@@ -29,6 +29,7 @@ export const dataDirsEntries: CollectedEntry[] = [
   { pluginPath: "apps/plugins/sonata/plugins/covers", id: "apps.sonata.covers", loader: () => import("@plugins/apps/plugins/sonata/plugins/covers/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "apps/plugins/sonata/plugins/piano-capture", id: "apps.sonata.piano-capture", loader: () => import("@plugins/apps/plugins/sonata/plugins/piano-capture/data-dirs"), dependsOn: ["apps/plugins/sonata", "infra/plugins/paths"] },
   { pluginPath: "apps/plugins/sonata/plugins/sources/plugins/ultimate-guitar/plugins/alignment", id: "apps.sonata.sources.ultimate-guitar.alignment", loader: () => import("@plugins/apps/plugins/sonata/plugins/sources/plugins/ultimate-guitar/plugins/alignment/data-dirs"), dependsOn: ["infra/plugins/paths"] },
+  { pluginPath: "auth/plugins/privileged-access/plugins/host-run", id: "auth.privileged-access.host-run", loader: () => import("@plugins/auth/plugins/privileged-access/plugins/host-run/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "companions/plugins/browser-extension", id: "companions.browser-extension", loader: () => import("@plugins/companions/plugins/browser-extension/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "companions/plugins/menu-bar", id: "companions.menu-bar", loader: () => import("@plugins/companions/plugins/menu-bar/data-dirs"), dependsOn: ["infra/plugins/paths"] },
   { pluginPath: "config_v2", id: "config_v2", loader: () => import("@plugins/config_v2/data-dirs"), dependsOn: ["infra/plugins/paths"] },

@@ -90,6 +90,18 @@ Call ${releaseCall(grant.permission)} the moment you are done.`,
   );
 }
 
+/** The wake-up turn of a `once` grant that ended: what came of it. Nothing to hand back. */
+export function doneText(grant: GrantRecord): string {
+  return wrap(
+    grant,
+    "done",
+    "",
+    `${grant.closeReason === "user" ? "The user approved, then stopped," : "The user approved"} your request to ${grant.subject} (${grant.reason}). equin did it once, for you:
+${grant.result ?? ""}
+It is closed: there is nothing to hand back, and doing it again takes a new request.`,
+  );
+}
+
 /** What taking up a launcher-applied grant cost the agent. */
 const RESTARTED =
   "You were restarted to take this up: any command, monitor or subagent you had running in the background was ended. Start again what you still need.";

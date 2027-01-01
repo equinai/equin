@@ -10,6 +10,7 @@ import {
 } from "@plugins/shell/plugins/health-report/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import { useCollapsibleContext } from "@plugins/primitives/plugins/collapsible/web";
 import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
@@ -41,6 +42,7 @@ import {
   type PermissionRead,
 } from "../internal/registry";
 import { clickNote } from "./grant-card";
+import { Verbatim } from "./verbatim";
 
 const shieldIcon = symbol("shield");
 const fingerprintIcon = symbol("fingerprint");
@@ -72,7 +74,9 @@ export function windowStatus(
       // One a click approves says its whole scope on the line that wraps: the
       // title is cut to the row's width, and that click is the whole check.
       summary:
-        grant.level === "approved"
+        grant.uses === "once"
+          ? `Once · ${reasonLine(grant.reason)}`
+          : grant.level === "approved"
           ? `Lets it ${grant.subject}, for ${grant.minutes} min · ${reasonLine(grant.reason)}`
           : `${grant.minutes} min · ${reasonLine(grant.reason)}`,
       // How it is approved: Touch ID, or a click.
@@ -80,7 +84,9 @@ export function windowStatus(
       causedBy: ownFailure,
     };
   const until =
-    grant.expiresAt === null
+    grant.uses === "once"
+      ? "Running"
+      : grant.expiresAt === null
       ? "Open"
       : `Open until ${time(new Date(grant.expiresAt))}`;
   return {
@@ -147,8 +153,11 @@ export function RequestButtons({
   onApprove,
   offersAlways,
   onDeny,
+  review,
 }: {
   ceremony: Ceremony["kind"];
+  /** What it approves is a text the line has no room for: Review unfolds it, and Approve is under it. */
+  review: boolean;
   onApprove: () => Promise<void>;
   /** Whether its detail offers "Always allow": this one is then the "Allow" beside it. */
   offersAlways: boolean;
@@ -159,6 +168,9 @@ export function RequestButtons({
       <Button variant="ghost" onClick={onDeny} data-testid="main-write-deny">
         Deny
       </Button>
+      {review ? (
+        <ReviewButton />
+      ) : (
       <Button
         onClick={onApprove}
         tooltip={
@@ -169,7 +181,26 @@ export function RequestButtons({
         {ceremony !== "click" && <Icon icon={fingerprintIcon} />}
         {offersAlways ? "Allow" : "Approve"}
       </Button>
+      )}
     </>
+  );
+}
+
+/** A `once` grant whose act has not ended. */
+export function RunningBadge(): ReactNode {
+  return <Badge variant="success">Running</Badge>;
+}
+
+/** Unfolds the line it is on; gone once it is, since Approve is then in view. */
+function ReviewButton(): ReactNode {
+  const fold = useCollapsibleContext();
+  if (fold === null)
+    throw new Error("ReviewButton is drawn on a line that does not unfold");
+  if (fold.open) return null;
+  return (
+    <Button onClick={fold.toggle} data-testid="permission-review">
+      Review
+    </Button>
   );
 }
 
@@ -187,6 +218,7 @@ function RequestAnswer({ grant }: { grant: PrivilegedGrantRow }): ReactNode {
       return (
         <RequestButtons
           ceremony={answer.ceremony}
+          review={grant.verbatim !== null}
           onApprove={answer.approve}
           offersAlways={answer.always !== null}
           onDeny={() => answer.deny()}
@@ -219,7 +251,12 @@ export function OpenWindowActions({ rowKey }: SetItemProps): ReactNode {
   if (!read.found) return null;
   const grant = read.row;
   if (grant.state === "requested") return <RequestAnswer grant={grant} />;
-  if (grant.state === "open") return <TimeLeftBadge until={grant.expiresAt} />;
+  if (grant.state === "open")
+    return grant.uses === "once" ? (
+      <RunningBadge />
+    ) : (
+      <TimeLeftBadge until={grant.expiresAt} />
+    );
   return null;
 }
 
@@ -280,6 +317,7 @@ export function WindowDetailView({
   unavailable,
   onClose,
   onAlways,
+  approve,
 }: {
   grant: PrivilegedGrantRow;
   permission: PermissionRead;
@@ -287,7 +325,10 @@ export function WindowDetailView({
   unavailable?: string;
   onClose?: () => Promise<unknown>;
   onAlways?: () => Promise<void>;
+  /** Approve under the exact text, for a request that has one; absent while it cannot be answered. */
+  approve?: { ceremony: Ceremony["kind"]; run: () => Promise<void> };
 }): ReactElement {
+  const once = grant.uses === "once";
   const open = grant.state === "open";
   const clicked = clickNote(grant);
   const recorded = recordedLine(grant, permission);
@@ -299,9 +340,15 @@ export function WindowDetailView({
           {grant.reason}
         </Text>
       )}
-      {open && grant.decidedAt !== null && grant.expiresAt !== null && (
-        <TimeBar from={grant.decidedAt} until={grant.expiresAt} />
+      {grant.verbatim !== null && (
+        <Verbatim text={grant.verbatim} testId="grant-verbatim" />
       )}
+      {open &&
+        !once &&
+        grant.decidedAt !== null &&
+        grant.expiresAt !== null && (
+          <TimeBar from={grant.decidedAt} until={grant.expiresAt} />
+        )}
       <Stack gap="2xs">
         <Fact label="Asked by">
           {renderInlineChip(grant.conversationId) ?? grant.conversationId}
@@ -309,7 +356,9 @@ export function WindowDetailView({
         <Fact label="Lets it">{grant.subject}</Fact>
         {!open && (
           <Fact label="For">
-            Up to {grant.minutes} min, then it closes itself
+            {once
+              ? `Once, ${grant.minutes} min at most`
+              : `Up to ${grant.minutes} min, then it closes itself`}
           </Fact>
         )}
         <Fact label="Recorded">
@@ -326,7 +375,14 @@ export function WindowDetailView({
             onClick={onClose}
             data-testid="main-write-close"
           >
-            Close now
+            {once ? "Stop it" : "Close now"}
+          </Button>
+        </Stack>
+      )}
+      {!open && grant.verbatim !== null && approve !== undefined && (
+        <Stack direction="row" gap="sm" justify="end">
+          <Button onClick={approve.run} data-testid="main-write-approve">
+            {approveLabel(approve.ceremony, false)}
           </Button>
         </Stack>
       )}
@@ -355,6 +411,11 @@ function RequestedDetail({ grant }: { grant: PrivilegedGrantRow }) {
       unavailable={answer.kind === "unavailable" ? answer.message : undefined}
       onAlways={
         answer.kind === "ready" ? (answer.always ?? undefined) : undefined
+      }
+      approve={
+        answer.kind === "ready"
+          ? { ceremony: answer.ceremony, run: answer.approve }
+          : undefined
       }
     />
   );

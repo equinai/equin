@@ -438,7 +438,7 @@ presence only — **no re-exports**; import from `core/`.
     - `spawnToFile`
     - `watchChildKills`
 - Cross-plugin:
-  - Imported by: 134 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 135 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×39
     - `framework` ×35
     - `apps` ×16
@@ -446,6 +446,7 @@ presence only — **no re-exports**; import from `core/`.
     - `debug` ×5
     - `conversations` ×4
     - `integrations` ×3
+    - `auth` ×2
     - `build` ×2
     - `code-explorer` ×2
     - `installer` ×2
@@ -454,7 +455,6 @@ presence only — **no re-exports**; import from `core/`.
     - `reports` ×2
     - `stats` ×2
     - `tasks` ×2
-    - `auth/apple-signing`
     - `backup`
     - `companions/browser-extension/recorder`
     - `hints/ask`

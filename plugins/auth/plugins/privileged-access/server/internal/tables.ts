@@ -48,6 +48,7 @@ const grants = defineEntity(privilegedGrantsEntityRef, {
     // main outlives them.
     requestedAt: { default: defaultNow() },
     writes: { default: 0 },
+    uses: { default: "window" },
   },
   indexes: (t) => [
     index("privileged_grants_requested_at_idx").on(t.requestedAt.desc(), t.id),

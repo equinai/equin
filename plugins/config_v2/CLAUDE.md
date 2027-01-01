@@ -537,8 +537,8 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
 - Description: Reactive useConfig hook for reading typed JSONC config in the browser. Typed JSONC config handles for server plugins: the registry over the user-layer store (the ConfigStore host service) and the committed layer (ConfigGitLayer), its live values and the scope routes.
 - Web:
   - Slots: `ConfigV2.WebRegister`
-  - Slot contributors: 132 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ConfigV2.WebRegister` ×132
+  - Slot contributors: 133 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ConfigV2.WebRegister` ×133
   - Uses:
     - `infra/endpoints.useEndpointMutation`
     - `network/live.useLive`
@@ -820,7 +820,7 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
     - `withValueAtMergePath`
     - `withValueRestoredAtMergePath`
 - Cross-plugin:
-  - Imported by: 198 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 199 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×60
     - `conversations` ×20
     - `debug` ×18
@@ -829,7 +829,7 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
     - `infra` ×11
     - `ui` ×11
     - `config_v2` ×9
-    - `auth` ×6
+    - `auth` ×7
     - `framework` ×5
     - `primitives` ×4
     - `build` ×3

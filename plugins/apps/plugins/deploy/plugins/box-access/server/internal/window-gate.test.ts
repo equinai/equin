@@ -148,6 +148,7 @@ async function signed(
       taskId: TASK,
       reason: "restart the site after a stuck migration",
       minutes: over.minutes ?? 60,
+      uses: "window",
       signedScope: signedScopeOf(
         {
           server: over.server ?? SERVER,

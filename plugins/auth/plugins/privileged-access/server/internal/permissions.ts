@@ -20,16 +20,32 @@ export type GrantRecord = typeof _privilegedGrants.$inferSelect;
  * How long a grant of a permission lasts:
  * - `window` — minutes the agent asks for (a default, a cap), closed early by
  *   a hand-back, the session's end or the user;
- * - `call` — one exact call (a guard bypass);
+ * - `once` — one act equin does itself as the user approves it ({@link OneAct}):
+ *   nothing is handed to the agent but its result;
+ * - `call` — one exact call the agent makes (a guard bypass);
  * - `task` — until the task settles.
  *
- * Only `window` is granted today: a request for a permission of another
+ * `window` and `once` are granted today: a request for a permission of another
  * lifetime is refused, saying so.
  */
-export type PermissionLifetime =
+export type PermissionLifetime<S extends GrantScope = GrantScope> =
   | { kind: "window"; defaultMinutes: number; maxMinutes: number }
+  | ({ kind: "once"; defaultMinutes: number; maxMinutes: number } & OneAct<S>)
   | { kind: "call" }
   | { kind: "task" };
+
+/**
+ * The act a `once` permission approves. Its minutes are the longest it may
+ * run. Whatever it starts ends by calling the machine half's `finishOnce`,
+ * once, whether the act worked, failed or was lost: that closes the grant and
+ * tells the agent.
+ */
+export interface OneAct<S extends GrantScope> {
+  /** Hand the approved act to a durable job. Must not wait for it. A throw closes the grant with nothing done. */
+  start(grant: GrantRecord, scope: S): Promise<void>;
+  /** The user's Close now. `stopping`: its end calls `finishOnce`. `not-running`: nothing will, so the grant is closed here. */
+  stop(grant: GrantRecord): Promise<"stopping" | "not-running">;
+}
 
 /** Who asks: the conversation, its task, and its checkout (the attempt id a worktree is named after). Never the agent's word. */
 export interface PermissionAsker {
@@ -160,7 +176,13 @@ interface PermissionBase<S extends GrantScope, I> {
   title(scope: S): string;
   /** The line the user reads, as the end of "An agent asks to …": "change main". */
   subject(scope: S): string;
-  lifetime: PermissionLifetime;
+  lifetime: PermissionLifetime<S>;
+  /**
+   * The exact text the user approves, when `subject` cannot hold it (a whole
+   * command). Shown whole, and a surface that has no room for it offers no
+   * Approve.
+   */
+  verbatim?(scope: S): string;
   /**
    * When to ask and what the scope's fields are: this permission's paragraph
    * of `request_permission`'s description.

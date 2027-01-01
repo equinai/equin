@@ -13,6 +13,13 @@ the gate and the passkeys:
 and hands back with `release_permission({ permission })`.** Its description
 lists every declared permission (`liveDescription`, read from the registry).
 
+**An agent always has something to ask for, and never hands the user a command
+to run.** Every agent is told so at its start (the `permissions` system-prompt
+section, its words `permissionPromptsConfig`), a refused sandboxed call names
+the permission to ask for (`launcher/agent-sandbox`), and `host.run` covers
+whatever no narrower permission does. Design:
+[`research/2027-01-01-auth-agent-escape-hatch.md`](../../../../research/2027-01-01-auth-agent-escape-hatch.md).
+
 ## A permission is declared once, by the plugin that enforces it
 
 ```ts
@@ -39,10 +46,11 @@ contributions: [Permissions.Permission(boxWindow)],
 `server/internal/permissions.ts` is the whole API (`PermissionDeclaration`).
 Nothing else is edited: the tool, the record, the approval, what the agent is
 told, the bell, the card, the health report and Settings read the declaration,
-and no engine or web code names a permission. The four declared today: `main.write` and `account.write`
+and no engine or web code names a permission. Declared today: `main.write` and `account.write`
 (`server/internal/main-write.ts`, `account-write.ts`: main enforces both),
-`box.window` (`apps/deploy/box-access`) and `folder.write` (the `folder-write`
-child plugin; the launcher enforces it).
+`box.window` (`apps/deploy/box-access`), `folder.write` (the `folder-write`
+child plugin; the launcher enforces it), and two whose act equin does itself:
+`host.run` (`host-run`) and `process.stop` (`process-stop`).
 
 | Field | What it says |
 |---|---|
@@ -51,7 +59,8 @@ child plugin; the launcher enforces it).
 | `summary` | What it unlocks, one line for the user (Settings → Permissions). |
 | `ask` | `input`: what the agent passes as `scope`; `resolve(input, asker)`: the stored scope, filled from who asks (`PermissionAsker`: conversation, task, checkout) and main's own records, a refusal in words, or `held`: the user already allows it for good, so nobody is asked. Absent: the agent passes the scope itself. |
 | `title` / `subject` | Written on the grant when it is asked, so a row reads the same after its plugin left the build, and the web reads them without the registry. |
-| `lifetime` | `window` (minutes: a default and a cap), `call` (one exact call), `task` (until the task settles). |
+| `verbatim` | The exact text the approval is for, when one line cannot say it (a command, the processes to stop). Shown whole on every surface; the health row then offers **Review**, and Approve is under the text. |
+| `lifetime` | `window` (minutes: a default and a cap), `once` (one act equin does itself: below), `call` (one exact call), `task` (until the task settles). |
 | `signedScope` | Every level but `noted`: what the statement signs about the scope (an approved one too: the user may raise it, and it tells one request from another). A wire format (see Signed bytes). Flat: strings, whole numbers, booleans, at most `SIGNED_SCOPE_KEYS_MAX` keys. |
 | `signedFallback: "click-while-no-passkey"` | A plain click approves while main has no approver passkey at all. Only for a permission main itself enforces (`main.write`). |
 | `recorded` | Where what happens under a grant is kept, as its card says it: `"writes"` (main counts and audits each, and the card lists them) or `{ elsewhere: "…" }`. Absent: only its request and its answer. |
@@ -69,7 +78,28 @@ to sign, a noted one (or a level function that may answer `noted`) with no
 throw when the registry is read.
 
 **What is granted today.** `approved` and `signed` permissions with a `window`
-lifetime; `requestGrant` refuses a `call` / `task` one.
+or a `once` lifetime; `requestGrant` refuses a `call` / `task` one.
+
+## Done once, by equin
+
+With `lifetime: { kind: "once", defaultMinutes, maxMinutes, start, stop }`
+(`OneAct`) the agent gets nothing to use: the approval starts the act, and the
+agent is told once, when it ended.
+
+- **`start(grant, scope)`** runs as the grant opens: it enqueues a job and
+  returns. A throw closes the grant and shows the user why. The job reads its
+  grant first and does nothing unless it is still `open`.
+- **The act ends by calling `finishOnce(grantId, { result, stoppedByUser? })`**
+  (`machine` barrel), on every path, failure and loss included: one
+  transaction closes the grant (`used`, or `user` when they stopped it), keeps
+  `result`, and queues the turn that hands it to the agent. The first end
+  wins.
+- **`minutes` is the longest the act may take**, which the act enforces. No
+  expiry is scheduled, and neither the session's end nor a release closes one
+  that runs: its end does.
+- **Stop it** (the same button as Close now) calls `stop`: `stopping` leaves
+  the closing to the act's end, `not-running` closes the grant at once.
+- The statement says `uses: "once"`; a window's bytes are unchanged.
 
 ## Applied by the launcher, and "Always allow"
 
@@ -149,7 +179,7 @@ its own table: nobody waits on it), not as a grant.
 
 A signed grant's statement is ONE envelope for every permission
 (`grantStatement`, `GrantStatementSchema`, `core/internal/statement.ts`):
-`{ v, kind: <permission id>, uses: "window", grantId, issuedAt, expiresAt,
+`{ v, kind: <permission id>, uses: "window" | "once", grantId, issuedAt, expiresAt,
 origin, rpId, reason, requestedBy: { conversationId, taskId }, scope: {
 …signedScope, notAfter } }`, as JCS-narrowed canonical JSON (`canonicalJson`);
 the passkey's challenge is its sha256. The grant row holds `signedScope`
@@ -363,7 +393,8 @@ a worktree starts empty, its passkeys made for its own host.
 
 - `privileged_grants` — `requested → open | denied`, `open → closed`
   (`closeReason`). `permission` (the declared id), `scope` and `signedScope`
-  (jsonb), `level`, `title`, `subject`: all written when it is asked. CHECKs
+  (jsonb), `level`, `title`, `subject`, `uses`, `verbatim`: all written when it
+  is asked; `result` when a `once` act ends. CHECKs
   hold `closed ⇔ closeReason`, that an open grant has its `expiresAt`, that an
   open signed one has exactly one proof (a token hash or an assertion), and that
   an approved one holds no assertion.
@@ -386,7 +417,7 @@ in the audit (the gate runs before the handler).
 
 ## Plugin reference
 
-- Description: Settings → Permissions: what agents may ask the user for. Main's write gate — the enforce switch (off by default: watch mode); every request and grant (each a GrantCard: Approve — a click, or Touch ID for a signed one, whose first Approve makes the passkey — "Always allow" where the permission offers it, or Deny, then where it is recorded, each write main counts and Close now); the declared permissions with their level, which the user may raise to Touch ID, never lower; what a permission's plugin adds below them (PermissionSettings.Section: the always-allowed folders); the approver passkeys (add a recovery or another approving passkey, remove one: each signed by an existing one), the audit, and the watch list of writes main would refuse; one grant's card as its own pane (privilegedGrantPane, grant/:grantId), what a pgr-… id opens. GrantCard is also what the transcript draws for a request_permission call. No surface names a permission: its words are the grant's own, the rest is the registry's (privileged-access.permissions). On an agent checkout, a banner over the whole page while the user let it write to one of their real accounts (privileged-access.account-windows): the account, until when, and how many writes went through. The health report's agent permissions: one row per grant an agent is waiting on (attention, a request: drawn first in the report's requests card, its one-line reason and length on the row with Deny / Approve — a plain click, or a fingerprint for one Touch ID — and Deny all once several wait) or holds open (info, with a shield mark on the dot: its one-line reason and time left on the row); expanded, who asked, what it grants and where it is recorded, an open one with its time bar and Close now; nothing while none is asked for or open. The permission registry: a permission (something an agent cannot do by default) is declared once by the plugin that enforces it (definePermission: its level — noted, approved by a click or signed with Touch ID, which the user may raise to Touch ID in Settings, never lower — its scope schema, the line the user reads, its lifetime, what it signs) and contributed (Permissions.Permission); the two MCP tools request_permission / release_permission ask for and hand back any of them, and a grant (privileged_grants: permission, scope, level, one waiting or open per conversation and permission) closes on hand-back, the conversation closing, its time running out or the user's Close now. Approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey) sign each signed grant's statement, and the audit (privileged_audit) records every step, each served live; the switch, approver and level endpoints answer only the user's own browser. Declares and enforces two permissions itself. main.write, main's write gate's authority: every owner-only write on main no browser of the user's sent is allowed with an open grant's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. account.write, live writes to one of the user's real accounts from one agent checkout: each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value.
+- Description: Settings → Permissions: what agents may ask the user for. Main's write gate — the enforce switch (off by default: watch mode); every request and grant (each a GrantCard: Approve — a click, or Touch ID for a signed one, whose first Approve makes the passkey — "Always allow" where the permission offers it, or Deny, then where it is recorded, each write main counts and Close now); the declared permissions with their level, which the user may raise to Touch ID, never lower; what a permission's plugin adds below them (PermissionSettings.Section: the always-allowed folders); the approver passkeys (add a recovery or another approving passkey, remove one: each signed by an existing one), the audit, and the watch list of writes main would refuse; one grant's card as its own pane (privilegedGrantPane, grant/:grantId), what a pgr-… id opens. GrantCard is also what the transcript draws for a request_permission call. No surface names a permission: its words are the grant's own, the rest is the registry's (privileged-access.permissions). On an agent checkout, a banner over the whole page while the user let it write to one of their real accounts (privileged-access.account-windows): the account, until when, and how many writes went through. The health report's agent permissions: one row per grant an agent is waiting on (attention, a request: drawn first in the report's requests card, its one-line reason and length on the row with Deny / Approve — a plain click, or a fingerprint for one Touch ID — and Deny all once several wait) or holds open (info, with a shield mark on the dot: its one-line reason and time left on the row); expanded, who asked, what it grants and where it is recorded, an open one with its time bar and Close now; nothing while none is asked for or open. The permission registry: a permission (something an agent cannot do by default) is declared once by the plugin that enforces it (definePermission: its level — noted, approved by a click or signed with Touch ID, which the user may raise to Touch ID in Settings, never lower — its scope schema, the line the user reads, its lifetime, what it signs) and contributed (Permissions.Permission); every agent is told at its start to ask for one rather than hand the user a command (the `permissions` system-prompt section, its words a config); the two MCP tools request_permission / release_permission ask for and hand back any of them, and a grant (privileged_grants: permission, scope, level, one waiting or open per conversation and permission) closes on hand-back, the conversation closing, its time running out or the user's Close now. Approver passkeys (privileged_approvers: the first trusted on first use, every later change an approvers.change statement signed by an existing primary or recovery passkey) sign each signed grant's statement, and the audit (privileged_audit) records every step, each served live; the switch, approver and level endpoints answer only the user's own browser. Declares and enforces two permissions itself. main.write, main's write gate's authority: every owner-only write on main no browser of the user's sent is allowed with an open grant's token (x-equin-grant; counted and audited), else listed in main_write_watch and, once the user switched the gate to enforce (main_write_gate, off by default), refused. account.write, live writes to one of the user's real accounts from one agent checkout: each write asked of main by central (POST …/account-writes) and counted and audited before central hands that checkout the account's own token; main announces every change to the checkout's backend (…/account-windows/changed), whose machine half serves its banner's value.
 - Web:
   - Slots:
     - `privileged-access-pane.actions`
@@ -397,6 +428,7 @@ in the audit (the gate runs before the handler).
     - `privilegedGrantPane.Actions` ← `primitives.pane`
     - `PermissionSettings.Section` ← `auth.privileged-access.folder-write`
   - Contributes:
+    - `ConfigV2.WebRegister` "agent-instructions"
     - `Pane.Register` "privileged-access"
     - `Pane.Register` "privileged-grant"
     - `IdKinds.Kind` "pau"
@@ -404,7 +436,7 @@ in the audit (the gate runs before the handler).
     - `Core.Root` → `LiveWritesBanner`
     - `HealthReport.Row` "Agent permissions" → `OpenWindowDetail`
     - `Settings.Sidebar` "Permissions"
-  - Uses: 44 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 47 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×5
     - `primitives/pane` ×5
     - `shell/health-report` ×5
@@ -413,10 +445,12 @@ in the audit (the gate runs before the handler).
     - `primitives/relative-time` ×2
     - `apps/settings/shell.Settings`
     - `auth/privileged-access/noted.NotedView`
+    - `config_v2.ConfigV2`
     - `fields/date/format.useDateFormatter`
     - `ids.IdKinds`
     - `infra/endpoints.useEndpointMutation`
     - `network/live/live-state.foldResource`
+    - `primitives/collapsible.useCollapsibleContext`
     - `primitives/css/badge.Badge`
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
@@ -425,6 +459,7 @@ in the audit (the gate runs before the handler).
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/switch.Switch`
     - `primitives/css/text.Text`
     - `primitives/css/viewport-overlay.ViewportOverlay`
@@ -438,32 +473,30 @@ in the audit (the gate runs before the handler).
     - `PermissionSettings`
     - `privilegedGrantPane`
 - Server:
-  - Contributes: 29 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes: 31 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `resource.declare` ×17
     - `fork-data-exclusion` ×7
     - `ids.kind` ×2
     - `privileged-access.permission` ×2
+    - `ConfigV2.Register` "agent-instructions"
+    - `conversations.system-prompt.section` "permissions"
     - `trigger` "privileged-access.session-ended"
-  - Uses:
-    - `database.db`
+  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra/endpoints` ×3
+    - `tasks/tasks-core` ×3
+    - `infra/entities` ×2
+    - `infra/events` ×2
+    - `network/live` ×2
+    - `config_v2/prompts.renderConfigPrompt`
+    - `config_v2.ConfigV2`
+    - `conversations/system-prompt.SystemPrompt`
     - `database/fork-point.databaseForkedAt`
+    - `database.db`
     - `ids.IdKinds`
-    - `infra/endpoints.callEndpoint`
-    - `infra/endpoints.HttpError`
-    - `infra/endpoints.implement`
-    - `infra/entities.defaultNow`
-    - `infra/entities.defineEntity`
-    - `infra/events.defineTriggerEvent`
-    - `infra/events.Trigger`
     - `infra/jobs.defineJob`
     - `infra/mcp.Mcp`
     - `infra/retention.defineRetention`
-    - `network/live.serveCollection`
-    - `network/live.serveValue`
     - `shell/notifications.recordNotification`
-    - `tasks/tasks-core.conversationStatusChanged`
-    - `tasks/tasks-core.getAttempt`
-    - `tasks/tasks-core.getConversation`
   - DB schema:
     - `plugins/auth/plugins/privileged-access/server/internal/tables-events.ts`
     - `plugins/auth/plugins/privileged-access/server/internal/tables.ts`
@@ -475,6 +508,7 @@ in the audit (the gate runs before the handler).
     - `DeliverableApproverChange`
     - `GrantClosedPayload`
     - `GrantRecord`
+    - `OneAct`
     - `OpenedGrant`
     - `OpenedWindow`
     - `Permission`
@@ -544,7 +578,10 @@ in the audit (the gate runs before the handler).
   - Uses:
     - `infra/endpoints.implementMachine`
     - `network/live.serveValue`
-  - Exports (values): `wakeAfterTurn`
+  - Exports (types): `OnceEnd`
+  - Exports (values):
+    - `finishOnce`
+    - `wakeAfterTurn`
   - Register: `defineJob('privileged-access.tell-after-turn')`
   - Routes:
     - `POST /api/privileged-access/grants/:grantId/approve`
@@ -552,7 +589,7 @@ in the audit (the gate runs before the handler).
     - `POST /api/privileged-access/grants/:grantId/close`
     - `POST /api/privileged-access/account-windows/changed`
 - Core:
-  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `ids` ×3
     - `network/live` ×3
     - `packages/list-bound` ×3
@@ -560,6 +597,8 @@ in the audit (the gate runs before the handler).
     - `fields` ×2
     - `infra/namespace` ×2
     - `tasks/task-ids` ×2
+    - `config_v2/prompts.promptField`
+    - `config_v2.defineConfig`
     - `fields/bool/config.boolField`
     - `fields/date/config.dateField`
     - `fields/int/config.intField`
@@ -581,6 +620,7 @@ in the audit (the gate runs before the handler).
     - `GrantScope`
     - `GrantState`
     - `GrantStatement`
+    - `GrantUses`
     - `MainWriteWatchEvent`
     - `MainWriteWatchRow`
     - `PasskeyProof`
@@ -628,6 +668,7 @@ in the audit (the gate runs before the handler).
     - `GRANT_LEVELS`
     - `GRANT_REASON_MAX`
     - `GRANT_STATES`
+    - `GRANT_USES`
     - `grantFields`
     - `GrantScopeSchema`
     - `grantStatement`
@@ -643,6 +684,7 @@ in the audit (the gate runs before the handler).
     - `PERMISSION_LEVELS`
     - `PermissionInfoSchema`
     - `permissionLevelFields`
+    - `permissionPromptsConfig`
     - `privilegedApproverChangesEntityRef`
     - `privilegedApprovers`
     - `privilegedApproversEntityRef`
@@ -683,6 +725,8 @@ in the audit (the gate runs before the handler).
     - `apps/deploy/box-access`
     - `auth`
     - `auth/privileged-access/folder-write`
+    - `auth/privileged-access/host-run`
+    - `auth/privileged-access/process-stop`
     - `conversations/conversation-view/jsonl-viewer/tool-call/main-write`
     - `framework/cli/box`
     - `framework/cli/deploy`
@@ -696,6 +740,8 @@ in the audit (the gate runs before the handler).
     - Types: `ClickOutcome`
 - Sub-plugins:
   - **`folder-write`** — The always-allowed folders in Settings → Permissions: every folder outside their own that agents may write in for good, because the user answered an agent's request with "Always allow", with who…
+  - **`host-run`** — The host.run permission: an agent asks for ONE command to be run outside its sandbox, as the user, and the user approves the whole text with Touch ID (never a click). Main runs it once in a…
   - **`noted`** [1 sub-plugin] — The Noted log's list in Settings → Permissions (NotedView): every guard bypass an agent used — the guard, the call, the agent's reason, the conversation and when — as a bounded live DataView grouped…
+  - **`process-stop`** — The process.stop permission: an agent names the numbers of processes its sandbox will not let it signal, main reads from the kernel what each one is, and the user approves that list with a click (or…
 
 <!-- AUTOGENERATED:END -->

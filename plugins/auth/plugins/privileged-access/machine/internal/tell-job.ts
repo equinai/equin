@@ -17,6 +17,7 @@ import {
 import {
   alwaysText,
   closedByUserText,
+  doneText,
   openedText,
   ranOutText,
   tellAgent,
@@ -32,7 +33,7 @@ import {
 export const tellAfterTurnJob = defineJob({
   name: "privileged-access.tell-after-turn",
   description:
-    "Tells an agent what the user granted it once its current turn ends, when the grant only applies to a restarted agent (a folder on its write list).",
+    "Tells an agent, once its current turn ends, what the user granted it when that only applies to a restarted agent (a folder on its write list), and what came of an act equin did for it once.",
   // The wait returns from `run`; what is left is one turn's delivery, which
   // restarts the agent.
   hold: "seconds",
@@ -42,6 +43,7 @@ export const tellAfterTurnJob = defineJob({
     say: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("grant"), grantId: z.string() }),
       z.object({ kind: z.literal("closed"), grantId: z.string() }),
+      z.object({ kind: z.literal("done"), grantId: z.string() }),
       z.object({ kind: z.literal("text"), text: z.string() }),
     ]),
   }),
@@ -63,6 +65,10 @@ export const tellAfterTurnJob = defineJob({
       }
       const grant = await readGrant(db, say.grantId);
       if (grant === null) return;
+      if (say.kind === "done") {
+        await tellIfThere(grant, doneText(grant));
+        return;
+      }
       if (say.kind === "closed") {
         await tellIfThere(
           grant,
@@ -120,6 +126,41 @@ function declared(grant: GrantRecord): AnyPermission {
       `grant ${grant.id} was approved for ${grant.permission}, which no plugin declares`,
     );
   return permission;
+}
+
+/** How a `once` grant's act ended, as its agent reads it. */
+export interface OnceEnd {
+  result: string;
+  /** The user stopped it while it ran. */
+  stoppedByUser?: boolean;
+}
+
+/**
+ * A `once` permission's act ended — done, failed, stopped or lost: close its
+ * grant with what came of it, and queue the turn that tells its agent, in one
+ * transaction. The first end wins; a later one (a job replayed) does nothing.
+ */
+export async function finishOnce(grantId: string, end: OnceEnd): Promise<void> {
+  const closed = await db.transaction(async (tx) => {
+    const grant = await closeGrant(
+      tx,
+      grantId,
+      end.stoppedByUser === true ? "user" : "used",
+      new Date(),
+      end.result,
+    );
+    if (grant === null) return null;
+    await tellAfterTurnJob.enqueue(
+      {
+        conversationId: grant.conversationId,
+        taskId: grant.taskId,
+        say: { kind: "done", grantId: grant.id },
+      },
+      { tx },
+    );
+    return grant;
+  });
+  if (closed !== null) notifyGrantsChanged([closed]);
 }
 
 /** Queue the telling of `grant`'s answer for the end of its agent's turn. */

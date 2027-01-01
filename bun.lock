@@ -2147,12 +2147,20 @@
       "name": "@equin/plugin-auth-privileged-access-folder-write",
       "version": "0.0.1",
     },
+    "plugins/auth/plugins/privileged-access/plugins/host-run": {
+      "name": "@equin/plugin-auth-privileged-access-host-run",
+      "version": "0.0.1",
+    },
     "plugins/auth/plugins/privileged-access/plugins/noted": {
       "name": "@equin/plugin-auth-privileged-access-noted",
       "version": "0.0.1",
     },
     "plugins/auth/plugins/privileged-access/plugins/noted/plugins/record": {
       "name": "@equin/plugin-auth-privileged-access-noted-record",
+      "version": "0.0.1",
+    },
+    "plugins/auth/plugins/privileged-access/plugins/process-stop": {
+      "name": "@equin/plugin-auth-privileged-access-process-stop",
       "version": "0.0.1",
     },
     "plugins/auth/plugins/runware": {
@@ -10537,9 +10545,13 @@
 
     "@equin/plugin-auth-privileged-access-folder-write": ["@equin/plugin-auth-privileged-access-folder-write@workspace:plugins/auth/plugins/privileged-access/plugins/folder-write"],
 
+    "@equin/plugin-auth-privileged-access-host-run": ["@equin/plugin-auth-privileged-access-host-run@workspace:plugins/auth/plugins/privileged-access/plugins/host-run"],
+
     "@equin/plugin-auth-privileged-access-noted": ["@equin/plugin-auth-privileged-access-noted@workspace:plugins/auth/plugins/privileged-access/plugins/noted"],
 
     "@equin/plugin-auth-privileged-access-noted-record": ["@equin/plugin-auth-privileged-access-noted-record@workspace:plugins/auth/plugins/privileged-access/plugins/noted/plugins/record"],
+
+    "@equin/plugin-auth-privileged-access-process-stop": ["@equin/plugin-auth-privileged-access-process-stop@workspace:plugins/auth/plugins/privileged-access/plugins/process-stop"],
 
     "@equin/plugin-auth-runware": ["@equin/plugin-auth-runware@workspace:plugins/auth/plugins/runware"],
 

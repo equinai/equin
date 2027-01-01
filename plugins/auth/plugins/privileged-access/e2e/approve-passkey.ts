@@ -17,9 +17,17 @@
 //      approved the same way — its own statement kind, verified — and an open
 //      one is seeded to show its card
 //   6. a main.write one is seeded already open, to show the open card
+//   7. a command (one act, done by equin) is read in full and approved with
+//      the passkey: it really runs on this machine, once, and the card shows
+//      what it printed; a second, long one is stopped from its card, and the
+//      process it started ends with it
 //
 // The approve / bootstrap endpoints answer only the user's own browser; this
-// script plays it, so it drops the automated-browser stamp from its context. Writes, so a worktree deploy only (`openDeployDb` refuses main).
+// script plays it, so it drops the automated-browser stamp from its context.
+// An agent session's own browsers keep that stamp whatever a script does
+// (`infra/request-origin`), so there the first Approve is refused (403): an agent
+// runs this through `host.run`, which the user approves.
+// Writes, so a worktree deploy only (`openDeployDb` refuses main).
 //
 //   ./equin run plugins/auth/plugins/privileged-access/e2e/approve-passkey.ts [--out <prefix>]
 
@@ -37,6 +45,8 @@ import {
   conversationIdKind,
   taskIdKind,
 } from "@plugins/tasks/plugins/task-ids/core";
+import { listProcesses } from "@plugins/packages/plugins/proc-table/core";
+import { hostRunsDir } from "@plugins/auth/plugins/privileged-access/plugins/host-run/data-dirs";
 import { privilegedGrantIdKind } from "../core";
 
 export const e2e = {
@@ -149,6 +159,47 @@ onBeforeFinish(async () => {
   await clearRecords();
   await db.close();
 });
+
+/** A `host.run` request, as `requestGrant` writes it. Its command writes nothing but the pid it is told to. */
+async function seedCommand(reason: string, command: string): Promise<string> {
+  const id = privilegedGrantIdKind.mint();
+  await db.query(
+    `insert into privileged_grants (id, permission, conversation_id, task_id, reason, minutes, state, requested_at, writes, scope, level, title, subject, signed_scope, uses, verbatim)
+     values ($1, 'host.run', $2, $3, $4, 5, 'requested', now(), 0, $5::jsonb, 'signed', 'Run a command', 'run a command outside its sandbox, as you', $5::jsonb, 'once', $6)`,
+    [
+      id,
+      conversationIdKind.mint(),
+      taskIdKind.mint(),
+      reason,
+      JSON.stringify({ command, cwd: "/" }),
+      `${command}\n\n(in /)`,
+    ],
+  );
+  return id;
+}
+
+/** Whether `pid` is still listed a moment after its command was stopped. */
+async function listedAfterStop(pid: number): Promise<boolean> {
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  const all = listProcesses();
+  if (all.kind === "unsupported") throw new Error(all.reason);
+  return all.processes.some((p) => p.pid === pid && !p.zombie);
+}
+
+/** The grant's end: how it closed, and what came of it. */
+async function commandEnd(
+  id: string,
+): Promise<{ close_reason: string; result: string } | null> {
+  const [row] = await db.query<{
+    state: string;
+    close_reason: string;
+    result: string;
+  }>(
+    "select state, close_reason, result from privileged_grants where id = $1",
+    [id],
+  );
+  return row?.state === "closed" ? row : null;
+}
 
 const first = await seedGrant("e2e: rebuild the deploy secrets cache on main");
 
@@ -278,6 +329,75 @@ const passed = await withBrowser(async (h) => {
     .first()
     .waitFor({ state: "visible", timeout: 20_000 });
   await snap(page, out, "2-window-open");
+
+  // One act: read whole, signed, done by equin.
+  const command = await seedCommand(
+    "e2e: say hello from outside the sandbox",
+    "echo hello-from-$((40 + 2)); exit 3",
+  );
+  await page
+    .getByText("e2e: say hello from outside", { exact: false })
+    .first()
+    .click();
+  const exact = page.getByTestId("grant-verbatim").first();
+  await exact.waitFor({ state: "visible", timeout: 20_000 });
+  r.ok(
+    "the whole command is shown before Approve",
+    (await exact.innerText()).includes("echo hello-from-$((40 + 2)); exit 3"),
+  );
+  await snap(page, out, "5-command-waiting");
+  await approveAgain.first().click();
+  const ran = await until("the command's end", () => commandEnd(command));
+  r.eq("closed as done once", ran.close_reason, "used");
+  r.ok(
+    "it ran: its exit code and output are kept",
+    ran.result.includes("exit code 3") && ran.result.includes("hello-from-42"),
+    ran.result,
+  );
+  await page
+    .getByTestId("grant-result")
+    .first()
+    .waitFor({ state: "visible", timeout: 20_000 });
+  await snap(page, out, "6-command-done");
+
+  const long = await seedCommand(
+    "e2e: a long command, to stop it",
+    "sleep 600 & echo child=$!; wait",
+  );
+  await page.getByText("e2e: a long command", { exact: false }).first().click();
+  await approveAgain.first().waitFor({ state: "visible", timeout: 20_000 });
+  await approveAgain.first().click();
+  const stop = page.getByRole("button", { name: "Stop it" });
+  await stop.first().waitFor({ state: "visible", timeout: 20_000 });
+  // Until it printed its child's pid, there is nothing to see end.
+  const log = hostRunsDir.file(long, "output.log");
+  const child = await until("the long command's child", async () => {
+    const text = await Bun.file(log)
+      .text()
+      .catch((err: unknown) => {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") return "";
+        throw err;
+      });
+    const pid = /child=(\d+)/.exec(text)?.[1];
+    return pid === undefined ? null : Number(pid);
+  });
+  await snap(page, out, "7-command-running");
+  await stop.first().click();
+  const stopped = await until("the stopped command's end", () =>
+    commandEnd(long),
+  );
+  r.eq("closed as stopped by the user", stopped.close_reason, "user");
+  r.ok(
+    "the agent would be told it may have done part of its work",
+    stopped.result.includes("The user stopped"),
+    stopped.result,
+  );
+  r.ok(
+    "the process it started ended with it",
+    !(await listedAfterStop(child)),
+    String(child),
+  );
+
   const audit = await db.query<{ event: string }>(
     "select event from privileged_audit where grant_id = any($1) order by at",
     [[first, second, account, accountOpen, open]],

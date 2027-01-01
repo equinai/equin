@@ -11,6 +11,7 @@ import type { PrivilegedGrantRow } from "../../core";
 import {
   RequestButtons,
   requestsTitle,
+  RunningBadge,
   TimeLeftBadge,
   WindowDetailView,
   windowStatus,
@@ -24,6 +25,9 @@ import {
   LEGACY,
   MAIN_OPEN,
   permissionOf,
+  RUN_ASKED,
+  RUN_OPEN,
+  STOP_ASKED,
 } from "./fixtures";
 
 const noop = async () => {};
@@ -48,9 +52,12 @@ function Row({
           <RequestButtons
             ceremony={g.level === "signed" ? "touch-id" : "click"}
             onApprove={noop}
-            offersAlways={g.level === "approved"}
+            review={g.verbatim !== null}
+            offersAlways={g.permission === APPROVED.permission}
             onDeny={noop}
           />
+        ) : g.uses === "once" ? (
+          <RunningBadge />
         ) : (
           <TimeLeftBadge until={g.expiresAt} />
         )
@@ -61,8 +68,14 @@ function Row({
           permission={permissionOf(g)}
           onClose={g.state === "open" ? noop : undefined}
           onAlways={
-            g.state === "requested" && g.level === "approved" ? noop : undefined
+            g.state === "requested" && g.permission === APPROVED.permission
+              ? noop
+              : undefined
           }
+          approve={{
+            ceremony: g.level === "signed" ? "touch-id" : "click",
+            run: noop,
+          }}
         />
       )}
     />
@@ -84,7 +97,8 @@ function Scenario({ name, children }: { name: string; children: ReactNode }) {
  * The agent permissions as the health report draws them, over fixture
  * grants: several requests of both levels in their card over an open window,
  * one request alone (unfolded) at each level, one a click opened, an open window unfolded, and a grant asked before the
- * one-line cap.
+ * one-line cap; then the two permissions that do one act (a command, processes
+ * to stop), whose exact text is read before Approve.
  */
 export default function HealthRowsExhibit() {
   return (
@@ -109,6 +123,25 @@ export default function HealthRowsExhibit() {
         <HealthRequestsView>
           <Row grant={APPROVED} defaultOpen />
         </HealthRequestsView>
+      </Scenario>
+      <Scenario name="Two whose exact text is read before approving">
+        <HealthRequestsView title={requestsTitle(2)}>
+          <Row grant={RUN_ASKED} />
+          <Row grant={STOP_ASKED} />
+        </HealthRequestsView>
+      </Scenario>
+      <Scenario name="A command to run, unfolded">
+        <HealthRequestsView>
+          <Row grant={RUN_ASKED} defaultOpen />
+        </HealthRequestsView>
+      </Scenario>
+      <Scenario name="Processes to stop, unfolded">
+        <HealthRequestsView>
+          <Row grant={STOP_ASKED} defaultOpen />
+        </HealthRequestsView>
+      </Scenario>
+      <Scenario name="The command, running">
+        <Row grant={RUN_OPEN} defaultOpen />
       </Scenario>
       <Scenario name="Approved by a click, open, unfolded">
         <Row grant={APPROVED_OPEN} defaultOpen />

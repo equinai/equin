@@ -47,6 +47,11 @@ export const handleApproveGrant = implementMachine(
               throw new Error(
                 `grant ${grant.id} opened for ${grant.permission}, which no plugin declares`,
               );
+            if (permission.lifetime.kind === "once") {
+              // Its end closes it and tells the agent (`finishOnce`).
+              await permission.lifetime.start(grant, permission.scopeOf(grant));
+              return { kind: "delivered" };
+            }
             if (permission.atNextStart !== undefined) {
               // The job closes it when its agent turns out unreachable.
               await tellGrantAfterTurn(grant);
@@ -82,10 +87,14 @@ export const handleCloseGrant = implementMachine(
   async ({ params, req }) => {
     requireUserBrowser(req);
     const grant = await readGrant(db, params.grantId);
-    const applied =
-      grant === null
-        ? undefined
-        : findPermission(grant.permission)?.atNextStart;
+    const permission = grant === null ? null : findPermission(grant.permission);
+    if (
+      grant?.state === "open" &&
+      permission?.lifetime.kind === "once" &&
+      (await permission.lifetime.stop(grant)) === "stopping"
+    )
+      return;
+    const applied = permission?.atNextStart;
     if (grant?.state === "open") await applied?.closeByUser(grant);
     const closed = await closeGrant(db, params.grantId, "user", new Date());
     if (closed === null)

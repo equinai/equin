@@ -12,6 +12,7 @@ export {
   grantStatement,
   GrantStatementSchema,
   SignedScopeSchema,
+  GRANT_USES,
   ApproversChangeStatementSchema,
   APPROVERS_CHANGE_NONCE_RE,
   PASSKEY_TOKEN_RE,
@@ -20,6 +21,7 @@ export type {
   CanonicalValue,
   GrantStatement,
   GrantForStatement,
+  GrantUses,
   SignedScope,
   ApproversChangeStatement,
   Statement,
@@ -111,3 +113,4 @@ export type {
   ReleaseGrantAnswer,
   ReadReleaseGrantAnswer,
 } from "./internal/release-answer";
+export { permissionPromptsConfig } from "./prompts";

@@ -33,6 +33,7 @@ describe("grantStatement", () => {
     taskId: "task-1",
     reason: "fix",
     minutes: 60,
+    uses: "window" as const,
     signedScope: { conversationId: "conv-1" },
   };
   const site = {
@@ -82,7 +83,7 @@ describe("grantStatement", () => {
     const s = grantStatement(grant, new Date("2026-12-08T10:00:00Z"), site);
     for (const bad of [
       { ...s, extra: 1 },
-      { ...s, uses: "once" },
+      { ...s, uses: "twice" },
       { ...s, v: 2 },
       { ...s, scope: { conversationId: "conv-1" } },
     ])

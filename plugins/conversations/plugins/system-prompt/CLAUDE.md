@@ -137,6 +137,7 @@ Design: `research/2026-11-12-conversations-system-prompt-sections.md`.
     - `SystemPromptSectionRecordSchema`
 - Cross-plugin:
   - Imported by:
+    - `auth/privileged-access`
     - `conversations/conversation-view/jsonl-viewer/transcript-stats/context`
     - `conversations/system-prompt/composer`
     - `conversations/workspace/repo`

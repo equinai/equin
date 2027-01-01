@@ -27,14 +27,14 @@
     - `setEnvDefault`
     - `unsetEnv`
 - Cross-plugin:
-  - Imported by: 69 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 70 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `framework` ×21
     - `infra` ×18
     - `packages` ×9
     - `debug` ×5
     - `database` ×4
+    - `auth` ×3
     - `conversations` ×3
-    - `auth` ×2
     - `installer` ×2
     - `build`
     - `plugin-meta/barrel-import`

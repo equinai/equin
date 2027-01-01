@@ -48,6 +48,7 @@ describe("box.window: golden signed bytes", () => {
           taskId: c.grant.taskId,
           reason: c.grant.reason,
           minutes: c.grant.minutes,
+          uses: "window",
           signedScope: boxWindow.signedScope(scope, {
             conversationId: c.grant.conversationId,
             taskId: c.grant.taskId,

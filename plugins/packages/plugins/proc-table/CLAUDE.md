@@ -109,6 +109,9 @@ which `./equin test` runs after every test file); the fsmonitor daemon list
     - `signalProcessGroup`
 - Cross-plugin:
   - Imported by:
+    - `auth/privileged-access`
+    - `auth/privileged-access/host-run`
+    - `auth/privileged-access/process-stop`
     - `conversations/workspace/repo/project-runs`
     - `debug/sentinel`
     - `framework/cli/call-handoff`

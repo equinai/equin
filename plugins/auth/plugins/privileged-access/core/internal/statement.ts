@@ -76,7 +76,14 @@ export const SignedScopeSchema = cappedRecord(signedValue, {
 export type SignedScope = z.infer<typeof SignedScopeSchema>;
 
 /**
- * A grant's statement (`uses: "window"`): the one envelope every permission
+ * What an approval is good for: `window`, until its end; `once`, one act equin
+ * does itself as it is approved (a permission whose lifetime is a `call`).
+ */
+export const GRANT_USES = ["window", "once"] as const;
+export type GrantUses = (typeof GRANT_USES)[number];
+
+/**
+ * A grant's statement: the one envelope every permission
  * signs. `kind` is the permission's id; `scope` is the permission's own
  * ({@link SignedScope}) plus `notAfter`. Whoever verifies a permission's
  * statement elsewhere (the box, for `box.window`) reads its scope's keys
@@ -85,7 +92,7 @@ export type SignedScope = z.infer<typeof SignedScopeSchema>;
 export const GrantStatementSchema = z.strictObject({
   v: z.literal(1),
   kind: z.string(),
-  uses: z.literal("window"),
+  uses: z.enum(GRANT_USES),
   grantId: z.string(),
   issuedAt: time,
   expiresAt: time,
@@ -164,6 +171,7 @@ export interface GrantForStatement {
   taskId: string;
   reason: string;
   minutes: number;
+  uses: GrantUses;
   signedScope: SignedScope;
 }
 
@@ -188,7 +196,7 @@ export function grantStatement(
   return {
     v: 1,
     kind: grant.permission,
-    uses: "window",
+    uses: grant.uses,
     grantId: grant.id,
     issuedAt: statementTime(issuedAt),
     expiresAt,

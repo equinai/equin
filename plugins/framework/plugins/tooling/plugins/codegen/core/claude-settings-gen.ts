@@ -47,7 +47,7 @@ export class ClaudeSettingsClosedError extends Error {
   constructor(file: string, wanted: string, cause: unknown) {
     super(
       `${CLAUDE_SETTINGS_REL_PATH} must change (the agent policy changed), and this command may not write it: ` +
-        `in an agent's session, Claude Code's sandbox keeps it read-only for Bash, and no setting or permission opens it.\n` +
+        `in an agent's session, Claude Code's sandbox keeps it read-only for Bash, and no setting opens it.\n` +
         `The Edit and Write tools can write it. Give it exactly the content of\n  ${wanted}\n` +
         `then check that this prints nothing, and run the command again:\n  diff ${file} ${wanted}`,
       { cause },
