@@ -208,6 +208,7 @@ export const browserHost = {
     "apps.sonata.notation.key-marks",
     "apps.sonata.notation.keyboard",
     "apps.sonata.notation.side-piano",
+    "apps.sonata.notation.symbols",
     "apps.sonata.now-playing",
     "apps.sonata.pedal.lane",
     "apps.sonata.piano-capture",

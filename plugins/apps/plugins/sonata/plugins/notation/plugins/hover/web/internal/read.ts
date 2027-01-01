@@ -46,7 +46,13 @@ const LEVEL = 50;
 /** The music is read from a little before its first note to past the last. */
 const MUSIC = { before: 200, after: 100 };
 
-export function pointedAt({ line, x, y, isOn }: SheetPointer): Pointed | null {
+export function pointedAt({
+  line,
+  x,
+  y,
+  isOn,
+  explained,
+}: SheetPointer): Pointed | null {
   const { system } = line;
   const { staves, musicX, width } = system;
 
@@ -68,7 +74,12 @@ export function pointedAt({ line, x, y, isOn }: SheetPointer): Pointed | null {
   if ((!together && !names) || nearest === null) return null;
 
   const spotAt = (at: number): PointedSpot | null => {
-    if (!names || y < nearest.top - LEDGERS || y > nearest.bottom + LEDGERS)
+    if (
+      !names ||
+      explained ||
+      y < nearest.top - LEDGERS ||
+      y > nearest.bottom + LEDGERS
+    )
       return null;
     const spot = staffSpot(system, nearest, at, y);
     return spot && { ...spot, staff: nearest.staff };

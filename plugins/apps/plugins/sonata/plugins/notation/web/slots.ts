@@ -50,7 +50,8 @@ export interface SheetAidContribution {
   below?: { height: number; component: ComponentType<SheetLayerProps> };
   /**
    * What the place pointed at says, `null` when nothing: the first aid that
-   * answers, in order, is shown. Pure, and asked on every move of the pointer.
+   * answers, in order, is shown (`SheetReading.beside` hears the next). Pure,
+   * and asked on every move of the pointer.
    * An element of a layer marked `data-takes-pointer` keeps the pointer to
    * itself: over it no aid is asked. A click there still seeks.
    */

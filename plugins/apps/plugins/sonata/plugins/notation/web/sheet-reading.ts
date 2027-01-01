@@ -16,6 +16,11 @@ export interface SheetPointer {
   readonly y: number;
   /** Whether a learning aid is on, by its id. */
   readonly isOn: (aid: string) => boolean;
+  /**
+   * An aid ahead has explained the sign pointed at: what is left to say is which
+   * notes are there, not what line or space that height is.
+   */
+  readonly explained: boolean;
 }
 
 /** One key a keyboard on the sheet lights. */
@@ -51,6 +56,12 @@ export type LineKeys =
 export interface SheetReading {
   /** Two readings with the same id are one: nothing is drawn anew. */
   readonly id: string;
+  /**
+   * It is about a sign by the notes, not about the notes: the next aid that
+   * answers is heard too. Its words go under these, its drawing with this one's,
+   * and the keys and notes it lights are lit.
+   */
+  readonly beside?: true;
   /** The keys lit instead of those of the notes sounding. */
   readonly keys?: LineKeys;
   /** `paint` and `under` are asked of every line on screen, not this one only. */
@@ -65,7 +76,10 @@ export interface SheetReading {
     /** In sheet units; its middle, or its left edge. */
     readonly x: number;
     readonly align: "center" | "start";
-    /** Its bottom edge: over the whole line, or at a height of it. */
+    /**
+     * Its bottom edge: over the whole line (under it when the stage has no
+     * room there but on the notes), or at a height of it.
+     */
     readonly above: "line" | number;
   };
 }

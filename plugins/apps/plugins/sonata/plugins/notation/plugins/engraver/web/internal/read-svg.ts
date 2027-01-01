@@ -13,6 +13,7 @@ import {
   type SystemStaff,
 } from "../../core";
 import { glyphPlace, inkExtent, pathBox } from "./ink-extent";
+import { readMarks, type MarkFonts } from "./read-marks";
 import {
   descendants,
   elements,
@@ -127,16 +128,18 @@ export function readPage(
   svg: string,
   score: ScoreIndex,
   glyphs: GlyphSheet,
+  fonts: MarkFonts,
 ): SheetSystem[] {
   const root = parseXml(svg);
   for (const defs of descendants(root, "defs")) glyphs.add(defs);
-  return groups(root, "system").map((g) => readSystem(g, score, glyphs));
+  return groups(root, "system").map((g) => readSystem(g, score, glyphs, fonts));
 }
 
 function readSystem(
   group: XmlNode,
   score: ScoreIndex,
   glyphs: GlyphSheet,
+  fonts: MarkFonts,
 ): SheetSystem {
   dropPlaceholders(group);
 
@@ -287,6 +290,7 @@ function readSystem(
   const y0 = Math.min(ink.min, top.top - STAFF_ROOM) - INK_ROOM;
   const y1 = Math.max(ink.max, bottom.bottom + STAFF_ROOM) + INK_ROOM;
 
+  const marks = readMarks(group, { glyphBox: glyphs.boxOf, glyphCode, fonts });
   finishMarkup(group, glyphs);
   return {
     markup: writeXml(group),
@@ -297,6 +301,7 @@ function readSystem(
     staves: ordered,
     bars,
     notes,
+    marks,
   };
 }
 

@@ -16308,6 +16308,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SonataSheet.Aid` ← `apps.sonata.notation.key-marks`
               - `SonataSheet.Aid` ← `apps.sonata.notation.keyboard`
               - `SonataSheet.Aid` ← `apps.sonata.notation.side-piano`
+              - `SonataSheet.Aid` ← `apps.sonata.notation.symbols`
             - Contributes:
               - `SonataPlayer.Display` "Notation" → `LazyBoundary`
               - `ConfigV2.WebRegister` "config"
@@ -16387,11 +16388,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata/notation/key-marks`
               - `apps/sonata/notation/keyboard`
               - `apps/sonata/notation/side-piano`
+              - `apps/sonata/notation/symbols`
           - Plugins:
             - **`engraver`** — Sheet music engraving for Sonata: useSheet(printed, request) engraves a song's PrintedScore (MusicXML) with Verovio in a web worker, at the request's line width and without its hidden staves, and answers a typed Sheet — systems with their staves, clefs, keys, bars and placed notes, and the SVG markup SheetInk draws. core holds the model, reading a staff at a point (staffSpot) and linkScore, which joins every printed note to the Score note it is on each pass.
               - Core:
                 - Uses: `apps/sonata/score.accidentalGlyph`
                 - Exports (types):
+                  - `MarkBox`
                   - `PlacedBar`
                   - `PlacedNote`
                   - `PrintedStrike`
@@ -16399,6 +16402,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `Sheet`
                   - `SheetBar`
                   - `SheetContent`
+                  - `SheetMark`
+                  - `SheetMarkKind`
                   - `SheetNote`
                   - `SheetSystem`
                   - `StaffClef`
@@ -16411,6 +16416,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `keyAlter`
                   - `keyAt`
                   - `linkScore`
+                  - `markBounds`
+                  - `markDistance`
                   - `naturalMidi`
                   - `passAt`
                   - `spelledName`
@@ -16425,6 +16432,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/sonata/notation/key-marks`
                   - `apps/sonata/notation/keyboard`
                   - `apps/sonata/notation/side-piano`
+                  - `apps/sonata/notation/symbols`
               - Exemptions:
                 - Exempts itself from: `endpoints/no-raw-web-fetch` — `web/internal/engrave.worker.ts` (sanctioned)
               - Web:
@@ -16531,6 +16539,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/sonata/notation.useLineKeys`
               - Cross-plugin:
                 - Uses tokens: `ui/tokens/font-family --font-sans`
+            - **`symbols`** — Hover aid of the printed sheet: what the sign, word or line at the pointer is called and what to do at the piano (clefs, accidentals, rests, articulations, ornaments, dynamics, pedal, octave and repeat signs, slurs, hairpins, tempo and expression words). One it has no explanation for says nothing.
+              - Web:
+                - Contributes: `SonataSheet.Aid` "Explain signs and words"
+                - Uses:
+                  - `apps/sonata/notation.PictureStaff`
+                  - `apps/sonata/notation.SHEET_COLORS`
+                  - `apps/sonata/notation.SheetPointer`
+                  - `apps/sonata/notation.SheetReading`
+                  - `apps/sonata/notation.SonataSheet`
+                  - `primitives/css/spacing.Stack`
+                  - `primitives/css/text.Text`
         - **`now-playing`** — A Sonata player's song in the browser's media session (media/media-session): Chrome's media controls and the OS's Now Playing / media keys show its name (a library song's live title, a file's name — from the song document) with the Sonata icon, a scrubber over the tempo-scaled song, and play / pause / seek driving the playback session. A SonataSession.Effect, so every player claims it — the Sonata app's (following its song when it plays on with no Sonata page shown; Sonata's background music source leaves the session to it), a file preview's and a mini player's — and the one that started playing last owns the session.
           - Web:
             - Contributes: `SonataSession.Effect` "now-playing" → `SonataNowPlaying`
@@ -44566,8 +44585,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RUN_CUTTING_SLEEP_MS`
               - `sleepThatCutRun`
           - Cross-plugin:
-            - Imported by: 257 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
-              - `apps` ×85
+            - Imported by: 258 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+              - `apps` ×86
               - `primitives` ×38
               - `conversations` ×30
               - `page` ×27
@@ -65983,8 +66002,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 545 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×148
+            - Imported by: 546 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×149
               - `conversations` ×87
               - `primitives` ×63
               - `debug` ×39
@@ -66357,8 +66376,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×52
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×3
-            - Imported by: 527 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
-              - `apps` ×154
+            - Imported by: 528 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+              - `apps` ×155
               - `conversations` ×95
               - `primitives` ×55
               - `debug` ×40

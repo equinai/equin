@@ -13,6 +13,13 @@ export {
   type SystemStaff,
 } from "./sheet";
 export {
+  markBounds,
+  markDistance,
+  type MarkBox,
+  type SheetMark,
+  type SheetMarkKind,
+} from "./marks";
+export {
   alteredLetters,
   clefAt,
   keyAlter,

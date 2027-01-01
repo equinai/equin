@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { STAFF_STEP } from "@plugins/apps/plugins/sonata/plugins/notation/plugins/engraver/core";
 import { Placed } from "@plugins/primitives/plugins/css/plugins/coords/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import type { SheetLine } from "../sheet-line";
@@ -45,18 +46,34 @@ function Tip({
   // Kept on the paper and on the stage: its size is known once it is drawn.
   useLayoutEffect(() => {
     const el = ref.current!;
+    el.style.translate = "none";
+    const box = el.getBoundingClientRect();
     const { offsetWidth: width } = el;
     const left = tip.align === "center" ? x - width / 2 : x;
     const kept = Math.max(EDGE, Math.min(left, paperWidth - width - 2 * EDGE));
-    const stage = el.closest(".sonata-sheet-stage");
-    const cut =
-      stage === null
-        ? 0
-        : stage.getBoundingClientRect().top +
-          EDGE -
-          el.getBoundingClientRect().top;
-    el.style.translate = `${kept}px ${Math.max(0, cut)}px`;
-  }, [x, bottom, tip, paperWidth]);
+    const stage = el.closest(".sonata-sheet-stage")?.getBoundingClientRect();
+    let down = stage ? Math.max(0, stage.top + EDGE - box.top) : 0;
+    // What it may come down to: the clef and signature, which reach 3 steps over
+    // the staff, and the notes it stands over.
+    const highest = Math.min(
+      system.staves[0]!.top - 3 * STAFF_STEP,
+      ...system.notes
+        .filter(
+          (n) =>
+            (n.x + n.w + gutter) * scale > kept &&
+            (n.x + gutter) * scale < kept + width,
+        )
+        .map((n) => n.y - STAFF_STEP),
+    );
+    const room = Math.max(0, (highest - system.top) * scale - bottom);
+    if (stage && down > room && tip.above === "line") {
+      // Pushed onto the notes of the line: under it instead.
+      const under =
+        el.parentElement!.getBoundingClientRect().bottom + EDGE - box.top;
+      if (box.bottom + under <= stage.bottom) down = under;
+    }
+    el.style.translate = `${kept}px ${down}px`;
+  }, [x, bottom, tip, paperWidth, system, scale, gutter]);
   return (
     <Placed
       ref={ref}

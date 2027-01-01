@@ -11,6 +11,11 @@ useSheet(printed, request) ─► SheetEngraver (page) ─► engrave.worker.ts 
 - `core/sheet.ts` — the model, in sheet units (180 between two staff lines).
   `SheetContent` is what is printed, whatever the width; `SheetSystem` is one
   line of music: where things stand, and its SVG markup.
+- `core/marks.ts` — everything printed besides noteheads, stems and staff lines
+  (`SheetSystem.marks`): its kind, SMuFL codes, text, note, boxes and strokes.
+  `read-marks.ts` reads them by the class Verovio gives each group; words are
+  measured with the fonts' own widths (`font-advance.ts`), as a worker has no
+  canvas.
 - `core/staff-pitch.ts` — reading a staff at a point (`staffSpot`): clef, octave
   sign, the bar's accidentals, key.
 - `core/link-score.ts` — `linkScore(content, printed, score)`: the strikes of
@@ -73,6 +78,7 @@ bounds how long the page is blocked. By eye: the exhibit `sonata-engraver/file`.
 - Core:
   - Uses: `apps/sonata/score.accidentalGlyph`
   - Exports (types):
+    - `MarkBox`
     - `PlacedBar`
     - `PlacedNote`
     - `PrintedStrike`
@@ -80,6 +86,8 @@ bounds how long the page is blocked. By eye: the exhibit `sonata-engraver/file`.
     - `Sheet`
     - `SheetBar`
     - `SheetContent`
+    - `SheetMark`
+    - `SheetMarkKind`
     - `SheetNote`
     - `SheetSystem`
     - `StaffClef`
@@ -92,6 +100,8 @@ bounds how long the page is blocked. By eye: the exhibit `sonata-engraver/file`.
     - `keyAlter`
     - `keyAt`
     - `linkScore`
+    - `markBounds`
+    - `markDistance`
     - `naturalMidi`
     - `passAt`
     - `spelledName`
@@ -106,6 +116,7 @@ bounds how long the page is blocked. By eye: the exhibit `sonata-engraver/file`.
     - `apps/sonata/notation/key-marks`
     - `apps/sonata/notation/keyboard`
     - `apps/sonata/notation/side-piano`
+    - `apps/sonata/notation/symbols`
 - Exemptions:
   - Exempts itself from: `endpoints/no-raw-web-fetch` — `web/internal/engrave.worker.ts` (sanctioned)
 - Web:

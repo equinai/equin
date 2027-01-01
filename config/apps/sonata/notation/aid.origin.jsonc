@@ -1,4 +1,4 @@
-// @hash 06e98af4bdd3
+// @hash 72ad2b9fba69
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -17,6 +17,7 @@
     "apps.sonata.notation.key-marks:signature-tint",
     "apps.sonata.notation.keyboard:keyboard",
     "apps.sonata.notation.keyboard:falling-notes",
-    "apps.sonata.notation.side-piano:side-piano"
+    "apps.sonata.notation.side-piano:side-piano",
+    "apps.sonata.notation.symbols:explain-symbols"
   ]
 }

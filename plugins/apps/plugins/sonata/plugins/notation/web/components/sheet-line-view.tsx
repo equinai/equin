@@ -7,7 +7,8 @@ import { SheetInk } from "@plugins/apps/plugins/sonata/plugins/notation/plugins/
 import type { SheetLine } from "../sheet-line";
 import type { SheetAid } from "../use-sheet-aids";
 import { momentNear } from "../internal/moments";
-import { sheetReading, type SheetReading } from "../sheet-reading";
+import { readAids } from "../internal/read-aids";
+import { sheetReading } from "../sheet-reading";
 import { SoundingNotes } from "./painted-notes";
 import { ReadingTip, ReadingUnder } from "./reading-layers";
 
@@ -49,14 +50,8 @@ export function SheetLineView({
     const taken =
       e.target instanceof Element &&
       e.target.closest("[data-takes-pointer]") !== null;
-    let reading: SheetReading | null = null;
-    if (place !== null && !taken) {
-      const isOn = (id: string) => aids.some((a) => a.id === id);
-      for (const aid of aids) {
-        reading = aid.read?.({ line, ...place, isOn }) ?? null;
-        if (reading !== null) break;
-      }
-    }
+    const reading =
+      place === null || taken ? null : readAids(aids, { line, ...place });
     pointed.setState((was) =>
       reading === null
         ? null

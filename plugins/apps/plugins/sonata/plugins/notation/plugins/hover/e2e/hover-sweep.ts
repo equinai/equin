@@ -104,7 +104,11 @@ await withBrowser(async (h) => {
       }
       const box = await tip.boundingBox();
       const heads = notes.filter((n) => ids.includes(n.id));
-      if (box && heads.some((n) => box.y + box.height > n.y - 4)) over++;
+      if (
+        box &&
+        heads.some((n) => box.y + box.height > n.y - 4 && box.y < n.y + 4)
+      )
+        over++;
     }
     const moments = new Set(notes.map((n) => Math.round(n.x / 8))).size;
     r.ok(
@@ -171,7 +175,7 @@ await withBrowser(async (h) => {
     await page.waitForTimeout(200);
     r.ok(
       `${layout}: the key signature is explained`,
-      (await words()) === "F♯ C♯ D major / B minor, 2 sharps",
+      (await words()).endsWith("F♯ C♯ D major / B minor, 2 sharps"),
       await words(),
     );
     r.ok(

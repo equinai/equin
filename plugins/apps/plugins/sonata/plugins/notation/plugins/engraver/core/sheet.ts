@@ -7,6 +7,8 @@
  * the system's own.
  */
 
+import type { SheetMark } from "./marks";
+
 /** Sheet units between two lines of a staff. */
 export const STAFF_SPACE = 180;
 /** Sheet units of one diatonic step on a staff (a line to the next space). */
@@ -142,6 +144,8 @@ export interface SheetSystem {
   readonly bars: readonly PlacedBar[];
   /** Left to right. */
   readonly notes: readonly PlacedNote[];
+  /** Its signs, words and lines. */
+  readonly marks: readonly SheetMark[];
 }
 
 export interface Sheet {

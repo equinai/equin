@@ -13,8 +13,8 @@ SheetPointer ─ read.ts (pointedAt) ─► Pointed ─ components/reading.tsx �
 - `components/reading.tsx` turns that into paint, keys, a tinted row and a tip.
   Nothing here listens to the pointer or holds a state (see notation's CLAUDE.md,
   § Pointing at the sheet).
-- To explain another symbol, write another aid with its own `read`, in its own
-  plugin, ahead of these in `config/apps/sonata/notation/aid.jsonc`.
+- Signs, words and lines are explained by the `symbols` plugin, ahead of these.
+  On one of them (`at.explained`) these still give the notes, under its words.
 
 Settled with the user, keep it so:
 

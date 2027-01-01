@@ -1621,6 +1621,10 @@
       "name": "@equin/plugin-apps-sonata-notation-side-piano",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/sonata/plugins/notation/plugins/symbols": {
+      "name": "@equin/plugin-apps-sonata-notation-symbols",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/sonata/plugins/now-playing": {
       "name": "@equin/plugin-apps-sonata-now-playing",
       "version": "0.0.1",
@@ -10280,6 +10284,8 @@
     "@equin/plugin-apps-sonata-notation-keyboard": ["@equin/plugin-apps-sonata-notation-keyboard@workspace:plugins/apps/plugins/sonata/plugins/notation/plugins/keyboard"],
 
     "@equin/plugin-apps-sonata-notation-side-piano": ["@equin/plugin-apps-sonata-notation-side-piano@workspace:plugins/apps/plugins/sonata/plugins/notation/plugins/side-piano"],
+
+    "@equin/plugin-apps-sonata-notation-symbols": ["@equin/plugin-apps-sonata-notation-symbols@workspace:plugins/apps/plugins/sonata/plugins/notation/plugins/symbols"],
 
     "@equin/plugin-apps-sonata-now-playing": ["@equin/plugin-apps-sonata-now-playing@workspace:plugins/apps/plugins/sonata/plugins/now-playing"],
 

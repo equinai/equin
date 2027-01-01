@@ -67,10 +67,17 @@ const system = {
     placed("grace", 1, 3, 33, { grace: true }),
     placed("alone", 2, 4, 21, { tied: true }),
   ],
+  marks: [],
 } satisfies SheetSystem;
 
-const at = (x: number, y: number, on: string[] = Object.values(HOVER)) =>
+const at = (
+  x: number,
+  y: number,
+  on: string[] = Object.values(HOVER),
+  explained = false,
+) =>
   pointedAt({
+    explained,
     line: { system } as unknown as SheetLine,
     x,
     y,
@@ -108,6 +115,13 @@ describe("what the pointer is on", () => {
     const p = at(2300, 0);
     const spot = p?.kind === "notes" ? p.spot : null;
     expect(spot).toMatchObject({ staff: 1, row: 0, alter: 1, reason: "key" });
+  });
+
+  test("on a sign already explained, the notes there but no line or space", () => {
+    const all = Object.values(HOVER);
+    expect(at(2300, 0, all, true)).toMatchObject({ kind: "notes", spot: null });
+    expect(focus(at(2300, 270, all, true))).toBe("c5");
+    expect(at(300, 90, all, true)).toBeNull();
   });
 
   test("before the music, the line or the space alone", () => {

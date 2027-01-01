@@ -274,6 +274,7 @@ export const AIDS_AT_FIRST = {
   "Eyes ahead": false,
   "Mark black keys": false,
   "Tint the key signature’s lines": false,
+  "Explain signs and words": true,
   "Name notes, lines and spaces": true,
   "Show notes played together": true,
   "Key signature’s notes": true,

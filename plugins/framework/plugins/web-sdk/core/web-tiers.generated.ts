@@ -260,6 +260,7 @@ export const DEFERRED_PLUGIN_PATHS: ReadonlySet<string> = new Set([
   "apps/plugins/sonata/plugins/notation/plugins/key-marks",
   "apps/plugins/sonata/plugins/notation/plugins/keyboard",
   "apps/plugins/sonata/plugins/notation/plugins/side-piano",
+  "apps/plugins/sonata/plugins/notation/plugins/symbols",
   "apps/plugins/sonata/plugins/now-playing",
   "apps/plugins/sonata/plugins/pedal/plugins/lane",
   "apps/plugins/sonata/plugins/piano-keyboard",

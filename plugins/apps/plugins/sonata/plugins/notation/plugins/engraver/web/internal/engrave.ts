@@ -4,8 +4,10 @@ import createVerovioModule from "verovio/wasm";
 import type { Sheet, SheetContent, SheetSystem } from "../../core";
 import { cleanMei } from "./clean-mei";
 import lelandMetadata from "./fonts/leland-metadata.json";
+import { readAdvances } from "./font-advance";
 import { hideStaves } from "./hide-staves";
 import { idOf, readContent } from "./read-mei";
+import type { MarkFonts } from "./read-marks";
 import { GlyphSheet, readPage, type ScoreIndex } from "./read-svg";
 import { prepareXml } from "./prepare-xml";
 import { descendants, parseXml, writeXml } from "./xml";
@@ -66,6 +68,7 @@ export class Engraver {
   private constructor(
     private readonly toolkit: Toolkit,
     private readonly name: string,
+    private readonly fonts: MarkFonts,
   ) {}
 
   /** Start Verovio. `name` tells its sheets' glyph ids from any other's. */
@@ -79,7 +82,10 @@ export class Engraver {
     ];
     if (families.includes(""))
       throw new Error("[engraver] Verovio could not read a font");
-    return new Engraver(toolkit, name);
+    return new Engraver(toolkit, name, {
+      music: readAdvances(fonts.music),
+      text: fonts.text.map(readAdvances),
+    });
   }
 
   private load(data: string, what: string): void {
@@ -173,7 +179,7 @@ export class Engraver {
     for (let page = 1; page <= toolkit.getPageCount(); page++) {
       const svg = toolkit.renderToSVG(page);
       yield;
-      systems.push(...readPage(svg, score.index, glyphs));
+      systems.push(...readPage(svg, score.index, glyphs, this.fonts));
       yield;
     }
     return {

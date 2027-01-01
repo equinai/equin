@@ -6,6 +6,7 @@ import type {
 } from "@plugins/apps/plugins/sonata/plugins/score/core";
 import { transposeScore } from "@plugins/apps/plugins/sonata/plugins/theory/core";
 import type { PlacedNote, Sheet, SheetSystem } from "../../core";
+import { markBounds } from "../../core/marks";
 import { linkScore, type ScoreLink } from "../../core/link-score";
 import { keyAt, naturalMidi, staffSpot } from "../../core/staff-pitch";
 import { Engraver } from "./engrave";
@@ -757,4 +758,106 @@ test("a document Verovio cannot read fails by name", () => {
   expect(() => run(engraver.open("<nonsense/>", 0))).toThrow(
     /cannot read this MusicXML/,
   );
+});
+
+describe("the signs, words and lines of a system", () => {
+  const direction = (type: string, staff = 1, place = "above") =>
+    `<direction placement="${place}"><direction-type>${type}</direction-type><staff>${staff}</staff></direction>`;
+  const marksOf = (...measures: string[]) => {
+    const [system] = engrave(document(measures)).systems;
+    return { system: system!, marks: system!.marks };
+  };
+
+  test("each is found by what it is, with its text and its note", () => {
+    const { system, marks } = marksOf(
+      TWO_STAVES +
+        direction("<words>con pedale &amp; dolce</words>") +
+        direction("<dynamics><mf/></dynamics>", 1, "below") +
+        note("F#5", 4, {
+          notations:
+            "<technical><fingering>3</fingering></technical><articulations><staccato/></articulations>",
+        }) +
+        note("G#5", 4).replace(
+          "<staff>",
+          "<accidental>sharp</accidental><staff>",
+        ) +
+        rest(8) +
+        back(16) +
+        note("C3", 16, { staff: 2, voice: 2 }),
+      `<barline location="left"><repeat direction="forward"/></barline>${note("G5", 16)}<barline location="right"><repeat direction="backward"/></barline>`,
+    );
+    const kinds = new Set(marks.map((m) => m.kind));
+    for (const kind of [
+      "brace",
+      "clef",
+      "key",
+      "meter",
+      "words",
+      "dynamic",
+      "fingering",
+      "articulation",
+      "accidental",
+      "rest",
+      "repeat-start",
+      "repeat-end",
+    ] as const)
+      expect(kinds).toContain(kind);
+    const one = (kind: (typeof marks)[number]["kind"]) =>
+      marks.find((m) => m.kind === kind)!;
+    expect(one("words").text).toBe("con pedale & dolce");
+    expect(one("meter").text).toBe("4/4");
+    expect(one("dynamic").glyphs).toEqual(["E52D"]);
+    expect(one("fingering").text).toBe("3");
+    const sharp = system.notes.find(
+      (n) => n.note.id === one("accidental").note,
+    )!;
+    expect(sharp.note).toMatchObject({ diatonic: 39, alter: 1 });
+    // To the left of its head, at its height.
+    const [box] = one("accidental").boxes;
+    expect(box!.x1).toBeLessThanOrEqual(sharp.x);
+    expect(box!.y0 < sharp.y && sharp.y < box!.y1).toBe(true);
+  });
+
+  test("words on two lines are two boxes, with a space between", () => {
+    const words = marksOf(
+      ONE_STAFF + direction("<words>Allegro\nassai</words>") + note("G5", 16),
+    ).marks.find((m) => m.kind === "words")!;
+    expect(words.text).toBe("Allegro assai");
+    const [first, second] = words.boxes;
+    expect(second!.y0).toBeGreaterThan(first!.y0);
+    expect(second!.x0).toBe(first!.x0);
+  });
+
+  test("words are as wide as they are set", () => {
+    const width = (words: string) => {
+      const box = marksOf(
+        ONE_STAFF + direction(`<words>${words}</words>`) + note("G5", 16),
+      ).marks.find((m) => m.kind === "words")!.boxes[0]!;
+      return box.x1 - box.x0;
+    };
+    const one = width("m");
+    expect(one).toBeGreaterThan(0);
+    expect(width("mm")).toBeCloseTo(2 * one, 3);
+    expect(width("i")).toBeLessThan(one / 2);
+  });
+
+  test("a hairpin opens towards the louder side, an arpeggio stands upright", () => {
+    const wedge = (type: string) =>
+      direction(`<wedge type="${type}"/>`, 1, "below");
+    const rolled = "<arpeggiate/>";
+    const { marks } = marksOf(
+      ONE_STAFF +
+        wedge("crescendo") +
+        note("G4", 8) +
+        wedge("stop") +
+        note("E4", 8, { notations: rolled }) +
+        note("G4", 8, { lead: "<chord/>", notations: rolled }),
+      wedge("diminuendo") + note("G4", 8) + note("G4", 8) + wedge("stop"),
+    );
+    const kinds = marks.map((m) => m.kind);
+    expect(kinds).toContain("crescendo");
+    expect(kinds).toContain("diminuendo");
+    const roll = markBounds(marks.find((m) => m.kind === "arpeggio")!);
+    expect(roll.y1 - roll.y0).toBeGreaterThan(roll.x1 - roll.x0);
+  });
 });

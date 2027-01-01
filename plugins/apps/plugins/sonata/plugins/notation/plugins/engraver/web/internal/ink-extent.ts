@@ -18,10 +18,10 @@ const join = (a: Extent, b: Extent): Extent => ({
   max: Math.max(a.max, b.max),
 });
 
-const numbers = (s: string): number[] =>
+export const numbers = (s: string): number[] =>
   (s.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
 
-interface Box {
+export interface Box {
   x: Extent;
   y: Extent;
 }
@@ -88,6 +88,41 @@ export function pathBox(d: string): Box {
   return { x: span(xs), y: span(ys) };
 }
 
+/** Points between the ends of a curve, enough to follow a slur. */
+const CURVE_STEPS = [0.15, 0.3, 0.5, 0.7, 0.85, 1];
+
+/**
+ * The points along a path up to where it turns back: a straight line's ends, or
+ * the first edge of a slur or a brace, which goes out and comes back beside it.
+ */
+export function pathPoints(d: string): number[] {
+  const out: number[] = [];
+  for (const m of d.matchAll(/([MLC])([^A-Za-z]*)/g)) {
+    const v = numbers(m[2]!);
+    if (m[1] !== "C") {
+      out.push(...v);
+      continue;
+    }
+    const [x, y] = [out.at(-2)!, out.at(-1)!];
+    const at = (t: number, p: readonly number[]) => {
+      const u = 1 - t;
+      return (
+        u * u * u * p[0]! +
+        3 * u * u * t * p[1]! +
+        3 * u * t * t * p[2]! +
+        t * t * t * p[3]!
+      );
+    };
+    for (const t of CURVE_STEPS)
+      out.push(
+        at(t, [x, v[0]!, v[2]!, v[4]!]),
+        at(t, [y, v[1]!, v[3]!, v[5]!]),
+      );
+    return out;
+  }
+  return out;
+}
+
 /** A `translate(x, y) scale(s, s)`, as Verovio places every glyph. */
 export function glyphPlace(use: XmlNode): {
   x: number;
@@ -103,8 +138,8 @@ export function glyphPlace(use: XmlNode): {
 }
 
 /** Ascent and descent of the text fonts, per unit of font size. */
-const TEXT_ASCENT = 0.8;
-const TEXT_DESCENT = 0.27;
+export const TEXT_ASCENT = 0.8;
+export const TEXT_DESCENT = 0.27;
 
 function largestFont(node: XmlNode): number {
   const own = numbers(node.attrs["font-size"] ?? "")[0] ?? 0;
@@ -122,9 +157,7 @@ export function inkExtent(
   if (node.attrs.visibility === "hidden") return EMPTY;
   switch (node.name) {
     case "g": {
-      const turn = node.attrs.transform?.startsWith("rotate(")
-        ? numbers(node.attrs.transform)
-        : null;
+      const turn = turnOf(node);
       if (turn !== null) return turnedExtent(node, turn, glyphBox);
       return elements(node).reduce(
         (e, c) => join(e, inkExtent(c, glyphBox)),
@@ -167,13 +200,32 @@ export function inkExtent(
   }
 }
 
-/** A group turned by `rotate(angle cx,cy)`: an arpeggio's wavy line. */
+/** The angle and centre a group is turned by: an arpeggio's wavy line. */
+export function turnOf(group: XmlNode): readonly number[] | null {
+  return group.attrs.transform?.startsWith("rotate(")
+    ? numbers(group.attrs.transform)
+    : null;
+}
+
+/** Where `rotate(angle cx,cy)` takes a point. */
+export function turned(
+  [angle, cx, cy]: readonly number[],
+  x: number,
+  y: number,
+): { x: number; y: number } {
+  const rad = (angle! * Math.PI) / 180;
+  const [dx, dy] = [x - cx!, y - cy!];
+  return {
+    x: cx! + dx * Math.cos(rad) - dy * Math.sin(rad),
+    y: cy! + dx * Math.sin(rad) + dy * Math.cos(rad),
+  };
+}
+
 function turnedExtent(
   group: XmlNode,
-  [angle, cx, cy]: readonly number[],
+  turn: readonly number[],
   glyphBox: (use: XmlNode) => Box,
 ): Extent {
-  const rad = (angle! * Math.PI) / 180;
   const ys: number[] = [];
   for (const use of elements(group)) {
     if (use.name !== "use")
@@ -181,11 +233,8 @@ function turnedExtent(
     const at = glyphPlace(use);
     const box = glyphBox(use);
     for (const gx of [box.x.min, box.x.max])
-      for (const gy of [box.y.min, box.y.max]) {
-        const dx = at.x + gx * at.scale - cx!;
-        const dy = at.y - gy * at.scale - cy!;
-        ys.push(cy! + dx * Math.sin(rad) + dy * Math.cos(rad));
-      }
+      for (const gy of [box.y.min, box.y.max])
+        ys.push(turned(turn, at.x + gx * at.scale, at.y - gy * at.scale).y);
   }
   return span(ys);
 }

@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-sonata-notation-symbols",
+  "description": "What each sign, word and line of the printed sheet means and what to do at the piano, on hover.",
+  "private": true,
+  "version": "0.0.1"
+}
