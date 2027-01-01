@@ -60,15 +60,16 @@ export interface SlowResourceInfo {
 
 /**
  * One resource tuple's mount→first-answer settle duration (a value, or a
- * declared refusal), emitted by
- * `useResource` / `useResources` once per tuple that WAITED — drawn without a
- * value at least once. A tuple holding its value from its first render
- * (boot-hydrated, another observer's) emits nothing: it has no settle to
- * measure, and a boot's few hundred of them, emitted from the first commit
- * before the collector's effect registers, overflowed this sink's hold. A
- * domain plugin (`debug/slow-ops`) registers the handler at mount time;
- * live-state stays threshold-agnostic and never decides what "slow" means —
- * the consumer gates on its own threshold.
+ * declared refusal), emitted by `useResource` / `useResources` once per
+ * OBSERVATION that waited — drawn without a value at least once. A tuple let
+ * go and observed again later is a new observation, measured from its own
+ * start. A tuple holding its value from its first render (boot-hydrated,
+ * another observer's) emits nothing: it has no settle to measure, and a
+ * boot's few hundred of them, emitted from the first commit before the
+ * collector's effect registers, overflowed this sink's hold. A domain plugin
+ * (`debug/slow-ops`) registers the handler at mount time; live-state stays
+ * threshold-agnostic and never decides what "slow" means — the consumer gates
+ * on its own threshold.
  *
  * This is an EMIT slot, not an installed sink: nothing here reads a value back
  * or asks whether anything is registered, and an unregistered sink is the

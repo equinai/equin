@@ -616,13 +616,68 @@ function tupleQueryOptions<T, P extends ResourceParams>(
 }
 
 /**
- * Report ONE tuple's mount→settle duration (`slowResourceReportSink`), the
+ * One observation of a tuple by one reader — from `observe` to `unobserve` —
+ * and its mount→settle measurement. The measurement lives ON the observation,
+ * so it ends with it: a tuple let go and observed again later is a new
+ * observation, measured from its own start, never across the time nobody
+ * observed it (a DataView section dropped as its value landed and shown again
+ * 42 s later was filed as a 42 s read answered in 17 ms,
+ * report-1798654581-y82yv5).
+ */
+interface TupleObservation {
+  params: ResourceParams;
+  /** `performance.now()` at the `observe`. */
+  startedAt: number;
+  /** Drawn without an answer at least once since. */
+  waited: boolean;
+  /** Its first answer was seen: nothing more to measure. */
+  settled: boolean;
+}
+
+function startObservation(params: ResourceParams): TupleObservation {
+  return {
+    params,
+    startedAt: performance.now(),
+    waited: false,
+    settled: false,
+  };
+}
+
+/**
+ * Note what a commit drew for an observation: an answer (`answered`) or still
+ * none. The first answer settles it, and is reported if it waited.
+ */
+function noteDrawn(
+  notifications: NotificationsClient,
+  key: string,
+  observation: TupleObservation,
+  answered: boolean,
+  origin: ResourceOrigin | undefined,
+): void {
+  if (observation.settled) return;
+  if (!answered) {
+    observation.waited = true;
+    return;
+  }
+  observation.settled = true;
+  if (observation.waited)
+    reportTupleSettled(
+      notifications,
+      key,
+      observation.params,
+      observation.startedAt,
+      origin,
+    );
+}
+
+/**
+ * Report ONE observation's mount→settle duration (`slowResourceReportSink`), the
  * first time it is answered — a value, or a refusal (`answeredWithoutValue`:
  * the refusal IS the answer, so a value landing later — a missing path
  * created 91 s on — is no settle, report-1797699264-kfafbm) — shared by `useResource` and `useResources`, so
  * a tuple read either way is measured alike. live-state stays
  * threshold-agnostic: the registered reporter (a domain plugin) decides what
- * counts as slow. `startedAt` is when the tuple was observed (null: unknown).
+ * counts as slow. `startedAt` is when this observation began.
  *
  * Only a tuple that WAITED is reported: one its reader drew without a value
  * at least once. A tuple holding its value from its first render (boot-
@@ -636,7 +691,7 @@ function reportTupleSettled(
   notifications: NotificationsClient,
   key: string,
   params: ResourceParams,
-  startedAt: number | null,
+  startedAt: number,
   origin: ResourceOrigin | undefined,
 ): void {
   // Cold-start attribution (additive, never suppressing): was the transport
@@ -647,27 +702,22 @@ function reportTupleSettled(
   slowResourceReportSink.emit({
     key,
     params,
-    durationMs: startedAt === null ? 0 : now - startedAt,
+    durationMs: now - startedAt,
     transportReadyAtMs: firstReadyAt,
     transportStartedAtMs: notifications.getBringUpStartedAt(),
     transportId: notifications.transportId,
-    transportColdStart:
-      startedAt !== null &&
-      (firstReadyAt === null || firstReadyAt >= startedAt),
+    transportColdStart: firstReadyAt === null || firstReadyAt >= startedAt,
     transportWaitMs:
-      startedAt === null
-        ? 0
-        : firstReadyAt === null
-          ? now - startedAt
-          : Math.max(0, Math.min(firstReadyAt, now) - startedAt),
-    serverJoinedMs:
-      startedAt === null
-        ? 0
-        : notifications.answerJoinedMs(key, params, origin, startedAt),
-    serverWaitMs:
-      startedAt === null
-        ? 0
-        : notifications.answerWaitedMs(key, params, origin, startedAt),
+      firstReadyAt === null
+        ? now - startedAt
+        : Math.max(0, Math.min(firstReadyAt, now) - startedAt),
+    serverJoinedMs: notifications.answerJoinedMs(
+      key,
+      params,
+      origin,
+      startedAt,
+    ),
+    serverWaitMs: notifications.answerWaitedMs(key, params, origin, startedAt),
   });
 }
 
@@ -777,13 +827,9 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
   // the HTTP fallback URL, the prime, the query key) — see `canonicalParams`.
   const p = useCanonicalParams(params, resource.optionalParams);
 
-  // Measure mount→settle so a domain plugin can report slow resources. Reported
-  // once, the first time `pending` flips true→false (see effect below).
-  const startRef = useRef<number | null>(null);
-  const reportedRef = useRef(false);
-  // Whether this read was ever drawn without a value: only a read that
-  // waited has a mount→settle to report (`reportTupleSettled`).
-  const waitedRef = useRef(false);
+  // The tuple observed now, with its mount→settle measurement (see the report
+  // effect below); null while nothing is (skipped, held, unmounted).
+  const observationRef = useRef<TupleObservation | null>(null);
 
   const { schema, refusals, bytes, patches } = resource;
   const select = options?.select;
@@ -795,7 +841,7 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
   const keyOf = resource.keyed?.keyOf;
   useEffect(() => {
     if (skipped || held) return;
-    startRef.current = performance.now();
+    observationRef.current = startObservation(p);
     notifications.observe(
       key,
       p,
@@ -803,7 +849,10 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
       { schema, refusals, bytes, patches },
       keyOf,
     );
-    return () => notifications.unobserve(key, p, origin);
+    return () => {
+      observationRef.current = null;
+      notifications.unobserve(key, p, origin);
+    };
   }, [
     notifications,
     key,
@@ -897,20 +946,18 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
     return notePendingMount(key);
   }, [hasValue, refused, skipped, held, onScreen, key, keyStr]);
 
-  // Report the mount→settle duration once, the first time this resource is
-  // ANSWERED — a value, or a refusal (`answeredWithoutValue`) — if this read
-  // was ever drawn without an answer (`reportTupleSettled`): a read holding
-  // its answer from its first render settled at no time and reports nothing.
+  // Report each observation's mount→settle once, the first time it is
+  // ANSWERED — a value, or a refusal (`answeredWithoutValue`) — if it was ever
+  // drawn without an answer (`reportTupleSettled`): a read holding its answer
+  // from its first render settled at no time and reports nothing. No
+  // dependency list: whatever made the effect above start a new observation,
+  // this commit is what it drew, and a wait missed here is a slow read never
+  // reported (`null` → `{}` keeps `p`). A settled one returns at once.
   useEffect(() => {
-    if (reportedRef.current) return;
-    if (!hasValue && !refused) {
-      waitedRef.current = true;
-      return;
-    }
-    reportedRef.current = true;
-    if (waitedRef.current)
-      reportTupleSettled(notifications, key, p, startRef.current, origin);
-  }, [hasValue, refused, notifications, key, p, origin]);
+    const observation = observationRef.current;
+    if (observation === null) return;
+    noteDrawn(notifications, key, observation, hasValue || refused, origin);
+  });
 
   // The query applies the selector itself (above), so `q.data` is already the
   // slice when one is passed.
@@ -1052,7 +1099,7 @@ export interface UseResourcesOptions<
  * is subscribed once), the same cold-start prime, and the same pending-mount
  * count until its first value — and yields the same `ResourceResult` states
  * (each with its `appliedSeq`), in `paramsList` order, and each tuple's
- * mount→settle is reported once (`reportTupleSettled`). No `select` and no
+ * mount→settle is reported once per observation (`noteDrawn`). No `select` and no
  * `gate`.
  *
  * The subscription set moves by DIFF: a tuple kept across a list change (moved,
@@ -1095,10 +1142,9 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
 
   // Refcount by diff (see above). The unmount cleanup releases whatever is
   // observed at that point; StrictMode's mount → cleanup → mount observes again
-  // from an empty set.
-  const observedRef = useRef<Map<string, ResourceParams>>(new Map());
-  // When each tuple was first observed, for its mount→settle report.
-  const startedRef = useRef<Map<string, number>>(new Map());
+  // from an empty set. Each tuple's mount→settle measurement is on its entry,
+  // so a tuple let go takes it along.
+  const observedRef = useRef<Map<string, TupleObservation>>(new Map());
   // Each tuple's derivation, canonical like its params — read only for a
   // tuple the effect below sees enter the list.
   const derivations = useMemo(
@@ -1120,17 +1166,14 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
   // last had.
   const held = useReadsHeld();
   useEffect(() => {
-    const next = held
-      ? new Map<string, ResourceParams>()
-      : new Map(list.map((p, i) => [tupleKeys[i]!, p]));
     const prev = observedRef.current;
-    const entered = new Set<string>();
+    const next = new Map<string, TupleObservation>();
     list.forEach((p, i) => {
       const k = tupleKeys[i]!;
-      if (held || prev.has(k) || entered.has(k)) return;
-      entered.add(k);
-      if (!startedRef.current.has(k))
-        startedRef.current.set(k, performance.now());
+      if (held || next.has(k)) return;
+      const kept = prev.get(k);
+      next.set(k, kept ?? startObservation(p));
+      if (kept !== undefined) return;
       notifications.observe(
         key,
         p,
@@ -1140,8 +1183,9 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
         derivations?.[i],
       );
     });
-    for (const [k, p] of prev) {
-      if (!next.has(k)) notifications.unobserve(key, p, origin, release);
+    for (const [k, gone] of prev) {
+      if (!next.has(k))
+        notifications.unobserve(key, gone.params, origin, release);
     }
     observedRef.current = next;
   }, [
@@ -1161,8 +1205,8 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
   ]);
   useEffect(
     () => () => {
-      for (const p of observedRef.current.values()) {
-        notifications.unobserve(key, p, origin);
+      for (const observation of observedRef.current.values()) {
+        notifications.unobserve(key, observation.params, origin);
       }
       observedRef.current = new Map();
     },
@@ -1222,34 +1266,18 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
     },
     [key],
   );
-  // Each tuple's first answer (a value, or a refusal): its mount→settle
-  // report, once per tuple — for a tuple that waited (drawn without an
-  // answer at least once); one holding its answer from its first render
-  // reports nothing (`reportTupleSettled`).
-  const reportedRef = useRef<Set<string>>(new Set());
-  const waitedRef = useRef<Set<string>>(new Set());
+  // Each observation's first answer (a value, or a refusal): its mount→settle
+  // report, for one that waited, as in `useResource` (`noteDrawn`).
   useEffect(() => {
-    list.forEach((p, i) => {
-      const k = tupleKeys[i]!;
-      if (reportedRef.current.has(k)) return;
-      if (
-        states[i]?.hasValue !== true &&
-        !answeredWithoutValue(states[i]?.error ?? null, false)
-      ) {
-        waitedRef.current.add(k);
-        return;
-      }
-      reportedRef.current.add(k);
-      if (!waitedRef.current.delete(k)) return;
-      reportTupleSettled(
-        notifications,
-        key,
-        p,
-        startedRef.current.get(k) ?? null,
-        origin,
-      );
+    tupleKeys.forEach((k, i) => {
+      const observation = observedRef.current.get(k);
+      if (observation === undefined) return;
+      const answered =
+        states[i]?.hasValue === true ||
+        answeredWithoutValue(states[i]?.error ?? null, false);
+      noteDrawn(notifications, key, observation, answered, origin);
     });
-  }, [notifications, key, list, tupleKeys, states, origin]);
+  }, [notifications, key, tupleKeys, states, held, origin]);
 
   // One result object per tuple STATE and apply position: the combine shares
   // each tuple's state keyed by tuple (an unchanged tuple keeps its

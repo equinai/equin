@@ -57,7 +57,9 @@ filters text columns (the live filter cannot compare a text operand with a
 merged during that one hot-swap window were not copied — seconds of
 attribution; the op's counters include them).
 
-The client signals are `page-load`, `element` (a resource's mount → first answer: a value or a refusal)
+The client signals are `page-load`, `element` (a resource's read, from when it is
+observed → its first answer: a value or a refusal; one let go and observed
+again is measured anew)
 and every client latency signal of `primitives/perfs/latency-signal` (`update`,
 `confirm`, …; see "Client latency kinds" below). All but `page-load` attribute to
 their route — they pass `caller: { kind: "route", label: location.pathname }`,

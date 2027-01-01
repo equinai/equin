@@ -8,14 +8,14 @@
  * - a tuple also read by a `useResource` shares its refcount: unmounting one
  *   reader leaves it subscribed for the other;
  * - each tuple's result is `useResource`'s: loading until its own value lands;
- * - each tuple's mount→settle is reported once, as `useResource` reports its one,
- *   and only for a tuple that waited: one holding its value from its first
+ * - each tuple's mount→settle is reported once per observation, as `useResource`
+ *   reports its one, and only for one that waited: one holding its value from its first
  *   render reports nothing (its boot's few hundred overflowed the sink's hold);
  * - `release: "now"` lets a dropped tuple go at once (unmount keeps the
  *   keep-alive), and each tuple carries its `appliedSeq`.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(
   "@plugins/primitives/plugins/log-channels/web",
@@ -28,8 +28,10 @@ vi.mock(
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { z } from "zod";
 import {
+  createRowReadGate,
   pendingMountSnapshot,
   queryKeyFor,
+  RowReadScope,
   slowResourceReportSink,
   useResource,
   useResources,
@@ -430,5 +432,187 @@ describe("useResources", () => {
     } finally {
       slowResourceReportSink.register(null);
     }
+  });
+
+  // report-1798654581-y82yv5: a section was dropped as its value landed (before
+  // the settle was seen) and shown again 42 s later: its 17 ms read was filed as
+  // a 42 s one. A measurement ends with the observation it is of.
+  describe("a tuple let go and observed again is measured from the later observation", () => {
+    const collect = (d: ResourceDescriptor<number[], { n: string }>) => {
+      const reports: SlowResourceInfo[] = [];
+      slowResourceReportSink.register((r) => {
+        if (r.key === d.key) reports.push(r);
+      });
+      return reports;
+    };
+    let clock = 0;
+    beforeEach(() => {
+      clock = 1_000;
+      vi.spyOn(performance, "now").mockImplementation(() => clock);
+    });
+    afterEach(() => {
+      slowResourceReportSink.register(null);
+      vi.restoreAllMocks();
+    });
+    const land = (
+      live: ReturnType<typeof createLiveStateHarness>,
+      d: ResourceDescriptor<number[], { n: string }>,
+      n: string,
+    ) =>
+      act(() => {
+        live.queryClient.setQueryData(queryKeyFor(d.key, tuple(n)), [1]);
+      });
+
+    it("useResources: dropped from the list while loading, then listed again", async () => {
+      const d = descriptor();
+      const reports = collect(d);
+      const live = createLiveStateHarness();
+      const { rerender } = renderHook(
+        ({ list }: { list: { n: string }[] }) =>
+          useResources(d, list, { release: "now" }),
+        { wrapper: live.Wrapper, initialProps: { list: [tuple("a")] } },
+      );
+      clock += 100;
+      rerender({ list: [] });
+      clock += 42_000;
+      rerender({ list: [tuple("a")] });
+      clock += 17;
+      land(live, d, "a");
+      await waitFor(() => expect(reports).toHaveLength(1));
+      expect(reports[0]!.durationMs).toBe(17);
+    });
+
+    it("useResources: a slow wait after a reported one is reported too", async () => {
+      const d = descriptor();
+      const reports = collect(d);
+      const live = createLiveStateHarness();
+      const { rerender } = renderHook(
+        ({ list }: { list: { n: string }[] }) =>
+          useResources(d, list, { release: "now" }),
+        { wrapper: live.Wrapper, initialProps: { list: [tuple("a")] } },
+      );
+      clock += 17;
+      land(live, d, "a");
+      await waitFor(() => expect(reports).toHaveLength(1));
+      rerender({ list: [] });
+      // `release: "now"` drops the cached value of a real sub.
+      act(() =>
+        live.queryClient.removeQueries({
+          queryKey: queryKeyFor(d.key, tuple("a")),
+        }),
+      );
+      clock += 42_000;
+      rerender({ list: [tuple("a")] });
+      clock += 3_000;
+      land(live, d, "a");
+      await waitFor(() => expect(reports).toHaveLength(2));
+      expect(reports.map((r) => r.durationMs)).toEqual([17, 3_000]);
+    });
+
+    it("both hooks: a row off screen while loading, answered once it is back", async () => {
+      const d = descriptor();
+      const reports = collect(d);
+      const live = createLiveStateHarness();
+      const gate = createRowReadGate();
+      function Row({ one, many }: { one: string; many: string }) {
+        useResource(d, tuple(one));
+        useResources(d, [tuple(many)]);
+        return null;
+      }
+      act(() => gate.set(new Set(["row"])));
+      render(
+        <RowReadScope gate={gate} rowKey="row">
+          <Row one="a" many="b" />
+        </RowReadScope>,
+        { wrapper: live.Wrapper },
+      );
+      clock += 100;
+      act(() => gate.set(new Set()));
+      clock += 42_000;
+      act(() => gate.set(new Set(["row"])));
+      clock += 17;
+      land(live, d, "a");
+      land(live, d, "b");
+      await waitFor(() => expect(reports).toHaveLength(2));
+      expect(reports.map((r) => r.durationMs)).toEqual([17, 17]);
+    });
+
+    it("both hooks: a value landing while the row is off screen is nobody's wait", async () => {
+      const d = descriptor();
+      const reports = collect(d);
+      const live = createLiveStateHarness();
+      const gate = createRowReadGate();
+      const seen: string[] = [];
+      function Row() {
+        const one = useResource(d, tuple("a"));
+        const [many] = useResources(d, [tuple("b")]);
+        seen.push(`${one.status} ${many!.status}`);
+        return null;
+      }
+      act(() => gate.set(new Set(["row"])));
+      render(
+        <RowReadScope gate={gate} rowKey="row">
+          <Row />
+        </RowReadScope>,
+        { wrapper: live.Wrapper },
+      );
+      clock += 100;
+      act(() => gate.set(new Set()));
+      clock += 42_000;
+      land(live, d, "a");
+      land(live, d, "b");
+      await waitFor(() => expect(seen.at(-1)).toBe("ready ready"));
+      act(() => gate.set(new Set(["row"])));
+      expect(reports).toEqual([]);
+    });
+
+    it("useResource: a skipped read is measured from when it has a subject", async () => {
+      // Param-less: `null` and `{}` are the same canonical params object.
+      const d: ResourceDescriptor<number[]> = {
+        key: `test.use-resources.${seq++}`,
+        schema: z.array(z.number()),
+        validateParams: () => {},
+      };
+      registerResourceDescriptor(d as ResourceDescriptor<unknown>);
+      const reports: SlowResourceInfo[] = [];
+      slowResourceReportSink.register((r) => {
+        if (r.key === d.key) reports.push(r);
+      });
+      const live = createLiveStateHarness();
+      const { rerender } = renderHook(
+        ({ skip }: { skip: boolean }) => useResource(d, skip ? null : {}),
+        { wrapper: live.Wrapper, initialProps: { skip: true } },
+      );
+      clock += 42_000;
+      rerender({ skip: false });
+      clock += 3_000;
+      act(() => {
+        live.queryClient.setQueryData(queryKeyFor(d.key, {}), [1]);
+      });
+      await waitFor(() => expect(reports).toHaveLength(1));
+      expect(reports[0]!.durationMs).toBe(3_000);
+    });
+
+    it("useResource: a change of params measures the new tuple on its own", async () => {
+      const d = descriptor();
+      const reports = collect(d);
+      const live = createLiveStateHarness();
+      const { rerender } = renderHook(
+        ({ n }: { n: string }) => useResource(d, tuple(n)),
+        { wrapper: live.Wrapper, initialProps: { n: "a" } },
+      );
+      clock += 17;
+      land(live, d, "a");
+      await waitFor(() => expect(reports).toHaveLength(1));
+      clock += 42_000;
+      rerender({ n: "b" });
+      clock += 3_000;
+      land(live, d, "b");
+      await waitFor(() => expect(reports).toHaveLength(2));
+      expect(reports.map((r) => [r.params, r.durationMs])).toEqual([
+        [tuple("a"), 17],
+        [tuple("b"), 3_000],
+      ]);
+    });
   });
 });

@@ -86,6 +86,12 @@ read that WAITED (drawn without an answer at least once), by both hooks: a tuple
 hundred of them, emitted from the first commit before slow-ops' collector
 registers, overflowed `slowResourceReportSink`'s hold of 100.
 
+The measurement belongs to one OBSERVATION (`TupleObservation`, `observe` →
+`unobserve`) and ends with it: a tuple dropped, held, or left for other params
+and observed again is measured from the later `observe`, and reported again if
+it waited again — never across the time nobody observed it
+(report-1798654581-y82yv5: a 17 ms read filed as 42 s).
+
 - The sub set moves by **diff**: a kept tuple is never unobserved/re-observed;
   removed tuples are released after new ones are observed.
 - Results are structurally shared **keyed by tuple** (`combine` returns a
