@@ -17,14 +17,25 @@ import { paleTint, washInk } from "../internal/pin-paint";
 /**
  * A place's icon on a disc of its main colour — a list row's leading glyph.
  * Like the pin, a place not marked Want to go is pale: the pale tint, the
- * icon in the darkened main colour.
+ * icon in the darkened main colour. `badge` is the small rimmed disc that lies
+ * on a photo's corner.
  */
-export function PlaceGlyph({ visual }: { visual: PlaceVisual }) {
+export function PlaceGlyph({
+  visual,
+  size = "row",
+}: {
+  visual: PlaceVisual;
+  size?: "row" | "badge";
+}) {
+  const badge = size === "badge";
   const pale = !visual.want;
   return (
     <Center
       as="span"
-      className="size-6 rounded-full"
+      className={cn(
+        "rounded-full",
+        badge ? "size-4 border border-background" : "size-6",
+      )}
       style={{
         backgroundColor: pale ? paleTint(visual.mainColor) : visual.mainColor,
       }}
@@ -32,7 +43,7 @@ export function PlaceGlyph({ visual }: { visual: PlaceVisual }) {
       <Icon
         icon={visual.icon}
         active
-        className="size-4"
+        className={badge ? "size-2.5" : "size-4"}
         style={{ color: pale ? washInk(visual.mainColor) : "white" }}
       />
     </Center>
@@ -53,13 +64,15 @@ function washBackground(
  * fetches once and keeps), over its colours as a pale wash (a diagonal blend for several) with
  * its icon in the darkened main colour — the wash shows while the photo
  * loads, and stays for a custom place (`googlePlaceId: null`) or one Google
- * has no photo of. Fills its box; `children` overlay it.
+ * has no photo of. Fills its box; `children` overlay it, and `onPhoto` too, but
+ * only once the photo is drawn (what the wash already says by itself).
  */
 export function PlacePhotoWash({
   visual,
   googlePlaceId,
   photo = 0,
   iconClassName,
+  onPhoto,
   children,
 }: {
   visual: Pick<PlaceVisual, "colors" | "mainColor" | "icon">;
@@ -68,6 +81,8 @@ export function PlacePhotoWash({
   photo?: number;
   /** The watermark icon's size (a cover's, a thumbnail's). */
   iconClassName: ClassName;
+  /** Overlays the photo, and is absent while the wash is the picture. */
+  onPhoto?: ReactNode;
   children?: ReactNode;
 }) {
   // 404 (no photo) or 503 (Maps not set up), or no photo here at all (a host
@@ -87,6 +102,7 @@ export function PlacePhotoWash({
           googlePlaceId={googlePlaceId}
           photo={photo}
           onError={() => setNoPhoto(true)}
+          overlay={onPhoto}
         />
       ) : null}
       {children}
@@ -99,24 +115,32 @@ function PlaceThumbnail({
   googlePlaceId,
   photo,
   onError,
+  overlay,
 }: {
   googlePlaceId: string;
   photo: number;
   onError: () => void;
+  /** Drawn over the photo once it has loaded. */
+  overlay: ReactNode;
 }) {
+  const [loaded, setLoaded] = useState(false);
   const src = usePhotoSrc(placeThumbnailAsset(googlePlaceId, photo));
   if (src === null) return null;
   return (
-    <Layer decorative>
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className="size-full object-cover"
-        onError={onError}
-      />
-    </Layer>
+    <>
+      <Layer decorative>
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-cover"
+          onLoad={() => setLoaded(true)}
+          onError={onError}
+        />
+      </Layer>
+      {loaded ? overlay : null}
+    </>
   );
 }
 
@@ -176,7 +200,8 @@ export function PlaceStatusBadges({
 /**
  * A place's picture on a rounded square — the side panel list's leading tile:
  * its {@link PlacePhotoWash} small, so the same kept thumbnail as its gallery
- * cover, asked for only as the row nears the screen.
+ * cover, asked for only as the row nears the screen. Once the photo covers the
+ * wash's icon, the icon moves to a badge on its corner.
  */
 export function PlaceTile({
   visual,
@@ -198,6 +223,11 @@ export function PlaceTile({
         visual={visual}
         googlePlaceId={googlePlaceId}
         iconClassName={cn("size-5")}
+        onPhoto={
+          <Pin to="bottom-right" offset="2xs" decorative>
+            <PlaceGlyph visual={visual} size="badge" />
+          </Pin>
+        }
       />
     </div>
   );
