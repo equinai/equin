@@ -1,5 +1,6 @@
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
+import { clipClasses } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { Layer } from "@plugins/primitives/plugins/css/plugins/layer/web";
@@ -173,25 +174,31 @@ export function PlaceStatusBadges({
 }
 
 /**
- * A place's icon on a rounded square of its colours' pale wash — the side
- * panel list's leading tile. Never Google's photo: a list row is too small
- * to read one, and every row would fetch it.
+ * A place's picture on a rounded square — the side panel list's leading tile:
+ * its {@link PlacePhotoWash} small, so the same kept thumbnail as its gallery
+ * cover, asked for only as the row nears the screen.
  */
-export function PlaceTile({ visual }: { visual: PlaceVisual }) {
-  const background = washBackground(visual);
+export function PlaceTile({
+  visual,
+  googlePlaceId,
+}: {
+  visual: PlaceVisual;
+  googlePlaceId: string | null;
+}) {
   return (
-    <Center
-      as="span"
+    <div
       // A rigid leaf: the tile keeps its size however long the row's text.
-      className={cn("size-10 rounded-lg", rigidClass())}
-      style={{ background }}
+      className={cn(
+        "size-10 rounded-lg",
+        clipClasses({ axis: "both", fill: false }),
+        rigidClass(),
+      )}
     >
-      <Icon
-        icon={visual.icon}
-        active
-        className="size-5"
-        style={{ color: washInk(visual.mainColor) }}
+      <PlacePhotoWash
+        visual={visual}
+        googlePlaceId={googlePlaceId}
+        iconClassName={cn("size-5")}
       />
-    </Center>
+    </div>
   );
 }

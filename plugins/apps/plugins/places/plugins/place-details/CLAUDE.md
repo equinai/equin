@@ -60,7 +60,8 @@ photo's author (Google's terms): `PlacePhoto.authors`.
 
 `GET /api/places/thumbnail?id=<googlePlaceId>[&n=<0..2>]` (`placeThumbnail`,
 raw handler in `machine/internal/thumbnail.ts`) is the place's `n`th photo
-(default 0, Google's own pick — the Places gallery's cover; the search cards'
+(default 0, Google's own pick — the Places gallery's cover and the list
+row's tile; the search cards'
 strip asks for 0, 1 and 2, `THUMBNAIL_PHOTOS`) at 480 px, **kept on disk** in
 the host-global `cache/places-thumbnails` data dir (`<id>.jpg` for the first,
 `<id>.<n>.jpg` for the others; an empty `.none` beside it when Google has no

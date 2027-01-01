@@ -407,7 +407,7 @@ function PanelRowsView(
         cell: (p) => <PlaceGlyph visual={placeVisual(p, tags)} />,
       },
       {
-        // The list's lead: the glyph's icon on a tile of the place's colours.
+        // The list's lead: Google's photo of the place, over its colours and icon.
         id: "tile",
         label: "Tile",
         type: "icon",
@@ -416,7 +416,12 @@ function PanelRowsView(
         sortable: false,
         groupable: false,
         value: (p) => p.id,
-        cell: (p) => <PlaceTile visual={placeVisual(p, tags)} />,
+        cell: (p) => (
+          <PlaceTile
+            visual={placeVisual(p, tags)}
+            googlePlaceId={p.googlePlaceId}
+          />
+        ),
       },
       ...placeExtraFields(tags),
       ...(showHours
