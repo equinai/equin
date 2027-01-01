@@ -214,6 +214,49 @@ describe("parseMusicXml: two staves", () => {
     expect(s.notes.find((n) => n.pitch === 72)!.track).toBe("P1-s1");
   });
 
+  const on = (voice: number, staff: number) =>
+    `<voice>${voice}</voice><staff>${staff}</staff>`;
+  const back = "<backup><duration>4</duration></backup>";
+  const GRAND = `<attributes><divisions>1</divisions><staves>2</staves></attributes>`;
+  const hands = (xml: string) =>
+    parseMusicXml(xml).notes.map((n) => [n.pitch, n.track, n.staff]);
+
+  test("a hand printed on the other staff stays on its own track", () => {
+    const both = (rh: number, lh: number) =>
+      note("C", 5, 4, on(1, rh)) + back + note("C", 3, 4, on(5, lh));
+    // Both, then the left hand on the upper staff, then the right on the lower.
+    const xml = doc([GRAND + both(1, 2), both(1, 2), both(1, 1), both(2, 2)]);
+    expect(hands(xml)).toEqual([
+      [48, "P1-s2", 2],
+      [72, "P1-s1", 1],
+      [48, "P1-s2", 2],
+      [72, "P1-s1", 1],
+      [48, "P1-s2", 1],
+      [72, "P1-s1", 1],
+      [48, "P1-s2", 2],
+      [72, "P1-s1", 2],
+    ]);
+  });
+
+  test("voices numbered otherwise say nothing of a hand: the printed staff does", () => {
+    const sameOnBoth = doc([
+      GRAND + note("C", 5, 4, on(1, 1)) + back + note("C", 3, 4, on(1, 2)),
+    ]);
+    // Voice 2 is the lower staff's in the first bars, the upper's in the last.
+    const inEachBar = doc([
+      GRAND + note("C", 5, 4, on(1, 1)) + back + note("C", 3, 4, on(2, 2)),
+      note("C", 5, 4, on(1, 1)) + back + note("C", 3, 4, on(2, 2)),
+      note("C", 5, 4, on(1, 1)) +
+        back +
+        note("G", 4, 4, on(2, 1)) +
+        back +
+        note("C", 3, 4, on(3, 2)),
+    ]);
+    for (const xml of [sameOnBoth, inEachBar])
+      for (const [pitch, track] of hands(xml))
+        expect(track).toBe(pitch === 48 ? "P1-s2" : "P1-s1");
+  });
+
   test("multiple parts keep their own tracks and GM program", () => {
     const xml = `${DOCTYPE}<score-partwise><part-list>
       <score-part id="P1"><part-name>Flute</part-name><midi-instrument id="I1"><midi-program>74</midi-program></midi-instrument></score-part>

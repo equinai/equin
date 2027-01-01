@@ -1,6 +1,9 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useConfig } from "@plugins/config_v2/web";
-import { linkScore } from "@plugins/apps/plugins/sonata/plugins/notation/plugins/engraver/core";
+import {
+  linkScore,
+  type SheetNote,
+} from "@plugins/apps/plugins/sonata/plugins/notation/plugins/engraver/core";
 import {
   SheetGlyphs,
   useSheet,
@@ -156,24 +159,40 @@ function SheetStage({
   const paper = state.kind === "ready" ? state.request.paper : null;
   const played = useMemo(() => {
     if (sheet === null) return null;
-    const moments = sheetMoments(
-      sheet,
-      linkScore(sheet.content, printed, { notes }),
-      printed.passes,
+    const link = linkScore(sheet.content, printed, { notes });
+    const moments = sheetMoments(sheet, link, printed.passes);
+    /** The track playing each printed note, by its id. */
+    const trackOf = new Map(
+      notes.flatMap((n) =>
+        (link.strikes.get(n.id) ?? []).map((s) => [s.note.id, n.track]),
+      ),
     );
-    return { moments, soundingAt: soundingIndex(moments) };
+    return { moments, soundingAt: soundingIndex(moments), trackOf };
   }, [sheet, printed, notes]);
   const lines = useMemo((): LaidSheet["lines"] => {
     if (sheet === null || paper === null || played === null) return [];
-    const colorOf = (staff: number) =>
-      trackColors.get(printed.staffTracks[staff - 1] ?? "") ?? SHEET_COLORS.ink;
+    const { moments, soundingAt, trackOf } = played;
+    const trackColor = (track: string) =>
+      trackColors.get(track) ?? SHEET_COLORS.ink;
+    const staffColor = (staff: number) =>
+      trackColor(printed.staffTracks[staff - 1] ?? "");
+    // A grace note is not played: it goes by the staff of its voice.
+    const noteColor = (note: SheetNote) => {
+      const track = trackOf.get(note.id);
+      return track === undefined
+        ? staffColor(note.homeStaff)
+        : trackColor(track);
+    };
     return sheet.systems.map((system, index) => ({
       index,
       system,
       sheet,
       printed,
-      ...played,
-      colorOf,
+      moments,
+      soundingAt,
+      trackColor,
+      noteColor,
+      staffColor,
       scale: paper.scale,
       gutter: paper.gutter / paper.scale,
       paperWidth: paper.width,

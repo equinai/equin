@@ -55,7 +55,7 @@ function notesReading(
     paint: () =>
       new Map(
         notes.map((n): [string, NotePaint] => {
-          const color = line.colorOf(n.note.staff);
+          const color = line.noteColor(n.note);
           const quiet = focus !== null && n !== focus;
           return [
             n.note.id,
@@ -132,7 +132,7 @@ function spotLight(line: SheetLine, spot: PointedSpot) {
     alter,
     staff,
     octaveShift,
-    color: line.colorOf(staff),
+    color: line.staffColor(staff),
     look: "ring",
   } as const;
 }
@@ -145,7 +145,7 @@ function spotRow(line: SheetLine, { y, staff }: PointedSpot) {
       y={y - STAFF_STEP / 2}
       width={line.system.width}
       height={STAFF_STEP}
-      fill={line.colorOf(staff)}
+      fill={line.staffColor(staff)}
       fillOpacity={0.13}
       data-sheet-spot=""
     />

@@ -11,6 +11,11 @@ element, the measure and the part.
 The same read gives the document's notation (`compileMusicXml`): the played
 order of its bars and each staff's track, for the engraver.
 
+**A track is a hand, not a staff** (`voiceStaff`): a note goes to the staff its
+voice belongs to (voices 1–4 the first, 5–8 the second), and `Note.staff` keeps
+the one it is printed on, which the engraver links by. A document that numbers
+voices otherwise goes by the printed staff.
+
 Three ways a document reaches a song, all funnelled through one writer
 (`server/internal/import.ts`):
 

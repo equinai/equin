@@ -133,7 +133,7 @@ export function keyLightOf(
     alter: note.alter,
     staff: note.staff,
     octaveShift: note.diatonic - written,
-    color: line.colorOf(note.staff),
+    color: line.noteColor(note),
     look,
   };
 }

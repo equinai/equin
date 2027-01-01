@@ -28,7 +28,7 @@ const LANE = { fill: "#f6f5f2", rule: "#e7e4de" };
  * being played move with the music, another line shows how it begins.
  */
 export function FallingNotes({ line }: SheetLayerProps) {
-  const { sheet, printed, colorOf, moments, index } = line;
+  const { sheet, trackColor, moments, index } = line;
   const { plane, width } = useSheetPlane(line);
   const bright = useLineBright(line);
   const { score, loopCycle, loopOptions } = useSession();
@@ -51,18 +51,17 @@ export function FallingNotes({ line }: SheetLayerProps) {
       timeline: axis.timeline,
       seconds: tempo.beatToSeconds,
       notes: axis.score.notes.flatMap((n) => {
-        const staff = printed.staffTracks.indexOf(n.track) + 1;
-        if (!shown.has(staff)) return [];
+        if (n.staff === undefined || !shown.has(n.staff)) return [];
         return {
           id: n.id,
           pitch: n.pitch,
-          color: colorOf(staff),
+          color: trackColor(n.track),
           start: tempo.beatToSeconds(n.start),
           end: tempo.beatToSeconds(n.start + n.duration),
         };
       }),
     };
-  }, [score, loop, sheet, printed, colorOf]);
+  }, [score, loop, sheet, trackColor]);
 
   // The notes drawn change once per window; between, they only move.
   const window = useCursorSelector(

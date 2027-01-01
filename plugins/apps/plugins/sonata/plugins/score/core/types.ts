@@ -101,6 +101,12 @@ export interface Note {
   track: string;
   /** Melodic line within a track (an independent axis from `track`). */
   voice?: number;
+  /**
+   * The staff it is printed on, from 1 at the top of the source's document
+   * (`SourceNotation.staffTracks`). Not its track: a hand may play a note printed
+   * on the other one's staff. Absent when no document prints it.
+   */
+  staff?: number;
 }
 
 /** Discriminated `data` payloads for built-in annotation types. */

@@ -39,8 +39,8 @@ export interface ScoreLink {
    */
   readonly unplayed: readonly PrintedStrike[];
   /**
-   * Notes on a printed staff's track that no notehead stands for. Empty for a
-   * document read right. Notes on other tracks (voiced chords) are not listed.
+   * Notes said to be printed (`Note.staff`) that no notehead stands for. Empty
+   * for a document read right. The others (voiced chords) are not listed.
    */
   readonly unprinted: readonly Note[];
 }
@@ -68,12 +68,11 @@ export function linkScore(
   printed: PrintedScore,
   score: Pick<Score, "notes">,
 ): ScoreLink {
-  const key = (track: string, pitch: number): string => `${track}\n${pitch}`;
-  const tracks = new Set(printed.staffTracks);
+  const key = (staff: number, pitch: number): string => `${staff} ${pitch}`;
   const played = new Map<string, Note[]>();
   for (const n of score.notes) {
-    if (!tracks.has(n.track)) continue;
-    const k = key(n.track, n.pitch);
+    if (n.staff === undefined) continue;
+    const k = key(n.staff, n.pitch);
     const list = played.get(k);
     if (list) list.push(n);
     else played.set(k, [n]);
@@ -108,11 +107,11 @@ export function linkScore(
         start,
         end: start + note.beats,
       };
-      const track = printed.staffTracks[note.staff - 1];
-      const found =
-        track === undefined
-          ? undefined
-          : noteAt(played.get(key(track, note.midi)) ?? [], strike, struck);
+      const found = noteAt(
+        played.get(key(note.staff, note.midi)) ?? [],
+        strike,
+        struck,
+      );
       if (found === undefined) {
         if (!note.cue) unplayed.push(strike);
         continue;
@@ -132,7 +131,7 @@ export function linkScore(
 }
 
 /**
- * The note of one pitch and track (`notes`, by start) a strike is. A tied
+ * The note of one pitch and staff (`notes`, by start) a strike is. A tied
  * notehead is the note still held; one that holds nothing (tied over from the
  * bar before the other ending) is struck like any other. That is the nearest
  * note beginning with it: two voices in unison begin together, so each

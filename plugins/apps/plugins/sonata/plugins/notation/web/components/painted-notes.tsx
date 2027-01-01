@@ -30,7 +30,7 @@ export function PaintedNotes({
 
 /** The notes of `line` while they sound, each in its track's colour. */
 export function SoundingNotes({ line }: { line: SheetLine }) {
-  const { soundingAt, colorOf, system } = line;
+  const { soundingAt, noteColor, system } = line;
   const notes = useCursorSelector(
     (beat, position): ReadonlyMap<string, NotePaint> =>
       new Map(
@@ -38,10 +38,10 @@ export function SoundingNotes({ line }: { line: SheetLine }) {
           ? []
           : soundingAt(beat).map((s) => [
               s.note.id,
-              { color: colorOf(s.note.staff) },
+              { color: noteColor(s.note) },
             ]),
       ),
-    [soundingAt, colorOf, system],
+    [soundingAt, noteColor, system],
     (a, b) => a.size === b.size && [...a.keys()].every((id) => b.has(id)),
   );
   return <PaintedNotes line={line} rank="sounding" notes={notes} />;

@@ -71,7 +71,15 @@ function document(measures: string[], attrs: string[] = []): string {
 
 /** `[pitch, start, duration]` rows on one track, as Score notes. */
 type Row = readonly [pitch: number, start: number, duration: number];
-function scoreNotes(track: string, rows: readonly Row[]): Score["notes"] {
+/**
+ * Notes of `track` printed on `staff`: by default the one its id ends with, or
+ * none ("chords").
+ */
+function scoreNotes(
+  track: string,
+  rows: readonly Row[],
+  staff = Number(/\d$/.exec(track)?.[0]) || undefined,
+): Score["notes"] {
   return rows.map(([pitch, start, duration], i) => ({
     id: `${track}-${i}`,
     pitch,
@@ -79,6 +87,7 @@ function scoreNotes(track: string, rows: readonly Row[]): Score["notes"] {
     duration,
     velocity: 80,
     track,
+    staff,
   }));
 }
 
@@ -274,7 +283,7 @@ describe("the link from played beats to printed notes", () => {
     expect(l.strikes.get("P1-3")!.map((s) => s.note.tied)).toEqual([false]);
   });
 
-  test("a note printed on the other staff plays on that staff's track", () => {
+  test("a hand's note printed on the other staff is linked there, and stays that hand's", () => {
     const xml = document([
       TWO_STAVES +
         note("G4", 8) +
@@ -287,7 +296,10 @@ describe("the link from played beats to printed notes", () => {
       { passes: passes([0, 0]), staffTracks: ["P1-s1", "P1-s2"] },
       [
         ...scoreNotes("P1-s1", [[67, 0, 2]]),
-        ...scoreNotes("P1-s2", [[55, 2, 2]]),
+        ...scoreNotes("P1-s1", [[55, 2, 2]], 2).map((n) => ({
+          ...n,
+          id: "crossed",
+        })),
       ],
     );
     expectWhole(l);

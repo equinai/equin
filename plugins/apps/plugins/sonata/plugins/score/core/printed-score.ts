@@ -22,8 +22,9 @@ export interface SourceNotation {
   /** The played order, by ascending `startBeat`. */
   passes: readonly PrintedPass[];
   /**
-   * The Score track of each printed staff, top to bottom (`staffTracks[0]` is
-   * staff 1). A staff with no note names a track the Score does not list.
+   * The Score track each printed staff is for, top to bottom (`staffTracks[0]`
+   * is staff 1). A staff with no note names a track the Score does not list. A
+   * note printed on it may be another track's: `Note.staff` says where one is.
    */
   staffTracks: readonly string[];
 }

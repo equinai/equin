@@ -76,7 +76,9 @@ The section and the sheet name none; they read the contribution's fields:
   the engraved markup from elsewhere.
 - **A keyboard asks `useLineKeys(line)`** which keys to light, and whether it is
   the bright one. It is told neither playback nor the pointer.
-- Colours on the paper come from `SHEET_COLORS`, `mixed` and `line.colorOf`.
+- Colours on the paper come from `SHEET_COLORS`, `mixed` and the line's
+  `noteColor` / `trackColor` / `staffColor`. A note's is its track's (the hand),
+  which a cross-staff note does not share with its staff.
 
 Layout and note size are also in the View popover (`Sonata.ViewOption`): the
 same config fields, so the two are always in step.

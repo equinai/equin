@@ -6,7 +6,9 @@
  *
  * Mapping:
  *  - Each `<part>` is a track; a part with several staves (a piano's grand
- *    staff) is one track per staff (`RH` / `LH` for two).
+ *    staff) is one track per staff (`RH` / `LH` for two). A note is on the track
+ *    of the staff its voice belongs to, not of the one it is printed on: a hand
+ *    that crosses to the other staff stays that hand ({@link voiceStaff}).
  *  - Time is quarter-note beats: a `<duration>` is `divisions` per quarter.
  *    `<chord/>`, `<backup>` and `<forward>` move the measure cursor. The
  *    `<duration>` is trusted, except that a tuplet note's is a whole number of
@@ -1037,6 +1039,38 @@ function trackIdOf(part: PartContent, staff: number): string {
   return part.staves > 1 ? `${part.id}-s${staff}` : part.id;
 }
 
+/** The usual numbering of voices: 1–4 on the first staff, 5–8 on the next, … */
+const VOICES_PER_STAFF = 4;
+
+/**
+ * The staff a note's voice belongs to, which is the hand that plays it.
+ *
+ * Only the usual numbering tells ({@link VOICES_PER_STAFF}): there a voice keeps
+ * its number, and its staff, wherever it is printed. Other documents number the
+ * voices anew on each staff or in each bar, so a number says nothing of a hand,
+ * and the staff a note is printed on is all there is to go by. The usual
+ * numbering is known by the busiest voice of every staff being its first.
+ */
+function voiceStaff(part: PartContent): (note: RawNote) => number {
+  const counts = new Map<number, Map<number | undefined, number>>();
+  for (const { staff, voice } of part.measures.flatMap((m) => m.notes)) {
+    const voices = counts.get(staff) ?? new Map<number | undefined, number>();
+    counts.set(staff, voices);
+    voices.set(voice, (voices.get(voice) ?? 0) + 1);
+  }
+  const home = (voice: number): number =>
+    Math.floor((voice - 1) / VOICES_PER_STAFF) + 1;
+  const usual = [...counts].every(([staff, voices]) => {
+    const [busiest] = [...voices].reduce((a, b) => (b[1] > a[1] ? b : a));
+    return busiest === (staff - 1) * VOICES_PER_STAFF + 1;
+  });
+  return ({ staff, voice }) => {
+    if (!usual || voice === undefined) return staff;
+    const own = home(voice);
+    return own >= 1 && own <= part.staves ? own : staff;
+  };
+}
+
 /** The Score plus what the document holds beside it. */
 export interface ParsedMusicXml {
   score: Score;
@@ -1216,7 +1250,19 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
   // --- Tracks and notes ------------------------------------------------
   const tracks: TrackMeta[] = [];
   const notes: Note[] = [];
+  // Staves are printed in the part list's order, not the parts'.
+  const printedParts = [...infos.keys()].flatMap((id) =>
+    parts.filter((p) => p.id === id),
+  );
+  /** How many staves are printed above each part's. */
+  const stavesAbove = new Map<PartContent, number>();
+  printedParts.reduce((above, p) => {
+    stavesAbove.set(p, above);
+    return above + p.staves;
+  }, 0);
   for (const p of parts) {
+    const handOf = voiceStaff(p);
+    const above = stavesAbove.get(p);
     const trackId = (staff: number): string => trackIdOf(p, staff);
     const trackName = (staff: number): string | undefined => {
       if (p.staves === 1) return p.name;
@@ -1261,8 +1307,9 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
           start: n.start,
           duration: n.duration,
           velocity: n.vel,
-          track: trackId(n.staff),
+          track: trackId(handOf(n)),
           ...(n.voice !== undefined ? { voice: n.voice } : {}),
+          ...(above !== undefined ? { staff: above + n.staff } : {}),
         };
         partNotes.push(note);
       }
@@ -1342,12 +1389,9 @@ export function parseMusicXmlDocument(xml: string): ParsedMusicXml {
         measure,
         startBeat: instanceStart[k]!,
       })),
-      // Staves are printed in the part list's order, not the parts'.
-      staffTracks: [...infos.keys()]
-        .flatMap((id) => parts.filter((p) => p.id === id))
-        .flatMap((p) =>
-          Array.from({ length: p.staves }, (_, i) => trackIdOf(p, i + 1)),
-        ),
+      staffTracks: printedParts.flatMap((p) =>
+        Array.from({ length: p.staves }, (_, i) => trackIdOf(p, i + 1)),
+      ),
     },
   };
 }

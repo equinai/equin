@@ -1,6 +1,7 @@
 import type { DependencyList } from "react";
 import type {
   Sheet,
+  SheetNote,
   SheetSystem,
 } from "@plugins/apps/plugins/sonata/plugins/notation/plugins/engraver/core";
 import type { PrintedScore } from "@plugins/apps/plugins/sonata/plugins/score/core";
@@ -19,8 +20,15 @@ export interface SheetLine {
   readonly moments: readonly SheetMoment[];
   /** What sounds at a beat, on every line. */
   readonly soundingAt: SoundingAt;
-  /** The colour of a staff's notes, its track's (`SheetNote.staff`). */
-  readonly colorOf: (staff: number) => string;
+  /** The colour of a Score track. */
+  readonly trackColor: (track: string) => string;
+  /**
+   * The colour of a printed note: that of the track playing it, which is not
+   * always its staff's (a hand crosses to the other one).
+   */
+  readonly noteColor: (note: SheetNote) => string;
+  /** The colour of a place on a staff where no note is. */
+  readonly staffColor: (staff: number) => string;
   /** Px to a sheet unit. */
   readonly scale: number;
   /** Sheet units from the paper's edge to the line: its x runs from -gutter. */
