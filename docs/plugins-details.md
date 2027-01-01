@@ -10951,14 +10951,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-weight-semibold`
-        - **`facts`** — Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code that still works — whether or not the thread needs the user — with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar — one click with Google Calendar access (the event created with the thread as its source and the email's Gmail link, Open and Undo), else Google Calendar's prefilled new event in a new tab with an Add in one click grant beside it — and Directions; an offer: its price and deadline, Book; a delivery: its steps (a pickup point's when it is left at one), Track, and what another plugin adds under it (MailFactCard.Extra, by fact kind: Deliveries' parcel timeline); a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user) — that message only, never the sender's other mail — with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself. Mail's facts, server half: POST /api/mail/facts/calendar — a card's invitation, booking or deadline created in one click as an event on the user's primary Google calendar (the fact read from the message's sort, the thread in equin as the event's source, the email's Gmail link in its description) — and its Undo, POST /api/mail/facts/calendar/remove.
+        - **`facts`** — Mail v2's facts, drawn (design step 7): ThreadFactMarks — what a thread row says of its sort and fact, in plain grey (sorting…, Could not sort, a code that still works — whether or not the thread needs the user — with its time left and Copy, an amount due or an overdraft, a deadline, an invitation's or booking's date and its balance due, a parcel's steps, a receipt's amount, a pull request waiting on the user); ReaderFactCard — the reader's one card of eight kinds (an invitation or booking: Add to calendar — one click with Google Calendar access (the event created with the thread as its source and the email's Gmail link, Open and Undo), else Google Calendar's prefilled new event in a new tab with an Add in one click grant beside it — and Directions; an offer: its price and deadline, Book; a delivery: its steps (a pickup point's when it is left at one), Track, and what another plugin adds under it (MailFactCard.Extra, by fact kind: Deliveries' parcel timeline); a code: Copy while it works; a bill or renewal: Open / Manage; a deadline: Add a reminder, the same way; a security alert: It was me, the user's own Done, and Check activity; a pull request: its state, Open on GitHub), every link the message's own, shown with its domain; and ReaderSortedChip — where the thread was sorted, which moves it to another bundle (or marks it as needing the user) — that message only, never the sender's other mail — with Undo. No phishing card and no sender check (Gmail's spam only); nothing is ever marked Done by itself. Declares the calendar scope's requirement, so the Accounts pane and the health report's Accounts row offer the grant. Mail's facts, server half: POST /api/mail/facts/calendar — a card's invitation, booking or deadline created in one click as an event on the user's primary Google calendar (the fact read from the message's sort, the thread in equin as the event's source, the email's Gmail link in its description) — and its Undo, POST /api/mail/facts/calendar/remove.
           - Web:
             - Slots: `MailFactCard.Extra`
             - Slot contributors: `MailFactCard.Extra` ← `apps.mail.deliveries`
-            - Uses: 34 symbols — full list in [`plugins/apps/plugins/mail/plugins/facts/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/facts/REFERENCE.md)
+            - Contributes: `Auth.ScopeRequirement` "Add to calendar in one click from Mail"
+            - Uses: 35 symbols — full list in [`plugins/apps/plugins/mail/plugins/facts/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/facts/REFERENCE.md)
               - `primitives/css/ui-kit` ×10
               - `integrations/google-calendar` ×3
               - `network/live/live-state` ×2
+              - `auth.Auth`
               - `conversations/runtime-sdk.useClaudeQuota`
               - `fields/date/format.useDateFormatter`
               - `infra/endpoints.useFetchEndpoint`
@@ -21367,27 +21369,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Auth.ScopeRequirement`
       - `accountsPane.Actions`
       - `accountPane.Actions`
-    - Slot contributors:
-      - `Auth.Provider` ← `auth.anthropic-admin`
-      - `Auth.Provider` ← `auth.cloudflare`
-      - `Auth.Provider` ← `auth.gemini`
-      - `Auth.Provider` ← `auth.google`
-      - `Auth.Provider` ← `auth.google-maps.setup-wizard`
-      - `Auth.Provider` ← `auth.hooktheory`
-      - `Auth.Provider` ← `auth.notion`
-      - `Auth.Provider` ← `auth.runware`
-      - `Auth.Integration` ← `apps.mail.providers.gmail`
-      - `Auth.Integration` ← `auth.apple-signing.setup-wizard`
-      - `Auth.Integration` ← `companions.browser-extension.accounts-row`
-      - `Auth.Integration` ← `integrations.google-cloud-billing`
-      - `Auth.Integration` ← `integrations.google-maps`
-      - `Auth.Integration` ← `integrations.google-maps.usage`
-      - `Auth.ScopeRequirement` ← `apps.mail.avatars`
-      - `Auth.ScopeRequirement` ← `apps.mail.providers.gmail`
-      - `Auth.ScopeRequirement` ← `backup.targets.google-drive`
-      - `Auth.ScopeRequirement` ← `integrations.gmail`
-      - `accountsPane.Actions` ← `primitives.pane`
+    - Slot contributors: 21 contributors — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+      - `Auth.Provider` ×8
+      - `Auth.Integration` ×6
+      - `Auth.ScopeRequirement` ×5
       - `accountPane.Actions` ← `primitives.pane`
+      - `accountsPane.Actions` ← `primitives.pane`
     - Contributes: `Core.Root` → `ScopeRequirementProbes`
     - Uses: 52 symbols — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
       - `infra/endpoints` ×7
@@ -21616,10 +21603,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/type-scale --font-weight-medium`
       - `ui/tokens/type-scale --font-weight-normal`
       - `ui/tokens/type-scale --line-height-caption`
-    - Imported by: 34 plugins — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+    - Imported by: 35 plugins — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
       - `auth` ×12
       - `integrations` ×9
-      - `apps` ×7
+      - `apps` ×8
       - `backup` ×2
       - `media` ×2
       - `companions/browser-extension/accounts-row`

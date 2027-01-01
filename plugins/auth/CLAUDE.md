@@ -163,27 +163,12 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `Auth.ScopeRequirement`
     - `accountsPane.Actions`
     - `accountPane.Actions`
-  - Slot contributors:
-    - `Auth.Provider` ← `auth.anthropic-admin`
-    - `Auth.Provider` ← `auth.cloudflare`
-    - `Auth.Provider` ← `auth.gemini`
-    - `Auth.Provider` ← `auth.google`
-    - `Auth.Provider` ← `auth.google-maps.setup-wizard`
-    - `Auth.Provider` ← `auth.hooktheory`
-    - `Auth.Provider` ← `auth.notion`
-    - `Auth.Provider` ← `auth.runware`
-    - `Auth.Integration` ← `apps.mail.providers.gmail`
-    - `Auth.Integration` ← `auth.apple-signing.setup-wizard`
-    - `Auth.Integration` ← `companions.browser-extension.accounts-row`
-    - `Auth.Integration` ← `integrations.google-cloud-billing`
-    - `Auth.Integration` ← `integrations.google-maps`
-    - `Auth.Integration` ← `integrations.google-maps.usage`
-    - `Auth.ScopeRequirement` ← `apps.mail.avatars`
-    - `Auth.ScopeRequirement` ← `apps.mail.providers.gmail`
-    - `Auth.ScopeRequirement` ← `backup.targets.google-drive`
-    - `Auth.ScopeRequirement` ← `integrations.gmail`
-    - `accountsPane.Actions` ← `primitives.pane`
+  - Slot contributors: 21 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `Auth.Provider` ×8
+    - `Auth.Integration` ×6
+    - `Auth.ScopeRequirement` ×5
     - `accountPane.Actions` ← `primitives.pane`
+    - `accountsPane.Actions` ← `primitives.pane`
   - Contributes: `Core.Root` → `ScopeRequirementProbes`
   - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra/endpoints` ×7
@@ -412,10 +397,10 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --line-height-caption`
-  - Imported by: 34 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 35 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `auth` ×12
     - `integrations` ×9
-    - `apps` ×7
+    - `apps` ×8
     - `backup` ×2
     - `media` ×2
     - `companions/browser-extension/accounts-row`
