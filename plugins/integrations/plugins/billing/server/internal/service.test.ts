@@ -20,6 +20,7 @@ import {
   unreachableCodeOf,
 } from "@plugins/packages/plugins/unreachable/core";
 import type { ServerReport } from "@plugins/framework/plugins/server-core/core";
+import { clearListEntries } from "@plugins/framework/plugins/server-core/core/testing";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
@@ -35,6 +36,7 @@ import {
 import {
   CallNotSentError,
   defineExternalService,
+  ExternalService,
   ServiceUnreachable,
 } from "./service";
 import { watchServiceCalls, type ServiceCallOutcome } from "./call-outcomes";
@@ -72,7 +74,6 @@ const deps = () => ({
   report: (r: ServerReport) => {
     reports.push(r);
   },
-  catalogue: () => ["mail", "maps", "free-api", "own-sites"],
 });
 
 const mail = () =>
@@ -213,22 +214,24 @@ describe("service.fetch", () => {
     expect((await counts())["mail.month@2026-12"]).toBe(5);
   });
 
-  test("a service no plugin lists in the catalogue is refused loudly", async () => {
-    const stray = defineExternalService(
+  test("a call needs no boot: nothing installed the build's list entries here", async () => {
+    clearListEntries();
+    expect(() => ExternalService.getContributions()).toThrow(/data list/);
+    const s = defineExternalService(
       {
-        id: "stray",
+        id: "unbooted",
         provider: "acme",
         account: "x",
-        hosts: ["stray.test"],
-        consoleUrl: "https://stray.test",
+        hosts: ["unbooted.test"],
+        consoleUrl: "https://unbooted.test",
         cost: { free: "test" },
         limits: { none: "test" },
       },
       deps(),
     );
-    expect(() => stray.fetch(new Request("https://stray.test/"))).toThrow(
-      /no plugin contributes it/,
-    );
+    const res = await s.fetch(new Request("https://unbooted.test/"));
+    expect(res.status).toBe(200);
+    expect(sent).toHaveLength(1);
   });
 
   test("declarations are checked where they are written", () => {

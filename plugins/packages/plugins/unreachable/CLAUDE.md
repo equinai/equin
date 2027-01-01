@@ -51,6 +51,7 @@ infra/mcp/browser's host client, infra/safe-fetch's `isUnreachableError`
     - `apps/mail/providers/gmail`
     - `backup`
     - `backup/targets/google-drive`
+    - `framework/cli/deploy`
     - `infra/health/internet`
     - `infra/mcp/browser`
     - `infra/safe-fetch`

@@ -53691,9 +53691,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `installer`
           - `map/google`
           - `primitives/file-viewer/office`
-      - Test helpers:
-        - Server: `@plugins/integrations/plugins/billing/server/testing`
-          - `installServiceCatalogue` — Install `services` as the process's external-service catalogue, for a suite that sends through a real client with no boot (a stubbed global `fetch` behind it): a client refuses to call outside the catalogue, and a headless test installs no list entries.
     - **`cloudflare`** — Stateless Cloudflare API client: listZones(token) (the zones a token can read), zoneOfHostname(zones, hostname) (the zone a hostname belongs to) and purgeCacheTags(token, zone, tags) (drop what the edge cached under a Cache-Tag) readEmailRouting(token, zone) (a zone's Email Routing settings, address rules and catch-all), and readCacheRules / writeCacheRules(token, zone, rules) (a zone's Cache Rules, read in order or replaced whole), every answer's v4 envelope zod-parsed and a refusal thrown in Cloudflare's own words, sent through the cloudflare service's client. Takes the token per call. resolveMxOverHttps(domain) / resolveTxtOverHttps(name): DNS asked over HTTPS of Cloudflare's public resolver through the cloudflare-dns service's client (a record's TXT chunks unquoted, none for NXDOMAIN, any other RCODE thrown). Declares Cloudflare's API (cloudflare) and its public DNS-over-HTTPS resolver (cloudflare-dns) in the external-service catalogue, both free.
       - Server:
         - Contributes:
@@ -53710,6 +53707,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `CLOUDFLARE_API_BASE`
           - `CloudflareApiError`
+          - `CloudflareTokenTooWideError`
           - `listZones`
           - `purgeCacheTags`
           - `readCacheRules`
@@ -58714,6 +58712,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/mail/providers/gmail`
           - `backup`
           - `backup/targets/google-drive`
+          - `framework/cli/deploy`
           - `infra/health/internet`
           - `infra/mcp/browser`
           - `infra/safe-fetch`

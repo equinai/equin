@@ -27,7 +27,6 @@ function service<const H extends string>(
         sent.push(request.url);
         return new Response(body);
       },
-      catalogue: () => ["svc"],
     },
   );
 }

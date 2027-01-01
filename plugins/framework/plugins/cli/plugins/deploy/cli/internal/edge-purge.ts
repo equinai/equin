@@ -18,6 +18,7 @@ import {
 import { callEndpoint } from "@plugins/infra/plugins/endpoints/server";
 import {
   CloudflareApiError,
+  CloudflareTokenTooWideError,
   listZones,
   purgeCacheTags,
   zoneOfHostname,
@@ -25,6 +26,7 @@ import {
   writeCacheRules,
   type CloudflareZone,
 } from "@plugins/integrations/plugins/cloudflare/server";
+import { unreachableFailureIn } from "@plugins/packages/plugins/unreachable/core";
 import {
   describeCacheRule,
   EDGE_CACHE_RULE,
@@ -174,7 +176,17 @@ export async function resolveEdgeCache(
     );
   }
   const readable = await listZones(token.accessToken).catch((err: unknown) => {
-    if (!(err instanceof Error)) throw err;
+    // The token is blamed only for what Cloudflare said of it: a call that
+    // never got there is the network's, and anything else is a bug of ours,
+    // thrown as is — never "connect Cloudflare".
+    const dial = unreachableFailureIn(err);
+    if (err instanceof Error && dial !== null)
+      return refuse(err.message, null, dial);
+    if (
+      !(err instanceof CloudflareApiError) &&
+      !(err instanceof CloudflareTokenTooWideError)
+    )
+      throw err;
     return refuse(
       `reading the Cloudflare token's zones failed: ${err.message}. ${SET_UP}`,
       CONNECT_CLOUDFLARE,

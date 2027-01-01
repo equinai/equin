@@ -37,7 +37,9 @@ import { crossingReports, refusalReport } from "./reports";
  * The external-service catalogue: every service equin calls, contributed by
  * the plugin owning its client (`ExternalService(resend)` in its server
  * barrel). A data list, so every host reads it whole without starting a
- * contributor — the meters collection and the metered client's own check.
+ * contributor — the meters collection, the egress audit. A client itself reads
+ * no list: it works in a process that booted nothing (a CLI command), and that
+ * its service is listed is the check `billing:client-in-catalogue`'s.
  */
 export const ExternalService = defineServerContribution<
   ServiceEntry,
@@ -154,18 +156,12 @@ export type ExternalServiceClient<
         ): Promise<MeteredFetchResult>;
       });
 
-/** What a metered call runs on: the database, the network, the clock, the reports, the catalogue. */
+/** What a metered call runs on: the database, the network, the clock, the reports. */
 export interface MeteringDeps {
   db: Db;
   fetch: (request: Request) => Promise<Response>;
   now: () => Date;
   report: (report: ServerReport) => void;
-  /**
-   * The catalogue's service ids. Read from the build's list entries, which
-   * every boot installs; a process that installed none throws here (loud,
-   * never a skipped check).
-   */
-  catalogue: () => readonly string[];
 }
 
 const defaultDeps = (): MeteringDeps => ({
@@ -173,7 +169,6 @@ const defaultDeps = (): MeteringDeps => ({
   fetch: (request) => fetch(request),
   now: () => new Date(),
   report: reportServer,
-  catalogue: () => ExternalService.getContributions().map((e) => e.id),
 });
 
 /**
@@ -182,13 +177,13 @@ const defaultDeps = (): MeteringDeps => ({
  * — and `limits` — `{ meters }` (quotas its client counts, rate limits its
  * pacer charges, quotas read live or by an adapter) or `{ none: why }`. The
  * owning plugin also lists `ExternalService(handle)` in its server
- * contributions — the catalogue.
+ * contributions — the catalogue (check `billing:client-in-catalogue`).
  *
  * A service with an `overage-budget` quota also gives `overageBudget`: the
  * most its billed calls may cost per period, read at each billed call (a
  * setting the user edits).
  *
- * `deps` is for tests (a throwaway database, a fake network, a catalogue).
+ * `deps` is for tests (a throwaway database, a fake network).
  */
 export function defineExternalService<
   const S extends ServiceSpec & {
@@ -293,7 +288,7 @@ export function defineExternalService<
       refused,
       fetch: async (request: Request) => {
         const d = run();
-        await assertCallable(entry, allows, request, d);
+        await assertCallable(entry, allows, request);
         return send(request, d);
       },
     } as unknown as Client;
@@ -315,7 +310,7 @@ export function defineExternalService<
             `[billing] ${entry.id}: no free call "${opts.free}" — declared: ${Object.keys(freeCalls).join(", ") || "none"}`,
           );
         const d = run();
-        await assertCallable(entry, allows, request, d);
+        await assertCallable(entry, allows, request);
         return { ok: true, response: await send(request, d) };
       }
       // The type offers a charge-less fetch only for a service with no
@@ -327,7 +322,7 @@ export function defineExternalService<
         );
       const { charge } = opts;
       const d = run();
-      await assertCallable(entry, allows, request, d);
+      await assertCallable(entry, allows, request);
       const now = d.now();
       const charges: CountedCharge[] = charge.map((c) => {
         const decl = meters[c.meter];
@@ -369,8 +364,7 @@ export function defineExternalService<
 
 /**
  * A call its client refused, or could not judge, before sending anything (a
- * host it does not declare, a service the catalogue lacks, a runtime-hosts
- * check that threw): a bug of the caller's, never the provider's answer — so
+ * host it does not declare, a runtime-hosts check that threw): a bug of the caller's, never the provider's answer — so
  * a caller that reads a failed request as a verdict on the provider (a probe)
  * rethrows this one.
  */
@@ -414,7 +408,6 @@ async function assertCallable(
   entry: ServiceEntry,
   allows: RuntimeHosts["allows"] | null,
   request: Request,
-  deps: MeteringDeps,
 ): Promise<void> {
   const host = new URL(request.url).hostname;
   let allowed: boolean;
@@ -430,10 +423,6 @@ async function assertCallable(
   if (!allowed)
     throw new CallNotSentError(
       `[billing] ${entry.id} calls ${host}, which it does not declare (hosts: ${entry.runtimeHosts ?? entry.hosts.join(", ")})`,
-    );
-  if (!deps.catalogue().includes(entry.id))
-    throw new CallNotSentError(
-      `[billing] ${entry.id} is called but no plugin contributes it to the catalogue: list ExternalService(<its handle>) in the owning plugin's server contributions`,
     );
 }
 

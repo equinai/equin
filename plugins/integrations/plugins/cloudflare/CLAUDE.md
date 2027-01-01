@@ -57,6 +57,7 @@ purge on every ship).
   - Exports (values):
     - `CLOUDFLARE_API_BASE`
     - `CloudflareApiError`
+    - `CloudflareTokenTooWideError`
     - `listZones`
     - `purgeCacheTags`
     - `readCacheRules`

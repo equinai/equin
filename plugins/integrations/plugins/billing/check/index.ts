@@ -1,10 +1,15 @@
 import { join } from "node:path";
 import type { Check } from "@plugins/framework/plugins/tooling/core";
-import { grepCode } from "@plugins/framework/plugins/tooling/plugins/checks/core";
+import {
+  grepCode,
+  listCandidateSources,
+  sourceAnalysis,
+} from "@plugins/framework/plugins/tooling/plugins/checks/core";
 import { pluginDirOfRepoPath } from "@plugins/framework/plugins/plugin-id/core";
 import { getWorktreeRoot } from "@plugins/infra/plugins/spawn/core";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { judgeExternalService } from "./internal/auth-services";
+import { unlistedClients } from "./internal/clients";
 import { catalogueEntries, LIST_ENTRIES_FILE } from "../core";
 import {
   catalogueHosts,
@@ -197,8 +202,36 @@ const authProviderService: Check = {
   },
 };
 
+// No flaw: a handle cannot list itself (contributions are its plugin's barrel),
+// and whether it is listed is a fact of the source. It is settled here, not at
+// each call: the client once read the catalogue before sending, so it refused
+// every call in a process that installs no list entries — a CLI command — and
+// the first deploy to call Cloudflare through it failed (drun-1798839698-lsvypz).
+const clientInCatalogue: Check = {
+  id: "billing:client-in-catalogue",
+  description:
+    "Every service client (`const x = defineExternalService(…)`) is listed as `ExternalService(x)` in a plugin's server/ or machine/ barrel — so every service equin calls is in the external-service catalogue",
+  inputKeyed: true,
+  async run(ctx) {
+    const root = await getWorktreeRoot();
+    const offenders = await unlistedClients(
+      (await import("typescript")).default,
+      await sourceAnalysis(ctx),
+      (grepArg) => listCandidateSources({ root, grepArg }),
+      (rel) => !NOT_SHIPPED.test(rel),
+    );
+    if (offenders.length === 0) return { ok: true };
+    return {
+      ok: false,
+      message: `${offenders.length} service client(s) missing from the external-service catalogue, or unreadable:\n    ${offenders.join("\n    ")}`,
+      hint: "Bind the client to a const and list `ExternalService(<it>)` in the contributions of its plugin's server/index.ts (or machine/index.ts).",
+    };
+  },
+};
+
 export default [
   noUndeclaredHost,
   noContentFetchToService,
   authProviderService,
+  clientInCatalogue,
 ] satisfies Check[];

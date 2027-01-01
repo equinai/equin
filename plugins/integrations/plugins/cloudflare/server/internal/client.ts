@@ -34,6 +34,16 @@ export class CloudflareApiError extends Error {
   }
 }
 
+/** A token that reads more zones than one page holds: scope it down. */
+export class CloudflareTokenTooWideError extends Error {
+  constructor() {
+    super(
+      `This Cloudflare token can read ${ZONES_PAGE} or more zones; scope it to the zones it deploys (Zone Resources → Specific zone).`,
+    );
+    this.name = "CloudflareTokenTooWideError";
+  }
+}
+
 /**
  * One Cloudflare call with a bearer token, its `result` parsed with `schema`.
  *
@@ -129,9 +139,7 @@ export async function listZones(token: string): Promise<CloudflareZone[]> {
     z.array(ZoneSchema),
   );
   if (zones.length >= ZONES_PAGE) {
-    throw new Error(
-      `This Cloudflare token can read ${ZONES_PAGE} or more zones; scope it to the zones it deploys (Zone Resources → Specific zone).`,
-    );
+    throw new CloudflareTokenTooWideError();
   }
   return zones;
 }

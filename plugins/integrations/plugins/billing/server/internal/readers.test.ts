@@ -343,7 +343,6 @@ describe("a paid service read back by a live meter", () => {
           sent.push(r);
           return new Response("ok");
         },
-        catalogue: () => ["acme-api"],
       },
     );
     const res = await s.fetch(new Request("https://img.cdn.acme.dev/x.png"));

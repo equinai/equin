@@ -5,6 +5,7 @@ import { cloudflareDnsService, cloudflareService } from "./internal/service";
 export {
   CLOUDFLARE_API_BASE,
   CloudflareApiError,
+  CloudflareTokenTooWideError,
   listZones,
   purgeCacheTags,
   readCacheRules,

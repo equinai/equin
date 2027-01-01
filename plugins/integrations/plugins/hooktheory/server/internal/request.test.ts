@@ -1,14 +1,4 @@
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  mock,
-} from "bun:test";
-import { installServiceCatalogue } from "@plugins/integrations/plugins/billing/server/testing";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import {
   setEnv,
   unsetEnv,
@@ -26,7 +16,6 @@ import {
   UNKNOWN_SECTION_400_JSON,
 } from "../../core/testing";
 import { hooktheoryErrorText } from "./request";
-import { hooktheoryService } from "./service";
 
 describe("hooktheoryErrorText", () => {
   it("returns the message of Hooktheory's JSON envelope", () => {
@@ -123,14 +112,6 @@ const SIGNED_IN = {
   scopes: [],
   identity: { accountId: "primary", displayName: "someone" },
 };
-
-// The client checks its service is in the catalogue: a headless test boots
-// none, so it installs the one it sends through.
-let uninstallCatalogue: () => void;
-beforeAll(() => {
-  uninstallCatalogue = installServiceCatalogue([hooktheoryService]);
-});
-afterAll(() => uninstallCatalogue());
 
 // The gateway the token bridge is asked through (`servedGatewayPort`): a test
 // process runs under none, so it names one — the stubbed fetch answers any.
