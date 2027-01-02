@@ -144,18 +144,19 @@ instead of at boot (5).
     - `ConfigNavSlots.Field` → `AutoMergedNavField`
     - `ConfigNavSlots.Field` → `AutoMergeReviewedNavField`
     - `ConfigNavSlots.Notice` → `AutoMergeNavNotice`
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 32 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `config_v2/settings` ×4
     - `infra/endpoints` ×3
     - `network/live/live-state` ×3
     - `primitives/css/ui-kit` ×3
+    - `primitives/css/fill` ×2
     - `primitives/virtual-rows/row-fold` ×2
     - `shell/notifications` ×2
     - `audience/developer-mark.DeveloperMark`
     - `audience.useAudience`
     - `config_v2.useConfigRegistrations`
     - `network/live.useLive`
-    - `primitives/css/fill.Fill`
+    - `primitives/css/grid.Grid`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/script-var.defineScriptVar`
     - `primitives/css/scroll.Scroll`

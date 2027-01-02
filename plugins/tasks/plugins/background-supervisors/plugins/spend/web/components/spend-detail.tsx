@@ -30,6 +30,8 @@ import {
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
@@ -155,9 +157,9 @@ function SpendRowBody({ row }: { row: SpendRow }): ReactElement {
   const color = partColor(part, index);
   const share = shareOf(part.costUsd, total);
   return (
-    <span className="sp-row">
+    <Line as="span" className="sp-row">
       <i className="sp-sw" style={{ background: color }} />
-      <span className="sp-nm">
+      <Fill as="span" className="sp-nm">
         <span className="t" title={row.name}>
           <span
             className={cn(
@@ -176,7 +178,7 @@ function SpendRowBody({ row }: { row: SpendRow }): ReactElement {
             {subOf(part)}
           </span>
         ) : null}
-      </span>
+      </Fill>
       <span className="sp-share bg-foreground/10">
         <i style={{ width: `${share * 100}%`, background: color }} />
       </span>
@@ -189,7 +191,7 @@ function SpendRowBody({ row }: { row: SpendRow }): ReactElement {
       <span className="sp-go text-faint-foreground">
         {drills(part) ? <Icon icon={chevronIcon} className="size-3.5" /> : null}
       </span>
-    </span>
+    </Line>
   );
 }
 

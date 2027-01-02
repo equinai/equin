@@ -104,11 +104,10 @@ export default [
     rule: "hover-reveal-safety/no-hand-hover-reveal",
     paths: [
       "plugins/conversation-view/plugins/dependent-count/web/components/dependent-count-item-chip.tsx",
-      "plugins/conversation-view/plugins/jsonl-viewer/plugins/file-path/web/components/file-path.tsx",
     ],
     kind: "debt",
-    task: "task-1797265994-5ifrxy",
+    task: "task-1798849740-405pv6",
     reason:
-      "Hand-built hover reveal (hidden at rest, shown on hover) that primitives/hover-reveal draws; not yet moved onto it.",
+      "The chip widens from a count to 'N blocked' on hover; hover-reveal's targets keep their width at rest.",
   },
 ] satisfies Exemptions;

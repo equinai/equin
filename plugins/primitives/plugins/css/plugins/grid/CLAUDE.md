@@ -83,7 +83,7 @@ A class, not a wrapper: a wrapper would be the grid item instead.
     - `Grid`
     - `gridFullRowClass`
 - Cross-plugin:
-  - Imported by: 53 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 54 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×24
     - `primitives` ×9
     - `conversations` ×4
@@ -91,6 +91,7 @@ A class, not a wrapper: a wrapper would be the grid item instead.
     - `stats` ×3
     - `ui` ×3
     - `tasks` ×2
+    - `config_v2/auto-merge`
     - `infra/claude-cli`
     - `page/formatting/color`
     - `screenshot`

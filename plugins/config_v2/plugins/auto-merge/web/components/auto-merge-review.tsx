@@ -11,7 +11,11 @@ import {
   cn,
   ControlSizeProvider,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import {
+  Fill,
+  fillClasses,
+} from "@plugins/primitives/plugins/css/plugins/fill/web";
+import { Grid } from "@plugins/primitives/plugins/css/plugins/grid/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
@@ -42,11 +46,11 @@ import {
 import { useAnnounceRefused } from "./undo-refused";
 import "./auto-merge-review.css";
 
-/** The diff's column count: the grid's own min-width and every row's track list. */
+/** The diff's column count: the grid's own min-width. */
 const amrColumnsVar = defineScriptVar({
   name: "--amr-n",
   reach: "subtree",
-  why: "the grid's rows (.amr-row, .amr-colhead, .amr-chead) lay out their columns from it",
+  why: "the grid (.amr-grid) is at least this many columns wide",
 });
 
 /** A row's nesting depth: the indent of its cells. */
@@ -301,12 +305,13 @@ export function AutoMergeReview({
       <div className="amr-diff">
         <Scroll axis="x">
           <div className="amr-grid" style={amrColumnsVar.style(cols.length)}>
-            <div className="amr-colhead">
-              <div />
+            <Columns className="amr-colhead" gutter={<Gutter />}>
               {cols.map((c) => (
-                <div key={c.side}>{COLUMN_LABELS[c.side]}</div>
+                <div key={c.side} className="amr-colh">
+                  {COLUMN_LABELS[c.side]}
+                </div>
               ))}
-            </div>
+            </Columns>
             {rows.length === 0 && (
               <div className="amr-empty">Nothing in your file changed.</div>
             )}
@@ -347,6 +352,29 @@ export function AutoMergeReview({
 }
 
 const rowKey = (row: ReviewRow) => row.key;
+
+/** An empty gutter: a head's, which folds nothing. */
+const Gutter = () => <div className="amr-gutter" />;
+
+/** One row of the diff: the gutter, then an equal column per side. */
+function Columns({
+  className,
+  gutter,
+  children,
+}: {
+  className: string;
+  gutter: ReactNode;
+  children: readonly ReactNode[];
+}) {
+  return (
+    <Stack direction="row" gap="none" className={className}>
+      {gutter}
+      <Grid cols={children.length} gap="none" className={fillClasses("x")}>
+        {children}
+      </Grid>
+    </Stack>
+  );
+}
 
 const Chevron = () => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
@@ -455,12 +483,13 @@ function ConflictHead({
         </span>
       </div>
       <ControlSizeProvider size="xs">
-        <div className="amr-chead">
-          <div />
+        <Columns className="amr-chead" gutter={<Gutter />}>
           {cols.map((col) => (
-            <div key={col.side}>{cell(col)}</div>
+            <div key={col.side} className="amr-cheadc">
+              {cell(col)}
+            </div>
           ))}
-        </div>
+        </Columns>
       </ControlSizeProvider>
     </div>
   );
@@ -479,7 +508,7 @@ function DiffRow({
   const depth = amrDepthVar.style(row.depth);
   const t = row.toggle;
   return (
-    <div
+    <Columns
       className={cn(
         "amr-row",
         row.text && "is-text",
@@ -487,20 +516,26 @@ function DiffRow({
         row.conflictRow && "is-conf",
         row.conflictEnd && "is-confend",
       )}
+      gutter={
+        <div
+          className={cn(
+            "amr-gutter amr-g",
+            t && "is-tog",
+            t && !t.open && "is-closed",
+          )}
+          onClick={t ? () => toggle(t.id, !t.open) : undefined}
+          {...(t ? trigger : {})}
+          role={t ? "button" : undefined}
+          aria-label={t ? (t.open ? "Collapse" : "Expand") : undefined}
+        >
+          {t && <Chevron />}
+        </div>
+      }
     >
-      <div
-        className={cn("amr-g", t && "is-tog", t && !t.open && "is-closed")}
-        onClick={t ? () => toggle(t.id, !t.open) : undefined}
-        {...(t ? trigger : {})}
-        role={t ? "button" : undefined}
-        aria-label={t ? (t.open ? "Collapse" : "Expand") : undefined}
-      >
-        {t && <Chevron />}
-      </div>
       {row.cells.map((c, ci) => (
         <Cell key={ci} cell={c} style={depth} label={row.label} />
       ))}
-    </div>
+    </Columns>
   );
 }
 

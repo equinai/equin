@@ -7,6 +7,11 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  hoverRevealClass,
+  hoverRevealGroup,
+  hoverRevealTarget,
+} from "@plugins/primitives/plugins/hover-reveal/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
@@ -58,6 +63,8 @@ interface WindowTabStripProps {
   windowId: string;
   /** The window's current size — a tear-off opens at it. */
   windowSize: { w: number; h: number };
+  /** The titlebar's own hover reveal (`useHoverReveal`): shows the new-tab button. */
+  titlebarRevealed: boolean;
   members: WindowMember[];
   activeTabId: string;
   /** Whether the window is the focused one (its shown chip reads stronger). */
@@ -199,6 +206,7 @@ function createDropResolver(
 export function WindowTabStrip({
   windowId,
   windowSize,
+  titlebarRevealed,
   members,
   activeTabId,
   focused,
@@ -407,7 +415,8 @@ export function WindowTabStrip({
               onSelect(member.tabId);
             }}
             className={cn(
-              "group/tab text-control cursor-default",
+              hoverRevealGroup,
+              "text-control cursor-default",
               active
                 ? cn(
                     "font-[550]",
@@ -446,7 +455,7 @@ export function WindowTabStrip({
                 "text-faint-foreground hover:bg-hover-fill hover:text-foreground",
                 active && !single
                   ? "opacity-100"
-                  : "pointer-events-none opacity-0 group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 touch:opacity-100 touch:pointer-events-auto",
+                  : [hoverRevealTarget, "transition-none"],
               )}
               style={CHIP_X_STYLE}
             >
@@ -465,7 +474,8 @@ export function WindowTabStrip({
         onClick={onNewTab}
         className={cn(
           rigidClass(),
-          "pointer-events-none text-faint-foreground opacity-0 transition-opacity duration-120 hover:bg-hover-fill hover:text-foreground group-hover/titlebar:pointer-events-auto group-hover/titlebar:opacity-100 touch:pointer-events-auto touch:opacity-100",
+          hoverRevealClass(titlebarRevealed),
+          "text-faint-foreground transition-opacity duration-120 hover:bg-hover-fill hover:text-foreground",
         )}
         style={ADD_STYLE}
       >

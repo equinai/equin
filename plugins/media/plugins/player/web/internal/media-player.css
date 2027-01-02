@@ -204,6 +204,8 @@ html[data-pip] .mp-fs {
 .mp-hovered {
   background: color-mix(in oklab, var(--fg-tint) 22%, transparent);
   opacity: 0;
+  /* Drawn for the eye: the bar under it takes the pointer. */
+  pointer-events: none;
 }
 .mp-seek:hover .mp-hovered {
   opacity: 1;

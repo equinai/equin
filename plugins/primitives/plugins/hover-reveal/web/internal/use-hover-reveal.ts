@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FocusEvent } from "react";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { shownOnTouch } from "./group-reveal";
 
 /**
@@ -32,6 +33,26 @@ export function useHoverReveal(): {
   };
 } {
   const [revealed, setRevealed] = useState(false);
+  // The group while keyboard focus is inside it. A focused control that is
+  // removed (Enter on a tab's own ×) leaves without an `onBlur`: React mutes
+  // its events while it commits. So while focus is inside, a removal that took
+  // it away ends the reveal, unless the pointer still holds it.
+  const [focusedGroup, setFocusedGroup] = useState<Element | null>(null);
+  useEffect(() => {
+    if (!focusedGroup) return;
+    return watchMutations(
+      focusedGroup,
+      { childList: true, subtree: true },
+      () => {
+        if (focusedGroup.contains(document.activeElement)) return;
+        const hovered = focusedGroup.matches(":hover");
+        return () => {
+          setFocusedGroup(null);
+          if (!hovered) setRevealed(false);
+        };
+      },
+    );
+  }, [focusedGroup]);
   return {
     revealed,
     groupProps: {
@@ -42,12 +63,15 @@ export function useHoverReveal(): {
       // descendant, and a plain click inside the container would otherwise pin
       // the affordance open once the pointer left.
       onFocus: (e: FocusEvent) => {
-        if ((e.target as Element).matches(":focus-visible")) setRevealed(true);
+        if (!(e.target as Element).matches(":focus-visible")) return;
+        setRevealed(true);
+        setFocusedGroup(e.currentTarget);
       },
       onBlur: (e: FocusEvent) => {
         // Keep revealed while focus moves between controls inside the group.
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
-          setRevealed(false);
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        setRevealed(false);
+        setFocusedGroup(null);
       },
     },
   };

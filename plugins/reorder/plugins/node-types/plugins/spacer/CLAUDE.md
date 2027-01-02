@@ -15,6 +15,7 @@ editor surfaces it in the insert popover. Contributes one
   - Contributes: `ReorderNodes.NodeType` "spacer"
   - Uses:
     - `primitives/css/ui-kit.cn`
+    - `primitives/hover-reveal.hoverRevealGroup`
     - `primitives/sortable-list/deferred-item.DeferredSortableItem`
     - `reorder/node-types.RemoveNodeButton`
     - `reorder/node-types.ReorderNodes`

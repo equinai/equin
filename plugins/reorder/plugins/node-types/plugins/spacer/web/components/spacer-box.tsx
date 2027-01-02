@@ -1,4 +1,5 @@
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { hoverRevealGroup } from "@plugins/primitives/plugins/hover-reveal/web";
 import { DeferredSortableItem } from "@plugins/primitives/plugins/sortable-list/plugins/deferred-item/web";
 import { RemoveNodeButton } from "@plugins/reorder/plugins/node-types/web";
 
@@ -35,7 +36,8 @@ export function SpacerBox({
         <div
           // eslint-disable-next-line layout/no-adhoc-layout -- draggable flex-grow spacer placeholder with drag chrome
           className={cn(
-            "group relative flex control-min-sm min-w-8 flex-1 cursor-grab items-center justify-center rounded-md border border-dashed border-muted-foreground/40 px-sm",
+            hoverRevealGroup,
+            "relative flex control-min-sm min-w-8 flex-1 cursor-grab items-center justify-center rounded-md border border-dashed border-muted-foreground/40 px-sm",
             isDragging && "opacity-40",
           )}
         >

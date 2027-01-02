@@ -4,6 +4,10 @@ import {
   useCollapsible,
 } from "@plugins/primitives/plugins/collapsible/web";
 import { CopyButton } from "@plugins/primitives/plugins/copy-to-clipboard/web";
+import {
+  hoverRevealClass,
+  useHoverReveal,
+} from "@plugins/primitives/plugins/hover-reveal/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { STATUS_TONE_TEXT } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
 import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
@@ -78,6 +82,7 @@ export function ReviewFileRow({
     open: expanded,
     onOpenChange: onToggle,
   });
+  const { revealed, groupProps } = useHoverReveal();
   const level = getFileWarningLevel(
     file.path,
     config.safePaths.map((p) => p.path),
@@ -102,7 +107,7 @@ export function ReviewFileRow({
           <Badge {...gitStatusBadge(file.status)} className={rigidClass()}>
             {STATUS_LABEL[file.status]}
           </Badge>
-          <Fill as="span" className="group/path truncate">
+          <Fill as="span" {...groupProps} className="truncate">
             {from && (
               <>
                 <span className="text-muted-foreground line-through">
@@ -117,7 +122,10 @@ export function ReviewFileRow({
               text={file.path}
               tooltip="Copy path"
               aspect="inline"
-              className="text-muted-foreground opacity-0 pointer-events-none transition-opacity hover:text-foreground group-hover/path:opacity-100 group-hover/path:pointer-events-auto touch:opacity-100 touch:pointer-events-auto"
+              className={cn(
+                hoverRevealClass(revealed),
+                "text-muted-foreground hover:text-foreground",
+              )}
               onClick={(e) => e.stopPropagation()}
             />
           </Fill>

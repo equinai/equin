@@ -1,4 +1,8 @@
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  hoverRevealGroup,
+  hoverRevealTarget,
+} from "@plugins/primitives/plugins/hover-reveal/web";
 import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { rowOrStale, useLive } from "@plugins/network/plugins/live/web";
@@ -93,7 +97,8 @@ function AttemptSection({
                 as="li"
                 key={c.id}
                 className={cn(
-                  "group rounded-md",
+                  hoverRevealGroup,
+                  "rounded-md",
                   isActive ? "bg-accent" : "hover:bg-accent",
                 )}
               >
@@ -114,7 +119,8 @@ function AttemptSection({
                 {convInstanceId !== undefined && !isActive && (
                   <Line
                     className={cn(
-                      "pr-xs opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto touch:opacity-100 touch:pointer-events-auto",
+                      hoverRevealTarget,
+                      "pr-xs transition-none",
                       rigidClass(),
                     )}
                   >

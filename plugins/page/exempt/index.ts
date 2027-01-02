@@ -16,8 +16,8 @@ export default [
       "plugins/container/web/components/container-corner-label.tsx",
     ],
     kind: "debt",
-    task: "task-1797265997-1oi9sh",
+    task: "task-1798849740-405pv6",
     reason:
-      "Hand-built hover reveal (hidden at rest, shown on hover) that primitives/hover-reveal draws; not yet moved onto it.",
+      "Two reveals hover-reveal doesn't draw. The rail shows at 60%, and on touch only beside the block holding the caret, where every hover-reveal target shows. A card's corner name answers to the card's frame, drawn by another plugin around blocks with hover-reveal targets of their own: the primitive's one shared group would show theirs too.",
   },
 ] satisfies Exemptions;

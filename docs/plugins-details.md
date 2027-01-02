@@ -5834,9 +5834,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by: `apps/desktop/wallpaper`
       - Exemptions:
-        - Exempts itself from:
-          - `surface-parts/no-spacing-in-feature` — `.` (debt)
-          - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/windows/web/components/window-tab-strip.tsx`, `plugins/shelf/web/components/pager.tsx`, `plugins/shelf/web/components/peek-thumbs.tsx` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`fullscreen-budget`** — The desktop.fullscreen-budget job: after each of main's successful builds, measures the elements the desktop ↔ full screen switch restyles (enter and exit, one window and four, on the demo's seeded data) and files an interaction-budget report naming the commit range when a case is over budget.
           - Machine:
@@ -5915,13 +5913,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`shelf`** — The desktop's bottom shelf: a centred dock with the launcher button, the pinned apps and the running ones (grouped per app, with window pips, hover thumbnails and a right-click app menu), and the tray — the pager's mini-desktops with their desktop previews, the overview button and the clock. Reserves the desktop's bottom work area and is where windows minimise to.
           - Web:
             - Contributes: `Desktop.Overlay` "Desktop overlay" → `Shelf`
-            - Uses: 47 symbols — full list in [`plugins/apps/plugins/desktop/plugins/shelf/REFERENCE.md`](../plugins/apps/plugins/desktop/plugins/shelf/REFERENCE.md)
+            - Uses: 49 symbols — full list in [`plugins/apps/plugins/desktop/plugins/shelf/REFERENCE.md`](../plugins/apps/plugins/desktop/plugins/shelf/REFERENCE.md)
               - `apps/desktop/windows` ×14
               - `primitives/css/ui-kit` ×4
+              - `primitives/hover-reveal` ×4
               - `apps-core` ×3
               - `apps-core/tabs` ×2
               - `config_v2` ×2
-              - `primitives/hover-reveal` ×2
               - `primitives/overlay/cursor-menu` ×2
               - `primitives/sortable-list` ×2
               - `apps/desktop/launcher.toggleLauncher`
@@ -6219,10 +6217,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Shortcuts.Shortcut` "floating.toggle-pin (ctrl+alt+p)"
               - `Shortcuts.Shortcut` "floating.window-to-next-desktop (ctrl+alt+shift+pagedown)"
               - `Shortcuts.Shortcut` "floating.window-to-prev-desktop (ctrl+alt+shift+pageup)"
-            - Uses: 54 symbols — full list in [`plugins/apps/plugins/desktop/plugins/windows/REFERENCE.md`](../plugins/apps/plugins/desktop/plugins/windows/REFERENCE.md)
+            - Uses: 58 symbols — full list in [`plugins/apps/plugins/desktop/plugins/windows/REFERENCE.md`](../plugins/apps/plugins/desktop/plugins/windows/REFERENCE.md)
               - `primitives/css/ui-kit` ×9
               - `apps-core/surface` ×4
               - `apps/desktop/shell` ×4
+              - `primitives/hover-reveal` ×4
               - `apps-core/tabs` ×3
               - `apps/desktop/wallpaper` ×3
               - `hints` ×3
@@ -24843,7 +24842,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `relocate:moved-plugins-unnamed` — `core/internal/merge/merge-corpus.json` (sanctioned)
       - `surface-parts/no-spacing-in-feature` — `plugins/auto-merge/web/components/auto-merge-banner.tsx`, `plugins/auto-merge/web/components/auto-merge-nav.tsx`, `plugins/config-link/web/components/config-popover-header.tsx`, `plugins/settings/exhibits/internal/field-gallery.tsx`, `plugins/settings/web/components/config-detail.tsx`, `plugins/settings/web/components/conflict-diff.tsx`, `plugins/settings/web/components/invalid-diff.tsx` (debt)
       - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
-      - `css:no-hand-built-shape:grid` — `plugins/auto-merge/web/components/auto-merge-review.css` (debt)
   - Test helpers:
     - Server: `@plugins/config_v2/server/testing`
       - `diskConfigGitLayer` — The committed config layer a browser host bundles (`config_v2/bundled-layer`, which reads it through `import.meta.glob`), provided from the same files read off disk: for a suite booting a portable graph without the computer.
@@ -24859,18 +24857,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ConfigNavSlots.Field` → `AutoMergedNavField`
           - `ConfigNavSlots.Field` → `AutoMergeReviewedNavField`
           - `ConfigNavSlots.Notice` → `AutoMergeNavNotice`
-        - Uses: 30 symbols — full list in [`plugins/config_v2/plugins/auto-merge/REFERENCE.md`](../plugins/config_v2/plugins/auto-merge/REFERENCE.md)
+        - Uses: 32 symbols — full list in [`plugins/config_v2/plugins/auto-merge/REFERENCE.md`](../plugins/config_v2/plugins/auto-merge/REFERENCE.md)
           - `config_v2/settings` ×4
           - `infra/endpoints` ×3
           - `network/live/live-state` ×3
           - `primitives/css/ui-kit` ×3
+          - `primitives/css/fill` ×2
           - `primitives/virtual-rows/row-fold` ×2
           - `shell/notifications` ×2
           - `audience/developer-mark.DeveloperMark`
           - `audience.useAudience`
           - `config_v2.useConfigRegistrations`
           - `network/live.useLive`
-          - `primitives/css/fill.Fill`
+          - `primitives/css/grid.Grid`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/script-var.defineScriptVar`
           - `primitives/css/scroll.Scroll`
@@ -25574,7 +25573,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ids:pk-declared` — `server/internal/tables-turn-completed-event.ts` (debt)
       - `boundaries/no-platform-api` — `server/internal/lifecycle.ts`, `server/internal/locate-cut.ts`, `server/internal/status-reconciler.ts` (debt)
       - `surface-parts/no-spacing-in-feature` — `plugins/agent-thread/web/components/agent-thread-view.tsx`, `plugins/agent-thread/web/components/agent-thread.tsx`, `plugins/agent-thread/web/components/composer.tsx`, `plugins/agents/web/components/system-folder.tsx`, `plugins/agents/web/panes.tsx`, `plugins/before-after/web/components/artifacts-section.tsx`, `plugins/before-after/web/components/full-screen.tsx`, `plugins/before-after/web/components/pair-viewer.tsx`, `plugins/before-after/web/components/tool-view.tsx`, `plugins/before-after/web/panes.tsx`, `plugins/conversation-preprompt/web/components/preprompt-chip.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/screenshot/web/components/screenshot-section.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/skill/web/components/skill-section.tsx`, `plugins/conversation-view/plugins/artifacts/web/components/artifact-section.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-chip.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-graph-body.tsx`, `plugins/conversation-view/plugins/dependencies/web/components/dep-section.tsx`, `plugins/conversation-view/plugins/header/web/components/header-chip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/assistant-text/web/components/assistant-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/web/components/collapsible-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/compaction/web/components/compaction-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/preprompt/web/components/preprompt-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/request-shape/web/components/request-shape-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/subagents/web/components/subagent-pane-body.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/summary/web/components/summary-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-report-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/ask-user-question/web/components/option-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/bash/web/components/bash-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/flag-raise/web/components/flag-raise-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/backlog-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/list-agents-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/task-tree-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/search-tools/web/components/search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/send-message/web/components/send-message-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/web/components/task-progress-overlay.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/web-search/web/components/web-search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-graph.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-node-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/hook-band.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/tool-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/plugins/context/web/components/context-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/web/components/transcript-stats-strip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-image/web/components/user-image-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-text/web/components/user-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/echo-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/jsonl-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/pending-content-indicator.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/transcript-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/turn-section.tsx`, `plugins/conversation-view/plugins/markdown-extensions/web/internal/code-enhancer.tsx`, `plugins/conversation-view/plugins/pending-turn/web/components/pending-turn-card.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip-bar.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip.tsx`, `plugins/conversation-view/plugins/running-agents/web/components/running-agents-band.tsx`, `plugins/conversation-view/plugins/status/web/components/stuck-turn-notice.tsx`, `plugins/conversation-view/plugins/turn-summary/web/components/turn-summary-card.tsx`, `plugins/conversation-view/plugins/user-message/web/components/user-message.tsx`, `plugins/conversation-view/web/components/conversation-view.tsx`, `plugins/conversations-view/plugins/data-view/web/components/conversations-sidebar-data-view.tsx`, `plugins/launch-timeline/web/internal/launches-section.tsx`, `plugins/prompt-snippets/web/components/snippet-editor.tsx`, `plugins/recover/web/components/recovery-view.tsx`, `plugins/runtime-sdk/web/components/account-head.tsx`, `plugins/runtime-sdk/web/components/claude-account-foot.tsx`, `plugins/runtime-sdk/web/components/claude-accounts.tsx`, `plugins/runtime-sdk/web/components/error-stopped.tsx`, `plugins/summary/web/components/summary-pane.tsx` (debt)
-      - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/conversation-view/plugins/dependent-count/web/components/dependent-count-item-chip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/file-path/web/components/file-path.tsx` (debt)
+      - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/conversation-view/plugins/dependent-count/web/components/dependent-count-item-chip.tsx` (debt)
   - Plugins:
     - **`agent-launch`** — What every app-launched agent starts with, whatever runtime hosts it: the agent process's allowlisted environment (the env -i wrapper, the values it delivers, its PATH and login shell — agentSessionLaunch), the fixed CLI settings, the policy every runtime launches with (the agent-policy guards and deny rules, the compaction hook) and the one merge of the launch's settings fragments.
       - Cross-plugin:
@@ -28491,6 +28490,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/line.Line`
                   - `primitives/css/text.Text`
                   - `primitives/css/yield.yieldClass`
+                  - `primitives/hover-reveal.hoverRevealClass`
+                  - `primitives/hover-reveal.useHoverReveal`
                   - `primitives/link-gesture.activationProps`
                   - `primitives/loading.Loading`
                   - `primitives/pane.useOpenPane`
@@ -45198,18 +45199,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`hover-reveal-safety`** — hover-reveal-safety lint rule: no-uncoupled-hover-reveal
               - Exemptions:
                 - Exempted by:
-                  - `apps/desktop` (3 debt)
                   - `apps/plugin-studio` (2 debt)
                   - `apps/sonata` (1 debt)
-                  - `conversations` (2 debt)
+                  - `conversations` (1 debt)
                   - `page` (2 debt)
                   - `primitives` (0 debt)
                   - `primitives/data-view/list` (0 debt)
                   - `primitives/multi-select` (0 debt)
                   - `primitives/row-actions` (0 debt)
-                  - `reorder` (2 debt)
-                  - `review` (2 debt)
-                  - `tasks` (1 debt)
                   - `ui` (0 debt)
             - **`icon-safety`** — icon-safety lint rules: no-lucide-react
             - **`import-scan-safety`** — import-scan-safety lint rule: no-adhoc-import-scan
@@ -45775,7 +45772,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Shortcuts.Shortcut` "hints.tour-back (ArrowLeft)"
       - `Shortcuts.Shortcut` "hints.tour-end (Escape)"
       - `Shortcuts.Shortcut` "hints.tour-next (ArrowRight)"
-    - Uses: 39 symbols — full list in [`plugins/hints/REFERENCE.md`](../plugins/hints/REFERENCE.md)
+    - Uses: 40 symbols — full list in [`plugins/hints/REFERENCE.md`](../plugins/hints/REFERENCE.md)
       - `primitives/css/ui-kit` ×4
       - `network/live/live-state` ×3
       - `primitives/dom/element-size` ×3
@@ -45790,6 +45787,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives/css/fill.Fill`
       - `primitives/css/grow.growClass`
       - `primitives/css/script-var.defineScriptVar`
+      - `primitives/css/spacing.Stack`
       - `primitives/css/text.Text`
       - `primitives/css/theme-boundary.Theme`
       - `primitives/css/viewport-overlay.ViewportOverlay`
@@ -45939,7 +45937,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `surface-parts/no-spacing-in-feature` — `.` (debt)
       - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
-      - `css:no-hand-built-shape:grid` — `web/components/hints.css` (debt)
   - Plugins:
     - **`ask`** — Ask equin, web half: the ? menu's entry (Ask equin how to… / Back to your question) and the same entry as an icon in the Wish popover's header, and the AskHost at Core.Root — a draggable card in the chrome's theme (a developer-only Agent instructions header action opening the Ask equin config) holding one threaded conversation with the help agent (AgentThread; a filed task shows as its live status and title, opening in the Agent Manager), above every tab so it follows the user across apps: suggested questions and a first-question box when empty (the first send attaches the focused app, route, tab title and the page outline), minimized to a pill with the step it is on and an unseen dot, its position kept edge-anchored and snapped only near a corner — the card the browser tab's own (a reload keeps it, another tab never takes its run back). A reply sent from another page carries that page (a <page-context> token after the words, drawn as a chip naming the page). Registers the Ask equin config with both model pickers. Ask equin, server half: the help agent's reserved ask_file_task tool (a task with no folder or dependency edges, in the default worktree workspace, filed under Wishes and armed with the configured model so it launches at once), and the Ask equin config (the answering model, the filed tasks' model, the help agent's whole prompt as an editable template).
       - Web:
@@ -55793,7 +55790,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `react-compiler:no-silent-skips` — `web/components/media-player.tsx` (debt)
           - `surface-parts/no-spacing-in-feature` — `.` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
-          - `css:no-hand-built-shape:hover-reveal` — `web/internal/media-player.css` (debt)
     - **`speech`** — The local speech host, page half. useSpeechSetup(engine): whether the engine's dependencies are installed (pushed live from deps.states) and install() — the user's opt-in, which downloads them once per machine. useSpeechSession({ engine, onFinal }): one speech-to-text session — start() opens the microphone (an AudioWorklet, resampled to 16 kHz PCM) and the session's one-shot socket (a session lost before it listens is an error; one whose link drops later — a backend restart — opens one new session on the same microphone, its draft kept and what was said meanwhile held, the state saying reconnecting), settled text goes to onFinal, settle() makes everything said so far final while listening goes on, with a turn engine judge(from) answers whether the turn since that sample sounds finished (Smart Turn, on-device), stop() waits for the last words. useSpeakSession({ voice, onPlayed }): one text-to-speech session in a catalogue voice — start() (in the user's gesture) opens playback at the voice's rate and the one-shot socket (a link dropped after ready opens one new session on the same playback: whole sentences play on, the rest is said again from its start), say(text) queues one sentence and returns its id, each played as the voice makes it with a pause between sentences; the state says which sentence is playing, how far, what waits, and when the voice stalls (generating slower than it speaks); stop() silences at once and says what was heard; duck(on) turns it down while a caller decides whether the user is talking; end() says the rest, then closes. Nothing loads or connects before start(). usePreferredVoice(language): the user's voice for a language (the speechVoiceConfig setting, Settings → Config) and pick(id) to change it. usePreferredPace(): the pace replies are played at (the pace field of speechVoiceConfig), passed to useSpeakSession({ pace }) — speech time-stretched at its pitch, pauses shortened alike, heard from the next sentence on. Registers the preferred voice per language (speechVoiceConfig) and the speaking pace (the pace field of speechVoiceConfig) for Settings → Config, and lists the huggingface-models download service (the speech engines' pinned models) in the external-service catalogue.
       - Web:
         - Contributes: `ConfigV2.WebRegister` "config"
@@ -65250,12 +65246,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Fill`
               - `fillClasses`
           - Cross-plugin:
-            - Imported by: 230 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
+            - Imported by: 231 plugins — full list in [`plugins/primitives/plugins/css/plugins/fill/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/fill/REFERENCE.md)
               - `apps` ×77
               - `primitives` ×38
               - `conversations` ×29
               - `debug` ×18
-              - `tasks` ×13
+              - `tasks` ×14
               - `page` ×11
               - `ui` ×9
               - `infra` ×4
@@ -65296,7 +65292,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Grid`
               - `gridFullRowClass`
           - Cross-plugin:
-            - Imported by: 53 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
+            - Imported by: 54 plugins — full list in [`plugins/primitives/plugins/css/plugins/grid/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/grid/REFERENCE.md)
               - `apps` ×24
               - `primitives` ×9
               - `conversations` ×4
@@ -65304,6 +65300,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `stats` ×3
               - `ui` ×3
               - `tasks` ×2
+              - `config_v2/auto-merge`
               - `infra/claude-cli`
               - `page/formatting/color`
               - `screenshot`
@@ -65498,12 +65495,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `LineProps`
             - Exports (values): `Line`
           - Cross-plugin:
-            - Imported by: 169 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
+            - Imported by: 170 plugins — full list in [`plugins/primitives/plugins/css/plugins/line/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/line/REFERENCE.md)
               - `apps` ×59
               - `primitives` ×26
               - `conversations` ×21
               - `debug` ×10
-              - `tasks` ×9
+              - `tasks` ×10
               - `page` ×6
               - `ui` ×6
               - `companions` ×4
@@ -66131,7 +66128,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 547 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 548 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×150
               - `conversations` ×87
               - `primitives` ×63
@@ -66156,12 +66153,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `backup` ×2
               - `code-explorer` ×2
               - `framework` ×2
+              - `hints` ×2
               - `layouts` ×2
               - `map` ×2
               - `music` ×2
               - `screenshot` ×2
               - `search` ×2
-              - `hints/ask`
               - `history/dialog`
               - `network/live/live-state`
               - `reports/launch-fix`
@@ -66889,7 +66886,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×5
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 553 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 554 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×153
               - `primitives` ×124
               - `conversations` ×56
@@ -66902,10 +66899,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `auth` ×11
               - `plugin-meta` ×10
               - `infra` ×8
+              - `reorder` ×6
               - `shell` ×6
               - `build` ×5
               - `config_v2` ×5
-              - `reorder` ×5
               - `review` ×5
               - `companions` ×4
               - `active-data` ×3
@@ -68732,8 +68729,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `watchMutations`
               - `watchPaintedFrames`
           - Cross-plugin:
-            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/after-layout/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/after-layout/REFERENCE.md)
-              - `primitives` ×15
+            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/dom/plugins/after-layout/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/after-layout/REFERENCE.md)
+              - `primitives` ×16
               - `apps` ×2
               - `reorder` ×2
               - `hints`
@@ -70660,7 +70657,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/task-graph`
     - **`hover-reveal`** — Hover/focus reveal for trailing affordances: useHoverReveal() + hoverRevealClass() couple opacity with pointer-events so a hidden control is never a live click-target (no invisible dead-zone over the blank space beside it).
       - Web:
-        - Uses: `primitives/css/ui-kit.cn`
+        - Uses:
+          - `primitives/css/ui-kit.cn`
+          - `primitives/dom/after-layout.watchMutations`
         - Exports (values):
           - `hoverRevealClass`
           - `hoverRevealGroup`
@@ -70669,19 +70668,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `hoverRevealTargetWithGroupFocus`
           - `useHoverReveal`
       - Cross-plugin:
-        - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/hover-reveal/REFERENCE.md`](../plugins/primitives/plugins/hover-reveal/REFERENCE.md)
-          - `apps` ×20
+        - Imported by: 64 plugins — full list in [`plugins/primitives/plugins/hover-reveal/REFERENCE.md`](../plugins/primitives/plugins/hover-reveal/REFERENCE.md)
+          - `apps` ×21
           - `primitives` ×10
           - `page` ×9
+          - `conversations` ×4
+          - `reorder` ×4
           - `ui` ×4
-          - `conversations` ×3
           - `fields` ×3
+          - `review` ×2
+          - `tasks` ×2
           - `companions/panel`
           - `integrations/youtube`
           - `layouts/miller`
           - `music/background`
           - `plugin-meta/exhibits`
-          - `tasks/task-description`
     - **`icon-button`** — Ghost icon button with tooltip. Composes Button + Tooltip into a single component. PrimaryActionLook: the region hosting a view's one primary action (a card's Play) wraps it in this, and every IconButton inside draws as the round, filled, raised lg button — the action gives only its icon, label and handler (a card's Play, a player's transport Play). Its fill, glyph, shadow, size and edge are theme tokens (primaryAction / primaryActionForeground, shadow-primary-action, primaryActionSize / primaryActionBorder / primaryActionIcon; default the accent disc) — a mock's ink-filled round Play is a theme setting, never hand CSS.
       - Web:
         - Uses:
@@ -75753,7 +75754,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `react-compiler:no-silent-skips` — `web/internal/area-writes.ts` (debt)
       - `surface-parts/no-spacing-in-feature` — `.` (debt)
-      - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/editor/web/internal/items.tsx`, `plugins/node-types/web/components/remove-node-button.tsx` (debt)
   - Shared:
     - Exports (types): `ReorderableSlot`
     - Exports (values):
@@ -75796,6 +75796,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/ui-kit.ControlSizeProvider`
           - `primitives/css/ui-kit.Input`
           - `primitives/dom/after-layout.watchMutations`
+          - `primitives/hover-reveal.hoverRevealGroup`
+          - `primitives/hover-reveal.hoverRevealTarget`
           - `primitives/overlay/popover.InlinePopover`
           - `primitives/sortable-list.DeferredSortableList`
           - `reorder/area.ReorderAreaContext`
@@ -75840,7 +75842,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ReorderNodes.NodeType` ← `reorder.node-types.header`
           - `ReorderNodes.NodeType` ← `reorder.node-types.overflow`
           - `ReorderNodes.NodeType` ← `reorder.node-types.spacer`
-        - Uses: `ui/icons.Icon`
+        - Uses:
+          - `primitives/css/ui-kit.cn`
+          - `primitives/hover-reveal.hoverRevealTarget`
+          - `ui/icons.Icon`
         - Exports (values):
           - `RemoveNodeButton`
           - `ReorderNodes`
@@ -75877,6 +75882,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit.useControlSize`
               - `primitives/dom/after-layout.afterLayout`
               - `primitives/dom/after-layout.watchMutations`
+              - `primitives/hover-reveal.hoverRevealGroup`
               - `primitives/sortable-list/deferred-item.DeferredSortableItem`
               - `reorder/node-types.RemoveNodeButton`
               - `reorder/node-types.ReorderNodes`
@@ -75949,6 +75955,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes: `ReorderNodes.NodeType` "spacer"
             - Uses:
               - `primitives/css/ui-kit.cn`
+              - `primitives/hover-reveal.hoverRevealGroup`
               - `primitives/sortable-list/deferred-item.DeferredSortableItem`
               - `reorder/node-types.RemoveNodeButton`
               - `reorder/node-types.ReorderNodes`
@@ -77371,21 +77378,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `review/code-review`
       - `review/plugin-changes`
   - Exemptions:
-    - Exempts itself from:
-      - `surface-parts/no-spacing-in-feature` — `plugins/code-review/web/components/code-review-section.tsx`, `plugins/code-review/web/components/review-file-row.tsx`, `plugins/plugin-changes/plugins/file-changes/web/components/file-changes-section.tsx`, `plugins/plugin-changes/web/components/plugin-change-card.tsx`, `web/panes.tsx`, `web/source.tsx` (debt)
-      - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/code-review/web/components/review-file-row.tsx`, `plugins/plugin-changes/plugins/file-changes/web/components/file-changes-section.tsx` (debt)
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/code-review/web/components/code-review-section.tsx`, `plugins/code-review/web/components/review-file-row.tsx`, `plugins/plugin-changes/plugins/file-changes/web/components/file-changes-section.tsx`, `plugins/plugin-changes/web/components/plugin-change-card.tsx`, `web/panes.tsx`, `web/source.tsx` (debt)
   - Plugins:
     - **`code-review`** — File-by-file code review section for the review pane.
       - Web:
         - Contributes:
           - `ReviewSlots.Section` "Code Review" → `CodeReviewSection`
           - `ConfigV2.WebRegister` "config"
-        - Uses: 34 symbols — full list in [`plugins/review/plugins/code-review/REFERENCE.md`](../plugins/review/plugins/code-review/REFERENCE.md)
+        - Uses: 36 symbols — full list in [`plugins/review/plugins/code-review/REFERENCE.md`](../plugins/review/plugins/code-review/REFERENCE.md)
           - `primitives/collapsible` ×8
           - `network/live/live-state` ×3
           - `config_v2` ×2
           - `conversations/conversation-view/code` ×2
           - `network/live` ×2
+          - `primitives/hover-reveal` ×2
           - `conversations.useConversationById`
           - `primitives/copy-to-clipboard.CopyButton`
           - `primitives/css/badge.Badge`
@@ -77575,6 +77581,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.cn`
               - `primitives/diff-view.DiffOrImageView`
+              - `primitives/hover-reveal.hoverRevealClass`
+              - `primitives/hover-reveal.useHoverReveal`
               - `primitives/loading.Loading`
               - `review/plugin-changes.PluginChangesSlots`
           - Cross-plugin:
@@ -79404,7 +79412,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `surface-parts:no-spacing-in-feature-css` — `plugins/background-supervisors/plugins/spend/web/components/spend.css` (debt)
       - `billing:no-undeclared-host` — `machine/internal/repo-info.ts` (sanctioned)
       - `css:no-hand-built-shape:grid` — `plugins/background-supervisors/plugins/spend/web/components/spend.css` (debt)
-      - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/attempt-view/web/components/attempt-pane.tsx` (debt)
   - Plugins:
     - **`attempt-status`** — Single source of truth for Attempt status display metadata — badge tint, dot tint and sentence-case label, so a chip and a badge for the same attempt cannot disagree.
       - Web:
@@ -79427,12 +79434,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Pane.Register` "attempt"
           - `Conversation.ActionBar` → `AttemptSwitchButton`
-        - Uses: 33 symbols — full list in [`plugins/tasks/plugins/attempt-view/REFERENCE.md`](../plugins/tasks/plugins/attempt-view/REFERENCE.md)
+        - Uses: 35 symbols — full list in [`plugins/tasks/plugins/attempt-view/REFERENCE.md`](../plugins/tasks/plugins/attempt-view/REFERENCE.md)
           - `primitives/pane` ×8
           - `conversations/conversation-ui/item` ×2
           - `network/live` ×2
           - `primitives/css/fill` ×2
           - `primitives/css/ui-kit` ×2
+          - `primitives/hover-reveal` ×2
           - `primitives/link-gesture` ×2
           - `conversations/conversation-view/action-bar.Conversation`
           - `conversations/conversation-view.conversationPane`
@@ -80394,7 +80402,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "supervisors-spend"
               - `SupervisorsList.Head` "Spent this week" → `SpendGlance`
               - `row-actions` "open" → `OpenConversationAction`
-            - Uses: 35 symbols — full list in [`plugins/tasks/plugins/background-supervisors/plugins/spend/REFERENCE.md`](../plugins/tasks/plugins/background-supervisors/plugins/spend/REFERENCE.md)
+            - Uses: 37 symbols — full list in [`plugins/tasks/plugins/background-supervisors/plugins/spend/REFERENCE.md`](../plugins/tasks/plugins/background-supervisors/plugins/spend/REFERENCE.md)
               - `primitives/data-view` ×7
               - `network/live/live-state` ×3
               - `primitives/breadcrumb` ×3
@@ -80404,6 +80412,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `fields/date/format.useDateFormatter`
               - `network/live.useLive`
               - `primitives/css/coords.Placed`
+              - `primitives/css/fill.Fill`
+              - `primitives/css/line.Line`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/surface-parts.Part`
               - `primitives/css/surface.Surface`

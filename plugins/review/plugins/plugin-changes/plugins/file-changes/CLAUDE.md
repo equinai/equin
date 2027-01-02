@@ -24,6 +24,8 @@
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
     - `primitives/diff-view.DiffOrImageView`
+    - `primitives/hover-reveal.hoverRevealClass`
+    - `primitives/hover-reveal.useHoverReveal`
     - `primitives/loading.Loading`
     - `review/plugin-changes.PluginChangesSlots`
 - Cross-plugin:

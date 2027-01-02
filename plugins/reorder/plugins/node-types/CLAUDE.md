@@ -54,7 +54,10 @@ fields.
     - `ReorderNodes.NodeType` ← `reorder.node-types.header`
     - `ReorderNodes.NodeType` ← `reorder.node-types.overflow`
     - `ReorderNodes.NodeType` ← `reorder.node-types.spacer`
-  - Uses: `ui/icons.Icon`
+  - Uses:
+    - `primitives/css/ui-kit.cn`
+    - `primitives/hover-reveal.hoverRevealTarget`
+    - `ui/icons.Icon`
   - Exports (values):
     - `RemoveNodeButton`
     - `ReorderNodes`

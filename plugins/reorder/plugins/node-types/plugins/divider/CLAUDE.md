@@ -56,6 +56,7 @@ insert popover, and contributes one `ReorderNodes.NodeType(...)` to the
     - `primitives/css/ui-kit.useControlSize`
     - `primitives/dom/after-layout.afterLayout`
     - `primitives/dom/after-layout.watchMutations`
+    - `primitives/hover-reveal.hoverRevealGroup`
     - `primitives/sortable-list/deferred-item.DeferredSortableItem`
     - `reorder/node-types.RemoveNodeButton`
     - `reorder/node-types.ReorderNodes`

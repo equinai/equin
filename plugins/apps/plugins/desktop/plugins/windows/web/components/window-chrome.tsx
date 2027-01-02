@@ -10,6 +10,7 @@ import { formatShortcutLabel } from "@plugins/primitives/plugins/shortcuts/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
+import { useHoverReveal } from "@plugins/primitives/plugins/hover-reveal/web";
 import type { DesktopTileApp } from "@plugins/apps/plugins/desktop/plugins/shell/web";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -225,6 +226,8 @@ export function WindowChrome({
   onMoveToNewDesktop,
   dragCommit,
 }: WindowChromeProps) {
+  // The titlebar's own reveal, as state: each tab chip in it is a hover group.
+  const titlebarReveal = useHoverReveal();
   const geo = win.geo;
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
 
@@ -426,6 +429,7 @@ export function WindowChrome({
       {/* Titlebar — absolutely pinned to the top of the window box, overlaying the
           surface (which the placement insets below it). Drag surface + controls. */}
       <div
+        {...titlebarReveal.groupProps}
         onPointerDown={onTitlePointerDown}
         onDoubleClick={(e) => {
           if (!onControl(e)) toggleMaximize();
@@ -436,7 +440,7 @@ export function WindowChrome({
         }}
         // eslint-disable-next-line layout/no-adhoc-layout -- draggable window titlebar: top-edge-pinned, fixed height via style, hand-rolled flex row whose rigid / slack children coordinate with the move-drag region; window chrome, not a primitive row
         className={cn(
-          "group/titlebar absolute inset-x-0 top-0 z-raised flex items-center select-none",
+          "absolute inset-x-0 top-0 z-raised flex items-center select-none",
           // Under the dot, the titlebar is the row it sits in: naming it the
           // band's anchor centres the bar on this line.
           underActionBar && "anchor-floating-bar-band",
@@ -496,6 +500,7 @@ export function WindowChrome({
           <WindowTabStrip
             windowId={win.id}
             windowSize={{ w: geo.w, h: geo.h }}
+            titlebarRevealed={titlebarReveal.revealed}
             members={members}
             activeTabId={win.activeTabId}
             focused={focused}

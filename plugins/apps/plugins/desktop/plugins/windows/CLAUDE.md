@@ -172,10 +172,11 @@ new window of the focused window's app; F3 toggles the overview.
     - `Shortcuts.Shortcut` "floating.toggle-pin (ctrl+alt+p)"
     - `Shortcuts.Shortcut` "floating.window-to-next-desktop (ctrl+alt+shift+pagedown)"
     - `Shortcuts.Shortcut` "floating.window-to-prev-desktop (ctrl+alt+shift+pageup)"
-  - Uses: 54 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 58 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×9
     - `apps-core/surface` ×4
     - `apps/desktop/shell` ×4
+    - `primitives/hover-reveal` ×4
     - `apps-core/tabs` ×3
     - `apps/desktop/wallpaper` ×3
     - `hints` ×3

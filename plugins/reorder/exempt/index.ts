@@ -17,15 +17,4 @@ export default [
     reason:
       "Not migrated to surface parts yet: 5 files state their own insets (padding or margin classes, <Inset>). The entry goes when this app is built from parts.",
   },
-  {
-    rule: "hover-reveal-safety/no-hand-hover-reveal",
-    paths: [
-      "plugins/editor/web/internal/items.tsx",
-      "plugins/node-types/web/components/remove-node-button.tsx",
-    ],
-    kind: "debt",
-    task: "task-1797265999-7v6xdn",
-    reason:
-      "Hand-built hover reveal (hidden at rest, shown on hover) that primitives/hover-reveal draws; not yet moved onto it.",
-  },
 ] satisfies Exemptions;

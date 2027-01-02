@@ -17,6 +17,8 @@
     - `primitives/css/line.Line`
     - `primitives/css/text.Text`
     - `primitives/css/yield.yieldClass`
+    - `primitives/hover-reveal.hoverRevealClass`
+    - `primitives/hover-reveal.useHoverReveal`
     - `primitives/link-gesture.activationProps`
     - `primitives/loading.Loading`
     - `primitives/pane.useOpenPane`

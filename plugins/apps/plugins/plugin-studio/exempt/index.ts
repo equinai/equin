@@ -23,8 +23,8 @@ export default [
       "plugins/explorer/plugins/child-count/web/components/child-count-badge.tsx",
     ],
     kind: "debt",
-    task: "task-1797265988-y6tk5z",
+    task: "task-1798849740-405pv6",
     reason:
-      "Hand-built hover reveal (hidden at rest, shown on hover) that primitives/hover-reveal draws; not yet moved onto it.",
+      "The row's pin / graph buttons and its child count take no room until the row is hovered; hover-reveal's targets keep their width at rest, which would push the row's badges and cut its name.",
   },
 ] satisfies Exemptions;

@@ -32,12 +32,4 @@ export default [
     reason:
       "Not migrated to surface parts yet: 1 stylesheet declares padding or margin. The entry goes when this app is built from parts.",
   },
-  {
-    rule: "css:no-hand-built-shape:hover-reveal",
-    paths: ["web/internal/media-player.css"],
-    kind: "debt",
-    task: "task-1797266017-3g911e",
-    reason:
-      "Hand-built hover reveal in CSS that primitives/hover-reveal draws; not yet moved onto it.",
-  },
 ] satisfies Exemptions;

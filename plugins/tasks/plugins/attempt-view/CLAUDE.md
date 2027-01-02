@@ -11,12 +11,13 @@
   - Contributes:
     - `Pane.Register` "attempt"
     - `Conversation.ActionBar` → `AttemptSwitchButton`
-  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×8
     - `conversations/conversation-ui/item` ×2
     - `network/live` ×2
     - `primitives/css/fill` ×2
     - `primitives/css/ui-kit` ×2
+    - `primitives/hover-reveal` ×2
     - `primitives/link-gesture` ×2
     - `conversations/conversation-view/action-bar.Conversation`
     - `conversations/conversation-view.conversationPane`

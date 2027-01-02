@@ -49,16 +49,8 @@ export default [
       "plugins/background-supervisors/plugins/spend/web/components/spend.css",
     ],
     kind: "debt",
-    task: "task-1797266004-jp6ny8",
+    task: "task-1798849740-405pv6",
     reason:
-      "Hand-built grid in CSS that <Grid> (primitives/css/grid) draws; not yet moved onto it, or declared a local part naming what Grid lacks.",
-  },
-  {
-    rule: "hover-reveal-safety/no-hand-hover-reveal",
-    paths: ["plugins/attempt-view/web/components/attempt-pane.tsx"],
-    kind: "debt",
-    task: "task-1797266004-jp6ny8",
-    reason:
-      "Hand-built hover reveal (hidden at rest, shown on hover) that primitives/hover-reveal draws; not yet moved onto it.",
+      "The spend card's legend: 176px columns, as many as fit, shrinking (to 128px) only when the row is narrower than one, with a 3px row gap and a 12px column gap. Grid's columns stretch to the row (minCellWidth) or never shrink (cellWidth), and it takes one gap for both ways.",
   },
 ] satisfies Exemptions;

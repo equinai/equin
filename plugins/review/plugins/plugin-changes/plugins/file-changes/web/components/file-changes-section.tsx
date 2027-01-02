@@ -4,6 +4,10 @@ import {
   useCollapsible,
 } from "@plugins/primitives/plugins/collapsible/web";
 import { CopyButton } from "@plugins/primitives/plugins/copy-to-clipboard/web";
+import {
+  hoverRevealClass,
+  useHoverReveal,
+} from "@plugins/primitives/plugins/hover-reveal/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
@@ -40,6 +44,7 @@ function FileRow({
   worktree: string;
 }) {
   const { open: expanded, triggerProps, contentProps } = useCollapsible();
+  const { revealed, groupProps } = useHoverReveal();
   const slash = file.path.lastIndexOf("/");
   const dir = slash >= 0 ? file.path.slice(0, slash + 1) : "";
   const basename = slash >= 0 ? file.path.slice(slash + 1) : file.path;
@@ -63,7 +68,8 @@ function FileRow({
         <Text
           as="span"
           variant="caption"
-          className={cn(fillClasses("x"), "group/path truncate")}
+          {...groupProps}
+          className={cn(fillClasses("x"), "truncate")}
         >
           {from && (
             <>
@@ -77,7 +83,10 @@ function FileRow({
             text={file.path}
             tooltip="Copy path"
             aspect="inline"
-            className="text-muted-foreground opacity-0 pointer-events-none transition-opacity hover:text-foreground group-hover/path:opacity-100 group-hover/path:pointer-events-auto touch:opacity-100 touch:pointer-events-auto"
+            className={cn(
+              hoverRevealClass(revealed),
+              "text-muted-foreground hover:text-foreground",
+            )}
             onClick={(e) => e.stopPropagation()}
           />
         </Text>

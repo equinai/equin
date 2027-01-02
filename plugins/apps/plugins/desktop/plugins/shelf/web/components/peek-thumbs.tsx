@@ -1,4 +1,8 @@
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  hoverRevealClass,
+  useHoverReveal,
+} from "@plugins/primitives/plugins/hover-reveal/web";
 import { Ringed } from "@plugins/primitives/plugins/css/plugins/ring/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
@@ -105,6 +109,9 @@ function Thumb({
   onClose: () => void;
 }) {
   const minimized = w.geo.minimized;
+  // As state, not the CSS group: the snapshot below is a copy of a window,
+  // whose own hover-reveal targets a group here would show.
+  const { revealed, groupProps } = useHoverReveal();
   const desk = useDesktop();
   /* eslint-disable layout/no-adhoc-layout -- the snapshot clips to the thumbnail's rounded corner */
   const snapshotClip = cn(
@@ -119,12 +126,21 @@ function Thumb({
       aria-label={title}
       onClick={onPick}
       onKeyDown={(e) => {
+        // A key pressed on the close button inside is that button's.
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") onPick();
       }}
-      onPointerEnter={() => desk.setPeekedWindow(minimized ? null : w.id)}
-      onPointerLeave={() => desk.setPeekedWindow(null)}
+      {...groupProps}
+      onPointerEnter={() => {
+        groupProps.onPointerEnter();
+        desk.setPeekedWindow(minimized ? null : w.id);
+      }}
+      onPointerLeave={() => {
+        groupProps.onPointerLeave();
+        desk.setPeekedWindow(null);
+      }}
       // eslint-disable-next-line layout/no-adhoc-layout -- the mockup's `.thumb`: a column whose header is held to the snapshot's width, 6px padding
-      className="group/thumb flex flex-col rounded-xl p-xsm hover:bg-foreground/5"
+      className="flex flex-col rounded-xl p-xsm hover:bg-foreground/5"
     >
       {/* `w-0 min-w-full`: the header takes the snapshot's width instead of
           widening the thumbnail to its title (mockup sets it to the scaled
@@ -153,7 +169,8 @@ function Thumb({
           className={cn(
             rigidClass(),
             "size-5 rounded-md text-muted-foreground",
-            "pointer-events-none opacity-0 group-hover/thumb:pointer-events-auto group-hover/thumb:opacity-100 touch:opacity-100 touch:pointer-events-auto",
+            hoverRevealClass(revealed),
+            "transition-none",
             // The close red, the one the titlebar's close button wears too.
             "hover:bg-destructive hover:text-destructive-foreground",
           )}

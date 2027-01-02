@@ -15,6 +15,10 @@ import {
   type RefObject,
 } from "react";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
+import {
+  hoverRevealGroup,
+  hoverRevealTarget,
+} from "@plugins/primitives/plugins/hover-reveal/web";
 import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
@@ -148,7 +152,8 @@ export function ReorderItemChrome({
           // heterogeneous contributions don't render ragged rings. Horizontal
           // boxes hug their content; vertical boxes span the column (`w-full`)
           // like the un-wrapped list rows they replace.
-          "group/reorder-item relative flex control-min-sm items-center cursor-grab rounded-md state-ring-thin outline-primary/50",
+          hoverRevealGroup,
+          "relative flex control-min-sm items-center cursor-grab rounded-md state-ring-thin outline-primary/50",
           isHorizontal ? "" : "w-full",
           // Fill contributions span the column height as a bounded flex column
           // so their inner scroll region clamps (see `fill` docs).
@@ -196,7 +201,12 @@ export function ReorderItemChrome({
           kept as raw positioning. */}
       <button
         // eslint-disable-next-line layout/no-adhoc-layout -- hover-revealed × badge overhanging the draggable item corner (off-ramp pixel overhang)
-        className="absolute -top-1.5 -right-1.5 z-raised flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-destructive-foreground text-3xs opacity-0 pointer-events-none group-hover/reorder-item:opacity-80 group-hover/reorder-item:pointer-events-auto touch:opacity-100 touch:pointer-events-auto hover:!opacity-100 hover:pointer-events-auto transition-opacity"
+        className={cn(
+          "absolute -top-1.5 -right-1.5 z-raised flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-destructive-foreground text-3xs",
+          hoverRevealTarget,
+          // At 80% until the pointer is on the badge itself.
+          "group-hover/hover-reveal:opacity-80 hover:opacity-100!",
+        )}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();

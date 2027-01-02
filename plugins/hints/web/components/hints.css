@@ -183,15 +183,10 @@
   margin-top: 6px;
 }
 /* A card without step dots starts with its words: the title shares the
-   first row with the ×. */
-.hint-card-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px;
-}
-/* The 26px × centres on the first line instead of pushing the row taller. */
+   first row with the ×. The 26px × centres on the first line instead of
+   pushing the row taller. */
 .hint-card-head > .hint-close {
+  flex: none;
   margin: -3px -6px -3px 0;
 }
 .hint-footnote {

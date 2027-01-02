@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
   Button,
@@ -115,7 +116,7 @@ export function HintCard({
   );
 }
 
-/** The card's first row: its text, then the × (when there is one) in its own track. */
+/** The card's first row: its text, then the × (when there is one) beside it. */
 function HeadRow({
   close,
   children,
@@ -125,10 +126,10 @@ function HeadRow({
 }) {
   if (!close) return <>{children}</>;
   return (
-    <div className="hint-card-head">
-      <div className="hint-card-head-text">{children}</div>
+    <Stack direction="row" gap="sm" align="start" className="hint-card-head">
+      <Fill>{children}</Fill>
       {close}
-    </div>
+    </Stack>
   );
 }
 

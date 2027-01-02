@@ -1,6 +1,6 @@
 /*
  * The spend breakdown's own drawing: the stacked bar, the glance card, the
- * drill title's slot (the path is the shared breadcrumb), its zoom stage and the rows' grid. Plugin-local
+ * drill title's slot (the path is the shared breadcrumb), its zoom stage and the rows' cell widths. Plugin-local
  * because each is a bespoke piece of motion or geometry no primitive owns —
  * a bar of runtime-weighted segments, a WAAPI zoom whose
  * transform origin is the bar's start — and the keyframes belong beside
@@ -186,9 +186,6 @@
   position: relative;
 }
 .sp-row {
-  display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) minmax(40px, 96px) 40px 52px 16px;
-  align-items: center;
   gap: 12px;
   flex: 1;
   min-width: 0;
@@ -196,7 +193,6 @@
 .sp-row .sp-nm {
   display: flex;
   flex-direction: column;
-  min-width: 0;
 }
 .sp-row .sp-nm .t {
   display: flex;
@@ -216,7 +212,10 @@
   border-radius: 99px;
   flex: none;
 }
+/* 96px, giving down to 40px once the name has none left. */
 .sp-row .sp-share {
+  flex: 0 1 96px;
+  min-width: 40px;
   height: 3px;
   border-radius: 99px;
   overflow: hidden;
@@ -228,8 +227,17 @@
 }
 .sp-row .sp-pct,
 .sp-row .sp-v {
+  flex: none;
   text-align: right;
 }
+.sp-row .sp-pct {
+  width: 40px;
+}
+.sp-row .sp-v {
+  width: 52px;
+}
 .sp-row .sp-go {
+  flex: none;
+  width: 16px;
   display: inline-flex;
 }

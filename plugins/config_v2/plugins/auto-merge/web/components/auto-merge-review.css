@@ -38,11 +38,10 @@
   min-width: calc(22px + var(--amr-n, 2) * 240px);
 }
 
-.amr-row,
-.amr-colhead,
-.amr-chead {
-  display: grid;
-  grid-template-columns: 22px repeat(var(--amr-n, 2), minmax(0, 1fr));
+/* A row is the 22px gutter, then a <Grid> of one equal column per side. */
+.amr-gutter {
+  flex: none;
+  width: 22px;
 }
 
 .amr-row {
@@ -57,15 +56,12 @@
   position: sticky;
   top: 0;
 }
-.amr-colhead > div {
+.amr-colh {
   padding: 7px 12px;
   font-size: calc(12px * var(--font-scale, 1));
   color: var(--muted-foreground);
   font-weight: 500;
   border-left: 1px solid var(--amr-line-soft);
-}
-.amr-colhead > div:first-child {
-  border-left: 0;
 }
 .amr-tools {
   display: flex;
@@ -183,7 +179,7 @@
   width: 3px;
   background: var(--amr-attn);
 }
-.amr-row.is-attn > .amr-c:not(.is-mine):not(.is-merged):not(.is-theirs):not(.is-note):not(.is-absent) {
+.amr-row.is-attn .amr-c:not(.is-mine):not(.is-merged):not(.is-theirs):not(.is-note):not(.is-absent) {
   background: var(--amr-attn-row);
 }
 
@@ -221,7 +217,7 @@
   padding-bottom: 6px;
   background: var(--amr-attn-soft);
 }
-.amr-chead > div {
+.amr-cheadc {
   padding: 4px 12px 0;
   min-height: 26px;
 }

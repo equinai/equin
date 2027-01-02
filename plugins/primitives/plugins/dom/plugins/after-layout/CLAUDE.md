@@ -250,8 +250,8 @@ next frame is painted), and through `after-layout/e2e` auto-scroll's
     - `watchMutations`
     - `watchPaintedFrames`
 - Cross-plugin:
-  - Imported by: 23 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives` ×15
+  - Imported by: 24 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives` ×16
     - `apps` ×2
     - `reorder` ×2
     - `hints`

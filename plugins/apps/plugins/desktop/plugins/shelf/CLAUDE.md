@@ -60,13 +60,13 @@ desktop's own theme (`app:desktop`).
 - Description: The desktop's bottom shelf: a centred dock with the launcher button, the pinned apps and the running ones (grouped per app, with window pips, hover thumbnails and a right-click app menu), and the tray — the pager's mini-desktops with their desktop previews, the overview button and the clock. Reserves the desktop's bottom work area and is where windows minimise to.
 - Web:
   - Contributes: `Desktop.Overlay` "Desktop overlay" → `Shelf`
-  - Uses: 47 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 49 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps/desktop/windows` ×14
     - `primitives/css/ui-kit` ×4
+    - `primitives/hover-reveal` ×4
     - `apps-core` ×3
     - `apps-core/tabs` ×2
     - `config_v2` ×2
-    - `primitives/hover-reveal` ×2
     - `primitives/overlay/cursor-menu` ×2
     - `primitives/sortable-list` ×2
     - `apps/desktop/launcher.toggleLauncher`

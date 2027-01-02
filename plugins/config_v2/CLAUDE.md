@@ -857,7 +857,6 @@ worker `ConfigV2.Register` is the coverage guard's config arm (run by
     - `relocate:moved-plugins-unnamed` — `core/internal/merge/merge-corpus.json` (sanctioned)
     - `surface-parts/no-spacing-in-feature` — `plugins/auto-merge/web/components/auto-merge-banner.tsx`, `plugins/auto-merge/web/components/auto-merge-nav.tsx`, `plugins/config-link/web/components/config-popover-header.tsx`, `plugins/settings/exhibits/internal/field-gallery.tsx`, `plugins/settings/web/components/config-detail.tsx`, `plugins/settings/web/components/conflict-diff.tsx`, `plugins/settings/web/components/invalid-diff.tsx` (debt)
     - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
-    - `css:no-hand-built-shape:grid` — `plugins/auto-merge/web/components/auto-merge-review.css` (debt)
 - Test helpers:
   - Server: `@plugins/config_v2/server/testing`
     - `diskConfigGitLayer` — The committed config layer a browser host bundles (`config_v2/bundled-layer`, which reads it through `import.meta.glob`), provided from the same files read off disk: for a suite booting a portable graph without the computer.

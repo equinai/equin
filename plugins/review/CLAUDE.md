@@ -77,9 +77,7 @@ contributions: [
     - `review/code-review`
     - `review/plugin-changes`
 - Exemptions:
-  - Exempts itself from:
-    - `surface-parts/no-spacing-in-feature` — `plugins/code-review/web/components/code-review-section.tsx`, `plugins/code-review/web/components/review-file-row.tsx`, `plugins/plugin-changes/plugins/file-changes/web/components/file-changes-section.tsx`, `plugins/plugin-changes/web/components/plugin-change-card.tsx`, `web/panes.tsx`, `web/source.tsx` (debt)
-    - `hover-reveal-safety/no-hand-hover-reveal` — `plugins/code-review/web/components/review-file-row.tsx`, `plugins/plugin-changes/plugins/file-changes/web/components/file-changes-section.tsx` (debt)
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/code-review/web/components/code-review-section.tsx`, `plugins/code-review/web/components/review-file-row.tsx`, `plugins/plugin-changes/plugins/file-changes/web/components/file-changes-section.tsx`, `plugins/plugin-changes/web/components/plugin-change-card.tsx`, `web/panes.tsx`, `web/source.tsx` (debt)
 - Sub-plugins:
   - **`code-review`** — File-by-file code review section for the review pane.
   - **`plugin-changes`** (excluded) — Shows which plugins were added/modified and their public API diff. Computes structured diffs of plugin public APIs between the worktree and main, and serves one push's (review.push-plugin-changes).

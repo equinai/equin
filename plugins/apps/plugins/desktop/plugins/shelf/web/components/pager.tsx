@@ -4,8 +4,10 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import {
+  hoverRevealClass,
   hoverRevealGroup,
   hoverRevealTarget,
+  useHoverReveal,
 } from "@plugins/primitives/plugins/hover-reveal/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -73,10 +75,12 @@ export function Pager({
 }) {
   // Snapped windows take their tile inside the work area, above the dock.
   const reserve = useWorkAreaReserve();
+  // The pager's own reveal, as state: each mini inside it is a hover group.
+  const pagerReveal = useHoverReveal();
   const miniH = desktopW > 0 ? Math.round(MINI_W * (desktopH / desktopW)) : 34;
   return (
     // eslint-disable-next-line layout/no-adhoc-layout, spacing/no-adhoc-spacing -- the mockup's `.pager` row (gap 5px, off the ramp)
-    <div className="group/pager flex items-center gap-[5px]">
+    <div {...pagerReveal.groupProps} className="flex items-center gap-[5px]">
       {desktops.map((d, index) => {
         const active = d.id === activeDesktopId;
         const visible = visibleWindowsOf(windows.values(), d.id);
@@ -180,8 +184,8 @@ export function Pager({
         onClick={onCreate}
         className={cn(
           rigidClass(),
+          hoverRevealClass(pagerReveal.revealed),
           "size-5 rounded-md text-faint-foreground transition-opacity duration-150",
-          "pointer-events-none opacity-0 group-hover/pager:pointer-events-auto group-hover/pager:opacity-100 touch:opacity-100 touch:pointer-events-auto",
           "hover:bg-foreground/5 hover:text-foreground",
         )}
       >

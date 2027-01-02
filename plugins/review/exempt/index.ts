@@ -16,15 +16,4 @@ export default [
     reason:
       "Content inside the review pane that still states its own insets (padding classes, <Inset>): the source tab strip and its error line, file rows, change cards. The pane is on the pane part; the rest of the app is linted.",
   },
-  {
-    rule: "hover-reveal-safety/no-hand-hover-reveal",
-    paths: [
-      "plugins/code-review/web/components/review-file-row.tsx",
-      "plugins/plugin-changes/plugins/file-changes/web/components/file-changes-section.tsx",
-    ],
-    kind: "debt",
-    task: "task-1797266001-2f9gaj",
-    reason:
-      "Hand-built hover reveal (hidden at rest, shown on hover) that primitives/hover-reveal draws; not yet moved onto it.",
-  },
 ] satisfies Exemptions;

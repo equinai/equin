@@ -36,6 +36,8 @@ maps its data into `entries` + callbacks.
     - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/css/ui-kit.Input`
     - `primitives/dom/after-layout.watchMutations`
+    - `primitives/hover-reveal.hoverRevealGroup`
+    - `primitives/hover-reveal.hoverRevealTarget`
     - `primitives/overlay/popover.InlinePopover`
     - `primitives/sortable-list.DeferredSortableList`
     - `reorder/area.ReorderAreaContext`

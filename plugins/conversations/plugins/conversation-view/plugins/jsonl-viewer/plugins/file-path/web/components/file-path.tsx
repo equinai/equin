@@ -7,6 +7,10 @@ import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import { conversationPane } from "@plugins/conversations/plugins/conversation-view/web";
 import { useConversationById } from "@plugins/conversations/web";
 import { filePeekPane } from "@plugins/conversations/plugins/conversation-view/plugins/code/plugins/file-pane/web";
+import {
+  hoverRevealClass,
+  useHoverReveal,
+} from "@plugins/primitives/plugins/hover-reveal/web";
 import { CopyButton } from "@plugins/primitives/plugins/copy-to-clipboard/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import { useHomeDisplay } from "@plugins/infra/plugins/host-account/web";
@@ -57,6 +61,7 @@ function WorktreeFilePath({
 }) {
   const openPane = useOpenPane();
   const homeDisplay = useHomeDisplay();
+  const { revealed, groupProps } = useHoverReveal();
   const relativePath = toRelativePath(filePath, attemptId);
   // Display only: the home dir reads `~`; copy and data-file-path keep the real path.
   const shown = homeDisplay(relativePath);
@@ -68,7 +73,7 @@ function WorktreeFilePath({
   );
 
   return (
-    <Inline gap="2xs" className="group/path">
+    <Inline gap="2xs" {...groupProps}>
       <Line as="span" className={yieldClass("x")}>
         <Text
           as="button"
@@ -85,7 +90,7 @@ function WorktreeFilePath({
         text={relativePath}
         tooltip="Copy path"
         aspect="inline"
-        className="opacity-0 pointer-events-none group-hover/path:opacity-100 group-hover/path:pointer-events-auto touch:opacity-100 touch:pointer-events-auto transition-opacity"
+        className={hoverRevealClass(revealed)}
         onClick={(e) => e.stopPropagation()}
       />
     </Inline>
